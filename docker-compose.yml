@@ -11,15 +11,18 @@ services:
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
-      # 비밀번호를 명령줄에 두지 않고 MYSQL_PWD 환경 변수로 넘긴다.
-      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_ROOT_PASSWORD mysqladmin ping -h 127.0.0.1 -uroot --silent"]
+      # 자격 증명 없이 TCP로 ping한다. 서버가 떠 있으면 인증이 실패해도 종료 코드는 0이다.
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
       interval: 5s
       timeout: 5s
       retries: 30
       start_period: 20s
 
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        UPLOAD_DIR: ${UPLOAD_DIR}
     environment:
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
