@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     proxy: {
-      '/api': 'http://localhost:8080',
+      '/api/': 'http://localhost:8080',
       '/swagger-ui': 'http://localhost:8080',
       '/v3/api-docs': 'http://localhost:8080',
     },
