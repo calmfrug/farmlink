@@ -30,9 +30,11 @@ if command -v gitleaks >/dev/null 2>&1; then
 else skip secrets "gitleaks 미설치"; fi
 
 if [ -f scripts/check_traceability.py ]; then
-  # worktree에는 docs/가 없다(로컬 전용). 추적 스크립트가 메인 체크아웃의 PRD를 찾고, enforce 표시도 같은 곳에서 읽는다.
+  # PRD가 있으면 추적 목록(.github/requirement-ids.txt)이 PRD와 같은지 본다. PRD가 없으면 조용히 건너뛴다.
+  step "traceability: requirement-ids 동기화" . python3 scripts/check_traceability.py --check-export
+  # enforce 표시: .github/trace-enforce (하위 호환 docs/.trace-enforce, 메인 체크아웃 포함). 스크립트가 직접 읽는다.
   main_root=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null | sed 's#/\.git$##')
-  if [ -f docs/.trace-enforce ] || { [ -n "$main_root" ] && [ -f "$main_root/docs/.trace-enforce" ]; }; then
+  if [ -f .github/trace-enforce ] || [ -f docs/.trace-enforce ] || { [ -n "$main_root" ] && [ -f "$main_root/docs/.trace-enforce" ]; }; then
     step "traceability (enforce)" . python3 scripts/check_traceability.py --enforce
   else step "traceability (report)" . python3 scripts/check_traceability.py; fi
 fi

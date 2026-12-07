@@ -38,6 +38,17 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         working-directory: backend
         run: ./gradlew spotlessCheck test jacocoTestCoverageVerification
+      - name: OpenAPI 스냅샷 최신 여부
+        if: steps.guard.outputs.run == 'true'
+        run: |
+          if git ls-files --error-unmatch frontend/src/api/openapi.json >/dev/null 2>&1; then
+            if ! git diff --exit-code -- frontend/src/api/openapi.json; then
+              echo "::error::frontend/src/api/openapi.json이 최신이 아니다. 로컬에서 backend 테스트를 실행해 다시 생성하고 커밋하라."
+              exit 1
+            fi
+          else
+            echo "openapi.json이 추적되지 않음: 건너뜀"
+          fi
       - name: 테스트 리포트 업로드
         if: failure() && steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v4
@@ -82,6 +93,19 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         working-directory: frontend
         run: npm test -- --run
+      - name: API 타입 최신 여부
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: |
+          if node -e 'process.exit(require("./package.json").scripts?.["gen:api"] ? 0 : 1)'; then
+            npm run gen:api
+            if ! git diff --exit-code -- src/api; then
+              echo "::error::src/api가 openapi.json과 맞지 않는다. npm run gen:api를 실행하고 결과를 커밋하라."
+              exit 1
+            fi
+          else
+            echo "gen:api 스크립트 없음: 건너뜀"
+          fi
       - name: build
         if: steps.guard.outputs.run == 'true'
         working-directory: frontend
@@ -98,7 +122,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-  # PRD는 로컬 전용이라 CI에는 없다. 여기서는 건너뛰고, 실제 검사는 scripts/verify.sh와 reviewer가 한다.
+  # docs/는 git-ignored라 CI에 PRD가 없다. 추적 대상 .github/requirement-ids.txt(PRD에서 생성)를 쓴다.
+  # .github/trace-enforce 파일이 있으면 스크립트가 자동으로 enforce 모드로 동작한다. 없으면 보고만 한다.
+  # 목록과 PRD의 동기화는 로컬 scripts/verify.sh(--check-export)가 확인한다.
   traceability:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -108,14 +134,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: 요구사항 추적 검사
-        run: |
-          if [ -f docs/.trace-enforce ]; then
-            echo "enforce 모드"
-            python3 scripts/check_traceability.py --enforce
-          else
-            echo "report-only 모드"
-            python3 scripts/check_traceability.py
-          fi
+        run: python3 scripts/check_traceability.py
 
   e2e:
     needs: [backend, frontend]
