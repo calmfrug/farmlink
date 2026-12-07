@@ -34,8 +34,8 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("테스트 MySQL의 시간대와 문자셋이 compose 설정과 같다")
-  void mysqlSettingsMatchCompose() {
+  @DisplayName("테스트 MySQL 컨테이너가 Asia/Seoul(+09:00)·utf8mb4_unicode_ci로 뜬다")
+  void testMysqlUsesSeoulTimeZoneAndUtf8mb4() {
     String globalTimeZone = jdbcTemplate.queryForObject("SELECT @@global.time_zone", String.class);
     String sessionOffset =
         jdbcTemplate.queryForObject(

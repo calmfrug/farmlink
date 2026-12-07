@@ -4,7 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.util.unit.DataSize;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 class PayloadTooLargeAdviceFormatTest {
 
@@ -37,5 +39,21 @@ class PayloadTooLargeAdviceFormatTest {
   @DisplayName("0은 0B로 표시한다")
   void formatsZero() {
     assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofBytes(0))).isEqualTo("0B");
+  }
+
+  @Test
+  @DisplayName("MultipartProperties 빈이 없으면 숫자 없는 일반 문구로 413을 답한다")
+  void usesGenericMessageWithoutMultipartProperties() {
+    PayloadTooLargeAdvice advice =
+        new PayloadTooLargeAdvice(
+            new StaticListableBeanFactory()
+                .getBeanProvider(
+                    org.springframework.boot.servlet.autoconfigure.MultipartProperties.class));
+
+    var response = advice.handle(new MaxUploadSizeExceededException(1));
+
+    assertThat(response.getStatusCode().value()).isEqualTo(413);
+    assertThat(response.getBody().code()).isEqualTo("PAYLOAD_TOO_LARGE");
+    assertThat(response.getBody().message()).isEqualTo("요청 크기가 한도를 넘었습니다. 크기를 줄여 다시 시도하세요.");
   }
 }

@@ -88,8 +88,9 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
   @Test
   @DisplayName("파일당 5MB 이하여도 합계가 요청 전체 10MB를 넘으면 413 PAYLOAD_TOO_LARGE JSON으로 거절한다")
   void totalOverRequestLimitReturns413Json() throws Exception {
+    // 합계 약 10.1MB. Tomcat max-swallow-size(10MB)를 크게 넘기지 않아 연결 리셋 없이 413을 받는다.
     int fourMb = 4 * 1024 * 1024;
-    HttpResponse<String> response = upload(fourMb, fourMb, fourMb);
+    HttpResponse<String> response = upload(fourMb, fourMb, (int) (2.1 * 1024 * 1024));
 
     assertThat(response.statusCode()).isEqualTo(413);
     assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
