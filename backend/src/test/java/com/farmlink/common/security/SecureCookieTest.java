@@ -10,9 +10,14 @@ import org.springframework.test.context.TestPropertySource;
 class SecureCookieTest extends SessionCookieTestBase {
 
   @Test
-  @DisplayName("farmlink.cookie-secure=true이면 JSESSIONID와 XSRF-TOKEN 모두 Secure다")
-  void bothCookiesAreSecure() throws Exception {
+  @DisplayName("farmlink.cookie-secure=true이면 JSESSIONID가 Secure다")
+  void sessionCookieIsSecure() throws Exception {
     assertThat(sessionCookie()).contains("Secure");
+  }
+
+  @Test
+  @DisplayName("farmlink.cookie-secure=true이면 XSRF-TOKEN이 Secure다")
+  void xsrfCookieIsSecure() throws Exception {
     assertThat(xsrfCookie()).contains("Secure");
   }
 }

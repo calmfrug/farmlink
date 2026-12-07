@@ -1,10 +1,10 @@
 package com.farmlink.common.security;
 
-import static com.farmlink.support.SecurityTestSupport.session;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -86,7 +86,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 /api/admin/** 경로를 부르면 403 FORBIDDEN이다")
   void userOnAdminPath() throws Exception {
     mockMvc
-        .perform(get("/api/admin/ping").session(session("USER")))
+        .perform(get("/api/admin/ping").with(user("member").roles("USER")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
@@ -95,7 +95,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("ADMIN 세션이 USER 전용 경로를 부르면 403 FORBIDDEN이다")
   void adminOnUserOnlyPath() throws Exception {
     mockMvc
-        .perform(get("/api/applications/mine").session(session("ADMIN")))
+        .perform(get("/api/applications/mine").with(user("member").roles("ADMIN")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
@@ -103,7 +103,9 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @Test
   @DisplayName("ADMIN 세션이 GET /api/members/me 모양의 경로를 부르면 통과한다")
   void adminOnMembersMe() throws Exception {
-    mockMvc.perform(get("/api/members/me").session(session("ADMIN"))).andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/members/me").with(user("member").roles("ADMIN")))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -116,7 +118,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 없는 /api/x 경로를 부르면 404 NOT_FOUND다")
   void userUnknownApiPath() throws Exception {
     mockMvc
-        .perform(get("/api/x").session(session("USER")))
+        .perform(get("/api/x").with(user("member").roles("USER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -125,7 +127,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 없는 /api/admin/x 경로를 부르면 403 FORBIDDEN이다")
   void userUnknownAdminPath() throws Exception {
     mockMvc
-        .perform(get("/api/admin/x").session(session("USER")))
+        .perform(get("/api/admin/x").with(user("member").roles("USER")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
@@ -152,7 +154,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 GET만 있는 경로를 토큰과 함께 PUT하면 405 METHOD_NOT_ALLOWED와 Allow 헤더다")
   void userPutOnGetOnlyPath() throws Exception {
     mockMvc
-        .perform(withToken(put("/api/applications/mine")).session(session("USER")))
+        .perform(withToken(put("/api/applications/mine")).with(user("member").roles("USER")))
         .andExpect(status().isMethodNotAllowed())
         .andExpect(header().string("Allow", containsString("GET")))
         .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
@@ -165,25 +167,42 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("비로그인 / USER가 /api 밖의 규칙에 없는 경로를 부르면 각각 401 / 403이다")
-  void outsideApiDenyAll() throws Exception {
+  @DisplayName("비로그인이 /api 밖의 규칙에 없는 경로를 부르면 401 UNAUTHORIZED다")
+  void outsideApiDenyAllAnonymous() throws Exception {
     mockMvc
         .perform(get("/foo"))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  @Test
+  @DisplayName("USER가 /api 밖의 규칙에 없는 경로를 부르면 403 FORBIDDEN이다")
+  void outsideApiDenyAllUser() throws Exception {
     mockMvc
-        .perform(get("/foo").session(session("USER")))
+        .perform(get("/foo").with(user("member").roles("USER")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
 
   @Test
-  @DisplayName("비로그인 / USER / ADMIN이 GET /v3/api-docs를 부르면 각각 401 / 403 / 200이다")
-  void apiDocsIsAdminOnly() throws Exception {
+  @DisplayName("비로그인이 GET /v3/api-docs를 부르면 401이다")
+  void apiDocsAnonymous() throws Exception {
     mockMvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
-    mockMvc.perform(get("/v3/api-docs").session(session("USER"))).andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName("USER가 GET /v3/api-docs를 부르면 403이다")
+  void apiDocsUser() throws Exception {
     mockMvc
-        .perform(get("/v3/api-docs").session(session("ADMIN")))
+        .perform(get("/v3/api-docs").with(user("member").roles("USER")))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName("ADMIN이 GET /v3/api-docs를 부르면 200이고 openapi 문서다")
+  void apiDocsAdmin() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs").with(user("member").roles("ADMIN")))
         .andExpect(status().isOk())
         .andExpect(content().string(containsString("\"openapi\"")));
   }

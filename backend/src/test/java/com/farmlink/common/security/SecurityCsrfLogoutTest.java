@@ -5,6 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.session;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -53,7 +54,7 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 토큰 없이 POST하면 403 CSRF_INVALID다")
   void postWithoutToken() throws Exception {
     mockMvc
-        .perform(post("/api/applications").session(session("USER")))
+        .perform(post("/api/applications").with(user("member").roles("USER")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("CSRF_INVALID"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
@@ -65,7 +66,7 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
     mockMvc
         .perform(
             post("/api/applications")
-                .session(session("USER"))
+                .with(user("member").roles("USER"))
                 .cookie(new Cookie("XSRF-TOKEN", TOKEN))
                 .header("X-XSRF-TOKEN", "other"))
         .andExpect(status().isForbidden())
@@ -85,7 +86,7 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
     mockMvc
         .perform(
             post("/api/applications")
-                .session(session("USER"))
+                .with(user("member").roles("USER"))
                 .cookie(cookie)
                 .header("X-XSRF-TOKEN", token))
         .andExpect(status().isOk());

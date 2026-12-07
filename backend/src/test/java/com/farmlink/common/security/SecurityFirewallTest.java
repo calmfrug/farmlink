@@ -50,6 +50,13 @@ class SecurityFirewallTest extends IntegrationTestBase {
     assertInvalidInput(mockMvc.perform(get(URI.create(path))));
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"/api/..;/actuator/health", "/api/..;/v3/api-docs"})
+  @DisplayName("세미콜론이 든 우회 경로는 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
+  void semicolonBypassPaths(String path) throws Exception {
+    assertInvalidInput(mockMvc.perform(get(URI.create(path))));
+  }
+
   @Test
   @DisplayName("비출력 문자가 든 경로는 400 INVALID_INPUT이다")
   void nonPrintableCharacter() throws Exception {

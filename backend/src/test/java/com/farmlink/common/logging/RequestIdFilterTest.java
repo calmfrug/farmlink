@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.ProbeSecurityConfig;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-@Import(RequestIdFilterTest.Probe.class)
+@Import({RequestIdFilterTest.Probe.class, ProbeSecurityConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class RequestIdFilterTest extends IntegrationTestBase {
 

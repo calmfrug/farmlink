@@ -1,20 +1,6 @@
 {
   "components" : {
     "schemas" : {
-      "CsrfToken" : {
-        "properties" : {
-          "headerName" : {
-            "type" : "string"
-          },
-          "parameterName" : {
-            "type" : "string"
-          },
-          "token" : {
-            "type" : "string"
-          }
-        },
-        "type" : "object"
-      },
       "CsrfTokenInfo" : {
         "properties" : {
           "headerName" : {
@@ -37,14 +23,6 @@
     "/api/auth/csrf" : {
       "get" : {
         "operationId" : "csrf",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "token",
-          "required" : true,
-          "schema" : {
-            "$ref" : "#/components/schemas/CsrfToken"
-          }
-        } ],
         "responses" : {
           "200" : {
             "content" : {

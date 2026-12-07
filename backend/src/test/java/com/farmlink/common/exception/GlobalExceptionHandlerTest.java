@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.ProbeSecurityConfig;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -44,7 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.multipart.MultipartFile;
 
-@Import(GlobalExceptionHandlerTest.Probe.class)
+@Import({GlobalExceptionHandlerTest.Probe.class, ProbeSecurityConfig.class})
 @ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
