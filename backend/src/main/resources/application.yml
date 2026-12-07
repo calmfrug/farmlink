@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: farmlink
+  datasource:
+    url: ${DB_URL:}
+    username: ${DB_USERNAME:}
+    password: ${DB_PASSWORD:}
+  jackson:
+    time-zone: Asia/Seoul
+  flyway:
+    enabled: true
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+farmlink:
+  upload-dir: ${UPLOAD_DIR:/data/uploads}
