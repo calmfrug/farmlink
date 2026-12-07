@@ -1,0 +1,6 @@
+# local 프로필 전용: bootRun이 붙을 수 있게 mysql만 루프백에 publish한다.
+# 사용: docker compose -f docker-compose.yml -f docker-compose.local.yml up -d mysql
+services:
+  mysql:
+    ports:
+      - "127.0.0.1:3306:3306"

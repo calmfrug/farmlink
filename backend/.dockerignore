@@ -1,0 +1,8 @@
+.gradle
+build
+.env
+.env*.local
+coverage
+*.log
+uploads
+.idea
