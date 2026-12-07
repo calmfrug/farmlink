@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
 import org.springframework.stereotype.Controller;
@@ -25,7 +26,12 @@ import org.springframework.web.multipart.MultipartFile;
 @Import(PayloadTooLargeAdviceTest.UploadProbe.class)
 class PayloadTooLargeAdviceTest extends IntegrationTestBase {
 
-  /** 이 테스트에만 켜지는 업로드 엔드포인트다. 프로필이 활성일 때만 등록되므로 다른 테스트 컨텍스트와 /v3/api-docs에 섞이지 않는다. */
+  /**
+   * 이 테스트에만 등록하는 업로드 엔드포인트다. 테스트 클래스의 중첩 클래스는 Spring Boot TestTypeExcludeFilter가 컴포넌트 스캔에서 빼므로 다른
+   * 테스트 컨텍스트에 등록되지 않는다. 이 테스트에는 @Import로만 들어온다. 최상위 클래스로 옮기지 말 것. @TestComponent는 중첩 여부와 무관하게 스캔에서
+   * 빠지도록 하는 안전장치다.
+   */
+  @TestComponent
   @Controller
   @ResponseBody
   static class UploadProbe {
@@ -63,6 +69,7 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
 
     assertThat(response.statusCode()).isEqualTo(413);
     assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
+    assertThat(response.body()).contains("파일당 5MB", "요청 전체는 10MB");
     assertThat(response.body()).contains("\"fieldErrors\":[]");
   }
 

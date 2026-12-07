@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.web.servlet.MockMvc;
 
 @AutoConfigureMockMvc
@@ -51,9 +52,11 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
   @Test
   @DisplayName("다른 테스트의 업로드 probe 엔드포인트가 /v3/api-docs에 섞이지 않는다")
   void apiDocsDoNotContainTestEndpoints() throws Exception {
-    String apiDocs =
-        mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+    MockHttpServletResponse response =
+        mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse();
 
-    assertThat(apiDocs).doesNotContain("/test/upload");
+    assertThat(response.getStatus()).isEqualTo(200);
+    assertThat(response.getContentAsString()).contains("\"openapi\"");
+    assertThat(response.getContentAsString()).doesNotContain("/test/upload");
   }
 }

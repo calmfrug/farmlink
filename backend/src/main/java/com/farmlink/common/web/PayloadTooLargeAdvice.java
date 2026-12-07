@@ -1,8 +1,10 @@
 package com.farmlink.common.web;
 
 import java.util.List;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -16,6 +18,12 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 @RestControllerAdvice
 public class PayloadTooLargeAdvice {
 
+  private final MultipartProperties multipartProperties;
+
+  public PayloadTooLargeAdvice(MultipartProperties multipartProperties) {
+    this.multipartProperties = multipartProperties;
+  }
+
   public record ErrorBody(String code, String message, List<FieldError> fieldErrors) {}
 
   public record FieldError(String field, String message) {}
@@ -26,7 +34,14 @@ public class PayloadTooLargeAdvice {
         .body(
             new ErrorBody(
                 "PAYLOAD_TOO_LARGE",
-                "요청 크기가 한도를 넘었습니다. 사진은 파일당 5MB, 요청 전체는 10MB 이하로 줄여 다시 시도하세요.",
+                String.format(
+                    "요청 크기가 한도를 넘었습니다. 사진은 파일당 %dMB, 요청 전체는 %dMB 이하로 줄여 다시 시도하세요.",
+                    megabytes(multipartProperties.getMaxFileSize()),
+                    megabytes(multipartProperties.getMaxRequestSize())),
                 List.of()));
+  }
+
+  private static long megabytes(DataSize size) {
+    return size.toMegabytes();
   }
 }
