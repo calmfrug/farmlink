@@ -1,0 +1,35 @@
+.env
+.env.*
+!.env.example
+!*.env.example
+deploy/prod.env
+__pycache__/
+*.pyc
+.DS_Store
+build/
+.gradle/
+node_modules/
+dist/
+uploads/
+*.log
+.claude/.state/
+.claude/settings.local.json
+test-results/
+playwright-report/
+coverage/
+
+# AI 작업 과정과 내부 설계 (로컬 전용, 저장소에 올리지 않음)
+CLAUDE.md
+AGENTS.md
+.claude/
+phases/
+docs/
+.mcp.json
+scripts/setup_github.py
+scripts/test_hooks.sh
+
+# 로컬 개발 도구
+.idea/
+.vscode/
+*.iml
+.env.local

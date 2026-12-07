@@ -1,0 +1,171 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: backend 존재 확인
+        id: guard
+        run: |
+          if [ -f backend/gradlew ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend/gradlew 없음: backend 검사를 건너뜀"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-java@v4
+        if: steps.guard.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: 포맷, 테스트, 커버리지
+        if: steps.guard.outputs.run == 'true'
+        working-directory: backend
+        run: ./gradlew spotlessCheck test jacocoTestCoverageVerification
+      - name: 테스트 리포트 업로드
+        if: failure() && steps.guard.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-report
+          path: backend/build/reports/tests
+          if-no-files-found: ignore
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: frontend 존재 확인
+        id: guard
+        run: |
+          if [ -f frontend/package.json ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "frontend/package.json 없음: frontend 검사를 건너뜀"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.run == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: 의존성 설치
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: npm ci
+      - name: lint
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: npm run lint
+      - name: typecheck
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: npm run typecheck
+      - name: test
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: npm test -- --run
+      - name: build
+        if: steps.guard.outputs.run == 'true'
+        working-directory: frontend
+        run: npm run build
+
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # PRD는 로컬 전용이라 CI에는 없다. 여기서는 건너뛰고, 실제 검사는 scripts/verify.sh와 reviewer가 한다.
+  traceability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 요구사항 추적 검사
+        run: |
+          if [ -f docs/.trace-enforce ]; then
+            echo "enforce 모드"
+            python3 scripts/check_traceability.py --enforce
+          else
+            echo "report-only 모드"
+            python3 scripts/check_traceability.py
+          fi
+
+  e2e:
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: e2e 존재 확인
+        id: guard
+        run: |
+          if [ -f e2e/package.json ] && [ -f docker-compose.yml ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e/package.json 또는 docker-compose.yml 없음: e2e를 건너뜀"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.guard.outputs.run == 'true'
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: CI 전용 .env 생성
+        if: steps.guard.outputs.run == 'true'
+        run: cp .env.example .env
+      - name: 서비스 기동
+        if: steps.guard.outputs.run == 'true'
+        run: |
+          docker compose up -d --build
+          scripts/wait-for.sh http://localhost:8080/actuator/health 180
+      - name: Playwright 설치
+        if: steps.guard.outputs.run == 'true'
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: e2e 실행
+        if: steps.guard.outputs.run == 'true'
+        working-directory: e2e
+        run: npm test
+      - name: Playwright 리포트 업로드
+        if: failure() && steps.guard.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: e2e/playwright-report
+          if-no-files-found: ignore
+      - name: 컨테이너 로그
+        if: failure() && steps.guard.outputs.run == 'true'
+        run: docker compose logs --no-color --tail=200
+      - name: 정리
+        if: always() && steps.guard.outputs.run == 'true'
+        run: docker compose down -v
