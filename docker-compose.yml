@@ -22,19 +22,19 @@ services:
     build:
       context: ./backend
       args:
-        UPLOAD_DIR: ${UPLOAD_DIR}
+        UPLOAD_DIR: ${UPLOAD_DIR:?UPLOAD_DIR is required}
     environment:
       DB_URL: ${DB_URL}
       DB_USERNAME: ${DB_USERNAME}
       DB_PASSWORD: ${DB_PASSWORD}
       ADMIN_EMAIL: ${ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
-      UPLOAD_DIR: ${UPLOAD_DIR}
+      UPLOAD_DIR: ${UPLOAD_DIR:?UPLOAD_DIR is required}
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:
-      - uploads:${UPLOAD_DIR}
+      - uploads:${UPLOAD_DIR:?UPLOAD_DIR is required}
     depends_on:
       mysql:
         condition: service_healthy
