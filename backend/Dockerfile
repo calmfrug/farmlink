@@ -9,11 +9,10 @@ RUN ./gradlew --no-daemon bootJar -x test
 
 # 실행 단계: 비루트 UID/GID 10001, 업로드 디렉터리는 이미지에서 만들고 소유를 넘긴다.
 FROM eclipse-temurin:21-jre
-ARG UPLOAD_DIR=/data/uploads
 RUN groupadd --gid 10001 farmlink \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin farmlink \
-    && mkdir -p "${UPLOAD_DIR}" \
-    && chown -R 10001:10001 "${UPLOAD_DIR}"
+    && mkdir -p /data/uploads \
+    && chown -R 10001:10001 /data/uploads
 WORKDIR /app
 COPY --from=build /workspace/build/libs/app.jar /app/app.jar
 USER 10001:10001

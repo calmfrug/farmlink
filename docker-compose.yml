@@ -24,8 +24,6 @@ services:
   backend:
     build:
       context: ./backend
-      args:
-        UPLOAD_DIR: /data/uploads
     restart: unless-stopped
     depends_on:
       mysql:
