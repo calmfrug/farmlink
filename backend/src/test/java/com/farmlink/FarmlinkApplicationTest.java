@@ -30,14 +30,14 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
   @Test
   @DisplayName("테스트 MySQL의 시간대와 문자셋이 compose 설정과 같다")
   void mysqlSettingsMatchCompose() {
-    String systemTimeZone = jdbcTemplate.queryForObject("SELECT @@system_time_zone", String.class);
+    String globalTimeZone = jdbcTemplate.queryForObject("SELECT @@global.time_zone", String.class);
     String sessionOffset =
         jdbcTemplate.queryForObject(
             "SELECT TIME_FORMAT(TIMEDIFF(NOW(), UTC_TIMESTAMP()), '%H:%i')", String.class);
     String collation = jdbcTemplate.queryForObject("SELECT @@collation_server", String.class);
     String charset = jdbcTemplate.queryForObject("SELECT @@character_set_server", String.class);
 
-    assertThat(systemTimeZone).isEqualTo("KST");
+    assertThat(globalTimeZone).isEqualTo("+09:00");
     assertThat(sessionOffset).isEqualTo("09:00");
     assertThat(collation).isEqualTo("utf8mb4_unicode_ci");
     assertThat(charset).isEqualTo("utf8mb4");

@@ -1,0 +1,6 @@
+# SPRING_PROFILES_ACTIVE=prod 일 때 API 문서와 Swagger UI를 끈다.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false

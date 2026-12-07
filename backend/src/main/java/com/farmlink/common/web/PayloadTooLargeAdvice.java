@@ -1,0 +1,30 @@
+package com.farmlink.common.web;
+
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+/**
+ * 업로드 크기 초과(multipart 한도)를 API 공통 오류 형식으로 돌려준다.
+ *
+ * <p>골격 단계의 임시 처리다. S01에서 공통 예외 체계(ErrorCode, BusinessException)가 생기면 그쪽으로 흡수하고 이 클래스는 지운다. 그래서 이
+ * 예외 하나만 다룬다.
+ */
+@RestControllerAdvice
+public class PayloadTooLargeAdvice {
+
+  public record ErrorBody(String code, String message, List<FieldError> fieldErrors) {}
+
+  public record FieldError(String field, String message) {}
+
+  @ExceptionHandler(MaxUploadSizeExceededException.class)
+  public ResponseEntity<ErrorBody> handle(MaxUploadSizeExceededException e) {
+    return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
+        .body(
+            new ErrorBody(
+                "PAYLOAD_TOO_LARGE", "파일 크기가 한도를 넘었습니다. 사진은 파일당 5MB 이하로 줄여 다시 시도하세요.", List.of()));
+  }
+}

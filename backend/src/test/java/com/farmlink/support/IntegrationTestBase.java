@@ -12,7 +12,10 @@ public abstract class IntegrationTestBase {
   private static final MySQLContainer MYSQL =
       new MySQLContainer("mysql:8.4")
           .withEnv("TZ", "Asia/Seoul")
-          .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci")
+          .withCommand(
+              "--character-set-server=utf8mb4",
+              "--collation-server=utf8mb4_unicode_ci",
+              "--default-time-zone=+09:00")
           .withUrlParam("serverTimezone", "Asia/Seoul")
           .withUrlParam("characterEncoding", "UTF-8");
 
