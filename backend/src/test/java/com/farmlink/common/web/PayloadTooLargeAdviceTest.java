@@ -74,7 +74,8 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("요청 전체가 9MB여도 연결이 끊기지 않고 413 PAYLOAD_TOO_LARGE JSON을 받는다")
+  @DisplayName("9MB 요청도 413 PAYLOAD_TOO_LARGE JSON으로 거절한다")
+  // 직접 접속에서 server.tomcat.max-swallow-size를 기본값 2MB로 되돌리면 이 테스트가 실패한다(연결이 끊긴다).
   void largeOversizedUploadStillReturns413Json() throws Exception {
     HttpResponse<String> response = upload(9 * 1024 * 1024);
 
