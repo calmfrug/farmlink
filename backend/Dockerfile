@@ -11,8 +11,8 @@ FROM eclipse-temurin:21-jre
 ARG UPLOAD_DIR=/data/uploads
 ENV UPLOAD_DIR=${UPLOAD_DIR} TZ=Asia/Seoul
 WORKDIR /app
-RUN groupadd --system farmlink \
-    && useradd --system --gid farmlink --no-create-home farmlink \
+RUN groupadd --system --gid 10001 farmlink \
+    && useradd --system --uid 10001 --gid farmlink --no-create-home farmlink \
     && mkdir -p "${UPLOAD_DIR}" \
     && chown farmlink:farmlink "${UPLOAD_DIR}"
 COPY --from=build /workspace/build/libs/app.jar app.jar

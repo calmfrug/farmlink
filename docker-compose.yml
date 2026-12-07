@@ -1,13 +1,14 @@
 services:
   mysql:
     image: mysql:8.4
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: farmlink
       MYSQL_USER: ${DB_USERNAME}
       MYSQL_PASSWORD: ${DB_PASSWORD}
       TZ: Asia/Seoul
-    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+09:00"]
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -19,6 +20,7 @@ services:
       start_period: 20s
 
   backend:
+    restart: unless-stopped
     build:
       context: ./backend
       args:
@@ -54,6 +56,7 @@ services:
       start_period: 30s
 
   nginx:
+    restart: unless-stopped
     build: ./frontend
     ports:
       - "80:80"
