@@ -31,6 +31,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
@@ -118,6 +120,15 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MissingServletRequestPartException.class)
   ResponseEntity<ErrorResponse> missingPart(MissingServletRequestPartException e) {
     return of(ErrorCode.INVALID_INPUT, List.of(new FieldError(e.getRequestPartName(), REQUIRED)));
+  }
+
+  /** 깨진 multipart 본문은 400이다. 크기 초과는 S07이 413으로 바꾸므로 지금 동작(500)을 그대로 둔다. */
+  @ExceptionHandler(MultipartException.class)
+  ResponseEntity<ErrorResponse> multipart(MultipartException e) {
+    if (e instanceof MaxUploadSizeExceededException) {
+      return unhandled(e);
+    }
+    return of(ErrorCode.INVALID_INPUT, List.of());
   }
 
   /** 그 밖의 바인딩 오류(쿠키 누락 등)는 field 없이 400이다. */

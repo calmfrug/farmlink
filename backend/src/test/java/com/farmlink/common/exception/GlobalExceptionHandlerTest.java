@@ -281,6 +281,28 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("경계가 깨진 multipart 본문은 400 INVALID_INPUT이고 fieldErrors는 빈 배열이다")
+  void brokenMultipart() throws Exception {
+    mockMvc
+        .perform(post("/__probe__/part").contentType("text/plain").content("broken"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+  }
+
+  @Test
+  @DisplayName("MultipartException 자체는 400 INVALID_INPUT이고 크기 초과는 이 처리기에서 400이 되지 않는다")
+  void multipartExceptionTypes() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/multipart-error"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+    mockMvc
+        .perform(get("/__probe__/multipart-too-large"))
+        .andExpect(status().isInternalServerError());
+  }
+
+  @Test
   @DisplayName("PessimisticLockingFailureException은 409 CONFLICT_RETRY다")
   void pessimisticLocking() throws Exception {
     mockMvc
@@ -349,6 +371,16 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
     @PostMapping("/__probe__/body-and-param")
     void bodyAndParam(@Valid @RequestBody Body body, @RequestParam("size") @Min(1) int size) {}
+
+    @GetMapping("/__probe__/multipart-error")
+    void multipartError() {
+      throw new org.springframework.web.multipart.MultipartException("broken");
+    }
+
+    @GetMapping("/__probe__/multipart-too-large")
+    void multipartTooLarge() {
+      throw new org.springframework.web.multipart.MaxUploadSizeExceededException(1L);
+    }
 
     @PostMapping("/__probe__/part")
     void part(@RequestPart("file") MultipartFile file) {}
