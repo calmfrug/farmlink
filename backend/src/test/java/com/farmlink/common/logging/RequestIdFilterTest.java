@@ -65,7 +65,12 @@ class RequestIdFilterTest extends IntegrationTestBase {
   @DisplayName("오류 응답(404, 500)에도 X-Request-Id 헤더가 있다")
   void onErrorResponses() throws Exception {
     mockMvc
-        .perform(get("/api/__nothing__"))
+        .perform(
+            get("/api/__nothing__")
+                .with(
+                    org.springframework.security.test.web.servlet.request
+                        .SecurityMockMvcRequestPostProcessors.user("u")
+                        .roles("USER")))
         .andExpect(status().isNotFound())
         .andExpect(header().exists("X-Request-Id"));
     mockMvc

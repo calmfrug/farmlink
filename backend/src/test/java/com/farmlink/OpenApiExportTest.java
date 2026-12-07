@@ -59,7 +59,16 @@ class OpenApiExportTest extends IntegrationTestBase {
   }
 
   private void export() throws Exception {
-    var response = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse();
+    var response =
+        mockMvc
+            .perform(
+                get("/v3/api-docs")
+                    .with(
+                        org.springframework.security.test.web.servlet.request
+                            .SecurityMockMvcRequestPostProcessors.user("admin")
+                            .roles("ADMIN")))
+            .andReturn()
+            .getResponse();
     assertThat(response.getStatus()).isEqualTo(200);
     String body = response.getContentAsString();
     assertThat(body).contains("\"openapi\"");

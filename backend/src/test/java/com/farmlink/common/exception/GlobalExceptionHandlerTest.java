@@ -140,7 +140,12 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   @DisplayName("없는 /api/ 경로는 404 NOT_FOUND JSON이다")
   void unknownApiPath() throws Exception {
     mockMvc
-        .perform(get("/api/__nothing__"))
+        .perform(
+            get("/api/__nothing__")
+                .with(
+                    org.springframework.security.test.web.servlet.request
+                        .SecurityMockMvcRequestPostProcessors.user("u")
+                        .roles("USER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
@@ -315,7 +320,13 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   @DisplayName("Accept text/html로 없는 /api/ 경로를 부르면 404 NOT_FOUND이고 Content-Type은 JSON이다")
   void notFoundWithHtmlAccept() throws Exception {
     mockMvc
-        .perform(get("/api/__nothing__").header("Accept", "text/html"))
+        .perform(
+            get("/api/__nothing__")
+                .with(
+                    org.springframework.security.test.web.servlet.request
+                        .SecurityMockMvcRequestPostProcessors.user("u")
+                        .roles("USER"))
+                .header("Accept", "text/html"))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
