@@ -19,8 +19,7 @@ server:
   # nginx가 보내는 X-Forwarded-* 헤더를 사용한다.
   forward-headers-strategy: framework
   tomcat:
-    # nginx가 keep-alive로 보내고 Tomcat이 요청 한도까지 남은 본문을 읽어 413을 돌려주도록 multipart 요청 한도와 같게 둔다.
-    # 직접 접속할 때 기본값 2MB면 9MB 업로드에서 연결이 끊길 수 있다(테스트로 재현됨).
+    # 한도를 넘은 요청도 요청 한도까지 남은 본문을 읽어 413을 돌려주도록 multipart 요청 한도와 같게 둔다.
     max-swallow-size: 10MB
 
 mybatis:

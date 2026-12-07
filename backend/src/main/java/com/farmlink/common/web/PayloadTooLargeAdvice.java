@@ -35,13 +35,21 @@ public class PayloadTooLargeAdvice {
             new ErrorBody(
                 "PAYLOAD_TOO_LARGE",
                 String.format(
-                    "요청 크기가 한도를 넘었습니다. 사진은 파일당 %dMB, 요청 전체는 %dMB 이하로 줄여 다시 시도하세요.",
-                    megabytes(multipartProperties.getMaxFileSize()),
-                    megabytes(multipartProperties.getMaxRequestSize())),
+                    "요청 크기가 한도를 넘었습니다. 사진은 파일당 %s, 요청 전체는 %s 이하로 줄여 다시 시도하세요.",
+                    formatSize(multipartProperties.getMaxFileSize()),
+                    formatSize(multipartProperties.getMaxRequestSize())),
                 List.of()));
   }
 
-  private static long megabytes(DataSize size) {
-    return size.toMegabytes();
+  /** MB로 나누어떨어지면 MB, KB로 나누어떨어지면 KB, 아니면 바이트로 버림 없이 표시한다. */
+  static String formatSize(DataSize size) {
+    long bytes = size.toBytes();
+    if (bytes % (1024 * 1024) == 0) {
+      return (bytes / (1024 * 1024)) + "MB";
+    }
+    if (bytes % 1024 == 0) {
+      return (bytes / 1024) + "KB";
+    }
+    return bytes + "B";
   }
 }
