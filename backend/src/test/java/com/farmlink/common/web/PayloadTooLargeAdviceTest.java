@@ -69,7 +69,7 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
 
     assertThat(response.statusCode()).isEqualTo(413);
     assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
-    assertThat(response.body()).contains("파일당 5MB", "요청 전체는 10MB");
+    assertThat(response.body()).contains("파일당 5MB", "요청 전체 10MB");
     assertThat(response.body()).contains("\"fieldErrors\":[]");
   }
 

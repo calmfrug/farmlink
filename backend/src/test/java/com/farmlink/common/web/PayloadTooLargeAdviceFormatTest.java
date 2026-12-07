@@ -20,4 +20,16 @@ class PayloadTooLargeAdviceFormatTest {
     assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofKilobytes(512))).isEqualTo("512KB");
     assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofKilobytes(1536))).isEqualTo("1536KB");
   }
+
+  @Test
+  @DisplayName("KB로도 나누어떨어지지 않는 크기는 바이트로 표시한다")
+  void formatsBytes() {
+    assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofBytes(1500))).isEqualTo("1500B");
+  }
+
+  @Test
+  @DisplayName("음수(-1, 무제한)는 제한 없음으로 표시한다")
+  void formatsUnlimited() {
+    assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofBytes(-1))).isEqualTo("제한 없음");
+  }
 }
