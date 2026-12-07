@@ -3,7 +3,7 @@ FROM eclipse-temurin:21-jdk AS build
 WORKDIR /workspace
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle gradle
-RUN ./gradlew --no-daemon dependencies > /dev/null 2>&1 || true
+RUN ./gradlew --no-daemon --quiet dependencies
 COPY src src
 RUN ./gradlew --no-daemon bootJar -x test
 
@@ -11,7 +11,11 @@ FROM eclipse-temurin:21-jre
 ARG UPLOAD_DIR=/data/uploads
 ENV UPLOAD_DIR=${UPLOAD_DIR} TZ=Asia/Seoul
 WORKDIR /app
-RUN mkdir -p "${UPLOAD_DIR}"
-COPY --from=build /workspace/build/libs/*.jar app.jar
+RUN groupadd --system farmlink \
+    && useradd --system --gid farmlink --no-create-home farmlink \
+    && mkdir -p "${UPLOAD_DIR}" \
+    && chown farmlink:farmlink "${UPLOAD_DIR}"
+COPY --from=build /workspace/build/libs/app.jar app.jar
+USER farmlink
 EXPOSE 8080
 ENTRYPOINT ["java", "-jar", "app.jar"]
