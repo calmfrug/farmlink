@@ -39,6 +39,10 @@ if [ -f scripts/check_traceability.py ]; then
   else step "traceability (report)" . python3 scripts/check_traceability.py; fi
 fi
 
+if [ -d docs ] && [ -f scripts/check_docs.py ]; then
+  step "docs: 설계 문서 기계 검사" . python3 scripts/check_docs.py
+else skip docs "docs/ 없음 (로컬 전용)"; fi
+
 echo; echo "===== 요약 ====="
 printf '%s\n' "${results[@]}"
 if [ "$failed" = 0 ]; then echo "결과: 통과"; else echo "결과: 실패"; fi
