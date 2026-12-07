@@ -1,0 +1,6 @@
+dist
+coverage
+package-lock.json
+# 생성 파일 (ADR-022)
+src/api/openapi.json
+src/api/schema.d.ts
