@@ -9,7 +9,12 @@ import org.testcontainers.mysql.MySQLContainer;
 @SpringBootTest
 public abstract class IntegrationTestBase {
 
-  private static final MySQLContainer MYSQL = new MySQLContainer("mysql:8.4");
+  private static final MySQLContainer MYSQL =
+      new MySQLContainer("mysql:8.4")
+          .withEnv("TZ", "Asia/Seoul")
+          .withCommand("--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci")
+          .withUrlParam("serverTimezone", "Asia/Seoul")
+          .withUrlParam("characterEncoding", "UTF-8");
 
   static {
     MYSQL.start();

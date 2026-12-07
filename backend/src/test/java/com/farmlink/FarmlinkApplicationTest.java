@@ -8,10 +8,12 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 class FarmlinkApplicationTest extends IntegrationTestBase {
 
   @Autowired private ApplicationContext context;
+  @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
   @DisplayName("애플리케이션 컨텍스트가 Testcontainers MySQL로 뜬다")
@@ -23,5 +25,21 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
   @DisplayName("Flyway 자동 설정이 활성화되어 Flyway 빈이 있다")
   void flywayBeanExists() {
     assertThat(context.getBeansOfType(Flyway.class)).isNotEmpty();
+  }
+
+  @Test
+  @DisplayName("테스트 MySQL의 시간대와 문자셋이 compose 설정과 같다")
+  void mysqlSettingsMatchCompose() {
+    String systemTimeZone = jdbcTemplate.queryForObject("SELECT @@system_time_zone", String.class);
+    String sessionOffset =
+        jdbcTemplate.queryForObject(
+            "SELECT TIME_FORMAT(TIMEDIFF(NOW(), UTC_TIMESTAMP()), '%H:%i')", String.class);
+    String collation = jdbcTemplate.queryForObject("SELECT @@collation_server", String.class);
+    String charset = jdbcTemplate.queryForObject("SELECT @@character_set_server", String.class);
+
+    assertThat(systemTimeZone).isEqualTo("KST");
+    assertThat(sessionOffset).isEqualTo("09:00");
+    assertThat(collation).isEqualTo("utf8mb4_unicode_ci");
+    assertThat(charset).isEqualTo("utf8mb4");
   }
 }
