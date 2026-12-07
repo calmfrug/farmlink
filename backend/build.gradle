@@ -35,6 +35,24 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
+// Docker 밖에서 실행해도 시간대를 Asia/Seoul로 맞춘다.
+tasks.withType(Test).configureEach {
+    systemProperty 'user.timezone', 'Asia/Seoul'
+}
+
+tasks.named('bootRun') {
+    systemProperty 'user.timezone', 'Asia/Seoul'
+}
+
+// plain jar를 만들지 않고 실행 jar 이름을 고정한다 (Dockerfile이 이 이름으로 복사한다).
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('bootJar') {
+    archiveFileName = 'app.jar'
+}
+
 tasks.named('test') {
     useJUnitPlatform()
     finalizedBy 'jacocoTestReport'
