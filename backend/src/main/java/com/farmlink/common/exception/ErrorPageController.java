@@ -3,7 +3,10 @@ package com.farmlink.common.exception;
 import io.swagger.v3.oas.annotations.Hidden;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.webmvc.error.ErrorController;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,6 +15,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Hidden
 @RestController
 public class ErrorPageController implements ErrorController {
+
+  private static final Logger log = LoggerFactory.getLogger(ErrorPageController.class);
 
   @RequestMapping("/error")
   ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
@@ -22,6 +27,9 @@ public class ErrorPageController implements ErrorController {
           case 413 -> ErrorCode.PAYLOAD_TOO_LARGE;
           default -> ErrorCode.INTERNAL_ERROR;
         };
-    return ResponseEntity.status(code.status()).body(ErrorResponse.of(code));
+    log.warn("ERROR 디스패치 status={}", status);
+    return ResponseEntity.status(code.status())
+        .contentType(MediaType.APPLICATION_JSON)
+        .body(ErrorResponse.of(code));
   }
 }

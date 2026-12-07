@@ -18,6 +18,7 @@ public class RequestIdFilter extends OncePerRequestFilter implements Ordered {
 
   public static final String HEADER = "X-Request-Id";
   public static final String MDC_KEY = "requestId";
+  public static final String ATTRIBUTE = RequestIdFilter.class.getName() + ".REQUEST_ID";
   private static final Pattern VALID = Pattern.compile("[A-Za-z0-9-]{1,64}");
 
   @Override
@@ -26,14 +27,29 @@ public class RequestIdFilter extends OncePerRequestFilter implements Ordered {
   }
 
   @Override
+  protected boolean shouldNotFilterErrorDispatch() {
+    return false;
+  }
+
+  @Override
+  protected boolean shouldNotFilterAsyncDispatch() {
+    return false;
+  }
+
+  private static String resolve(HttpServletRequest request) {
+    String incoming = request.getHeader(HEADER);
+    return incoming != null && VALID.matcher(incoming).matches()
+        ? incoming
+        : UUID.randomUUID().toString();
+  }
+
+  @Override
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    String incoming = request.getHeader(HEADER);
-    String id =
-        incoming != null && VALID.matcher(incoming).matches()
-            ? incoming
-            : UUID.randomUUID().toString();
+    // ERROR·ASYNC 재디스패치에는 처음 정한 값을 그대로 쓴다.
+    String id = request.getAttribute(ATTRIBUTE) instanceof String s ? s : resolve(request);
+    request.setAttribute(ATTRIBUTE, id);
     response.setHeader(HEADER, id);
     MDC.put(MDC_KEY, id);
     try {

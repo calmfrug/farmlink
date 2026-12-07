@@ -1,10 +1,12 @@
 package com.farmlink.common.exception;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -13,26 +15,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.IntegrationTestBase;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import java.io.IOException;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DeadlockLoserDataAccessException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
+import org.springframework.web.multipart.MultipartFile;
 
 @Import(GlobalExceptionHandlerTest.Probe.class)
+@ExtendWith(OutputCaptureExtension.class)
 class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
@@ -183,10 +196,180 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
   }
 
+  private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
+
+  @Test
+  @DisplayName("필수 요청 헤더가 없으면 400 INVALID_INPUT이고 field는 헤더 이름이다")
+  void missingHeader() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/header"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("X-Probe"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISSING));
+  }
+
+  @Test
+  @DisplayName("메서드 파라미터 제약을 어기면 400 INVALID_INPUT이고 field는 요청 파라미터 이름이다")
+  void methodParamConstraint() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/min").param("page_size", "0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("page_size"));
+  }
+
+  @Test
+  @DisplayName("JSON만 내는 경로에 Accept text/csv면 400 INVALID_INPUT이다")
+  void notAcceptable() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/json-only").header("Accept", "text/csv"))
+        .andExpect(status().isBadRequest())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+  }
+
+  @Test
+  @DisplayName("타입 불일치와 필수 누락의 fieldErrors message는 문서 문구다")
+  void fieldMessages() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/query").param("count", "abc"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISMATCH));
+    mockMvc
+        .perform(get("/__probe__/query"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISSING));
+  }
+
+  @Test
+  @DisplayName("@ModelAttribute 숫자 필드에 문자가 오면 타입 불일치 문구이고 변환 문구와 입력값이 없다")
+  void modelAttributeMismatch() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/model").param("page", "abc"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("page"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISMATCH))
+        .andExpect(content().string(not(containsString("abc"))))
+        .andExpect(content().string(not(containsString("convert"))));
+  }
+
+  @Test
+  @DisplayName("@Valid @RequestBody와 제약 있는 @RequestParam을 함께 받을 때 본문 필드 오류의 field는 본문 필드 이름이다")
+  void bodyFieldWithParamConstraint() throws Exception {
+    mockMvc
+        .perform(
+            post("/__probe__/body-and-param")
+                .param("size", "5")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"name\":\"\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+  }
+
+  @Test
+  @DisplayName("필수 multipart part가 없으면 400 INVALID_INPUT이고 field는 part 이름이다")
+  void missingPart() throws Exception {
+    mockMvc
+        .perform(multipart("/__probe__/part"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("file"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISSING));
+  }
+
+  @Test
+  @DisplayName("PessimisticLockingFailureException은 409 CONFLICT_RETRY다")
+  void pessimisticLocking() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/pessimistic"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
+  }
+
+  @Test
+  @DisplayName("Accept text/html로 없는 /api/ 경로를 부르면 404 NOT_FOUND이고 Content-Type은 JSON이다")
+  void notFoundWithHtmlAccept() throws Exception {
+    mockMvc
+        .perform(get("/api/__nothing__").header("Accept", "text/html"))
+        .andExpect(status().isNotFound())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("경로 변수 매핑 누락 같은 서버 설정 오류는 500 INTERNAL_ERROR다")
+  void missingPathVariableIsServerError() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/broken-path"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+  }
+
+  @Test
+  @DisplayName("클라이언트 연결 끊김은 ERROR 로그를 남기지 않는다")
+  void clientAbortNotLogged(CapturedOutput output) throws Exception {
+    mockMvc.perform(get("/__probe__/abort-async"));
+    mockMvc.perform(get("/__probe__/abort-io"));
+    assertThat(output.getAll()).doesNotContain("처리하지 못한 예외");
+  }
+
   @TestComponent
   @RestController
   static class Probe {
     record Body(@NotBlank String name, @Size(max = 3) String memo) {}
+
+    public static class Paging {
+      private int page;
+
+      public int getPage() {
+        return page;
+      }
+
+      public void setPage(int page) {
+        this.page = page;
+      }
+    }
+
+    @GetMapping("/__probe__/header")
+    void header(@RequestHeader("X-Probe") String h) {}
+
+    @GetMapping("/__probe__/min")
+    void min(@RequestParam("page_size") @Min(1) int pageSize) {}
+
+    @GetMapping(value = "/__probe__/json-only", produces = MediaType.APPLICATION_JSON_VALUE)
+    String jsonOnly() {
+      return "{}";
+    }
+
+    @GetMapping("/__probe__/model")
+    void model(Paging paging) {}
+
+    @PostMapping("/__probe__/body-and-param")
+    void bodyAndParam(@Valid @RequestBody Body body, @RequestParam("size") @Min(1) int size) {}
+
+    @PostMapping("/__probe__/part")
+    void part(@RequestPart("file") MultipartFile file) {}
+
+    @GetMapping("/__probe__/pessimistic")
+    void pessimistic() {
+      throw new PessimisticLockingFailureException("x");
+    }
+
+    @GetMapping("/__probe__/broken-path")
+    void brokenPath(@PathVariable("nothing") String nothing) {}
+
+    @GetMapping("/__probe__/abort-async")
+    void abortAsync() throws Exception {
+      throw new AsyncRequestNotUsableException("gone");
+    }
+
+    @GetMapping("/__probe__/abort-io")
+    void abortIo() throws Exception {
+      throw new org.apache.catalina.connector.ClientAbortException(new IOException("broken pipe"));
+    }
 
     @GetMapping("/__probe__/not-found")
     void notFound() {
