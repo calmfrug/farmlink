@@ -47,6 +47,9 @@ public class PayloadTooLargeAdvice {
     if (bytes < 0) {
       return "제한 없음";
     }
+    if (bytes == 0) {
+      return "0B";
+    }
     if (bytes % (1024 * 1024) == 0) {
       return (bytes / (1024 * 1024)) + "MB";
     }

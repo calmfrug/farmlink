@@ -43,17 +43,20 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
 
   @LocalServerPort private int port;
 
-  private HttpResponse<String> upload(int sizeBytes) throws Exception {
+  private HttpResponse<String> upload(int... fileSizesBytes) throws Exception {
     String boundary = "----farmlink";
     ByteArrayOutputStream body = new ByteArrayOutputStream();
-    body.write(
-        ("--"
-                + boundary
-                + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\""
-                + "\r\nContent-Type: application/octet-stream\r\n\r\n")
-            .getBytes(StandardCharsets.UTF_8));
-    body.write(new byte[sizeBytes]);
-    body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+    for (int sizeBytes : fileSizesBytes) {
+      body.write(
+          ("--"
+                  + boundary
+                  + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.bin\""
+                  + "\r\nContent-Type: application/octet-stream\r\n\r\n")
+              .getBytes(StandardCharsets.UTF_8));
+      body.write(new byte[sizeBytes]);
+      body.write("\r\n".getBytes(StandardCharsets.UTF_8));
+    }
+    body.write(("--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
     HttpRequest request =
         HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/test/upload"))
             .header("Content-Type", "multipart/form-data; boundary=" + boundary)
@@ -74,9 +77,19 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("9MB 요청도 413 PAYLOAD_TOO_LARGE JSON으로 거절한다")
-  void largeOversizedUploadStillReturns413Json() throws Exception {
+  @DisplayName("파일 하나가 9MB로 파일당 한도(5MB)를 크게 넘어도 413 PAYLOAD_TOO_LARGE JSON으로 거절한다")
+  void singleLargeFileOverPerFileLimitReturns413Json() throws Exception {
     HttpResponse<String> response = upload(9 * 1024 * 1024);
+
+    assertThat(response.statusCode()).isEqualTo(413);
+    assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
+  }
+
+  @Test
+  @DisplayName("파일당 5MB 이하여도 합계가 요청 전체 10MB를 넘으면 413 PAYLOAD_TOO_LARGE JSON으로 거절한다")
+  void totalOverRequestLimitReturns413Json() throws Exception {
+    int fourMb = 4 * 1024 * 1024;
+    HttpResponse<String> response = upload(fourMb, fourMb, fourMb);
 
     assertThat(response.statusCode()).isEqualTo(413);
     assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");

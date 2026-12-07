@@ -32,4 +32,10 @@ class PayloadTooLargeAdviceFormatTest {
   void formatsUnlimited() {
     assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofBytes(-1))).isEqualTo("제한 없음");
   }
+
+  @Test
+  @DisplayName("0은 0B로 표시한다")
+  void formatsZero() {
+    assertThat(PayloadTooLargeAdvice.formatSize(DataSize.ofBytes(0))).isEqualTo("0B");
+  }
 }
