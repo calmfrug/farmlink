@@ -1,0 +1,45 @@
+package com.farmlink.common.exception;
+
+import org.springframework.http.HttpStatus;
+
+/** API "오류 코드" 표와 같다. SERVICE_UNAVAILABLE은 nginx가 만드는 응답이라 backend는 던지지 않는다. */
+public enum ErrorCode {
+  INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
+  FILE_INVALID(HttpStatus.BAD_REQUEST, "올릴 수 없는 파일입니다. 형식과 장수를 확인하세요."),
+  UNAUTHORIZED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+  FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
+  CSRF_INVALID(HttpStatus.FORBIDDEN, "보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요."),
+  ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 계정입니다. 관리자에게 문의하세요."),
+  NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
+  METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "허용하지 않는 요청 방식입니다."),
+  INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),
+  CONFLICT_RETRY(HttpStatus.CONFLICT, "잠시 후 다시 시도하세요."),
+  HEADCOUNT_FULL(HttpStatus.CONFLICT, "모집 인원이 마감되었습니다."),
+  SCHEDULE_CONFLICT(HttpStatus.CONFLICT, "작업자가 같은 날짜에 이미 수락된 근무가 있습니다."),
+  DUPLICATE(HttpStatus.CONFLICT, "이미 처리된 요청입니다."),
+  BLOCKED(HttpStatus.CONFLICT, "차단 관계인 회원의 공고에는 지원할 수 없습니다."),
+  WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다."),
+  REVIEW_WINDOW_CLOSED(HttpStatus.CONFLICT, "평가 기간이 지났습니다."),
+  TOO_MANY_ROWS(HttpStatus.CONFLICT, "엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요."),
+  PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청이 너무 큽니다. 파일 크기를 줄이세요."),
+  UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다."),
+  LOGIN_LOCKED(HttpStatus.LOCKED, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."),
+  INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류입니다. 잠시 후 다시 시도하세요."),
+  SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요.");
+
+  private final HttpStatus status;
+  private final String message;
+
+  ErrorCode(HttpStatus status, String message) {
+    this.status = status;
+    this.message = message;
+  }
+
+  public HttpStatus status() {
+    return status;
+  }
+
+  public String message() {
+    return message;
+  }
+}

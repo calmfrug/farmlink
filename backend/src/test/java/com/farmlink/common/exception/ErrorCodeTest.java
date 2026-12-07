@@ -1,0 +1,52 @@
+package com.farmlink.common.exception;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class ErrorCodeTest {
+
+  private record Row(int status, String message) {}
+
+  /** API "오류 코드" 표의 복사본이다. 표가 바뀌면 함께 바꾼다. */
+  private static Map<String, Row> table() {
+    Map<String, Row> t = new LinkedHashMap<>();
+    t.put("INVALID_INPUT", new Row(400, "입력값이 올바르지 않습니다."));
+    t.put("FILE_INVALID", new Row(400, "올릴 수 없는 파일입니다. 형식과 장수를 확인하세요."));
+    t.put("UNAUTHORIZED", new Row(401, "로그인이 필요합니다."));
+    t.put("FORBIDDEN", new Row(403, "접근 권한이 없습니다."));
+    t.put("CSRF_INVALID", new Row(403, "보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요."));
+    t.put("ACCOUNT_SUSPENDED", new Row(403, "정지된 계정입니다. 관리자에게 문의하세요."));
+    t.put("NOT_FOUND", new Row(404, "대상을 찾을 수 없습니다."));
+    t.put("METHOD_NOT_ALLOWED", new Row(405, "허용하지 않는 요청 방식입니다."));
+    t.put("INVALID_STATE", new Row(409, "현재 상태에서는 처리할 수 없습니다."));
+    t.put("CONFLICT_RETRY", new Row(409, "잠시 후 다시 시도하세요."));
+    t.put("HEADCOUNT_FULL", new Row(409, "모집 인원이 마감되었습니다."));
+    t.put("SCHEDULE_CONFLICT", new Row(409, "작업자가 같은 날짜에 이미 수락된 근무가 있습니다."));
+    t.put("DUPLICATE", new Row(409, "이미 처리된 요청입니다."));
+    t.put("BLOCKED", new Row(409, "차단 관계인 회원의 공고에는 지원할 수 없습니다."));
+    t.put("WITHDRAW_BLOCKED", new Row(409, "진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다."));
+    t.put("REVIEW_WINDOW_CLOSED", new Row(409, "평가 기간이 지났습니다."));
+    t.put("TOO_MANY_ROWS", new Row(409, "엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요."));
+    t.put("PAYLOAD_TOO_LARGE", new Row(413, "요청이 너무 큽니다. 파일 크기를 줄이세요."));
+    t.put("UNSUPPORTED_MEDIA_TYPE", new Row(415, "지원하지 않는 요청 형식입니다."));
+    t.put("LOGIN_LOCKED", new Row(423, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."));
+    t.put("INTERNAL_ERROR", new Row(500, "일시적인 오류입니다. 잠시 후 다시 시도하세요."));
+    t.put("SERVICE_UNAVAILABLE", new Row(503, "서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요."));
+    return t;
+  }
+
+  @Test
+  @DisplayName("ErrorCode는 API 오류 코드 표와 code 이름, HTTP 상태, 기본 message가 같다")
+  void matchesApiTable() {
+    Map<String, Row> actual = new LinkedHashMap<>();
+    for (ErrorCode c : ErrorCode.values()) {
+      actual.put(c.name(), new Row(c.status().value(), c.message()));
+    }
+
+    assertThat(actual).containsExactlyInAnyOrderEntriesOf(table());
+  }
+}
