@@ -18,4 +18,4 @@ RUN groupadd --system --gid 10001 farmlink \
 COPY --from=build /workspace/build/libs/app.jar app.jar
 USER farmlink
 EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "-jar", "app.jar"]
