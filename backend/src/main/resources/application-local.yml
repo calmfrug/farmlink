@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true
+
+farmlink:
+  upload-dir: build/uploads
