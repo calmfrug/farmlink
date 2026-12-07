@@ -1,19 +1,24 @@
 package com.farmlink;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.farmlink.support.IntegrationTestBase;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.MockMvc;
 
+@AutoConfigureMockMvc
 class FarmlinkApplicationTest extends IntegrationTestBase {
 
   @Autowired private ApplicationContext context;
   @Autowired private JdbcTemplate jdbcTemplate;
+  @Autowired private MockMvc mockMvc;
 
   @Test
   @DisplayName("애플리케이션 컨텍스트가 Testcontainers MySQL로 뜬다")
@@ -41,5 +46,14 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
     assertThat(sessionOffset).isEqualTo("09:00");
     assertThat(collation).isEqualTo("utf8mb4_unicode_ci");
     assertThat(charset).isEqualTo("utf8mb4");
+  }
+
+  @Test
+  @DisplayName("다른 테스트의 업로드 probe 엔드포인트가 /v3/api-docs에 섞이지 않는다")
+  void apiDocsDoNotContainTestEndpoints() throws Exception {
+    String apiDocs =
+        mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+
+    assertThat(apiDocs).doesNotContain("/test/upload");
   }
 }

@@ -25,6 +25,8 @@ public class PayloadTooLargeAdvice {
     return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE)
         .body(
             new ErrorBody(
-                "PAYLOAD_TOO_LARGE", "파일 크기가 한도를 넘었습니다. 사진은 파일당 5MB 이하로 줄여 다시 시도하세요.", List.of()));
+                "PAYLOAD_TOO_LARGE",
+                "요청 크기가 한도를 넘었습니다. 사진은 파일당 5MB, 요청 전체는 10MB 이하로 줄여 다시 시도하세요.",
+                List.of()));
   }
 }

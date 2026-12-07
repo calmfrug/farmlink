@@ -18,6 +18,9 @@ server:
   port: 8080
   # nginx가 보내는 X-Forwarded-* 헤더를 사용한다.
   forward-headers-strategy: framework
+  tomcat:
+    # 한도 초과 후 남은 본문을 끝까지 읽어 413을 돌려준다 (기본 2MB면 연결을 끊어 502가 된다).
+    max-swallow-size: 10MB
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml

@@ -13,10 +13,27 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseBody;
+import org.springframework.web.multipart.MultipartFile;
 
 /** multipart 한도는 실제 서블릿 컨테이너가 검사하므로 MockMvc 대신 임의 포트 서버로 검증한다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(PayloadTooLargeAdviceTest.UploadProbe.class)
 class PayloadTooLargeAdviceTest extends IntegrationTestBase {
+
+  /** 이 테스트에만 켜지는 업로드 엔드포인트다. 프로필이 활성일 때만 등록되므로 다른 테스트 컨텍스트와 /v3/api-docs에 섞이지 않는다. */
+  @Controller
+  @ResponseBody
+  static class UploadProbe {
+    @PostMapping("/test/upload")
+    long upload(@RequestParam("file") MultipartFile file) {
+      return file.getSize();
+    }
+  }
 
   @LocalServerPort private int port;
 
@@ -47,6 +64,15 @@ class PayloadTooLargeAdviceTest extends IntegrationTestBase {
     assertThat(response.statusCode()).isEqualTo(413);
     assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
     assertThat(response.body()).contains("\"fieldErrors\":[]");
+  }
+
+  @Test
+  @DisplayName("요청 전체가 9MB여도 연결이 끊기지 않고 413 PAYLOAD_TOO_LARGE JSON을 받는다")
+  void largeOversizedUploadStillReturns413Json() throws Exception {
+    HttpResponse<String> response = upload(9 * 1024 * 1024);
+
+    assertThat(response.statusCode()).isEqualTo(413);
+    assertThat(response.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
   }
 
   @Test
