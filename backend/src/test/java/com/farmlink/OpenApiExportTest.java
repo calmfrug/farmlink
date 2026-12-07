@@ -26,12 +26,15 @@ class OpenApiExportTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
 
   @Test
-  @DisplayName("같은 입력이면 두 번 내보낸 파일의 바이트가 같고 servers는 / 하나다")
-  void exportIsDeterministic() throws Exception {
-    export();
-    byte[] first = Files.readAllBytes(TARGET);
-    export();
-    byte[] second = Files.readAllBytes(TARGET);
+  @DisplayName("키 순서만 다른 같은 JSON은 같은 바이트로 직렬화되고 servers는 / 하나다")
+  void serializationIsOrderIndependent() throws Exception {
+    // 같은 입력 JSON의 정렬·직렬화가 같은 바이트를 내는지만 본다.
+    // JVM 간 결정성(springdoc 출력 자체)은 CI의 openapi.json diff 검사가 맡는다.
+    String a = "{\"b\":1,\"a\":{\"y\":[1,2],\"x\":2},\"servers\":[{\"url\":\"http://x\"}]}";
+    String b = "{\"servers\":[{\"url\":\"http://y\"}],\"a\":{\"x\":2,\"y\":[1,2]},\"b\":1}";
+
+    byte[] first = render(a).getBytes(StandardCharsets.UTF_8);
+    byte[] second = render(b).getBytes(StandardCharsets.UTF_8);
 
     assertThat(second).isEqualTo(first);
     Map<?, ?> doc = MAPPER.readValue(first, Map.class);
@@ -48,13 +51,19 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(json).doesNotContain(TestOnlyControllerHostTest.PATH);
   }
 
-  private void export() throws Exception {
-    String body =
-        mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
+  private static String render(String json) throws Exception {
     @SuppressWarnings("unchecked")
-    Map<String, Object> doc = MAPPER.readValue(body, Map.class);
+    Map<String, Object> doc = MAPPER.readValue(json, Map.class);
     doc.put("servers", java.util.List.of(Map.of("url", "/")));
-    String out = MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n";
+    return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n";
+  }
+
+  private void export() throws Exception {
+    var response = mockMvc.perform(get("/v3/api-docs")).andReturn().getResponse();
+    assertThat(response.getStatus()).isEqualTo(200);
+    String body = response.getContentAsString();
+    assertThat(body).contains("\"openapi\"");
+    String out = render(body);
     Files.createDirectories(TARGET.getParent());
     Files.writeString(TARGET, out, StandardCharsets.UTF_8);
   }

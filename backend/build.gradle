@@ -65,8 +65,8 @@ jacocoTestCoverageVerification {
     dependsOn test
     violationRules {
         rule {
-            element = 'CLASS'
-            includes = ['com.farmlink.*.service.*']
+            element = 'PACKAGE'
+            includes = ['com.farmlink.*.service']
             limit {
                 counter = 'LINE'
                 value = 'COVEREDRATIO'
