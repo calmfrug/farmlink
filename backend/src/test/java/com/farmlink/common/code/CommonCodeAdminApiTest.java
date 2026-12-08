@@ -117,7 +117,12 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.useYn").value("N"));
 
-    mockMvc.perform(get("/api/codes/CROP")).andExpect(jsonPath("$[*].code", not(hasItem("APPLE"))));
+    mockMvc
+        .perform(get("/api/codes/CROP"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$", hasSize(9)))
+        .andExpect(jsonPath("$[*].code", hasItem("PEAR")))
+        .andExpect(jsonPath("$[*].code", not(hasItem("APPLE"))));
     mockMvc
         .perform(get("/api/admin/codes/CROP").session(session("ADMIN")))
         .andExpect(status().isOk())
