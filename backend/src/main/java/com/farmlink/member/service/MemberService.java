@@ -125,17 +125,13 @@ public class MemberService {
   }
 
   MemberMe toMemberMe(Member member) {
-    String regionName =
-        member.getRegionCode() == null
-            ? null
-            : commonCodeService.findNameIncludingInactive(REGION, member.getRegionCode());
     return new MemberMe(
         member.getId(),
         member.getEmail(),
         member.getName(),
         member.getPhone(),
         member.getRegionCode(),
-        regionName,
+        member.getRegionName(),
         member.getMemberType(),
         member.getStatus(),
         member.getGradeCode(),
