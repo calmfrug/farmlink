@@ -47,18 +47,12 @@ class PatchFieldSchemaConverter implements ModelConverter {
         && original.getTypes() != null
         && !original.getTypes().isEmpty()
         && original.getAnyOf() == null) {
-      schema = new Schema<>();
-      schema.setSpecVersion(original.getSpecVersion());
-      schema.setTypes(new java.util.LinkedHashSet<>(original.getTypes()));
-      schema.setFormat(original.getFormat());
-      schema.setDescription(original.getDescription());
-      schema.setEnum(original.getEnum());
-      schema.setMinLength(original.getMinLength());
-      schema.setMaxLength(original.getMaxLength());
-      schema.setPattern(original.getPattern());
-      schema.setMinimum(original.getMinimum());
-      schema.setMaximum(original.getMaximum());
-      schema.setItems(original.getItems());
+      schema = deepCopy(original);
+      if (schema.getEnum() != null && !schema.getEnum().contains(null)) {
+        java.util.List<Object> values = new java.util.ArrayList<>(schema.getEnum());
+        values.add(null);
+        schema.setEnum(values);
+      }
       schema.addType("null");
     } else {
       Schema nullSchema = new Schema<>();
@@ -68,6 +62,17 @@ class PatchFieldSchemaConverter implements ModelConverter {
       schema.addAnyOfItem(nullSchema);
     }
     return schema;
+  }
+
+  /** 원본 속성을 빠짐없이 복사한다. 원본(공유 컴포넌트일 수 있음)은 바꾸지 않는다. */
+  @SuppressWarnings("rawtypes")
+  private static Schema deepCopy(Schema original) {
+    try {
+      var mapper = io.swagger.v3.core.util.Json31.mapper();
+      return mapper.readValue(mapper.writeValueAsString(original), Schema.class);
+    } catch (Exception e) {
+      throw new IllegalStateException("스키마 복사 실패", e);
+    }
   }
 
   private static Type innerType(Type type) {

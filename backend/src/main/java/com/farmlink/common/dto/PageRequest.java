@@ -9,8 +9,8 @@ import jakarta.validation.constraints.Min;
  */
 public record PageRequest(
     @Min(value = 0, message = "페이지 번호는 0 이상으로 입력하세요.") Integer page,
-    @Min(value = 1, message = "페이지 크기는 1~100로 입력하세요.")
-        @Max(value = 100, message = "페이지 크기는 1~100로 입력하세요.")
+    @Min(value = 1, message = "페이지 크기는 1~100 사이로 입력하세요.")
+        @Max(value = 100, message = "페이지 크기는 1~100 사이로 입력하세요.")
         Integer size) {
 
   public static final int DEFAULT_SIZE = 20;
