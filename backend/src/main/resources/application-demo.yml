@@ -6,5 +6,5 @@ springdoc:
 
 farmlink:
   admin:
-    email: ${ADMIN_EMAIL}
-    password: ${ADMIN_PASSWORD}
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

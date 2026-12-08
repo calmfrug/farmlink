@@ -8,5 +8,5 @@ farmlink:
   cookie-secure: true
   allowed-hosts: ${ALLOWED_HOSTS:}
   admin:
-    email: ${ADMIN_EMAIL}
-    password: ${ADMIN_PASSWORD}
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}
