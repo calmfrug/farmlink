@@ -1,13 +1,21 @@
 package com.farmlink.job.service;
 
 import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
@@ -70,6 +78,48 @@ public class JobService {
     mapper.insert(post);
     mapper.insertWorkDates(post.getId(), workDates);
     return converter.toPosterView(mapper.findDetailRow(post.getId()), workDates);
+  }
+
+  @Transactional(readOnly = true)
+  public JobView requireViewable(Long jobId, Viewer viewer) {
+    JobViewRow row = mapper.findViewRow(jobId);
+    if (row == null || !viewable(row, viewer)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return new JobView(
+        row.id(), row.posterId(), row.status(), row.firstWorkDate(), row.lastWorkDate());
+  }
+
+  @Transactional(readOnly = true)
+  public JobDetail get(Long jobId, Long viewerId, boolean admin) {
+    Viewer viewer = new Viewer(viewerId, admin);
+    JobView view = requireViewable(jobId, viewer);
+    JobDetailRow row = mapper.findDetailRow(view.id());
+    boolean ownerOrAdmin = admin || viewer.isMember(view.posterId());
+    Long applicantId = viewerId != null && !admin ? viewerId : null;
+    return converter.toDetail(
+        row,
+        mapper.findWorkDates(view.id()),
+        mapper.findFiles(view.id()),
+        ownerOrAdmin,
+        applicantId);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<JobSummary> listMine(Long posterId, JobStatus status, PageRequest page) {
+    List<JobSummary> content =
+        mapper.findMine(posterId, status, page.size(), page.offset()).stream()
+            .map(converter::toMineSummary)
+            .toList();
+    return PageResponse.of(content, page, mapper.countMine(posterId, status));
+  }
+
+  private static boolean viewable(JobViewRow row, Viewer viewer) {
+    if (viewer.admin() || viewer.isMember(row.posterId())) {
+      return true;
+    }
+    boolean publicStatus = row.status() != JobStatus.PENDING && row.status() != JobStatus.REJECTED;
+    return publicStatus && row.posterStatus() == MemberStatus.ACTIVE;
   }
 
   private void requireActivePoster(Long posterId) {

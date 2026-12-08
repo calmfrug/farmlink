@@ -1,0 +1,106 @@
+package com.farmlink.job;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobSummaryRow;
+import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.ApplicationActivityChecker;
+import com.farmlink.job.service.JobDetailConverter;
+import com.farmlink.job.service.JobService;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+
+class JobMineServiceTest {
+
+  private static final long POSTER_ID = 7L;
+  private static final PageRequest PAGE = new PageRequest(0, 20);
+
+  private final JobMapper mapper = mock(JobMapper.class);
+  private final ApplicationActivityChecker checker = mock(ApplicationActivityChecker.class);
+
+  @Test
+  @DisplayName("[JOB-01] 본인 공고 PENDING·REJECTED·OPEN과 CLOSED를 내 공고로 조회하면 editable은 앞의 셋만 true다")
+  void editableOnlyForPendingRejectedOpen() {
+    stubRows(
+        row(1, JobStatus.PENDING),
+        row(2, JobStatus.REJECTED),
+        row(3, JobStatus.OPEN),
+        row(4, JobStatus.CLOSED));
+
+    List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
+
+    assertThat(content).extracting(JobSummary::id).containsExactly(1L, 2L, 3L, 4L);
+    assertThat(content).extracting(JobSummary::editable).containsExactly(true, true, true, false);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 지원 이력이 없으면 PENDING·REJECTED·OPEN의 deletable이 true고 CLOSED는 false다")
+  void deletableWithoutApplications() {
+    stubRows(row(1, JobStatus.PENDING), row(2, JobStatus.OPEN), row(3, JobStatus.CLOSED));
+
+    List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
+
+    assertThat(content).extracting(JobSummary::deletable).containsExactly(true, true, false);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-13) 지원 이력이 있다고 답하는 ApplicationActivityChecker면 내 공고의 deletable이 false다")
+  void notDeletableWithApplications() {
+    stubRows(row(1, JobStatus.OPEN));
+    when(checker.hasAnyApplication(1L)).thenReturn(true);
+
+    List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
+
+    assertThat(content).extracting(JobSummary::editable).containsExactly(true);
+    assertThat(content).extracting(JobSummary::deletable).containsExactly(false);
+  }
+
+  private void stubRows(JobSummaryRow... rows) {
+    when(mapper.findMine(eq(POSTER_ID), any(), eq(20), eq(0L))).thenReturn(List.of(rows));
+    when(mapper.countMine(eq(POSTER_ID), any())).thenReturn((long) rows.length);
+  }
+
+  @SuppressWarnings("unchecked")
+  private JobService service() {
+    ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
+    when(provider.getIfAvailable(any(Supplier.class))).thenReturn(checker);
+    return new JobService(mapper, null, null, new JobDetailConverter(provider), Clock.systemUTC());
+  }
+
+  private static JobSummaryRow row(long id, JobStatus status) {
+    return new JobSummaryRow(
+        id,
+        "제목",
+        "47",
+        "경북",
+        "APPLE",
+        "사과",
+        "HARVEST",
+        "수확",
+        LocalDate.of(2031, 4, 1),
+        LocalDate.of(2031, 4, 1),
+        1,
+        120000,
+        3,
+        0,
+        status,
+        POSTER_ID,
+        "김농부",
+        "SPROUT",
+        null,
+        LocalDateTime.of(2031, 3, 1, 9, 0));
+  }
+}

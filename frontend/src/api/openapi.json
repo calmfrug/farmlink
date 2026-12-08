@@ -385,6 +385,92 @@
         },
         "type" : "object"
       },
+      "JobSummary" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "cropCode" : {
+            "type" : "string"
+          },
+          "cropName" : {
+            "type" : "string"
+          },
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "deletable" : {
+            "type" : "boolean"
+          },
+          "editable" : {
+            "type" : "boolean"
+          },
+          "firstWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "headcount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "posterAvgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "posterGradeCode" : {
+            "type" : "string"
+          },
+          "posterId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "posterName" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "remainingHeadcount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED" ],
+            "type" : "string"
+          },
+          "thumbnailFileId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "workDayCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "workTypeCode" : {
+            "type" : "string"
+          },
+          "workTypeName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "LoginRequest" : {
         "properties" : {
           "email" : {
@@ -606,6 +692,33 @@
           },
           "status" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseJobSummary" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/JobSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1241,6 +1354,79 @@
               }
             },
             "description" : "Created"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/mine" : {
+      "get" : {
+        "operationId" : "mine",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/{id}" : {
+      "get" : {
+        "operationId" : "get_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "job-controller" ]

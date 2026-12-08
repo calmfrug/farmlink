@@ -1,14 +1,21 @@
 package com.farmlink.job.controller;
 
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -26,5 +33,21 @@ public class JobController {
   JobDetail create(
       @AuthenticationPrincipal LoginMember login, @Valid @RequestBody JobCreateRequest request) {
     return jobService.create(login.id(), request);
+  }
+
+  @GetMapping("/api/jobs/{id:\\d+}")
+  JobDetail get(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    if (login == null) {
+      return jobService.get(id, null, false);
+    }
+    return jobService.get(id, login.id(), "ADMIN".equals(login.memberType()));
+  }
+
+  @GetMapping("/api/jobs/mine")
+  PageResponse<JobSummary> mine(
+      @AuthenticationPrincipal LoginMember login,
+      @RequestParam(required = false) JobStatus status,
+      @Valid PageRequest page) {
+    return jobService.listMine(login.id(), status, page);
   }
 }

@@ -39,4 +39,48 @@
   <select id="findWorkDates" resultType="java.time.LocalDate">
     SELECT work_date FROM job_post_date WHERE job_post_id = #{jobPostId} ORDER BY work_date
   </select>
+
+  <select id="findViewRow" resultType="com.farmlink.job.domain.JobViewRow">
+    SELECT j.id, j.poster_id, j.status, j.first_work_date, j.last_work_date,
+           m.status AS poster_status
+    FROM job_post j
+    JOIN member m ON m.id = j.poster_id
+    WHERE j.id = #{id}
+  </select>
+
+  <select id="findFiles" resultType="com.farmlink.job.dto.JobFileItem">
+    SELECT id, original_name, content_type, size_bytes
+    FROM job_post_file
+    WHERE job_post_id = #{jobPostId}
+    ORDER BY id
+  </select>
+
+  <sql id="mineWhere">
+    WHERE j.poster_id = #{posterId}
+    <if test="status != null">AND j.status = #{status}</if>
+  </sql>
+
+  <select id="findMine" resultType="com.farmlink.job.domain.JobSummaryRow">
+    SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
+           c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
+           j.first_work_date, j.last_work_date,
+           (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
+           j.daily_wage, j.headcount, j.accepted_count, j.status, j.poster_id,
+           m.name AS poster_name, m.grade_code AS poster_grade_code,
+           (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
+           j.created_at
+    FROM job_post j
+    JOIN member m ON m.id = j.poster_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    LEFT JOIN common_code c ON c.group_code = 'CROP' AND c.code = j.crop_code
+    LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = j.work_type_code
+    <include refid="mineWhere"/>
+    ORDER BY j.created_at DESC, j.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countMine" resultType="long">
+    SELECT COUNT(*) FROM job_post j
+    <include refid="mineWhere"/>
+  </select>
 </mapper>
