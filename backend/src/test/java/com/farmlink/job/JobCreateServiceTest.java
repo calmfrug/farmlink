@@ -8,7 +8,6 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
-import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
@@ -21,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class JobCreateServiceTest extends IntegrationTestBase {
 
+  private static final Instant NOW = Instant.parse("2026-12-08T03:00:00Z");
   private static final LocalDate TODAY = LocalDate.of(2026, 12, 8);
 
   @Autowired JobMapper mapper;
@@ -47,7 +48,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    Clock fixed = Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+    Clock fixed = Clock.fixed(NOW, ZoneId.of("Asia/Seoul"));
     service = new JobService(mapper, memberService, commonCodeService, converter, fixed);
     posterId = MemberFixture.insert(jdbc, passwordEncoder, "poster@farm.com", "USER", "ACTIVE");
   }
@@ -55,7 +56,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] (E-08) 오늘 + 61일 작업일은 400 INVALID_INPUT, field workDates다")
   void rejectsDayAfterWindow() {
-    assertWorkDatesRejected(List.of(TODAY.plusDays(61)), JobInputRules.WORK_DATES_RANGE_MESSAGE);
+    assertWorkDatesRejected(List.of(TODAY.plusDays(61)), "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.");
   }
 
   @Test
@@ -71,15 +72,27 @@ class JobCreateServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] Clock 고정, 등록하면 createdAt과 job_post의 created_at, updated_at이 고정 시각이다")
+  void recordsFixedTime() {
+    JobDetail created = service.create(posterId, request(List.of(TODAY.plusDays(2))));
+
+    assertThat(created.createdAt().toInstant()).isEqualTo(NOW);
+    Map<String, Object> row =
+        jdbc.queryForMap("SELECT created_at, updated_at FROM job_post WHERE id = ?", created.id());
+    assertThat(row.get("created_at").toString()).startsWith("2026-12-08T12:00");
+    assertThat(row.get("updated_at").toString()).startsWith("2026-12-08T12:00");
+  }
+
+  @Test
   @DisplayName("[JOB-01] (E-08) 작업일 0개는 400 INVALID_INPUT, field workDates다")
   void rejectsNoWorkDates() {
-    assertWorkDatesRejected(List.of(), JobInputRules.WORK_DATES_COUNT_MESSAGE);
+    assertWorkDatesRejected(List.of(), "작업일을 1일 이상 고르세요.");
   }
 
   @Test
   @DisplayName("[JOB-01] (E-08) 작업일 15개는 400 INVALID_INPUT, field workDates다")
   void rejectsFifteenWorkDates() {
-    assertWorkDatesRejected(days(15), JobInputRules.WORK_DATES_COUNT_MESSAGE);
+    assertWorkDatesRejected(days(15), "작업일은 최대 14일까지 고르세요.");
   }
 
   @Test
@@ -95,7 +108,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @DisplayName("[JOB-01] (E-08) 같은 날짜가 두 번 든 작업일은 400 INVALID_INPUT, field workDates다")
   void rejectsDuplicateWorkDates() {
     assertWorkDatesRejected(
-        List.of(TODAY.plusDays(2), TODAY.plusDays(2)), JobInputRules.WORK_DATES_DUPLICATE_MESSAGE);
+        List.of(TODAY.plusDays(2), TODAY.plusDays(2)), "같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.");
   }
 
   @Test

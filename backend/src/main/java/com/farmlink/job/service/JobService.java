@@ -89,8 +89,11 @@ public class JobService {
     if (dates.stream().anyMatch(d -> !d.isAfter(today) || d.isAfter(last))) {
       throw invalidWorkDates(JobInputRules.WORK_DATES_RANGE_MESSAGE);
     }
-    if (dates.isEmpty() || dates.size() > JobInputRules.WORK_DATES_MAX) {
-      throw invalidWorkDates(JobInputRules.WORK_DATES_COUNT_MESSAGE);
+    if (dates.isEmpty()) {
+      throw invalidWorkDates(JobInputRules.WORK_DATES_EMPTY_MESSAGE);
+    }
+    if (dates.size() > JobInputRules.WORK_DATES_MAX) {
+      throw invalidWorkDates(JobInputRules.WORK_DATES_TOO_MANY_MESSAGE);
     }
     if (new HashSet<>(dates).size() != dates.size()) {
       throw invalidWorkDates(JobInputRules.WORK_DATES_DUPLICATE_MESSAGE);
@@ -100,6 +103,8 @@ public class JobService {
 
   private static BusinessException invalidWorkDates(String message) {
     return new BusinessException(
-        ErrorCode.INVALID_INPUT, message, List.of(new FieldError("workDates", message)));
+        ErrorCode.INVALID_INPUT,
+        ErrorCode.INVALID_INPUT.message(),
+        List.of(new FieldError("workDates", message)));
   }
 }

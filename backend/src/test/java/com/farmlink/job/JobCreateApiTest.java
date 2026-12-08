@@ -4,15 +4,17 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.job.dto.JobInputRules;
-import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -33,7 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 @Transactional
-class JobCreateApiTest extends IntegrationTestBase {
+class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
 
@@ -42,6 +44,8 @@ class JobCreateApiTest extends IntegrationTestBase {
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired Clock clock;
 
+  private static final Instant NOW = Instant.parse("2031-03-10T03:00:00Z");
+
   private final JsonMapper json = JsonMapper.builder().build();
   private MockHttpSession user;
   private long userId;
@@ -49,6 +53,7 @@ class JobCreateApiTest extends IntegrationTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
+    doReturn(NOW).when(clock).instant();
     today = LocalDate.now(clock);
     userId = MemberFixture.insert(jdbc, passwordEncoder, "poster@farm.com", "USER", "ACTIVE");
     user = login("poster@farm.com");
@@ -104,11 +109,13 @@ class JobCreateApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-08) 오늘 날짜가 든 작업일은 400 INVALID_INPUT, field workDates다")
+  @DisplayName(
+      "[JOB-01] (E-08) Clock 고정, 오늘 날짜가 든 작업일은 400 INVALID_INPUT, message는 공통 문구, field workDates다")
   void todayIsRejected() throws Exception {
     create(body("workDates", List.of(today.toString(), today.plusDays(2).toString())))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.message").value("입력값이 올바르지 않습니다."))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
         .andExpect(
             jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
@@ -121,15 +128,21 @@ class JobCreateApiTest extends IntegrationTestBase {
       delimiter = '|',
       value = {
         "title|abcd|제목은 5~100자로 입력하세요.",
+        "address|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|주소는 200자 이하로 입력하세요.",
         "headcount|0|모집 인원은 1~50명으로 입력하세요.",
         "headcount|51|모집 인원은 1~50명으로 입력하세요.",
-        "dailyWage|9000|일당은 10,000원 이상 1,000,000원 이하로 입력하세요.",
-        "dailyWage|1001000|일당은 10,000원 이상 1,000,000원 이하로 입력하세요.",
-        "dailyWage|15500|일당은 1,000원 단위로 입력하세요."
+        "dailyWage|9000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
+        "dailyWage|9500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
+        "dailyWage|10500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
+        "dailyWage|1001000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
+        "dailyWage|1000500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
+        "dailyWage|15500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요."
       })
-  @DisplayName("[JOB-01] PRD 6절을 벗어난 title, headcount, dailyWage는 400 INVALID_INPUT이고 그 field다")
+  @DisplayName(
+      "[JOB-01] PRD 6절을 벗어난 title, address, headcount, dailyWage는 400 INVALID_INPUT이고 그 field다")
   void invalidFields(String field, String value, String message) throws Exception {
-    Object typed = "title".equals(field) ? value : Integer.valueOf(value);
+    Object typed =
+        "title".equals(field) || "address".equals(field) ? value : Integer.valueOf(value);
 
     create(body(field, typed))
         .andExpect(status().isBadRequest())
@@ -162,7 +175,7 @@ class JobCreateApiTest extends IntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("종료 시간은 시작 시간보다 늦어야 합니다."));
 
     assertThat(jobCount()).isZero();
   }

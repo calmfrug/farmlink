@@ -32,11 +32,7 @@ public record JobCreateRequest(
         @Min(value = JobInputRules.HEADCOUNT_MIN, message = JobInputRules.HEADCOUNT_MESSAGE)
         @Max(value = JobInputRules.HEADCOUNT_MAX, message = JobInputRules.HEADCOUNT_MESSAGE)
         Integer headcount,
-    @NotNull(message = REQUIRED)
-        @Min(value = JobInputRules.DAILY_WAGE_MIN, message = JobInputRules.DAILY_WAGE_MESSAGE)
-        @Max(value = JobInputRules.DAILY_WAGE_MAX, message = JobInputRules.DAILY_WAGE_MESSAGE)
-        @WageUnit
-        Integer dailyWage,
+    @NotNull(message = REQUIRED) @DailyWage Integer dailyWage,
     @Size(max = JobInputRules.DESCRIPTION_MAX, message = JobInputRules.DESCRIPTION_MESSAGE)
         String description,
     @NotNull(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> workDates) {}

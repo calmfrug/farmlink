@@ -11,21 +11,24 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 @Documented
-@Constraint(validatedBy = WageUnit.Validator.class)
+@Constraint(validatedBy = DailyWage.Validator.class)
 @Target({ElementType.FIELD, ElementType.PARAMETER, ElementType.RECORD_COMPONENT})
 @Retention(RetentionPolicy.RUNTIME)
-public @interface WageUnit {
+public @interface DailyWage {
 
-  String message() default JobInputRules.DAILY_WAGE_UNIT_MESSAGE;
+  String message() default JobInputRules.DAILY_WAGE_MESSAGE;
 
   Class<?>[] groups() default {};
 
   Class<? extends Payload>[] payload() default {};
 
-  class Validator implements ConstraintValidator<WageUnit, Integer> {
+  class Validator implements ConstraintValidator<DailyWage, Integer> {
     @Override
     public boolean isValid(Integer value, ConstraintValidatorContext context) {
-      return value == null || value % JobInputRules.DAILY_WAGE_UNIT == 0;
+      return value == null
+          || (value >= JobInputRules.DAILY_WAGE_MIN
+              && value <= JobInputRules.DAILY_WAGE_MAX
+              && value % JobInputRules.DAILY_WAGE_UNIT == 0);
     }
   }
 }

@@ -170,8 +170,6 @@
           },
           "dailyWage" : {
             "format" : "int32",
-            "maximum" : 1000000,
-            "minimum" : 10000,
             "type" : "integer"
           },
           "description" : {
