@@ -271,6 +271,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
         jdbc.queryForObject(
             "SELECT changes FROM member_history WHERE member_id = ?", String.class, memberId());
     String hash = column("password", String.class);
+    assertThat(changes).contains("\"email\"").contains("new@farm.com");
     assertThat(changes).doesNotContain("password").doesNotContain(hash).doesNotContain("farm5678");
   }
 
