@@ -19,7 +19,7 @@ public record UpdateMemberRequest(
   }
 
   public void validate() {
-    if (name.isNull()) {
+    if (name.isNull() || name.isValue() && name.value().isBlank()) {
       throw invalid("name", MemberInputRules.REQUIRED);
     }
     if (name.isValue()) {

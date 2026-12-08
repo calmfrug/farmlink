@@ -50,6 +50,25 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(json).doesNotContain("/__test-only__");
   }
 
+  @Test
+  @DisplayName("내 정보 조회·변경·비밀번호 변경 operation에는 인증 주체에서 새어 나온 query 파라미터가 없다")
+  void myInfoOperationsHaveNoPrincipalParameters() throws Exception {
+    export();
+    Map<String, Object> doc =
+        MAPPER.readValue(
+            Files.readString(TARGET, StandardCharsets.UTF_8), new TypeReference<>() {});
+    Map<String, Map<String, Map<String, Object>>> paths = cast(doc.get("paths"));
+
+    assertThat(paths.get("/api/members/me").get("get")).doesNotContainKey("parameters");
+    assertThat(paths.get("/api/members/me").get("patch")).doesNotContainKey("parameters");
+    assertThat(paths.get("/api/members/me/password").get("patch")).doesNotContainKey("parameters");
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> T cast(Object value) {
+    return (T) value;
+  }
+
   private static String render(String json) throws Exception {
     Map<String, Object> doc = MAPPER.readValue(json, new TypeReference<>() {});
     doc.put("servers", java.util.List.of(Map.of("url", "/")));

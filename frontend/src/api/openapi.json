@@ -267,22 +267,6 @@
     "/api/members/me" : {
       "get" : {
         "operationId" : "getMe",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "id",
-          "required" : false,
-          "schema" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "memberType",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -299,22 +283,6 @@
       },
       "patch" : {
         "operationId" : "updateMe",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "id",
-          "required" : false,
-          "schema" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "memberType",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -343,22 +311,6 @@
     "/api/members/me/password" : {
       "patch" : {
         "operationId" : "changePassword",
-        "parameters" : [ {
-          "in" : "query",
-          "name" : "id",
-          "required" : false,
-          "schema" : {
-            "format" : "int64",
-            "type" : "integer"
-          }
-        }, {
-          "in" : "query",
-          "name" : "memberType",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
-        } ],
         "requestBody" : {
           "content" : {
             "application/json" : {

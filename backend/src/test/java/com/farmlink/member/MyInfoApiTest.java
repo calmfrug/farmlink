@@ -11,9 +11,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +48,7 @@ class MyInfoApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired Clock clock;
 
   @Test
   @DisplayName("[MEM-03] 로그인한 USER가 내 정보를 조회하면 200이고 본인 정보가 온다")
@@ -146,7 +150,8 @@ class MyInfoApiTest extends IntegrationTestBase {
     patchMe(login(EMAIL), "{\"name\":null,\"phone\":null}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.REQUIRED));
 
     assertThat(column("name")).isEqualTo("김농부");
     assertThat(column("phone")).isEqualTo("010-1234-5678");
@@ -181,28 +186,46 @@ class MyInfoApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-03] 값을 바꾸면 updated_at이 Clock 시각으로 바뀐다")
+  @DisplayName("[MEM-03] 값을 바꾸면 updated_at이 요청 전후의 Clock 시각 사이로 바뀐다")
   void updateChangesUpdatedAt() throws Exception {
     insert(EMAIL, "USER");
+    MockHttpSession session = login(EMAIL);
+    LocalDateTime before = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
 
-    patchMe(login(EMAIL), "{\"name\":\"박농부\"}").andExpect(status().isOk());
+    patchMe(session, "{\"name\":\"박농부\"}").andExpect(status().isOk());
 
+    LocalDateTime after = LocalDateTime.now(clock);
     LocalDateTime updatedAt =
         jdbc.queryForObject("SELECT updated_at FROM member", LocalDateTime.class);
-    assertThat(updatedAt).isAfter(LocalDateTime.of(2026, 12, 1, 9, 0));
+    assertThat(updatedAt).isBetween(before, after);
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {"{\"name\":\"김\"}", "{\"name\":\"\"}", "{\"name\":\"가나다라마바사아자차카타파하가나다라마바사\"}"})
-  @DisplayName("[MEM-03] PRD 6절을 어긴 name은 400 INVALID_INPUT(name)이다")
+  @ValueSource(strings = {"{\"name\":\"김\"}", "{\"name\":\"가나다라마바사아자차카타파하가나다라마바사\"}"})
+  @DisplayName("[MEM-03] PRD 6절 길이를 어긴 name은 400 INVALID_INPUT(name)이고 길이 문구다")
   void invalidName(String body) throws Exception {
     insert(EMAIL, "USER");
 
     patchMe(login(EMAIL), body)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.NAME_MESSAGE));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"{\"name\":\"\"}", "{\"name\":\"   \"}"})
+  @DisplayName("[MEM-03] 빈 문자열이나 공백만 있는 name은 400 INVALID_INPUT(name)이고 필수 문구이며 값이 바뀌지 않는다")
+  void blankName(String body) throws Exception {
+    insert(EMAIL, "USER");
+
+    patchMe(login(EMAIL), body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.REQUIRED));
+
+    assertThat(column("name")).isEqualTo("김농부");
   }
 
   @ParameterizedTest
@@ -219,7 +242,8 @@ class MyInfoApiTest extends IntegrationTestBase {
     patchMe(login(EMAIL), body)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("phone")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("phone")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.PHONE_MESSAGE));
   }
 
   @ParameterizedTest
@@ -232,7 +256,8 @@ class MyInfoApiTest extends IntegrationTestBase {
     patchMe(login(EMAIL), "{\"regionCode\":\"" + regionCode + "\"}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("regionCode")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("regionCode")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 값입니다. 목록에서 다시 고르세요."));
   }
 
   @Test
@@ -256,7 +281,8 @@ class MyInfoApiTest extends IntegrationTestBase {
     changePassword(login(EMAIL), "wrong1234", NEW_PASSWORD)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("currentPassword")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("currentPassword")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호가 맞지 않습니다."));
 
     loginRequest(EMAIL, PASSWORD).andExpect(status().isOk());
   }
@@ -270,7 +296,8 @@ class MyInfoApiTest extends IntegrationTestBase {
     changePassword(login(EMAIL), PASSWORD, newPassword)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("newPassword")));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("newPassword")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.PASSWORD_MESSAGE));
   }
 
   @Test
