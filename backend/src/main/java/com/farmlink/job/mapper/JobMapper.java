@@ -34,4 +34,23 @@ public interface JobMapper {
       @Param("offset") long offset);
 
   long countMine(@Param("posterId") Long posterId, @Param("status") JobStatus status);
+
+  List<JobSummaryRow> search(
+      @Param("regionCode") String regionCode,
+      @Param("cropCode") String cropCode,
+      @Param("workTypeCode") String workTypeCode,
+      @Param("dateFrom") LocalDate dateFrom,
+      @Param("dateTo") LocalDate dateTo,
+      @Param("minWage") Integer minWage,
+      @Param("orderBy") String orderBy,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countSearch(
+      @Param("regionCode") String regionCode,
+      @Param("cropCode") String cropCode,
+      @Param("workTypeCode") String workTypeCode,
+      @Param("dateFrom") LocalDate dateFrom,
+      @Param("dateTo") LocalDate dateTo,
+      @Param("minWage") Integer minWage);
 }

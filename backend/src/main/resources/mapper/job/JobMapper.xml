@@ -55,25 +55,33 @@
     ORDER BY id
   </select>
 
+  <sql id="summaryColumns">
+    j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
+    c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
+    j.first_work_date, j.last_work_date,
+    (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
+    j.daily_wage, j.headcount, j.accepted_count, j.status, j.poster_id,
+    m.name AS poster_name, m.grade_code AS poster_grade_code,
+    (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
+    j.created_at
+  </sql>
+
+  <sql id="summaryJoins">
+    JOIN member m ON m.id = j.poster_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    LEFT JOIN common_code c ON c.group_code = 'CROP' AND c.code = j.crop_code
+    LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = j.work_type_code
+  </sql>
+
   <sql id="mineWhere">
     WHERE j.poster_id = #{posterId}
     <if test="status != null">AND j.status = #{status}</if>
   </sql>
 
   <select id="findMine" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
-           c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
-           j.first_work_date, j.last_work_date,
-           (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
-           j.daily_wage, j.headcount, j.accepted_count, j.status, j.poster_id,
-           m.name AS poster_name, m.grade_code AS poster_grade_code,
-           (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
-           j.created_at
+    SELECT <include refid="summaryColumns"/>
     FROM job_post j
-    JOIN member m ON m.id = j.poster_id
-    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
-    LEFT JOIN common_code c ON c.group_code = 'CROP' AND c.code = j.crop_code
-    LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = j.work_type_code
+    <include refid="summaryJoins"/>
     <include refid="mineWhere"/>
     ORDER BY j.created_at DESC, j.id DESC
     LIMIT #{limit} OFFSET #{offset}
@@ -82,5 +90,34 @@
   <select id="countMine" resultType="long">
     SELECT COUNT(*) FROM job_post j
     <include refid="mineWhere"/>
+  </select>
+
+  <sql id="searchVisible">
+    j.status = 'OPEN' AND m.status = 'ACTIVE'
+  </sql>
+
+  <sql id="searchWhere">
+    WHERE <include refid="searchVisible"/>
+    <if test="regionCode != null">AND j.region_code = #{regionCode}</if>
+    <if test="cropCode != null">AND j.crop_code = #{cropCode}</if>
+    <if test="workTypeCode != null">AND j.work_type_code = #{workTypeCode}</if>
+    <if test="minWage != null">AND j.daily_wage >= #{minWage}</if>
+    <if test="dateFrom != null">AND j.last_work_date >= #{dateFrom}</if>
+    <if test="dateTo != null">AND j.first_work_date &lt;= #{dateTo}</if>
+  </sql>
+
+  <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
+    SELECT <include refid="summaryColumns"/>
+    FROM job_post j
+    <include refid="summaryJoins"/>
+    <include refid="searchWhere"/>
+    ORDER BY ${orderBy}
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM job_post j
+    JOIN member m ON m.id = j.poster_id
+    <include refid="searchWhere"/>
   </select>
 </mapper>

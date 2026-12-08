@@ -6,6 +6,7 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
@@ -33,6 +34,14 @@ public class JobController {
   JobDetail create(
       @AuthenticationPrincipal LoginMember login, @Valid @RequestBody JobCreateRequest request) {
     return jobService.create(login.id(), request);
+  }
+
+  @GetMapping("/api/jobs")
+  PageResponse<JobSummary> search(
+      @AuthenticationPrincipal LoginMember login,
+      @Valid JobSearchRequest request,
+      @Valid PageRequest page) {
+    return jobService.search(request, login == null ? null : login.id(), page);
   }
 
   @GetMapping("/api/jobs/{id:\\d+}")

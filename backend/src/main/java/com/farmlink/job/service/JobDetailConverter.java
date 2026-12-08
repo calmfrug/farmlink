@@ -74,7 +74,16 @@ public class JobDetailConverter {
         ownerOrAdmin ? activityChecker.hasActiveApplication(row.id()) : null);
   }
 
+  JobSummary toSearchSummary(JobSummaryRow row) {
+    return toSummary(row, null, null);
+  }
+
   JobSummary toMineSummary(JobSummaryRow row) {
+    boolean editable = isEditable(row.status());
+    return toSummary(row, editable, editable && !activityChecker.hasAnyApplication(row.id()));
+  }
+
+  private JobSummary toSummary(JobSummaryRow row, Boolean editable, Boolean deletable) {
     return new JobSummary(
         row.id(),
         row.title(),
@@ -97,8 +106,8 @@ public class JobDetailConverter {
         null,
         row.thumbnailFileId(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
-        isEditable(row.status()),
-        isEditable(row.status()) && !activityChecker.hasAnyApplication(row.id()));
+        editable,
+        deletable);
   }
 
   private static boolean isEditable(JobStatus status) {
