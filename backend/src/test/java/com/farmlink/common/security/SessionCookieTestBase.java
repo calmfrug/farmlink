@@ -12,13 +12,11 @@ import java.util.List;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.context.annotation.Import;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** MockMvc에는 서블릿 컨테이너의 세션 쿠키 설정이 없어 실제 Tomcat을 띄워 Set-Cookie를 본다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@Import(SessionCookieTestBase.Probe.class)
 abstract class SessionCookieTestBase extends IntegrationTestBase {
 
   @LocalServerPort int port;

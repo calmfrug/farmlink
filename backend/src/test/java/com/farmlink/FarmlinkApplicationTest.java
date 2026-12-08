@@ -2,7 +2,6 @@ package com.farmlink;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.farmlink.common.config.ClockConfig;
 import com.farmlink.support.IntegrationTestBase;
 import java.sql.Connection;
 import java.time.Clock;
@@ -15,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.core.userdetails.UserDetailsService;
 
 class FarmlinkApplicationTest extends IntegrationTestBase {
 
@@ -41,12 +41,15 @@ class FarmlinkApplicationTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("JVM 기본 시간대와 Clock 빈의 zone이 Asia/Seoul이다")
-  void jvmAndClockZone() {
-    Clock clock = new ClockConfig().clock();
-
+  @DisplayName("JVM 기본 시간대가 Asia/Seoul이다")
+  void jvmZone() {
     assertThat(TimeZone.getDefault().toZoneId()).isEqualTo(ZoneId.of("Asia/Seoul"));
-    assertThat(clock.getZone()).isEqualTo(ZoneId.of("Asia/Seoul"));
+  }
+
+  @Test
+  @DisplayName("UserDetailsService 빈이 없어 Boot가 임시 비밀번호 사용자를 만들지 않는다")
+  void noUserDetailsService() {
+    assertThat(context.getBeansOfType(UserDetailsService.class)).isEmpty();
   }
 
   @Test

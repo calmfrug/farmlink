@@ -52,6 +52,9 @@ public class ApiSecurityHandlers
   }
 
   static void write(HttpServletResponse response, ErrorCode code) throws IOException {
+    if (response.isCommitted()) {
+      return;
+    }
     response.setStatus(code.status().value());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding("UTF-8");

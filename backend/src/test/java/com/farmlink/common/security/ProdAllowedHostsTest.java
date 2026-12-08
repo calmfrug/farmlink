@@ -9,8 +9,12 @@ import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInstance;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
@@ -34,21 +38,54 @@ class ProdAllowedHostsTest {
   @Test
   @DisplayName("prod 프로필이고 ALLOWED_HOSTS가 없으면 컨텍스트 기동이 실패한다")
   void prodWithoutAllowedHostsFailsToStart() {
-    assumeTrue(System.getenv("ALLOWED_HOSTS") == null, "ALLOWED_HOSTS가 export돼 있음");
+    assumeTrue(notConfigured("ALLOWED_HOSTS"), "ALLOWED_HOSTS가 환경 변수나 시스템 속성으로 설정돼 있음");
     assertStartFails();
   }
 
   @Test
-  @DisplayName("prod 프로필이고 ALLOWED_HOSTS=example.com이면 허용 Host 검사로 기동이 실패하지 않는다")
-  void prodWithAllowedHostsStarts() {
-    try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
-      context
-          .getBean(org.springframework.jdbc.core.JdbcTemplate.class)
-          .update("DELETE FROM member WHERE member_type = 'ADMIN'");
+  @DisplayName("prod 프로필이고 ALLOWED_HOSTS 항목에 포트가 붙어 있으면 컨텍스트 기동이 실패한다")
+  void prodWithPortInAllowedHostsFailsToStart() {
+    assertStartFails("--ALLOWED_HOSTS=example.com:8080");
+  }
+
+  @Nested
+  @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+  @DisplayName("prod 프로필이고 ALLOWED_HOSTS=example.com이면")
+  class WithExampleHost {
+
+    ConfigurableApplicationContext context;
+
+    @BeforeAll
+    void start() {
+      context = run("--ALLOWED_HOSTS=example.com");
+    }
+
+    @AfterAll
+    void stop() {
+      context.getBean(JdbcTemplate.class).update("DELETE FROM member WHERE member_type = 'ADMIN'");
+      context.close();
+    }
+
+    @Test
+    @DisplayName("farmlink.allowed-hosts에 example.com이 바인딩된다")
+    void bindsAllowedHosts() {
       assertThat(context.getEnvironment().getProperty("farmlink.allowed-hosts"))
           .isEqualTo("example.com");
+    }
+
+    @Test
+    @DisplayName("Host가 example.com인 요청은 방화벽을 통과한다")
+    void allowsConfiguredHost() {
       StrictHttpFirewall firewall = context.getBean(StrictHttpFirewall.class);
+
       assertThat(firewall.getFirewalledRequest(requestTo("example.com"))).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Host가 evil.com인 요청은 방화벽이 거절한다")
+    void rejectsOtherHost() {
+      StrictHttpFirewall firewall = context.getBean(StrictHttpFirewall.class);
+
       assertThatThrownBy(() -> firewall.getFirewalledRequest(requestTo("evil.com")))
           .isInstanceOf(RequestRejectedException.class);
     }
@@ -66,16 +103,14 @@ class ProdAllowedHostsTest {
   @Test
   @DisplayName("ADMIN이 이미 있어도 prod 프로필을 ADMIN_PASSWORD 미설정으로 기동하면 설정 바인딩 검증 실패로 실패한다")
   void prodWithoutAdminPasswordFailsToStartEvenWithExistingAdmin() {
-    assumeTrue(System.getenv("ADMIN_PASSWORD") == null, "ADMIN_PASSWORD가 export돼 있음");
+    assumeTrue(notConfigured("ADMIN_PASSWORD"), "ADMIN_PASSWORD가 환경 변수나 시스템 속성으로 설정돼 있음");
     JdbcTemplate jdbc =
         new JdbcTemplate(
             new DriverManagerDataSource(
                 IntegrationTestBase.jdbcUrl(),
                 IntegrationTestBase.dbUsername(),
                 IntegrationTestBase.dbPassword()));
-    try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
-      context.getId();
-    }
+    run("--ALLOWED_HOSTS=example.com").close();
     try {
       jdbc.update("DELETE FROM member WHERE member_type = 'ADMIN'");
       MemberFixture.insert(
@@ -88,6 +123,10 @@ class ProdAllowedHostsTest {
     } finally {
       jdbc.update("DELETE FROM member WHERE member_type = 'ADMIN'");
     }
+  }
+
+  private static boolean notConfigured(String name) {
+    return System.getenv(name) == null && System.getProperty(name) == null;
   }
 
   private static MockHttpServletRequest requestTo(String host) {
@@ -133,12 +172,7 @@ class ProdAllowedHostsTest {
   }
 
   private void assertStartFails(String... extraArgs) {
-    assertThatThrownBy(
-            () -> {
-              try (ConfigurableApplicationContext context = run(extraArgs)) {
-                context.getId();
-              }
-            })
+    assertThatThrownBy(() -> run(extraArgs).close())
         .rootCause()
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("farmlink.allowed-hosts");
