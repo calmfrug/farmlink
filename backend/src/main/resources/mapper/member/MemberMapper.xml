@@ -19,10 +19,14 @@
        #{gradeCode}, #{createdAt}, #{updatedAt})
   </insert>
 
+  <sql id="memberRowColumns">
+    m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status, m.grade_code,
+    m.grade_locked_until, m.login_fail_count, m.login_locked_until, m.withdrawn_at, m.created_at,
+    m.updated_at
+  </sql>
+
   <sql id="memberColumns">
-    m.id, m.email, m.name, m.phone, m.region_code, r.code_name AS region_name, m.member_type,
-    m.status, m.grade_code, g.grade_name, m.grade_locked_until, m.login_fail_count,
-    m.login_locked_until, m.withdrawn_at, m.created_at, m.updated_at
+    <include refid="memberRowColumns"/>, r.code_name AS region_name, g.grade_name
   </sql>
 
   <sql id="memberTables">
@@ -38,9 +42,9 @@
   </select>
 
   <select id="findByIdForUpdate" resultType="com.farmlink.member.domain.Member">
-    SELECT id, email, password, name, phone, region_code, member_type, status, updated_at
-    FROM member
-    WHERE id = #{id}
+    SELECT m.password, <include refid="memberRowColumns"/>
+    FROM member m
+    WHERE m.id = #{id}
     FOR UPDATE
   </select>
 
