@@ -11,6 +11,7 @@ public class Member {
   private String name;
   private String phone;
   private String regionCode;
+  private String regionName;
   private MemberType memberType;
   private MemberStatus status;
   private String gradeCode;
@@ -79,6 +80,10 @@ public class Member {
 
   public String getRegionCode() {
     return regionCode;
+  }
+
+  public String getRegionName() {
+    return regionName;
   }
 
   public MemberType getMemberType() {

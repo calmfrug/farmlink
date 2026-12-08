@@ -39,16 +39,17 @@ public interface MemberMapper {
 
   MemberStatus findStatusById(@Param("id") Long id);
 
-  Member findAdminDetailById(@Param("id") Long id);
-
   MemberActivity findActivity(@Param("memberId") Long memberId);
 
   List<Member> search(
       @Param("condition") AdminMemberSearchRequest condition,
-      @Param("keyword") String keyword,
+      @Param("nameKeyword") String nameKeyword,
+      @Param("emailKeyword") String emailKeyword,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
   long countSearch(
-      @Param("condition") AdminMemberSearchRequest condition, @Param("keyword") String keyword);
+      @Param("condition") AdminMemberSearchRequest condition,
+      @Param("nameKeyword") String nameKeyword,
+      @Param("emailKeyword") String emailKeyword);
 }

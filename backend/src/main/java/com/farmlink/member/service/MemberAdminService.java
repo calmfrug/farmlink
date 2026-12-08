@@ -31,17 +31,19 @@ public class MemberAdminService {
   @Transactional(readOnly = true)
   public PageResponse<MemberAdminDetail> search(
       AdminMemberSearchRequest request, PageRequest page) {
-    String keyword = normalizeKeyword(request.keyword());
+    String keyword = request.keyword() == null ? "" : request.keyword().strip();
+    String nameKeyword = keyword.isEmpty() ? null : escapeLike(keyword);
+    String emailKeyword = keyword.isEmpty() ? null : escapeLike(EmailNormalizer.normalize(keyword));
     List<MemberAdminDetail> content =
-        mapper.search(request, keyword, page.size(), page.offset()).stream()
+        mapper.search(request, nameKeyword, emailKeyword, page.size(), page.offset()).stream()
             .map(member -> toDetail(member, null))
             .toList();
-    return PageResponse.of(content, page, mapper.countSearch(request, keyword));
+    return PageResponse.of(content, page, mapper.countSearch(request, nameKeyword, emailKeyword));
   }
 
   @Transactional(readOnly = true)
   public MemberAdminDetail get(Long memberId) {
-    Member member = mapper.findAdminDetailById(memberId);
+    Member member = mapper.findById(memberId);
     if (member == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
@@ -59,11 +61,6 @@ public class MemberAdminService {
 
   private static OffsetDateTime toOffset(LocalDateTime value) {
     return value == null ? null : value.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
-  }
-
-  private static String normalizeKeyword(String keyword) {
-    String normalized = EmailNormalizer.normalize(keyword);
-    return normalized == null || normalized.isEmpty() ? null : escapeLike(normalized);
   }
 
   private static String escapeLike(String value) {
