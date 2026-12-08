@@ -71,7 +71,9 @@ public class GlobalExceptionHandler {
     List<FieldError> fields = new ArrayList<>();
     for (ParameterValidationResult r : e.getParameterValidationResults()) {
       if (r instanceof ParameterErrors pe) {
-        fields.addAll(toFieldErrors(pe.getFieldErrors()));
+        String prefix = pe.getContainerIndex() == null ? "" : "[" + pe.getContainerIndex() + "].";
+        toFieldErrors(pe.getFieldErrors())
+            .forEach(f -> fields.add(new FieldError(prefix + f.field(), f.message())));
       } else {
         String name = parameterName(r.getMethodParameter());
         r.getResolvableErrors()

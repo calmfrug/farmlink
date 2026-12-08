@@ -26,7 +26,13 @@ public class ErrorPageController implements ErrorController {
           case 413 -> ErrorCode.PAYLOAD_TOO_LARGE;
           default -> ErrorCode.INTERNAL_ERROR;
         };
-    log.warn("ERROR 디스패치 status={}", status);
+    Object cause = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
+    String type = cause instanceof Throwable t ? t.getClass().getName() : "-";
+    if (code == ErrorCode.INTERNAL_ERROR) {
+      log.error("ERROR 디스패치 status={} type={}", status, type);
+    } else {
+      log.warn("ERROR 디스패치 status={} type={}", status, type);
+    }
     return ResponseEntity.status(code.status())
         .contentType(MediaType.APPLICATION_JSON)
         .body(ErrorResponse.of(code));
