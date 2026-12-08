@@ -21,7 +21,9 @@ public abstract class IntegrationTestBase {
           .withCommand(
               "--character-set-server=utf8mb4",
               "--collation-server=utf8mb4_0900_ai_ci",
-              "--default-time-zone=+09:00");
+              "--default-time-zone=+09:00",
+              // 캐시된 테스트 컨텍스트마다 Hikari 풀(최대 10)을 따로 연다. 기본값 151로는 컨텍스트가 늘면 연결이 모자란다.
+              "--max-connections=500");
 
   static {
     MYSQL.start();
