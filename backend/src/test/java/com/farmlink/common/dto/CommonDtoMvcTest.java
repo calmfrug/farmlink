@@ -25,6 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Import({CommonDtoMvcTest.Probe.class, ProbeSecurityConfig.class})
 class CommonDtoMvcTest extends IntegrationTestBase {
 
+  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
+  private static final String PAGE_MESSAGE = "페이지 번호는 0 이상으로 입력하세요.";
+  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력하세요.";
+  private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
   static final String LIST = "/__test-only__/dto/list";
   static final String REASON = "/__test-only__/dto/reason";
   static final String PATCH = "/__test-only__/dto/patch";
@@ -98,7 +103,8 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .perform(get(LIST).param("size", size))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(SIZE_MESSAGE));
   }
 
   @Test
@@ -108,7 +114,8 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .perform(get(LIST).param("page", "-1"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("page"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("page"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(PAGE_MESSAGE));
   }
 
   @Test
@@ -118,7 +125,8 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .perform(get(LIST).param("page", "abc"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("page"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("page"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISMATCH));
   }
 
   @ParameterizedTest
@@ -131,7 +139,10 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .perform(post(REASON).contentType(MediaType.APPLICATION_JSON).content(json))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message")
+                .value(body.equals("{}") ? REQUIRED : REASON_MESSAGE));
   }
 
   @ParameterizedTest

@@ -44,6 +44,14 @@ class SignupApiTest extends IntegrationTestBase {
     return Stream.of("farm1234", passwordOfLength(64));
   }
 
+  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
+  private static final String PASSWORD_MESSAGE =
+      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
+  private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
+  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
+  private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+
   private static String emailOfLength(int length) {
     String local = "a".repeat(64);
     return local + "@" + "b".repeat(length - local.length() - ".com".length() - 1) + ".com";
@@ -136,7 +144,8 @@ class SignupApiTest extends IntegrationTestBase {
   @MethodSource("invalidEmails")
   @DisplayName("[MEM-01] 형식이 틀리거나 100자를 넘는 email은 400(email)이다")
   void invalidEmail(String email) throws Exception {
-    expectInvalid(body("email", email), "email");
+    expectInvalid(
+        body("email", email), "email", email == null || email.isBlank() ? REQUIRED : EMAIL_MESSAGE);
   }
 
   @ParameterizedTest
@@ -144,7 +153,8 @@ class SignupApiTest extends IntegrationTestBase {
   @MethodSource("invalidPasswords")
   @DisplayName("[MEM-01] 길이·구성·허용 문자를 어긴 password는 400(password)이다")
   void invalidPassword(String password) throws Exception {
-    expectInvalid(body("password", password), "password");
+    expectInvalid(
+        body("password", password), "password", password == null ? REQUIRED : PASSWORD_MESSAGE);
   }
 
   @ParameterizedTest
@@ -159,7 +169,7 @@ class SignupApiTest extends IntegrationTestBase {
   @ValueSource(strings = {"김", "가나다라마바사아자차카타파하가나다라마바사"})
   @DisplayName("[MEM-01] 2~20자가 아닌 name은 400(name)이다")
   void invalidName(String name) throws Exception {
-    expectInvalid(body("name", name), "name");
+    expectInvalid(body("name", name), "name", name == null ? REQUIRED : NAME_MESSAGE);
   }
 
   @ParameterizedTest
@@ -167,7 +177,7 @@ class SignupApiTest extends IntegrationTestBase {
   @ValueSource(strings = {"01012345678", "011-1234-5678", "010-123-5678"})
   @DisplayName("[MEM-01] 형식이 아니거나 없는 phone은 400(phone)이다")
   void invalidPhone(String phone) throws Exception {
-    expectInvalid(body("phone", phone), "phone");
+    expectInvalid(body("phone", phone), "phone", phone == null ? REQUIRED : PHONE_MESSAGE);
   }
 
   @Test
@@ -191,7 +201,7 @@ class SignupApiTest extends IntegrationTestBase {
   void invalidRegionCode(String regionCode) throws Exception {
     jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'REGION' AND code = '26'");
 
-    expectInvalid(body("regionCode", regionCode), "regionCode");
+    expectInvalid(body("regionCode", regionCode), "regionCode", CODE_MESSAGE);
   }
 
   @Test
@@ -199,7 +209,7 @@ class SignupApiTest extends IntegrationTestBase {
   void inputCheckComesBeforeDuplicate() throws Exception {
     signup(body()).andExpect(status().isCreated());
 
-    expectInvalid(body("regionCode", "99"), "regionCode");
+    expectInvalid(body("regionCode", "99"), "regionCode", CODE_MESSAGE);
   }
 
   @Test
@@ -252,11 +262,13 @@ class SignupApiTest extends IntegrationTestBase {
             .content(JsonMapper.shared().writeValueAsString(body)));
   }
 
-  private void expectInvalid(Map<String, String> body, String field) throws Exception {
+  private void expectInvalid(Map<String, String> body, String field, String message)
+      throws Exception {
     signup(body)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder(field)));
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder(field)))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(message));
   }
 
   private <T> T column(String name, Class<T> type) {
