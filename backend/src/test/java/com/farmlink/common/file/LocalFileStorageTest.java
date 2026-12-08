@@ -1,0 +1,198 @@
+package com.farmlink.common.file;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.mock.web.MockMultipartFile;
+
+class LocalFileStorageTest {
+
+  static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
+  static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
+  static final byte[] GIF = "GIF89a....".getBytes(StandardCharsets.US_ASCII);
+  static final byte[] WEBP = "RIFF\0\0\0\0WEBPVP8 ".getBytes(StandardCharsets.US_ASCII);
+
+  @TempDir Path dir;
+  LocalFileStorage storage;
+
+  @BeforeEach
+  void setUp() {
+    storage = new LocalFileStorage(dir.toString());
+  }
+
+  private static MockMultipartFile file(String name, byte[] content) {
+    return new MockMultipartFile("file", name, "application/octet-stream", content);
+  }
+
+  private long fileCount() throws IOException {
+    try (Stream<Path> s = Files.list(dir)) {
+      return s.count();
+    }
+  }
+
+  private void assertFileInvalid(String name, byte[] content) throws IOException {
+    assertThatThrownBy(() -> storage.save(file(name, content)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FILE_INVALID));
+    assertThat(fileCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"a.png", "a.jpg", "a.jpeg"})
+  @DisplayName("정상 png·jpg·jpeg는 UUID 이름으로 저장되고 크기와 원본 이름이 같다")
+  void saveOk(String name) throws Exception {
+    byte[] content = name.endsWith("png") ? PNG : JPEG;
+
+    StoredFile stored = storage.save(file(name, content));
+
+    assertThat(UUID.fromString(stored.storedName())).isNotNull();
+    assertThat(Files.readAllBytes(dir.resolve(stored.storedName()))).isEqualTo(content);
+    assertThat(stored.sizeBytes()).isEqualTo(content.length);
+    assertThat(stored.originalName()).isEqualTo(name);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"a.PNG", "a.JPG", "a.Jpeg"})
+  @DisplayName("확장자 대소문자는 무시한다")
+  void extensionCaseInsensitive(String name) {
+    byte[] content = name.toLowerCase().endsWith("png") ? PNG : JPEG;
+
+    StoredFile stored = storage.save(file(name, content));
+
+    assertThat(stored.storedName()).isNotBlank();
+  }
+
+  @Test
+  @DisplayName("content type은 시그니처로 판정한다: jpeg는 image/jpeg, png는 image/png")
+  void contentTypeBySignature() {
+    assertThat(storage.save(file("a.jpeg", JPEG)).contentType()).isEqualTo("image/jpeg");
+    assertThat(storage.save(file("a.png", PNG)).contentType()).isEqualTo("image/png");
+  }
+
+  @Test
+  @DisplayName("요청 Content-Type이 image/jpeg여도 png 시그니처면 image/png다")
+  void headerIgnored() {
+    MockMultipartFile f = new MockMultipartFile("file", "a.png", "image/jpeg", PNG);
+
+    assertThat(storage.save(f).contentType()).isEqualTo("image/png");
+  }
+
+  @Test
+  @DisplayName("webp는 400 FILE_INVALID다")
+  void webp() throws Exception {
+    assertFileInvalid("a.webp", WEBP);
+  }
+
+  @Test
+  @DisplayName("원본 이름 ../../evil.png는 업로드 디렉터리 안에만 UUID 이름으로 저장된다")
+  void pathTraversalName() throws Exception {
+    Path nested = Files.createDirectory(dir.resolve("up"));
+    LocalFileStorage s = new LocalFileStorage(nested.toString());
+
+    StoredFile stored = s.save(file("../../evil.png", PNG));
+
+    assertThat(stored.storedName()).doesNotContain("evil").doesNotContain("/");
+    assertThat(Files.exists(nested.resolve(stored.storedName()))).isTrue();
+    assertThat(Files.exists(dir.resolve("evil.png"))).isFalse();
+    assertThat(Files.exists(dir.getParent().resolve("evil.png"))).isFalse();
+    try (Stream<Path> st = Files.list(nested)) {
+      assertThat(st.count()).isEqualTo(1);
+    }
+  }
+
+  @Test
+  @DisplayName("확장자는 jpg인데 시그니처가 png면 400 FILE_INVALID다")
+  void extensionSignatureMismatch() throws Exception {
+    assertFileInvalid("a.jpg", PNG);
+  }
+
+  @Test
+  @DisplayName("확장자는 png인데 내용이 png가 아니면(텍스트, 반대 시그니처) 400 FILE_INVALID다")
+  void textContent() throws Exception {
+    assertFileInvalid("a.png", "hello world".getBytes(StandardCharsets.UTF_8));
+    assertFileInvalid("a.png", JPEG);
+  }
+
+  @Test
+  @DisplayName("검사에 걸리는 파일은 업로드 디렉터리에 아무것도 만들지 않는다")
+  void nothingWrittenOnReject() throws Exception {
+    assertFileInvalid("a.png", "x".getBytes(StandardCharsets.UTF_8));
+    assertFileInvalid("a.gif", GIF);
+  }
+
+  @Test
+  @DisplayName("gif는 400 FILE_INVALID다")
+  void gif() throws Exception {
+    assertFileInvalid("a.gif", GIF);
+  }
+
+  @Test
+  @DisplayName("확장자 없는 파일은 400 FILE_INVALID다")
+  void noExtension() throws Exception {
+    assertFileInvalid("image", PNG);
+    assertFileInvalid("image.", PNG);
+    assertFileInvalid(null, PNG);
+  }
+
+  @Test
+  @DisplayName("0바이트 파일은 400 FILE_INVALID다")
+  void empty() throws Exception {
+    assertFileInvalid("a.png", new byte[0]);
+  }
+
+  @Test
+  @DisplayName("validate만 부르면 아무것도 저장하지 않고, store가 저장한다")
+  void validateThenStore() throws Exception {
+    MockMultipartFile f = file("a.png", PNG);
+
+    ValidatedFile v = storage.validate(f);
+    assertThat(fileCount()).isZero();
+    assertThat(v.contentType()).isEqualTo("image/png");
+
+    StoredFile stored = storage.store(v);
+    assertThat(fileCount()).isEqualTo(1);
+    assertThat(stored.contentType()).isEqualTo("image/png");
+  }
+
+  @Test
+  @DisplayName("저장한 파일을 load로 읽고 delete로 지운다")
+  void loadAndDelete() throws Exception {
+    StoredFile stored = storage.save(file("a.png", PNG));
+
+    assertThat(storage.load(stored.storedName()).getInputStream().readAllBytes()).isEqualTo(PNG);
+    storage.delete(stored.storedName());
+
+    assertThat(Files.exists(dir.resolve(stored.storedName()))).isFalse();
+  }
+
+  @Test
+  @DisplayName("업로드 디렉터리 밖을 가리키는 저장 이름은 load로 읽지도 delete로 지우지도 못한다")
+  void outsideDirectory() throws Exception {
+    Path nested = Files.createDirectory(dir.resolve("up"));
+    Path outside = dir.resolve("x");
+    Files.write(outside, PNG);
+    LocalFileStorage s = new LocalFileStorage(nested.toString());
+
+    assertThatThrownBy(() -> s.load("../x"))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+    s.delete("../x");
+
+    assertThat(Files.exists(outside)).isTrue();
+  }
+}
