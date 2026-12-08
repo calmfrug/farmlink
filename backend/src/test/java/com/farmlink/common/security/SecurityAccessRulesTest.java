@@ -228,11 +228,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @TestComponent
   @RestController
   static class Probe {
-    @GetMapping("/api/jobs")
-    String jobs() {
-      return "ok";
-    }
-
     @GetMapping("/api/jobs/{id}")
     String job(@PathVariable String id) {
       return "ok";
