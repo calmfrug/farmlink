@@ -14,6 +14,7 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.ProtectedProbe;
+import com.farmlink.support.SecurityTestSupport;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -101,6 +102,21 @@ class LoginApiTest extends IntegrationTestBase {
             .andReturn();
 
     assertThat(session(result).getId()).isNotEqualTo(beforeId);
+  }
+
+  @Test
+  @DisplayName("[MEM-02] 로그인하면 로그인 전 CSRF 토큰을 버리고 새 XSRF-TOKEN 쿠키를 준다")
+  void loginRotatesCsrfToken() throws Exception {
+    insert(EMAIL, "USER", "ACTIVE");
+
+    var cookies = login(EMAIL, PASSWORD).andReturn().getResponse().getCookies();
+
+    // 저장소가 옛 쿠키를 지우는 쿠키(빈 값)를 먼저 쓰고 새 토큰 쿠키를 쓴다. 마지막 값이 브라우저에 남는다.
+    var xsrf =
+        java.util.Arrays.stream(cookies).filter(c -> c.getName().equals("XSRF-TOKEN")).toList();
+    assertThat(xsrf).isNotEmpty();
+    String issued = xsrf.getLast().getValue();
+    assertThat(issued).isNotBlank().isNotEqualTo(SecurityTestSupport.TOKEN);
   }
 
   @Test

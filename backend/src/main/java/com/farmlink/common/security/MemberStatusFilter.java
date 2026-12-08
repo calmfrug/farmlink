@@ -7,9 +7,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.context.SecurityContextHolderStrategy;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
@@ -17,6 +20,9 @@ import org.springframework.web.filter.OncePerRequestFilter;
  * 만료가 실패했을 때의 보완 수단이다. 빈으로 등록하면 서블릿 필터로도 등록되므로 SecurityConfig가 직접 만든다.
  */
 public class MemberStatusFilter extends OncePerRequestFilter {
+
+  private static final RequestMatcher LOGIN =
+      PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login");
 
   private final MemberStatusReader memberStatusReader;
   private final SecurityContextHolderStrategy contextHolder =
@@ -40,8 +46,11 @@ public class MemberStatusFilter extends OncePerRequestFilter {
         session.invalidate();
       }
       contextHolder.clearContext();
-      ApiSecurityHandlers.write(response, ErrorCode.UNAUTHORIZED);
-      return;
+      // 로그인 요청은 남은 옛 세션만 버리고 새 자격 증명으로 판정을 계속한다.
+      if (!LOGIN.matches(request)) {
+        ApiSecurityHandlers.write(response, ErrorCode.UNAUTHORIZED);
+        return;
+      }
     }
     chain.doFilter(request, response);
   }

@@ -100,6 +100,31 @@ class MemberStatusFilterTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
+  @Test
+  @DisplayName("정지된 회원의 옛 세션이 남아 있어도 다른 ACTIVE 회원은 그 세션으로 한 번에 로그인한다")
+  void loginWithStaleSuspendedSession() throws Exception {
+    setStatus("SUSPENDED");
+    long other = MemberFixture.insert(jdbc, passwordEncoder, "lee@farm.com", "USER", "ACTIVE");
+
+    MockHttpSession newSession =
+        (MockHttpSession)
+            mockMvc
+                .perform(
+                    withToken(post("/api/auth/login"))
+                        .session(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            "{\"email\":\"lee@farm.com\",\"password\":\"%s\"}".formatted(PASSWORD)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(other))
+                .andReturn()
+                .getRequest()
+                .getSession(false);
+
+    assertThat(session.isInvalid()).isTrue();
+    mockMvc.perform(get(ProtectedProbe.PATH).session(newSession)).andExpect(status().isOk());
+  }
+
   private void setStatus(String status) {
     jdbc.update("UPDATE member SET status = ? WHERE id = ?", status, memberId);
   }

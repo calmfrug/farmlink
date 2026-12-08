@@ -23,6 +23,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.ConcurrentSessionFilter;
@@ -45,12 +46,8 @@ public class SecurityConfig {
       SessionRegistry sessionRegistry,
       SecurityContextRepository securityContextRepository,
       MemberStatusReader memberStatusReader,
-      @Value("${farmlink.cookie-secure:false}") boolean cookieSecure)
+      CsrfTokenRepository csrfRepository)
       throws Exception {
-    CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-    csrfRepository.setCookiePath("/");
-    csrfRepository.setCookieCustomizer(c -> c.sameSite("Lax").secure(cookieSecure));
-
     http.securityContext(c -> c.securityContextRepository(securityContextRepository))
         .csrf(csrf ->
             csrf.csrfTokenRepository(csrfRepository)
@@ -129,6 +126,16 @@ public class SecurityConfig {
     StrictHttpFirewall firewall = new StrictHttpFirewall();
     firewall.setAllowedHostnames(host -> hosts.contains(host.toLowerCase(Locale.ROOT)));
     return firewall;
+  }
+
+  /** 필터 체인과 로그인(LoginSessionHandler의 토큰 교체)이 같은 저장소를 쓴다. */
+  @Bean
+  CsrfTokenRepository csrfTokenRepository(
+      @Value("${farmlink.cookie-secure:false}") boolean cookieSecure) {
+    CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    repository.setCookiePath("/");
+    repository.setCookieCustomizer(c -> c.sameSite("Lax").secure(cookieSecure));
+    return repository;
   }
 
   /** Spring Security 기본값과 같은 구성이다. 필터 체인과 로그인(LoginSessionHandler)이 같은 저장소를 쓴다. */
