@@ -13,7 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.support.IntegrationTestBase;
 import jakarta.servlet.http.Cookie;
-import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -33,17 +32,20 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
 
   @Test
-  @DisplayName(
-      "GET /api/auth/csrf는 200 token, headerName을 주고 XSRF-TOKEN 쿠키는 HttpOnly 없음, SameSite=Lax, Path=/다")
-  void csrfEndpoint() throws Exception {
+  @DisplayName("GET /api/auth/csrf는 200이고 headerName X-XSRF-TOKEN과 비어 있지 않은 token을 준다")
+  void csrfEndpointBody() throws Exception {
+    mockMvc
+        .perform(get("/api/auth/csrf"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))
+        .andExpect(jsonPath("$.token").isNotEmpty());
+  }
+
+  @Test
+  @DisplayName("GET /api/auth/csrf의 XSRF-TOKEN 쿠키는 HttpOnly가 없고 Path=/다")
+  void csrfEndpointCookie() throws Exception {
     MockHttpServletResponse response =
-        mockMvc
-            .perform(get("/api/auth/csrf"))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.headerName").value("X-XSRF-TOKEN"))
-            .andExpect(jsonPath("$.token").isNotEmpty())
-            .andReturn()
-            .getResponse();
+        mockMvc.perform(get("/api/auth/csrf")).andReturn().getResponse();
 
     String cookie = xsrfSetCookie(response);
     assertThat(cookie).doesNotContain("HttpOnly").contains("Path=/");
@@ -116,25 +118,47 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("USER 세션이 로그아웃하면 204와 삭제 쿠키가 오고 같은 세션의 보호 경로 요청은 401이다")
+  @DisplayName("USER 세션이 로그아웃하면 204와 JSESSIONID 삭제 쿠키가 온다")
+  void logoutClearsSessionCookie() throws Exception {
+    MockHttpServletResponse response = logout(session("USER"));
+
+    assertThat(response.getStatus()).isEqualTo(204);
+    assertThat(response.getHeaders("Set-Cookie"))
+        .filteredOn(c -> c.startsWith("JSESSIONID="))
+        .singleElement()
+        .satisfies(c -> assertThat(c).contains("Max-Age=0"));
+  }
+
+  @Test
+  @DisplayName("USER 세션이 로그아웃하면 XSRF-TOKEN 삭제 쿠키가 한 번만 온다")
+  void logoutClearsXsrfCookieOnce() throws Exception {
+    MockHttpServletResponse response = logout(session("USER"));
+
+    assertThat(response.getStatus()).isEqualTo(204);
+    assertThat(response.getHeaders("Set-Cookie"))
+        .filteredOn(c -> c.startsWith("XSRF-TOKEN="))
+        .singleElement()
+        .satisfies(c -> assertThat(c).contains("Max-Age=0"));
+  }
+
+  @Test
+  @DisplayName("로그아웃한 세션으로 보호 경로를 부르면 401 UNAUTHORIZED다")
   void logoutInvalidatesSession() throws Exception {
     MockHttpSession session = session("USER");
     mockMvc.perform(get("/api/applications/mine").session(session)).andExpect(status().isOk());
+    logout(session);
 
-    MockHttpServletResponse response =
-        mockMvc
-            .perform(withToken(post("/api/auth/logout")).session(session))
-            .andExpect(status().isNoContent())
-            .andReturn()
-            .getResponse();
-
-    List<String> cleared = response.getHeaders("Set-Cookie");
-    assertThat(cleared).anyMatch(c -> c.startsWith("JSESSIONID=") && c.contains("Max-Age=0"));
-    assertThat(cleared).anyMatch(c -> c.startsWith("XSRF-TOKEN=") && c.contains("Max-Age=0"));
     mockMvc
         .perform(get("/api/applications/mine").session(session))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  private MockHttpServletResponse logout(MockHttpSession session) throws Exception {
+    return mockMvc
+        .perform(withToken(post("/api/auth/logout")).session(session))
+        .andReturn()
+        .getResponse();
   }
 
   private static String xsrfSetCookie(MockHttpServletResponse response) {

@@ -16,7 +16,7 @@ public class BusinessException extends RuntimeException {
   }
 
   public BusinessException(ErrorCode errorCode, String message, List<FieldError> fieldErrors) {
-    super(message);
+    super(message == null || message.isBlank() ? errorCode.message() : message);
     this.errorCode = errorCode;
     this.fieldErrors = fieldErrors == null ? List.of() : List.copyOf(fieldErrors);
   }

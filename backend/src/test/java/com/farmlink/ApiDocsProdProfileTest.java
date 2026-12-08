@@ -1,34 +1,35 @@
 package com.farmlink;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.farmlink.support.IntegrationTestBase;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 @ActiveProfiles(profiles = "prod", inheritProfiles = false)
 @TestPropertySource(
     properties = {
-      "farmlink.allowed-hosts=localhost",
-      "farmlink.admin.email=fake-admin@farm.com",
-      "farmlink.admin.password=fakeadmin1234"
+      "ALLOWED_HOSTS=localhost",
+      "ADMIN_EMAIL=fake-admin@farm.com",
+      "ADMIN_PASSWORD=fakeadmin1234"
     })
 class ApiDocsProdProfileTest extends IntegrationTestBase {
 
-  private static final org.springframework.test.web.servlet.request.RequestPostProcessor ADMIN =
-      org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors
-          .user("admin")
-          .roles("ADMIN");
+  private static final RequestPostProcessor ADMIN = user("admin").roles("ADMIN");
 
   @Autowired MockMvc mockMvc;
-  @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
+  @Autowired JdbcTemplate jdbc;
 
-  @org.junit.jupiter.api.AfterEach
+  @AfterEach
   void removeBootstrapAdmin() {
     jdbc.update("DELETE FROM member WHERE member_type = 'ADMIN'");
   }

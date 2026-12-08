@@ -15,7 +15,6 @@
       SELECT 1
       FROM common_code_group
       WHERE group_code = #{groupCode}
-        AND CAST(group_code AS BINARY) = CAST(#{groupCode} AS BINARY)
     )
   </select>
 
@@ -30,7 +29,6 @@
       SELECT 1
       <include refid="activeCode"/>
         AND c.code = #{code}
-        AND CAST(c.code AS BINARY) = CAST(#{code} AS BINARY)
     )
   </select>
 

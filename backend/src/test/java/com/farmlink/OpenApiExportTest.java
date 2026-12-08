@@ -1,13 +1,16 @@
 package com.farmlink;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.farmlink.support.IntegrationTestBase;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,7 +21,11 @@ import tools.jackson.databind.json.JsonMapper;
 
 class OpenApiExportTest extends IntegrationTestBase {
 
-  private static final Path TARGET = Path.of("..", "frontend", "src", "api", "openapi.json");
+  private static final Path TARGET =
+      Path.of(
+          Objects.requireNonNull(
+              System.getProperty("farmlink.openapi-export"),
+              "Gradle test 태스크가 farmlink.openapi-export 시스템 속성을 넘겨야 합니다."));
 
   private static final JsonMapper MAPPER =
       JsonMapper.builder().enable(SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).build();
@@ -36,7 +43,7 @@ class OpenApiExportTest extends IntegrationTestBase {
 
     assertThat(second).isEqualTo(first);
     Map<?, ?> doc = MAPPER.readValue(first, Map.class);
-    assertThat(doc.get("servers")).isEqualTo(java.util.List.of(Map.of("url", "/")));
+    assertThat(doc.get("servers")).isEqualTo(List.of(Map.of("url", "/")));
   }
 
   @Test
@@ -71,19 +78,14 @@ class OpenApiExportTest extends IntegrationTestBase {
 
   private static String render(String json) throws Exception {
     Map<String, Object> doc = MAPPER.readValue(json, new TypeReference<>() {});
-    doc.put("servers", java.util.List.of(Map.of("url", "/")));
+    doc.put("servers", List.of(Map.of("url", "/")));
     return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n";
   }
 
   private void export() throws Exception {
     var response =
         mockMvc
-            .perform(
-                get("/v3/api-docs")
-                    .with(
-                        org.springframework.security.test.web.servlet.request
-                            .SecurityMockMvcRequestPostProcessors.user("admin")
-                            .roles("ADMIN")))
+            .perform(get("/v3/api-docs").with(user("admin").roles("ADMIN")))
             .andReturn()
             .getResponse();
     assertThat(response.getStatus()).isEqualTo(200);

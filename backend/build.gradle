@@ -49,6 +49,7 @@ tasks.named('test') {
     useJUnitPlatform()
     jvmArgs "-Duser.timezone=${serviceTimeZone}"
     systemProperty 'spring.profiles.active', 'test'
+    systemProperty 'farmlink.openapi-export', file('../frontend/src/api/openapi.json').absolutePath
     finalizedBy 'jacocoTestReport'
 }
 

@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -21,6 +23,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 class LocalFileStorageTest {
 
+  static final byte[] JPEG_BYTES = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 0x00};
   static final byte[] PNG = {(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3};
   static final byte[] JPEG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 1, 2, 3};
   static final byte[] GIF = "GIF89a....".getBytes(StandardCharsets.US_ASCII);
@@ -263,5 +266,39 @@ class LocalFileStorageTest {
     storage.delete("sub");
 
     assertThat(Files.exists(sub.resolve("f"))).isTrue();
+  }
+
+  @Test
+  @DisplayName("저장 이름이 이미 있는 파일과 겹치면 예외를 던지고 기존 파일은 지우지 않는다")
+  void existingFileKeptOnNameCollision() throws Exception {
+    Path existing = dir.resolve("taken");
+    Files.write(existing, JPEG_BYTES);
+    LocalFileStorage colliding =
+        new LocalFileStorage(dir.toString()) {
+          @Override
+          String newStoredName() {
+            return "taken";
+          }
+        };
+    ValidatedFile v = colliding.validate(file("a.png", PNG));
+
+    assertThatThrownBy(() -> colliding.store(v))
+        .isInstanceOf(UncheckedIOException.class)
+        .hasCauseInstanceOf(FileAlreadyExistsException.class);
+    assertThat(Files.readAllBytes(existing)).isEqualTo(JPEG_BYTES);
+  }
+
+  @Test
+  @DisplayName("업로드 디렉터리 안의 심볼릭 링크는 load가 따라가지 않고 404다")
+  void symlinkNotFollowedOnLoad() throws Exception {
+    Path nested = Files.createDirectory(dir.resolve("up"));
+    Path outside = dir.resolve("secret");
+    Files.write(outside, PNG);
+    Files.createSymbolicLink(nested.resolve("link"), outside);
+    LocalFileStorage s = new LocalFileStorage(nested.toString());
+
+    assertThatThrownBy(() -> s.load("link"))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
   }
 }

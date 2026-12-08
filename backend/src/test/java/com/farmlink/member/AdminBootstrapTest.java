@@ -111,11 +111,17 @@ class AdminBootstrapTest extends IntegrationTestBase {
     run("admin@farm.com", PASSWORD);
 
     Map<String, Object> row =
-        jdbc.queryForMap("SELECT name, phone, region_code FROM member WHERE member_type = 'ADMIN'");
+        jdbc.queryForMap(
+            "SELECT id, name, phone, region_code FROM member WHERE member_type = 'ADMIN'");
     assertThat(row.get("name")).isEqualTo("관리자");
     assertThat(row.get("phone")).isNull();
     assertThat(row.get("region_code")).isNull();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member_history", Long.class)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member_history WHERE member_id = ?",
+                Long.class,
+                row.get("id")))
+        .isZero();
   }
 
   @Test

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
@@ -56,7 +57,7 @@ public class LocalFileStorage implements FileStorage {
 
   @Override
   public StoredFile store(ValidatedFile file) {
-    String storedName = UUID.randomUUID().toString();
+    String storedName = newStoredName();
     try {
       Files.createDirectories(root);
     } catch (IOException e) {
@@ -65,6 +66,8 @@ public class LocalFileStorage implements FileStorage {
     Path path = root.resolve(storedName);
     try (OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW)) {
       write(out, file.content());
+    } catch (FileAlreadyExistsException e) {
+      throw new UncheckedIOException(e);
     } catch (IOException e) {
       try {
         Files.deleteIfExists(path);
@@ -76,6 +79,10 @@ public class LocalFileStorage implements FileStorage {
     return new StoredFile(file.originalName(), storedName, file.contentType(), file.sizeBytes());
   }
 
+  String newStoredName() {
+    return UUID.randomUUID().toString();
+  }
+
   void write(OutputStream out, byte[] content) throws IOException {
     out.write(content);
   }
@@ -83,7 +90,7 @@ public class LocalFileStorage implements FileStorage {
   @Override
   public Resource load(String storedName) {
     Path path = resolveInside(storedName);
-    if (path == null || !Files.isRegularFile(path)) {
+    if (path == null || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return new FileSystemResource(path);

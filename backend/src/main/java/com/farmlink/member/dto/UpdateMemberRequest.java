@@ -4,11 +4,20 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.regex.Pattern;
 
 public record UpdateMemberRequest(
-    PatchField<String> name, PatchField<String> phone, PatchField<String> regionCode) {
+    @Schema(
+            minLength = MemberInputRules.NAME_MIN,
+            maxLength = MemberInputRules.NAME_MAX,
+            description = "null을 주면 400 INVALID_INPUT")
+        PatchField<String> name,
+    @Schema(pattern = MemberInputRules.PHONE_REGEX, description = "null이면 연락처를 지운다")
+        PatchField<String> phone,
+    @Schema(description = "REGION 공통코드. null이면 지역을 지운다") PatchField<String> regionCode) {
 
   private static final Pattern PHONE = Pattern.compile(MemberInputRules.PHONE_REGEX);
 
@@ -19,22 +28,21 @@ public record UpdateMemberRequest(
   }
 
   public void validate() {
+    List<FieldError> errors = new ArrayList<>();
     if (name.isNull() || name.isValue() && name.value().isBlank()) {
-      throw invalid("name", MemberInputRules.REQUIRED);
-    }
-    if (name.isValue()) {
+      errors.add(new FieldError("name", MemberInputRules.REQUIRED));
+    } else if (name.isValue()) {
       int length = name.value().length();
       if (length < MemberInputRules.NAME_MIN || length > MemberInputRules.NAME_MAX) {
-        throw invalid("name", MemberInputRules.NAME_MESSAGE);
+        errors.add(new FieldError("name", MemberInputRules.NAME_MESSAGE));
       }
     }
     if (phone.isValue() && !PHONE.matcher(phone.value()).matches()) {
-      throw invalid("phone", MemberInputRules.PHONE_MESSAGE);
+      errors.add(new FieldError("phone", MemberInputRules.PHONE_MESSAGE));
     }
-  }
-
-  private static BusinessException invalid(String field, String message) {
-    return new BusinessException(
-        ErrorCode.INVALID_INPUT, message, List.of(new FieldError(field, message)));
+    if (!errors.isEmpty()) {
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.message(), errors);
+    }
   }
 }

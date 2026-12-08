@@ -1,9 +1,11 @@
 package com.farmlink.common.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -21,6 +23,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
+import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +37,7 @@ import org.springframework.dao.DeadlockLoserDataAccessException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -144,12 +148,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   @DisplayName("없는 /api/ 경로는 404 NOT_FOUND JSON이다")
   void unknownApiPath() throws Exception {
     mockMvc
-        .perform(
-            get("/api/__nothing__")
-                .with(
-                    org.springframework.security.test.web.servlet.request
-                        .SecurityMockMvcRequestPostProcessors.user("u")
-                        .roles("USER")))
+        .perform(get("/api/__nothing__").with(user("u").roles("USER")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
@@ -206,6 +205,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String MEMO_MESSAGE = "메모는 3자 이하로 입력하세요.";
   private static final String MIN_MESSAGE = "페이지 크기는 1 이상으로 입력하세요.";
   private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
 
@@ -356,12 +356,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   void notFoundWithHtmlAccept() throws Exception {
     mockMvc
         .perform(
-            get("/api/__nothing__")
-                .with(
-                    org.springframework.security.test.web.servlet.request
-                        .SecurityMockMvcRequestPostProcessors.user("u")
-                        .roles("USER"))
-                .header("Accept", "text/html"))
+            get("/api/__nothing__").with(user("u").roles("USER")).header("Accept", "text/html"))
         .andExpect(status().isNotFound())
         .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
@@ -377,17 +372,41 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("클라이언트 연결 끊김은 ERROR 로그를 남기지 않는다")
-  void clientAbortNotLogged(CapturedOutput output) throws Exception {
-    mockMvc.perform(get("/__probe__/abort-async"));
-    mockMvc.perform(get("/__probe__/abort-io"));
+  @DisplayName("목록 본문 요소의 검증 오류 field는 [인덱스].필드다")
+  void listBodyElementFieldHasIndex() throws Exception {
+    mockMvc
+        .perform(
+            post("/__probe__/list-body")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"name\":\"a\"},{\"name\":\"b\",\"memo\":\"long\"}]"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("[1].memo")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MEMO_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("AsyncRequestNotUsableException(연결 끊김)은 처리하지 못한 예외 로그를 남기지 않는다")
+  void asyncAbortNotLogged(CapturedOutput output) throws Exception {
+    MvcResult result = mockMvc.perform(get("/__probe__/abort-async")).andReturn();
+
+    assertThat(result.getResolvedException()).isInstanceOf(AsyncRequestNotUsableException.class);
+    assertThat(output.getAll()).doesNotContain("처리하지 못한 예외");
+  }
+
+  @Test
+  @DisplayName("ClientAbortException(연결 끊김)은 처리하지 못한 예외 로그를 남기지 않는다")
+  void ioAbortNotLogged(CapturedOutput output) throws Exception {
+    MvcResult result = mockMvc.perform(get("/__probe__/abort-io")).andReturn();
+
+    assertThat(result.getResolvedException()).isInstanceOf(ClientAbortException.class);
     assertThat(output.getAll()).doesNotContain("처리하지 못한 예외");
   }
 
   @TestComponent
   @RestController
   static class Probe {
-    record Body(@NotBlank String name, @Size(max = 3) String memo) {}
+    record Body(@NotBlank String name, @Size(max = 3, message = MEMO_MESSAGE) String memo) {}
 
     public static class Paging {
       private int page;
@@ -414,6 +433,9 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
     @GetMapping("/__probe__/model")
     void model(Paging paging) {}
+
+    @PostMapping("/__probe__/list-body")
+    void listBody(@RequestBody List<@Valid Body> bodies) {}
 
     @PostMapping("/__probe__/body-and-param")
     void bodyAndParam(@Valid @RequestBody Body body, @RequestParam("size") @Min(1) int size) {}
@@ -446,7 +468,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
     @GetMapping("/__probe__/abort-io")
     void abortIo() throws Exception {
-      throw new org.apache.catalina.connector.ClientAbortException(new IOException("broken pipe"));
+      throw new ClientAbortException(new IOException("broken pipe"));
     }
 
     @GetMapping("/__probe__/not-found")

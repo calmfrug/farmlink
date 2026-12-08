@@ -1,10 +1,12 @@
 package com.farmlink.member.controller;
 
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.service.MemberService;
+import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -18,9 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
   private final MemberService memberService;
+  private final MemberSessionExpirer sessionExpirer;
 
-  public MemberController(MemberService memberService) {
+  public MemberController(MemberService memberService, MemberSessionExpirer sessionExpirer) {
     this.memberService = memberService;
+    this.sessionExpirer = sessionExpirer;
   }
 
   @GetMapping("/api/members/me")
@@ -38,7 +42,9 @@ public class MemberController {
   @ResponseStatus(HttpStatus.NO_CONTENT)
   void changePassword(
       @AuthenticationPrincipal LoginMember login,
-      @Valid @RequestBody ChangePasswordRequest request) {
+      @Valid @RequestBody ChangePasswordRequest request,
+      HttpSession session) {
     memberService.changePassword(login.id(), request);
+    sessionExpirer.expireOtherSessions(login.id(), session.getId());
   }
 }

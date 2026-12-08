@@ -13,10 +13,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -34,6 +32,14 @@ public class SecurityConfig {
 
   private static final String ADMIN = "ADMIN";
   private static final String USER = "USER";
+  private static final String[] PUBLIC_GET = {
+    "/api/jobs",
+    "/api/jobs/{id:\\d+}",
+    "/api/files/{id:\\d+}",
+    "/api/codes/**",
+    "/api/auth/csrf",
+    "/actuator/health"
+  };
 
   @Bean
   SecurityFilterChain securityFilterChain(
@@ -54,7 +60,7 @@ public class SecurityConfig {
                     PathPatternRequestMatcher.withDefaults()
                         .matcher(HttpMethod.POST, "/api/auth/logout"))
                 .invalidateHttpSession(true)
-                .deleteCookies("JSESSIONID", "XSRF-TOKEN")
+                .deleteCookies("JSESSIONID")
                 .logoutSuccessHandler(
                     (request, response, authentication) -> response.setStatus(204)))
         .sessionManagement(session ->
@@ -68,20 +74,12 @@ public class SecurityConfig {
         .authorizeHttpRequests(a ->
             a.dispatcherTypeMatchers(DispatcherType.ERROR)
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/jobs")
+                .requestMatchers(HttpMethod.GET, PUBLIC_GET)
                 .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/jobs/{id:\\d+}")
-                .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/files/{id:\\d+}")
-                .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/codes/**")
-                .permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/auth/csrf")
+                .requestMatchers(HttpMethod.HEAD, PUBLIC_GET)
                 .permitAll()
                 .requestMatchers(
                     HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/logout")
-                .permitAll()
-                .requestMatchers(HttpMethod.GET, "/actuator/health")
                 .permitAll()
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)
@@ -118,6 +116,13 @@ public class SecurityConfig {
     if (hosts.isEmpty()) {
       throw new IllegalStateException("farmlink.allowed-hosts(ALLOWED_HOSTS)가 비어 있습니다.");
     }
+    hosts.stream()
+        .filter(h -> h.contains(":") || h.contains("/"))
+        .findFirst()
+        .ifPresent(h -> {
+          throw new IllegalStateException(
+              "farmlink.allowed-hosts(ALLOWED_HOSTS)에는 포트와 경로 없이 호스트 이름만 적습니다: " + h);
+        });
     StrictHttpFirewall firewall = new StrictHttpFirewall();
     firewall.setAllowedHostnames(host -> hosts.contains(host.toLowerCase(Locale.ROOT)));
     return firewall;
@@ -152,11 +157,5 @@ public class SecurityConfig {
   @Bean
   PasswordEncoder passwordEncoder() {
     return new BCryptPasswordEncoder();
-  }
-
-  /** Boot가 임시 비밀번호 사용자를 만들지 않게 막는 자리표시다. */
-  @Bean
-  UserDetailsService userDetailsService() {
-    return new InMemoryUserDetailsManager();
   }
 }

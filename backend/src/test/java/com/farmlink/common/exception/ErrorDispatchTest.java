@@ -54,6 +54,25 @@ class ErrorDispatchTest extends IntegrationTestBase {
     assertThat(output.getOut()).containsPattern("\\[rid-err-1\\] .*ERROR 디스패치");
   }
 
+  @Test
+  @DisplayName("ERROR 디스패치 상태 500은 원인 예외 클래스 이름과 함께 ERROR 레벨로 남긴다")
+  void status500LoggedAsError(CapturedOutput output) throws Exception {
+    mockMvc
+        .perform(
+            errorDispatch(500)
+                .requestAttr(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("x")))
+        .andExpect(status().isInternalServerError());
+    assertThat(output.getOut())
+        .containsPattern("ERROR .*ERROR 디스패치 status=500 type=java.lang.IllegalStateException");
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 상태 400은 WARN 레벨로 남긴다")
+  void status400LoggedAsWarn(CapturedOutput output) throws Exception {
+    mockMvc.perform(errorDispatch(400)).andExpect(status().isBadRequest());
+    assertThat(output.getOut()).containsPattern("WARN .*ERROR 디스패치 status=400 type=-");
+  }
+
   private void expect(int statusCode, int expected, String code) throws Exception {
     mockMvc
         .perform(errorDispatch(statusCode))

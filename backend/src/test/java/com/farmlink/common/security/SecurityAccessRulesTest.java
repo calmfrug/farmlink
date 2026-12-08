@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -63,6 +64,20 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("비로그인이 공통코드를 조회하면 200이다")
   void anonymousReadsCodes() throws Exception {
     mockMvc.perform(get("/api/codes/REGION")).andExpect(status().isOk());
+  }
+
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.ValueSource(
+      strings = {"/api/codes/REGION", "/actuator/health"})
+  @DisplayName("비로그인이 공개 GET 경로를 HEAD로 부르면 200이다")
+  void anonymousHeadOnPublicGetIsOk(String path) throws Exception {
+    mockMvc.perform(head(path)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("비로그인이 보호된 GET 경로를 HEAD로 부르면 401이다")
+  void anonymousHeadOnProtectedGetIs401() throws Exception {
+    mockMvc.perform(head("/api/members/me")).andExpect(status().isUnauthorized());
   }
 
   @ParameterizedTest
