@@ -1,4 +1,4 @@
-package com.farmlink.member.event;
+package com.farmlink.member.service;
 
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.domain.MemberSuspendedEvent;

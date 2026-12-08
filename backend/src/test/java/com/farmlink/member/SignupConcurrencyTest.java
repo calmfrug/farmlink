@@ -6,7 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
-import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
@@ -18,17 +18,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-class SignupConcurrencyTest extends IntegrationTestBase {
+class SignupConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private static final String EMAIL = "race@farm.com";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
-  @MockitoSpyBean PasswordEncoder passwordEncoder;
 
   @AfterEach
   void cleanUp() {

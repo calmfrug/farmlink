@@ -90,11 +90,7 @@ public class MemberAdminService {
   @Transactional
   public MemberAdminDetail update(Long memberId, AdminMemberUpdateRequest request, Long adminId) {
     request.validate();
-    MemberLock target =
-        memberService.lockMixed(List.of(memberId), List.of(adminId)).stream()
-            .filter(lock -> lock.id().equals(memberId))
-            .findFirst()
-            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    MemberLock target = lockTarget(memberId, adminId);
     if (request.regionCode().isValue()) {
       commonCodeService.requireActive(REGION, request.regionCode().value(), "regionCode");
     }
@@ -125,7 +121,7 @@ public class MemberAdminService {
     if (target.memberType() == MemberType.ADMIN || target.status() != MemberStatus.ACTIVE) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    changeStatus(memberId, adminId, MemberStatus.SUSPENDED, MemberHistoryAction.SUSPEND, request);
+    changeStatus(target, adminId, MemberStatus.SUSPENDED, MemberHistoryAction.SUSPEND, request);
     events.publishEvent(new MemberSuspendedEvent(memberId));
     return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
   }
@@ -136,7 +132,7 @@ public class MemberAdminService {
     if (target.status() != MemberStatus.SUSPENDED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    changeStatus(memberId, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
+    changeStatus(target, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
     return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
   }
 
@@ -148,12 +144,13 @@ public class MemberAdminService {
   }
 
   private void changeStatus(
-      Long memberId,
+      MemberLock target,
       Long adminId,
       MemberStatus after,
       MemberHistoryAction action,
       ReasonRequest request) {
-    MemberStatus before = mapper.findStatusById(memberId);
+    Long memberId = target.id();
+    MemberStatus before = target.status();
     LocalDateTime now = now();
     mapper.updateStatus(memberId, after, now);
     record(

@@ -14,10 +14,9 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.farmlink.common.dto.ReasonRequest;
-import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.service.MemberAdminService;
-import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -29,23 +28,21 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-class MemberSuspendSessionExpiryTest extends IntegrationTestBase {
+class MemberSuspendSessionExpiryTest extends SpyBeansIntegrationTestBase {
 
+  private static final String ADMIN_EMAIL = "admin@farm.com";
+  private static final String USER_EMAIL = "user@farm.com";
   private static final String REASON = "허위 정보로 가입한 사실이 확인됨";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired PasswordEncoder passwordEncoder;
   @Autowired SessionRegistry sessionRegistry;
   @Autowired MemberAdminService adminService;
   @Autowired PlatformTransactionManager transactionManager;
-  @MockitoSpyBean MemberSessionExpirer expirer;
 
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
   private long adminId;
@@ -56,13 +53,12 @@ class MemberSuspendSessionExpiryTest extends IntegrationTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
-    jdbc.update("DELETE FROM member_history");
-    jdbc.update("DELETE FROM member");
-    adminId = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
-    userId = MemberFixture.insert(jdbc, passwordEncoder, "user@farm.com", "USER", "ACTIVE");
-    admin = login("admin@farm.com");
-    userFirst = login("user@farm.com");
-    userSecond = login("user@farm.com");
+    cleanRows();
+    adminId = MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    userId = MemberFixture.insert(jdbc, passwordEncoder, USER_EMAIL, "USER", "ACTIVE");
+    admin = login(ADMIN_EMAIL);
+    userFirst = login(USER_EMAIL);
+    userSecond = login(USER_EMAIL);
     logs.start();
     ((Logger) LoggerFactory.getLogger("com.farmlink.member")).addAppender(logs);
   }
@@ -70,8 +66,16 @@ class MemberSuspendSessionExpiryTest extends IntegrationTestBase {
   @AfterEach
   void cleanUp() {
     ((Logger) LoggerFactory.getLogger("com.farmlink.member")).detachAppender(logs);
-    jdbc.update("DELETE FROM member_history");
-    jdbc.update("DELETE FROM member");
+    cleanRows();
+  }
+
+  private void cleanRows() {
+    jdbc.update(
+        "DELETE FROM member_history WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email IN (?, ?))",
+        ADMIN_EMAIL,
+        USER_EMAIL);
+    jdbc.update("DELETE FROM member WHERE email IN (?, ?)", ADMIN_EMAIL, USER_EMAIL);
   }
 
   @Test
@@ -107,7 +111,8 @@ class MemberSuspendSessionExpiryTest extends IntegrationTestBase {
   @Test
   @DisplayName("[MEM-06] 세션 만료 리스너가 예외를 던져도 정지 응답은 200이고 ERROR 로그가 남는다")
   void listenerFailureKeepsResponse() throws Exception {
-    doThrow(new IllegalStateException("registry down")).when(expirer).expireAllSessions(any());
+    IllegalStateException failure = new IllegalStateException("registry down");
+    doThrow(failure).when(expirer).expireAllSessions(any());
 
     suspendOverHttp().andExpect(status().isOk());
 
@@ -116,7 +121,10 @@ class MemberSuspendSessionExpiryTest extends IntegrationTestBase {
     assertThat(logs.list)
         .anyMatch(event ->
             event.getLevel() == Level.ERROR
-                && event.getFormattedMessage().contains(String.valueOf(userId)));
+                && event.getLoggerName().endsWith(".MemberSessionExpiryListener")
+                && event.getFormattedMessage().contains("memberId=" + userId)
+                && event.getThrowableProxy() != null
+                && event.getThrowableProxy().getMessage().equals(failure.getMessage()));
   }
 
   private org.springframework.test.web.servlet.ResultActions suspendOverHttp() throws Exception {
