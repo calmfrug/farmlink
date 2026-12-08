@@ -38,7 +38,8 @@ class MemberAdminServiceTest {
               mapper, commonCodeService, mock(PasswordEncoder.class), Clock.systemUTC()),
           commonCodeService,
           JsonMapper.builder().build(),
-          Clock.systemUTC());
+          Clock.systemUTC(),
+          mock(org.springframework.context.ApplicationEventPublisher.class));
 
   @Test
   @DisplayName("[MEM-06] 목록의 지역 이름은 검색 결과에서 가져오고 회원마다 공통코드를 읽지 않는다")

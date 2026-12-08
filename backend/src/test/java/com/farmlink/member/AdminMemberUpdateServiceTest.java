@@ -46,7 +46,8 @@ class AdminMemberUpdateServiceTest extends IntegrationTestBase {
             memberService,
             commonCodeService,
             JsonMapper.builder().build(),
-            fixed);
+            fixed,
+            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
 
     service.update(
         userId,
