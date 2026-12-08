@@ -60,6 +60,12 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
     assertThat(status).isNotEqualTo(401);
   }
 
+  @Test
+  @DisplayName("비로그인이 공통코드를 조회하면 200이다")
+  void anonymousReadsCodes() throws Exception {
+    mockMvc.perform(get("/api/codes/REGION")).andExpect(status().isOk());
+  }
+
   @ParameterizedTest
   @org.junit.jupiter.params.provider.ValueSource(strings = {"/api/jobs/mine", "/api/jobs/abc"})
   @DisplayName("비로그인이 숫자가 아닌 공고 경로를 부르면 401 UNAUTHORIZED다")
@@ -233,11 +239,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
 
     @GetMapping("/api/files/{id}")
     String file(@PathVariable String id) {
-      return "ok";
-    }
-
-    @GetMapping("/api/codes/{group}")
-    String codes(@PathVariable String group) {
       return "ok";
     }
 

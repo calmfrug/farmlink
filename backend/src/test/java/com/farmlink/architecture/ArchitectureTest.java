@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.farmlink.common.fake.CommonUsingDomain;
 import com.farmlink.fakea.controller.ControllerUsingMapper;
 import com.farmlink.fakea.mapper.MapperUsingService;
+import com.farmlink.fakea.service.ServiceUsingCommonMapper;
 import com.farmlink.fakea.service.ServiceUsingOtherDomainMapper;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -49,6 +50,16 @@ class ArchitectureTest {
   void serviceToOtherDomainMapperFails() {
     JavaClasses classes =
         new ClassFileImporter().importClasses(ServiceUsingOtherDomainMapper.class);
+
+    assertThatThrownBy(
+            () -> ArchitectureRules.serviceDoesNotDependOnOtherDomainMapper().check(classes))
+        .isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  @DisplayName("도메인 service가 common의 mapper를 의존하면 위반이다")
+  void serviceToCommonMapperFails() {
+    JavaClasses classes = new ClassFileImporter().importClasses(ServiceUsingCommonMapper.class);
 
     assertThatThrownBy(
             () -> ArchitectureRules.serviceDoesNotDependOnOtherDomainMapper().check(classes))
