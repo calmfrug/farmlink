@@ -20,24 +20,23 @@ final class AbsenceAssertionRule {
   private AbsenceAssertionRule() {}
 
   static List<String> methodsWithUnguardedValueAbsence(String source) {
-    List<String> missing = new ArrayList<>();
-    TestSourceMethods.bodiesByName(source)
-        .forEach((name, body) -> {
-          int seen = 0;
-          for (String statement : body.split(";")) {
-            if (statement.contains("assertThat(")
-                && !statement.contains("perform(")
-                && VALUE_ABSENCE.matcher(statement).find()) {
-              String before = body.substring(0, seen) + statement;
-              if (!VALUE_PRESENCE.matcher(before).find()) {
-                missing.add(name);
-              }
-              return;
-            }
-            seen += statement.length() + 1;
-          }
-        });
-    return missing;
+    return TestSourceMethods.of(source).stream()
+        .filter(method -> !valueAbsenceIsGuarded(method.body()))
+        .map(TestSourceMethods.Method::name)
+        .toList();
+  }
+
+  private static boolean valueAbsenceIsGuarded(String body) {
+    int seen = 0;
+    for (String statement : body.split(";")) {
+      if (statement.contains("assertThat(")
+          && !statement.contains("perform(")
+          && VALUE_ABSENCE.matcher(statement).find()) {
+        return VALUE_PRESENCE.matcher(body.substring(0, seen) + statement).find();
+      }
+      seen += statement.length() + 1;
+    }
+    return true;
   }
 
   static List<String> statementsMissingStatus(String source) {

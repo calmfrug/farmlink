@@ -38,6 +38,26 @@ class InvalidInputAssertionTest {
       }
       """;
 
+  private static final String OVERLOAD_FIELD_ONLY =
+      """
+      class A {
+        @Test
+        void invalid() throws Exception {
+          perform()
+              .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+              .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+              .andExpect(jsonPath("$.fieldErrors[0].message").value(NAME_MESSAGE));
+        }
+
+        @ParameterizedTest
+        void invalid(String value) throws Exception {
+          perform()
+              .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+              .andExpect(jsonPath("$.fieldErrors[0].field").value("name"));
+        }
+      }
+      """;
+
   private static final String CODE_ONLY =
       """
       class A {
@@ -112,6 +132,13 @@ class InvalidInputAssertionTest {
   @DisplayName("field만 단언한 INVALID_INPUT 테스트는 위반이다")
   void fieldOnlyIsViolation() {
     assertThat(InvalidInputAssertionRule.methodsMissingMessage(FIELD_ONLY))
+        .containsExactly("invalid");
+  }
+
+  @Test
+  @DisplayName("같은 이름의 다른 메서드가 message를 단언해도 field만 단언한 메서드는 위반이다")
+  void overloadDoesNotHideViolation() {
+    assertThat(InvalidInputAssertionRule.methodsMissingMessage(OVERLOAD_FIELD_ONLY))
         .containsExactly("invalid");
   }
 

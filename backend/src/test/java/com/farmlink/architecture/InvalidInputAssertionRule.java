@@ -12,20 +12,20 @@ final class InvalidInputAssertionRule {
   private InvalidInputAssertionRule() {}
 
   static List<String> methodsMissingMessage(String source) {
-    return TestSourceMethods.bodiesByName(source).entrySet().stream()
-        .filter(e -> e.getValue().contains("\"INVALID_INPUT\""))
-        .filter(e -> FIELD_ASSERT.matcher(e.getValue()).find())
-        .filter(e -> !MESSAGE_ASSERT.matcher(e.getValue()).find())
-        .map(e -> e.getKey())
+    return TestSourceMethods.of(source).stream()
+        .filter(m -> m.body().contains("\"INVALID_INPUT\""))
+        .filter(m -> FIELD_ASSERT.matcher(m.body()).find())
+        .filter(m -> !MESSAGE_ASSERT.matcher(m.body()).find())
+        .map(TestSourceMethods.Method::name)
         .toList();
   }
 
   static List<String> requestsMissingFieldErrors(String source) {
-    return TestSourceMethods.bodiesByName(source).entrySet().stream()
-        .filter(e -> e.getValue().contains("\"INVALID_INPUT\""))
-        .filter(e -> e.getValue().contains(".andExpect("))
-        .filter(e -> !e.getValue().contains("fieldErrors"))
-        .map(e -> e.getKey())
+    return TestSourceMethods.of(source).stream()
+        .filter(m -> m.body().contains("\"INVALID_INPUT\""))
+        .filter(m -> m.body().contains(".andExpect("))
+        .filter(m -> !m.body().contains("fieldErrors"))
+        .map(TestSourceMethods.Method::name)
         .toList();
   }
 }

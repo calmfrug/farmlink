@@ -1,13 +1,13 @@
 package com.farmlink.architecture;
 
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class TestSourceMethods {
+
+  record Method(String name, String body) {}
 
   private static final Pattern METHOD =
       Pattern.compile(
@@ -15,7 +15,7 @@ final class TestSourceMethods {
 
   private TestSourceMethods() {}
 
-  static Map<String, String> bodiesByName(String source) {
+  static List<Method> of(String source) {
     List<Integer> starts = new ArrayList<>();
     List<String> names = new ArrayList<>();
     Matcher m = METHOD.matcher(source);
@@ -24,11 +24,10 @@ final class TestSourceMethods {
       names.add(m.group(1));
     }
     starts.add(source.length());
-    Map<String, String> bodies = new LinkedHashMap<>();
+    List<Method> methods = new ArrayList<>();
     for (int i = 0; i < names.size(); i++) {
-      bodies.merge(
-          names.get(i), source.substring(starts.get(i), starts.get(i + 1)), String::concat);
+      methods.add(new Method(names.get(i), source.substring(starts.get(i), starts.get(i + 1))));
     }
-    return bodies;
+    return methods;
   }
 }
