@@ -14,9 +14,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
-import java.time.Clock;
-import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -48,7 +45,6 @@ class MyInfoApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
-  @Autowired Clock clock;
 
   @Test
   @DisplayName("[MEM-03] 로그인한 USER가 내 정보를 조회하면 200이고 본인 정보가 온다")
@@ -183,21 +179,6 @@ class MyInfoApiTest extends IntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT updated_at FROM member", Object.class))
         .isEqualTo(before);
-  }
-
-  @Test
-  @DisplayName("[MEM-03] 값을 바꾸면 updated_at이 요청 전후의 Clock 시각 사이로 바뀐다")
-  void updateChangesUpdatedAt() throws Exception {
-    insert(EMAIL, "USER");
-    MockHttpSession session = login(EMAIL);
-    LocalDateTime before = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-
-    patchMe(session, "{\"name\":\"박농부\"}").andExpect(status().isOk());
-
-    LocalDateTime after = LocalDateTime.now(clock);
-    LocalDateTime updatedAt =
-        jdbc.queryForObject("SELECT updated_at FROM member", LocalDateTime.class);
-    assertThat(updatedAt).isBetween(before, after);
   }
 
   @ParameterizedTest

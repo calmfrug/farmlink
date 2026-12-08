@@ -3,14 +3,20 @@ package com.farmlink.member;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +30,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
   @Autowired MemberService memberService;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired MemberMapper mapper;
+  @Autowired CommonCodeService commonCodeService;
 
   @Test
   @DisplayName("[MEM-03] 잠근 뒤 읽은 회원 상태가 SUSPENDED이면 updateMe는 409 INVALID_STATE이고 값이 바뀌지 않는다")
@@ -70,5 +78,22 @@ class MyInfoServiceTest extends IntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id))
         .isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] updateMe는 주입된 Clock 시각을 updated_at에 기록한다")
+  void updateMeWritesClockTime() {
+    long id = MemberFixture.insert(jdbc, passwordEncoder, "c@farm.com", "USER", "ACTIVE");
+    Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
+    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+
+    service.updateMe(
+        id,
+        new UpdateMemberRequest(PatchField.of("박농부"), PatchField.absent(), PatchField.absent()));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT updated_at FROM member WHERE id = ?", LocalDateTime.class, id))
+        .isEqualTo(LocalDateTime.of(2030, 1, 2, 12, 4, 5));
   }
 }
