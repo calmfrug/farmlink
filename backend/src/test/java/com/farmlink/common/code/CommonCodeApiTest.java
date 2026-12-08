@@ -106,11 +106,12 @@ class CommonCodeApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$", hasSize(0)));
   }
 
-  @Test
-  @DisplayName("[ADM-01] 없는 그룹은 404 NOT_FOUND다")
-  void unknownGroupIs404() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings = {"NOPE", "crop"})
+  @DisplayName("[ADM-01] 없는 그룹과 대소문자가 다른 그룹은 404 NOT_FOUND다")
+  void unknownGroupIs404(String groupCode) throws Exception {
     mockMvc
-        .perform(get("/api/codes/NOPE"))
+        .perform(get("/api/codes/{g}", groupCode))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }

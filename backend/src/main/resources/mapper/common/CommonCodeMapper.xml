@@ -11,8 +11,14 @@
       AND g.use_yn = 'Y'
   </sql>
 
+  <!-- 그룹 코드도 대소문자까지 같아야 한다. 앞 조건은 PK 인덱스용이다 -->
   <select id="existsGroup" resultType="boolean">
-    SELECT EXISTS (SELECT 1 FROM common_code_group WHERE group_code = #{groupCode})
+    SELECT EXISTS (
+      SELECT 1
+      FROM common_code_group
+      WHERE group_code = #{groupCode}
+        AND CAST(group_code AS BINARY) = CAST(#{groupCode} AS BINARY)
+    )
   </select>
 
   <select id="findActive" resultType="com.farmlink.common.code.dto.CodeItem">
