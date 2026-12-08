@@ -21,6 +21,7 @@ PRD의 요구사항 표(`| MEM-01 | ... | P1 |`)에서 P1/P2 ID를 읽고,
 추적 대상은 요구사항 표의 AAA-NN 형식 ID(P1/P2)뿐이다. E-xx 규칙은 추적하지 않는다.
 """
 import argparse
+import fnmatch
 import re
 import subprocess
 import sys
@@ -115,6 +116,22 @@ def test_files(paths=None):
                     yield p
 
 
+def covered_at(ref, reqs, paths=None):
+    names = subprocess.run(["git", "ls-tree", "-r", "--name-only", ref], cwd=ROOT,
+                           capture_output=True, text=True, check=True).stdout.splitlines()
+    wanted = {str(f.relative_to(ROOT)) for f in test_files(paths)} | {
+        n for n in names
+        for base, pat in DEFAULT_LOCATIONS
+        if n.startswith(base + "/") and fnmatch.fnmatch(n.rsplit("/", 1)[-1], pat)
+        and "node_modules" not in n}
+    covered = set()
+    for n in sorted(wanted & set(names)):
+        text = subprocess.run(["git", "show", f"{ref}:{n}"], cwd=ROOT,
+                              capture_output=True, text=True).stdout
+        covered |= {rid for rid in reqs if f"[{rid}]" in text}
+    return covered
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--enforce", action="store_true", help="P1 ID에 테스트가 없으면 exit 1")
@@ -122,6 +139,7 @@ def main():
     ap.add_argument("--paths", help="쉼표로 구분한 테스트 스캔 경로 (기본: 모든 테스트 위치)")
     ap.add_argument("--export-ids", metavar="PATH", help="PRD에서 ID 목록을 만들어 PATH에 쓴다")
     ap.add_argument("--check-export", action="store_true", help=".github/requirement-ids.txt가 PRD와 다르면 exit 1")
+    ap.add_argument("--base", metavar="REF", help="REF에서 테스트가 있던 ID가 지금 없으면 report-only여도 exit 1")
     ap.add_argument("--ids", help="쉼표로 구분한 ID만 검사 (AAA-NN 형식, E-xx 규칙은 추적 대상 아님)")
     args = ap.parse_args()
 
@@ -199,17 +217,21 @@ def main():
         n = len(files_by_id.get(rid, ()))
         print(f"{rid:<8} {pri:<4} {'있음' if n else '없음':<6} {n}")
 
+    lost = sorted(set(covered_at(args.base, reqs, paths)) - set(files_by_id)) if args.base else []
     p1 = [r for r, p in reqs.items() if p == "P1"]
     missing = [r for r in p1 if r not in files_by_id]
     print(f"\nP1 {len(p1) - len(missing)}/{len(p1)} 커버, P2 "
           f"{sum(1 for r, p in reqs.items() if p == 'P2' and r in files_by_id)}/"
           f"{sum(1 for p in reqs.values() if p == 'P2')} 커버")
+    if lost:
+        print(f"{args.base}에서는 테스트가 있었는데 지금 없는 ID: " + ", ".join(lost))
+        print("[ID] 표기를 지우거나 바꾼 테스트를 되돌리거나, 요구사항이 빠졌으면 PRD를 먼저 고친다.")
     if missing:
         print("테스트 없는 P1: " + ", ".join(missing))
         if enforce:
             return 1
         print("(report-only 모드: 실패 처리하지 않음)")
-    return 0
+    return 1 if lost else 0
 
 
 if __name__ == "__main__":

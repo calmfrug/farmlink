@@ -134,7 +134,17 @@ jobs:
         with:
           python-version: "3.12"
       - name: 요구사항 추적 검사
-        run: python3 scripts/check_traceability.py
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        # 기준(PR은 대상 브랜치, main push는 직전 커밋)에서 테스트가 있던 ID가 사라지면 실패한다.
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --depth=1 origin "$BASE_REF" && base=FETCH_HEAD
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --depth=1 origin "$BEFORE" && base=FETCH_HEAD
+          fi
+          python3 scripts/check_traceability.py ${base:+--base "$base"}
 
   e2e:
     needs: [backend, frontend]
