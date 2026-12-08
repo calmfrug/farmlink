@@ -52,3 +52,6 @@ farmlink:
   upload-dir: ${UPLOAD_DIR:/data/uploads}
   cookie-secure: false
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
+  admin:
+    email: ${ADMIN_EMAIL:}
+    password: ${ADMIN_PASSWORD:}

@@ -42,6 +42,18 @@ public class Member {
     return member;
   }
 
+  public static Member newAdmin(String email, String passwordHash, LocalDateTime now) {
+    Member member = new Member();
+    member.email = email;
+    member.password = passwordHash;
+    member.name = "관리자";
+    member.memberType = MemberType.ADMIN;
+    member.status = MemberStatus.ACTIVE;
+    member.createdAt = now;
+    member.updatedAt = now;
+    return member;
+  }
+
   public Long getId() {
     return id;
   }

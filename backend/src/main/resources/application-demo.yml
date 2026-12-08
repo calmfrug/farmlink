@@ -3,3 +3,8 @@ springdoc:
     enabled: true
   swagger-ui:
     enabled: true
+
+farmlink:
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}

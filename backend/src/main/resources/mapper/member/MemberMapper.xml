@@ -6,6 +6,10 @@
     SELECT EXISTS (SELECT 1 FROM member WHERE email = #{email})
   </select>
 
+  <select id="existsByMemberType" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM member WHERE member_type = #{memberType})
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO member
       (email, password, name, phone, region_code, member_type, status, grade_code,
