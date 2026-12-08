@@ -12,8 +12,8 @@ import jakarta.validation.constraints.Size;
 
 public record AdminMemberCreateRequest(
     @NotBlank(message = REQUIRED)
-        @Email(message = EMAIL_MESSAGE)
-        @Size(max = 100, message = EMAIL_MESSAGE)
+        @Email(message = MemberInputRules.EMAIL_MESSAGE)
+        @Size(max = 100, message = MemberInputRules.EMAIL_MESSAGE)
         String email,
     @NotBlank(message = REQUIRED)
         @Pattern(
@@ -37,8 +37,6 @@ public record AdminMemberCreateRequest(
             max = MemberInputRules.REASON_MAX,
             message = MemberInputRules.REASON_MESSAGE)
         String reason) {
-
-  private static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
 
   public AdminMemberCreateRequest {
     email = EmailNormalizer.normalize(email);

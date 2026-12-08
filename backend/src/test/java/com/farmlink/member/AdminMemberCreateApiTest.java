@@ -180,6 +180,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   void reasonTooShort() throws Exception {
     create(body("reason", "가"))
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(REASON_MESSAGE));
 
@@ -203,7 +204,8 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   void memberTypeGuest() throws Exception {
     create(body("memberType", "GUEST"))
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"));
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors").isEmpty());
 
     assertThat(memberCountByEmail()).isZero();
   }

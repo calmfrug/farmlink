@@ -66,7 +66,7 @@ public class MemberService {
   }
 
   @Transactional
-  public Member register(
+  Member register(
       MemberType memberType,
       String email,
       String rawPassword,

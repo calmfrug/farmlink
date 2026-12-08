@@ -17,6 +17,8 @@ public final class MemberInputRules {
   public static final int REASON_MAX = 500;
   public static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
 
+  public static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
+
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
 
   private MemberInputRules() {}
