@@ -84,6 +84,43 @@ class JobCreateServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] (E-08) 검증 중 자정을 넘겨도 created_at 날짜는 첫 작업일보다 앞선다")
+  void readsClockOnce() {
+    Instant beforeMidnight = Instant.parse("2026-12-08T14:59:59Z");
+    Instant afterMidnight = Instant.parse("2026-12-08T15:00:00Z");
+    ZoneId zone = ZoneId.of("Asia/Seoul");
+    Clock crossing =
+        new Clock() {
+          private int reads;
+
+          @Override
+          public ZoneId getZone() {
+            return zone;
+          }
+
+          @Override
+          public Clock withZone(ZoneId zone) {
+            return this;
+          }
+
+          @Override
+          public Instant instant() {
+            return reads++ == 0 ? beforeMidnight : afterMidnight;
+          }
+        };
+    JobService crossingService =
+        new JobService(mapper, memberService, commonCodeService, converter, crossing);
+
+    JobDetail created = crossingService.create(posterId, request(List.of(TODAY.plusDays(1))));
+
+    LocalDate createdDate =
+        jdbc.queryForObject(
+            "SELECT DATE(created_at) FROM job_post WHERE id = ?", LocalDate.class, created.id());
+    assertThat(createdDate).isEqualTo(TODAY);
+    assertThat(createdDate).isBefore(created.firstWorkDate());
+  }
+
+  @Test
   @DisplayName("[JOB-01] (E-08) 작업일 0개는 400 INVALID_INPUT, field workDates다")
   void rejectsNoWorkDates() {
     assertWorkDatesRejected(List.of(), "작업일을 1일 이상 고르세요.");

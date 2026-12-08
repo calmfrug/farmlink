@@ -45,12 +45,12 @@ public class JobService {
 
   @Transactional
   public JobDetail create(Long posterId, JobCreateRequest request) {
-    List<LocalDate> workDates = validWorkDates(request.workDates());
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<LocalDate> workDates = validWorkDates(request.workDates(), now.toLocalDate());
     commonCodeService.requireActive("REGION", request.regionCode(), "regionCode");
     commonCodeService.requireActive("CROP", request.cropCode(), "cropCode");
     commonCodeService.requireActive("WORK_TYPE", request.workTypeCode(), "workTypeCode");
     requireActivePoster(posterId);
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     JobPost post =
         JobPost.create(
             posterId,
@@ -82,9 +82,8 @@ public class JobService {
     }
   }
 
-  private List<LocalDate> validWorkDates(List<LocalDate> requested) {
+  private List<LocalDate> validWorkDates(List<LocalDate> requested, LocalDate today) {
     List<LocalDate> dates = requested == null ? List.of() : requested;
-    LocalDate today = LocalDate.now(clock);
     LocalDate last = today.plusDays(JobInputRules.WORK_DATES_WINDOW_DAYS);
     if (dates.stream().anyMatch(d -> !d.isAfter(today) || d.isAfter(last))) {
       throw invalidWorkDates(JobInputRules.WORK_DATES_RANGE_MESSAGE);

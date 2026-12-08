@@ -154,6 +154,18 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] description이 2001자이면 400 INVALID_INPUT이고 field description이다")
+  void tooLongDescription() throws Exception {
+    create(body("description", "A".repeat(2001)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("description")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains("설명은 2,000자 이하로 입력하세요.")));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-01] headcount가 1.5이면 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
   void fractionalHeadcount() throws Exception {
     create(body("headcount", 1.5))
