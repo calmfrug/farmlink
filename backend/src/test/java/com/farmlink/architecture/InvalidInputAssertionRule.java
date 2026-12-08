@@ -1,15 +1,10 @@
 package com.farmlink.architecture;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 final class InvalidInputAssertionRule {
 
-  private static final Pattern METHOD =
-      Pattern.compile(
-          "\\n  (?:@[^\\n]*\\n  )*(?:public |private |protected )?(?:<[^>]+> )?\\w+ (\\w+)\\(");
   private static final Pattern FIELD_ASSERT = Pattern.compile("fieldErrors\\[[^\\]]*\\]\\.field");
   private static final Pattern MESSAGE_ASSERT =
       Pattern.compile("fieldErrors\\[[^\\]]*\\]\\.message");
@@ -17,23 +12,20 @@ final class InvalidInputAssertionRule {
   private InvalidInputAssertionRule() {}
 
   static List<String> methodsMissingMessage(String source) {
-    List<Integer> starts = new ArrayList<>();
-    List<String> names = new ArrayList<>();
-    Matcher m = METHOD.matcher(source);
-    while (m.find()) {
-      starts.add(m.start());
-      names.add(m.group(1));
-    }
-    starts.add(source.length());
-    List<String> missing = new ArrayList<>();
-    for (int i = 0; i < names.size(); i++) {
-      String body = source.substring(starts.get(i), starts.get(i + 1));
-      if (body.contains("\"INVALID_INPUT\"")
-          && FIELD_ASSERT.matcher(body).find()
-          && !MESSAGE_ASSERT.matcher(body).find()) {
-        missing.add(names.get(i));
-      }
-    }
-    return missing;
+    return TestSourceMethods.bodiesByName(source).entrySet().stream()
+        .filter(e -> e.getValue().contains("\"INVALID_INPUT\""))
+        .filter(e -> FIELD_ASSERT.matcher(e.getValue()).find())
+        .filter(e -> !MESSAGE_ASSERT.matcher(e.getValue()).find())
+        .map(e -> e.getKey())
+        .toList();
+  }
+
+  static List<String> requestsMissingFieldErrors(String source) {
+    return TestSourceMethods.bodiesByName(source).entrySet().stream()
+        .filter(e -> e.getValue().contains("\"INVALID_INPUT\""))
+        .filter(e -> e.getValue().contains(".andExpect("))
+        .filter(e -> !e.getValue().contains("fieldErrors"))
+        .map(e -> e.getKey())
+        .toList();
   }
 }
