@@ -83,10 +83,20 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
     long otherAdmin =
         MemberFixture.insert(jdbc, passwordEncoder, "admin2@farm.com", "ADMIN", "ACTIVE");
 
-    patch(otherAdmin, "{\"name\":\"관리자둘\",\"reason\":\"" + REASON + "\"}")
+    patch(
+            otherAdmin,
+            "{\"name\":\"관리자둘\",\"phone\":\"010-7777-6666\",\"regionCode\":\"11\",\"reason\":\""
+                + REASON
+                + "\"}")
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/admin/members/" + otherAdmin).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.memberType").value("ADMIN"))
-        .andExpect(jsonPath("$.name").value("관리자둘"));
+        .andExpect(jsonPath("$.name").value("관리자둘"))
+        .andExpect(jsonPath("$.phone").value("010-7777-6666"))
+        .andExpect(jsonPath("$.regionCode").value("11"));
   }
 
   @Test
@@ -278,7 +288,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
-    assertThat(historyCount()).isZero();
+    assertThat(historyCount(withdrawn)).isZero();
   }
 
   @Test
@@ -296,16 +306,23 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
     insertHistory(userId, "세번째 사유", LocalDateTime.of(2026, 12, 3, 10, 0));
     insertHistory(userId, "두번째 사유", LocalDateTime.of(2026, 12, 2, 10, 0));
 
-    mockMvc
-        .perform(get("/api/admin/members/" + userId + "/history").session(admin))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[*].reason").value(contains("세번째 사유", "두번째 사유", "첫번째 사유")))
-        .andExpect(jsonPath("$.content[0].adminId").value((int) adminId))
-        .andExpect(jsonPath("$.content[0].adminName").value("김농부"))
-        .andExpect(jsonPath("$.content[0].action").value("UPDATE"))
-        .andExpect(jsonPath("$.content[0].changes.name.before").value("이전"))
-        .andExpect(jsonPath("$.content[0].changes.name.after").value("이후"))
-        .andExpect(jsonPath("$.content[0].createdAt").exists());
+    ResultActions result =
+        mockMvc
+            .perform(get("/api/admin/members/" + userId + "/history").session(admin))
+            .andExpect(status().isOk())
+            .andExpect(
+                jsonPath("$.content[*].reason").value(contains("세번째 사유", "두번째 사유", "첫번째 사유")))
+            .andExpect(jsonPath("$.content", hasSize(3)));
+    for (int i = 0; i < 3; i++) {
+      String item = "$.content[" + i + "]";
+      result
+          .andExpect(jsonPath(item + ".adminId").value((int) adminId))
+          .andExpect(jsonPath(item + ".adminName").value("김농부"))
+          .andExpect(jsonPath(item + ".action").value("UPDATE"))
+          .andExpect(jsonPath(item + ".changes.name.before").value("이전"))
+          .andExpect(jsonPath(item + ".changes.name.after").value("이후"))
+          .andExpect(jsonPath(item + ".createdAt").exists());
+    }
   }
 
   @Test
@@ -376,8 +393,12 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   }
 
   private int historyCount() {
+    return historyCount(userId);
+  }
+
+  private int historyCount(long memberId) {
     return jdbc.queryForObject(
-        "SELECT COUNT(*) FROM member_history WHERE member_id = ?", Integer.class, userId);
+        "SELECT COUNT(*) FROM member_history WHERE member_id = ?", Integer.class, memberId);
   }
 
   private void insertHistory(long memberId, String reason, LocalDateTime createdAt) {

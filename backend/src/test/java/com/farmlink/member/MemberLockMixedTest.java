@@ -38,7 +38,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("lockMixed는 두 목록에 모두 있는 id를 FOR UPDATE로 한 번만 잠그고 결과에 한 번만 담는다")
+  @DisplayName("[MEM-06] lockMixed는 두 목록에 모두 있는 id를 FOR UPDATE로 한 번만 잠그고 결과에 한 번만 담는다")
   void sameIdInBothListsIsLockedOnceForUpdate() {
     first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "ADMIN", "ACTIVE");
     second = MemberFixture.insert(jdbc, passwordEncoder, "lock2@farm.com", "USER", "ACTIVE");
@@ -56,7 +56,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("lockMixed는 shareIds에만 있는 id를 FOR SHARE로 잠가 다른 FOR SHARE를 막지 않는다")
+  @DisplayName("[MEM-06] lockMixed는 shareIds에만 있는 id를 FOR SHARE로 잠가 다른 FOR SHARE를 막지 않는다")
   void shareOnlyIdAllowsOtherShare() {
     first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "ADMIN", "ACTIVE");
     second = MemberFixture.insert(jdbc, passwordEncoder, "lock2@farm.com", "USER", "ACTIVE");
