@@ -56,7 +56,6 @@ public final class PatchField<T> {
     return state == State.VALUE;
   }
 
-  /** VALUE일 때만 값이 있다. ABSENT·NULL이면 null이다. */
   public T value() {
     return value;
   }

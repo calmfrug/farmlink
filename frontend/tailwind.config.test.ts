@@ -2,7 +2,6 @@
 import { describe, expect, it } from 'vitest';
 import config from './tailwind.config';
 
-// docs는 저장소에 없으므로 UI_GUIDE의 값을 여기에 옮겨 적는다. 문서를 바꾸면 함께 바꾼다.
 const COLOR_TOKENS = {
   bg: '#f8faf8',
   surface: '#ffffff',

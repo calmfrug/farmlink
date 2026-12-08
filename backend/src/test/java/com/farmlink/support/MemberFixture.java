@@ -5,7 +5,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** 테스트 회원을 member 테이블에 직접 넣는다. 관리자는 등급이 없다. */
 public final class MemberFixture {
 
   public static final String PASSWORD = "farm1234";

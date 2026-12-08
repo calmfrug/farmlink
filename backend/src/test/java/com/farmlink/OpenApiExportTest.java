@@ -12,10 +12,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.SerializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
-/** ADR-022: /v3/api-docs를 frontend/src/api/openapi.json으로 내보낸다. 결과는 커밋한다. */
 class OpenApiExportTest extends IntegrationTestBase {
 
   private static final Path TARGET = Path.of("..", "frontend", "src", "api", "openapi.json");
@@ -28,8 +28,6 @@ class OpenApiExportTest extends IntegrationTestBase {
   @Test
   @DisplayName("키 순서만 다른 같은 JSON은 같은 바이트로 직렬화되고 servers는 / 하나다")
   void serializationIsOrderIndependent() throws Exception {
-    // 같은 입력 JSON의 정렬·직렬화가 같은 바이트를 내는지만 본다.
-    // JVM 간 결정성(springdoc 출력 자체)은 CI의 openapi.json diff 검사가 맡는다.
     String a = "{\"b\":1,\"a\":{\"y\":[1,2],\"x\":2},\"servers\":[{\"url\":\"http://x\"}]}";
     String b = "{\"servers\":[{\"url\":\"http://y\"}],\"a\":{\"x\":2,\"y\":[1,2]},\"b\":1}";
 
@@ -53,8 +51,7 @@ class OpenApiExportTest extends IntegrationTestBase {
   }
 
   private static String render(String json) throws Exception {
-    @SuppressWarnings("unchecked")
-    Map<String, Object> doc = MAPPER.readValue(json, Map.class);
+    Map<String, Object> doc = MAPPER.readValue(json, new TypeReference<>() {});
     doc.put("servers", java.util.List.of(Map.of("url", "/")));
     return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(doc) + "\n";
   }

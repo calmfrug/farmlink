@@ -1,15 +1,4 @@
 #!/usr/bin/env python3
-"""설계 문서 기계 검사. docs/STANDARD.md 1절의 '추적 불가'와 '모순' 중 기계로 찾을 수 있는 것을 찾는다.
-
-검사:
-  1. PRD 3절 요구사항 ID와 8절 인수 조건 ID가 같다.
-  2. 문서와 step 파일이 참조하는 E-xx는 PRD 5절에 있다. PRD 5절의 E-xx는 어딘가에서 참조된다.
-  3. 문서와 step 파일이 쓰는 오류 코드는 API 오류 코드 표에 있다. SCREENS 오류 표는 API 표와 HTTP 상태가 같다.
-  4. SCREENS가 부르는 API 경로는 API에 있다.
-  5. ADR-NNN 참조는 ADR.md에 있다.
-  6. step의 requirements는 PRD에 있고, P1 요구사항은 모두 어떤 step에 있다. depends_on은 있는 step이다.
-docs/가 없으면(CI) 건너뛴다. 출력: 지적 목록과 건수. 0건이면 종료 코드 0.
-"""
 import pathlib
 import re
 import sys
@@ -67,7 +56,6 @@ def main():
     all_docs = {p.name: read(p) for p in DOCS.glob("*.md")}
     steps = {p.name: read(p) for p in sorted(PHASES.glob("step*.md"))} if PHASES.is_dir() else {}
 
-    # 1. 요구사항 ID
     s3 = section(prd, "## 3.", "## 4.")
     s8 = section(prd, "## 8.", "## 9.")
     req3, p1 = {}, set()
@@ -82,7 +70,6 @@ def main():
     for i in sorted(req8 - set(req3)):
         find(f"[추적 불가] PRD 8절의 {i}가 3절 요구사항에 없다")
 
-    # 2. 예외 규칙
     s5 = section(prd, "## 5.", "## 6.")
     edef = {row[0] for row in table_rows(s5) if row and ERULE.fullmatch(row[0])}
     used = {}
@@ -97,7 +84,6 @@ def main():
         if e not in ERULE.findall(prd_wo_s5) and not refs:
             find(f"[추적 불가] {e}를 참조하는 요구사항·문서가 없다")
 
-    # 3. 오류 코드
     errtab = section(api, "### 오류 코드", "## ")
     codes = {}
     for row in table_rows(errtab):
@@ -125,7 +111,6 @@ def main():
             if code not in codes and code not in known_words and code.endswith(("_INVALID", "_FULL", "_BLOCKED", "_CLOSED", "_ROWS", "_LOCKED", "_FOUND", "_STATE", "_LARGE", "_INPUT")):
                 find(f"[추적 불가] {name}: 오류 코드 {code}가 API 오류 코드 표에 없다")
 
-    # 4. SCREENS → API 경로
     api_paths = {norm_path(p) for _, p in PATH.findall(api)}
     for row in table_rows(api):
         if len(row) > 2 and row[0] in {"GET", "POST", "PUT", "PATCH", "DELETE", "GET·PATCH"} and row[1].startswith("/api/"):
@@ -139,13 +124,11 @@ def main():
         ):
             find(f"[추적 불가] SCREENS가 부르는 {p}가 API에 없다")
 
-    # 5. ADR 참조
     adr_def = set(re.findall(r"^## (ADR-\d{3})", adr, re.M))
     for name, text in {**all_docs, **steps}.items():
         for a in sorted(set(ADR.findall(text)) - adr_def):
             find(f"[추적 불가] {name}: {a}가 ADR.md에 없다")
 
-    # 6. step 대응
     if steps:
         step_nums, covered = set(), set()
         deps = {}

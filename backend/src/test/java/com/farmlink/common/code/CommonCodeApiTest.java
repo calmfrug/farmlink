@@ -22,7 +22,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 테스트가 바꾼 코드는 트랜잭션 롤백으로 되돌린다. MockMvc는 같은 스레드라 같은 트랜잭션을 본다. */
 @Transactional
 class CommonCodeApiTest extends IntegrationTestBase {
 

@@ -40,7 +40,6 @@ public class MemberService {
     this.clock = clock;
   }
 
-  /** 일반회원으로 가입한다. 판정은 입력 검사(400) 다음에 중복(409)이다. */
   @Transactional
   public MemberMe signup(SignupRequest request) {
     if (request.regionCode() != null) {
@@ -60,18 +59,16 @@ public class MemberService {
     try {
       mapper.insert(member);
     } catch (DuplicateKeyException e) {
-      // 동시 가입은 둘 다 위 검사를 지날 수 있다. UNIQUE(email)에 걸린 쪽도 같은 409다.
       throw duplicateEmail();
     }
     return toMemberMe(mapper.findById(member.getId()));
   }
 
-  /** 회원 행을 응답 DTO로 바꾼다. 로그인(AuthService)도 쓴다. */
   MemberMe toMemberMe(Member member) {
     String regionName =
         member.getRegionCode() == null
             ? null
-            : commonCodeService.findName(REGION, member.getRegionCode());
+            : commonCodeService.findNameIncludingInactive(REGION, member.getRegionCode());
     return new MemberMe(
         member.getId(),
         member.getEmail(),

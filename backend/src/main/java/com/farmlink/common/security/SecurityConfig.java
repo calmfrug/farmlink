@@ -29,10 +29,6 @@ import org.springframework.security.web.servlet.util.matcher.PathPatternRequestM
 import org.springframework.security.web.session.ConcurrentSessionFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
-/**
- * 필터 체인. 처리 순서는 요청 ID 필터 → 방화벽 → CSRF → LogoutFilter → 인증 → ConcurrentSessionFilter →
- * MemberStatusFilter → URL 역할 규칙 → MVC다(ARCHITECTURE "계층별 보안 책임").
- */
 @Configuration
 public class SecurityConfig {
 
@@ -111,7 +107,6 @@ public class SecurityConfig {
     return new ApiSecurityHandlers();
   }
 
-  /** 이상 경로, 허용하지 않는 메서드 이름, 허용 목록 밖 Host를 거절한다. Host는 포트 없이 이름만 비교한다. */
   @Bean
   StrictHttpFirewall httpFirewall(
       @Value("${farmlink.allowed-hosts:localhost,127.0.0.1}") String allowedHosts) {
@@ -128,7 +123,6 @@ public class SecurityConfig {
     return firewall;
   }
 
-  /** 필터 체인과 로그인(LoginSessionHandler의 토큰 교체)이 같은 저장소를 쓴다. */
   @Bean
   CsrfTokenRepository csrfTokenRepository(
       @Value("${farmlink.cookie-secure:false}") boolean cookieSecure) {
@@ -138,7 +132,6 @@ public class SecurityConfig {
     return repository;
   }
 
-  /** Spring Security 기본값과 같은 구성이다. 필터 체인과 로그인(LoginSessionHandler)이 같은 저장소를 쓴다. */
   @Bean
   SecurityContextRepository securityContextRepository() {
     return new DelegatingSecurityContextRepository(
@@ -161,9 +154,7 @@ public class SecurityConfig {
     return new BCryptPasswordEncoder();
   }
 
-  /**
-   * 로그인은 AuthService와 LoginSessionHandler가 하므로 이 저장소는 비어 있다. Boot가 임시 비밀번호 사용자를 만들지 않게 막는 자리표시다.
-   */
+  /** Boot가 임시 비밀번호 사용자를 만들지 않게 막는 자리표시다. */
   @Bean
   UserDetailsService userDetailsService() {
     return new InMemoryUserDetailsManager();

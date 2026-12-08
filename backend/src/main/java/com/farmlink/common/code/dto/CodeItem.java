@@ -2,7 +2,6 @@ package com.farmlink.common.code.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
-/** API "공통 DTO"의 CodeItem. */
 public record CodeItem(
     String groupCode,
     String code,

@@ -2,7 +2,6 @@ package com.farmlink.common.exception;
 
 import java.util.List;
 
-/** 서비스가 던지는 업무 예외. message를 주지 않으면 ErrorCode의 기본 message를 쓴다. */
 public class BusinessException extends RuntimeException {
 
   private final ErrorCode errorCode;

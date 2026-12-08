@@ -20,7 +20,6 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 import org.springframework.web.multipart.MultipartFile;
 
-/** 로컬 디스크 구현. 파일은 farmlink.upload-dir 바로 아래에 UUID 이름으로 둔다. 원본 이름은 경로에 쓰지 않는다. */
 @Component
 public class LocalFileStorage implements FileStorage {
 
@@ -77,7 +76,6 @@ public class LocalFileStorage implements FileStorage {
     return new StoredFile(file.originalName(), storedName, file.contentType(), file.sizeBytes());
   }
 
-  /** 테스트가 쓰기 실패를 만들 수 있게 분리했다. */
   void write(OutputStream out, byte[] content) throws IOException {
     out.write(content);
   }
@@ -102,7 +100,6 @@ public class LocalFileStorage implements FileStorage {
     }
   }
 
-  /** 정규화한 경로가 업로드 디렉터리 바로 아래 파일일 때만 돌려준다. */
   private Path resolveInside(String storedName) {
     if (storedName == null || storedName.isBlank()) return null;
     try {
@@ -113,7 +110,6 @@ public class LocalFileStorage implements FileStorage {
     }
   }
 
-  /** 받은 이름의 마지막 /·\\ 뒤 부분. */
   private static String baseName(String originalName) {
     if (originalName == null) return "";
     int slash = Math.max(originalName.lastIndexOf('/'), originalName.lastIndexOf('\\'));

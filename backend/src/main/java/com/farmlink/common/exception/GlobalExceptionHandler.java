@@ -41,7 +41,6 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
-/** 예외를 { code, message, fieldErrors } 응답으로 바꾼다. 응답과 로그에 내부 정보를 넣지 않는다. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
@@ -82,17 +81,13 @@ public class GlobalExceptionHandler {
     return of(ErrorCode.INVALID_INPUT, fields);
   }
 
-  /**
-   * 바인딩 실패는 Spring 변환 문구와 입력값을 내보내지 않고 고정 문구를 쓴다. 한 field는 한 번만 담고, 필수 계열 제약을 우선하며 그 밖에는 처음 것을 쓴다.
-   * field는 처음 나온 순서로 둔다.
-   */
   private static List<FieldError> toFieldErrors(
       List<org.springframework.validation.FieldError> errors) {
     Map<String, org.springframework.validation.FieldError> chosen = new LinkedHashMap<>();
     for (org.springframework.validation.FieldError f : errors) {
       org.springframework.validation.FieldError prev = chosen.get(f.getField());
       if (prev == null || (!isRequired(prev) && isRequired(f))) {
-        chosen.merge(f.getField(), f, (old, cur) -> cur);
+        chosen.put(f.getField(), f);
       }
     }
     return chosen.values().stream()
@@ -147,7 +142,6 @@ public class GlobalExceptionHandler {
     return of(ErrorCode.INVALID_INPUT, List.of(new FieldError(e.getRequestPartName(), REQUIRED)));
   }
 
-  /** 깨진 multipart 본문은 400이다. 파일당·요청 전체 크기 초과는 413이고 메시지의 숫자는 multipart 설정에서 만든다. */
   @ExceptionHandler(MultipartException.class)
   ResponseEntity<ErrorResponse> multipart(MultipartException e) {
     if (e instanceof MaxUploadSizeExceededException) {
@@ -158,33 +152,32 @@ public class GlobalExceptionHandler {
     return of(ErrorCode.INVALID_INPUT, List.of());
   }
 
-  /** 무제한(-1)인 한도의 절은 뺀다. */
   private String tooLargeMessage() {
     long file = multipart.getMaxFileSize().toBytes();
     long request = multipart.getMaxRequestSize().toBytes();
     List<String> clauses = new ArrayList<>();
-    if (file >= 0) clauses.add("파일은 " + DataSizeFormatter.format(file) + " 이하");
-    if (request >= 0) clauses.add("요청 전체는 " + DataSizeFormatter.format(request) + " 이하");
+    if (isLimited(file)) clauses.add("파일은 " + DataSizeFormatter.format(file) + " 이하");
+    if (isLimited(request)) clauses.add("요청 전체는 " + DataSizeFormatter.format(request) + " 이하");
     if (clauses.isEmpty()) return "요청이 너무 큽니다.";
     return "요청이 너무 큽니다. " + String.join(", ", clauses) + "여야 합니다.";
   }
 
-  /** 그 밖의 바인딩 오류(쿠키 누락 등)는 field 없이 400이다. */
+  private static boolean isLimited(long bytes) {
+    return bytes >= 0;
+  }
+
   @ExceptionHandler(ServletRequestBindingException.class)
   ResponseEntity<ErrorResponse> binding(ServletRequestBindingException e) {
     return of(ErrorCode.INVALID_INPUT, List.of());
   }
 
-  /** 경로 변수 매핑 누락은 서버 설정 오류다. */
   @ExceptionHandler(MissingPathVariableException.class)
   ResponseEntity<ErrorResponse> missingPathVariable(MissingPathVariableException e) {
     return unhandled(e);
   }
 
   @ExceptionHandler({AsyncRequestNotUsableException.class, ClientAbortException.class})
-  void clientGone(Exception e) {
-    // 연결이 끊겨 응답을 쓸 수 없다. 응답도 ERROR 로그도 남기지 않는다.
-  }
+  void clientGone(Exception e) {}
 
   @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
   ResponseEntity<ErrorResponse> noHandler(Exception e) {
@@ -219,7 +212,6 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ErrorResponse> unhandled(Exception e) {
-    // 스택 트레이스·예외 메시지(SQL, 경로, 개인정보가 섞일 수 있음)는 남기지 않고 종류만 남긴다.
     log.error("처리하지 못한 예외 type={}", e.getClass().getName());
     return of(ErrorCode.INTERNAL_ERROR, List.of());
   }
@@ -228,7 +220,6 @@ public class GlobalExceptionHandler {
     return json(code, ErrorResponse.of(code, fields));
   }
 
-  /** 오류 응답은 Accept와 상관없이 JSON이다. */
   private static ResponseEntity<ErrorResponse> json(ErrorCode code, ErrorResponse body) {
     return ResponseEntity.status(code.status()).contentType(MediaType.APPLICATION_JSON).body(body);
   }

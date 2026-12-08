@@ -7,7 +7,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.mysql.MySQLContainer;
 
-/** 통합 테스트 공통 베이스. MySQL 컨테이너는 테스트 JVM 전체에서 하나만 띄운다. */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
@@ -22,7 +21,6 @@ public abstract class IntegrationTestBase {
               "--character-set-server=utf8mb4",
               "--collation-server=utf8mb4_0900_ai_ci",
               "--default-time-zone=+09:00",
-              // 캐시된 테스트 컨텍스트마다 Hikari 풀(최대 10)을 따로 연다. 기본값 151로는 컨텍스트가 늘면 연결이 모자란다.
               "--max-connections=500");
 
   static {

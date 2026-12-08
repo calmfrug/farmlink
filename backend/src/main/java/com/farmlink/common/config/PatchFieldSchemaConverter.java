@@ -11,7 +11,6 @@ import java.util.Iterator;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JavaType;
 
-/** springdoc 문서에서 PatchField&lt;T&gt;를 감싼 타입 T의 스키마(nullable)로 보여 준다. */
 @Component
 class PatchFieldSchemaConverter implements ModelConverter {
 
@@ -64,7 +63,6 @@ class PatchFieldSchemaConverter implements ModelConverter {
     return schema;
   }
 
-  /** 원본 속성을 빠짐없이 복사한다. 원본(공유 컴포넌트일 수 있음)은 바꾸지 않는다. */
   @SuppressWarnings("rawtypes")
   private static Schema deepCopy(Schema original) {
     try {

@@ -11,7 +11,6 @@ class ErrorCodeTest {
 
   private record Row(int status, String message) {}
 
-  /** API "오류 코드" 표의 복사본이다. 표가 바뀌면 함께 바꾼다. */
   private static Map<String, Row> table() {
     Map<String, Row> t = new LinkedHashMap<>();
     t.put("INVALID_INPUT", new Row(400, "입력값이 올바르지 않습니다."));

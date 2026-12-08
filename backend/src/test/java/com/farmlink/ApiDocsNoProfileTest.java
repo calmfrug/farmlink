@@ -11,7 +11,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 
-/** gradle test 태스크가 켜는 시스템 속성 프로필을 비워, 프로필 없이 기동한 상태를 만든다. */
 @ActiveProfiles(
     profiles = {},
     inheritProfiles = false)

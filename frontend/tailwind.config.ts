@@ -4,7 +4,6 @@ export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
-      // UI_GUIDE의 색 토큰과 글꼴 목록이다. 값을 바꾸면 문서도 바꾼다.
       colors: {
         bg: '#f8faf8',
         surface: '#ffffff',

@@ -21,7 +21,6 @@ public class CommonCodeService {
     this.mapper = mapper;
   }
 
-  /** 사용 중인 코드를 sort_order 순으로 돌려준다. 그룹이 사용 안 함이면 빈 목록, 없는 그룹이면 404다. */
   public List<CodeItem> listActive(String groupCode) {
     if (!mapper.existsGroup(groupCode)) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -29,7 +28,6 @@ public class CommonCodeService {
     return mapper.findActive(groupCode);
   }
 
-  /** 요청 값으로 받은 코드를 검사한다. field는 오류에 담을 요청 필드 이름이다. */
   public void requireActive(String groupCode, String code, String field) {
     if (!mapper.existsActive(groupCode, code)) {
       throw new BusinessException(
@@ -39,8 +37,7 @@ public class CommonCodeService {
     }
   }
 
-  /** 저장된 코드의 표시 이름. 사용 안 함이 된 코드도 이름은 보여야 하므로 use_yn을 보지 않는다. */
-  public String findName(String groupCode, String code) {
-    return mapper.findName(groupCode, code);
+  public String findNameIncludingInactive(String groupCode, String code) {
+    return mapper.findNameIncludingInactive(groupCode, code);
   }
 }

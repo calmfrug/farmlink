@@ -46,7 +46,6 @@ def main_root():
 
 
 def find_prd(explicit):
-    """PRD 위치: --prd, 현재 루트의 docs/PRD.md, 메인 worktree 루트의 docs/PRD.md 순서."""
     if explicit:
         p = Path(explicit)
         return p if p.is_file() else None
@@ -168,13 +167,13 @@ def main():
         print("요구사항 ID를 찾지 못했다.")
         return 1 if enforce else 0
 
-    found = {}  # ID -> 파일 목록
+    files_by_id = {}
     paths = [x.strip() for x in args.paths.split(",") if x.strip()] if args.paths else None
     for f in test_files(paths):
         text = f.read_text(encoding="utf-8", errors="ignore")
         for rid in reqs:
             if f"[{rid}]" in text:
-                found.setdefault(rid, set()).add(str(f.relative_to(ROOT)))
+                files_by_id.setdefault(rid, set()).add(str(f.relative_to(ROOT)))
 
     if args.ids is not None:
         ids = [i.strip() for i in args.ids.split(",") if i.strip()]
@@ -187,7 +186,7 @@ def main():
         lacking = []
         for i in ids:
             if i in reqs:
-                ok = i in found
+                ok = i in files_by_id
                 print(f"{i:<8} {'있음' if ok else '없음'}")
                 if not ok:
                     lacking.append(i)
@@ -197,13 +196,13 @@ def main():
 
     print(f"{'ID':<8} {'우선':<4} {'상태':<6} 테스트 파일 수")
     for rid, pri in reqs.items():
-        n = len(found.get(rid, ()))
+        n = len(files_by_id.get(rid, ()))
         print(f"{rid:<8} {pri:<4} {'있음' if n else '없음':<6} {n}")
 
     p1 = [r for r, p in reqs.items() if p == "P1"]
-    missing = [r for r in p1 if r not in found]
+    missing = [r for r in p1 if r not in files_by_id]
     print(f"\nP1 {len(p1) - len(missing)}/{len(p1)} 커버, P2 "
-          f"{sum(1 for r, p in reqs.items() if p == 'P2' and r in found)}/"
+          f"{sum(1 for r, p in reqs.items() if p == 'P2' and r in files_by_id)}/"
           f"{sum(1 for p in reqs.values() if p == 'P2')} 커버")
     if missing:
         print("테스트 없는 P1: " + ", ".join(missing))

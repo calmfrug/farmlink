@@ -2,7 +2,6 @@ package com.farmlink.common.dto;
 
 import java.util.List;
 
-/** 목록 응답. 0건이면 totalPages도 0이다 (PRD 6절). */
 public record PageResponse<T>(
     List<T> content, int page, int size, long totalElements, int totalPages) {
 

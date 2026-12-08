@@ -1,6 +1,5 @@
 package com.farmlink.common.file;
 
-/** 형식 검사를 통과한 파일. FileStorage#validate가 만들고 FileStorage#store만 받는다. */
 public final class ValidatedFile {
 
   private final String originalName;

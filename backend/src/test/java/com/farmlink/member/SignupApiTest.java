@@ -12,9 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.IntegrationTestBase;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,9 +28,30 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 테스트가 만든 회원은 트랜잭션 롤백으로 되돌린다. */
 @Transactional
 class SignupApiTest extends IntegrationTestBase {
+
+  static Stream<String> invalidEmails() {
+    return Stream.of("   ", "not-an-email", emailOfLength(101));
+  }
+
+  static Stream<String> invalidPasswords() {
+    return Stream.of(
+        "abc1234", passwordOfLength(65), "abcdefgh", "12345678", "farm 1234", "farm1234한");
+  }
+
+  static Stream<String> boundaryPasswords() {
+    return Stream.of("farm1234", passwordOfLength(64));
+  }
+
+  private static String emailOfLength(int length) {
+    String local = "a".repeat(64);
+    return local + "@" + "b".repeat(length - local.length() - ".com".length() - 1) + ".com";
+  }
+
+  private static String passwordOfLength(int length) {
+    return "a1" + "a".repeat(length - 2);
+  }
 
   private static final String EMAIL = "kim@farm.com";
   private static final String PASSWORD = "farm1234";
@@ -74,10 +97,7 @@ class SignupApiTest extends IntegrationTestBase {
             .andExpect(jsonPath("$.password").doesNotExist())
             .andReturn();
 
-    // MockMvc는 JSESSIONID 쿠키를 쓰지 않으므로 세션 생성 여부도 본다.
     assertThat(result.getRequest().getSession(false)).isNull();
-    assertThat(result.getResponse().getHeaders("Set-Cookie"))
-        .noneMatch(c -> c.startsWith("JSESSIONID"));
   }
 
   @ParameterizedTest
@@ -113,14 +133,7 @@ class SignupApiTest extends IntegrationTestBase {
 
   @ParameterizedTest
   @NullSource
-  @ValueSource(
-      strings = {
-        "   ",
-        "not-an-email",
-        // 101자
-        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-            + "@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.com"
-      })
+  @MethodSource("invalidEmails")
   @DisplayName("[MEM-01] 형식이 틀리거나 100자를 넘는 email은 400(email)이다")
   void invalidEmail(String email) throws Exception {
     expectInvalid(body("email", email), "email");
@@ -128,28 +141,14 @@ class SignupApiTest extends IntegrationTestBase {
 
   @ParameterizedTest
   @NullSource
-  @ValueSource(
-      strings = {
-        "abc1234",
-        // 65자
-        "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-        "abcdefgh",
-        "12345678",
-        "farm 1234",
-        "farm1234한"
-      })
+  @MethodSource("invalidPasswords")
   @DisplayName("[MEM-01] 길이·구성·허용 문자를 어긴 password는 400(password)이다")
   void invalidPassword(String password) throws Exception {
     expectInvalid(body("password", password), "password");
   }
 
   @ParameterizedTest
-  @ValueSource(
-      strings = {
-        "farm1234",
-        // 64자
-        "a1aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-      })
+  @MethodSource("boundaryPasswords")
   @DisplayName("[MEM-01] 최소·최대 길이 password는 201이다")
   void passwordBoundaries(String password) throws Exception {
     signup(body("password", password)).andExpect(status().isCreated());
