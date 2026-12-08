@@ -16,4 +16,23 @@ public interface CommonCodeMapper {
 
   String findNameIncludingInactive(
       @Param("groupCode") String groupCode, @Param("code") String code);
+
+  List<CodeItem> findAll(@Param("groupCode") String groupCode);
+
+  CodeItem findOne(@Param("groupCode") String groupCode, @Param("code") String code);
+
+  CodeItem findOneForUpdate(@Param("groupCode") String groupCode, @Param("code") String code);
+
+  void insert(
+      @Param("groupCode") String groupCode,
+      @Param("code") String code,
+      @Param("codeName") String codeName,
+      @Param("sortOrder") int sortOrder);
+
+  void update(
+      @Param("groupCode") String groupCode,
+      @Param("code") String code,
+      @Param("codeName") String codeName,
+      @Param("sortOrder") int sortOrder,
+      @Param("useYn") String useYn);
 }

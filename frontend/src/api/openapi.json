@@ -16,6 +16,27 @@
         "required" : [ "currentPassword", "newPassword" ],
         "type" : "object"
       },
+      "CodeCreateRequest" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "pattern" : "[A-Z0-9_]{1,20}",
+            "type" : "string"
+          },
+          "codeName" : {
+            "maxLength" : 50,
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "code", "codeName", "sortOrder" ],
+        "type" : "object"
+      },
       "CodeItem" : {
         "properties" : {
           "code" : {
@@ -34,6 +55,28 @@
           "useYn" : {
             "enum" : [ "Y", "N" ],
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CodeUpdateRequest" : {
+        "properties" : {
+          "codeName" : {
+            "description" : "null을 주면 400 INVALID_INPUT",
+            "maxLength" : 50,
+            "minLength" : 1,
+            "type" : [ "string", "null" ]
+          },
+          "sortOrder" : {
+            "description" : "null을 주면 400 INVALID_INPUT",
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : [ "integer", "null" ]
+          },
+          "useYn" : {
+            "description" : "null을 주면 400 INVALID_INPUT",
+            "enum" : [ "Y", "N" ],
+            "type" : [ "string", "null" ]
           }
         },
         "type" : "object"
@@ -167,6 +210,112 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/codes/{groupCode}" : {
+      "get" : {
+        "operationId" : "listAll",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CodeItem"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "common-code-admin-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CodeCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "common-code-admin-controller" ]
+      }
+    },
+    "/api/admin/codes/{groupCode}/{code}" : {
+      "patch" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "code",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CodeUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CodeItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "common-code-admin-controller" ]
+      }
+    },
     "/api/auth/csrf" : {
       "get" : {
         "operationId" : "csrf",
