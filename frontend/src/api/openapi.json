@@ -33,6 +33,82 @@
           }
         },
         "type" : "object"
+      },
+      "MemberMe" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "gradeLockedUntil" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "gradeName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "memberType" : {
+            "enum" : [ "USER", "ADMIN" ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "SignupRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 20,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "password" : {
+            "minLength" : 1,
+            "pattern" : "(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,64}",
+            "type" : "string"
+          },
+          "phone" : {
+            "minLength" : 1,
+            "pattern" : "010-\\d{4}-\\d{4}",
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "name", "password", "phone" ],
+        "type" : "object"
       }
     }
   },
@@ -58,6 +134,34 @@
           }
         },
         "tags" : [ "csrf-controller" ]
+      }
+    },
+    "/api/auth/signup" : {
+      "post" : {
+        "operationId" : "signup",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SignupRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberMe"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "auth-controller" ]
       }
     },
     "/api/codes/{groupCode}" : {
