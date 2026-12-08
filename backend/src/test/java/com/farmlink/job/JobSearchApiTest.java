@@ -2,6 +2,7 @@ package com.farmlink.job;
 
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -9,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class JobSearchApiTest extends SpyBeansIntegrationTestBase {
 
-  private static final LocalDate D = LocalDate.of(2031, 4, 1);
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
   private static final String DATE_MESSAGE = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
   private static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
   private static final String TYPE_MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
@@ -34,9 +36,12 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   @Autowired PasswordEncoder encoder;
 
   private long posterId;
+  private LocalDate D;
 
   @BeforeEach
   void setUp() {
+    doReturn(NOW).when(clock).instant();
+    D = LocalDate.now(clock);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
   }
 
@@ -236,6 +241,18 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/jobs").param("sort", "workDateAsc"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[*].id").value(contains((int) early, (int) mid, (int) late)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] workDateAsc에서 첫 작업일이 같은 공고는 id 오름차순이다")
+  void searchWorkDateAscTieBreaksByIdAsc() throws Exception {
+    long a = job(posterId, "OPEN", 1, D.plusDays(3), D.plusDays(3));
+    long b = job(posterId, "OPEN", 2, D.plusDays(3), D.plusDays(3));
+
+    mockMvc
+        .perform(get("/api/jobs").param("sort", "workDateAsc"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) a, (int) b)));
   }
 
   @Test
