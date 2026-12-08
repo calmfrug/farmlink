@@ -1,5 +1,6 @@
 package com.farmlink.common.security;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
 
 /** MySQL 컨테이너는 IntegrationTestBase가 띄운 것을 쓴다(클래스 로딩 때 시작). */
 class ProdAllowedHostsTest {
@@ -30,7 +32,17 @@ class ProdAllowedHostsTest {
     assertStartFails();
   }
 
-  private void assertStartFails(String... extraArgs) {
+  @Test
+  @DisplayName("prod 프로필이고 ALLOWED_HOSTS=example.com이면 허용 Host 검사로 기동이 실패하지 않는다")
+  void prodWithAllowedHostsStarts() {
+    // 양성 케이스: yml이 ALLOWED_HOSTS를 farmlink.allowed-hosts에 연결해야 값이 전달된다.
+    try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
+      assertThat(context.getEnvironment().getProperty("farmlink.allowed-hosts"))
+          .isEqualTo("example.com");
+    }
+  }
+
+  private ConfigurableApplicationContext run(String... extraArgs) {
     SpringApplicationBuilder app =
         new SpringApplicationBuilder(FarmlinkApplication.class)
             .profiles("prod")
@@ -43,8 +55,17 @@ class ProdAllowedHostsTest {
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
     args.addAll(List.of(extraArgs));
+    return app.run(args.toArray(String[]::new));
+  }
 
-    assertThatThrownBy(() -> app.run(args.toArray(String[]::new)))
+  private void assertStartFails(String... extraArgs) {
+    assertThatThrownBy(
+            () -> {
+              // 회귀로 기동에 성공해도 컨텍스트를 닫는다.
+              try (ConfigurableApplicationContext context = run(extraArgs)) {
+                context.getId();
+              }
+            })
         .rootCause()
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("farmlink.allowed-hosts");
