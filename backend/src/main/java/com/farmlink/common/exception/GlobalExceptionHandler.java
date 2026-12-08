@@ -1,7 +1,5 @@
 package com.farmlink.common.exception;
 
-import java.io.FileNotFoundException;
-import java.nio.file.NoSuchFileException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -165,12 +163,7 @@ public class GlobalExceptionHandler {
   @ExceptionHandler({AsyncRequestNotUsableException.class, ClientAbortException.class})
   void clientGone(Exception e) {}
 
-  @ExceptionHandler({
-    NoResourceFoundException.class,
-    NoHandlerFoundException.class,
-    NoSuchFileException.class,
-    FileNotFoundException.class
-  })
+  @ExceptionHandler({NoResourceFoundException.class, NoHandlerFoundException.class})
   ResponseEntity<ErrorResponse> noHandler(Exception e) {
     return of(ErrorCode.NOT_FOUND, List.of());
   }

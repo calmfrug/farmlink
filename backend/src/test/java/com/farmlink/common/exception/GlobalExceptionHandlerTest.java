@@ -27,6 +27,8 @@ import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -403,44 +405,29 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     assertThat(output.getAll()).doesNotContain("처리하지 못한 예외");
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(strings = {"1.5", "1.0", "1e0"})
   @DisplayName("본문 JSON 정수 필드의 소수 표기는 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
-  void fractionalIntegerField() throws Exception {
-    for (String value : List.of("1.5", "1.0")) {
-      mockMvc
-          .perform(
-              post("/__probe__/int-body")
-                  .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\"count\":" + value + "}"))
-          .andExpect(status().isBadRequest())
-          .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-          .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
-    }
+  void fractionalIntegerFieldIsRejected(String value) throws Exception {
+    mockMvc
+        .perform(
+            post("/__probe__/int-body")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"count\":" + value + "}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+  }
+
+  @Test
+  @DisplayName("본문 JSON 정수 필드의 정수 표기는 받는다")
+  void integerFieldIsAccepted() throws Exception {
     mockMvc
         .perform(
             post("/__probe__/int-body")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"count\":2}"))
         .andExpect(status().isOk());
-  }
-
-  @Test
-  @DisplayName("핸들러 안에서 파일이 사라져 NoSuchFileException이 나면 404 NOT_FOUND JSON이다")
-  void noSuchFileIsNotFound() throws Exception {
-    mockMvc
-        .perform(get("/__probe__/no-such-file"))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
-        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
-  }
-
-  @Test
-  @DisplayName("load 뒤 스트림을 열기 전에 파일이 사라진 Resource를 돌려주면 404 NOT_FOUND JSON이다")
-  void vanishedResourceIsNotFound() throws Exception {
-    mockMvc
-        .perform(get("/__probe__/vanished-resource"))
-        .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
 
   @TestComponent
@@ -450,17 +437,6 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
     @PostMapping("/__probe__/int-body")
     void intBody(@RequestBody IntBody body) {}
-
-    @GetMapping("/__probe__/no-such-file")
-    void noSuchFile() throws Exception {
-      throw new java.nio.file.NoSuchFileException("gone");
-    }
-
-    @GetMapping("/__probe__/vanished-resource")
-    org.springframework.core.io.Resource vanished() {
-      return new org.springframework.core.io.FileSystemResource(
-          java.nio.file.Path.of("/nonexistent-dir/gone.png"));
-    }
 
     record Body(@NotBlank String name, @Size(max = 3, message = MEMO_MESSAGE) String memo) {}
 

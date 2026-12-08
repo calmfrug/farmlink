@@ -199,7 +199,11 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
 
-    mockMvc.perform(get("/api/codes/CROP")).andExpect(jsonPath("$[*].code", not(hasItem("MELON"))));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM common_code WHERE group_code = 'CROP' AND code = 'MELON'",
+                Integer.class))
+        .isZero();
   }
 
   @Test

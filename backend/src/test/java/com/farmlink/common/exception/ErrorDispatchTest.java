@@ -20,12 +20,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @ExtendWith(OutputCaptureExtension.class)
 class ErrorDispatchTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
-  @Autowired PayloadTooLargeMessage tooLargeMessage;
+  @Autowired GlobalExceptionHandler handler;
 
   private static MockHttpServletRequestBuilder errorDispatch(int statusCode) {
     return get("/error")
@@ -95,12 +96,39 @@ class ErrorDispatchTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("ERROR 디스패치 413의 message는 한도 설정에서 만든 413 문구다")
+  @DisplayName("ERROR 디스패치 413의 multipart 크기 초과 원인은 MVC 413 응답과 같은 message다")
   void status413MessageSameAsMvc() throws Exception {
+    var mvc = handler.multipart(new MaxUploadSizeExceededException(1L));
+    assertThat(mvc.getStatusCode().value()).isEqualTo(413);
+    assertThat(mvc.getBody().message()).contains("MB");
+
+    mockMvc
+        .perform(
+            errorDispatch(413)
+                .requestAttr(
+                    RequestDispatcher.ERROR_EXCEPTION, new MaxUploadSizeExceededException(1L)))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(mvc.getBody().message()));
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 원인이 multipart가 아니면 multipart 한도 문구 없이 기본 413 문구다")
+  void status413NonMultipartCauseUsesDefaultMessage() throws Exception {
+    mockMvc
+        .perform(
+            errorDispatch(413)
+                .requestAttr(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("x")))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(ErrorCode.PAYLOAD_TOO_LARGE.message()));
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 원인이 없으면 기본 413 문구다")
+  void status413WithoutCauseUsesDefaultMessage() throws Exception {
     mockMvc
         .perform(errorDispatch(413))
-        .andExpect(jsonPath("$.message").value(tooLargeMessage.text()))
-        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("MB")));
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(ErrorCode.PAYLOAD_TOO_LARGE.message()));
   }
 
   @Test
