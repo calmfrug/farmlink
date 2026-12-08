@@ -1,6 +1,28 @@
 {
   "components" : {
     "schemas" : {
+      "CodeItem" : {
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "codeName" : {
+            "type" : "string"
+          },
+          "groupCode" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "useYn" : {
+            "enum" : [ "Y", "N" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CsrfTokenInfo" : {
         "properties" : {
           "headerName" : {
@@ -36,6 +58,35 @@
           }
         },
         "tags" : [ "csrf-controller" ]
+      }
+    },
+    "/api/codes/{groupCode}" : {
+      "get" : {
+        "operationId" : "listCodes",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "groupCode",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/CodeItem"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "common-code-controller" ]
       }
     }
   },

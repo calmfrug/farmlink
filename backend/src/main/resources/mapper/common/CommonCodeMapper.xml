@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.common.code.mapper.CommonCodeMapper">
+
+  <!-- 사용 중인 코드는 코드와 그룹이 모두 use_yn = 'Y'다 -->
+  <sql id="activeCode">
+    FROM common_code c
+    JOIN common_code_group g ON g.group_code = c.group_code
+    WHERE c.group_code = #{groupCode}
+      AND c.use_yn = 'Y'
+      AND g.use_yn = 'Y'
+  </sql>
+
+  <select id="existsGroup" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM common_code_group WHERE group_code = #{groupCode})
+  </select>
+
+  <select id="findActive" resultType="com.farmlink.common.code.dto.CodeItem">
+    SELECT c.group_code, c.code, c.code_name, c.sort_order, c.use_yn
+    <include refid="activeCode"/>
+    ORDER BY c.sort_order, c.code
+  </select>
+
+  <!-- 컬럼 정렬 규칙은 대소문자를 구분하지 않으므로 BINARY 비교를 더한다. 앞 조건은 PK 인덱스용이다 -->
+  <select id="existsActive" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1
+      <include refid="activeCode"/>
+        AND c.code = #{code}
+        AND CAST(c.code AS BINARY) = CAST(#{code} AS BINARY)
+    )
+  </select>
+
+  <select id="findName" resultType="string">
+    SELECT code_name FROM common_code WHERE group_code = #{groupCode} AND code = #{code}
+  </select>
+</mapper>

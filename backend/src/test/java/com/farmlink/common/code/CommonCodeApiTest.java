@@ -1,7 +1,6 @@
 package com.farmlink.common.code;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
@@ -104,7 +103,7 @@ class CommonCodeApiTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/api/codes/CROP"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$", contains()));
+        .andExpect(jsonPath("$", hasSize(0)));
   }
 
   @Test
