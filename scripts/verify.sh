@@ -38,6 +38,7 @@ fi
 
 if [ -d docs ] && [ -f scripts/check_docs.py ]; then
   step "docs: 설계 문서 기계 검사" . python3 scripts/check_docs.py
+  step "docs: 서버 검증 문구와 SCREENS 5절 대조" . python3 scripts/check_messages.py
 else skip docs "docs/ 없음 (로컬 전용)"; fi
 
 echo; echo "===== 요약 ====="
