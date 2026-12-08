@@ -18,6 +18,7 @@ mybatis:
     map-underscore-to-camel-case: true
 
 springdoc:
+  default-flat-param-object: true
   api-docs:
     enabled: false
   swagger-ui:
