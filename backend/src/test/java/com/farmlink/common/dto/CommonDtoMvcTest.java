@@ -36,6 +36,15 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   static class Probe {
     record PatchDto(PatchField<String> phone) {}
 
+    record SharedInner(String name) {}
+
+    record SharedHolder(PatchField<SharedInner> optional, SharedInner plain) {}
+
+    @PostMapping("/__test-only__/dto/shared")
+    SharedHolder shared(@RequestBody SharedHolder holder) {
+      return holder;
+    }
+
     @GetMapping(LIST)
     PageRequest list(@Valid PageRequest page) {
       return page;
@@ -139,6 +148,75 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .andExpect(
             jsonPath("$.components.schemas.PatchDto.properties.phone.type")
                 .value(org.hamcrest.Matchers.contains("string", "null")));
+  }
+
+  @Test
+  @DisplayName("PatchField<객체> 필드만 null을 허용하고 공유 컴포넌트 스키마는 바뀌지 않는다")
+  void sharedSchemaUnchanged() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs").with(admin()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.components.schemas.SharedInner.type").value("object"))
+        .andExpect(
+            jsonPath("$.components.schemas.SharedHolder.properties.plain.$ref")
+                .value("#/components/schemas/SharedInner"))
+        .andExpect(
+            jsonPath("$.components.schemas.SharedHolder.properties.optional.anyOf[0].$ref")
+                .value("#/components/schemas/SharedInner"))
+        .andExpect(
+            jsonPath("$.components.schemas.SharedHolder.properties.optional.anyOf[1].type")
+                .value("null"));
+  }
+
+  @Test
+  @DisplayName("reason이 공백 두 자이면 400이고 메시지는 필수 입력 문구다")
+  void reasonBlank() throws Exception {
+    mockMvc
+        .perform(
+            post(REASON).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"  \"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+  }
+
+  @Test
+  @DisplayName("reason 길이 위반 메시지는 SCREENS 문구다")
+  void reasonLengthMessage() throws Exception {
+    mockMvc
+        .perform(post(REASON).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"a\"}"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
+  }
+
+  @Test
+  @DisplayName("size 범위 위반 메시지는 SCREENS 문구다")
+  void sizeMessage() throws Exception {
+    mockMvc
+        .perform(get(LIST).param("size", "101"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100로 입력하세요."));
+  }
+
+  @Test
+  @DisplayName("page 범위 위반 메시지는 SCREENS 문구다")
+  void pageMessage() throws Exception {
+    mockMvc
+        .perform(get(LIST).param("page", "-1"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 번호는 0 이상으로 입력하세요."));
+  }
+
+  @Test
+  @DisplayName("빈 값 page=, size=는 기본값이다")
+  void emptyValuesUseDefaults() throws Exception {
+    mockMvc
+        .perform(get(LIST).param("page", "").param("size", ""))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.page").value(0))
+        .andExpect(jsonPath("$.size").value(20));
+  }
+
+  private static org.springframework.test.web.servlet.request.RequestPostProcessor admin() {
+    return org.springframework.security.test.web.servlet.request
+        .SecurityMockMvcRequestPostProcessors.user("admin")
+        .roles("ADMIN");
   }
 
   @Test
