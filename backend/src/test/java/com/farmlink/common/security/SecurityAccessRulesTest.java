@@ -106,14 +106,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("ADMIN 세션이 GET /api/members/me 모양의 경로를 부르면 통과한다")
-  void adminOnMembersMe() throws Exception {
-    mockMvc
-        .perform(get("/api/members/me").with(user("member").roles("ADMIN")))
-        .andExpect(status().isOk());
-  }
-
-  @Test
   @DisplayName("비로그인이 없는 /api/x 경로를 부르면 401 UNAUTHORIZED다")
   void anonymousUnknownApiPath() throws Exception {
     mockMvc.perform(get("/api/x")).andExpect(status().isUnauthorized());
@@ -248,11 +240,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
 
     @GetMapping("/api/applications/mine")
     String applicationsMine() {
-      return "ok";
-    }
-
-    @GetMapping("/api/members/me")
-    String membersMe() {
       return "ok";
     }
   }

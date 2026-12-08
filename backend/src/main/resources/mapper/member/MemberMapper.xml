@@ -27,6 +27,23 @@
     WHERE m.id = #{id}
   </select>
 
+  <select id="findByIdForUpdate" resultType="com.farmlink.member.domain.Member">
+    SELECT id, email, password, name, phone, region_code, member_type, status, updated_at
+    FROM member
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
+  <update id="updateProfile">
+    UPDATE member
+    SET name = #{name}, phone = #{phone}, region_code = #{regionCode}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
+  <update id="updatePassword">
+    UPDATE member SET password = #{password}, updated_at = #{updatedAt} WHERE id = #{id}
+  </update>
+
   <select id="findByEmail" resultType="com.farmlink.member.domain.Member">
     SELECT m.id, m.email, m.password, m.name, m.phone, m.region_code, m.member_type, m.status,
            m.grade_code, g.grade_name, m.grade_locked_until, m.created_at, m.updated_at

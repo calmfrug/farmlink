@@ -1,0 +1,19 @@
+package com.farmlink.member.dto;
+
+public final class MemberInputRules {
+
+  public static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
+  public static final int NAME_MIN = 2;
+  public static final int NAME_MAX = 20;
+
+  public static final String PHONE_REGEX = "010-\\d{4}-\\d{4}";
+  public static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
+
+  public static final String PASSWORD_REGEX = "(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,64}";
+  public static final String PASSWORD_MESSAGE =
+      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
+
+  public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+
+  private MemberInputRules() {}
+}

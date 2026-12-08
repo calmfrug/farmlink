@@ -6,13 +6,17 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
+import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -62,6 +66,62 @@ public class MemberService {
       throw duplicateEmail();
     }
     return toMemberMe(mapper.findById(member.getId()));
+  }
+
+  @Transactional(readOnly = true)
+  public MemberMe getMe(Long memberId) {
+    Member member = mapper.findById(memberId);
+    if (member == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return toMemberMe(member);
+  }
+
+  @Transactional
+  public MemberMe updateMe(Long memberId, UpdateMemberRequest request) {
+    request.validate();
+    if (request.regionCode().isValue()) {
+      commonCodeService.requireActive(REGION, request.regionCode().value(), "regionCode");
+    }
+    Member member = lockActive(memberId);
+    String name = request.name().isValue() ? request.name().value() : member.getName();
+    String phone = request.phone().isAbsent() ? member.getPhone() : request.phone().value();
+    String regionCode =
+        request.regionCode().isAbsent() ? member.getRegionCode() : request.regionCode().value();
+    boolean changed =
+        !Objects.equals(name, member.getName())
+            || !Objects.equals(phone, member.getPhone())
+            || !Objects.equals(regionCode, member.getRegionCode());
+    if (changed) {
+      mapper.updateProfile(memberId, name, phone, regionCode, now());
+    }
+    return toMemberMe(mapper.findById(memberId));
+  }
+
+  @Transactional
+  public void changePassword(Long memberId, ChangePasswordRequest request) {
+    Member member = lockActive(memberId);
+    if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
+      String message = "현재 비밀번호가 맞지 않습니다.";
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT, message, List.of(new FieldError("currentPassword", message)));
+    }
+    mapper.updatePassword(memberId, passwordEncoder.encode(request.newPassword()), now());
+  }
+
+  private Member lockActive(Long memberId) {
+    Member member = mapper.findByIdForUpdate(memberId);
+    if (member == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (member.getStatus() != MemberStatus.ACTIVE) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return member;
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
   }
 
   MemberMe toMemberMe(Member member) {
