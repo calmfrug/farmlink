@@ -37,6 +37,9 @@ class ProdAllowedHostsTest {
   @DisplayName("prod 프로필이고 ALLOWED_HOSTS=example.com이면 허용 Host 검사로 기동이 실패하지 않는다")
   void prodWithAllowedHostsStarts() {
     try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
+      context
+          .getBean(org.springframework.jdbc.core.JdbcTemplate.class)
+          .update("DELETE FROM member WHERE member_type = 'ADMIN'");
       assertThat(context.getEnvironment().getProperty("farmlink.allowed-hosts"))
           .isEqualTo("example.com");
       StrictHttpFirewall firewall = context.getBean(StrictHttpFirewall.class);
@@ -44,6 +47,14 @@ class ProdAllowedHostsTest {
       assertThatThrownBy(() -> firewall.getFirewalledRequest(requestTo("evil.com")))
           .isInstanceOf(RequestRejectedException.class);
     }
+  }
+
+  @Test
+  @DisplayName("prod 프로필이고 ADMIN_PASSWORD가 빈 문자열이면 컨텍스트 기동이 실패한다")
+  void prodWithBlankAdminPasswordFailsToStart() {
+    assertThatThrownBy(() -> run("--ALLOWED_HOSTS=example.com", "--ADMIN_PASSWORD="))
+        .rootCause()
+        .hasMessageContaining("password");
   }
 
   private static MockHttpServletRequest requestTo(String host) {
@@ -61,9 +72,13 @@ class ProdAllowedHostsTest {
         new ArrayList<>(
             List.of(
                 "--server.port=0",
+                "--ADMIN_EMAIL=fake-admin@farm.com",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
+    if (List.of(extraArgs).stream().noneMatch(a -> a.startsWith("--ADMIN_PASSWORD"))) {
+      args.add("--ADMIN_PASSWORD=fakeadmin1234");
+    }
     args.addAll(List.of(extraArgs));
     return app.run(args.toArray(String[]::new));
   }
