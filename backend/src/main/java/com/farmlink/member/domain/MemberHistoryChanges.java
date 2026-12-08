@@ -18,6 +18,13 @@ public final class MemberHistoryChanges {
     return this;
   }
 
+  public MemberHistoryChanges created(String field, Object after) {
+    Map<String, Object> change = new LinkedHashMap<>();
+    change.put("after", after);
+    changes.put(field, change);
+    return this;
+  }
+
   public MemberHistoryChanges put(String field, Object value) {
     changes.put(field, value);
     return this;
