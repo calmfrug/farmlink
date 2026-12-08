@@ -13,6 +13,9 @@ import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.web.firewall.RequestRejectedException;
+import org.springframework.security.web.firewall.StrictHttpFirewall;
 
 /** MySQL 컨테이너는 IntegrationTestBase가 띄운 것을 쓴다(클래스 로딩 때 시작). */
 class ProdAllowedHostsTest {
@@ -39,7 +42,18 @@ class ProdAllowedHostsTest {
     try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
       assertThat(context.getEnvironment().getProperty("farmlink.allowed-hosts"))
           .isEqualTo("example.com");
+      // 실제 방화벽 빈이 그 값을 쓰는지 본다. @Value 키가 어긋나면 기본값(localhost)으로 동작한다.
+      StrictHttpFirewall firewall = context.getBean(StrictHttpFirewall.class);
+      assertThat(firewall.getFirewalledRequest(requestTo("example.com"))).isNotNull();
+      assertThatThrownBy(() -> firewall.getFirewalledRequest(requestTo("evil.com")))
+          .isInstanceOf(RequestRejectedException.class);
     }
+  }
+
+  private static MockHttpServletRequest requestTo(String host) {
+    MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
+    request.setServerName(host);
+    return request;
   }
 
   private ConfigurableApplicationContext run(String... extraArgs) {
