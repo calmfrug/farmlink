@@ -142,12 +142,18 @@
       "UpdateMemberRequest" : {
         "properties" : {
           "name" : {
+            "description" : "null을 주면 400 INVALID_INPUT",
+            "maxLength" : 20,
+            "minLength" : 2,
             "type" : [ "string", "null" ]
           },
           "phone" : {
+            "description" : "null이면 연락처를 지운다",
+            "pattern" : "010-\\d{4}-\\d{4}",
             "type" : [ "string", "null" ]
           },
           "regionCode" : {
+            "description" : "REGION 공통코드. null이면 지역을 지운다",
             "type" : [ "string", "null" ]
           }
         },

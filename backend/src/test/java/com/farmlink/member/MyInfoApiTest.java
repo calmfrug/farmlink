@@ -255,6 +255,56 @@ class MyInfoApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-03] 비밀번호를 바꾸면 같은 회원의 다른 세션은 401 UNAUTHORIZED가 된다")
+  void changePasswordExpiresOtherSessions() throws Exception {
+    insert(EMAIL, "USER");
+    MockHttpSession other = login(EMAIL);
+
+    changePassword(login(EMAIL), PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+
+    mockMvc
+        .perform(get(ME).session(other))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호를 바꾼 요청의 세션은 그대로 쓸 수 있다")
+  void changePasswordKeepsCurrentSession() throws Exception {
+    insert(EMAIL, "USER");
+    MockHttpSession current = login(EMAIL);
+
+    changePassword(current, PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+
+    mockMvc.perform(get(ME).session(current)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호 변경은 다른 회원의 세션을 만료하지 않는다")
+  void changePasswordKeepsOtherMembersSessions() throws Exception {
+    insert(EMAIL, "USER");
+    insert("lee@farm.com", "USER");
+    MockHttpSession otherMember = login("lee@farm.com");
+
+    changePassword(login(EMAIL), PASSWORD, NEW_PASSWORD).andExpect(status().isNoContent());
+
+    mockMvc.perform(get(ME).session(otherMember)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-03] name과 phone이 함께 틀리면 400 INVALID_INPUT이고 fieldErrors에 둘 다 있다")
+  void invalidNameAndPhoneReportedTogether() throws Exception {
+    insert(EMAIL, "USER");
+
+    patchMe(login(EMAIL), "{\"name\":\"김\",\"phone\":\"0101234\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name", "phone")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.NAME_MESSAGE))
+        .andExpect(jsonPath("$.fieldErrors[1].message").value(MemberInputRules.PHONE_MESSAGE));
+  }
+
+  @Test
   @DisplayName("[MEM-03] 틀린 현재 비밀번호는 400 INVALID_INPUT(currentPassword)이고 비밀번호가 바뀌지 않는다")
   void wrongCurrentPassword() throws Exception {
     insert(EMAIL, "USER");
