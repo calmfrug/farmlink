@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.member.mapper.MemberMapper">
+
+  <select id="existsByEmail" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM member WHERE email = #{email})
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO member
+      (email, password, name, phone, region_code, member_type, status, grade_code,
+       created_at, updated_at)
+    VALUES
+      (#{email}, #{password}, #{name}, #{phone}, #{regionCode}, #{memberType}, #{status},
+       #{gradeCode}, #{createdAt}, #{updatedAt})
+  </insert>
+
+  <!-- grade_policy는 읽기 조인이다. 관리자는 grade_code가 NULL이라 LEFT JOIN이다 -->
+  <select id="findById" resultType="com.farmlink.member.domain.Member">
+    SELECT m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status,
+           m.grade_code, g.grade_name, m.grade_locked_until, m.created_at, m.updated_at
+    FROM member m
+    LEFT JOIN grade_policy g ON g.grade_code = m.grade_code
+    WHERE m.id = #{id}
+  </select>
+</mapper>
