@@ -13,6 +13,7 @@ import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
@@ -112,6 +113,35 @@ public class JobService {
             .map(converter::toMineSummary)
             .toList();
     return PageResponse.of(content, page, mapper.countMine(posterId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<JobSummary> search(
+      JobSearchRequest request, Long viewerId, PageRequest page) {
+    List<JobSummary> content =
+        mapper
+            .search(
+                request.regionCode(),
+                request.cropCode(),
+                request.workTypeCode(),
+                request.dateFrom(),
+                request.dateTo(),
+                request.minWage(),
+                request.sort().orderBy(),
+                page.size(),
+                page.offset())
+            .stream()
+            .map(converter::toSearchSummary)
+            .toList();
+    long total =
+        mapper.countSearch(
+            request.regionCode(),
+            request.cropCode(),
+            request.workTypeCode(),
+            request.dateFrom(),
+            request.dateTo(),
+            request.minWage());
+    return PageResponse.of(content, page, total);
   }
 
   private static boolean viewable(JobViewRow row, Viewer viewer) {

@@ -14,6 +14,9 @@ public final class JobInputRules {
   public static final String WORK_DATES_RANGE_MESSAGE = "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.";
   public static final String WORK_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.";
 
+  public static final String SEARCH_DATE_RANGE_MESSAGE = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
+  public static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
+
   public static final int TITLE_MIN = 5;
   public static final int TITLE_MAX = 100;
   public static final int ADDRESS_MAX = 200;
