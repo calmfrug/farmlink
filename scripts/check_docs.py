@@ -6,6 +6,7 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 PHASES = ROOT / "phases" / "mvp"
+MIGRATIONS = ROOT / "backend" / "src" / "main" / "resources" / "db" / "migration"
 
 REQ = re.compile(r"\b(MEM|GRD|JOB|APP|PAY|REV|RPT|ADM|BAT|NOT)-\d{2}\b")
 ERULE = re.compile(r"\bE-\d{2}\b")
@@ -155,6 +156,24 @@ def main():
                     find(f"[추적 불가] {name}: depends_on {d} step이 없다")
         for r in sorted(p1 - covered):
             find(f"[추적 불가] P1 요구사항 {r}를 맡은 step이 없다")
+
+    erd = read(DOCS / "ERD.md")
+    plan = {}
+    for row in table_rows(section(erd, "## 마이그레이션 계획", "## ")):
+        m = re.fullmatch(r"V(\d+)", row[0]) if row else None
+        if m and len(row) >= 2:
+            plan[int(m.group(1))] = row[1].strip("`")
+    for n, name in plan.items():
+        if not name.startswith(f"V{n}__"):
+            find(f"[모순] ERD 마이그레이션 계획 V{n}의 파일 이름이 {name}이다")
+    for f in sorted(MIGRATIONS.glob("V*__*.sql")):
+        n = int(re.match(r"V(\d+)__", f.name).group(1))
+        if plan.get(n) != f.name:
+            find(f"[모순] 마이그레이션 {f.name}이 ERD 마이그레이션 계획(V{n}: {plan.get(n)})과 다르다")
+    for name, text in steps.items():
+        for m in set(re.finditer(r"\b(V(\d+)__\w+\.sql)", text)):
+            if plan.get(int(m.group(2))) != m.group(1):
+                find(f"[모순] {name}의 {m.group(1)}가 ERD 마이그레이션 계획(V{m.group(2)}: {plan.get(int(m.group(2)))})과 다르다")
 
     for f in findings:
         print(f)
