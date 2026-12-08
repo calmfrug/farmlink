@@ -55,7 +55,7 @@ public class ApiSecurityHandlers
     write(response, ErrorCode.INVALID_INPUT);
   }
 
-  private static void write(HttpServletResponse response, ErrorCode code) throws IOException {
+  static void write(HttpServletResponse response, ErrorCode code) throws IOException {
     response.setStatus(code.status().value());
     response.setContentType(MediaType.APPLICATION_JSON_VALUE);
     response.setCharacterEncoding("UTF-8");
