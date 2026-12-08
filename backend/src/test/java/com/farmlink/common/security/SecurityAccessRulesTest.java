@@ -238,11 +238,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
       return "ok";
     }
 
-    @GetMapping("/api/jobs/mine")
-    String mine() {
-      return "ok";
-    }
-
     @GetMapping("/api/files/{id}")
     String file(@PathVariable String id) {
       return "ok";
