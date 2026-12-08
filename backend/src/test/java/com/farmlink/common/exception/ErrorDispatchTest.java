@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class ErrorDispatchTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
+  @Autowired PayloadTooLargeMessage tooLargeMessage;
 
   private static MockHttpServletRequestBuilder errorDispatch(int statusCode) {
     return get("/error")
@@ -91,6 +92,15 @@ class ErrorDispatchTest extends IntegrationTestBase {
   @DisplayName("ERROR 디스패치 상태 413은 413 PAYLOAD_TOO_LARGE JSON이다")
   void status413() throws Exception {
     expect(413, 413, "PAYLOAD_TOO_LARGE");
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 message는 한도 설정에서 만든 413 문구다")
+  void status413MessageSameAsMvc() throws Exception {
+    mockMvc
+        .perform(errorDispatch(413))
+        .andExpect(jsonPath("$.message").value(tooLargeMessage.text()))
+        .andExpect(jsonPath("$.message").value(org.hamcrest.Matchers.containsString("MB")));
   }
 
   @Test

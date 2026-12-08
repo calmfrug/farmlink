@@ -190,6 +190,33 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"1.5", "1.0", "1e0"})
+  @DisplayName(
+      "[ADM-01] sortOrder에 소수 표기를 보내 등록하면 400 INVALID_INPUT이고 fieldErrors는 빈 배열이며 저장하지 않는다")
+  void fractionalSortOrderOnCreate(String sortOrder) throws Exception {
+    create("CROP", "{\"code\":\"MELON\",\"codeName\":\"멜론\",\"sortOrder\":" + sortOrder + "}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+
+    mockMvc.perform(get("/api/codes/CROP")).andExpect(jsonPath("$[*].code", not(hasItem("MELON"))));
+  }
+
+  @Test
+  @DisplayName(
+      "[ADM-01] sortOrder에 소수 표기를 보내 PATCH하면 400 INVALID_INPUT이고 fieldErrors는 빈 배열이며 값이 바뀌지 않는다")
+  void fractionalSortOrderOnPatch() throws Exception {
+    String before = appleRow();
+
+    update("CROP", "APPLE", "{\"sortOrder\":1.5}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+
+    assertThat(appleRow()).isEqualTo(before);
+  }
+
+  @ParameterizedTest
   @MethodSource("invalidCreates")
   @DisplayName("[ADM-01] 잘못된 code, codeName, sortOrder로 등록하면 400 INVALID_INPUT이고 그 field다")
   void invalidCreate(String body, String field, String message) throws Exception {

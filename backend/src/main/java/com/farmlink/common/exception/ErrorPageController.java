@@ -17,6 +17,12 @@ public class ErrorPageController implements ErrorController {
 
   private static final Logger log = LoggerFactory.getLogger(ErrorPageController.class);
 
+  private final PayloadTooLargeMessage tooLarge;
+
+  public ErrorPageController(PayloadTooLargeMessage tooLarge) {
+    this.tooLarge = tooLarge;
+  }
+
   @RequestMapping("/error")
   ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
     Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
@@ -35,6 +41,6 @@ public class ErrorPageController implements ErrorController {
     }
     return ResponseEntity.status(code.status())
         .contentType(MediaType.APPLICATION_JSON)
-        .body(ErrorResponse.of(code));
+        .body(code == ErrorCode.PAYLOAD_TOO_LARGE ? tooLarge.response() : ErrorResponse.of(code));
   }
 }

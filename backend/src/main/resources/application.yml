@@ -13,6 +13,8 @@ spring:
       max-request-size: 10MB
   jackson:
     time-zone: Asia/Seoul
+    deserialization:
+      accept-float-as-int: false
   flyway:
     enabled: true
 
