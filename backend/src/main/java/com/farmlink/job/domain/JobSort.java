@@ -3,7 +3,7 @@ package com.farmlink.job.domain;
 public enum JobSort {
   latest("j.created_at DESC, j.id DESC"),
   wageDesc("j.daily_wage DESC, j.id DESC"),
-  workDateAsc("j.first_work_date ASC, j.id DESC");
+  workDateAsc("j.first_work_date ASC, j.id ASC");
 
   private final String orderBy;
 
