@@ -94,6 +94,14 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-01] 악센트만 다른 이메일은 다른 이메일이다")
+  void accentedEmailIsDistinct() throws Exception {
+    signup(body("email", "k\u00edm@farm.com")).andExpect(status().isCreated());
+
+    signup(body()).andExpect(status().isCreated());
+  }
+
+  @Test
   @DisplayName("[MEM-01] 이메일은 앞뒤 공백을 지우고 소문자로 저장한다")
   void emailIsNormalized() throws Exception {
     signup(body("email", " Kim@Farm.COM "))

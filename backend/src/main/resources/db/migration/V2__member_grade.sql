@@ -12,7 +12,8 @@ CREATE TABLE grade_policy (
 
 CREATE TABLE member (
     id                 BIGINT       NOT NULL AUTO_INCREMENT,
-    email              VARCHAR(100) NOT NULL,
+    -- 서버 기본 정렬 규칙은 악센트를 무시하므로, 악센트가 다른 이메일을 같은 값으로 보지 않게 지정한다
+    email              VARCHAR(100) COLLATE utf8mb4_0900_as_cs NOT NULL,
     password           VARCHAR(100) NOT NULL,
     name               VARCHAR(50)  NOT NULL,
     phone              VARCHAR(20)  NULL,
