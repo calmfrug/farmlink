@@ -28,7 +28,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @Import(SecurityAccessRulesTest.Probe.class)
@@ -239,11 +238,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
 
     @GetMapping("/api/files/{id}")
     String file(@PathVariable String id) {
-      return "ok";
-    }
-
-    @PostMapping("/api/auth/login")
-    String login() {
       return "ok";
     }
 

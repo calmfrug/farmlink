@@ -18,14 +18,20 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.context.DelegatingSecurityContextRepository;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextRepository;
 import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
+import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.session.ConcurrentSessionFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 /**
  * 필터 체인. 처리 순서는 요청 ID 필터 → 방화벽 → CSRF → LogoutFilter → 인증 → ConcurrentSessionFilter →
- * (MemberStatusFilter, S09) → URL 역할 규칙 → MVC다(ARCHITECTURE "계층별 보안 책임").
+ * MemberStatusFilter → URL 역할 규칙 → MVC다(ARCHITECTURE "계층별 보안 책임").
  */
 @Configuration
 public class SecurityConfig {
@@ -38,13 +44,12 @@ public class SecurityConfig {
       HttpSecurity http,
       ApiSecurityHandlers handlers,
       SessionRegistry sessionRegistry,
-      @Value("${farmlink.cookie-secure:false}") boolean cookieSecure)
+      SecurityContextRepository securityContextRepository,
+      MemberStatusReader memberStatusReader,
+      CsrfTokenRepository csrfRepository)
       throws Exception {
-    CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
-    csrfRepository.setCookiePath("/");
-    csrfRepository.setCookieCustomizer(c -> c.sameSite("Lax").secure(cookieSecure));
-
-    http.csrf(csrf ->
+    http.securityContext(c -> c.securityContextRepository(securityContextRepository))
+        .csrf(csrf ->
             csrf.csrfTokenRepository(csrfRepository)
                 .csrfTokenRequestHandler(new SpaCsrfTokenRequestHandler()))
         .logout(logout ->
@@ -61,6 +66,7 @@ public class SecurityConfig {
                 c.maximumSessions(-1)
                     .sessionRegistry(sessionRegistry)
                     .expiredSessionStrategy(handlers)))
+        .addFilterAfter(new MemberStatusFilter(memberStatusReader), ConcurrentSessionFilter.class)
         .exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
         .requestCache(RequestCacheConfigurer::disable)
         .authorizeHttpRequests(a ->
@@ -122,6 +128,24 @@ public class SecurityConfig {
     return firewall;
   }
 
+  /** 필터 체인과 로그인(LoginSessionHandler의 토큰 교체)이 같은 저장소를 쓴다. */
+  @Bean
+  CsrfTokenRepository csrfTokenRepository(
+      @Value("${farmlink.cookie-secure:false}") boolean cookieSecure) {
+    CookieCsrfTokenRepository repository = CookieCsrfTokenRepository.withHttpOnlyFalse();
+    repository.setCookiePath("/");
+    repository.setCookieCustomizer(c -> c.sameSite("Lax").secure(cookieSecure));
+    return repository;
+  }
+
+  /** Spring Security 기본값과 같은 구성이다. 필터 체인과 로그인(LoginSessionHandler)이 같은 저장소를 쓴다. */
+  @Bean
+  SecurityContextRepository securityContextRepository() {
+    return new DelegatingSecurityContextRepository(
+        new RequestAttributeSecurityContextRepository(),
+        new HttpSessionSecurityContextRepository());
+  }
+
   @Bean
   SessionRegistry sessionRegistry() {
     return new SessionRegistryImpl();
@@ -137,7 +161,9 @@ public class SecurityConfig {
     return new BCryptPasswordEncoder();
   }
 
-  /** 로그인(S09) 전까지 사용자 저장소는 비어 있다. Boot가 임시 비밀번호를 만들지 않게 막는 자리표시다. */
+  /**
+   * 로그인은 AuthService와 LoginSessionHandler가 하므로 이 저장소는 비어 있다. Boot가 임시 비밀번호 사용자를 만들지 않게 막는 자리표시다.
+   */
   @Bean
   UserDetailsService userDetailsService() {
     return new InMemoryUserDetailsManager();

@@ -66,7 +66,8 @@ public class MemberService {
     return toMemberMe(mapper.findById(member.getId()));
   }
 
-  private MemberMe toMemberMe(Member member) {
+  /** 회원 행을 응답 DTO로 바꾼다. 로그인(AuthService)도 쓴다. */
+  MemberMe toMemberMe(Member member) {
     String regionName =
         member.getRegionCode() == null
             ? null

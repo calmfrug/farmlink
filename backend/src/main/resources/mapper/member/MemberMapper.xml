@@ -23,4 +23,16 @@
     LEFT JOIN grade_policy g ON g.grade_code = m.grade_code
     WHERE m.id = #{id}
   </select>
+
+  <select id="findByEmail" resultType="com.farmlink.member.domain.Member">
+    SELECT m.id, m.email, m.password, m.name, m.phone, m.region_code, m.member_type, m.status,
+           m.grade_code, g.grade_name, m.grade_locked_until, m.created_at, m.updated_at
+    FROM member m
+    LEFT JOIN grade_policy g ON g.grade_code = m.grade_code
+    WHERE m.email = #{email}
+  </select>
+
+  <select id="findStatusById" resultType="com.farmlink.member.domain.MemberStatus">
+    SELECT status FROM member WHERE id = #{id}
+  </select>
 </mapper>

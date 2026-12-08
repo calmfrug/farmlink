@@ -1,8 +1,14 @@
 package com.farmlink.member.controller;
 
+import com.farmlink.common.security.LoginMember;
+import com.farmlink.common.security.LoginSessionHandler;
+import com.farmlink.member.dto.LoginRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
+import com.farmlink.member.service.AuthService;
 import com.farmlink.member.service.MemberService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -10,13 +16,21 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+/** 로그아웃은 컨트롤러가 아니라 Spring Security LogoutFilter가 처리한다(SecurityConfig). */
 @RestController
 public class AuthController {
 
   private final MemberService memberService;
+  private final AuthService authService;
+  private final LoginSessionHandler loginSessionHandler;
 
-  public AuthController(MemberService memberService) {
+  public AuthController(
+      MemberService memberService,
+      AuthService authService,
+      LoginSessionHandler loginSessionHandler) {
     this.memberService = memberService;
+    this.authService = authService;
+    this.loginSessionHandler = loginSessionHandler;
   }
 
   /** 세션을 만들지 않는다. 로그인은 따로 한다. */
@@ -24,5 +38,17 @@ public class AuthController {
   @ResponseStatus(HttpStatus.CREATED)
   MemberMe signup(@Valid @RequestBody SignupRequest request) {
     return memberService.signup(request);
+  }
+
+  /** 판정은 AuthService, 세션 생성은 LoginSessionHandler가 한다. */
+  @PostMapping("/api/auth/login")
+  MemberMe login(
+      @Valid @RequestBody LoginRequest request,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
+    MemberMe me = authService.login(request);
+    loginSessionHandler.establish(
+        new LoginMember(me.id(), me.memberType().name()), httpRequest, httpResponse);
+    return me;
   }
 }
