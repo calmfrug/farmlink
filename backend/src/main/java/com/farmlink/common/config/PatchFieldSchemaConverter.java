@@ -23,18 +23,49 @@ class PatchFieldSchemaConverter implements ModelConverter {
     if (inner == null) {
       return chain.hasNext() ? chain.next().resolve(type, context, chain) : null;
     }
-    AnnotatedType unwrapped = new AnnotatedType(inner).resolveAsRef(false);
-    unwrapped.ctxAnnotations(type.getCtxAnnotations());
-    unwrapped.jsonViewAnnotation(type.getJsonViewAnnotation());
-    unwrapped.propertyName(type.getPropertyName());
-    Schema schema = context.resolve(unwrapped);
-    if (schema != null) {
-      // OpenAPI 3.1은 nullable 대신 type에 "null"을 더한다.
-      if (schema.getTypes() != null && !schema.getTypes().isEmpty()) {
-        schema.addType("null");
-      } else {
-        schema.setNullable(true);
-      }
+    AnnotatedType unwrapped =
+        new AnnotatedType(inner)
+            .resolveAsRef(type.isResolveAsRef())
+            .resolveEnumAsRef(type.isResolveEnumAsRef())
+            .ctxAnnotations(type.getCtxAnnotations())
+            .jsonViewAnnotation(type.getJsonViewAnnotation())
+            .propertyName(type.getPropertyName())
+            .parent(type.getParent())
+            .components(type.getComponents())
+            .schemaProperty(type.isSchemaProperty())
+            .skipOverride(type.isSkipOverride())
+            .skipSchemaName(type.isSkipSchemaName())
+            .skipJsonIdentity(type.isSkipJsonIdentity())
+            .includePropertiesWithoutJSONView(type.isIncludePropertiesWithoutJSONView());
+    Schema original = context.resolve(unwrapped);
+    if (original == null) {
+      return null;
+    }
+    // 원본은 공유 컴포넌트일 수 있으므로 바꾸지 않고 null 허용 스키마를 새로 만든다.
+    Schema schema;
+    if (original.get$ref() == null
+        && original.getTypes() != null
+        && !original.getTypes().isEmpty()
+        && original.getAnyOf() == null) {
+      schema = new Schema<>();
+      schema.setSpecVersion(original.getSpecVersion());
+      schema.setTypes(new java.util.LinkedHashSet<>(original.getTypes()));
+      schema.setFormat(original.getFormat());
+      schema.setDescription(original.getDescription());
+      schema.setEnum(original.getEnum());
+      schema.setMinLength(original.getMinLength());
+      schema.setMaxLength(original.getMaxLength());
+      schema.setPattern(original.getPattern());
+      schema.setMinimum(original.getMinimum());
+      schema.setMaximum(original.getMaximum());
+      schema.setItems(original.getItems());
+      schema.addType("null");
+    } else {
+      Schema nullSchema = new Schema<>();
+      nullSchema.addType("null");
+      schema = new Schema<>();
+      schema.addAnyOfItem(original);
+      schema.addAnyOfItem(nullSchema);
     }
     return schema;
   }

@@ -9,31 +9,34 @@ import tools.jackson.databind.ValueDeserializer;
 /** 값은 감싼 타입 T의 역직렬화기로 읽는다. 명시적 null은 NULL, 본문에 없으면 ABSENT다. */
 final class PatchFieldDeserializer extends ValueDeserializer<PatchField<?>> {
 
-  private final JavaType valueType;
+  private final ValueDeserializer<Object> valueDeserializer;
 
   PatchFieldDeserializer() {
     this(null);
   }
 
-  private PatchFieldDeserializer(JavaType valueType) {
-    this.valueType = valueType;
+  private PatchFieldDeserializer(ValueDeserializer<Object> valueDeserializer) {
+    this.valueDeserializer = valueDeserializer;
   }
 
   @Override
   public ValueDeserializer<?> createContextual(DeserializationContext ctxt, BeanProperty property) {
-    JavaType wrapper = property != null ? property.getType() : ctxt.getContextualType();
+    JavaType wrapper = ctxt.getContextualType();
     JavaType inner =
         wrapper != null && wrapper.containedTypeCount() > 0
             ? wrapper.containedType(0)
             : ctxt.constructType(Object.class);
-    return new PatchFieldDeserializer(inner);
+    // 속성을 넘겨 PatchField 필드의 @JsonFormat 등이 감싼 값에 적용된다.
+    return new PatchFieldDeserializer(ctxt.findContextualValueDeserializer(inner, property));
   }
 
   @Override
   public PatchField<?> deserialize(JsonParser p, DeserializationContext ctxt) {
-    JavaType type = valueType != null ? valueType : ctxt.constructType(Object.class);
-    Object value = ctxt.readValue(p, type);
-    return PatchField.of(value);
+    ValueDeserializer<Object> deserializer =
+        valueDeserializer != null
+            ? valueDeserializer
+            : ctxt.findRootValueDeserializer(ctxt.constructType(Object.class));
+    return PatchField.of(deserializer.deserialize(p, ctxt));
   }
 
   @Override

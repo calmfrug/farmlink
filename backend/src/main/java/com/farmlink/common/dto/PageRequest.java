@@ -8,9 +8,9 @@ import jakarta.validation.constraints.Min;
  * INVALID_INPUT이다. 값이 없으면 page 0, size 20이다.
  */
 public record PageRequest(
-    @Min(value = 0, message = "0 이상이어야 합니다.") Integer page,
-    @Min(value = 1, message = "1 이상 100 이하여야 합니다.")
-        @Max(value = 100, message = "1 이상 100 이하여야 합니다.")
+    @Min(value = 0, message = "페이지 번호는 0 이상으로 입력하세요.") Integer page,
+    @Min(value = 1, message = "페이지 크기는 1~100로 입력하세요.")
+        @Max(value = 100, message = "페이지 크기는 1~100로 입력하세요.")
         Integer size) {
 
   public static final int DEFAULT_SIZE = 20;
