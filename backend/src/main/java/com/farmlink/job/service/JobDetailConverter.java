@@ -2,8 +2,13 @@ package com.farmlink.job.service;
 
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobPosterSummary;
+import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.dto.MyApplicationRef;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
@@ -19,6 +24,19 @@ public class JobDetailConverter {
   }
 
   JobDetail toPosterView(JobDetailRow row, List<LocalDate> workDates) {
+    return toDetail(row, workDates, List.of(), true, null);
+  }
+
+  JobDetail toDetail(
+      JobDetailRow row,
+      List<LocalDate> workDates,
+      List<JobFileItem> files,
+      boolean ownerOrAdmin,
+      Long myApplicantId) {
+    MyApplicationRef myApplication =
+        myApplicantId == null
+            ? null
+            : activityChecker.findLatestOf(row.id(), myApplicantId).orElse(null);
     return new JobDetail(
         row.id(),
         row.title(),
@@ -39,7 +57,7 @@ public class JobDetailConverter {
         row.posterName(),
         row.posterGradeCode(),
         null,
-        null,
+        files.isEmpty() ? null : files.get(0).id(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         null,
         null,
@@ -48,11 +66,42 @@ public class JobDetailConverter {
         row.endTime(),
         row.description(),
         workDates,
-        List.of(),
+        files,
         new JobPosterSummary(row.posterId(), row.posterName(), row.posterGradeCode(), null, 0),
-        row.rejectReason(),
-        row.cancelReason(),
+        ownerOrAdmin ? row.rejectReason() : null,
+        ownerOrAdmin ? row.cancelReason() : null,
+        myApplication,
+        ownerOrAdmin ? activityChecker.hasActiveApplication(row.id()) : null);
+  }
+
+  JobSummary toMineSummary(JobSummaryRow row) {
+    return new JobSummary(
+        row.id(),
+        row.title(),
+        row.regionCode(),
+        row.regionName(),
+        row.cropCode(),
+        row.cropName(),
+        row.workTypeCode(),
+        row.workTypeName(),
+        row.firstWorkDate(),
+        row.lastWorkDate(),
+        row.workDayCount(),
+        row.dailyWage(),
+        row.headcount(),
+        row.headcount() - row.acceptedCount(),
+        row.status(),
+        row.posterId(),
+        row.posterName(),
+        row.posterGradeCode(),
         null,
-        activityChecker.hasActiveApplication(row.id()));
+        row.thumbnailFileId(),
+        row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
+        isEditable(row.status()),
+        isEditable(row.status()) && !activityChecker.hasAnyApplication(row.id()));
+  }
+
+  private static boolean isEditable(JobStatus status) {
+    return status == JobStatus.PENDING || status == JobStatus.REJECTED || status == JobStatus.OPEN;
   }
 }
