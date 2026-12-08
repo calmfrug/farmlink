@@ -10,12 +10,19 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @Hidden
 @RestController
 public class ErrorPageController implements ErrorController {
 
   private static final Logger log = LoggerFactory.getLogger(ErrorPageController.class);
+
+  private final PayloadTooLargeMessage tooLarge;
+
+  public ErrorPageController(PayloadTooLargeMessage tooLarge) {
+    this.tooLarge = tooLarge;
+  }
 
   @RequestMapping("/error")
   ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
@@ -35,6 +42,16 @@ public class ErrorPageController implements ErrorController {
     }
     return ResponseEntity.status(code.status())
         .contentType(MediaType.APPLICATION_JSON)
-        .body(ErrorResponse.of(code));
+        .body(
+            code == ErrorCode.PAYLOAD_TOO_LARGE && isMultipartSizeLimit(cause)
+                ? tooLarge.response()
+                : ErrorResponse.of(code));
+  }
+
+  private static boolean isMultipartSizeLimit(Object cause) {
+    for (Throwable t = cause instanceof Throwable e ? e : null; t != null; t = t.getCause()) {
+      if (t instanceof MaxUploadSizeExceededException) return true;
+    }
+    return false;
   }
 }

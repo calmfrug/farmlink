@@ -27,6 +27,8 @@ import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestComponent;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -321,7 +323,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     p.setMaxFileSize(org.springframework.util.unit.DataSize.ofBytes(file));
     p.setMaxRequestSize(org.springframework.util.unit.DataSize.ofBytes(request));
     var res =
-        new GlobalExceptionHandler(p)
+        new GlobalExceptionHandler(new PayloadTooLargeMessage(p))
             .multipart(new org.springframework.web.multipart.MaxUploadSizeExceededException(1));
     assertThat(res.getStatusCode().value()).isEqualTo(413);
     return res.getBody().message();
@@ -403,9 +405,39 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     assertThat(output.getAll()).doesNotContain("처리하지 못한 예외");
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"1.5", "1.0", "1e0"})
+  @DisplayName("본문 JSON 정수 필드의 소수 표기는 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
+  void fractionalIntegerFieldIsRejected(String value) throws Exception {
+    mockMvc
+        .perform(
+            post("/__probe__/int-body")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"count\":" + value + "}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+  }
+
+  @Test
+  @DisplayName("본문 JSON 정수 필드의 정수 표기는 받는다")
+  void integerFieldIsAccepted() throws Exception {
+    mockMvc
+        .perform(
+            post("/__probe__/int-body")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"count\":2}"))
+        .andExpect(status().isOk());
+  }
+
   @TestComponent
   @RestController
   static class Probe {
+    record IntBody(int count) {}
+
+    @PostMapping("/__probe__/int-body")
+    void intBody(@RequestBody IntBody body) {}
+
     record Body(@NotBlank String name, @Size(max = 3, message = MEMO_MESSAGE) String memo) {}
 
     public static class Paging {

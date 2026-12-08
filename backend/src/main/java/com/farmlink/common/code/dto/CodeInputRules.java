@@ -2,9 +2,9 @@ package com.farmlink.common.code.dto;
 
 public final class CodeInputRules {
 
-  public static final String CODE_REGEX = "[A-Z0-9_]{1,20}";
   public static final int CODE_MAX = 20;
-  public static final String CODE_MESSAGE = "코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.";
+  public static final String CODE_REGEX = "[A-Z0-9_]{1," + CODE_MAX + "}";
+  public static final String CODE_MESSAGE = "코드는 영문 대문자, 숫자, _로 " + CODE_MAX + "자 이하로 입력하세요.";
 
   public static final int CODE_NAME_MIN = 1;
   public static final int CODE_NAME_MAX = 50;

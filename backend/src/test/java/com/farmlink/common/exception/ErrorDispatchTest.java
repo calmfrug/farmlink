@@ -20,11 +20,13 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 @ExtendWith(OutputCaptureExtension.class)
 class ErrorDispatchTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
+  @Autowired GlobalExceptionHandler handler;
 
   private static MockHttpServletRequestBuilder errorDispatch(int statusCode) {
     return get("/error")
@@ -91,6 +93,42 @@ class ErrorDispatchTest extends IntegrationTestBase {
   @DisplayName("ERROR 디스패치 상태 413은 413 PAYLOAD_TOO_LARGE JSON이다")
   void status413() throws Exception {
     expect(413, 413, "PAYLOAD_TOO_LARGE");
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 multipart 크기 초과 원인은 MVC 413 응답과 같은 message다")
+  void status413MessageSameAsMvc() throws Exception {
+    var mvc = handler.multipart(new MaxUploadSizeExceededException(1L));
+    assertThat(mvc.getStatusCode().value()).isEqualTo(413);
+    assertThat(mvc.getBody().message()).contains("MB");
+
+    mockMvc
+        .perform(
+            errorDispatch(413)
+                .requestAttr(
+                    RequestDispatcher.ERROR_EXCEPTION, new MaxUploadSizeExceededException(1L)))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(mvc.getBody().message()));
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 원인이 multipart가 아니면 multipart 한도 문구 없이 기본 413 문구다")
+  void status413NonMultipartCauseUsesDefaultMessage() throws Exception {
+    mockMvc
+        .perform(
+            errorDispatch(413)
+                .requestAttr(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("x")))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(ErrorCode.PAYLOAD_TOO_LARGE.message()));
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 413의 원인이 없으면 기본 413 문구다")
+  void status413WithoutCauseUsesDefaultMessage() throws Exception {
+    mockMvc
+        .perform(errorDispatch(413))
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.message").value(ErrorCode.PAYLOAD_TOO_LARGE.message()));
   }
 
   @Test

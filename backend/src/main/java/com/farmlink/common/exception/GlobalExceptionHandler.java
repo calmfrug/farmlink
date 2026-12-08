@@ -1,6 +1,5 @@
 package com.farmlink.common.exception;
 
-import com.farmlink.common.file.DataSizeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,7 +8,6 @@ import java.util.Set;
 import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -49,10 +47,10 @@ public class GlobalExceptionHandler {
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-  private final MultipartProperties multipart;
+  private final PayloadTooLargeMessage tooLarge;
 
-  public GlobalExceptionHandler(MultipartProperties multipart) {
-    this.multipart = multipart;
+  public GlobalExceptionHandler(PayloadTooLargeMessage tooLarge) {
+    this.tooLarge = tooLarge;
   }
 
   @ExceptionHandler(BusinessException.class)
@@ -147,25 +145,9 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(MultipartException.class)
   ResponseEntity<ErrorResponse> multipart(MultipartException e) {
     if (e instanceof MaxUploadSizeExceededException) {
-      ErrorCode code = ErrorCode.PAYLOAD_TOO_LARGE;
-      String message = tooLargeMessage();
-      return json(code, new ErrorResponse(code.name(), message, List.of()));
+      return json(ErrorCode.PAYLOAD_TOO_LARGE, tooLarge.response());
     }
     return of(ErrorCode.INVALID_INPUT, List.of());
-  }
-
-  private String tooLargeMessage() {
-    long file = multipart.getMaxFileSize().toBytes();
-    long request = multipart.getMaxRequestSize().toBytes();
-    List<String> clauses = new ArrayList<>();
-    if (isLimited(file)) clauses.add("파일은 " + DataSizeFormatter.format(file) + " 이하");
-    if (isLimited(request)) clauses.add("요청 전체는 " + DataSizeFormatter.format(request) + " 이하");
-    if (clauses.isEmpty()) return "요청이 너무 큽니다.";
-    return "요청이 너무 큽니다. " + String.join(", ", clauses) + "여야 합니다.";
-  }
-
-  private static boolean isLimited(long bytes) {
-    return bytes >= 0;
   }
 
   @ExceptionHandler(ServletRequestBindingException.class)
