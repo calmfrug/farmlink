@@ -106,6 +106,128 @@
         "required" : [ "email", "password" ],
         "type" : "object"
       },
+      "MemberActivity" : {
+        "properties" : {
+          "acceptedWorkCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "activeBlockCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "appliedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "avgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "completedAsPoster" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "completedAsWorker" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "noShowDays90d" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "openPostCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "postedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reportsFiledCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reportsReceivedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reviewCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unpaidSettlementAsPosterAmount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "unpaidSettlementAsPosterCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "MemberAdminDetail" : {
+        "properties" : {
+          "activity" : {
+            "$ref" : "#/components/schemas/MemberActivity"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "gradeLockedUntil" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "gradeName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "loginFailCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "loginLockedUntil" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "memberType" : {
+            "enum" : [ "USER", "ADMIN" ],
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          },
+          "withdrawnAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MemberMe" : {
         "properties" : {
           "createdAt" : {
@@ -148,6 +270,33 @@
           "status" : {
             "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseMemberAdminDetail" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MemberAdminDetail"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -314,6 +463,101 @@
           }
         },
         "tags" : [ "common-code-admin-controller" ]
+      }
+    },
+    "/api/admin/members" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "gradeCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "memberType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "USER", "ADMIN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseMemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/members/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
       }
     },
     "/api/auth/csrf" : {
