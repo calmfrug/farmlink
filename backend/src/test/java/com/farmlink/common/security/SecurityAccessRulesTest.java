@@ -242,11 +242,6 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
       return "ok";
     }
 
-    @PostMapping("/api/auth/signup")
-    String signup() {
-      return "ok";
-    }
-
     @PostMapping("/api/auth/login")
     String login() {
       return "ok";
