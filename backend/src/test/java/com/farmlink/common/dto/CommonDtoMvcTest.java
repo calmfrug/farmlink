@@ -36,6 +36,18 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   static class Probe {
     record PatchDto(PatchField<String> phone) {}
 
+    enum Grade {
+      A,
+      B
+    }
+
+    record EnumHolder(PatchField<Grade> grade) {}
+
+    @PostMapping("/__test-only__/dto/enum")
+    EnumHolder enumHolder(@RequestBody EnumHolder holder) {
+      return holder;
+    }
+
     record SharedInner(String name) {}
 
     record SharedHolder(PatchField<SharedInner> optional, SharedInner plain) {}
@@ -192,7 +204,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   void sizeMessage() throws Exception {
     mockMvc
         .perform(get(LIST).param("size", "101"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력하세요."));
   }
 
   @Test
@@ -236,5 +248,34 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .andExpect(
             jsonPath("$.paths['/__test-only__/dto/list'].get.parameters[?(@.name=='size')].in")
                 .value("query"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " "})
+  @DisplayName("reason이 빈 문자열이나 공백이면 fieldErrors에 reason이 하나뿐이고 필수 문구다")
+  void reasonBlankSingleError(String reason) throws Exception {
+    mockMvc
+        .perform(
+            post(REASON)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"" + reason + "\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+  }
+
+  @Test
+  @DisplayName("PatchField<enum> 필드의 문서 스키마는 type과 enum 모두에 null을 포함한다")
+  void patchFieldEnumNullable() throws Exception {
+    mockMvc
+        .perform(get("/v3/api-docs").with(admin()))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.components.schemas.EnumHolder.properties.grade.type")
+                .value(org.hamcrest.Matchers.hasItems("string", "null")))
+        .andExpect(
+            jsonPath("$.components.schemas.EnumHolder.properties.grade.enum")
+                .value(org.hamcrest.Matchers.hasItems("A", "B", null)));
   }
 }
