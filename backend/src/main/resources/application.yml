@@ -7,6 +7,10 @@ spring:
     password: ${DB_PASSWORD:}
     hikari:
       transaction-isolation: TRANSACTION_READ_COMMITTED
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 10MB
   jackson:
     time-zone: Asia/Seoul
   flyway:
@@ -32,6 +36,8 @@ management:
 
 server:
   forward-headers-strategy: none
+  tomcat:
+    max-swallow-size: 11MB
   servlet:
     session:
       timeout: 30m

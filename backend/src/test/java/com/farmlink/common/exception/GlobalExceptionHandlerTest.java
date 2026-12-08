@@ -297,7 +297,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("MultipartException 자체는 400 INVALID_INPUT이고 크기 초과는 이 처리기에서 400이 되지 않는다")
+  @DisplayName(
+      "MultipartException 자체는 400 INVALID_INPUT이고 크기 초과(MaxUploadSizeExceededException)는 413이다")
   void multipartExceptionTypes() throws Exception {
     mockMvc
         .perform(get("/__probe__/multipart-error"))
@@ -305,7 +306,35 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
     mockMvc
         .perform(get("/__probe__/multipart-too-large"))
-        .andExpect(status().isInternalServerError());
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
+  }
+
+  private static String tooLargeMessage(long file, long request) {
+    org.springframework.boot.servlet.autoconfigure.MultipartProperties p =
+        new org.springframework.boot.servlet.autoconfigure.MultipartProperties();
+    p.setMaxFileSize(org.springframework.util.unit.DataSize.ofBytes(file));
+    p.setMaxRequestSize(org.springframework.util.unit.DataSize.ofBytes(request));
+    var res =
+        new GlobalExceptionHandler(p)
+            .multipart(new org.springframework.web.multipart.MaxUploadSizeExceededException(1));
+    assertThat(res.getStatusCode().value()).isEqualTo(413);
+    return res.getBody().message();
+  }
+
+  @Test
+  @DisplayName("413 message의 숫자는 기본값과 다른 설정(파일 1536바이트, 요청 3MB)에서도 설정 값이다")
+  void payloadTooLargeMessageFromSettings() {
+    assertThat(tooLargeMessage(1536, 3L * 1024 * 1024))
+        .isEqualTo("요청이 너무 큽니다. 파일은 1536바이트 이하, 요청 전체는 3MB 이하여야 합니다.");
+  }
+
+  @Test
+  @DisplayName("413 message는 무제한(-1)인 한도의 절을 뺀다")
+  void payloadTooLargeMessageUnlimited() {
+    assertThat(tooLargeMessage(-1, 3L * 1024 * 1024)).isEqualTo("요청이 너무 큽니다. 요청 전체는 3MB 이하여야 합니다.");
+    assertThat(tooLargeMessage(1536, -1)).isEqualTo("요청이 너무 큽니다. 파일은 1536바이트 이하여야 합니다.");
+    assertThat(tooLargeMessage(-1, -1)).isEqualTo("요청이 너무 큽니다.");
   }
 
   @Test

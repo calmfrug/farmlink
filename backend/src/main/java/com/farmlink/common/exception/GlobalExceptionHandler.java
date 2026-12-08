@@ -1,5 +1,6 @@
 package com.farmlink.common.exception;
 
+import com.farmlink.common.file.DataSizeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -8,6 +9,7 @@ import java.util.Set;
 import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.core.MethodParameter;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
@@ -47,6 +49,12 @@ public class GlobalExceptionHandler {
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+  private final MultipartProperties multipart;
+
+  public GlobalExceptionHandler(MultipartProperties multipart) {
+    this.multipart = multipart;
+  }
 
   @ExceptionHandler(BusinessException.class)
   ResponseEntity<ErrorResponse> business(BusinessException e) {
@@ -139,13 +147,26 @@ public class GlobalExceptionHandler {
     return of(ErrorCode.INVALID_INPUT, List.of(new FieldError(e.getRequestPartName(), REQUIRED)));
   }
 
-  /** 깨진 multipart 본문은 400이다. 크기 초과는 S07이 413으로 바꾸므로 지금 동작(500)을 그대로 둔다. */
+  /** 깨진 multipart 본문은 400이다. 파일당·요청 전체 크기 초과는 413이고 메시지의 숫자는 multipart 설정에서 만든다. */
   @ExceptionHandler(MultipartException.class)
   ResponseEntity<ErrorResponse> multipart(MultipartException e) {
     if (e instanceof MaxUploadSizeExceededException) {
-      return unhandled(e);
+      ErrorCode code = ErrorCode.PAYLOAD_TOO_LARGE;
+      String message = tooLargeMessage();
+      return json(code, new ErrorResponse(code.name(), message, List.of()));
     }
     return of(ErrorCode.INVALID_INPUT, List.of());
+  }
+
+  /** 무제한(-1)인 한도의 절은 뺀다. */
+  private String tooLargeMessage() {
+    long file = multipart.getMaxFileSize().toBytes();
+    long request = multipart.getMaxRequestSize().toBytes();
+    List<String> clauses = new ArrayList<>();
+    if (file >= 0) clauses.add("파일은 " + DataSizeFormatter.format(file) + " 이하");
+    if (request >= 0) clauses.add("요청 전체는 " + DataSizeFormatter.format(request) + " 이하");
+    if (clauses.isEmpty()) return "요청이 너무 큽니다.";
+    return "요청이 너무 큽니다. " + String.join(", ", clauses) + "여야 합니다.";
   }
 
   /** 그 밖의 바인딩 오류(쿠키 누락 등)는 field 없이 400이다. */
