@@ -8,6 +8,7 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.ChangePasswordRequest;
+import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
@@ -95,5 +96,27 @@ class MyInfoServiceTest extends IntegrationTestBase {
             jdbc.queryForObject(
                 "SELECT updated_at FROM member WHERE id = ?", LocalDateTime.class, id))
         .isEqualTo(LocalDateTime.of(2030, 1, 2, 12, 4, 5));
+  }
+
+  @Test
+  @DisplayName("[MEM-01] signup은 member.created_at과 updated_at에 주입된 Clock 시각을 기록한다")
+  void signupUsesClock() {
+    Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
+    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+
+    long id =
+        service
+            .signup(
+                new SignupRequest("clock@farm.com", "farmpass1234", "김농부", "010-1234-5678", null))
+            .id();
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT created_at FROM member WHERE id = ? UNION ALL SELECT updated_at FROM member WHERE id = ?",
+                LocalDateTime.class,
+                id,
+                id))
+        .containsExactly(
+            LocalDateTime.of(2030, 1, 2, 12, 4, 5), LocalDateTime.of(2030, 1, 2, 12, 4, 5));
   }
 }
