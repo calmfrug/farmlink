@@ -27,13 +27,22 @@ public abstract class IntegrationTestBase {
     MYSQL.start();
   }
 
+  public static String jdbcUrl() {
+    return "jdbc:mysql://%s:%d/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
+        .formatted(MYSQL.getHost(), MYSQL.getMappedPort(3306));
+  }
+
+  public static String dbUsername() {
+    return MYSQL.getUsername();
+  }
+
+  public static String dbPassword() {
+    return MYSQL.getPassword();
+  }
+
   @DynamicPropertySource
   static void datasourceProperties(DynamicPropertyRegistry registry) {
-    registry.add(
-        "spring.datasource.url",
-        () ->
-            "jdbc:mysql://%s:%d/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
-                .formatted(MYSQL.getHost(), MYSQL.getMappedPort(3306)));
+    registry.add("spring.datasource.url", IntegrationTestBase::jdbcUrl);
     registry.add("spring.datasource.username", MYSQL::getUsername);
     registry.add("spring.datasource.password", MYSQL::getPassword);
   }

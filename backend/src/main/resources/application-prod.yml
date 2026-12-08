@@ -3,3 +3,7 @@ springdoc:
     enabled: false
   swagger-ui:
     enabled: false
+
+farmlink:
+  cookie-secure: true
+  allowed-hosts: ${ALLOWED_HOSTS:}

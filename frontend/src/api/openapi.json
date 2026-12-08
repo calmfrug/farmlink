@@ -1,11 +1,44 @@
 {
-  "components" : { },
+  "components" : {
+    "schemas" : {
+      "CsrfTokenInfo" : {
+        "properties" : {
+          "headerName" : {
+            "type" : "string"
+          },
+          "token" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      }
+    }
+  },
   "info" : {
     "title" : "OpenAPI definition",
     "version" : "v0"
   },
   "openapi" : "3.1.0",
-  "paths" : { },
+  "paths" : {
+    "/api/auth/csrf" : {
+      "get" : {
+        "operationId" : "csrf",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CsrfTokenInfo"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "csrf-controller" ]
+      }
+    }
+  },
   "servers" : [ {
     "url" : "/"
   } ]
