@@ -297,7 +297,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("MultipartException 자체는 400 INVALID_INPUT이고 크기 초과는 이 처리기에서 400이 되지 않는다")
+  @DisplayName(
+      "MultipartException 자체는 400 INVALID_INPUT이고 크기 초과(MaxUploadSizeExceededException)는 413이다")
   void multipartExceptionTypes() throws Exception {
     mockMvc
         .perform(get("/__probe__/multipart-error"))
@@ -305,7 +306,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
     mockMvc
         .perform(get("/__probe__/multipart-too-large"))
-        .andExpect(status().isInternalServerError());
+        .andExpect(status().isPayloadTooLarge())
+        .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
   }
 
   @Test
