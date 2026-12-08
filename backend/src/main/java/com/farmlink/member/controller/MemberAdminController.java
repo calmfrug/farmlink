@@ -2,12 +2,18 @@ package com.farmlink.member.controller;
 
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.security.LoginMember;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
+import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
+import com.farmlink.member.dto.MemberHistoryItem;
 import com.farmlink.member.service.MemberAdminService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -23,6 +29,19 @@ public class MemberAdminController {
   PageResponse<MemberAdminDetail> search(
       @Valid AdminMemberSearchRequest request, @Valid PageRequest page) {
     return service.search(request, page);
+  }
+
+  @PatchMapping("/api/admin/members/{id}")
+  MemberAdminDetail update(
+      @PathVariable Long id,
+      @RequestBody AdminMemberUpdateRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.update(id, request, login.id());
+  }
+
+  @GetMapping("/api/admin/members/{id}/history")
+  PageResponse<MemberHistoryItem> history(@PathVariable Long id, @Valid PageRequest page) {
+    return service.getHistory(id, page);
   }
 
   @GetMapping("/api/admin/members/{id}")

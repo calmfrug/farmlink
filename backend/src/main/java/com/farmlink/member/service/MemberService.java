@@ -6,6 +6,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
@@ -15,11 +16,16 @@ import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -107,6 +113,21 @@ public class MemberService {
           ErrorCode.INVALID_INPUT, message, List.of(new FieldError("currentPassword", message)));
     }
     mapper.updatePassword(memberId, passwordEncoder.encode(request.newPassword()), now());
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<MemberLock> lockMixed(Collection<Long> updateIds, Collection<Long> shareIds) {
+    Set<Long> ids = new TreeSet<>(updateIds);
+    ids.addAll(shareIds);
+    List<MemberLock> locks = new ArrayList<>();
+    for (Long id : ids) {
+      MemberLock lock =
+          updateIds.contains(id) ? mapper.lockRowForUpdate(id) : mapper.lockRowForShare(id);
+      if (lock != null) {
+        locks.add(lock);
+      }
+    }
+    return locks;
   }
 
   private Member lockActive(Long memberId) {
