@@ -59,7 +59,23 @@ class MemberMapperTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-06] password는 findByEmail만 읽는다")
+  @DisplayName("[MEM-06] findByIdForUpdate는 회원 테이블의 모든 열을 읽고 조인 이름은 읽지 않는다")
+  void lockedReadHasAllMemberColumns() {
+    jdbc.update("UPDATE member SET grade_locked_until = '2027-01-31' WHERE id = ?", id);
+
+    Member locked = mapper.findByIdForUpdate(id);
+
+    assertThat(locked)
+        .usingRecursiveComparison()
+        .ignoringFields("password", "regionName", "gradeName")
+        .isEqualTo(mapper.findById(id));
+    assertThat(locked.getPassword()).isNotBlank();
+    assertThat(locked.getRegionName()).isNull();
+    assertThat(locked.getGradeName()).isNull();
+  }
+
+  @Test
+  @DisplayName("[MEM-06] findByEmail은 password를 읽고 findById는 읽지 않는다")
   void passwordOnlyByEmail() {
     assertThat(mapper.findByEmail(EMAIL).getPassword()).isNotBlank();
     assertThat(mapper.findById(id).getPassword()).isNull();
