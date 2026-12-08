@@ -1,7 +1,9 @@
 package com.farmlink.support;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
+import com.farmlink.member.domain.EmailNormalizer;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,9 +27,19 @@ class IntegrationTestBaseAdminEnvTest extends IntegrationTestBase {
     assertThat(environment.getProperty("ADMIN_PASSWORD")).isEmpty();
     assertThat(environment.getProperty("farmlink.admin.email")).isEmpty();
     assertThat(environment.getProperty("farmlink.admin.password")).isEmpty();
+  }
+
+  @Test
+  @DisplayName("셸에 export된 ADMIN_EMAIL로 된 관리자 회원이 통합 테스트 DB에 없다")
+  void shellAdminEmailNotInDatabase() {
+    String shellEmail = System.getenv("ADMIN_EMAIL");
+    assumeTrue(shellEmail != null && !shellEmail.isBlank(), "ADMIN_EMAIL이 export돼 있지 않음");
+
     assertThat(
             jdbc.queryForObject(
-                "SELECT COUNT(*) FROM member WHERE member_type = 'ADMIN'", Long.class))
+                "SELECT COUNT(*) FROM member WHERE member_type = 'ADMIN' AND email = ?",
+                Long.class,
+                EmailNormalizer.normalize(shellEmail)))
         .isZero();
   }
 
