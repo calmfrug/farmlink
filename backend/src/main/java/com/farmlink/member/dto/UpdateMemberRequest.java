@@ -29,6 +29,15 @@ public record UpdateMemberRequest(
 
   public void validate() {
     List<FieldError> errors = new ArrayList<>();
+    collectProfileErrors(name, phone, errors);
+    if (!errors.isEmpty()) {
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.message(), errors);
+    }
+  }
+
+  static void collectProfileErrors(
+      PatchField<String> name, PatchField<String> phone, List<FieldError> errors) {
     if (name.isNull() || name.isValue() && name.value().isBlank()) {
       errors.add(new FieldError("name", MemberInputRules.REQUIRED));
     } else if (name.isValue()) {
@@ -39,10 +48,6 @@ public record UpdateMemberRequest(
     }
     if (phone.isValue() && !PHONE.matcher(phone.value()).matches()) {
       errors.add(new FieldError("phone", MemberInputRules.PHONE_MESSAGE));
-    }
-    if (!errors.isEmpty()) {
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.message(), errors);
     }
   }
 }

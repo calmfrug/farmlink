@@ -1,6 +1,7 @@
 package com.farmlink.member.mapper;
 
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
@@ -22,6 +23,10 @@ public interface MemberMapper {
   Member findById(@Param("id") Long id);
 
   Member findByIdForUpdate(@Param("id") Long id);
+
+  MemberLock lockRowForUpdate(@Param("id") Long id);
+
+  MemberLock lockRowForShare(@Param("id") Long id);
 
   void updateProfile(
       @Param("id") Long id,

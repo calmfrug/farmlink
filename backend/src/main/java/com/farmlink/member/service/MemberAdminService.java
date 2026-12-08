@@ -1,5 +1,6 @@
 package com.farmlink.member.service;
 
+import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
@@ -7,25 +8,54 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.domain.EmailNormalizer;
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberHistoryAction;
+import com.farmlink.member.domain.MemberHistoryChanges;
+import com.farmlink.member.domain.MemberHistoryRow;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
+import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberActivity;
 import com.farmlink.member.dto.MemberAdminDetail;
+import com.farmlink.member.dto.MemberHistoryItem;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class MemberAdminService {
 
-  private final MemberMapper mapper;
-  private final MemberService memberService;
+  private static final String REGION = "REGION";
 
-  public MemberAdminService(MemberMapper mapper, MemberService memberService) {
+  private final MemberMapper mapper;
+  private final MemberHistoryMapper historyMapper;
+  private final MemberService memberService;
+  private final CommonCodeService commonCodeService;
+  private final JsonMapper jsonMapper;
+  private final Clock clock;
+
+  public MemberAdminService(
+      MemberMapper mapper,
+      MemberHistoryMapper historyMapper,
+      MemberService memberService,
+      CommonCodeService commonCodeService,
+      JsonMapper jsonMapper,
+      Clock clock) {
     this.mapper = mapper;
+    this.historyMapper = historyMapper;
     this.memberService = memberService;
+    this.commonCodeService = commonCodeService;
+    this.jsonMapper = jsonMapper;
+    this.clock = clock;
   }
 
   @Transactional(readOnly = true)
@@ -48,6 +78,85 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return toDetail(member, mapper.findActivity(memberId));
+  }
+
+  @Transactional
+  public MemberAdminDetail update(Long memberId, AdminMemberUpdateRequest request, Long adminId) {
+    request.validate();
+    MemberLock target =
+        memberService.lockMixed(List.of(memberId), List.of(adminId)).stream()
+            .filter(lock -> lock.id().equals(memberId))
+            .findFirst()
+            .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+    if (request.regionCode().isValue()) {
+      commonCodeService.requireActive(REGION, request.regionCode().value(), "regionCode");
+    }
+    if (target.status() == MemberStatus.WITHDRAWN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    Member member = mapper.findById(memberId);
+    String name = request.name().isValue() ? request.name().value() : member.getName();
+    String phone = request.phone().isAbsent() ? member.getPhone() : request.phone().value();
+    String regionCode =
+        request.regionCode().isAbsent() ? member.getRegionCode() : request.regionCode().value();
+    MemberHistoryChanges changes =
+        new MemberHistoryChanges()
+            .track("name", member.getName(), name)
+            .track("phone", member.getPhone(), phone)
+            .track("regionCode", member.getRegionCode(), regionCode);
+    if (!changes.isEmpty()) {
+      LocalDateTime now = now();
+      mapper.updateProfile(memberId, name, phone, regionCode, now);
+      record(memberId, adminId, MemberHistoryAction.UPDATE, changes, request.reason(), now);
+    }
+    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<MemberHistoryItem> getHistory(Long memberId, PageRequest page) {
+    if (mapper.findStatusById(memberId) == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    List<MemberHistoryItem> content =
+        historyMapper.findByMemberId(memberId, page.size(), page.offset()).stream()
+            .map(this::toHistoryItem)
+            .toList();
+    return PageResponse.of(content, page, historyMapper.countByMemberId(memberId));
+  }
+
+  void record(
+      Long memberId,
+      Long adminId,
+      MemberHistoryAction action,
+      MemberHistoryChanges changes,
+      String reason,
+      LocalDateTime createdAt) {
+    historyMapper.insert(
+        memberId,
+        adminId,
+        action,
+        jsonMapper.writeValueAsString(changes.toMap()),
+        reason,
+        createdAt);
+  }
+
+  private MemberHistoryItem toHistoryItem(MemberHistoryRow row) {
+    Map<String, Object> changes =
+        row.changes() == null
+            ? null
+            : jsonMapper.readValue(row.changes(), new TypeReference<Map<String, Object>>() {});
+    return new MemberHistoryItem(
+        row.id(),
+        row.adminId(),
+        row.adminName(),
+        row.action(),
+        changes,
+        row.reason(),
+        toOffset(row.createdAt()));
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
   }
 
   private MemberAdminDetail toDetail(Member member, MemberActivity activity) {

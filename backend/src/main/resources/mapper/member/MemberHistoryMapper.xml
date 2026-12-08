@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.member.mapper.MemberHistoryMapper">
+
+  <insert id="insert">
+    INSERT INTO member_history (member_id, admin_id, action, changes, reason, created_at)
+    VALUES (#{memberId}, #{adminId}, #{action}, #{changes}, #{reason}, #{createdAt})
+  </insert>
+
+  <select id="findByMemberId" resultType="com.farmlink.member.domain.MemberHistoryRow">
+    SELECT h.id, h.admin_id, a.name AS admin_name, h.action, h.changes, h.reason, h.created_at
+    FROM member_history h
+    JOIN member a ON a.id = h.admin_id
+    WHERE h.member_id = #{memberId}
+    ORDER BY h.created_at DESC, h.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByMemberId" resultType="long">
+    SELECT COUNT(*) FROM member_history WHERE member_id = #{memberId}
+  </select>
+</mapper>

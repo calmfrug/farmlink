@@ -1,6 +1,32 @@
 {
   "components" : {
     "schemas" : {
+      "AdminMemberUpdateRequest" : {
+        "properties" : {
+          "name" : {
+            "description" : "null을 주면 400 INVALID_INPUT",
+            "maxLength" : 20,
+            "minLength" : 2,
+            "type" : [ "string", "null" ]
+          },
+          "phone" : {
+            "description" : "null이면 연락처를 지운다",
+            "pattern" : "010-\\d{4}-\\d{4}",
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "regionCode" : {
+            "description" : "REGION 공통코드. null이면 지역을 지운다",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -228,6 +254,37 @@
         },
         "type" : "object"
       },
+      "MemberHistoryItem" : {
+        "properties" : {
+          "action" : {
+            "enum" : [ "CREATE", "UPDATE", "SUSPEND", "RESUME", "WITHDRAW", "GRADE" ],
+            "type" : "string"
+          },
+          "adminId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "adminName" : {
+            "type" : "string"
+          },
+          "changes" : {
+            "additionalProperties" : { },
+            "type" : "object"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "MemberMe" : {
         "properties" : {
           "createdAt" : {
@@ -279,6 +336,33 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/MemberAdminDetail"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseMemberHistoryItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MemberHistoryItem"
             },
             "type" : "array"
           },
@@ -424,7 +508,7 @@
     },
     "/api/admin/codes/{groupCode}/{code}" : {
       "patch" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -551,6 +635,87 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      },
+      "patch" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminMemberUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/members/{id}/history" : {
+      "get" : {
+        "operationId" : "history",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseMemberHistoryItem"
                 }
               }
             },

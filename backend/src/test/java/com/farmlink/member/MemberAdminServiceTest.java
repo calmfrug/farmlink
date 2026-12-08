@@ -14,6 +14,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
@@ -23,6 +24,7 @@ import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import tools.jackson.databind.json.JsonMapper;
 
 class MemberAdminServiceTest {
 
@@ -31,8 +33,12 @@ class MemberAdminServiceTest {
   private final MemberAdminService service =
       new MemberAdminService(
           mapper,
+          mock(MemberHistoryMapper.class),
           new MemberService(
-              mapper, commonCodeService, mock(PasswordEncoder.class), Clock.systemUTC()));
+              mapper, commonCodeService, mock(PasswordEncoder.class), Clock.systemUTC()),
+          commonCodeService,
+          JsonMapper.builder().build(),
+          Clock.systemUTC());
 
   @Test
   @DisplayName("[MEM-06] 목록의 지역 이름은 검색 결과에서 가져오고 회원마다 공통코드를 읽지 않는다")

@@ -48,6 +48,14 @@
     FOR UPDATE
   </select>
 
+  <select id="lockRowForUpdate" resultType="com.farmlink.member.domain.MemberLock">
+    SELECT id, member_type, status FROM member WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <select id="lockRowForShare" resultType="com.farmlink.member.domain.MemberLock">
+    SELECT id, member_type, status FROM member WHERE id = #{id} FOR SHARE
+  </select>
+
   <update id="updateProfile">
     UPDATE member
     SET name = #{name}, phone = #{phone}, region_code = #{regionCode}, updated_at = #{updatedAt}
