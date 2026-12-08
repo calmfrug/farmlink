@@ -11,7 +11,33 @@ final class AbsenceAssertionRule {
       Pattern.compile(
           "not\\((?:hasItem|hasItems|containsString|contains|hasKey)\\(|\\.doesNotExist\\(\\)");
 
+  private static final Pattern VALUE_ABSENCE = Pattern.compile("\\.doesNotContain(?:Key)?\\(");
+  private static final Pattern VALUE_PRESENCE =
+      Pattern.compile(
+          "\\.(?:contains|containsKey|containsKeys|containsEntry|containsExactly|containsOnly"
+              + "|containsPattern|isNotEmpty|hasSize|isEqualTo|startsWith|matches|isInstanceOf)\\(");
+
   private AbsenceAssertionRule() {}
+
+  static List<String> methodsWithUnguardedValueAbsence(String source) {
+    return TestSourceMethods.of(source).stream()
+        .filter(method -> !valueAbsenceIsGuarded(method.body()))
+        .map(TestSourceMethods.Method::name)
+        .toList();
+  }
+
+  private static boolean valueAbsenceIsGuarded(String body) {
+    int seen = 0;
+    for (String statement : body.split(";")) {
+      if (statement.contains("assertThat(")
+          && !statement.contains("perform(")
+          && VALUE_ABSENCE.matcher(statement).find()) {
+        return VALUE_PRESENCE.matcher(body.substring(0, seen) + statement).find();
+      }
+      seen += statement.length() + 1;
+    }
+    return true;
+  }
 
   static List<String> statementsMissingStatus(String source) {
     List<String> missing = new ArrayList<>();

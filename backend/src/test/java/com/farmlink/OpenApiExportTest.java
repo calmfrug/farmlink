@@ -66,6 +66,9 @@ class OpenApiExportTest extends IntegrationTestBase {
             Files.readString(TARGET, StandardCharsets.UTF_8), new TypeReference<>() {});
     Map<String, Map<String, Map<String, Object>>> paths = cast(doc.get("paths"));
 
+    assertThat(paths.get("/api/members/me").get("get")).containsKey("responses");
+    assertThat(paths.get("/api/members/me").get("patch")).containsKey("requestBody");
+    assertThat(paths.get("/api/members/me/password").get("patch")).containsKey("requestBody");
     assertThat(paths.get("/api/members/me").get("get")).doesNotContainKey("parameters");
     assertThat(paths.get("/api/members/me").get("patch")).doesNotContainKey("parameters");
     assertThat(paths.get("/api/members/me/password").get("patch")).doesNotContainKey("parameters");

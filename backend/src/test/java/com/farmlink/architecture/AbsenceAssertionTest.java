@@ -37,6 +37,63 @@ class AbsenceAssertionTest {
           .andExpect(jsonPath("$[*].code", not(hasItem("MELON"))));
       """;
 
+  private static final String VALUE_ABSENCE_ONLY =
+      """
+      class A {
+        @Test
+        void changesHaveNoPassword() {
+          String changes = jdbc.queryForObject("SELECT changes FROM member_history", String.class);
+          assertThat(changes).doesNotContain("password");
+        }
+      }
+      """;
+
+  private static final String VALUE_PRESENCE_FIRST =
+      """
+      class A {
+        @Test
+        void changesHaveNoPassword() {
+          String changes = jdbc.queryForObject("SELECT changes FROM member_history", String.class);
+          assertThat(changes).contains("\\"email\\"");
+          assertThat(changes).doesNotContain("password");
+        }
+      }
+      """;
+
+  @Test
+  @DisplayName("값에 무언가가 없다는 AssertJ 단언 앞에는 같은 테스트의 정상 값 단언이 있다")
+  void everyValueAbsenceFollowsPresence() throws IOException {
+    List<String> missing;
+    try (Stream<Path> files = Files.walk(Path.of("src/test/java"))) {
+      missing =
+          files
+              .filter(p -> p.toString().endsWith("Test.java"))
+              .filter(p -> !p.toString().contains("/architecture/"))
+              .flatMap(p ->
+                  AbsenceAssertionRule.methodsWithUnguardedValueAbsence(read(p)).stream()
+                      .map(name -> p + " " + name))
+              .toList();
+    }
+
+    assertThat(missing)
+        .as("doesNotContain 앞에 그 값이 정상으로 채워졌다는 단언(contains, isEqualTo, hasSize 등)을 둔다")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("정상 값 단언 없이 doesNotContain만 있으면 위반이다")
+  void valueAbsenceOnlyIsViolation() {
+    assertThat(AbsenceAssertionRule.methodsWithUnguardedValueAbsence(VALUE_ABSENCE_ONLY))
+        .containsExactly("changesHaveNoPassword");
+  }
+
+  @Test
+  @DisplayName("정상 값 단언 뒤의 doesNotContain은 통과한다")
+  void valuePresenceFirstPasses() {
+    assertThat(AbsenceAssertionRule.methodsWithUnguardedValueAbsence(VALUE_PRESENCE_FIRST))
+        .isEmpty();
+  }
+
   @Test
   @DisplayName("응답에 무언가가 없다는 단언 앞에는 같은 요청의 상태 단언이 있다")
   void everyAbsenceAssertionFollowsStatus() throws IOException {
@@ -73,12 +130,16 @@ class AbsenceAssertionTest {
     assertThat(AbsenceAssertionRule.statementsMissingStatus(STATUS_FIRST)).isEmpty();
   }
 
-  private static Stream<String> missingIn(Path file) {
+  private static String read(Path file) {
     try {
-      return AbsenceAssertionRule.statementsMissingStatus(Files.readString(file)).stream()
-          .map(statement -> file + " " + statement);
+      return Files.readString(file);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private static Stream<String> missingIn(Path file) {
+    return AbsenceAssertionRule.statementsMissingStatus(read(file)).stream()
+        .map(statement -> file + " " + statement);
   }
 }

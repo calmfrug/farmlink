@@ -147,6 +147,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
     String stored =
         jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, userId);
     String raw = jdbc.queryForObject("SELECT changes FROM member_history", String.class);
+    assertThat(raw).contains("\"name\"").contains("새이름");
     assertThat(changes().has("password")).isFalse();
     assertThat(raw).doesNotContain(stored).doesNotContain("password");
   }
