@@ -157,6 +157,234 @@
         },
         "type" : "object"
       },
+      "JobCreateRequest" : {
+        "properties" : {
+          "address" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "cropCode" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "description" : {
+            "maxLength" : 2000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "headcount" : {
+            "format" : "int32",
+            "maximum" : 50,
+            "minimum" : 1,
+            "type" : "integer"
+          },
+          "regionCode" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 100,
+            "minLength" : 5,
+            "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "workTypeCode" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "address", "cropCode", "dailyWage", "endTime", "headcount", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
+        "type" : "object"
+      },
+      "JobDetail" : {
+        "properties" : {
+          "address" : {
+            "type" : "string"
+          },
+          "cancelReason" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "cropCode" : {
+            "type" : "string"
+          },
+          "cropName" : {
+            "type" : "string"
+          },
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "deletable" : {
+            "type" : "boolean"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "editable" : {
+            "type" : "boolean"
+          },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "files" : {
+            "items" : {
+              "$ref" : "#/components/schemas/JobFileItem"
+            },
+            "type" : "array"
+          },
+          "firstWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "hasActiveApplications" : {
+            "type" : "boolean"
+          },
+          "headcount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "myApplication" : {
+            "$ref" : "#/components/schemas/MyApplicationRef"
+          },
+          "poster" : {
+            "$ref" : "#/components/schemas/JobPosterSummary"
+          },
+          "posterAvgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "posterGradeCode" : {
+            "type" : "string"
+          },
+          "posterId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "posterName" : {
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "remainingHeadcount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED" ],
+            "type" : "string"
+          },
+          "thumbnailFileId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "workDayCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "workTypeCode" : {
+            "type" : "string"
+          },
+          "workTypeName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "JobFileItem" : {
+        "properties" : {
+          "contentType" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "originalName" : {
+            "type" : "string"
+          },
+          "sizeBytes" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "JobPosterSummary" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "LoginRequest" : {
         "properties" : {
           "email" : {
@@ -370,6 +598,18 @@
         },
         "type" : "object"
       },
+      "MyApplicationRef" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseMemberAdminDetail" : {
         "properties" : {
           "content" : {
@@ -522,7 +762,7 @@
         "tags" : [ "common-code-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -667,7 +907,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -976,6 +1216,34 @@
           }
         },
         "tags" : [ "common-code-controller" ]
+      }
+    },
+    "/api/jobs" : {
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "job-controller" ]
       }
     },
     "/api/members/me" : {
