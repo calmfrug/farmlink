@@ -81,13 +81,13 @@ class UploadLimitIntegrationTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("파일당 한도(5MB)와 같은 크기 파일은 413이 아니다")
+  @DisplayName("파일당 한도(5MB, PRD 6절)와 같은 크기 파일은 413이 아니다")
   void fileAtLimit() throws Exception {
     assertThat(post((int) (5 * MB)).statusCode()).isEqualTo(200);
   }
 
   @Test
-  @DisplayName("파일당 한도보다 1바이트 큰 파일은 413 PAYLOAD_TOO_LARGE JSON이다")
+  @DisplayName("파일당 한도(5MB, PRD 6절)보다 1바이트 큰 파일은 413 PAYLOAD_TOO_LARGE JSON이다")
   void fileOverLimit() throws Exception {
     HttpResponse<String> res = post((int) (5 * MB) + 1);
 
@@ -97,7 +97,7 @@ class UploadLimitIntegrationTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("파일은 한도 이하여도 요청 전체가 10MB를 넘으면 413 PAYLOAD_TOO_LARGE JSON이다")
+  @DisplayName("파일은 한도 이하여도 요청 전체가 10MB(ARCHITECTURE 설정값)를 넘으면 413 PAYLOAD_TOO_LARGE JSON이다")
   void requestOverLimit() throws Exception {
     int part = (int) (3.5 * MB);
 

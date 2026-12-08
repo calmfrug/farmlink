@@ -152,14 +152,21 @@ public class GlobalExceptionHandler {
   ResponseEntity<ErrorResponse> multipart(MultipartException e) {
     if (e instanceof MaxUploadSizeExceededException) {
       ErrorCode code = ErrorCode.PAYLOAD_TOO_LARGE;
-      String message =
-          "요청이 너무 큽니다. 파일은 %s 이하, 요청 전체는 %s 이하여야 합니다."
-              .formatted(
-                  DataSizeFormatter.format(multipart.getMaxFileSize().toBytes()),
-                  DataSizeFormatter.format(multipart.getMaxRequestSize().toBytes()));
+      String message = tooLargeMessage();
       return json(code, new ErrorResponse(code.name(), message, List.of()));
     }
     return of(ErrorCode.INVALID_INPUT, List.of());
+  }
+
+  /** 무제한(-1)인 한도의 절은 뺀다. */
+  private String tooLargeMessage() {
+    long file = multipart.getMaxFileSize().toBytes();
+    long request = multipart.getMaxRequestSize().toBytes();
+    List<String> clauses = new ArrayList<>();
+    if (file >= 0) clauses.add("파일은 " + DataSizeFormatter.format(file) + " 이하");
+    if (request >= 0) clauses.add("요청 전체는 " + DataSizeFormatter.format(request) + " 이하");
+    if (clauses.isEmpty()) return "요청이 너무 큽니다.";
+    return "요청이 너무 큽니다. " + String.join(", ", clauses) + "여야 합니다.";
   }
 
   /** 그 밖의 바인딩 오류(쿠키 누락 등)는 field 없이 400이다. */

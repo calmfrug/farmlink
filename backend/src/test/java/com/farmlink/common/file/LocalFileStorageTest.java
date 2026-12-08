@@ -106,6 +106,7 @@ class LocalFileStorageTest {
 
     StoredFile stored = s.save(file("../../evil.png", PNG));
 
+    assertThat(stored.originalName()).isEqualTo("evil.png");
     assertThat(stored.storedName()).doesNotContain("evil").doesNotContain("/");
     assertThat(Files.exists(nested.resolve(stored.storedName()))).isTrue();
     assertThat(Files.exists(dir.resolve("evil.png"))).isFalse();
@@ -194,5 +195,73 @@ class LocalFileStorageTest {
     s.delete("../x");
 
     assertThat(Files.exists(outside)).isTrue();
+  }
+
+  @Test
+  @DisplayName("원본 이름은 마지막 /·\\ 뒤 부분이다")
+  void originalNameIsLastSegment() {
+    assertThat(storage.validate(file("a\\b/c.png", PNG)).originalName()).isEqualTo("c.png");
+    assertThat(storage.validate(file("x\\y.png", PNG)).originalName()).isEqualTo("y.png");
+  }
+
+  @Test
+  @DisplayName("원본 이름이 255자면 통과하고 256자면 400 FILE_INVALID다")
+  void originalNameLength() throws Exception {
+    assertThat(storage.validate(file("a".repeat(251) + ".png", PNG)).originalName()).hasSize(255);
+    assertFileInvalid("a".repeat(252) + ".png", PNG);
+  }
+
+  @Test
+  @DisplayName("원본 이름 길이는 코드 포인트로 센다: 이모지 251개 + .png(255자)는 통과, 252개는 실패")
+  void originalNameLengthCodePoints() throws Exception {
+    String emoji = "\uD83D\uDE00";
+    assertThat(storage.validate(file(emoji.repeat(251) + ".png", PNG)).originalName())
+        .hasSize(251 * 2 + 4);
+    assertFileInvalid(emoji.repeat(252) + ".png", PNG);
+  }
+
+  @Test
+  @DisplayName("길이는 경로 부분을 뺀 원본 이름으로 센다")
+  void originalNameLengthIgnoresPath() {
+    String name = "d/".repeat(200) + "a".repeat(251) + ".png";
+
+    assertThat(storage.validate(file(name, PNG)).originalName()).hasSize(255);
+  }
+
+  @Test
+  @DisplayName("쓰다가 실패하면 덜 쓴 파일을 지우고 예외를 다시 던진다")
+  void partialWriteRemoved() throws Exception {
+    LocalFileStorage failing =
+        new LocalFileStorage(dir.toString()) {
+          @Override
+          void write(java.io.OutputStream out, byte[] content) throws IOException {
+            out.write(content, 0, 2);
+            throw new IOException("disk full");
+          }
+        };
+    ValidatedFile v = failing.validate(file("a.png", PNG));
+
+    assertThatThrownBy(() -> failing.store(v)).isInstanceOf(java.io.UncheckedIOException.class);
+    assertThat(fileCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("NUL이 든 저장 이름은 load가 404이고 delete는 아무것도 하지 않는다")
+  void invalidPathName() {
+    assertThatThrownBy(() -> storage.load("a\0b"))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+    storage.delete("a\0b");
+  }
+
+  @Test
+  @DisplayName("delete는 하위 디렉터리를 지우지 않고 예외도 내지 않는다")
+  void deleteIgnoresDirectory() throws Exception {
+    Path sub = Files.createDirectory(dir.resolve("sub"));
+    Files.write(sub.resolve("f"), PNG);
+
+    storage.delete("sub");
+
+    assertThat(Files.exists(sub.resolve("f"))).isTrue();
   }
 }
