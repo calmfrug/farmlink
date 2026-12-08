@@ -63,6 +63,10 @@ public class MemberAdminService {
 
   private static String normalizeKeyword(String keyword) {
     String normalized = EmailNormalizer.normalize(keyword);
-    return normalized == null || normalized.isEmpty() ? null : normalized;
+    return normalized == null || normalized.isEmpty() ? null : escapeLike(normalized);
+  }
+
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

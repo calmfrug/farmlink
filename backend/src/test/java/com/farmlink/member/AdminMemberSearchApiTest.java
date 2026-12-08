@@ -169,6 +169,42 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-06] keyword의 _는 문자 그대로만 일치하고 한 글자 와일드카드가 아니다")
+  void keywordUnderscoreIsLiteral() throws Exception {
+    long literal = member("a_b@farm.com", "가", "USER", "ACTIVE", "SPROUT");
+    member("axb@farm.com", "나", "USER", "ACTIVE", "SPROUT");
+
+    search("keyword=a_b")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) literal)))
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
+  @DisplayName("[MEM-06] keyword %는 %를 포함한 회원만 찾고 전체를 돌려주지 않는다")
+  void keywordPercentIsLiteral() throws Exception {
+    long literal = member("a@farm.com", "100%농부", "USER", "ACTIVE", "SPROUT");
+    member("b@farm.com", "나", "USER", "ACTIVE", "SPROUT");
+
+    search("keyword=%")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) literal)))
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
+  @DisplayName("[MEM-06] keyword 끝의 역슬래시는 문자 그대로 일치한다")
+  void keywordBackslashIsLiteral() throws Exception {
+    long literal = member("a@farm.com", "kim\\농부", "USER", "ACTIVE", "SPROUT");
+    member("kim@farm.com", "나", "USER", "ACTIVE", "SPROUT");
+
+    search("keyword=kim\\")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) literal)))
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
   @DisplayName("[MEM-06] size 0 또는 101이면 400 INVALID_INPUT이고 field는 size다")
   void sizeOutOfRange() throws Exception {
     for (String size : new String[] {"0", "101"}) {
