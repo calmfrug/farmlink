@@ -1,0 +1,333 @@
+package com.farmlink.job;
+
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.MemberFixture;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.json.JsonMapper;
+
+@Transactional
+class JobCreateApiTest extends IntegrationTestBase {
+
+  private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder passwordEncoder;
+  @Autowired Clock clock;
+
+  private final JsonMapper json = JsonMapper.builder().build();
+  private MockHttpSession user;
+  private long userId;
+  private LocalDate today;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    today = LocalDate.now(clock);
+    userId = MemberFixture.insert(jdbc, passwordEncoder, "poster@farm.com", "USER", "ACTIVE");
+    user = login("poster@farm.com");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 로그인한 USER가 유효한 입력으로 등록하면 201이고 PENDING, 첫·마지막 작업일은 작업일 최소·최대다")
+  void createsPendingJob() throws Exception {
+    LocalDate first = today.plusDays(3);
+    LocalDate last = today.plusDays(10);
+    create(
+            body(
+                "workDates",
+                List.of(last.toString(), first.toString(), today.plusDays(5).toString())))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.firstWorkDate").value(first.toString()))
+        .andExpect(jsonPath("$.lastWorkDate").value(last.toString()))
+        .andExpect(jsonPath("$.workDayCount").value(3))
+        .andExpect(jsonPath("$.remainingHeadcount").value(3))
+        .andExpect(jsonPath("$.startTime").value("08:00"))
+        .andExpect(jsonPath("$.regionName").value("경북"))
+        .andExpect(jsonPath("$.poster.id").value(userId))
+        .andExpect(jsonPath("$.poster.completedCount").value(0))
+        .andExpect(jsonPath("$.poster.avgRating").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.files").isEmpty())
+        .andExpect(jsonPath("$.hasActiveApplications").value(false))
+        .andExpect(jsonPath("$.myApplication").value(org.hamcrest.Matchers.nullValue()));
+
+    Map<String, Object> row =
+        jdbc.queryForMap("SELECT status, first_work_date, last_work_date FROM job_post");
+    assertThat(row.get("status")).isEqualTo("PENDING");
+    assertThat(row.get("first_work_date").toString()).isEqualTo(first.toString());
+    assertThat(row.get("last_work_date").toString()).isEqualTo(last.toString());
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 작업일 3개로 등록하면 job_post_date에 3행이 날짜 그대로 남는다")
+  void storesWorkDates() throws Exception {
+    List<String> dates =
+        List.of(
+            today.plusDays(1).toString(),
+            today.plusDays(2).toString(),
+            today.plusDays(9).toString());
+
+    create(body("workDates", dates))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workDates").value(contains(dates.toArray())));
+
+    List<String> stored =
+        jdbc.queryForList("SELECT work_date FROM job_post_date ORDER BY work_date", String.class);
+    assertThat(stored).containsExactlyElementsOf(dates);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 오늘 날짜가 든 작업일은 400 INVALID_INPUT, field workDates다")
+  void todayIsRejected() throws Exception {
+    create(body("workDates", List.of(today.toString(), today.plusDays(2).toString())))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "title|abcd|제목은 5~100자로 입력하세요.",
+        "headcount|0|모집 인원은 1~50명으로 입력하세요.",
+        "headcount|51|모집 인원은 1~50명으로 입력하세요.",
+        "dailyWage|9000|일당은 10,000원 이상 1,000,000원 이하로 입력하세요.",
+        "dailyWage|1001000|일당은 10,000원 이상 1,000,000원 이하로 입력하세요.",
+        "dailyWage|15500|일당은 1,000원 단위로 입력하세요."
+      })
+  @DisplayName("[JOB-01] PRD 6절을 벗어난 title, headcount, dailyWage는 400 INVALID_INPUT이고 그 field다")
+  void invalidFields(String field, String value, String message) throws Exception {
+    Object typed = "title".equals(field) ? value : Integer.valueOf(value);
+
+    create(body(field, typed))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] headcount가 1.5이면 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
+  void fractionalHeadcount() throws Exception {
+    create(body("headcount", 1.5))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors").isEmpty());
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] startTime이 endTime 이상이면 400 INVALID_INPUT, field endTime이다")
+  void endTimeNotAfterStart() throws Exception {
+    Map<String, Object> fields = fields();
+    fields.put("startTime", "17:00");
+    fields.put("endTime", "17:00");
+
+    create(json.writeValueAsString(fields))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] use_yn=N인 regionCode는 400 INVALID_INPUT, field regionCode다")
+  void inactiveRegionCode() throws Exception {
+    jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'REGION' AND code = '47'");
+
+    create(body())
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(CODE_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 없는 regionCode는 400 INVALID_INPUT, field regionCode다")
+  void unknownRegionCode() throws Exception {
+    create(body("regionCode", "99"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(CODE_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 없는 cropCode는 400 INVALID_INPUT, field cropCode다")
+  void unknownCropCode() throws Exception {
+    create(body("cropCode", "NOPE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("cropCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(CODE_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] use_yn=N인 workTypeCode는 400 INVALID_INPUT, field workTypeCode다")
+  void inactiveWorkTypeCode() throws Exception {
+    jdbc.update(
+        "UPDATE common_code SET use_yn = 'N' WHERE group_code = 'WORK_TYPE' AND code = 'HARVEST'");
+
+    create(body())
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workTypeCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(CODE_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] ADMIN이 등록하면 403 FORBIDDEN이다")
+  void adminIsForbidden() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    MockHttpSession admin = login("admin@farm.com");
+
+    mockMvc
+        .perform(
+            withToken(post("/api/jobs"))
+                .session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body()))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 비로그인이 등록하면 401 UNAUTHORIZED다")
+  void anonymousIsUnauthorized() throws Exception {
+    mockMvc
+        .perform(
+            withToken(post("/api/jobs")).contentType(MediaType.APPLICATION_JSON).content(body()))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] 공고 PENDING 1, OPEN 2, REJECTED 1, CANCELED 1건을 가진 회원의 관리자 상세는 openPostCount 2, postedCount 5다")
+  void adminDetailCountsPosts() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    MockHttpSession admin = login("admin@farm.com");
+    for (String status : List.of("PENDING", "OPEN", "OPEN", "REJECTED", "CANCELED")) {
+      insertJob(status);
+    }
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", userId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.postedCount").value(5))
+        .andExpect(jsonPath("$.activity.openPostCount").value(2))
+        .andExpect(jsonPath("$.activity.appliedCount").value(0));
+  }
+
+  private void insertJob(String status) {
+    jdbc.update(
+        "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address,"
+            + " start_time, end_time, headcount, daily_wage, first_work_date, last_work_date,"
+            + " status, created_at, updated_at) VALUES (?, '사과 수확 일손', '47', 'APPLE', 'HARVEST',"
+            + " '경북 안동시', '08:00', '17:00', 3, 120000, ?, ?, ?, NOW(), NOW())",
+        userId,
+        today.plusDays(2),
+        today.plusDays(2),
+        status);
+  }
+
+  private ResultActions create(String body) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/jobs"))
+            .session(user)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private Map<String, Object> fields() {
+    Map<String, Object> fields = new LinkedHashMap<>();
+    fields.put("title", "사과 수확 일손 구합니다");
+    fields.put("regionCode", "47");
+    fields.put("cropCode", "APPLE");
+    fields.put("workTypeCode", "HARVEST");
+    fields.put("address", "경북 안동시 임동면 사과로 12");
+    fields.put("startTime", "08:00");
+    fields.put("endTime", "17:00");
+    fields.put("headcount", 3);
+    fields.put("dailyWage", 120000);
+    fields.put("description", "점심 제공");
+    fields.put("workDates", List.of(today.plusDays(2).toString()));
+    return fields;
+  }
+
+  private String body() {
+    return json.writeValueAsString(fields());
+  }
+
+  private String body(String key, Object value) {
+    Map<String, Object> fields = fields();
+    fields.put(key, value);
+    return json.writeValueAsString(fields);
+  }
+
+  private int jobCount() {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM job_post", Integer.class);
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+}

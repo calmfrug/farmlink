@@ -75,4 +75,26 @@ class MemberLockMixedTest extends IntegrationTestBase {
               .isInstanceOf(DataAccessException.class);
         });
   }
+
+  @Test
+  @DisplayName("[JOB-01] lockForShare는 id 오름차순으로 FOR SHARE로 잠가 다른 FOR SHARE를 막지 않고 FOR UPDATE를 막는다")
+  void lockForShareLocksInAscendingOrder() {
+    first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "ADMIN", "ACTIVE");
+    second = MemberFixture.insert(jdbc, passwordEncoder, "lock2@farm.com", "USER", "ACTIVE");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          List<MemberLock> locks = memberService.lockForShare(List.of(second, first));
+
+          assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
+          assertThat(
+                  other.queryForObject(
+                      "SELECT id FROM member WHERE id = ? FOR SHARE NOWAIT", Long.class, second))
+              .isEqualTo(second);
+          assertThatThrownBy(() ->
+                  other.queryForObject(
+                      "SELECT id FROM member WHERE id = ? FOR UPDATE NOWAIT", Long.class, second))
+              .isInstanceOf(DataAccessException.class);
+        });
+  }
 }

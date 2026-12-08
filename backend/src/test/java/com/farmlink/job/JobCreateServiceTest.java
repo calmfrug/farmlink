@@ -1,0 +1,144 @@
+package com.farmlink.job;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.dto.JobCreateRequest;
+import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.JobDetailConverter;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.MemberFixture;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.stream.IntStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+class JobCreateServiceTest extends IntegrationTestBase {
+
+  private static final LocalDate TODAY = LocalDate.of(2026, 12, 8);
+
+  @Autowired JobMapper mapper;
+  @Autowired MemberService memberService;
+  @Autowired CommonCodeService commonCodeService;
+  @Autowired JobDetailConverter converter;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder passwordEncoder;
+
+  private JobService service;
+  private long posterId;
+
+  @BeforeEach
+  void setUp() {
+    Clock fixed = Clock.fixed(Instant.parse("2026-12-08T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+    service = new JobService(mapper, memberService, commonCodeService, converter, fixed);
+    posterId = MemberFixture.insert(jdbc, passwordEncoder, "poster@farm.com", "USER", "ACTIVE");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 오늘 + 61일 작업일은 400 INVALID_INPUT, field workDates다")
+  void rejectsDayAfterWindow() {
+    assertWorkDatesRejected(List.of(TODAY.plusDays(61)), JobInputRules.WORK_DATES_RANGE_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 내일과 오늘 + 60일 작업일은 PENDING 공고가 만들어진다")
+  void acceptsWindowBoundaries() {
+    JobDetail created =
+        service.create(posterId, request(List.of(TODAY.plusDays(60), TODAY.plusDays(1))));
+
+    assertThat(created.status().name()).isEqualTo("PENDING");
+    assertThat(created.firstWorkDate()).isEqualTo(TODAY.plusDays(1));
+    assertThat(created.lastWorkDate()).isEqualTo(TODAY.plusDays(60));
+    assertThat(created.workDates()).containsExactly(TODAY.plusDays(1), TODAY.plusDays(60));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 작업일 0개는 400 INVALID_INPUT, field workDates다")
+  void rejectsNoWorkDates() {
+    assertWorkDatesRejected(List.of(), JobInputRules.WORK_DATES_COUNT_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 작업일 15개는 400 INVALID_INPUT, field workDates다")
+  void rejectsFifteenWorkDates() {
+    assertWorkDatesRejected(days(15), JobInputRules.WORK_DATES_COUNT_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 작업일 14개는 PENDING 공고가 만들어진다")
+  void acceptsFourteenWorkDates() {
+    JobDetail created = service.create(posterId, request(days(14)));
+
+    assertThat(created.status().name()).isEqualTo("PENDING");
+    assertThat(created.workDayCount()).isEqualTo(14);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) 같은 날짜가 두 번 든 작업일은 400 INVALID_INPUT, field workDates다")
+  void rejectsDuplicateWorkDates() {
+    assertWorkDatesRejected(
+        List.of(TODAY.plusDays(2), TODAY.plusDays(2)), JobInputRules.WORK_DATES_DUPLICATE_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 잠근 뒤 읽은 구인자 상태가 ACTIVE가 아니면 409 INVALID_STATE이고 job_post 행이 없다")
+  void rejectsInactivePoster() {
+    jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
+
+    assertThatThrownBy(() -> service.create(posterId, request(List.of(TODAY.plusDays(2)))))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_post", Integer.class)).isZero();
+  }
+
+  private void assertWorkDatesRejected(List<LocalDate> dates, String message) {
+    assertThatThrownBy(() -> service.create(posterId, request(dates)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> {
+              assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
+              assertThat(e.fieldErrors()).hasSize(1);
+              assertThat(e.fieldErrors().get(0).field()).isEqualTo("workDates");
+              assertThat(e.fieldErrors().get(0).message()).isEqualTo(message);
+            });
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_post", Integer.class)).isZero();
+  }
+
+  private static List<LocalDate> days(int count) {
+    return IntStream.rangeClosed(1, count).mapToObj(TODAY::plusDays).toList();
+  }
+
+  private static JobCreateRequest request(List<LocalDate> workDates) {
+    return new JobCreateRequest(
+        "사과 수확 일손 구합니다",
+        "47",
+        "APPLE",
+        "HARVEST",
+        "경북 안동시",
+        LocalTime.of(8, 0),
+        LocalTime.of(17, 0),
+        3,
+        120000,
+        null,
+        workDates);
+  }
+}
