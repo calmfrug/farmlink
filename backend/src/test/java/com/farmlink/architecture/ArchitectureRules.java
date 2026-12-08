@@ -11,6 +11,12 @@ import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.lang.ConditionEvents;
 import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZonedDateTime;
 import java.util.Set;
 
 public final class ArchitectureRules {
@@ -63,6 +69,24 @@ public final class ArchitectureRules {
         .resideInAPackage("com.farmlink.common..")
         .should()
         .dependOnClassesThat(isDomainClass())
+        .allowEmptyShould(true);
+  }
+
+  public static ArchRule timeIsReadFromInjectedClock() {
+    return noClasses()
+        .should()
+        .callMethod(LocalDateTime.class, "now")
+        .orShould()
+        .callMethod(LocalDate.class, "now")
+        .orShould()
+        .callMethod(LocalTime.class, "now")
+        .orShould()
+        .callMethod(Instant.class, "now")
+        .orShould()
+        .callMethod(ZonedDateTime.class, "now")
+        .orShould()
+        .callMethod(OffsetDateTime.class, "now")
+        .because("시각은 주입한 Clock으로 읽는다: now(clock)")
         .allowEmptyShould(true);
   }
 

@@ -4,6 +4,8 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.everyItem;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -41,6 +43,7 @@ import tools.jackson.databind.json.JsonMapper;
 class LoginApiTest extends IntegrationTestBase {
 
   private static final String EMAIL = "kim@farm.com";
+  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String BAD_CREDENTIALS = "이메일 또는 비밀번호가 올바르지 않습니다.";
 
   @Autowired MockMvc mockMvc;
@@ -225,7 +228,8 @@ class LoginApiTest extends IntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(
-            jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder("email", "password")));
+            jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder("email", "password")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(everyItem(is(REQUIRED))));
     perform(body(EMAIL, ""))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder("password")));

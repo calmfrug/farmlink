@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.farmlink.common.fake.CommonUsingDomain;
 import com.farmlink.fakea.controller.ControllerUsingMapper;
 import com.farmlink.fakea.mapper.MapperUsingService;
+import com.farmlink.fakea.service.ServiceReadingSystemTime;
 import com.farmlink.fakea.service.ServiceUsingCommonMapper;
 import com.farmlink.fakea.service.ServiceUsingOtherDomainMapper;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -23,7 +24,8 @@ class ArchitectureTest {
           ArchitectureRules.controllerDoesNotDependOnMapper(),
           ArchitectureRules.serviceDoesNotDependOnOtherDomainMapper(),
           ArchitectureRules.lowerLayersDoNotDependOnUpperLayers(),
-          ArchitectureRules.commonDoesNotDependOnDomains());
+          ArchitectureRules.commonDoesNotDependOnDomains(),
+          ArchitectureRules.timeIsReadFromInjectedClock());
 
   @Test
   @DisplayName("실제 com.farmlink 패키지는 모든 계층 규칙을 지킨다")
@@ -83,6 +85,15 @@ class ArchitectureTest {
     JavaClasses classes = new ClassFileImporter().importClasses(CommonUsingDomain.class);
 
     assertThatThrownBy(() -> ArchitectureRules.commonDoesNotDependOnDomains().check(classes))
+        .isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  @DisplayName("인자 없는 now()로 시스템 시각을 읽으면 위반이다")
+  void systemTimeFails() {
+    JavaClasses classes = new ClassFileImporter().importClasses(ServiceReadingSystemTime.class);
+
+    assertThatThrownBy(() -> ArchitectureRules.timeIsReadFromInjectedClock().check(classes))
         .isInstanceOf(AssertionError.class);
   }
 }

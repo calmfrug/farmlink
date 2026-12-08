@@ -114,7 +114,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/items/abc"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("itemId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("itemId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISMATCH));
   }
 
   @Test
@@ -124,7 +125,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/query").param("count", "abc"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("count"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("count"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISMATCH));
   }
 
   @Test
@@ -134,7 +136,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/query"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("count"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("count"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MISSING));
   }
 
   @Test
@@ -203,6 +206,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String MIN_MESSAGE = "페이지 크기는 1 이상으로 입력하세요.";
   private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
 
   @Test
@@ -223,7 +227,8 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/min").param("page_size", "0"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("page_size"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("page_size"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MIN_MESSAGE));
   }
 
   @Test
@@ -400,7 +405,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     void header(@RequestHeader("X-Probe") String h) {}
 
     @GetMapping("/__probe__/min")
-    void min(@RequestParam("page_size") @Min(1) int pageSize) {}
+    void min(@RequestParam("page_size") @Min(value = 1, message = MIN_MESSAGE) int pageSize) {}
 
     @GetMapping(value = "/__probe__/json-only", produces = MediaType.APPLICATION_JSON_VALUE)
     String jsonOnly() {
