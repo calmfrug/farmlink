@@ -35,4 +35,35 @@
   <select id="findNameIncludingInactive" resultType="string">
     SELECT code_name FROM common_code WHERE group_code = #{groupCode} AND code = #{code}
   </select>
+
+  <select id="findAll" resultType="com.farmlink.common.code.dto.CodeItem">
+    SELECT group_code, code, code_name, sort_order, use_yn
+    FROM common_code
+    WHERE group_code = #{groupCode}
+    ORDER BY sort_order, code
+  </select>
+
+  <select id="findOne" resultType="com.farmlink.common.code.dto.CodeItem">
+    SELECT group_code, code, code_name, sort_order, use_yn
+    FROM common_code
+    WHERE group_code = #{groupCode} AND code = #{code}
+  </select>
+
+  <select id="findOneForUpdate" resultType="com.farmlink.common.code.dto.CodeItem">
+    SELECT group_code, code, code_name, sort_order, use_yn
+    FROM common_code
+    WHERE group_code = #{groupCode} AND code = #{code}
+    FOR UPDATE
+  </select>
+
+  <insert id="insert">
+    INSERT INTO common_code (group_code, code, code_name, sort_order)
+    VALUES (#{groupCode}, #{code}, #{codeName}, #{sortOrder})
+  </insert>
+
+  <update id="update">
+    UPDATE common_code
+    SET code_name = #{codeName}, sort_order = #{sortOrder}, use_yn = #{useYn}
+    WHERE group_code = #{groupCode} AND code = #{code}
+  </update>
 </mapper>
