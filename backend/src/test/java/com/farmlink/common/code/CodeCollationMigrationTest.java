@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,4 +48,30 @@ class CodeCollationMigrationTest extends IntegrationTestBase {
             () -> jdbc.update("UPDATE member SET grade_code = 'sprout' WHERE id = ?", id))
         .isInstanceOf(DataIntegrityViolationException.class);
   }
+
+  @Test
+  @DisplayName("ERD 머리말의 코드 값 컬럼은 모두 정렬 규칙이 utf8mb4_0900_as_cs다")
+  void codeColumnsAreCaseSensitive() {
+    List<String> columns =
+        jdbc.queryForList(
+            "SELECT CONCAT(table_name, '.', column_name) FROM information_schema.columns"
+                + " WHERE table_schema = DATABASE()"
+                + " AND CONCAT(table_name, '.', column_name) IN ("
+                + String.join(", ", CODE_COLUMNS.stream().map(c -> "'" + c + "'").toList())
+                + ") AND collation_name = 'utf8mb4_0900_as_cs'",
+            String.class);
+
+    assertThat(columns).containsExactlyInAnyOrderElementsOf(CODE_COLUMNS);
+  }
+
+  private static final List<String> CODE_COLUMNS =
+      List.of(
+          "common_code_group.group_code",
+          "common_code.group_code",
+          "common_code.code",
+          "grade_policy.grade_code",
+          "member.region_code",
+          "member.grade_code",
+          "grade_history.before_grade",
+          "grade_history.after_grade");
 }
