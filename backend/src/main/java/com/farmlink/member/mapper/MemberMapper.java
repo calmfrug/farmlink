@@ -40,6 +40,11 @@ public interface MemberMapper {
       @Param("password") String password,
       @Param("updatedAt") LocalDateTime updatedAt);
 
+  void updateStatus(
+      @Param("id") Long id,
+      @Param("status") MemberStatus status,
+      @Param("updatedAt") LocalDateTime updatedAt);
+
   Member findByEmail(@Param("email") String email);
 
   MemberStatus findStatusById(@Param("id") Long id);

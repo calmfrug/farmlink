@@ -4,6 +4,7 @@ import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.domain.EmailNormalizer;
@@ -13,6 +14,8 @@ import com.farmlink.member.domain.MemberHistoryChanges;
 import com.farmlink.member.domain.MemberHistoryRow;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberSuspendedEvent;
+import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberActivity;
@@ -26,6 +29,7 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
@@ -42,6 +46,7 @@ public class MemberAdminService {
   private final CommonCodeService commonCodeService;
   private final JsonMapper jsonMapper;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public MemberAdminService(
       MemberMapper mapper,
@@ -49,13 +54,15 @@ public class MemberAdminService {
       MemberService memberService,
       CommonCodeService commonCodeService,
       JsonMapper jsonMapper,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.mapper = mapper;
     this.historyMapper = historyMapper;
     this.memberService = memberService;
     this.commonCodeService = commonCodeService;
     this.jsonMapper = jsonMapper;
     this.clock = clock;
+    this.events = events;
   }
 
   @Transactional(readOnly = true)
@@ -110,6 +117,52 @@ public class MemberAdminService {
       record(memberId, adminId, MemberHistoryAction.UPDATE, changes, request.reason(), now);
     }
     return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+  }
+
+  @Transactional
+  public MemberAdminDetail suspend(Long memberId, ReasonRequest request, Long adminId) {
+    MemberLock target = lockTarget(memberId, adminId);
+    if (target.memberType() == MemberType.ADMIN || target.status() != MemberStatus.ACTIVE) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    changeStatus(memberId, adminId, MemberStatus.SUSPENDED, MemberHistoryAction.SUSPEND, request);
+    events.publishEvent(new MemberSuspendedEvent(memberId));
+    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+  }
+
+  @Transactional
+  public MemberAdminDetail resume(Long memberId, ReasonRequest request, Long adminId) {
+    MemberLock target = lockTarget(memberId, adminId);
+    if (target.status() != MemberStatus.SUSPENDED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    changeStatus(memberId, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
+    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+  }
+
+  private MemberLock lockTarget(Long memberId, Long adminId) {
+    return memberService.lockMixed(List.of(memberId), List.of(adminId)).stream()
+        .filter(lock -> lock.id().equals(memberId))
+        .findFirst()
+        .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+  }
+
+  private void changeStatus(
+      Long memberId,
+      Long adminId,
+      MemberStatus after,
+      MemberHistoryAction action,
+      ReasonRequest request) {
+    MemberStatus before = mapper.findStatusById(memberId);
+    LocalDateTime now = now();
+    mapper.updateStatus(memberId, after, now);
+    record(
+        memberId,
+        adminId,
+        action,
+        new MemberHistoryChanges().track("status", before, after).put("reason", request.reason()),
+        request.reason(),
+        now);
   }
 
   @Transactional(readOnly = true)

@@ -13,6 +13,10 @@ public class MemberSessionExpirer {
     this.sessionRegistry = sessionRegistry;
   }
 
+  public void expireAllSessions(Long memberId) {
+    expireOtherSessions(memberId, null);
+  }
+
   public void expireOtherSessions(Long memberId, String keptSessionId) {
     sessionRegistry.getAllPrincipals().stream()
         .filter(p -> p instanceof LoginMember member && member.id().equals(memberId))
