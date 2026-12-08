@@ -1,6 +1,5 @@
 package com.farmlink.common.file;
 
-/** 바이트를 사용자에게 보일 크기 문구로 바꾼다. 버림 없이 MB, KB, 바이트 순으로 나누어떨어지는 단위를 쓴다. */
 public final class DataSizeFormatter {
 
   private static final long KB = 1024L;

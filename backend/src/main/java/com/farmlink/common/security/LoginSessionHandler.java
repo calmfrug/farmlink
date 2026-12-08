@@ -16,10 +16,6 @@ import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfTokenRepository;
 import org.springframework.stereotype.Component;
 
-/**
- * 인증을 마친 회원의 세션을 만든다(ARCHITECTURE "인증" 로그인). 세션 id 교체, CSRF 토큰 교체, SecurityContext 저장,
- * SessionRegistry 등록 순서다. 로그인 컨트롤러가 호출한다.
- */
 @Component
 public class LoginSessionHandler {
 
@@ -42,7 +38,6 @@ public class LoginSessionHandler {
 
   public void establish(
       LoginMember member, HttpServletRequest request, HttpServletResponse response) {
-    // 세션 고정 방지: 로그인 전 세션이 있으면 id만 바꾸고, 없으면 새로 만든다.
     if (request.getSession(false) != null) {
       request.changeSessionId();
     }
@@ -51,7 +46,6 @@ public class LoginSessionHandler {
     Authentication authentication =
         UsernamePasswordAuthenticationToken.authenticated(
             member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
-    // 로그인 전 토큰을 버리고 새로 발급한다(formLogin이 하는 것과 같다). 미리 심어 둔 토큰을 로그인 뒤에 쓰지 못한다.
     csrfStrategy.onAuthentication(authentication, request, response);
 
     SecurityContext context = contextHolder.createEmptyContext();

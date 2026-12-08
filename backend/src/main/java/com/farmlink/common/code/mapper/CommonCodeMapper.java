@@ -14,5 +14,6 @@ public interface CommonCodeMapper {
 
   boolean existsActive(@Param("groupCode") String groupCode, @Param("code") String code);
 
-  String findName(@Param("groupCode") String groupCode, @Param("code") String code);
+  String findNameIncludingInactive(
+      @Param("groupCode") String groupCode, @Param("code") String code);
 }

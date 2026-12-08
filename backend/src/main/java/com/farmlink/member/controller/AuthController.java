@@ -16,7 +16,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 로그아웃은 컨트롤러가 아니라 Spring Security LogoutFilter가 처리한다(SecurityConfig). */
 @RestController
 public class AuthController {
 
@@ -33,14 +32,12 @@ public class AuthController {
     this.loginSessionHandler = loginSessionHandler;
   }
 
-  /** 세션을 만들지 않는다. 로그인은 따로 한다. */
   @PostMapping("/api/auth/signup")
   @ResponseStatus(HttpStatus.CREATED)
   MemberMe signup(@Valid @RequestBody SignupRequest request) {
     return memberService.signup(request);
   }
 
-  /** 판정은 AuthService, 세션 생성은 LoginSessionHandler가 한다. */
   @PostMapping("/api/auth/login")
   MemberMe login(
       @Valid @RequestBody LoginRequest request,

@@ -42,7 +42,6 @@ services:
     volumes:
       - uploads:/data/uploads
     healthcheck:
-      # bash /dev/tcp로 /actuator/health를 부른다. Host는 허용 Host의 첫 값이다.
       test:
         - CMD
         - bash

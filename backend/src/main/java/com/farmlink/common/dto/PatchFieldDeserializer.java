@@ -6,7 +6,6 @@ import tools.jackson.databind.DeserializationContext;
 import tools.jackson.databind.JavaType;
 import tools.jackson.databind.ValueDeserializer;
 
-/** 값은 감싼 타입 T의 역직렬화기로 읽는다. 명시적 null은 NULL, 본문에 없으면 ABSENT다. */
 final class PatchFieldDeserializer extends ValueDeserializer<PatchField<?>> {
 
   private final ValueDeserializer<Object> valueDeserializer;
@@ -26,7 +25,6 @@ final class PatchFieldDeserializer extends ValueDeserializer<PatchField<?>> {
         wrapper != null && wrapper.containedTypeCount() > 0
             ? wrapper.containedType(0)
             : ctxt.constructType(Object.class);
-    // 속성을 넘겨 PatchField 필드의 @JsonFormat 등이 감싼 값에 적용된다.
     return new PatchFieldDeserializer(ctxt.findContextualValueDeserializer(inner, property));
   }
 

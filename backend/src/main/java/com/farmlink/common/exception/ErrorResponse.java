@@ -2,7 +2,6 @@ package com.farmlink.common.exception;
 
 import java.util.List;
 
-/** 모든 오류 응답의 본문. fieldErrors는 비어도 빈 배열이다. */
 public record ErrorResponse(String code, String message, List<FieldError> fieldErrors) {
 
   public ErrorResponse {

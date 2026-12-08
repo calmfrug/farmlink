@@ -13,7 +13,6 @@ import com.tngtech.archunit.lang.SimpleConditionEvent;
 import com.tngtech.archunit.lang.syntax.ArchRuleDefinition;
 import java.util.Set;
 
-/** ARCHITECTURE "계층"의 ArchUnit 규칙. 도메인은 com.farmlink 바로 아래 패키지다. */
 public final class ArchitectureRules {
 
   private static final String ROOT = "com.farmlink.";
@@ -21,7 +20,6 @@ public final class ArchitectureRules {
 
   private ArchitectureRules() {}
 
-  /** Controller는 Mapper에 의존하지 않는다. */
   public static ArchRule controllerDoesNotDependOnMapper() {
     return noClasses()
         .that()
@@ -32,7 +30,6 @@ public final class ArchitectureRules {
         .allowEmptyShould(true);
   }
 
-  /** Service는 다른 도메인의 Mapper에 의존하지 않는다. */
   public static ArchRule serviceDoesNotDependOnOtherDomainMapper() {
     return ArchRuleDefinition.classes()
         .that()
@@ -41,7 +38,6 @@ public final class ArchitectureRules {
         .allowEmptyShould(true);
   }
 
-  /** 하위 계층은 상위 계층에 의존하지 않는다. Controller → Service → Mapper. */
   public static ArchRule lowerLayersDoNotDependOnUpperLayers() {
     return layeredArchitecture()
         .consideringOnlyDependenciesInLayers()
@@ -61,7 +57,6 @@ public final class ArchitectureRules {
         .allowEmptyShould(true);
   }
 
-  /** common은 다른 도메인 패키지에 의존하지 않는다. */
   public static ArchRule commonDoesNotDependOnDomains() {
     return noClasses()
         .that()

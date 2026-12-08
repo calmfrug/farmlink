@@ -3,7 +3,6 @@ package com.farmlink.member.domain;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
-/** member 행. gradeName은 조회할 때 grade_policy를 조인해 채운다. */
 public class Member {
 
   private Long id;
@@ -20,10 +19,8 @@ public class Member {
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
-  /** MyBatis 조회용. */
   public Member() {}
 
-  /** 본인 가입: 일반회원, ACTIVE, 새싹 등급. password는 해시한 값이다. */
   public static Member newUser(
       String email,
       String passwordHash,

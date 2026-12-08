@@ -25,7 +25,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 로그인한 뒤 DB에서 회원 상태를 바꿔 MemberStatusFilter를 본다. 회원은 트랜잭션 롤백으로 되돌린다. */
 @Transactional
 @Import(ProtectedProbe.class)
 class MemberStatusFilterTest extends IntegrationTestBase {

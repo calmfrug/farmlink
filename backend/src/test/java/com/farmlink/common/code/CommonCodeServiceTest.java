@@ -54,19 +54,19 @@ class CommonCodeServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[ADM-01] 그룹이 사용 안 함이어도 findName은 이름을 준다")
+  @DisplayName("[ADM-01] 그룹이 사용 안 함이어도 findNameIncludingInactive는 이름을 준다")
   void findNameIgnoresGroupUseYn() {
     disableCropGroup();
 
-    assertThat(service.findName("CROP", "APPLE")).isEqualTo("사과");
+    assertThat(service.findNameIncludingInactive("CROP", "APPLE")).isEqualTo("사과");
   }
 
   @Test
-  @DisplayName("[ADM-01] 사용 안 함 코드도 findName은 이름을 준다")
+  @DisplayName("[ADM-01] 사용 안 함 코드도 findNameIncludingInactive는 이름을 준다")
   void findNameIgnoresCodeUseYn() {
     disableCode("APPLE");
 
-    assertThat(service.findName("CROP", "APPLE")).isEqualTo("사과");
+    assertThat(service.findNameIncludingInactive("CROP", "APPLE")).isEqualTo("사과");
   }
 
   private void assertInvalidCropCode(String code) {

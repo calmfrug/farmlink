@@ -36,7 +36,6 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-/** 테스트가 만든 회원은 트랜잭션 롤백으로 되돌린다. */
 @Transactional
 @Import(ProtectedProbe.class)
 class LoginApiTest extends IntegrationTestBase {
@@ -67,7 +66,6 @@ class LoginApiTest extends IntegrationTestBase {
             .andExpect(jsonPath("$.password").doesNotExist())
             .andReturn();
 
-    // MockMvc는 JSESSIONID Set-Cookie를 쓰지 않는다. 쿠키는 LoginSessionCookieTest(실제 Tomcat)가 본다.
     MockHttpSession session = session(result);
     SecurityContext context =
         (SecurityContext)

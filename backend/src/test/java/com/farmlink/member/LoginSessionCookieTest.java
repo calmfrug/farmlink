@@ -18,7 +18,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-/** MockMvc는 JSESSIONID Set-Cookie를 쓰지 않아 실제 Tomcat으로 본다. 트랜잭션 밖이라 만든 회원을 직접 지운다. */
+/** MockMvc는 JSESSIONID Set-Cookie를 쓰지 않아 실제 Tomcat으로 본다. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LoginSessionCookieTest extends IntegrationTestBase {
 

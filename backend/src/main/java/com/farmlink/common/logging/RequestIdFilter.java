@@ -12,7 +12,6 @@ import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-/** X-Request-Id를 받거나 만들어 MDC와 응답 헤더에 둔다. springSecurityFilterChain보다 앞이다. */
 @Component
 public class RequestIdFilter extends OncePerRequestFilter implements Ordered {
 
@@ -47,7 +46,6 @@ public class RequestIdFilter extends OncePerRequestFilter implements Ordered {
   protected void doFilterInternal(
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
-    // ERROR·ASYNC 재디스패치에는 처음 정한 값을 그대로 쓴다.
     String id = request.getAttribute(ATTRIBUTE) instanceof String s ? s : resolve(request);
     request.setAttribute(ATTRIBUTE, id);
     response.setHeader(HEADER, id);

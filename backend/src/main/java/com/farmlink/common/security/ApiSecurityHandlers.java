@@ -17,10 +17,6 @@ import org.springframework.security.web.session.SessionInformationExpiredEvent;
 import org.springframework.security.web.session.SessionInformationExpiredStrategy;
 import tools.jackson.databind.json.JsonMapper;
 
-/**
- * 필터 단계의 거절을 공통 오류 JSON으로 쓴다. Spring Security 기본 응답은 쓰지 않는다. 방화벽 거절 400, 미인증·세션 만료 401, 역할 불일치 403,
- * CSRF 실패 403 CSRF_INVALID다.
- */
 public class ApiSecurityHandlers
     implements AuthenticationEntryPoint,
         AccessDeniedHandler,

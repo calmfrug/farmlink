@@ -15,7 +15,6 @@
        #{gradeCode}, #{createdAt}, #{updatedAt})
   </insert>
 
-  <!-- grade_policy는 읽기 조인이다. 관리자는 grade_code가 NULL이라 LEFT JOIN이다 -->
   <select id="findById" resultType="com.farmlink.member.domain.Member">
     SELECT m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status,
            m.grade_code, g.grade_name, m.grade_locked_until, m.created_at, m.updated_at

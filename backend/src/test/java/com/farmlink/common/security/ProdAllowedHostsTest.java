@@ -17,7 +17,6 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 
-/** MySQL 컨테이너는 IntegrationTestBase가 띄운 것을 쓴다(클래스 로딩 때 시작). */
 class ProdAllowedHostsTest {
 
   @Test
@@ -30,7 +29,6 @@ class ProdAllowedHostsTest {
   @Test
   @DisplayName("prod 프로필이고 ALLOWED_HOSTS가 없으면 컨텍스트 기동이 실패한다")
   void prodWithoutAllowedHostsFailsToStart() {
-    // 값이 없을 때 yml이 기본값을 채우지 않는지 본다. 셸에 ALLOWED_HOSTS가 있으면 건너뛴다.
     assumeTrue(System.getenv("ALLOWED_HOSTS") == null, "ALLOWED_HOSTS가 export돼 있음");
     assertStartFails();
   }
@@ -38,11 +36,9 @@ class ProdAllowedHostsTest {
   @Test
   @DisplayName("prod 프로필이고 ALLOWED_HOSTS=example.com이면 허용 Host 검사로 기동이 실패하지 않는다")
   void prodWithAllowedHostsStarts() {
-    // 양성 케이스: yml이 ALLOWED_HOSTS를 farmlink.allowed-hosts에 연결해야 값이 전달된다.
     try (ConfigurableApplicationContext context = run("--ALLOWED_HOSTS=example.com")) {
       assertThat(context.getEnvironment().getProperty("farmlink.allowed-hosts"))
           .isEqualTo("example.com");
-      // 실제 방화벽 빈이 그 값을 쓰는지 본다. @Value 키가 어긋나면 기본값(localhost)으로 동작한다.
       StrictHttpFirewall firewall = context.getBean(StrictHttpFirewall.class);
       assertThat(firewall.getFirewalledRequest(requestTo("example.com"))).isNotNull();
       assertThatThrownBy(() -> firewall.getFirewalledRequest(requestTo("evil.com")))
@@ -75,7 +71,6 @@ class ProdAllowedHostsTest {
   private void assertStartFails(String... extraArgs) {
     assertThatThrownBy(
             () -> {
-              // 회귀로 기동에 성공해도 컨텍스트를 닫는다.
               try (ConfigurableApplicationContext context = run(extraArgs)) {
                 context.getId();
               }

@@ -5,7 +5,6 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig(
-  // openapi.json, schema.d.ts는 생성 파일이라 검사하지 않는다 (ADR-022).
   globalIgnores(['dist', 'coverage', 'src/api/openapi.json', 'src/api/schema.d.ts']),
   js.configs.recommended,
   tseslint.configs.recommended,

@@ -2,7 +2,6 @@ package com.farmlink.common.exception;
 
 import org.springframework.http.HttpStatus;
 
-/** API "오류 코드" 표와 같다. SERVICE_UNAVAILABLE은 nginx가 만드는 응답이라 backend는 던지지 않는다. */
 public enum ErrorCode {
   INVALID_INPUT(HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
   FILE_INVALID(HttpStatus.BAD_REQUEST, "올릴 수 없는 파일입니다. 형식과 장수를 확인하세요."),

@@ -11,7 +11,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Boot의 기본 /error를 대체한다. 필터·컨테이너 단계 오류의 ERROR 디스패치를 공통 오류 JSON으로 쓴다. */
 @Hidden
 @RestController
 public class ErrorPageController implements ErrorController {

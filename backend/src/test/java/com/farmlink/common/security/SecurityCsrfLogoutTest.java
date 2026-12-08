@@ -46,7 +46,6 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
             .getResponse();
 
     String cookie = xsrfSetCookie(response);
-    // SameSite는 MockMvc 응답이 Cookie 속성을 헤더로 옮기지 않아 SessionCookieTest(실제 Tomcat)가 본다.
     assertThat(cookie).doesNotContain("HttpOnly").contains("Path=/");
   }
 
