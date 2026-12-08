@@ -189,6 +189,46 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-06] 이름 keyword는 대소문자와 무관하게 일치한다")
+  void keywordMatchesNameIgnoringCase() throws Exception {
+    long john = member("a@farm.com", "John", "USER", "ACTIVE", "SPROUT");
+    member("b@farm.com", "Jane", "USER", "ACTIVE", "SPROUT");
+
+    for (String keyword : new String[] {"john", "JOHN", "oHn"}) {
+      search("keyword=" + keyword)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) john)));
+    }
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 이름 keyword는 이메일용 소문자 변환을 거치지 않아 İ가 든 이름을 입력 그대로 찾는다")
+  void keywordForNameIsNotLowercased() throws Exception {
+    long ince = member("a@farm.com", "İnce", "USER", "ACTIVE", "SPROUT");
+    member("b@farm.com", "Jane", "USER", "ACTIVE", "SPROUT");
+
+    search("keyword= İnce ")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) ince)))
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 목록의 regionName은 사용 안 함 코드와 그룹이어도 온다")
+  void listRegionNameIncludesInactiveCode() throws Exception {
+    long id = member("a@farm.com", "가", "USER", "ACTIVE", "SPROUT");
+    jdbc.update("UPDATE member SET region_code = '46' WHERE id = ?", id);
+    jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'REGION' AND code = '46'");
+    jdbc.update("UPDATE common_code_group SET use_yn = 'N' WHERE group_code = 'REGION'");
+
+    search()
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].regionName").value("전남"))
+        .andExpect(jsonPath("$.content[1].regionName").value(nullValue()))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[MEM-06] keyword의 _는 문자 그대로만 일치하고 한 글자 와일드카드가 아니다")
   void keywordUnderscoreIsLiteral() throws Exception {
     long literal = member("a_b@farm.com", "가", "USER", "ACTIVE", "SPROUT");
