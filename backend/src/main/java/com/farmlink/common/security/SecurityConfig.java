@@ -68,6 +68,8 @@ public class SecurityConfig {
                 c.maximumSessions(-1)
                     .sessionRegistry(sessionRegistry)
                     .expiredSessionStrategy(handlers)))
+        .addFilterBefore(
+            new ExpiredSessionLoginFilter(sessionRegistry), ConcurrentSessionFilter.class)
         .addFilterAfter(new MemberStatusFilter(memberStatusReader), ConcurrentSessionFilter.class)
         .exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
         .requestCache(RequestCacheConfigurer::disable)

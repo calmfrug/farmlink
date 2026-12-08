@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import ch.qos.logback.classic.Level;
@@ -36,6 +38,7 @@ class MemberSuspendSessionExpiryTest extends SpyBeansIntegrationTestBase {
 
   private static final String ADMIN_EMAIL = "admin@farm.com";
   private static final String USER_EMAIL = "user@farm.com";
+  private static final String OTHER_EMAIL = "other@farm.com";
   private static final String REASON = "허위 정보로 가입한 사실이 확인됨";
 
   @Autowired MockMvc mockMvc;
@@ -125,6 +128,59 @@ class MemberSuspendSessionExpiryTest extends SpyBeansIntegrationTestBase {
                 && event.getFormattedMessage().contains("memberId=" + userId)
                 && event.getThrowableProxy() != null
                 && event.getThrowableProxy().getMessage().equals(failure.getMessage()));
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 정지로 만료 표시된 세션 쿠키로 로그인하면 403 ACCOUNT_SUSPENDED이고 해제 뒤에는 200이다")
+  void loginWithExpiredSessionCookie() throws Exception {
+    suspendOverHttp().andExpect(status().isOk());
+
+    loginRequest(USER_EMAIL, userFirst)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("ACCOUNT_SUSPENDED"));
+
+    mockMvc
+        .perform(
+            withToken(post("/api/admin/members/" + userId + "/resume"))
+                .session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"" + REASON + "\"}"))
+        .andExpect(status().isOk());
+
+    loginRequest(USER_EMAIL, userFirst).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 정지로 만료 표시된 세션 쿠키로 다른 ACTIVE 회원이 로그인하면 200이다")
+  void otherMemberLoginWithExpiredSessionCookie() throws Exception {
+    long otherId = MemberFixture.insert(jdbc, passwordEncoder, OTHER_EMAIL, "USER", "ACTIVE");
+    try {
+      suspendOverHttp().andExpect(status().isOk());
+
+      loginRequest(OTHER_EMAIL, userFirst).andExpect(status().isOk());
+    } finally {
+      jdbc.update("DELETE FROM member WHERE id = ?", otherId);
+    }
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 정지로 만료 표시된 세션 쿠키로 로그인이 아닌 보호 경로를 부르면 401 UNAUTHORIZED다")
+  void protectedPathWithExpiredSessionCookie() throws Exception {
+    suspendOverHttp().andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/members/me").session(userFirst))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  private org.springframework.test.web.servlet.ResultActions loginRequest(
+      String email, MockHttpSession session) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/auth/login"))
+            .session(session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)));
   }
 
   private org.springframework.test.web.servlet.ResultActions suspendOverHttp() throws Exception {
