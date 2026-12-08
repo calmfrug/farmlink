@@ -8,6 +8,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
@@ -52,26 +53,42 @@ public class MemberService {
 
   @Transactional
   public MemberMe signup(SignupRequest request) {
-    if (request.regionCode() != null) {
-      commonCodeService.requireActive(REGION, request.regionCode(), "regionCode");
-    }
-    if (mapper.existsByEmail(request.email())) {
-      throw duplicateEmail();
-    }
     Member member =
-        Member.newUser(
+        register(
+            MemberType.USER,
             request.email(),
-            passwordEncoder.encode(request.password()),
+            request.password(),
             request.name(),
             request.phone(),
             request.regionCode(),
-            LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+            now());
+    return toMemberMe(member);
+  }
+
+  @Transactional
+  public Member register(
+      MemberType memberType,
+      String email,
+      String rawPassword,
+      String name,
+      String phone,
+      String regionCode,
+      LocalDateTime now) {
+    if (regionCode != null) {
+      commonCodeService.requireActive(REGION, regionCode, "regionCode");
+    }
+    if (mapper.existsByEmail(email)) {
+      throw duplicateEmail();
+    }
+    Member member =
+        Member.create(
+            memberType, email, passwordEncoder.encode(rawPassword), name, phone, regionCode, now);
     try {
       mapper.insert(member);
     } catch (DuplicateKeyException e) {
       throw duplicateEmail();
     }
-    return toMemberMe(mapper.findById(member.getId()));
+    return mapper.findById(member.getId());
   }
 
   @Transactional(readOnly = true)

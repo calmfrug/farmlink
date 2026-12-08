@@ -1,0 +1,52 @@
+package com.farmlink.member.dto;
+
+import static com.farmlink.member.dto.MemberInputRules.REQUIRED;
+
+import com.farmlink.member.domain.EmailNormalizer;
+import com.farmlink.member.domain.MemberType;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
+public record AdminMemberCreateRequest(
+    @NotBlank(message = REQUIRED)
+        @Email(message = EMAIL_MESSAGE)
+        @Size(max = 100, message = EMAIL_MESSAGE)
+        String email,
+    @NotBlank(message = REQUIRED)
+        @Pattern(
+            regexp = MemberInputRules.PASSWORD_REGEX,
+            message = MemberInputRules.PASSWORD_MESSAGE)
+        String password,
+    @NotBlank(message = REQUIRED)
+        @Size(
+            min = MemberInputRules.NAME_MIN,
+            max = MemberInputRules.NAME_MAX,
+            message = MemberInputRules.NAME_MESSAGE)
+        String name,
+    @NotBlank(message = REQUIRED)
+        @Pattern(regexp = MemberInputRules.PHONE_REGEX, message = MemberInputRules.PHONE_MESSAGE)
+        String phone,
+    String regionCode,
+    @NotNull(message = REQUIRED) MemberType memberType,
+    @NotBlank(message = REQUIRED)
+        @Size(
+            min = MemberInputRules.REASON_MIN,
+            max = MemberInputRules.REASON_MAX,
+            message = MemberInputRules.REASON_MESSAGE)
+        String reason) {
+
+  private static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
+
+  public AdminMemberCreateRequest {
+    email = EmailNormalizer.normalize(email);
+  }
+
+  @Override
+  public String toString() {
+    return "AdminMemberCreateRequest[email=%s, name=%s, regionCode=%s, memberType=%s]"
+        .formatted(email, name, regionCode, memberType);
+  }
+}

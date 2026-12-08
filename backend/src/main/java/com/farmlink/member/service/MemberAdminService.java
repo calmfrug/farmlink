@@ -16,6 +16,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberSuspendedEvent;
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberActivity;
@@ -85,6 +86,30 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return toDetail(member, mapper.findActivity(memberId));
+  }
+
+  @Transactional
+  public MemberAdminDetail create(AdminMemberCreateRequest request, Long adminId) {
+    LocalDateTime now = now();
+    Member member =
+        memberService.register(
+            request.memberType(),
+            request.email(),
+            request.password(),
+            request.name(),
+            request.phone(),
+            request.regionCode(),
+            now);
+    MemberHistoryChanges changes =
+        new MemberHistoryChanges()
+            .created("email", member.getEmail())
+            .created("name", member.getName())
+            .created("phone", member.getPhone())
+            .created("regionCode", member.getRegionCode())
+            .created("memberType", member.getMemberType())
+            .created("gradeCode", member.getGradeCode());
+    record(member.getId(), adminId, MemberHistoryAction.CREATE, changes, request.reason(), now);
+    return toDetail(member, mapper.findActivity(member.getId()));
   }
 
   @Transactional

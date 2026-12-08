@@ -25,7 +25,8 @@ public class Member {
 
   public Member() {}
 
-  public static Member newUser(
+  public static Member create(
+      MemberType memberType,
       String email,
       String passwordHash,
       String name,
@@ -38,9 +39,9 @@ public class Member {
     member.name = name;
     member.phone = phone;
     member.regionCode = regionCode;
-    member.memberType = MemberType.USER;
+    member.memberType = memberType;
     member.status = MemberStatus.ACTIVE;
-    member.gradeCode = "SPROUT";
+    member.gradeCode = memberType == MemberType.USER ? "SPROUT" : null;
     member.createdAt = now;
     member.updatedAt = now;
     return member;

@@ -4,18 +4,21 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
 import com.farmlink.member.service.MemberAdminService;
 import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
@@ -31,6 +34,14 @@ public class MemberAdminController {
   PageResponse<MemberAdminDetail> search(
       @Valid AdminMemberSearchRequest request, @Valid PageRequest page) {
     return service.search(request, page);
+  }
+
+  @PostMapping("/api/admin/members")
+  @ResponseStatus(HttpStatus.CREATED)
+  MemberAdminDetail create(
+      @Valid @RequestBody AdminMemberCreateRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.create(request, login.id());
   }
 
   @PatchMapping("/api/admin/members/{id}")

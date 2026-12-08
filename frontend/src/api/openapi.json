@@ -1,6 +1,45 @@
 {
   "components" : {
     "schemas" : {
+      "AdminMemberCreateRequest" : {
+        "properties" : {
+          "email" : {
+            "format" : "email",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "memberType" : {
+            "enum" : [ "USER", "ADMIN" ],
+            "type" : "string"
+          },
+          "name" : {
+            "maxLength" : 20,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "password" : {
+            "minLength" : 1,
+            "pattern" : "(?=.*[A-Za-z])(?=.*[0-9])[\\x21-\\x7E]{8,64}",
+            "type" : "string"
+          },
+          "phone" : {
+            "minLength" : 1,
+            "pattern" : "010-\\d{4}-\\d{4}",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "email", "memberType", "name", "password", "phone", "reason" ],
+        "type" : "object"
+      },
       "AdminMemberUpdateRequest" : {
         "properties" : {
           "name" : {
@@ -483,7 +522,7 @@
         "tags" : [ "common-code-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -623,6 +662,32 @@
               }
             },
             "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      },
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AdminMemberCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "Created"
           }
         },
         "tags" : [ "member-admin-controller" ]
