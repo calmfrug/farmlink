@@ -16,6 +16,9 @@ public class Member {
   private String gradeCode;
   private String gradeName;
   private LocalDate gradeLockedUntil;
+  private int loginFailCount;
+  private LocalDateTime loginLockedUntil;
+  private LocalDateTime withdrawnAt;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
@@ -96,6 +99,18 @@ public class Member {
 
   public LocalDate getGradeLockedUntil() {
     return gradeLockedUntil;
+  }
+
+  public int getLoginFailCount() {
+    return loginFailCount;
+  }
+
+  public LocalDateTime getLoginLockedUntil() {
+    return loginLockedUntil;
+  }
+
+  public LocalDateTime getWithdrawnAt() {
+    return withdrawnAt;
   }
 
   public LocalDateTime getCreatedAt() {
