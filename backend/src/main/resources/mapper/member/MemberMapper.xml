@@ -66,6 +66,10 @@
     UPDATE member SET password = #{password}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
 
+  <update id="updateStatus">
+    UPDATE member SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}
+  </update>
+
   <select id="findByEmail" resultType="com.farmlink.member.domain.Member">
     SELECT m.password, <include refid="memberColumns"/>
     <include refid="memberTables"/>

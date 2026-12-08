@@ -18,6 +18,11 @@ public final class MemberHistoryChanges {
     return this;
   }
 
+  public MemberHistoryChanges put(String field, Object value) {
+    changes.put(field, value);
+    return this;
+  }
+
   public boolean isEmpty() {
     return changes.isEmpty();
   }

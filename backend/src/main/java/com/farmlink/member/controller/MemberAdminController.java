@@ -2,6 +2,7 @@ package com.farmlink.member.controller;
 
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.security.LoginMember;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
@@ -13,6 +14,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,5 +49,21 @@ public class MemberAdminController {
   @GetMapping("/api/admin/members/{id}")
   MemberAdminDetail get(@PathVariable Long id) {
     return service.get(id);
+  }
+
+  @PostMapping("/api/admin/members/{id}/suspend")
+  MemberAdminDetail suspend(
+      @PathVariable Long id,
+      @Valid @RequestBody ReasonRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.suspend(id, request, login.id());
+  }
+
+  @PostMapping("/api/admin/members/{id}/resume")
+  MemberAdminDetail resume(
+      @PathVariable Long id,
+      @Valid @RequestBody ReasonRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.resume(id, request, login.id());
   }
 }
