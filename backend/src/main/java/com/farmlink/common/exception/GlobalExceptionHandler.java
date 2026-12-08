@@ -1,7 +1,9 @@
 package com.farmlink.common.exception;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.apache.catalina.connector.ClientAbortException;
 import org.slf4j.Logger;
@@ -72,14 +74,29 @@ public class GlobalExceptionHandler {
     return of(ErrorCode.INVALID_INPUT, fields);
   }
 
-  /** 바인딩 실패는 Spring 변환 문구와 입력값을 내보내지 않고 고정 문구를 쓴다. */
+  /**
+   * 바인딩 실패는 Spring 변환 문구와 입력값을 내보내지 않고 고정 문구를 쓴다. 한 field는 한 번만 담고, 필수 계열 제약을 우선하며 그 밖에는 처음 것을 쓴다.
+   * field는 처음 나온 순서로 둔다.
+   */
   private static List<FieldError> toFieldErrors(
       List<org.springframework.validation.FieldError> errors) {
-    return errors.stream()
+    Map<String, org.springframework.validation.FieldError> chosen = new LinkedHashMap<>();
+    for (org.springframework.validation.FieldError f : errors) {
+      org.springframework.validation.FieldError prev = chosen.get(f.getField());
+      if (prev == null || (!isRequired(prev) && isRequired(f))) {
+        chosen.merge(f.getField(), f, (old, cur) -> cur);
+      }
+    }
+    return chosen.values().stream()
         .map(f ->
             new FieldError(
                 f.getField(), f.isBindingFailure() ? TYPE_MISMATCH : f.getDefaultMessage()))
         .toList();
+  }
+
+  private static boolean isRequired(org.springframework.validation.FieldError f) {
+    String code = f.getCode();
+    return "NotBlank".equals(code) || "NotNull".equals(code) || "NotEmpty".equals(code);
   }
 
   private static String parameterName(MethodParameter p) {

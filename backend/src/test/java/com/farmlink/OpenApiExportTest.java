@@ -49,6 +49,7 @@ class OpenApiExportTest extends IntegrationTestBase {
 
     assertThat(json).contains("\"openapi\"");
     assertThat(json).doesNotContain(TestOnlyControllerHostTest.PATH);
+    assertThat(json).doesNotContain("/__test-only__");
   }
 
   private static String render(String json) throws Exception {
