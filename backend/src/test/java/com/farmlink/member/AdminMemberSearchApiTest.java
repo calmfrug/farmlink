@@ -98,6 +98,26 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-06] 비었거나 공백뿐인 gradeCode, status, memberType은 값 없음이라 조건 없이 모두 온다")
+  void blankFiltersAreIgnored() throws Exception {
+    member("a@farm.com", "가", "USER", "ACTIVE", "SPROUT");
+    member("b@farm.com", "나", "USER", "SUSPENDED", "GOOD");
+    member("c@farm.com", "다", "ADMIN", "ACTIVE", "BEST");
+
+    for (String blank : new String[] {"", " "}) {
+      search("gradeCode=" + blank)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(4));
+      search("status=" + blank)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(4));
+      search("memberType=" + blank)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(4));
+    }
+  }
+
+  @Test
   @DisplayName("[MEM-06] memberType=ADMIN으로 검색하면 ADMIN만 온다")
   void filterByMemberType() throws Exception {
     member("a@farm.com", "가", "USER", "ACTIVE", "SPROUT");
