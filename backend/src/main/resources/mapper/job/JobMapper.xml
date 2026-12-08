@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.job.mapper.JobMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO job_post
+      (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
+       headcount, daily_wage, description, first_work_date, last_work_date, status,
+       created_at, updated_at)
+    VALUES
+      (#{posterId}, #{title}, #{regionCode}, #{cropCode}, #{workTypeCode}, #{address},
+       #{startTime}, #{endTime}, #{headcount}, #{dailyWage}, #{description}, #{firstWorkDate},
+       #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt})
+  </insert>
+
+  <insert id="insertWorkDates">
+    INSERT INTO job_post_date (job_post_id, work_date)
+    VALUES
+    <foreach collection="workDates" item="workDate" separator=",">
+      (#{jobPostId}, #{workDate})
+    </foreach>
+  </insert>
+
+  <select id="findDetailRow" resultType="com.farmlink.job.domain.JobDetailRow">
+    SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
+           c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
+           j.address, j.start_time, j.end_time, j.headcount, j.accepted_count, j.daily_wage,
+           j.description, j.first_work_date, j.last_work_date, j.status, j.reject_reason,
+           j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
+           m.grade_code AS poster_grade_code
+    FROM job_post j
+    JOIN member m ON m.id = j.poster_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    LEFT JOIN common_code c ON c.group_code = 'CROP' AND c.code = j.crop_code
+    LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = j.work_type_code
+    WHERE j.id = #{id}
+  </select>
+
+  <select id="findWorkDates" resultType="java.time.LocalDate">
+    SELECT work_date FROM job_post_date WHERE job_post_id = #{jobPostId} ORDER BY work_date
+  </select>
+</mapper>

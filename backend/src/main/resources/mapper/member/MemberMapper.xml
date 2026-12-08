@@ -80,9 +80,28 @@
     SELECT status FROM member WHERE id = #{id}
   </select>
 
-  <select id="findActivity" resultType="com.farmlink.member.dto.MemberActivity">
-    SELECT 0 AS posted_count,
-           0 AS open_post_count,
+  <resultMap id="activityMap" type="com.farmlink.member.dto.MemberActivity">
+    <constructor>
+      <arg column="posted_count" name="postedCount" javaType="_int"/>
+      <arg column="open_post_count" name="openPostCount" javaType="_int"/>
+      <arg column="completed_as_poster" name="completedAsPoster" javaType="_int"/>
+      <arg column="unpaid_settlement_as_poster_count" name="unpaidSettlementAsPosterCount" javaType="_int"/>
+      <arg column="unpaid_settlement_as_poster_amount" name="unpaidSettlementAsPosterAmount" javaType="_int"/>
+      <arg column="applied_count" name="appliedCount" javaType="_int"/>
+      <arg column="accepted_work_count" name="acceptedWorkCount" javaType="_int"/>
+      <arg column="completed_as_worker" name="completedAsWorker" javaType="_int"/>
+      <arg column="no_show_days90d" name="noShowDays90d" javaType="_int"/>
+      <arg column="avg_rating" name="avgRating" javaType="java.lang.Double"/>
+      <arg column="review_count" name="reviewCount" javaType="_int"/>
+      <arg column="reports_received_count" name="reportsReceivedCount" javaType="_int"/>
+      <arg column="reports_filed_count" name="reportsFiledCount" javaType="_int"/>
+      <arg column="active_block_count" name="activeBlockCount" javaType="_int"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findActivity" resultMap="activityMap">
+    SELECT (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id) AS posted_count,
+           (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id AND jp.status = 'OPEN') AS open_post_count,
            0 AS completed_as_poster,
            0 AS unpaid_settlement_as_poster_count,
            0 AS unpaid_settlement_as_poster_amount,
