@@ -11,7 +11,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.BeforeEach;
@@ -395,6 +397,39 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
       request.param(param.substring(0, eq), param.substring(eq + 1));
     }
     return mockMvc.perform(request);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] APPLIED 2건과 CANCELED 1건, REJECTED 1건 지원을 가진 회원을 상세 조회하면 appliedCount 4, acceptedWorkCount 0이다")
+  void activityCountsAllApplications() throws Exception {
+    long poster = member("poster@farm.com", "구인자", "USER", "ACTIVE", "SPROUT");
+    long worker = member("worker@farm.com", "작업자", "USER", "ACTIVE", "SPROUT");
+    for (String status : new String[] {"APPLIED", "APPLIED", "CANCELED", "REJECTED"}) {
+      long job = JobFixture.insert(jdbc, poster, "OPEN");
+      ApplicationFixture.insert(jdbc, job, worker, status);
+    }
+
+    mockMvc
+        .perform(get(LIST + "/" + worker).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.appliedCount").value(4))
+        .andExpect(jsonPath("$.activity.acceptedWorkCount").value(0));
+  }
+
+  @Test
+  @DisplayName("[APP-01] ACCEPTED 지원 1건을 가진 회원을 상세 조회하면 acceptedWorkCount가 1이다")
+  void activityCountsAcceptedWork() throws Exception {
+    long poster = member("poster@farm.com", "구인자", "USER", "ACTIVE", "SPROUT");
+    long worker = member("worker@farm.com", "작업자", "USER", "ACTIVE", "SPROUT");
+    long job = JobFixture.insert(jdbc, poster, "OPEN");
+    ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
+
+    mockMvc
+        .perform(get(LIST + "/" + worker).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.appliedCount").value(1))
+        .andExpect(jsonPath("$.activity.acceptedWorkCount").value(1));
   }
 
   private long member(String email, String name, String type, String status, String grade) {

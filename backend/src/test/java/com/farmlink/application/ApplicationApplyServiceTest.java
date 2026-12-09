@@ -1,0 +1,136 @@
+package com.farmlink.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationItemConverter;
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.block.MemberBlockPolicy;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.Viewer;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.service.MemberService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+
+class ApplicationApplyServiceTest {
+
+  private static final long JOB_ID = 5L;
+  private static final long POSTER_ID = 7L;
+  private static final long WORKER_ID = 9L;
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
+
+  private final ApplicationMapper mapper = mock(ApplicationMapper.class);
+  private final JobService jobService = mock(JobService.class);
+  private final MemberService memberService = mock(MemberService.class);
+  private final MemberBlockPolicy blockPolicy = mock(MemberBlockPolicy.class);
+  private final ApplicationService service =
+      new ApplicationService(
+          mapper,
+          jobService,
+          memberService,
+          new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
+              .getBeanProvider(MemberBlockPolicy.class),
+          new ApplicationItemConverter(),
+          CLOCK);
+
+  @Test
+  @DisplayName("[APP-01] 잠근 뒤 읽은 지원자 상태가 SUSPENDED면 409 INVALID_STATE이고 지원을 넣지 않는다 (검사 2)")
+  void suspendedApplicantAfterLock() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.SUSPENDED);
+
+    assertInvalidState();
+
+    verify(mapper, never()).insert(any());
+    verifyNoInteractions(blockPolicy);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 본인 공고이면서 첫 작업일이 오늘이면 409 INVALID_STATE이고 검사 3에서 멈춘다 (순서)")
+  void ownJobStopsAtCheck3() {
+    givenJob(WORKER_ID, JobStatus.CLOSED, TODAY);
+    givenMembers(MemberStatus.ACTIVE);
+
+    assertInvalidState();
+
+    verifyNoInteractions(blockPolicy);
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[APP-01] 차단이라고 답하는 MemberBlockPolicy 대역이면 409 BLOCKED이다 (검사 6)")
+  void blockedByPolicy() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.ACTIVE);
+    when(blockPolicy.isBlocked(WORKER_ID, POSTER_ID)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[APP-01] 차단 대역과 진행 중 지원이 함께 있으면 409 BLOCKED이다 (검사 6이 7보다 앞)")
+  void blockedBeforeDuplicate() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.ACTIVE);
+    when(blockPolicy.isBlocked(WORKER_ID, POSTER_ID)).thenReturn(true);
+    when(mapper.existsActive(JOB_ID, WORKER_ID)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED));
+  }
+
+  private void assertInvalidState() {
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+  }
+
+  private void givenJob(long posterId, JobStatus status, LocalDate firstWorkDate) {
+    JobPost post = mock(JobPost.class);
+    when(post.getId()).thenReturn(JOB_ID);
+    when(post.getPosterId()).thenReturn(posterId);
+    when(post.getStatus()).thenReturn(status);
+    when(post.getFirstWorkDate()).thenReturn(firstWorkDate);
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);
+    when(jobService.requireViewable(JOB_ID, new Viewer(WORKER_ID, false)))
+        .thenReturn(new JobView(JOB_ID, posterId, status, firstWorkDate, firstWorkDate));
+  }
+
+  private void givenMembers(MemberStatus workerStatus) {
+    when(memberService.lockForShare(any()))
+        .thenReturn(
+            List.of(
+                new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(WORKER_ID, MemberType.USER, workerStatus)));
+  }
+}
