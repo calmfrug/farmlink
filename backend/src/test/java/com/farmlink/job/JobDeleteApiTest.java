@@ -62,6 +62,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   @AfterEach
   void cleanUp() {
     emptyUploadDir();
+    jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_file");
     jdbc.update("DELETE FROM job_post_date");

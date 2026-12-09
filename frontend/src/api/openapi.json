@@ -764,7 +764,7 @@
             "type" : "integer"
           },
           "unpaidSettlementAsPosterAmount" : {
-            "format" : "int32",
+            "format" : "int64",
             "type" : "integer"
           },
           "unpaidSettlementAsPosterCount" : {

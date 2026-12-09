@@ -23,6 +23,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -53,6 +54,7 @@ class ApplicationCancelServiceTest {
           mapper,
           jobService,
           memberService,
+          mock(SettlementService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),

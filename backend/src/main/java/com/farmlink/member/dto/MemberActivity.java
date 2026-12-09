@@ -5,7 +5,7 @@ public record MemberActivity(
     int openPostCount,
     int completedAsPoster,
     int unpaidSettlementAsPosterCount,
-    int unpaidSettlementAsPosterAmount,
+    long unpaidSettlementAsPosterAmount,
     int appliedCount,
     int acceptedWorkCount,
     int completedAsWorker,

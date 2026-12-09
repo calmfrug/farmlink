@@ -105,4 +105,6 @@ public interface ApplicationMapper {
       @Param("id") Long id,
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);
+
+  int countAttended(@Param("applicationId") Long applicationId);
 }

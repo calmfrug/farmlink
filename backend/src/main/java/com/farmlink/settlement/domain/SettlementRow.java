@@ -1,0 +1,18 @@
+package com.farmlink.settlement.domain;
+
+import java.time.LocalDateTime;
+
+public record SettlementRow(
+    Long id,
+    Long applicationId,
+    String jobTitle,
+    Long posterId,
+    String posterName,
+    Long workerId,
+    String workerName,
+    int dailyWage,
+    int workDays,
+    int amount,
+    SettlementStatus status,
+    LocalDateTime paidAt,
+    LocalDateTime createdAt) {}
