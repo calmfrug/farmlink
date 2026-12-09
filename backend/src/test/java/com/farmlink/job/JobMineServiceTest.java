@@ -77,7 +77,15 @@ class JobMineServiceTest {
   private JobService service() {
     ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable(any(Supplier.class))).thenReturn(checker);
-    return new JobService(mapper, null, null, new JobDetailConverter(provider), Clock.systemUTC());
+    return new JobService(
+        mapper,
+        null,
+        null,
+        new JobDetailConverter(provider),
+        provider,
+        null,
+        null,
+        Clock.systemUTC());
   }
 
   private static JobSummaryRow row(long id, JobStatus status) {

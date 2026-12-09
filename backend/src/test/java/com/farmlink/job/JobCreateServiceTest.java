@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.file.FileStorage;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
@@ -25,7 +27,9 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,6 +44,9 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Autowired MemberService memberService;
   @Autowired CommonCodeService commonCodeService;
   @Autowired JobDetailConverter converter;
+  @Autowired ObjectProvider<ApplicationActivityChecker> activityChecker;
+  @Autowired FileStorage fileStorage;
+  @Autowired ApplicationEventPublisher eventPublisher;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
 
@@ -49,7 +56,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @BeforeEach
   void setUp() {
     Clock fixed = Clock.fixed(NOW, ZoneId.of("Asia/Seoul"));
-    service = new JobService(mapper, memberService, commonCodeService, converter, fixed);
+    service = serviceWith(fixed);
     posterId = MemberFixture.insert(jdbc, passwordEncoder, "poster@farm.com", "USER", "ACTIVE");
   }
 
@@ -108,8 +115,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
             return reads++ == 0 ? beforeMidnight : afterMidnight;
           }
         };
-    JobService crossingService =
-        new JobService(mapper, memberService, commonCodeService, converter, crossing);
+    JobService crossingService = serviceWith(crossing);
 
     JobDetail created = crossingService.create(posterId, request(List.of(TODAY.plusDays(1))));
 
@@ -190,5 +196,17 @@ class JobCreateServiceTest extends IntegrationTestBase {
         120000,
         null,
         workDates);
+  }
+
+  private JobService serviceWith(Clock clock) {
+    return new JobService(
+        mapper,
+        memberService,
+        commonCodeService,
+        converter,
+        activityChecker,
+        fileStorage,
+        eventPublisher,
+        clock);
   }
 }

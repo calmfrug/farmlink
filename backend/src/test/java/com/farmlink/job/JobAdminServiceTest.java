@@ -15,6 +15,7 @@ import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 class JobAdminServiceTest {
 
@@ -39,7 +41,15 @@ class JobAdminServiceTest {
 
   private final JobMapper mapper = mock(JobMapper.class);
   private final JobService service =
-      new JobService(mapper, null, null, mock(JobDetailConverter.class), CLOCK);
+      new JobService(
+          mapper,
+          null,
+          null,
+          mock(JobDetailConverter.class),
+          new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
+          null,
+          null,
+          CLOCK);
 
   @Test
   @DisplayName("[JOB-04] PENDING 공고를 승인하면 OPEN과 고정 Clock 시각으로 상태를 바꾼다")

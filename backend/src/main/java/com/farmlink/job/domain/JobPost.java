@@ -64,4 +64,16 @@ public class JobPost {
   public Long getId() {
     return id;
   }
+
+  public Long getPosterId() {
+    return posterId;
+  }
+
+  public JobStatus getStatus() {
+    return status;
+  }
+
+  public LocalDate getFirstWorkDate() {
+    return firstWorkDate;
+  }
 }

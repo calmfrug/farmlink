@@ -1,13 +1,68 @@
 package com.farmlink.support;
 
+import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.security.MemberSessionExpirer;
+import com.farmlink.job.mapper.JobMapper;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Clock;
+import java.util.Comparator;
+import java.util.stream.Stream;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
 
+  protected static final Path UPLOAD_DIR = createUploadDir();
+
   @MockitoSpyBean protected PasswordEncoder passwordEncoder;
   @MockitoSpyBean protected MemberSessionExpirer expirer;
   @MockitoSpyBean protected Clock clock;
+  @MockitoSpyBean protected FileStorage fileStorage;
+  @MockitoSpyBean protected JobMapper jobMapper;
+
+  @DynamicPropertySource
+  static void uploadDirProperty(DynamicPropertyRegistry registry) {
+    registry.add("farmlink.upload-dir", UPLOAD_DIR::toString);
+  }
+
+  protected static void emptyUploadDir() {
+    try (Stream<Path> paths = Files.walk(UPLOAD_DIR)) {
+      paths
+          .sorted(Comparator.reverseOrder())
+          .filter(path -> !path.equals(UPLOAD_DIR))
+          .forEach(SpyBeansIntegrationTestBase::delete);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void delete(Path path) {
+    try {
+      Files.delete(path);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static Path createUploadDir() {
+    try {
+      Path dir = Files.createTempDirectory("farmlink-uploads");
+      Runtime.getRuntime().addShutdownHook(new Thread(() -> deleteQuietly(dir)));
+      return dir;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static void deleteQuietly(Path dir) {
+    try (Stream<Path> paths = Files.walk(dir)) {
+      paths.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+    } catch (IOException ignored) {
+    }
+  }
 }
