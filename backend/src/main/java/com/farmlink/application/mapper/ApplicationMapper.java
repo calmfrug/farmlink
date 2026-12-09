@@ -1,7 +1,11 @@
 package com.farmlink.application.mapper;
 
+import com.farmlink.application.domain.ApplicationRow;
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.job.dto.MyApplicationRef;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -25,4 +29,32 @@ public interface ApplicationMapper {
 
   MyApplicationRef findLatestOf(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);
+
+  JobApplication findById(@Param("id") Long id);
+
+  JobApplication findByIdForUpdate(@Param("id") Long id);
+
+  void cancel(
+      @Param("id") Long id,
+      @Param("canceledBy") CanceledBy canceledBy,
+      @Param("canceledAt") LocalDateTime canceledAt,
+      @Param("reason") String reason);
+
+  ApplicationRow findRowById(@Param("id") Long id);
+
+  List<ApplicationRow> findMineRows(
+      @Param("workerId") Long workerId,
+      @Param("status") ApplicationStatus status,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countMine(@Param("workerId") Long workerId, @Param("status") ApplicationStatus status);
+
+  List<ApplicationRow> findByJobRows(
+      @Param("jobId") Long jobId,
+      @Param("status") ApplicationStatus status,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countByJob(@Param("jobId") Long jobId, @Param("status") ApplicationStatus status);
 }

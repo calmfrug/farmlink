@@ -1,12 +1,20 @@
 package com.farmlink.application.controller;
 
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.dto.ApplicationCancelRequest;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -23,5 +31,35 @@ public class ApplicationController {
   @ResponseStatus(HttpStatus.CREATED)
   ApplicationItem apply(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
     return applicationService.apply(id, login.id());
+  }
+
+  @GetMapping("/api/jobs/{id:\\d+}/applications")
+  PageResponse<ApplicationItem> listByJob(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @RequestParam(required = false) ApplicationStatus status,
+      @Valid PageRequest page) {
+    return applicationService.listByJob(id, login.id(), status, page);
+  }
+
+  @GetMapping("/api/applications/mine")
+  PageResponse<ApplicationItem> listMine(
+      @AuthenticationPrincipal LoginMember login,
+      @RequestParam(required = false) ApplicationStatus status,
+      @Valid PageRequest page) {
+    return applicationService.listMine(login.id(), status, page);
+  }
+
+  @GetMapping("/api/applications/{id:\\d+}")
+  ApplicationItem get(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return applicationService.get(id, login.id());
+  }
+
+  @PostMapping("/api/applications/{id:\\d+}/cancel")
+  ApplicationItem cancel(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody(required = false) ApplicationCancelRequest request) {
+    return applicationService.cancel(id, login.id(), request == null ? null : request.reason());
   }
 }

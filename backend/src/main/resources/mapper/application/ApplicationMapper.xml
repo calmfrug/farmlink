@@ -44,4 +44,78 @@
     ORDER BY applied_at DESC, id DESC
     LIMIT 1
   </select>
+
+  <sql id="rowColumns">
+    a.id, a.status, a.canceled_by, a.applied_at, a.decided_at, a.accepted_at, a.canceled_at,
+    a.finished_at, a.cancel_reason, a.reject_reason,
+    j.id AS job_id, j.title AS job_title, j.status AS job_status, j.first_work_date,
+    j.last_work_date, j.daily_wage,
+    p.id AS poster_id, p.name AS poster_name,
+    w.id AS applicant_id, w.name AS applicant_name, w.grade_code AS applicant_grade_code
+  </sql>
+
+  <sql id="rowJoins">
+    JOIN job_post j ON j.id = a.job_post_id
+    JOIN member p ON p.id = j.poster_id
+    JOIN member w ON w.id = a.applicant_id
+  </sql>
+
+  <sql id="applicationColumns">
+    id, job_post_id, applicant_id, status, canceled_by, applied_at, decided_at, accepted_at,
+    canceled_at, finished_at, cancel_reason, reject_reason
+  </sql>
+
+  <select id="findById" resultType="com.farmlink.application.domain.JobApplication">
+    SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id}
+  </select>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.application.domain.JobApplication">
+    SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <update id="cancel">
+    UPDATE job_application
+    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
+        cancel_reason = #{reason}
+    WHERE id = #{id}
+  </update>
+
+  <select id="findRowById" resultType="com.farmlink.application.domain.ApplicationRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_application a
+    <include refid="rowJoins"/>
+    WHERE a.id = #{id}
+  </select>
+
+  <select id="findMineRows" resultType="com.farmlink.application.domain.ApplicationRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_application a
+    <include refid="rowJoins"/>
+    WHERE a.applicant_id = #{workerId}
+    <if test="status != null">AND a.status = #{status}</if>
+    ORDER BY a.applied_at DESC, a.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countMine" resultType="long">
+    SELECT COUNT(*) FROM job_application a
+    WHERE a.applicant_id = #{workerId}
+    <if test="status != null">AND a.status = #{status}</if>
+  </select>
+
+  <select id="findByJobRows" resultType="com.farmlink.application.domain.ApplicationRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_application a
+    <include refid="rowJoins"/>
+    WHERE a.job_post_id = #{jobId}
+    <if test="status != null">AND a.status = #{status}</if>
+    ORDER BY a.applied_at ASC, a.id ASC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByJob" resultType="long">
+    SELECT COUNT(*) FROM job_application a
+    WHERE a.job_post_id = #{jobId}
+    <if test="status != null">AND a.status = #{status}</if>
+  </select>
 </mapper>
