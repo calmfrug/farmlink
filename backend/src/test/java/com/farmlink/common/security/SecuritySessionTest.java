@@ -46,12 +46,12 @@ class SecuritySessionTest extends IntegrationTestBase {
   void expiredSession() throws Exception {
     MockHttpSession session = session("USER");
     sessionRegistry.registerNewSession(session.getId(), "member-USER");
-    mockMvc.perform(get("/api/applications/mine").session(session)).andExpect(status().isOk());
+    mockMvc.perform(get("/api/probe/protected").session(session)).andExpect(status().isOk());
 
     sessionRegistry.getSessionInformation(session.getId()).expireNow();
 
     mockMvc
-        .perform(get("/api/applications/mine").session(session))
+        .perform(get("/api/probe/protected").session(session))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
@@ -59,7 +59,7 @@ class SecuritySessionTest extends IntegrationTestBase {
   @TestComponent
   @RestController
   static class Probe {
-    @GetMapping("/api/applications/mine")
+    @GetMapping("/api/probe/protected")
     String mine() {
       return "ok";
     }

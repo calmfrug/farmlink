@@ -99,7 +99,10 @@ public class GlobalExceptionHandler {
 
   private static boolean isRequired(org.springframework.validation.FieldError f) {
     String code = f.getCode();
-    return "NotBlank".equals(code) || "NotNull".equals(code) || "NotEmpty".equals(code);
+    return "NotBlank".equals(code)
+        || "NotNull".equals(code)
+        || "NotEmpty".equals(code)
+        || "NotBlankIfPresent".equals(code);
   }
 
   private static String parameterName(MethodParameter p) {

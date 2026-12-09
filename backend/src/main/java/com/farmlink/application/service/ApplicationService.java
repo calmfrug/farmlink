@@ -1,14 +1,20 @@
 package com.farmlink.application.service;
 
+import com.farmlink.application.domain.ApplicationRow;
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.common.block.NoMemberBlockPolicy;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberLock;
@@ -74,7 +80,81 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
-    return converter.toItem(application, job);
+    return converter.toWorkerItem(mapper.findRowById(application.getId()));
+  }
+
+  @Transactional(readOnly = true)
+  public ApplicationItem get(Long applicationId, Long actorId) {
+    ApplicationRow row = mapper.findRowById(applicationId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (actorId.equals(row.applicantId())) {
+      return converter.toWorkerItem(row);
+    }
+    if (actorId.equals(row.posterId())) {
+      return converter.toPosterItem(row);
+    }
+    throw notParty(row.jobId(), actorId);
+  }
+
+  @Transactional
+  public ApplicationItem cancel(Long applicationId, Long actorId, String reason) {
+    JobApplication found = mapper.findById(applicationId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    CanceledBy canceledBy = canceledBy(application, job, actorId);
+    if (application.getStatus() != ApplicationStatus.APPLIED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.cancel(applicationId, canceledBy, now, reason);
+    ApplicationRow row = mapper.findRowById(applicationId);
+    return canceledBy == CanceledBy.APPLICANT
+        ? converter.toWorkerItem(row)
+        : converter.toPosterItem(row);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<ApplicationItem> listMine(
+      Long workerId, ApplicationStatus status, PageRequest page) {
+    List<ApplicationItem> content =
+        mapper.findMineRows(workerId, status, page.size(), page.offset()).stream()
+            .map(converter::toWorkerItem)
+            .toList();
+    return PageResponse.of(content, page, mapper.countMine(workerId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<ApplicationItem> listByJob(
+      Long jobId, Long posterId, ApplicationStatus status, PageRequest page) {
+    JobView job = jobService.requireViewable(jobId, new Viewer(posterId, false));
+    if (!posterId.equals(job.posterId())) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    List<ApplicationItem> content =
+        mapper.findByJobRows(jobId, status, page.size(), page.offset()).stream()
+            .map(converter::toPosterItem)
+            .toList();
+    return PageResponse.of(content, page, mapper.countByJob(jobId, status));
+  }
+
+  private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {
+    if (actorId.equals(application.getApplicantId())) {
+      return CanceledBy.APPLICANT;
+    }
+    if (actorId.equals(job.getPosterId())) {
+      return CanceledBy.POSTER;
+    }
+    throw notParty(job.getId(), actorId);
+  }
+
+  private BusinessException notParty(Long jobId, Long actorId) {
+    jobService.requireViewable(jobId, new Viewer(actorId, false));
+    return new BusinessException(ErrorCode.FORBIDDEN);
   }
 
   private static void requireActive(Long memberId, List<MemberLock> locks) {
