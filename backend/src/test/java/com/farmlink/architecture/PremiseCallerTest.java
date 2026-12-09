@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.farmlink.architecture.PremiseCallerRule.Premise;
 import com.farmlink.fakea.service.PremiseAllowedCaller;
 import com.farmlink.fakea.service.PremiseGuardedService;
+import com.farmlink.fakea.service.PremiseMethodReferenceCaller;
 import com.farmlink.fakea.service.PremiseOtherCaller;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
@@ -70,6 +71,29 @@ class PremiseCallerTest {
         .asString()
         .startsWith(PremiseOtherCaller.class.getName() + " 가 ")
         .contains("#guarded", "가짜 전제");
+  }
+
+  @Test
+  @DisplayName("허용 밖 클래스가 메서드 참조로 전제 메서드를 넘겨도 위반이고, 허용된 호출자의 내부 클래스는 위반이 아니다")
+  void methodReferenceIsViolation() {
+    JavaClasses classes =
+        new ClassFileImporter()
+            .importClasses(
+                PremiseGuardedService.class,
+                PremiseAllowedCaller.class,
+                PremiseAllowedCaller.Inner.class,
+                PremiseMethodReferenceCaller.class);
+    Premise premise =
+        new Premise(
+            PremiseGuardedService.class.getName(),
+            "guarded",
+            Set.of(PremiseAllowedCaller.class.getName()),
+            "가짜 전제");
+
+    assertThat(PremiseCallerRule.violations(classes, List.of(premise)))
+        .singleElement()
+        .asString()
+        .startsWith(PremiseMethodReferenceCaller.class.getName() + " 가 ");
   }
 
   @Test

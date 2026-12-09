@@ -14,10 +14,12 @@ final class LockSqlNamingRule {
 
   private static final Pattern STATEMENT =
       Pattern.compile(
-          "<(select|update|insert|delete|sql)\\b[^>]*\\bid=\"(\\w+)\"[^>]*>(.*?)</\\1>",
+          "<(select|update|insert|delete|sql)\\b[^>]*\\bid\\s*=\\s*[\"'](\\w+)[\"'][^>]*>(.*?)</\\1>",
           Pattern.DOTALL);
   private static final Pattern LOCK_SQL =
-      Pattern.compile("\\bFOR\\s+(UPDATE|SHARE)\\b", Pattern.CASE_INSENSITIVE);
+      Pattern.compile(
+          "\\bFOR\\s+(UPDATE|SHARE)\\b|\\bLOCK\\s+IN\\s+SHARE\\s+MODE\\b",
+          Pattern.CASE_INSENSITIVE);
 
   private LockSqlNamingRule() {}
 

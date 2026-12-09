@@ -31,6 +31,20 @@ class LockSqlNamingTest {
   }
 
   @Test
+  @DisplayName("작은따옴표·공백이 든 id와 LOCK IN SHARE MODE도 잠금 문으로 본다")
+  void quotedIdAndLockInShareModeAreChecked() {
+    String xml =
+        """
+        <select id = 'findMember' resultType="long">SELECT id FROM member LOCK IN SHARE MODE</select>
+        """;
+
+    assertThat(LockSqlNamingRule.violations("Fake.xml", xml))
+        .singleElement()
+        .asString()
+        .startsWith("Fake.xml findMember:");
+  }
+
+  @Test
   @DisplayName("잠금 이름인데 잠그지 않으면 위반이고, 잠금절을 sql 조각에 두면 위반이다")
   void namedWithoutLockAndFragmentLockAreViolations() {
     String xml =

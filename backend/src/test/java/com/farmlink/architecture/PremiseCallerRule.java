@@ -29,10 +29,10 @@ final class PremiseCallerRule {
         found.add(missing(premise, "메서드가 없다"));
       }
       methods.stream()
-          .flatMap(method -> method.getCallsOfSelf().stream())
-          .map(call -> call.getOriginOwner().getName())
-          .filter(caller -> !caller.equals(premise.targetClass()))
-          .filter(caller -> !premise.allowedCallers().contains(caller))
+          .flatMap(method -> method.getAccessesToSelf().stream())
+          .map(access -> access.getOriginOwner().getName())
+          .filter(caller -> !ownedBy(caller, premise.targetClass()))
+          .filter(caller -> premise.allowedCallers().stream().noneMatch(a -> ownedBy(caller, a)))
           .distinct()
           .sorted()
           .map(caller ->
@@ -41,6 +41,10 @@ final class PremiseCallerRule {
           .forEach(found::add);
     }
     return found;
+  }
+
+  private static boolean ownedBy(String caller, String owner) {
+    return caller.equals(owner) || caller.startsWith(owner + "$");
   }
 
   private static String missing(Premise premise, String what) {
