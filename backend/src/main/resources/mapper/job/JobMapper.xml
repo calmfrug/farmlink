@@ -120,4 +120,38 @@
     JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>
   </select>
+
+  <sql id="adminWhere">
+    <where>
+      <if test="status != null">AND j.status = #{status}</if>
+      <if test="keyword != null">AND j.title LIKE CONCAT('%', #{keyword}, '%')</if>
+    </where>
+  </sql>
+
+  <select id="findForAdmin" resultType="com.farmlink.job.domain.JobSummaryRow">
+    SELECT <include refid="summaryColumns"/>
+    FROM job_post j
+    <include refid="summaryJoins"/>
+    <include refid="adminWhere"/>
+    ORDER BY j.created_at DESC, j.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countForAdmin" resultType="long">
+    SELECT COUNT(*) FROM job_post j
+    <include refid="adminWhere"/>
+  </select>
+
+  <select id="findForUpdate" resultType="com.farmlink.job.dto.JobView">
+    SELECT id, poster_id, status, first_work_date, last_work_date
+    FROM job_post
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
+  <update id="updateStatus">
+    UPDATE job_post
+    SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
 </mapper>
