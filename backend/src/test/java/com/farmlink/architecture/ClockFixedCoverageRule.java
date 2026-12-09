@@ -5,6 +5,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaField;
 import com.tngtech.archunit.core.domain.JavaMethod;
+import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import java.time.Clock;
 import java.util.HashSet;
@@ -14,13 +15,16 @@ import java.util.stream.Collectors;
 
 final class ClockFixedCoverageRule {
 
+  private static final Set<String> MOCK_VERIFY_OR_STUB = Set.of("verify", "when", "given", "then");
+
   private ClockFixedCoverageRule() {}
 
   static List<String> uncoveredMethods(JavaClasses production, JavaClasses tests) {
     Set<String> calledFromFixedClockTests =
         tests.stream()
             .filter(ClockFixedCoverageRule::usesFixedClock)
-            .flatMap(test -> test.getMethodCallsFromSelf().stream())
+            .flatMap(test -> test.getCodeUnits().stream())
+            .flatMap(unit -> realCalls(unit).stream())
             .map(call -> call.getTarget().getFullName())
             .collect(Collectors.toSet());
     return production.stream()
@@ -30,6 +34,23 @@ final class ClockFixedCoverageRule {
         .map(JavaMethod::getFullName)
         .sorted()
         .toList();
+  }
+
+  private static List<JavaMethodCall> realCalls(JavaCodeUnit unit) {
+    Set<Integer> mockLines =
+        unit.getMethodCallsFromSelf().stream()
+            .filter(ClockFixedCoverageRule::isMockitoVerifyOrStub)
+            .map(JavaMethodCall::getLineNumber)
+            .collect(Collectors.toSet());
+    return unit.getMethodCallsFromSelf().stream()
+        .filter(call -> !mockLines.contains(call.getLineNumber()))
+        .toList();
+  }
+
+  private static boolean isMockitoVerifyOrStub(JavaMethodCall call) {
+    String owner = call.getTargetOwner().getName();
+    return (owner.equals("org.mockito.Mockito") || owner.equals("org.mockito.BDDMockito"))
+        && MOCK_VERIFY_OR_STUB.contains(call.getName());
   }
 
   private static boolean usesFixedClock(JavaClass test) {

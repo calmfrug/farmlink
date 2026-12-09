@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.fakea.service.ServiceRecordingTime;
 import com.farmlink.fakea.service.ServiceRecordingTimeFixedClockCaller;
+import com.farmlink.fakea.service.ServiceRecordingTimeMockOnlyCaller;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -47,5 +48,16 @@ class ClockFixedCoverageTest {
         new ClassFileImporter().importClasses(ServiceRecordingTimeFixedClockCaller.class);
 
     assertThat(ClockFixedCoverageRule.uncoveredMethods(production, tests)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("Mockito 검증·스텁(verify, when, given) 안에서만 부른 메서드는 호출로 세지 않는다")
+  void mockOnlyCallIsViolation() {
+    JavaClasses production = new ClassFileImporter().importClasses(ServiceRecordingTime.class);
+    JavaClasses tests =
+        new ClassFileImporter().importClasses(ServiceRecordingTimeMockOnlyCaller.class);
+
+    assertThat(ClockFixedCoverageRule.uncoveredMethods(production, tests))
+        .containsExactly(ServiceRecordingTime.class.getName() + ".record()");
   }
 }
