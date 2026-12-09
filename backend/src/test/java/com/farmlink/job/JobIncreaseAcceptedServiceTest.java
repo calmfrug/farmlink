@@ -38,7 +38,7 @@ class JobIncreaseAcceptedServiceTest {
           CLOCK);
 
   @Test
-  @DisplayName("[APP-03] 정원 미달이면 accepted_count가 1 늘고 OPEN을 유지하며 고정 Clock 시각을 쓴다")
+  @DisplayName("[APP-02] 정원 미달이면 accepted_count가 1 늘고 OPEN을 유지하며 고정 Clock 시각을 쓴다")
   void belowHeadcountKeepsOpen() {
     service.increaseAccepted(post(3, 1));
 
@@ -46,7 +46,7 @@ class JobIncreaseAcceptedServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-03] 정원에 닿으면 CLOSED가 되고 고정 Clock 시각을 쓴다")
+  @DisplayName("[APP-02] 정원에 닿으면 CLOSED가 되고 고정 Clock 시각을 쓴다")
   void reachingHeadcountCloses() {
     service.increaseAccepted(post(3, 2));
 
