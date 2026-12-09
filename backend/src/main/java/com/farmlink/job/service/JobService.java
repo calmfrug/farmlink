@@ -235,6 +235,19 @@ public class JobService {
     return post;
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void increaseAccepted(JobPost job) {
+    int accepted = job.getAcceptedCount() + 1;
+    JobStatus status = accepted >= job.getHeadcount() ? JobStatus.CLOSED : job.getStatus();
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.updateAccepted(job.getId(), accepted, status, now);
+  }
+
+  @Transactional(readOnly = true)
+  public List<LocalDate> workDates(Long jobId) {
+    return mapper.findWorkDates(jobId);
+  }
+
   @Transactional
   public JobDetail update(Long jobId, Long posterId, JobUpdateRequest request) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);

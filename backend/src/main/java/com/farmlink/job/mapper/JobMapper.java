@@ -76,6 +76,12 @@ public interface JobMapper {
 
   JobPost findPostForUpdate(@Param("id") Long id);
 
+  int updateAccepted(
+      @Param("id") Long id,
+      @Param("acceptedCount") int acceptedCount,
+      @Param("status") JobStatus status,
+      @Param("now") LocalDateTime now);
+
   int updatePost(JobPost post);
 
   int deleteWorkDates(@Param("jobPostId") Long jobPostId);

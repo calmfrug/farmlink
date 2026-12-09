@@ -86,6 +86,20 @@
     WHERE id = #{id}
   </update>
 
+  <update id="accept">
+    UPDATE job_application
+    SET status = 'ACCEPTED', decided_at = #{acceptedAt}, accepted_at = #{acceptedAt}
+    WHERE id = #{id}
+  </update>
+
+  <insert id="insertSchedules">
+    INSERT INTO work_schedule (application_id, worker_id, work_date, attendance)
+    VALUES
+    <foreach collection="workDates" item="d" separator=",">
+      (#{applicationId}, #{workerId}, #{d}, 'PENDING')
+    </foreach>
+  </insert>
+
   <select id="findRowById" resultType="com.farmlink.application.domain.ApplicationRow">
     SELECT <include refid="rowColumns"/>
     FROM job_application a
