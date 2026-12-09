@@ -40,6 +40,11 @@ public interface ApplicationMapper {
       @Param("canceledAt") LocalDateTime canceledAt,
       @Param("reason") String reason);
 
+  void reject(
+      @Param("id") Long id,
+      @Param("decidedAt") LocalDateTime decidedAt,
+      @Param("reason") String reason);
+
   ApplicationRow findRowById(@Param("id") Long id);
 
   List<ApplicationRow> findMineRows(

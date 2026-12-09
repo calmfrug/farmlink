@@ -3,6 +3,7 @@ package com.farmlink.application.controller;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.dto.ApplicationCancelRequest;
 import com.farmlink.application.dto.ApplicationItem;
+import com.farmlink.application.dto.ApplicationRejectRequest;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
@@ -61,5 +62,13 @@ public class ApplicationController {
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody(required = false) ApplicationCancelRequest request) {
     return applicationService.cancel(id, login.id(), request == null ? null : request.reason());
+  }
+
+  @PostMapping("/api/applications/{id:\\d+}/reject")
+  ApplicationItem reject(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody(required = false) ApplicationRejectRequest request) {
+    return applicationService.reject(id, login.id(), request == null ? null : request.reason());
   }
 }

@@ -118,6 +118,22 @@ public class ApplicationService {
         : converter.toPosterItem(row);
   }
 
+  @Transactional
+  public ApplicationItem reject(Long applicationId, Long posterId, String reason) {
+    JobApplication found = mapper.findById(applicationId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    if (application.getStatus() != ApplicationStatus.APPLIED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.reject(applicationId, now, reason);
+    return converter.toPosterItem(mapper.findRowById(applicationId));
+  }
+
   @Transactional(readOnly = true)
   public PageResponse<ApplicationItem> listMine(
       Long workerId, ApplicationStatus status, PageRequest page) {
