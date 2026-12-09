@@ -6,7 +6,9 @@ import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobFileItem;
+import com.farmlink.job.dto.JobView;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -53,4 +55,20 @@ public interface JobMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage);
+
+  List<JobSummaryRow> findForAdmin(
+      @Param("status") JobStatus status,
+      @Param("keyword") String keyword,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countForAdmin(@Param("status") JobStatus status, @Param("keyword") String keyword);
+
+  JobView findForUpdate(@Param("id") Long id);
+
+  int updateStatus(
+      @Param("id") Long id,
+      @Param("status") JobStatus status,
+      @Param("rejectReason") String rejectReason,
+      @Param("now") LocalDateTime now);
 }

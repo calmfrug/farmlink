@@ -1,0 +1,54 @@
+package com.farmlink.job.controller;
+
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.ReasonRequest;
+import com.farmlink.common.security.LoginMember;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.service.JobService;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+public class AdminJobController {
+
+  private final JobService jobService;
+
+  public AdminJobController(JobService jobService) {
+    this.jobService = jobService;
+  }
+
+  @GetMapping("/api/admin/jobs")
+  PageResponse<JobSummary> list(
+      @RequestParam(required = false) JobStatus status,
+      @RequestParam(required = false) String keyword,
+      @Valid PageRequest page) {
+    return jobService.listForAdmin(status, keyword, page);
+  }
+
+  @GetMapping("/api/admin/jobs/{id}")
+  JobDetail get(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return jobService.get(id, login.id(), true);
+  }
+
+  @PostMapping("/api/admin/jobs/{id}/approve")
+  JobDetail approve(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return jobService.approve(id, login.id());
+  }
+
+  @PostMapping("/api/admin/jobs/{id}/reject")
+  JobDetail reject(
+      @PathVariable Long id,
+      @Valid @RequestBody ReasonRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return jobService.reject(id, request, login.id());
+  }
+}

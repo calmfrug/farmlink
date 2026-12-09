@@ -3,6 +3,7 @@ package com.farmlink.job.service;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
@@ -142,6 +143,51 @@ public class JobService {
             request.dateTo(),
             request.minWage());
     return PageResponse.of(content, page, total);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<JobSummary> listForAdmin(JobStatus status, String keyword, PageRequest page) {
+    String stripped = keyword == null ? "" : keyword.strip();
+    String likeKeyword = stripped.isEmpty() ? null : escapeLike(stripped);
+    List<JobSummary> content =
+        mapper.findForAdmin(status, likeKeyword, page.size(), page.offset()).stream()
+            .map(converter::toSearchSummary)
+            .toList();
+    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
+  }
+
+  @Transactional
+  public JobDetail approve(Long jobId, Long adminId) {
+    JobView job = lockPending(jobId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (!now.toLocalDate().isBefore(job.firstWorkDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    mapper.updateStatus(jobId, JobStatus.OPEN, null, now);
+    return get(jobId, adminId, true);
+  }
+
+  @Transactional
+  public JobDetail reject(Long jobId, ReasonRequest request, Long adminId) {
+    lockPending(jobId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.updateStatus(jobId, JobStatus.REJECTED, request.reason(), now);
+    return get(jobId, adminId, true);
+  }
+
+  private JobView lockPending(Long jobId) {
+    JobView job = mapper.findForUpdate(jobId);
+    if (job == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (job.status() != JobStatus.PENDING) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return job;
+  }
+
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   private static boolean viewable(JobViewRow row, Viewer viewer) {
