@@ -20,6 +20,7 @@ import com.farmlink.member.service.AdminBootstrap;
 import jakarta.validation.Validation;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +28,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
@@ -97,6 +99,17 @@ class AdminBootstrapUnitTest {
     assertThat(logs.list)
         .extracting(ILoggingEvent::getFormattedMessage)
         .noneMatch(m -> m.contains("admin1234") || m.contains("admin@farm.com"));
+  }
+
+  @Test
+  @DisplayName("관리자를 만들면 created_at과 updated_at에 고정 시계의 시각을 넣는다")
+  void insertsAdminWithFixedClockTime() {
+    run("admin@farm.com", "admin1234");
+
+    ArgumentCaptor<Member> inserted = ArgumentCaptor.forClass(Member.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().getCreatedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 9, 0));
+    assertThat(inserted.getValue().getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 9, 0));
   }
 
   private void run(String email, String password) {

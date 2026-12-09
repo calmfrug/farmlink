@@ -16,11 +16,13 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -112,6 +114,27 @@ class JobCancelServiceTest {
     when(post.getLastWorkDate()).thenReturn(TODAY.plusDays(3));
 
     assertInvalidState();
+
+    verify(mapper, never()).cancelPost(any(), any(), any());
+    verify(publisher, never()).publishEvent(any(Object.class));
+  }
+
+  @Test
+  @DisplayName("[JOB-05] 구인자가 아닌 회원이 조회할 수 있는 공고를 취소하면 403 FORBIDDEN이고 아무것도 바꾸지 않는다")
+  void strangerIsForbidden() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID,
+                POSTER_ID,
+                JobStatus.OPEN,
+                LocalDate.of(2031, 4, 11),
+                LocalDate.of(2031, 4, 11),
+                MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.cancel(JOB_ID, POSTER_ID + 1, new JobCancelRequest(REASON)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
     verify(mapper, never()).cancelPost(any(), any(), any());
     verify(publisher, never()).publishEvent(any(Object.class));

@@ -189,6 +189,24 @@ class ApplicationAttendanceServiceTest {
     verify(mapper, times(1)).findScheduleByIdForUpdate(SCHEDULE_ID);
   }
 
+  @Test
+  @DisplayName("[APP-04] 구인자가 아닌 회원이 출근을 체크하면 403 FORBIDDEN이고 갱신하지 않는다")
+  void notPosterIsForbidden() {
+    long stranger = 99L;
+    givenAcceptedApplication(ApplicationStatus.ACCEPTED);
+    when(jobService.lockOwnedForUpdate(JOB_ID, stranger))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() ->
+            service.checkAttendance(
+                SCHEDULE_ID, stranger, new AttendanceRequest(AttendanceChoice.ATTENDED)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).finish(any(), any(), any());
+  }
+
   private void givenPending(LocalDate workDate) {
     when(mapper.findScheduleByIdForUpdate(SCHEDULE_ID))
         .thenReturn(schedule(SCHEDULE_ID, workDate, Attendance.PENDING));

@@ -1,9 +1,12 @@
 package com.farmlink.architecture;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 final class TestSourceMethods {
 
@@ -13,7 +16,26 @@ final class TestSourceMethods {
       Pattern.compile(
           "\\n  (?:@[^\\n]*\\n  )*(?:public |private |protected )?(?:<[^>]+> )?\\w+ (\\w+)\\(");
 
+  private static final Pattern CALLED_NAME = Pattern.compile("\\b(\\w+)\\(");
+  private static final Pattern NOT_CODE =
+      Pattern.compile("(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|(?m:^[ \\t]*@[^\\n]*)");
+
   private TestSourceMethods() {}
+
+  static String codeOnly(String body) {
+    return NOT_CODE.matcher(body).replaceAll(" ");
+  }
+
+  static Stream<Method> withCalledHelpers(Method method, List<Method> all) {
+    Set<String> called = new HashSet<>();
+    Matcher m = CALLED_NAME.matcher(method.body());
+    while (m.find()) {
+      called.add(m.group(1));
+    }
+    return Stream.concat(
+        Stream.of(method),
+        all.stream().filter(other -> other != method && called.contains(other.name())));
+  }
 
   static List<Method> of(String source) {
     List<Integer> starts = new ArrayList<>();

@@ -28,6 +28,7 @@ import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -141,6 +142,38 @@ class ApplicationAcceptServiceTest {
     verify(jobService).lockOwnedForUpdate(any(), any());
     verify(memberService).lockForShare(any());
     verify(mapper).findByIdForUpdate(any());
+  }
+
+  @Test
+  @DisplayName("[APP-02] 수락하면 고정 시계의 시각으로 지원을 수락 처리한다")
+  void acceptRecordsFixedClockTime() {
+    given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+    when(mapper.findRowById(APPLICATION_ID)).thenReturn(row(ApplicationStatus.ACCEPTED));
+
+    service.accept(APPLICATION_ID, POSTER_ID);
+
+    verify(mapper).accept(APPLICATION_ID, LocalDateTime.of(2031, 4, 1, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[APP-02] 구인자가 아닌 회원이 수락하면 403 FORBIDDEN이고 근무와 정원을 바꾸지 않는다")
+  void notPosterIsForbidden() {
+    long stranger = 99L;
+    JobApplication application = new JobApplication();
+    ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
+    ReflectionTestUtils.setField(application, "jobPostId", JOB_ID);
+    ReflectionTestUtils.setField(application, "applicantId", WORKER_ID);
+    when(mapper.findById(APPLICATION_ID)).thenReturn(application);
+    when(jobService.lockOwnedForUpdate(JOB_ID, stranger))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() -> service.accept(APPLICATION_ID, stranger))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).insertSchedules(any(), any(), any());
+    verify(mapper, never()).accept(any(), any());
+    verify(jobService, never()).increaseAccepted(any());
   }
 
   private void assertInvalidState(ErrorCode expected) {

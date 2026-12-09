@@ -99,6 +99,21 @@ class MyInfoServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-03] changePassword는 주입된 Clock 시각을 updated_at에 기록한다")
+  void changePasswordWritesClockTime() {
+    long id = MemberFixture.insert(jdbc, passwordEncoder, "p@farm.com", "USER", "ACTIVE");
+    Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
+    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+
+    service.changePassword(id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT updated_at FROM member WHERE id = ?", LocalDateTime.class, id))
+        .isEqualTo(LocalDateTime.of(2030, 1, 2, 12, 4, 5));
+  }
+
+  @Test
   @DisplayName("[MEM-01] signup은 member.created_at과 updated_at에 주입된 Clock 시각을 기록한다")
   void signupUsesClock() {
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
