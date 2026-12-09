@@ -205,6 +205,12 @@
     SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}
     WHERE id = #{id}
   </update>
+  <update id="cancelPost">
+    UPDATE job_post
+    SET status = 'CANCELED', cancel_reason = #{reason}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
   <update id="updateAccepted">
     UPDATE job_post
     SET accepted_count = #{acceptedCount}, status = #{status}, updated_at = #{now}

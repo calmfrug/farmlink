@@ -74,6 +74,9 @@ public interface JobMapper {
       @Param("rejectReason") String rejectReason,
       @Param("now") LocalDateTime now);
 
+  int cancelPost(
+      @Param("id") Long id, @Param("reason") String reason, @Param("now") LocalDateTime now);
+
   JobPost findPostForUpdate(@Param("id") Long id);
 
   int updateAccepted(

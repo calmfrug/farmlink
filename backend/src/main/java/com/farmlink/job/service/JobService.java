@@ -11,6 +11,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
+import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
@@ -18,6 +19,7 @@ import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileContent;
@@ -249,6 +251,28 @@ public class JobService {
     JobStatus status = reopen ? JobStatus.OPEN : job.getStatus();
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.updateAccepted(job.getId(), job.getAcceptedCount() - 1, status, now);
+  }
+
+  @Transactional
+  public JobDetail cancel(Long jobId, Long posterId, JobCancelRequest request) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    LocalDate today = now.toLocalDate();
+    requireCancelable(post, today);
+    mapper.cancelPost(jobId, request.reason(), now);
+    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
+    return get(jobId, posterId, false);
+  }
+
+  private static void requireCancelable(JobPost post, LocalDate today) {
+    JobStatus status = post.getStatus();
+    boolean cancelable =
+        status == JobStatus.PENDING
+            || ((status == JobStatus.OPEN || status == JobStatus.CLOSED)
+                && !today.isAfter(post.getLastWorkDate()));
+    if (!cancelable) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
   }
 
   @Transactional(readOnly = true)
