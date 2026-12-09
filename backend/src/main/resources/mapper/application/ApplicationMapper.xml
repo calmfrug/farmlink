@@ -191,6 +191,11 @@
     ORDER BY work_date ASC, id ASC
   </select>
 
+  <select id="countAttended" resultType="int">
+    SELECT COUNT(*) FROM work_schedule
+    WHERE application_id = #{applicationId} AND attendance = 'ATTENDED'
+  </select>
+
   <update id="markAttendance">
     UPDATE work_schedule
     SET attendance = #{attendance}, checked_at = #{checkedAt}, checked_by = #{checkedBy}

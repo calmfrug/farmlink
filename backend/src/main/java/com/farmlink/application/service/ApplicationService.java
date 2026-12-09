@@ -11,6 +11,7 @@ import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.common.block.MemberBlockPolicy;
@@ -28,6 +29,8 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.settlement.dto.SettlementItem;
+import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +52,7 @@ public class ApplicationService {
   private final ApplicationMapper mapper;
   private final JobService jobService;
   private final MemberService memberService;
+  private final SettlementService settlementService;
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
   private final Clock clock;
@@ -57,12 +61,14 @@ public class ApplicationService {
       ApplicationMapper mapper,
       JobService jobService,
       MemberService memberService,
+      SettlementService settlementService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       ApplicationItemConverter converter,
       Clock clock) {
     this.mapper = mapper;
     this.jobService = jobService;
     this.memberService = memberService;
+    this.settlementService = settlementService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
     this.converter = converter;
     this.clock = clock;
@@ -154,6 +160,9 @@ public class ApplicationService {
     mapper.deletePendingFrom(applicationId, today);
     mapper.cancel(applicationId, canceledBy, now, reason);
     jobService.decreaseAccepted(job, today);
+    if (mapper.countAttended(applicationId) >= 1) {
+      settlementService.createFor(applicationId);
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -298,7 +307,7 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_WORK_DATE_REASON);
     }
     mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
-    ApplicationStatus status = finishIfAllChecked(application.getId(), now);
+    FinishResult finish = finishIfAllChecked(application.getId(), now);
     WorkSchedule checked =
         new WorkSchedule(
             schedule.id(),
@@ -309,20 +318,24 @@ public class ApplicationService {
             now,
             CheckedBy.POSTER);
     return new AttendanceResult(
-        toScheduleItem(checked), AttendanceResult.AttendanceApplicationStatus.from(status), null);
+        toScheduleItem(checked),
+        AttendanceResult.AttendanceApplicationStatus.from(finish.status()),
+        finish.settlementId());
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public ApplicationStatus finishIfAllChecked(Long applicationId, LocalDateTime now) {
+  public FinishResult finishIfAllChecked(Long applicationId, LocalDateTime now) {
     List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
     if (schedules.stream().anyMatch(s -> s.attendance() == Attendance.PENDING)) {
-      return ApplicationStatus.ACCEPTED;
+      return new FinishResult(ApplicationStatus.ACCEPTED, null);
     }
     boolean anyAttended = schedules.stream().anyMatch(s -> s.attendance() == Attendance.ATTENDED);
     ApplicationStatus finished =
         anyAttended ? ApplicationStatus.COMPLETED : ApplicationStatus.NO_SHOW;
     mapper.finish(applicationId, finished, now);
-    return finished;
+    Long settlementId =
+        settlementService.createFor(applicationId).map(SettlementItem::id).orElse(null);
+    return new FinishResult(finished, settlementId);
   }
 
   private static ScheduleItem toScheduleItem(WorkSchedule schedule) {

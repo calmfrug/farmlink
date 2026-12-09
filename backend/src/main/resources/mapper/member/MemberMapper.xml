@@ -103,8 +103,10 @@
     SELECT (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id) AS posted_count,
            (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id AND jp.status = 'OPEN') AS open_post_count,
            0 AS completed_as_poster,
-           0 AS unpaid_settlement_as_poster_count,
-           0 AS unpaid_settlement_as_poster_amount,
+           (SELECT COUNT(*) FROM settlement st
+            WHERE st.poster_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_poster_count,
+           (SELECT COALESCE(SUM(st.amount), 0) FROM settlement st
+            WHERE st.poster_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_poster_amount,
            (SELECT COUNT(*) FROM job_application ja WHERE ja.applicant_id = m.id) AS applied_count,
            (SELECT COUNT(*) FROM job_application ja
             WHERE ja.applicant_id = m.id AND ja.status = 'ACCEPTED') AS accepted_work_count,

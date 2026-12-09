@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.settlement.mapper.SettlementMapper">
+
+  <select id="findSourceForShare" resultType="com.farmlink.settlement.domain.SettlementSource">
+    SELECT a.id AS application_id, jp.poster_id, a.applicant_id AS worker_id, jp.daily_wage,
+           (SELECT COUNT(*) FROM work_schedule ws
+            WHERE ws.application_id = a.id AND ws.attendance = 'ATTENDED' FOR SHARE) AS work_days
+    FROM job_application a
+    JOIN job_post jp ON jp.id = a.job_post_id
+    WHERE a.id = #{applicationId}
+    FOR SHARE OF a
+  </select>
+
+  <select id="findByApplicationId" resultType="com.farmlink.settlement.domain.SettlementRow">
+    SELECT s.id, s.application_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
+           s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
+           s.paid_at, s.created_at
+    FROM settlement s
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post jp ON jp.id = a.job_post_id
+    JOIN member p ON p.id = s.poster_id
+    JOIN member w ON w.id = s.worker_id
+    WHERE s.application_id = #{applicationId}
+  </select>
+
+  <insert id="insert">
+    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
+                            status, created_at)
+    VALUES (#{applicationId}, #{posterId}, #{workerId}, #{dailyWage}, #{workDays}, #{amount},
+            'UNPAID', #{createdAt})
+  </insert>
+</mapper>
