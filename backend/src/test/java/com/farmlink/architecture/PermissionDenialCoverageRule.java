@@ -16,6 +16,8 @@ import java.util.stream.Collectors;
 
 final class PermissionDenialCoverageRule {
 
+  private static final Pattern FORBIDDEN = Pattern.compile("\\bFORBIDDEN\\b");
+
   private PermissionDenialCoverageRule() {}
 
   static List<String> uncoveredMethods(
@@ -47,7 +49,8 @@ final class PermissionDenialCoverageRule {
         .map(method -> TestSourceMethods.withCalledHelpers(method, methods).toList())
         .anyMatch(reach ->
             reach.stream().anyMatch(m -> call.matcher(m.body()).find())
-                && reach.stream().anyMatch(m -> m.body().contains("FORBIDDEN")));
+                && reach.stream()
+                    .anyMatch(m -> FORBIDDEN.matcher(TestSourceMethods.codeOnly(m.body())).find()));
   }
 
   private static Set<String> denyingCodeUnits(JavaClasses production) {

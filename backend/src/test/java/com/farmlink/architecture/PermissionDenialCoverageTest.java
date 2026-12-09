@@ -29,6 +29,17 @@ class PermissionDenialCoverageTest {
       }
       """;
 
+  private static final String EDIT_FORBIDDEN_ONLY_IN_NAME =
+      """
+      class A {
+        @Test
+        @DisplayName("남이 수정하면 403 FORBIDDEN이다")
+        void editByStranger() {
+          assertThatThrownBy(() -> service.edit(1L, 2L)).isInstanceOf(BusinessException.class);
+        }
+      }
+      """;
+
   private static final String EDIT_HAPPY_ONLY =
       """
       class A {
@@ -77,9 +88,11 @@ class PermissionDenialCoverageTest {
   }
 
   @Test
-  @DisplayName("정상 경로만 테스트하거나 FORBIDDEN이 다른 메서드 테스트에만 있으면 위반이다")
+  @DisplayName("정상 경로만 테스트하거나, FORBIDDEN이 다른 메서드 테스트나 DisplayName에만 있으면 위반이다")
   void happyPathOnlyIsViolation() {
     assertThat(violations(EDIT_HAPPY_ONLY))
+        .containsExactly(ServiceDelegatingDenial.class.getName() + ".edit(long, long)");
+    assertThat(violations(EDIT_FORBIDDEN_ONLY_IN_NAME))
         .containsExactly(ServiceDelegatingDenial.class.getName() + ".edit(long, long)");
   }
 

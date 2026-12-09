@@ -60,6 +60,19 @@ class ClockFixedCoverageTest {
       }
       """;
 
+  private static final String STAMP_CAPTURED_NOT_NULL =
+      """
+      class A {
+        @Test
+        void stampSavesTime() {
+          service.stamp();
+
+          LocalDateTime saved = captor.getValue();
+          assertThat(saved).isNotNull();
+        }
+      }
+      """;
+
   private static final String STAMP_NOT_ASSERTED =
       """
       class A {
@@ -154,12 +167,13 @@ class ClockFixedCoverageTest {
   }
 
   @Test
-  @DisplayName("범위 단언만 하거나 시각을 any()로 넘기면 위반이다")
+  @DisplayName("범위 단언, any(), 고정 값이 아닌 지역 변수의 isNotNull은 위반이다")
   void rangeOrAnyIsViolation() {
     String stamp = ServiceStampingTime.class.getName() + ".stamp()";
 
     assertThat(recordingViolations(STAMP_RANGE_ONLY)).containsExactly(stamp);
     assertThat(recordingViolations(STAMP_NOT_ASSERTED)).containsExactly(stamp);
+    assertThat(recordingViolations(STAMP_CAPTURED_NOT_NULL)).containsExactly(stamp);
   }
 
   private static List<String> recordingViolations(String callerSource) {

@@ -34,7 +34,9 @@ final class ClockFixedCoverageRule {
       Pattern.compile(
           "\\.is(?:After|Before|Between|StrictlyBetween|CloseTo|AfterOrEqualTo|BeforeOrEqualTo)\\(");
   private static final Pattern TIME_NAME =
-      Pattern.compile("(?:LocalDateTime|LocalDate|Instant|OffsetDateTime)\\s+(\\w+)\\s*=");
+      Pattern.compile(
+          "(?:LocalDateTime|LocalDate|Instant|OffsetDateTime)\\s+(\\w+)\\s*=\\s*"
+              + "(?:LocalDateTime|LocalDate|Instant|OffsetDateTime)\\.(?:of|parse)\\(");
 
   private ClockFixedCoverageRule() {}
 
@@ -89,7 +91,7 @@ final class ClockFixedCoverageRule {
   }
 
   private static boolean pinsTime(String body, Set<String> constants) {
-    for (String statement : body.split(";")) {
+    for (String statement : TestSourceMethods.codeOnly(body).split(";")) {
       if (!ASSERTION.matcher(statement).find() || RANGE_ASSERTION.matcher(statement).find()) {
         continue;
       }

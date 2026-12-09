@@ -17,8 +17,14 @@ final class TestSourceMethods {
           "\\n  (?:@[^\\n]*\\n  )*(?:public |private |protected )?(?:<[^>]+> )?\\w+ (\\w+)\\(");
 
   private static final Pattern CALLED_NAME = Pattern.compile("\\b(\\w+)\\(");
+  private static final Pattern NOT_CODE =
+      Pattern.compile("(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|(?m:^[ \\t]*@[^\\n]*)");
 
   private TestSourceMethods() {}
+
+  static String codeOnly(String body) {
+    return NOT_CODE.matcher(body).replaceAll(" ");
+  }
 
   static Stream<Method> withCalledHelpers(Method method, List<Method> all) {
     Set<String> called = new HashSet<>();
