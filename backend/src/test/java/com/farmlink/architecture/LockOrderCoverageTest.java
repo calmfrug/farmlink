@@ -1,0 +1,53 @@
+package com.farmlink.architecture;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.farmlink.fakea.service.ServiceTakingTwoLocks;
+import com.farmlink.fakea.service.ServiceTakingTwoLocksInOrderCaller;
+import com.farmlink.fakea.service.ServiceTakingTwoLocksPlainCaller;
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+
+class LockOrderCoverageTest {
+
+  @Test
+  @DisplayName("잠금을 둘 이상 거는 public 서비스 메서드는 InOrder로 호출 순서를 단언하는 테스트가 호출한다")
+  void everyMultiLockMethodHasInOrderTest() {
+    JavaClasses production =
+        new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
+            .importPackages("com.farmlink");
+    JavaClasses tests =
+        new ClassFileImporter()
+            .withImportOption(ImportOption.Predefined.ONLY_INCLUDE_TESTS)
+            .importPackages("com.farmlink");
+
+    assertThat(LockOrderCoverageRule.uncoveredMethods(production, tests))
+        .as("ARCHITECTURE \"경로별 잠금\" 순서를 Mockito inOrder로 단언하는 서비스 테스트를 쓰세요")
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("private 헬퍼를 거쳐 잠금을 둘 이상 거는 메서드를 inOrder 없는 테스트만 부르면 위반이고, 잠금이 하나뿐인 메서드는 대상이 아니다")
+  void plainCallerIsViolation() {
+    JavaClasses production = new ClassFileImporter().importClasses(ServiceTakingTwoLocks.class);
+    JavaClasses tests =
+        new ClassFileImporter().importClasses(ServiceTakingTwoLocksPlainCaller.class);
+
+    assertThat(LockOrderCoverageRule.uncoveredMethods(production, tests))
+        .containsExactly(ServiceTakingTwoLocks.class.getName() + ".change()");
+  }
+
+  @Test
+  @DisplayName("같은 테스트 메서드에서 inOrder를 쓰고 그 메서드를 부르면 위반이 아니다")
+  void inOrderCallerPasses() {
+    JavaClasses production = new ClassFileImporter().importClasses(ServiceTakingTwoLocks.class);
+    JavaClasses tests =
+        new ClassFileImporter().importClasses(ServiceTakingTwoLocksInOrderCaller.class);
+
+    assertThat(LockOrderCoverageRule.uncoveredMethods(production, tests)).isEmpty();
+  }
+}
