@@ -96,7 +96,7 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] (E-10) 근무 3일 중 2일 처리 뒤 마지막 날 ATTENDED면 COMPLETED, finished_at 기록, settlementId null이다")
+      "[APP-04] (E-10) 근무 3일 중 2일 처리 뒤 마지막 날 ATTENDED면 COMPLETED, finished_at 기록, 응답 settlementId가 만들어진 정산 id다")
   void lastDayCompletes() throws Exception {
     long applicationId = acceptedPending("OPEN", today);
     WorkScheduleFixture.attended(jdbc, applicationId, workerId, today.minusDays(2), "POSTER");
@@ -106,7 +106,13 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
     check(scheduleId, poster, "ATTENDED")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.applicationStatus").value("COMPLETED"))
-        .andExpect(jsonPath("$.settlementId").doesNotExist());
+        .andExpect(
+            jsonPath("$.settlementId")
+                .value(
+                    jdbc.queryForObject(
+                        "SELECT id FROM settlement WHERE application_id = ?",
+                        Long.class,
+                        applicationId)));
 
     assertThat(statusOf(applicationId)).isEqualTo("COMPLETED");
     assertThat(finishedAtOf(applicationId)).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0));
