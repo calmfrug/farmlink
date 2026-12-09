@@ -17,6 +17,13 @@ final class ClockFixedCoverageRule {
 
   private static final Set<String> MOCK_VERIFY_OR_STUB = Set.of("verify", "when", "given", "then");
 
+  private static final Set<String> MOCKITO_OWNERS =
+      Set.of(
+          "org.mockito.Mockito",
+          "org.mockito.BDDMockito",
+          "org.mockito.InOrder",
+          "org.mockito.stubbing.Stubber");
+
   private ClockFixedCoverageRule() {}
 
   static List<String> uncoveredMethods(JavaClasses production, JavaClasses tests) {
@@ -48,8 +55,7 @@ final class ClockFixedCoverageRule {
   }
 
   private static boolean isMockitoVerifyOrStub(JavaMethodCall call) {
-    String owner = call.getTargetOwner().getName();
-    return (owner.equals("org.mockito.Mockito") || owner.equals("org.mockito.BDDMockito"))
+    return MOCKITO_OWNERS.contains(call.getTargetOwner().getName())
         && MOCK_VERIFY_OR_STUB.contains(call.getName());
   }
 

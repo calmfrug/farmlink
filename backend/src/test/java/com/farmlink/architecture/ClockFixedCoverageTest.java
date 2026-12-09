@@ -51,7 +51,8 @@ class ClockFixedCoverageTest {
   }
 
   @Test
-  @DisplayName("Mockito 검증·스텁(verify, when, given) 안에서만 부른 메서드는 호출로 세지 않는다")
+  @DisplayName(
+      "Mockito 검증·스텁(verify, when, given, InOrder, doReturn().when) 안에서만 부른 메서드는 호출로 세지 않는다")
   void mockOnlyCallIsViolation() {
     JavaClasses production = new ClassFileImporter().importClasses(ServiceRecordingTime.class);
     JavaClasses tests =
