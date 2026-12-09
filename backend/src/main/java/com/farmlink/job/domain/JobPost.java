@@ -61,6 +61,37 @@ public class JobPost {
     return post;
   }
 
+  public void applyEdit(
+      String title,
+      String regionCode,
+      String cropCode,
+      String workTypeCode,
+      String address,
+      LocalTime startTime,
+      LocalTime endTime,
+      int headcount,
+      int dailyWage,
+      String description,
+      LocalDate firstWorkDate,
+      LocalDate lastWorkDate,
+      JobStatus status,
+      LocalDateTime now) {
+    this.title = title;
+    this.regionCode = regionCode;
+    this.cropCode = cropCode;
+    this.workTypeCode = workTypeCode;
+    this.address = address;
+    this.startTime = startTime;
+    this.endTime = endTime;
+    this.headcount = headcount;
+    this.dailyWage = dailyWage;
+    this.description = description;
+    this.firstWorkDate = firstWorkDate;
+    this.lastWorkDate = lastWorkDate;
+    this.status = status;
+    this.updatedAt = now;
+  }
+
   public Long getId() {
     return id;
   }
@@ -87,5 +118,37 @@ public class JobPost {
 
   public LocalDate getFirstWorkDate() {
     return firstWorkDate;
+  }
+
+  public String getRegionCode() {
+    return regionCode;
+  }
+
+  public String getCropCode() {
+    return cropCode;
+  }
+
+  public String getWorkTypeCode() {
+    return workTypeCode;
+  }
+
+  public String getAddress() {
+    return address;
+  }
+
+  public LocalTime getStartTime() {
+    return startTime;
+  }
+
+  public LocalTime getEndTime() {
+    return endTime;
+  }
+
+  public int getHeadcount() {
+    return headcount;
+  }
+
+  public String getDescription() {
+    return description;
   }
 }

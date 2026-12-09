@@ -185,6 +185,21 @@
     DELETE FROM job_post_file WHERE id = #{fileId}
   </delete>
 
+  <update id="updatePost">
+    UPDATE job_post
+    SET title = #{title}, region_code = #{regionCode}, crop_code = #{cropCode},
+        work_type_code = #{workTypeCode}, address = #{address}, start_time = #{startTime},
+        end_time = #{endTime}, headcount = #{headcount}, daily_wage = #{dailyWage},
+        description = #{description}, first_work_date = #{firstWorkDate},
+        last_work_date = #{lastWorkDate}, status = #{status}, reject_reason = NULL,
+        updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteWorkDates">
+    DELETE FROM job_post_date WHERE job_post_id = #{jobPostId}
+  </delete>
+
   <update id="updateStatus">
     UPDATE job_post
     SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}

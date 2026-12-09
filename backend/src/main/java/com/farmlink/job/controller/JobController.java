@@ -9,6 +9,7 @@ import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -16,6 +17,7 @@ import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -39,6 +41,15 @@ public class JobController {
   JobDetail create(
       @AuthenticationPrincipal LoginMember login, @Valid @RequestBody JobCreateRequest request) {
     return jobService.create(login.id(), request);
+  }
+
+  @PatchMapping("/api/jobs/{id:\\d+}")
+  JobDetail update(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @RequestBody JobUpdateRequest request) {
+    request.validate();
+    return jobService.update(id, login.id(), request);
   }
 
   @PostMapping(value = "/api/jobs/{id:\\d+}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

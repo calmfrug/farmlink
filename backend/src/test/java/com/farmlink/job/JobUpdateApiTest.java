@@ -1,0 +1,352 @@
+package com.farmlink.job;
+
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
+
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder encoder;
+
+  private long posterId;
+  private long workerId;
+  private LocalDate today;
+  private MockHttpSession poster;
+  private MockHttpSession other;
+  private MockHttpSession admin;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    doReturn(NOW).when(clock).instant();
+    today = LocalDate.now(clock);
+    posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
+    workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    poster = login("poster@farm.com");
+    other = login("other@farm.com");
+    admin = login("admin@farm.com");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-04) PENDING 공고의 title을 수정하면 200이고 PENDING이며 값이 반영된다")
+  void updatesTitleOfPending() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"title\":\"새 제목입니다\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.title").value("새 제목입니다"));
+
+    assertThat(column(id, "title")).isEqualTo("새 제목입니다");
+    assertThat(column(id, "status")).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04) rejectReason이 있는 REJECTED 공고의 description을 수정하면 PENDING이고 rejectReason이 null이다")
+  void updatingRejectedClearsReason() throws Exception {
+    long id = job("REJECTED");
+    assertThat(column(id, "reject_reason")).isNotNull();
+
+    update(id, poster, "{\"description\":\"보완한 설명\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.rejectReason").doesNotExist())
+        .andExpect(jsonPath("$.description").value("보완한 설명"));
+
+    assertThat(column(id, "status")).isEqualTo("PENDING");
+    assertThat(column(id, "reject_reason")).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-04) 진행 중 지원이 없는 OPEN 공고의 description만 수정하면 PENDING이 된다")
+  void descriptionOnlyOnOpenWithoutApplicationBecomesPending() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"description\":\"설명 변경\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PENDING"));
+
+    assertThat(column(id, "status")).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-04) APPLIED 지원이 있는 OPEN 공고의 description을 수정하면 200이고 OPEN을 유지한다")
+  void descriptionOnOpenWithActiveApplicationStaysOpen() throws Exception {
+    long id = job("OPEN");
+    ApplicationFixture.insert(jdbc, id, workerId, "APPLIED");
+
+    update(id, poster, "{\"description\":\"설명 변경\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("OPEN"))
+        .andExpect(jsonPath("$.description").value("설명 변경"));
+
+    assertThat(column(id, "status")).isEqualTo("OPEN");
+    assertThat(column(id, "description")).isEqualTo("설명 변경");
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04) ACCEPTED 지원만 있는 OPEN 공고에 기존과 같은 headcount를 보내면 409 INVALID_STATE이고 DB가 그대로다")
+  void sameHeadcountWithAcceptedApplicationIsConflict() throws Exception {
+    long id = job("OPEN");
+    jdbc.update("UPDATE job_post SET headcount = 3, accepted_count = 1 WHERE id = ?", id);
+    ApplicationFixture.insert(jdbc, id, workerId, "ACCEPTED");
+
+    update(id, poster, "{\"headcount\":3}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(column(id, "status")).isEqualTo("OPEN");
+    assertThat(column(id, "headcount")).isEqualTo("3");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] workDates 요소가 null이면 400 INVALID_INPUT, field workDates[0], 문구 REQUIRED다")
+  void nullWorkDateElement() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"workDates\":[null]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates[0]"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUIRED));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-04) description을 null로 보내면 값을 지우고 수정으로 본다")
+  void nullDescriptionClearsAndCountsAsEdit() throws Exception {
+    long id = job("OPEN");
+    jdbc.update("UPDATE job_post SET description = '지울 설명' WHERE id = ?", id);
+
+    update(id, poster, "{\"description\":null}").andExpect(status().isOk());
+
+    assertThat(column(id, "description")).isNull();
+    assertThat(column(id, "status")).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-04) 빈 본문 {}으로 수정하면 400 INVALID_INPUT이다")
+  void emptyBodyIsInvalidInput() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors").isEmpty());
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04) 첫 작업일이 오늘인 PENDING 공고를 workDates 없이 title만 수정하면 400 workDates이고 값이 바뀌지 않는다")
+  void firstWorkDateTodayRejectsEditWithoutWorkDates() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "PENDING", created(), List.of(today));
+
+    update(id, poster, "{\"title\":\"바뀌면 안 되는 제목\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
+
+    assertThat(column(id, "title")).isEqualTo("사과 수확 일손");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-08) PENDING 공고를 오늘 날짜가 든 workDates로 수정하면 400 workDates다")
+  void todayInWorkDatesIsRejected() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(today))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] PENDING 공고의 workDates를 새 3개로 수정하면 job_post_date가 바뀌고 first·last_work_date가 다시 계산된다")
+  void replacesWorkDates() throws Exception {
+    long id = job("PENDING");
+    LocalDate d1 = today.plusDays(5);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(9);
+
+    update(id, poster, "{\"workDates\":[\"%s\",\"%s\",\"%s\"]}".formatted(d1, d2, d3))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.workDates.length()").value(3));
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+                LocalDate.class,
+                id))
+        .containsExactly(d2, d1, d3);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT first_work_date FROM job_post WHERE id = ?", LocalDate.class, id))
+        .isEqualTo(d2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT last_work_date FROM job_post WHERE id = ?", LocalDate.class, id))
+        .isEqualTo(d3);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] PRD 6절 범위를 벗어난 headcount로 수정하면 400 INVALID_INPUT, field headcount다")
+  void headcountOutOfRange() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"headcount\":51}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("headcount"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.HEADCOUNT_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] NULL을 허용하지 않는 title에 null을 주면 400 INVALID_INPUT, field title이다")
+  void nullTitleIsInvalid() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"title\":null}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("title"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUIRED));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 요청 시간이 HH:mm이고 endTime이 startTime보다 늦지 않으면 400 endTime이다")
+  void endTimeNotAfterStart() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"startTime\":\"18:00\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 활성이 아닌 공통코드로 수정하면 400 INVALID_INPUT, field regionCode다")
+  void unknownRegionCode() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"regionCode\":\"ZZ\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 값입니다. 목록에서 다시 고르세요."));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 일당 단위가 맞지 않으면 400 INVALID_INPUT, field dailyWage다")
+  void dailyWageUnit() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"dailyWage\":120500}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("dailyWage"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.DAILY_WAGE_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 다른 회원의 OPEN 공고를 수정하면 403 FORBIDDEN이다")
+  void othersOpenJobIsForbidden() throws Exception {
+    long id = job("OPEN");
+
+    update(id, other, "{\"description\":\"x\"}")
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (D12) 다른 회원의 PENDING 공고를 수정하면 404 NOT_FOUND다")
+  void othersPendingJobIsNotFound() throws Exception {
+    long id = job("PENDING");
+
+    update(id, other, "{\"description\":\"x\"}")
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] ADMIN 로그인으로 수정하면 403 FORBIDDEN이다")
+  void adminIsForbidden() throws Exception {
+    long id = job("PENDING");
+
+    update(id, admin, "{\"description\":\"x\"}")
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+  }
+
+  private ResultActions update(long id, MockHttpSession session, String body) throws Exception {
+    return mockMvc.perform(
+        withToken(patch("/api/jobs/{id}", id))
+            .session(session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private long job(String status) {
+    return JobFixture.insert(jdbc, posterId, status, created(), List.of(today.plusDays(10)));
+  }
+
+  private LocalDateTime created() {
+    return LocalDateTime.of(2031, 3, 1, 9, 0);
+  }
+
+  private String column(long id, String column) {
+    return jdbc.queryForObject(
+        "SELECT " + column + " FROM job_post WHERE id = ?", String.class, id);
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+}
