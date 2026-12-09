@@ -105,8 +105,9 @@
            0 AS completed_as_poster,
            0 AS unpaid_settlement_as_poster_count,
            0 AS unpaid_settlement_as_poster_amount,
-           0 AS applied_count,
-           0 AS accepted_work_count,
+           (SELECT COUNT(*) FROM job_application ja WHERE ja.applicant_id = m.id) AS applied_count,
+           (SELECT COUNT(*) FROM job_application ja
+            WHERE ja.applicant_id = m.id AND ja.status = 'ACCEPTED') AS accepted_work_count,
            0 AS completed_as_worker,
            0 AS no_show_days90d,
            NULL AS avg_rating,

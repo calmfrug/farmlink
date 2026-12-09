@@ -208,6 +208,15 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public JobPost lockForUpdate(Long jobId) {
+    JobPost post = mapper.findPostForUpdate(jobId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return post;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockOwnedForUpdate(Long jobId, Long posterId) {
     JobPost post = mapper.findPostForUpdate(jobId);
     if (post == null) {
