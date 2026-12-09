@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 class JobAdminApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+  private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final String REASON = "사진이 부족합니다.";
 
   @Autowired MockMvc mockMvc;
@@ -67,6 +68,7 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.status").value("OPEN"));
 
     assertThat(statusOf(id)).isEqualTo("OPEN");
+    assertThat(updatedAtOf(id)).isEqualTo(NOW_KST);
   }
 
   @Test
@@ -96,6 +98,7 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
             jdbc.queryForObject(
                 "SELECT reject_reason FROM job_post WHERE id = ?", String.class, id))
         .isEqualTo(REASON);
+    assertThat(updatedAtOf(id)).isEqualTo(NOW_KST);
   }
 
   @Test
@@ -125,7 +128,7 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-04] 사유가 없거나 1자면 반려는 400 INVALID_INPUT이고 field reason이다")
+  @DisplayName("[JOB-04] 사유가 없으면 반려는 400 INVALID_INPUT이고 field reason이다")
   void rejectRequiresReason() throws Exception {
     long id = pending(today.plusDays(1));
 
@@ -134,6 +137,15 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+
+    assertThat(statusOf(id)).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-04] 사유가 1자면 반려는 400 INVALID_INPUT이고 field reason이다")
+  void rejectRejectsTooShortReason() throws Exception {
+    long id = pending(today.plusDays(1));
+
     act("reject", id, admin, body("가"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
@@ -152,22 +164,36 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-04] USER로 로그인해 승인·반려·관리자 목록을 호출하면 403 FORBIDDEN이다")
-  void userIsForbidden() throws Exception {
+  @DisplayName("[JOB-04] USER로 로그인해 승인을 호출하면 403 FORBIDDEN이고 PENDING 유지다")
+  void userCannotApprove() throws Exception {
     long id = pending(today.plusDays(1));
 
     act("approve", id, user, null)
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(statusOf(id)).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-04] USER로 로그인해 반려를 호출하면 403 FORBIDDEN이고 PENDING 유지다")
+  void userCannotReject() throws Exception {
+    long id = pending(today.plusDays(1));
+
     act("reject", id, user, body(REASON))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-    mockMvc
-        .perform(get("/api/admin/jobs").session(user))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
     assertThat(statusOf(id)).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-04] USER로 로그인해 관리자 목록을 호출하면 403 FORBIDDEN이다")
+  void userCannotListAdminJobs() throws Exception {
+    mockMvc
+        .perform(get("/api/admin/jobs").session(user))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
 
   @Test
@@ -237,6 +263,11 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   private long jobAt(long poster, String status, int minute) {
     return JobFixture.insert(
         jdbc, poster, status, LocalDateTime.of(2031, 3, 1, 9, minute), List.of(today.plusDays(3)));
+  }
+
+  private LocalDateTime updatedAtOf(long id) {
+    return jdbc.queryForObject(
+        "SELECT updated_at FROM job_post WHERE id = ?", LocalDateTime.class, id);
   }
 
   private String statusOf(long id) {

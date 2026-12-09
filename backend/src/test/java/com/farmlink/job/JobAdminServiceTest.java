@@ -12,13 +12,16 @@ import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberStatus;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -32,9 +35,37 @@ class JobAdminServiceTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 
+  private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
+
   private final JobMapper mapper = mock(JobMapper.class);
   private final JobService service =
       new JobService(mapper, null, null, mock(JobDetailConverter.class), CLOCK);
+
+  @Test
+  @DisplayName("[JOB-04] PENDING 공고를 승인하면 OPEN과 고정 Clock 시각으로 상태를 바꾼다")
+  void approveUpdatesToOpen() {
+    when(mapper.findForUpdate(JOB_ID))
+        .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 10)));
+
+    when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
+
+    service.approve(JOB_ID, ADMIN_ID);
+
+    verify(mapper).updateStatus(JOB_ID, JobStatus.OPEN, null, NOW);
+  }
+
+  @Test
+  @DisplayName("[JOB-04] PENDING 공고를 반려하면 REJECTED, 사유, 고정 Clock 시각으로 상태를 바꾼다")
+  void rejectUpdatesToRejected() {
+    when(mapper.findForUpdate(JOB_ID))
+        .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 1)));
+
+    when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
+
+    service.reject(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
+
+    verify(mapper).updateStatus(JOB_ID, JobStatus.REJECTED, "사진 부족", NOW);
+  }
 
   @ParameterizedTest
   @EnumSource(
@@ -61,6 +92,11 @@ class JobAdminServiceTest {
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
     verify(mapper, never()).updateStatus(any(), any(), any(), any());
+  }
+
+  private static JobViewRow viewRow() {
+    LocalDate first = LocalDate.of(2031, 4, 10);
+    return new JobViewRow(JOB_ID, 7L, JobStatus.PENDING, first, first, MemberStatus.ACTIVE);
   }
 
   private static JobView view(JobStatus status, LocalDate first) {
