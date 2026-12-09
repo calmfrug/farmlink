@@ -249,7 +249,15 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[APP-03] 작업자의 근무가 D+5에 있고 그 작업자가 D+5 작업일 공고의 구인자여도 다른 작업자를 수락하면 200 ACCEPTED다")
   void posterOwnScheduleDoesNotBlock() throws Exception {
-    long otherJob = job("OPEN", 3, 1, List.of(today.plusDays(5)));
+    long strangerId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = 'stranger@farm.com'", Long.class);
+    long otherJob =
+        JobFixture.insert(
+            jdbc,
+            strangerId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(today.plusDays(5)));
     long otherApplication = ApplicationFixture.insert(jdbc, otherJob, posterId, "ACCEPTED");
     jdbc.update(
         "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
@@ -262,6 +270,21 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
     accept(applicationId, poster)
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_schedule WHERE work_date = ?",
+                Integer.class,
+                today.plusDays(5)))
+        .isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_schedule WHERE work_date = ? AND worker_id IN (?, ?)",
+                Integer.class,
+                today.plusDays(5),
+                posterId,
+                workerId))
+        .isEqualTo(2);
   }
 
   private int scheduleCount() {
