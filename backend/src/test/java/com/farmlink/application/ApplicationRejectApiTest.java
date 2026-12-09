@@ -175,7 +175,9 @@ class ApplicationRejectApiTest extends SpyBeansIntegrationTestBase {
   void adminIsForbidden() throws Exception {
     long applicationId = applied();
 
-    reject(applicationId, admin, null).andExpect(status().isForbidden());
+    reject(applicationId, admin, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
     assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
   }
