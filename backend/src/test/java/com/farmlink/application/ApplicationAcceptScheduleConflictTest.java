@@ -116,6 +116,8 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
     assertThat(count("SELECT SUM(accepted_count) FROM job_post")).isEqualTo(1);
     assertThat(count("SELECT COUNT(*) FROM work_schedule")).isEqualTo(expectedRows);
     assertThat(count("SELECT COUNT(DISTINCT worker_id) FROM work_schedule")).isEqualTo(1);
+    assertThat(applicationCount(workerId, "ACCEPTED")).isEqualTo(1);
+    assertThat(applicationCount(workerId, "APPLIED")).isEqualTo(1);
   }
 
   @Test
@@ -155,6 +157,8 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
                 today.plusDays(5)))
         .isEqualTo(1);
     assertThat(count("SELECT SUM(accepted_count) FROM job_post")).isEqualTo(1);
+    assertThat(applicationCount(workerId, "ACCEPTED")).isEqualTo(1);
+    assertThat(applicationCount(workerId, "APPLIED")).isEqualTo(JOBS - 1);
   }
 
   private long member(String email) {
@@ -166,6 +170,13 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
         JobFixture.insert(jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), dates);
     jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, jobId);
     return jobId;
+  }
+
+  private int applicationCount(long workerId, String status) {
+    return count(
+        "SELECT COUNT(*) FROM job_application WHERE applicant_id = ? AND status = ?",
+        workerId,
+        status);
   }
 
   private int count(String sql, Object... args) {
