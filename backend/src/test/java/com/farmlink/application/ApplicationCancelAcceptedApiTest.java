@@ -128,6 +128,26 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[APP-02] (E-16) 오늘 D 근무가 이미 ATTENDED(POSTER)이고 D+1이 PENDING이면 오늘 D에 취소해도 D는 그대로이고 D+1만 삭제된다")
+  void keepsAttendedTodayAndDeletesOnlyPending() throws Exception {
+    long jobId = openJob(today, today.plusDays(1));
+    long applicationId = acceptedApplication(jobId, workerId);
+    WorkScheduleFixture.attended(jdbc, applicationId, workerId, today, "POSTER");
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.plusDays(1));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    List<Map<String, Object>> rows = schedules(applicationId);
+    assertThat(rows).hasSize(1);
+    assertThat(rows.get(0))
+        .containsEntry("work_date", java.sql.Date.valueOf(today))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "POSTER");
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
   @DisplayName("[APP-02] (E-16) 모든 근무가 오늘 이후 PENDING이면 취소 뒤 근무 행이 모두 지워진다")
   void deletesAllFutureSchedules() throws Exception {
     long jobId = openJob(today.plusDays(1), today.plusDays(2), today.plusDays(3));

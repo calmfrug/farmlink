@@ -3,6 +3,8 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -26,9 +28,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -43,11 +47,12 @@ class ApplicationCancelServiceTest {
 
   private final ApplicationMapper mapper = mock(ApplicationMapper.class);
   private final JobService jobService = mock(JobService.class);
+  private final MemberService memberService = mock(MemberService.class);
   private final ApplicationService service =
       new ApplicationService(
           mapper,
           jobService,
-          mock(MemberService.class),
+          memberService,
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
@@ -82,7 +87,9 @@ class ApplicationCancelServiceTest {
     assertInvalidState();
 
     verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
+    verify(jobService, never()).decreaseAccepted(any(), any());
   }
 
   @Test
@@ -108,8 +115,40 @@ class ApplicationCancelServiceTest {
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
+    verify(mapper, never()).lockPendingScheduleIds(any());
+    verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
     verify(jobService, never()).decreaseAccepted(any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-02] APPLIED 취소는 job_post, member FOR SHARE, 지원 잠금 순서로 호출한다")
+  void appliedCancelLocksInOrder() {
+    givenApplication(ApplicationStatus.APPLIED);
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+  }
+
+  @Test
+  @DisplayName("[APP-02] ACCEPTED 취소는 잠금 순서 뒤에 PENDING 근무 FOR UPDATE, 출근 처리, 삭제 순서로 호출한다")
+  void acceptedCancelLocksAndProcessesInOrder() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
+    order.verify(mapper).attendPendingBefore(eq(APPLICATION_ID), any(), any());
+    order.verify(mapper).deletePendingFrom(eq(APPLICATION_ID), any());
   }
 
   @Test
