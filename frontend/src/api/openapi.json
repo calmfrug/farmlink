@@ -98,7 +98,6 @@
           "reason" : {
             "maxLength" : 500,
             "minLength" : 2,
-            "pattern" : "(?s).*\\S.*",
             "type" : "string"
           }
         },

@@ -81,6 +81,18 @@ class ApplicationCancelServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-01] 당사자가 아닌 회원이 취소하면 403 FORBIDDEN이고 갱신하지 않는다")
+  void strangerIsForbidden() {
+    givenApplication(ApplicationStatus.APPLIED);
+
+    assertThatThrownBy(() -> service.cancel(APPLICATION_ID, 99L, null))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).cancel(any(), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("[APP-01] APPLIED 지원을 작업자가 취소하면 고정 시계의 시각과 APPLICANT로 갱신한다")
   void cancelsWithFixedClock() {
     givenApplication(ApplicationStatus.APPLIED);

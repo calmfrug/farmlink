@@ -20,6 +20,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -200,6 +202,22 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(REQUIRED));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", " ", "\\u3000", "\\u3000\\u3000"})
+  @DisplayName("[APP-01] reason이 빈 문자열이거나 공백뿐이면 필수 문구 하나만 400으로 오고 지원은 그대로다")
+  void blankReasonHasSingleRequiredMessage(String reason) throws Exception {
+    long applicationId = applied();
+
+    cancel(applicationId, worker, "{\"reason\":\"%s\"}".formatted(reason))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(REQUIRED));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
   }
 
   @Test

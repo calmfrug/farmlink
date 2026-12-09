@@ -70,6 +70,9 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.job.firstWorkDate").value(today.plusDays(2).toString()))
         .andExpect(jsonPath("$.job.lastWorkDate").value(today.plusDays(2).toString()))
         .andExpect(jsonPath("$.job.dailyWage").value(120000))
+        .andExpect(jsonPath("$.poster.id").value(posterId))
+        .andExpect(jsonPath("$.poster.name").isNotEmpty())
+        .andExpect(jsonPath("$.applicant").doesNotExist())
         .andExpect(jsonPath("$.reviewable").value(false))
         .andExpect(jsonPath("$.myReviewWritten").value(false));
 

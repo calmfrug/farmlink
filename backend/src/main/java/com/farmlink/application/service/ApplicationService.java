@@ -80,7 +80,7 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
-    return converter.toItem(application, job);
+    return converter.toWorkerItem(mapper.findRowById(application.getId()));
   }
 
   @Transactional(readOnly = true)
