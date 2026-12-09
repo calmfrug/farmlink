@@ -25,9 +25,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -141,6 +144,27 @@ public class ApplicationService {
     mapper.deletePendingFrom(applicationId, today);
     mapper.cancel(applicationId, canceledBy, now, reason);
     jobService.decreaseAccepted(job, today);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void cancelAllByJob(Long jobId, LocalDate today, String reason) {
+    JobPost job = jobService.lockForUpdate(jobId);
+    List<JobApplication> targets = mapper.findActiveByJob(jobId);
+    Set<Long> memberIds = new TreeSet<>();
+    memberIds.add(job.getPosterId());
+    targets.stream()
+        .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED)
+        .forEach(a -> memberIds.add(a.getApplicantId()));
+    memberService.lockForShare(memberIds);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    for (JobApplication application : targets) {
+      if (application.getStatus() == ApplicationStatus.ACCEPTED) {
+        cancelAccepted(
+            application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, now);
+      } else {
+        mapper.cancel(application.getId(), CanceledBy.POSTER, now, reason);
+      }
+    }
   }
 
   @Transactional

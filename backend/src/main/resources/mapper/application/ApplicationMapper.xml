@@ -73,6 +73,12 @@
     SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id} FOR UPDATE
   </select>
 
+  <select id="findActiveByJob" resultType="com.farmlink.application.domain.JobApplication">
+    SELECT <include refid="applicationColumns"/> FROM job_application
+    WHERE job_post_id = #{jobId} AND status IN ('APPLIED', 'ACCEPTED')
+    ORDER BY id
+  </select>
+
   <update id="cancel">
     UPDATE job_application
     SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},

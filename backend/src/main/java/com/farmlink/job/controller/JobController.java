@@ -4,6 +4,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
@@ -41,6 +42,14 @@ public class JobController {
   JobDetail create(
       @AuthenticationPrincipal LoginMember login, @Valid @RequestBody JobCreateRequest request) {
     return jobService.create(login.id(), request);
+  }
+
+  @PostMapping("/api/jobs/{id:\\d+}/cancel")
+  JobDetail cancel(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody JobCancelRequest request) {
+    return jobService.cancel(id, login.id(), request);
   }
 
   @PatchMapping("/api/jobs/{id:\\d+}")
