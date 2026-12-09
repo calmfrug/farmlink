@@ -76,6 +76,10 @@ public interface JobMapper {
 
   JobPost findPostForUpdate(@Param("id") Long id);
 
+  int updatePost(JobPost post);
+
+  int deleteWorkDates(@Param("jobPostId") Long jobPostId);
+
   int countFiles(@Param("jobPostId") Long jobPostId);
 
   void insertFile(JobPostFile file);

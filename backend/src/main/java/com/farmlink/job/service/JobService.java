@@ -3,6 +3,7 @@ package com.farmlink.job.service;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
@@ -24,6 +25,7 @@ import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
@@ -37,6 +39,7 @@ import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
@@ -230,6 +233,80 @@ public class JobService {
       throw new BusinessException(visible ? ErrorCode.FORBIDDEN : ErrorCode.NOT_FOUND);
     }
     return post;
+  }
+
+  @Transactional
+  public JobDetail update(Long jobId, Long posterId, JobUpdateRequest request) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    if (request.isEmpty()) {
+      throw new BusinessException(ErrorCode.INVALID_INPUT);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    JobStatus next = statusAfterEdit(post.getStatus(), jobId, request.touchesRestricted());
+    boolean reapproval = next == JobStatus.PENDING;
+    if (reapproval) {
+      requireActivePoster(posterId);
+    }
+    List<LocalDate> workDates = null;
+    if (request.workDates().isValue()) {
+      workDates = validWorkDates(request.workDates().value(), now.toLocalDate());
+    }
+    LocalTime startTime = pick(request.startTime(), post.getStartTime());
+    LocalTime endTime = pick(request.endTime(), post.getEndTime());
+    if (!startTime.isBefore(endTime)) {
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT,
+          ErrorCode.INVALID_INPUT.message(),
+          List.of(new FieldError("endTime", JobInputRules.END_TIME_MESSAGE)));
+    }
+    String regionCode = pick(request.regionCode(), post.getRegionCode());
+    String cropCode = pick(request.cropCode(), post.getCropCode());
+    String workTypeCode = pick(request.workTypeCode(), post.getWorkTypeCode());
+    requireActiveCodes(request, regionCode, cropCode, workTypeCode);
+    if (workDates == null && reapproval) {
+      validWorkDates(mapper.findWorkDates(jobId), now.toLocalDate());
+    }
+    LocalDate first = workDates == null ? post.getFirstWorkDate() : workDates.get(0);
+    LocalDate last =
+        workDates == null ? post.getLastWorkDate() : workDates.get(workDates.size() - 1);
+    post.applyEdit(
+        pick(request.title(), post.getTitle()),
+        regionCode,
+        cropCode,
+        workTypeCode,
+        pick(request.address(), post.getAddress()),
+        startTime,
+        endTime,
+        pick(request.headcount(), post.getHeadcount()),
+        pick(request.dailyWage(), post.getDailyWage()),
+        pick(request.description(), post.getDescription()),
+        first,
+        last,
+        next,
+        now);
+    mapper.updatePost(post);
+    if (workDates != null) {
+      mapper.deleteWorkDates(jobId);
+      mapper.insertWorkDates(jobId, workDates);
+    }
+    return get(jobId, posterId, false);
+  }
+
+  private void requireActiveCodes(
+      JobUpdateRequest request, String regionCode, String cropCode, String workTypeCode) {
+    if (!request.regionCode().isAbsent()) {
+      commonCodeService.requireActive("REGION", regionCode, "regionCode");
+    }
+    if (!request.cropCode().isAbsent()) {
+      commonCodeService.requireActive("CROP", cropCode, "cropCode");
+    }
+    if (!request.workTypeCode().isAbsent()) {
+      commonCodeService.requireActive("WORK_TYPE", workTypeCode, "workTypeCode");
+    }
+  }
+
+  private static <T> T pick(PatchField<T> field, T current) {
+    return field.isAbsent() ? current : field.value();
   }
 
   @Transactional

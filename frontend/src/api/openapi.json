@@ -606,6 +606,55 @@
         },
         "type" : "object"
       },
+      "JobUpdateRequest" : {
+        "properties" : {
+          "address" : {
+            "type" : [ "string", "null" ]
+          },
+          "cropCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "description" : {
+            "type" : [ "string", "null" ]
+          },
+          "empty" : {
+            "type" : "boolean"
+          },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
+          "headcount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "regionCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "workTypeCode" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "LoginRequest" : {
         "properties" : {
           "email" : {
@@ -1073,7 +1122,7 @@
     },
     "/api/admin/codes/{groupCode}/{code}" : {
       "patch" : {
-        "operationId" : "update_1",
+        "operationId" : "update_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -1354,7 +1403,7 @@
     },
     "/api/admin/members/{id}" : {
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1379,7 +1428,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "patch" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1940,7 +1989,7 @@
     },
     "/api/jobs/{id}" : {
       "get" : {
-        "operationId" : "get_1",
+        "operationId" : "get",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -1950,6 +1999,41 @@
             "type" : "integer"
           }
         } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      },
+      "patch" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
