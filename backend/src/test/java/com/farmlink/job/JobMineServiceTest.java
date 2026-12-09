@@ -18,6 +18,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -60,7 +61,7 @@ class JobMineServiceTest {
   @DisplayName("[JOB-01] (E-13) 지원 이력이 있다고 답하는 ApplicationActivityChecker면 내 공고의 deletable이 false다")
   void notDeletableWithApplications() {
     stubRows(row(1, JobStatus.OPEN));
-    when(checker.hasAnyApplication(1L)).thenReturn(true);
+    when(checker.jobIdsWithAnyApplication(List.of(1L))).thenReturn(Set.of(1L));
 
     List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
 

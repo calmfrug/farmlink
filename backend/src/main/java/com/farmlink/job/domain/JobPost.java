@@ -69,6 +69,18 @@ public class JobPost {
     return posterId;
   }
 
+  public String getTitle() {
+    return title;
+  }
+
+  public int getDailyWage() {
+    return dailyWage;
+  }
+
+  public LocalDate getLastWorkDate() {
+    return lastWorkDate;
+  }
+
   public JobStatus getStatus() {
     return status;
   }

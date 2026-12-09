@@ -66,6 +66,131 @@
         "required" : [ "reason" ],
         "type" : "object"
       },
+      "ApplicationApplicantSummary" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "noShowCount90d" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "ApplicationItem" : {
+        "properties" : {
+          "acceptedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "applicant" : {
+            "$ref" : "#/components/schemas/ApplicationApplicantSummary"
+          },
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "cancelReason" : {
+            "type" : "string"
+          },
+          "canceledAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "canceledBy" : {
+            "enum" : [ "APPLICANT", "POSTER", "SYSTEM" ],
+            "type" : "string"
+          },
+          "decidedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "finishedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "job" : {
+            "$ref" : "#/components/schemas/ApplicationJobSummary"
+          },
+          "myReviewWritten" : {
+            "type" : "boolean"
+          },
+          "poster" : {
+            "$ref" : "#/components/schemas/ApplicationPosterSummary"
+          },
+          "rejectReason" : {
+            "type" : "string"
+          },
+          "reviewable" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApplicationJobSummary" : {
+        "properties" : {
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ApplicationPosterSummary" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -1692,6 +1817,33 @@
           }
         },
         "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/{id}/applications" : {
+      "post" : {
+        "operationId" : "apply",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "application-controller" ]
       }
     },
     "/api/jobs/{id}/files" : {

@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.application.mapper.ApplicationMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
+    VALUES (#{jobPostId}, #{applicantId}, #{status}, #{appliedAt})
+  </insert>
+
+  <select id="existsActive" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND applicant_id = #{applicantId}
+        AND status IN ('APPLIED', 'ACCEPTED'))
+  </select>
+
+  <select id="existsRejected" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND applicant_id = #{applicantId}
+        AND status = 'REJECTED')
+  </select>
+
+  <select id="existsAny" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM job_application WHERE job_post_id = #{jobPostId})
+  </select>
+
+  <select id="findJobIdsWithAny" resultType="long">
+    SELECT DISTINCT job_post_id FROM job_application
+    WHERE job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <select id="existsActiveOfJob" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND status IN ('APPLIED', 'ACCEPTED'))
+  </select>
+
+  <select id="findLatestOf" resultType="com.farmlink.job.dto.MyApplicationRef">
+    SELECT id, status
+    FROM job_application
+    WHERE job_post_id = #{jobPostId} AND applicant_id = #{applicantId}
+    ORDER BY applied_at DESC, id DESC
+    LIMIT 1
+  </select>
+</mapper>
