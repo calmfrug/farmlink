@@ -123,6 +123,25 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterAmount").value(360000));
   }
 
+  @Test
+  @DisplayName(
+      "[PAY-01] UNPAID 정산 두 건의 amount 합이 2,147,483,647을 넘어도 관리자 회원 상세의 unpaidSettlementAsPosterAmount가 합계 그대로다")
+  void adminDetailSumsBeyondIntRange() throws Exception {
+    long jobId = job(today);
+    long w2 = MemberFixture.insert(jdbc, encoder, "worker2@farm.com", "USER", "ACTIVE");
+    long a1 = ApplicationFixture.insert(jdbc, jobId, workerId, "COMPLETED");
+    long a2 = ApplicationFixture.insert(jdbc, jobId, w2, "COMPLETED");
+    SettlementFixture.insert(jdbc, a1, posterId, workerId, 1_500_000_000, 1, "UNPAID");
+    SettlementFixture.insert(jdbc, a2, posterId, w2, 1_500_000_000, 1, "UNPAID");
+    MockHttpSession admin = login("admin@farm.com");
+
+    mockMvc
+        .perform(withToken(get("/api/admin/members/{id}", posterId)).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterCount").value(2))
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterAmount").value(3_000_000_000L));
+  }
+
   private long job(LocalDate... dates) {
     return JobFixture.insert(
         jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
