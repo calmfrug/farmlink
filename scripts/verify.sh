@@ -12,6 +12,10 @@ skip() { echo "=== $1: 건너뜀 ($2) ==="; results+=("건너뜀 $1 ($2)"); }
 
 if [ -f backend/gradlew ]; then
   step "backend: spotlessCheck test jacoco" backend ./gradlew spotlessCheck test jacocoTestCoverageVerification
+  # OpenApiExportTest가 테스트 중에 openapi.json을 다시 쓴다. CI와 같은 비교로, 다시 만든 결과가 커밋(스테이징)되지 않았으면 실패한다.
+  if git ls-files --error-unmatch frontend/src/api/openapi.json >/dev/null 2>&1; then
+    step "api: openapi.json 커밋됨(git add 필요 여부)" . git diff --exit-code --stat -- frontend/src/api/openapi.json
+  fi
 else skip backend "backend/gradlew 없음"; fi
 
 if [ -f frontend/package.json ]; then
