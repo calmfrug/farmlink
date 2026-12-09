@@ -129,6 +129,8 @@ class JobUpdateServiceTest {
     order.verify(mapper).findPostForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(POSTER_ID));
     order.verify(mapper).updatePost(post);
+    verify(mapper).findPostForUpdate(any());
+    verify(memberService).lockForShare(any());
   }
 
   @ParameterizedTest(name = "{0}")

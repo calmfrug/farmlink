@@ -136,6 +136,9 @@ class ApplicationAcceptServiceTest {
     order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
     order.verify(mapper).insertSchedules(any(), any(), any());
+    verify(jobService).lockOwnedForUpdate(any(), any());
+    verify(memberService).lockForShare(any());
+    verify(mapper).findByIdForUpdate(any());
   }
 
   private void assertInvalidState(ErrorCode expected) {

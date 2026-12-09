@@ -88,6 +88,8 @@ class ApplicationApplyServiceTest {
     order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
     order.verify(blockPolicy).isBlocked(WORKER_ID, POSTER_ID);
     order.verify(mapper).insert(any());
+    verify(jobService).lockForUpdate(any());
+    verify(memberService).lockForShare(any());
   }
 
   @Test

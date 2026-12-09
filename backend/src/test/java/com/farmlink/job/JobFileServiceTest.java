@@ -162,6 +162,8 @@ class JobFileServiceTest {
     order.verify(mapper).findPostForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(POSTER_ID));
     order.verify(mapper).insertFile(any(JobPostFile.class));
+    verify(mapper).findPostForUpdate(any());
+    verify(memberService).lockForShare(any());
   }
 
   @Test
@@ -178,6 +180,8 @@ class JobFileServiceTest {
     order.verify(mapper).findPostForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(POSTER_ID));
     order.verify(mapper).deleteFile(FILE_ID);
+    verify(mapper).findPostForUpdate(any());
+    verify(memberService).lockForShare(any());
   }
 
   @Test
