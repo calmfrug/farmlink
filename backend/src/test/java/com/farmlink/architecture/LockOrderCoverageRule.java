@@ -14,8 +14,7 @@ import java.util.stream.Collectors;
 
 final class LockOrderCoverageRule {
 
-  private static final Pattern LOCK_METHOD =
-      Pattern.compile("lock[A-Z]\\w*|\\w+ForUpdate|\\w+ForShare");
+  static final Pattern LOCK_METHOD = Pattern.compile("lock[A-Z]\\w*|\\w+ForUpdate|\\w+ForShare");
 
   private LockOrderCoverageRule() {}
 
