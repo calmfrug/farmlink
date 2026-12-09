@@ -64,7 +64,7 @@ class ApplicationPartyAccessServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-01] 조회할 수 있는 공고에서 당사자가 아닌 회원이 근무 일정을 조회하면 403 FORBIDDEN이고 일정을 읽지 않는다")
+  @DisplayName("[APP-04] 조회할 수 있는 공고에서 당사자가 아닌 회원이 근무 일정을 조회하면 403 FORBIDDEN이고 일정을 읽지 않는다")
   void getSchedulesByStrangerIsForbidden() {
     givenApplicationOnViewableJob();
 
@@ -74,7 +74,7 @@ class ApplicationPartyAccessServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-02] 조회할 수 있는 공고에서 구인자가 아닌 회원이 지원 목록을 조회하면 403 FORBIDDEN이고 목록을 읽지 않는다")
+  @DisplayName("[GRD-07] 조회할 수 있는 공고에서 구인자가 아닌 회원이 지원 목록을 조회하면 403 FORBIDDEN이고 목록을 읽지 않는다")
   void listByJobByStrangerIsForbidden() {
     when(jobService.requireViewable(JOB_ID, new Viewer(STRANGER_ID, false)))
         .thenReturn(
