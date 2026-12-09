@@ -203,6 +203,94 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
 
+  @Test
+  @DisplayName(
+      "[APP-03] 작업자에게 D+5 수락 근무가 있을 때 D+5를 포함한 다른 공고를 수락하면 409 SCHEDULE_CONFLICT이고 지원은 APPLIED, accepted_count·work_schedule 행 수는 그대로다")
+  void scheduleConflict() throws Exception {
+    long firstJob = job("OPEN", 3, 1, List.of(today.plusDays(5)));
+    long firstApplication = ApplicationFixture.insert(jdbc, firstJob, workerId, "ACCEPTED");
+    jdbc.update(
+        "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
+        firstApplication,
+        workerId,
+        today.plusDays(5));
+    long jobId = job("OPEN", 3, 0, List.of(today.plusDays(4), today.plusDays(5)));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SCHEDULE_CONFLICT"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+    assertThat(acceptedCount(jobId)).isZero();
+    assertThat(scheduleCount()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[APP-03] 겹치는 날이 없는 두 공고의 같은 작업자 지원을 차례로 수락하면 둘 다 200 ACCEPTED다")
+  void disjointJobsBothAccepted() throws Exception {
+    long first =
+        ApplicationFixture.insert(
+            jdbc, job("OPEN", 3, 0, List.of(today.plusDays(3))), workerId, "APPLIED");
+    long second =
+        ApplicationFixture.insert(
+            jdbc, job("OPEN", 3, 0, List.of(today.plusDays(4))), workerId, "APPLIED");
+
+    accept(first, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACCEPTED"));
+    accept(second, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+    assertThat(scheduleCount()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[APP-03] 작업자의 근무가 D+5에 있고 그 작업자가 D+5 작업일 공고의 구인자여도 다른 작업자를 수락하면 200 ACCEPTED다")
+  void posterOwnScheduleDoesNotBlock() throws Exception {
+    long strangerId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = 'stranger@farm.com'", Long.class);
+    long otherJob =
+        JobFixture.insert(
+            jdbc,
+            strangerId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(today.plusDays(5)));
+    long otherApplication = ApplicationFixture.insert(jdbc, otherJob, posterId, "ACCEPTED");
+    jdbc.update(
+        "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
+        otherApplication,
+        posterId,
+        today.plusDays(5));
+    long ownJob = job("OPEN", 3, 0, List.of(today.plusDays(5)));
+    long applicationId = ApplicationFixture.insert(jdbc, ownJob, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACCEPTED"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_schedule WHERE work_date = ?",
+                Integer.class,
+                today.plusDays(5)))
+        .isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_schedule WHERE work_date = ? AND worker_id IN (?, ?)",
+                Integer.class,
+                today.plusDays(5),
+                posterId,
+                workerId))
+        .isEqualTo(2);
+  }
+
+  private int scheduleCount() {
+    return jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class);
+  }
+
   private long applied() {
     long jobId = job("OPEN", 3, 0, List.of(today.plusDays(3)));
     return ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");

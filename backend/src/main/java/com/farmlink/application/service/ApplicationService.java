@@ -26,6 +26,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -147,11 +148,18 @@ public class ApplicationService {
     JobApplication application = mapper.findByIdForUpdate(applicationId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireAcceptable(job, application, locks, now.toLocalDate());
-    mapper.insertSchedules(
-        applicationId, application.getApplicantId(), jobService.workDates(job.getId()));
+    insertSchedules(applicationId, application.getApplicantId(), job);
     mapper.accept(applicationId, now);
     jobService.increaseAccepted(job);
     return converter.toPosterItem(mapper.findRowById(applicationId));
+  }
+
+  private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
+    try {
+      mapper.insertSchedules(applicationId, workerId, jobService.workDates(job.getId()));
+    } catch (DuplicateKeyException e) {
+      throw new BusinessException(ErrorCode.SCHEDULE_CONFLICT);
+    }
   }
 
   private static void requireAcceptable(
