@@ -1,8 +1,14 @@
 package com.farmlink.settlement.service;
 
 import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.settlement.domain.SettlementRole;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
+import com.farmlink.settlement.domain.SettlementStatus;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.dto.SettlementParty;
 import com.farmlink.settlement.mapper.SettlementMapper;
@@ -10,6 +16,7 @@ import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -38,6 +45,32 @@ public class SettlementService {
       existing = mapper.findByApplicationId(applicationId);
     }
     return Optional.of(toItem(existing));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<SettlementItem> list(
+      Long memberId, SettlementRole role, SettlementStatus status, PageRequest page) {
+    List<SettlementItem> content =
+        mapper.findRows(memberId, role, status, page.size(), page.offset()).stream()
+            .map(SettlementService::toItem)
+            .toList();
+    return PageResponse.of(content, page, mapper.count(memberId, role, status));
+  }
+
+  @Transactional
+  public SettlementItem markPaid(Long settlementId, Long posterId) {
+    SettlementRow row = mapper.findByIdForUpdate(settlementId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!row.posterId().equals(posterId)) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    if (row.status() != SettlementStatus.UNPAID) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    mapper.markPaid(settlementId, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    return toItem(mapper.findById(settlementId));
   }
 
   private void insertIgnoringConcurrentDuplicate(SettlementSource source) {

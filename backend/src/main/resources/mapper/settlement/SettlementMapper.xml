@@ -24,6 +24,60 @@
     WHERE s.application_id = #{applicationId}
   </select>
 
+  <sql id="rowColumns">
+    s.id, s.application_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
+    s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
+    s.paid_at, s.created_at
+  </sql>
+
+  <sql id="rowJoins">
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post jp ON jp.id = a.job_post_id
+    JOIN member p ON p.id = s.poster_id
+    JOIN member w ON w.id = s.worker_id
+  </sql>
+
+  <sql id="listFilter">
+    <choose>
+      <when test="role.name() == 'POSTER'">s.poster_id = #{memberId}</when>
+      <otherwise>s.worker_id = #{memberId}</otherwise>
+    </choose>
+    <if test="status != null">AND s.status = #{status}</if>
+  </sql>
+
+  <select id="findById" resultType="com.farmlink.settlement.domain.SettlementRow">
+    SELECT <include refid="rowColumns"/>
+    FROM settlement s
+    <include refid="rowJoins"/>
+    WHERE s.id = #{id}
+  </select>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.settlement.domain.SettlementRow">
+    SELECT <include refid="rowColumns"/>
+    FROM settlement s
+    <include refid="rowJoins"/>
+    WHERE s.id = #{id}
+    FOR UPDATE OF s
+  </select>
+
+  <update id="markPaid">
+    UPDATE settlement SET status = 'PAID', paid_at = #{paidAt} WHERE id = #{id}
+  </update>
+
+  <select id="findRows" resultType="com.farmlink.settlement.domain.SettlementRow">
+    SELECT <include refid="rowColumns"/>
+    FROM settlement s
+    <include refid="rowJoins"/>
+    WHERE <include refid="listFilter"/>
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM settlement s
+    WHERE <include refid="listFilter"/>
+  </select>
+
   <insert id="insert">
     INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
                             status, created_at)
