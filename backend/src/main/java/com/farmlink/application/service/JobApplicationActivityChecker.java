@@ -3,7 +3,9 @@ package com.farmlink.application.service;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.job.dto.MyApplicationRef;
 import com.farmlink.job.service.ApplicationActivityChecker;
+import java.util.Collection;
 import java.util.Optional;
+import java.util.Set;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,6 +25,14 @@ class JobApplicationActivityChecker implements ApplicationActivityChecker {
   @Override
   public boolean hasAnyApplication(Long jobId) {
     return mapper.existsAny(jobId);
+  }
+
+  @Override
+  public Set<Long> jobIdsWithAnyApplication(Collection<Long> jobIds) {
+    if (jobIds.isEmpty()) {
+      return Set.of();
+    }
+    return Set.copyOf(mapper.findJobIdsWithAny(jobIds));
   }
 
   @Override

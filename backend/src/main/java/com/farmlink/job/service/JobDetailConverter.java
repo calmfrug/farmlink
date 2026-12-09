@@ -11,6 +11,7 @@ import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -78,9 +79,9 @@ public class JobDetailConverter {
     return toSummary(row, null, null);
   }
 
-  JobSummary toMineSummary(JobSummaryRow row) {
+  JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
     boolean editable = isEditable(row.status());
-    return toSummary(row, editable, editable && !activityChecker.hasAnyApplication(row.id()));
+    return toSummary(row, editable, editable && !jobIdsWithApplication.contains(row.id()));
   }
 
   private JobSummary toSummary(JobSummaryRow row, Boolean editable, Boolean deletable) {

@@ -15,6 +15,7 @@ import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
@@ -39,6 +40,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -141,10 +143,11 @@ public class JobService {
 
   @Transactional(readOnly = true)
   public PageResponse<JobSummary> listMine(Long posterId, JobStatus status, PageRequest page) {
+    List<JobSummaryRow> rows = mapper.findMine(posterId, status, page.size(), page.offset());
+    Set<Long> jobIdsWithApplication =
+        activityChecker.jobIdsWithAnyApplication(rows.stream().map(JobSummaryRow::id).toList());
     List<JobSummary> content =
-        mapper.findMine(posterId, status, page.size(), page.offset()).stream()
-            .map(converter::toMineSummary)
-            .toList();
+        rows.stream().map(row -> converter.toMineSummary(row, jobIdsWithApplication)).toList();
     return PageResponse.of(content, page, mapper.countMine(posterId, status));
   }
 

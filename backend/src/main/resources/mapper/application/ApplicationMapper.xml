@@ -25,6 +25,12 @@
     SELECT EXISTS (SELECT 1 FROM job_application WHERE job_post_id = #{jobPostId})
   </select>
 
+  <select id="findJobIdsWithAny" resultType="long">
+    SELECT DISTINCT job_post_id FROM job_application
+    WHERE job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <select id="existsActiveOfJob" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_application

@@ -250,6 +250,21 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].deletable").value(false));
   }
 
+  @Test
+  @DisplayName("[APP-01] 지원 이력이 있는 공고와 없는 공고가 섞인 내 공고를 조회하면 deletable이 각각 false와 true다")
+  void mineDeletableMixedPage() throws Exception {
+    long withApplication = job("OPEN", today.plusDays(2));
+    long without = job("OPEN", today.plusDays(3));
+    ApplicationFixture.insert(jdbc, withApplication, workerId, "APPLIED");
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].deletable".formatted(withApplication)).value(false))
+        .andExpect(jsonPath("$.content[?(@.id==%d)].deletable".formatted(without)).value(true));
+  }
+
   private long job(String status, LocalDate firstWorkDate) {
     return JobFixture.insert(
         jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(firstWorkDate));
