@@ -12,6 +12,7 @@ import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -39,11 +41,11 @@ public class JobController {
     return jobService.create(login.id(), request);
   }
 
-  @PostMapping("/api/jobs/{id:\\d+}/files")
+  @PostMapping(value = "/api/jobs/{id:\\d+}/files", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
   @ResponseStatus(HttpStatus.CREATED)
   JobFileItem addFile(
       @PathVariable Long id,
-      @RequestParam("file") MultipartFile file,
+      @RequestPart("file") MultipartFile file,
       @AuthenticationPrincipal LoginMember login) {
     return jobService.addFile(id, login.id(), file);
   }

@@ -3,6 +3,8 @@ package com.farmlink.job;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -30,6 +32,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
@@ -319,6 +322,65 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-02] job_post_file 행은 있고 디스크 파일이 지워진 사진을 조회하면 404 NOT_FOUND다")
+  void fileMissingOnDiskIsNotFound() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    Files.delete(UPLOAD_DIR.resolve(storedNameOf(id)));
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 파일 확인 직후 디스크 파일이 지워져도 조회는 404 NOT_FOUND다")
+  void fileDeletedAfterLoadIsNotFound() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    doAnswer(
+            invocation -> {
+              Resource resource = (Resource) invocation.callRealMethod();
+              Files.delete(resource.getFile().toPath());
+              return resource;
+            })
+        .when(fileStorage)
+        .load(any());
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 없는 OPEN 공고의 사진을 작성자가 삭제하면 공고가 PENDING이 된다")
+  void deleteFromOpenJobMakesItPending() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+
+    deleteFile(id, fileId, poster).andExpect(status().isNoContent());
+
+    assertThat(statusOf(id)).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-02] multipart가 아닌 본문으로 사진을 올리면 415 UNSUPPORTED_MEDIA_TYPE이다")
+  void nonMultipartUploadIsUnsupportedMediaType() throws Exception {
+    long id = job("PENDING");
+
+    mockMvc
+        .perform(
+            withToken(post("/api/jobs/{id}/files", id))
+                .session(poster)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isUnsupportedMediaType())
+        .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"));
+  }
+
+  @Test
   @DisplayName("[JOB-02] 원본 이름이 ../../x.png인 업로드는 stored_name이 UUID이고 UPLOAD_DIR 밖에 파일이 생기지 않는다")
   void traversalNameIsNeutralized() throws Exception {
     long id = job("PENDING");
@@ -334,6 +396,11 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     assertThat(diskFiles()).isEqualTo(1);
     assertThat(Files.exists(UPLOAD_DIR.getParent().resolve("x.png"))).isFalse();
     assertThat(Files.exists(UPLOAD_DIR.resolve("x.png"))).isFalse();
+  }
+
+  private String storedNameOf(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT stored_name FROM job_post_file WHERE job_post_id = ?", String.class, jobId);
   }
 
   private long storedPng(long jobId) throws IOException {

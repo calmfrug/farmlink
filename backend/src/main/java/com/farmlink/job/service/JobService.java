@@ -29,6 +29,10 @@ import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
+import java.io.FileNotFoundException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.NoSuchFileException;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +43,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -255,8 +260,17 @@ public class JobService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     requireViewable(file.jobPostId(), new Viewer(viewerId, admin));
-    Resource resource = fileStorage.load(file.storedName());
-    return new JobFileContent(resource, file.contentType());
+    return new JobFileContent(openStream(fileStorage.load(file.storedName())), file.contentType());
+  }
+
+  private Resource openStream(Resource resource) {
+    try {
+      return new InputStreamResource(resource.getInputStream());
+    } catch (NoSuchFileException | FileNotFoundException e) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   private JobStatus statusAfterEdit(JobStatus current, Long jobId, boolean restrictedItemChanged) {
@@ -287,6 +301,10 @@ public class JobService {
         new TransactionSynchronization() {
           @Override
           public void afterCompletion(int status) {
+            if (status == STATUS_UNKNOWN) {
+              log.warn("커밋 여부를 알 수 없어 사진 파일을 지우지 않았습니다. storedName={}", storedName);
+              return;
+            }
             if (status == STATUS_COMMITTED) {
               return;
             }

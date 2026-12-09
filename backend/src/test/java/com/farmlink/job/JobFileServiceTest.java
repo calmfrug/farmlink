@@ -17,6 +17,7 @@ import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
@@ -41,6 +42,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class JobFileServiceTest {
@@ -170,6 +172,65 @@ class JobFileServiceTest {
     verify(fileStorage, never()).validate(any());
   }
 
+  @Test
+  @DisplayName("[JOB-02] 롤백되면 방금 저장한 파일을 지운다")
+  void rolledBackUploadDeletesStoredFile() {
+    locked(JobStatus.PENDING, TODAY.plusDays(10));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    stubValidAndStore();
+    service.addFile(JOB_ID, POSTER_ID, FILE);
+
+    completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+    verify(fileStorage).delete("uuid");
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 커밋 여부를 알 수 없으면(STATUS_UNKNOWN) 저장한 파일을 지우지 않는다")
+  void unknownCompletionKeepsStoredFile() {
+    locked(JobStatus.PENDING, TODAY.plusDays(10));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    stubValidAndStore();
+    service.addFile(JOB_ID, POSTER_ID, FILE);
+
+    completeWith(TransactionSynchronization.STATUS_UNKNOWN);
+
+    verify(fileStorage, never()).delete(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] lockOwnedForUpdate는 없는 공고에 404 NOT_FOUND다")
+  void lockOfMissingJobIsNotFound() {
+    assertLockFails(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] lockOwnedForUpdate는 조회할 수 없는 남의 공고에 404 NOT_FOUND다")
+  void lockOfInvisibleOthersJobIsNotFound() {
+    lockedOthers(JobStatus.PENDING);
+
+    assertLockFails(ErrorCode.NOT_FOUND);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] lockOwnedForUpdate는 조회할 수 있는 남의 공고에 403 FORBIDDEN이다")
+  void lockOfVisibleOthersJobIsForbidden() {
+    lockedOthers(JobStatus.OPEN);
+
+    assertLockFails(ErrorCode.FORBIDDEN);
+  }
+
+  private void assertLockFails(ErrorCode expected) {
+    assertThatThrownBy(() -> service.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(expected));
+  }
+
+  private void completeWith(int status) {
+    TransactionSynchronizationManager.getSynchronizations()
+        .forEach(synchronization -> synchronization.afterCompletion(status));
+  }
+
   private void assertWorkDatesRejected() {
     assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, FILE))
         .isInstanceOfSatisfying(
@@ -184,6 +245,21 @@ class JobFileServiceTest {
     ValidatedFile validated = mock(ValidatedFile.class);
     when(fileStorage.validate(FILE)).thenReturn(validated);
     when(fileStorage.store(validated)).thenReturn(new StoredFile("a.png", "uuid", "image/png", 1));
+  }
+
+  private void lockedOthers(JobStatus status) {
+    JobPost post = mock(JobPost.class);
+    when(post.getPosterId()).thenReturn(POSTER_ID + 1);
+    when(mapper.findPostForUpdate(JOB_ID)).thenReturn(post);
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID,
+                POSTER_ID + 1,
+                status,
+                TODAY.plusDays(10),
+                TODAY.plusDays(10),
+                MemberStatus.ACTIVE));
   }
 
   private void locked(JobStatus status, LocalDate firstWorkDate) {
