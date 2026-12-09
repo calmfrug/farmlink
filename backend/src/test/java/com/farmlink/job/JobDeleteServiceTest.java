@@ -104,8 +104,7 @@ class JobDeleteServiceTest {
     service.delete(JOB_ID, POSTER_ID);
 
     verify(mapper).deletePost(JOB_ID);
-    verify(publisher)
-        .publishEvent(new JobFilesDeletedEvent(List.of("a", "b")));
+    verify(publisher).publishEvent(new JobFilesDeletedEvent(List.of("a", "b")));
     assertThat(true).isTrue();
   }
 

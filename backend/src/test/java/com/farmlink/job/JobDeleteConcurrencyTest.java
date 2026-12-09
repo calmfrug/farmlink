@@ -47,7 +47,8 @@ class JobDeleteConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-13) 지원 이력이 없는 OPEN 공고에 삭제 1건과 다른 작업자 지원 99건을 동시에 보내면 어느 쪽이든 500이 없고 결과가 일관된다")
+  @DisplayName(
+      "[JOB-01] (E-13) 지원 이력이 없는 OPEN 공고에 삭제 1건과 다른 작업자 지원 99건을 동시에 보내면 어느 쪽이든 500이 없고 결과가 일관된다")
   void deleteAndApplyRace() throws Exception {
     long posterId = MemberFixture.insert(jdbc, encoder, "drace-poster@farm.com", "USER", "ACTIVE");
     long jobId =

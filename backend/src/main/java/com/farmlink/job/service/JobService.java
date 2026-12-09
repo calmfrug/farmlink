@@ -342,6 +342,21 @@ public class JobService {
     eventPublisher.publishEvent(new JobFilesDeletedEvent(List.of(file.storedName())));
   }
 
+  @Transactional
+  public void delete(Long jobId, Long posterId) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    boolean deletable =
+        post.getStatus() == JobStatus.PENDING
+            || post.getStatus() == JobStatus.REJECTED
+            || post.getStatus() == JobStatus.OPEN;
+    if (!deletable || activityChecker.hasAnyApplication(jobId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    List<String> storedNames = mapper.findStoredNames(jobId);
+    mapper.deletePost(jobId);
+    eventPublisher.publishEvent(new JobFilesDeletedEvent(storedNames));
+  }
+
   @Transactional(readOnly = true)
   public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
     JobFileRow file = mapper.findFileRow(fileId);

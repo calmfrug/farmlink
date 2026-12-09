@@ -71,12 +71,13 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
 
   @ParameterizedTest
   @ValueSource(strings = {"PENDING", "REJECTED", "OPEN"})
-  @DisplayName("[JOB-01] (E-13) 지원 이력이 없는 공고를 작성자가 삭제하면 204이고 job_post·job_post_date·job_post_file 행이 없다")
+  @DisplayName(
+      "[JOB-01] (E-13) 지원 이력이 없는 공고를 작성자가 삭제하면 204이고 job_post·job_post_date·job_post_file 행이 없다")
   void deletesRows(String jobStatus) throws Exception {
     long id = job(jobStatus);
     JobFixture.insertFile(jdbc, id, UUID.randomUUID().toString());
 
-    delete(id, poster).andExpect(status().isNoContent());
+    remove(id, poster).andExpect(status().isNoContent());
 
     assertThat(count("job_post", "id", id)).isZero();
     assertThat(count("job_post_date", "job_post_id", id)).isZero();
@@ -91,7 +92,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
     storedFile(id);
     assertThat(diskFiles()).isEqualTo(2);
 
-    delete(id, poster).andExpect(status().isNoContent());
+    remove(id, poster).andExpect(status().isNoContent());
 
     assertThat(diskFiles()).isZero();
   }
@@ -102,7 +103,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
     long id = job("OPEN");
     ApplicationFixture.insert(jdbc, id, workerId, "CANCELED");
 
-    delete(id, poster)
+    remove(id, poster)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
@@ -114,7 +115,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   void otherMemberOpenIsForbidden() throws Exception {
     long id = job("OPEN");
 
-    delete(id, other)
+    remove(id, other)
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
@@ -126,7 +127,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   void otherMemberRejectedIsNotFound() throws Exception {
     long id = job("REJECTED");
 
-    delete(id, other)
+    remove(id, other)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
@@ -136,7 +137,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] 없는 id를 삭제하면 404 NOT_FOUND다")
   void missingIsNotFound() throws Exception {
-    delete(999_999L, poster)
+    remove(999_999L, poster)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -146,14 +147,14 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   void adminIsForbidden() throws Exception {
     long id = job("OPEN");
 
-    delete(id, admin)
+    remove(id, admin)
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
     assertThat(count("job_post", "id", id)).isEqualTo(1);
   }
 
-  private ResultActions delete(long id, MockHttpSession session) throws Exception {
+  private ResultActions remove(long id, MockHttpSession session) throws Exception {
     return mockMvc.perform(withToken(delete("/api/jobs/{id}", id)).session(session));
   }
 

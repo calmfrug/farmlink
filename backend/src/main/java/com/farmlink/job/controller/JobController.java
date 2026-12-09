@@ -70,6 +70,12 @@ public class JobController {
     jobService.deleteFile(id, fileId, login.id());
   }
 
+  @DeleteMapping("/api/jobs/{id:\\d+}")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void delete(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    jobService.delete(id, login.id());
+  }
+
   @GetMapping("/api/jobs")
   PageResponse<JobSummary> search(
       @AuthenticationPrincipal LoginMember login,
