@@ -1985,6 +1985,24 @@
       }
     },
     "/api/jobs/{id}" : {
+      "delete" : {
+        "operationId" : "delete",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      },
       "get" : {
         "operationId" : "get",
         "parameters" : [ {
