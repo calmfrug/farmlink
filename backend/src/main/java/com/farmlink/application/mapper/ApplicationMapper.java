@@ -2,8 +2,12 @@ package com.farmlink.application.mapper;
 
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
+import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.ScheduleOwner;
+import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.job.dto.MyApplicationRef;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -84,4 +88,21 @@ public interface ApplicationMapper {
       @Param("offset") long offset);
 
   long countByJob(@Param("jobId") Long jobId, @Param("status") ApplicationStatus status);
+
+  ScheduleOwner findScheduleOwner(@Param("scheduleId") Long scheduleId);
+
+  WorkSchedule findScheduleByIdForUpdate(@Param("scheduleId") Long scheduleId);
+
+  List<WorkSchedule> findSchedulesByApplication(@Param("applicationId") Long applicationId);
+
+  void markAttendance(
+      @Param("scheduleId") Long scheduleId,
+      @Param("attendance") Attendance attendance,
+      @Param("checkedAt") LocalDateTime checkedAt,
+      @Param("checkedBy") CheckedBy checkedBy);
+
+  void finish(
+      @Param("id") Long id,
+      @Param("status") ApplicationStatus status,
+      @Param("finishedAt") LocalDateTime finishedAt);
 }

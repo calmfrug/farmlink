@@ -169,4 +169,35 @@
     WHERE a.job_post_id = #{jobId}
     <if test="status != null">AND a.status = #{status}</if>
   </select>
+
+  <sql id="scheduleColumns">
+    id, application_id, worker_id, work_date, attendance, checked_at, checked_by
+  </sql>
+
+  <select id="findScheduleOwner" resultType="com.farmlink.application.domain.ScheduleOwner">
+    SELECT s.application_id, a.job_post_id, a.applicant_id
+    FROM work_schedule s
+    JOIN job_application a ON a.id = s.application_id
+    WHERE s.id = #{scheduleId}
+  </select>
+
+  <select id="findScheduleByIdForUpdate" resultType="com.farmlink.application.domain.WorkSchedule">
+    SELECT <include refid="scheduleColumns"/> FROM work_schedule WHERE id = #{scheduleId} FOR UPDATE
+  </select>
+
+  <select id="findSchedulesByApplication" resultType="com.farmlink.application.domain.WorkSchedule">
+    SELECT <include refid="scheduleColumns"/> FROM work_schedule
+    WHERE application_id = #{applicationId}
+    ORDER BY work_date ASC, id ASC
+  </select>
+
+  <update id="markAttendance">
+    UPDATE work_schedule
+    SET attendance = #{attendance}, checked_at = #{checkedAt}, checked_by = #{checkedBy}
+    WHERE id = #{scheduleId}
+  </update>
+
+  <update id="finish">
+    UPDATE job_application SET status = #{status}, finished_at = #{finishedAt} WHERE id = #{id}
+  </update>
 </mapper>
