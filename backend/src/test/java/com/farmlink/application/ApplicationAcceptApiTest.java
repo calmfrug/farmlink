@@ -1,0 +1,253 @@
+package com.farmlink.application;
+
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
+
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder encoder;
+
+  private long posterId;
+  private long workerId;
+  private LocalDate today;
+  private MockHttpSession poster;
+  private MockHttpSession stranger;
+  private MockHttpSession admin;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    doReturn(NOW).when(clock).instant();
+    today = LocalDate.now(clock);
+    posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
+    workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "stranger@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    poster = login("poster@farm.com");
+    stranger = login("stranger@farm.com");
+    admin = login("admin@farm.com");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] 정원 3, 수락 0인 OPEN 공고의 APPLIED 지원을 수락하면 200 ACCEPTED, decidedAt·acceptedAt 기록, accepted_count 1, 공고 OPEN")
+  void acceptsApplied() throws Exception {
+    long jobId = job("OPEN", 3, 0, List.of(today.plusDays(3)));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACCEPTED"))
+        .andExpect(jsonPath("$.decidedAt").isNotEmpty())
+        .andExpect(jsonPath("$.acceptedAt").isNotEmpty())
+        .andExpect(jsonPath("$.applicant.id").value(workerId))
+        .andExpect(jsonPath("$.job.status").value("OPEN"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT accepted_at FROM job_application WHERE id = ?",
+                LocalDateTime.class,
+                applicationId))
+        .isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT decided_at FROM job_application WHERE id = ?",
+                LocalDateTime.class,
+                applicationId))
+        .isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+    assertThat(acceptedCount(jobId)).isEqualTo(1);
+    assertThat(jobStatus(jobId)).isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[APP-02] 작업일 3개 공고를 수락하면 work_schedule에 3행이 PENDING이고 worker_id는 작업자다")
+  void createsSchedules() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(7), today.plusDays(3), today.plusDays(5));
+    long jobId = job("OPEN", 3, 0, dates);
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster).andExpect(status().isOk());
+
+    List<String> rows =
+        jdbc.query(
+            "SELECT work_date, attendance, worker_id FROM work_schedule WHERE application_id = ?"
+                + " ORDER BY id",
+            (rs, i) ->
+                rs.getString("work_date")
+                    + " "
+                    + rs.getString("attendance")
+                    + " "
+                    + rs.getLong("worker_id"),
+            applicationId);
+    assertThat(rows)
+        .containsExactly(
+            today.plusDays(3) + " PENDING " + workerId,
+            today.plusDays(5) + " PENDING " + workerId,
+            today.plusDays(7) + " PENDING " + workerId);
+  }
+
+  @Test
+  @DisplayName("[APP-02] 정원 2, 수락 1인 공고를 수락하면 accepted_count 2이고 공고가 CLOSED가 된다")
+  void closesWhenFull() throws Exception {
+    long jobId = job("OPEN", 2, 1, List.of(today.plusDays(3)));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.job.status").value("CLOSED"));
+
+    assertThat(acceptedCount(jobId)).isEqualTo(2);
+    assertThat(jobStatus(jobId)).isEqualTo("CLOSED");
+  }
+
+  @Test
+  @DisplayName("[APP-02] 정원이 차서 CLOSED인 공고의 다른 APPLIED 지원을 수락하면 409 HEADCOUNT_FULL이다")
+  void headcountFull() throws Exception {
+    long jobId = job("CLOSED", 2, 2, List.of(today.plusDays(3)));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+    assertThat(acceptedCount(jobId)).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[APP-02] 첫 작업일이 오늘인 OPEN 공고를 수락하면 409 INVALID_STATE다 (D1)")
+  void firstWorkDateToday() throws Exception {
+    long jobId = job("OPEN", 3, 0, List.of(today));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    accept(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+    assertThat(acceptedCount(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[APP-02] 다른 회원의 OPEN 공고에 온 지원을 수락하면 403 FORBIDDEN이다")
+  void strangerIsForbidden() throws Exception {
+    long applicationId = applied();
+
+    accept(applicationId, stranger)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[APP-02] 작성자가 SUSPENDED인 공고의 지원을 다른 회원이 수락하면 404 NOT_FOUND다 (D12)")
+  void strangerOfHiddenJobIsNotFound() throws Exception {
+    long applicationId = applied();
+    jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
+
+    accept(applicationId, stranger)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[APP-02] ADMIN이 수락을 호출하면 403 FORBIDDEN이다")
+  void adminIsForbidden() throws Exception {
+    long applicationId = applied();
+
+    accept(applicationId, admin)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[APP-02] 없는 지원 id를 수락하면 404 NOT_FOUND다")
+  void unknownApplicationIsNotFound() throws Exception {
+    accept(999_999L, poster)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  private long applied() {
+    long jobId = job("OPEN", 3, 0, List.of(today.plusDays(3)));
+    return ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+  }
+
+  private long job(String status, int headcount, int accepted, List<LocalDate> dates) {
+    long jobId =
+        JobFixture.insert(jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), dates);
+    jdbc.update(
+        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
+        headcount,
+        accepted,
+        jobId);
+    return jobId;
+  }
+
+  private int acceptedCount(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId);
+  }
+
+  private String jobStatus(long jobId) {
+    return jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId);
+  }
+
+  private String statusOf(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT status FROM job_application WHERE id = ?", String.class, applicationId);
+  }
+
+  private ResultActions accept(long applicationId, MockHttpSession session) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/applications/{id}/accept", applicationId)).session(session));
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+}

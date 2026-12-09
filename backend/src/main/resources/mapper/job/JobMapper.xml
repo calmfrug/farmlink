@@ -151,8 +151,8 @@
 
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, daily_wage, description, first_work_date, last_work_date, status,
-           created_at, updated_at
+           end_time, headcount, accepted_count, daily_wage, description, first_work_date,
+           last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
     FOR UPDATE
@@ -205,6 +205,12 @@
     SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}
     WHERE id = #{id}
   </update>
+  <update id="updateAccepted">
+    UPDATE job_post
+    SET accepted_count = #{acceptedCount}, status = #{status}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
   <select id="findStoredNames" resultType="string">
     SELECT stored_name FROM job_post_file WHERE job_post_id = #{jobPostId} ORDER BY id
   </select>

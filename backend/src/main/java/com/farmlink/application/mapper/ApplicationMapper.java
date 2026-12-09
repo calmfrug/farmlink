@@ -5,6 +5,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.job.dto.MyApplicationRef;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -44,6 +45,13 @@ public interface ApplicationMapper {
       @Param("id") Long id,
       @Param("decidedAt") LocalDateTime decidedAt,
       @Param("reason") String reason);
+
+  void accept(@Param("id") Long id, @Param("acceptedAt") LocalDateTime acceptedAt);
+
+  void insertSchedules(
+      @Param("applicationId") Long applicationId,
+      @Param("workerId") Long workerId,
+      @Param("workDates") List<LocalDate> workDates);
 
   ApplicationRow findRowById(@Param("id") Long id);
 

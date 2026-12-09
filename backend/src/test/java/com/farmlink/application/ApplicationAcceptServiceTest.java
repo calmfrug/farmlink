@@ -1,0 +1,159 @@
+package com.farmlink.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationItemConverter;
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.service.MemberService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class ApplicationAcceptServiceTest {
+
+  private static final long APPLICATION_ID = 3L;
+  private static final long JOB_ID = 5L;
+  private static final long POSTER_ID = 7L;
+  private static final long WORKER_ID = 9L;
+  private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+
+  private final ApplicationMapper mapper = mock(ApplicationMapper.class);
+  private final JobService jobService = mock(JobService.class);
+  private final MemberService memberService = mock(MemberService.class);
+  private final ApplicationService service =
+      new ApplicationService(
+          mapper,
+          jobService,
+          memberService,
+          new StaticListableBeanFactory(Map.of())
+              .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
+          new ApplicationItemConverter(),
+          CLOCK);
+
+  @ParameterizedTest
+  @EnumSource(
+      value = JobStatus.class,
+      names = {"PENDING", "COMPLETED", "CANCELED"})
+  @DisplayName("[APP-02] PENDING·COMPLETED·CANCELED 공고의 지원을 수락하면 409 INVALID_STATE다")
+  void notAcceptableJobStatus(JobStatus jobStatus) {
+    given(jobStatus, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+
+    assertInvalidState(ErrorCode.INVALID_STATE);
+  }
+
+  @Test
+  @DisplayName("[APP-02] 정원 미달인데 CLOSED인 공고의 지원을 수락하면 409 INVALID_STATE다 (검사 5)")
+  void closedWithoutFullHeadcount() {
+    given(
+        JobStatus.CLOSED, TODAY.plusDays(3), 3, 1, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+
+    assertInvalidState(ErrorCode.INVALID_STATE);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] 첫 작업일이 오늘이고 정원이 찬 CLOSED 공고를 수락하면 HEADCOUNT_FULL이 아니라 INVALID_STATE다 (검사 3이 4보다 앞)")
+  void dateCheckPrecedesHeadcountCheck() {
+    given(JobStatus.CLOSED, TODAY, 3, 3, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+
+    assertInvalidState(ErrorCode.INVALID_STATE);
+  }
+
+  @Test
+  @DisplayName("[APP-02] 정원이 찬 공고를 수락하면 HEADCOUNT_FULL이다 (검사 4)")
+  void headcountFull() {
+    given(
+        JobStatus.CLOSED, TODAY.plusDays(3), 3, 3, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+
+    assertInvalidState(ErrorCode.HEADCOUNT_FULL);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = ApplicationStatus.class,
+      names = {"CANCELED", "REJECTED"})
+  @DisplayName("[APP-02] CANCELED·REJECTED 지원을 수락하면 409 INVALID_STATE다 (검사 6)")
+  void notAppliedApplication(ApplicationStatus status) {
+    given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, status, MemberStatus.ACTIVE);
+
+    assertInvalidState(ErrorCode.INVALID_STATE);
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = MemberStatus.class,
+      names = {"SUSPENDED", "WITHDRAWN"})
+  @DisplayName(
+      "[APP-02] (E-15) 잠근 뒤 읽은 지원자가 SUSPENDED·WITHDRAWN이면 409 INVALID_STATE이고 정원과 근무를 바꾸지 않는다")
+  void applicantNotActive(MemberStatus applicantStatus) {
+    given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, applicantStatus);
+
+    assertInvalidState(ErrorCode.INVALID_STATE);
+    verify(jobService, never()).increaseAccepted(any());
+  }
+
+  private void assertInvalidState(ErrorCode expected) {
+    assertThatThrownBy(() -> service.accept(APPLICATION_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(expected));
+    verify(mapper, never()).insertSchedules(any(), any(), any());
+    verify(mapper, never()).accept(any(), any());
+  }
+
+  private void given(
+      JobStatus jobStatus,
+      LocalDate firstWorkDate,
+      int headcount,
+      int acceptedCount,
+      ApplicationStatus applicationStatus,
+      MemberStatus applicantStatus) {
+    JobApplication application = new JobApplication();
+    ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
+    ReflectionTestUtils.setField(application, "jobPostId", JOB_ID);
+    ReflectionTestUtils.setField(application, "applicantId", WORKER_ID);
+    ReflectionTestUtils.setField(application, "status", applicationStatus);
+    JobPost post = new JobPost();
+    ReflectionTestUtils.setField(post, "id", JOB_ID);
+    ReflectionTestUtils.setField(post, "posterId", POSTER_ID);
+    ReflectionTestUtils.setField(post, "status", jobStatus);
+    ReflectionTestUtils.setField(post, "firstWorkDate", firstWorkDate);
+    ReflectionTestUtils.setField(post, "headcount", headcount);
+    ReflectionTestUtils.setField(post, "acceptedCount", acceptedCount);
+    when(mapper.findById(APPLICATION_ID)).thenReturn(application);
+    when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
+    when(memberService.lockForShare(List.of(WORKER_ID, POSTER_ID)))
+        .thenReturn(
+            List.of(
+                new MemberLock(WORKER_ID, MemberType.USER, applicantStatus),
+                new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
+  }
+}

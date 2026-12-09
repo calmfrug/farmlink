@@ -71,4 +71,9 @@ public class ApplicationController {
       @Valid @RequestBody(required = false) ApplicationRejectRequest request) {
     return applicationService.reject(id, login.id(), request == null ? null : request.reason());
   }
+
+  @PostMapping("/api/applications/{id:\\d+}/accept")
+  ApplicationItem accept(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return applicationService.accept(id, login.id());
+  }
 }

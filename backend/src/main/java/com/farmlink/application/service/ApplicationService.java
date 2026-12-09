@@ -21,6 +21,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -132,6 +133,45 @@ public class ApplicationService {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.reject(applicationId, now, reason);
     return converter.toPosterItem(mapper.findRowById(applicationId));
+  }
+
+  @Transactional
+  public ApplicationItem accept(Long applicationId, Long posterId) {
+    JobApplication found = mapper.findById(applicationId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
+    List<MemberLock> locks =
+        memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    requireAcceptable(job, application, locks, now.toLocalDate());
+    mapper.insertSchedules(
+        applicationId, application.getApplicantId(), jobService.workDates(job.getId()));
+    mapper.accept(applicationId, now);
+    jobService.increaseAccepted(job);
+    return converter.toPosterItem(mapper.findRowById(applicationId));
+  }
+
+  private static void requireAcceptable(
+      JobPost job, JobApplication application, List<MemberLock> locks, LocalDate today) {
+    if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (!today.isBefore(job.getFirstWorkDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (job.getAcceptedCount() >= job.getHeadcount()) {
+      throw new BusinessException(ErrorCode.HEADCOUNT_FULL);
+    }
+    if (job.getStatus() == JobStatus.CLOSED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (application.getStatus() != ApplicationStatus.APPLIED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    requireActive(application.getApplicantId(), locks);
   }
 
   @Transactional(readOnly = true)
