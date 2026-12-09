@@ -146,6 +146,30 @@ jobs:
           fi
           python3 scripts/check_traceability.py ${base:+--base "$base"}
 
+  # 기준 대비 새로 더한 줄만 본다. 이미 있던 주석·억제는 막지 않는다.
+  ratchet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 새 주석·검사 억제·번역투
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          python3 scripts/test_check_ratchet.py
+          if [ -n "$BASE_REF" ]; then
+            git fetch --depth=1 origin "$BASE_REF" && base=FETCH_HEAD
+          elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            git fetch --depth=1 origin "$BEFORE" && base=FETCH_HEAD
+          else
+            echo "기준 없음: 건너뜀"; exit 0
+          fi
+          python3 scripts/check_ratchet.py --base "$base"
+
   e2e:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
