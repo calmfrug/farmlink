@@ -147,22 +147,21 @@ public class ApplicationService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void cancelAllByJob(Long jobId, LocalDate today, String reason) {
+  public void cancelAllByJob(Long jobId, LocalDateTime canceledAt, String reason) {
     JobPost job = jobService.lockForUpdate(jobId);
-    List<JobApplication> targets = mapper.findActiveByJob(jobId);
+    List<JobApplication> unlocked = mapper.findActiveByJob(jobId);
     Set<Long> memberIds = new TreeSet<>();
     memberIds.add(job.getPosterId());
-    targets.stream()
+    unlocked.stream()
         .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED)
         .forEach(a -> memberIds.add(a.getApplicantId()));
     memberService.lockForShare(memberIds);
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    for (JobApplication application : targets) {
+    for (JobApplication application : mapper.findActiveByJobForUpdate(jobId)) {
       if (application.getStatus() == ApplicationStatus.ACCEPTED) {
         cancelAccepted(
-            application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, now);
+            application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
       } else {
-        mapper.cancel(application.getId(), CanceledBy.POSTER, now, reason);
+        mapper.cancel(application.getId(), CanceledBy.POSTER, canceledAt, reason);
       }
     }
   }

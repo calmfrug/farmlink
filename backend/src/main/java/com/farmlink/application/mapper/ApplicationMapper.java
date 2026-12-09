@@ -37,6 +37,8 @@ public interface ApplicationMapper {
 
   List<JobApplication> findActiveByJob(@Param("jobId") Long jobId);
 
+  List<JobApplication> findActiveByJobForUpdate(@Param("jobId") Long jobId);
+
   void cancel(
       @Param("id") Long id,
       @Param("canceledBy") CanceledBy canceledBy,

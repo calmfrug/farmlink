@@ -260,7 +260,7 @@ public class JobService {
     LocalDate today = now.toLocalDate();
     requireCancelable(post, today);
     mapper.cancelPost(jobId, request.reason(), now);
-    eventPublisher.publishEvent(new JobCanceledEvent(jobId, today, request.reason()));
+    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
     return get(jobId, posterId, false);
   }
 

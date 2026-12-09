@@ -83,7 +83,7 @@ class JobCancelServiceTest {
     assertThat(result).isSameAs(detail);
     InOrder order = inOrder(mapper, publisher);
     order.verify(mapper).cancelPost(JOB_ID, REASON, NOW);
-    order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, TODAY, REASON));
+    order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, NOW, REASON));
     verify(mapper, never()).updateStatus(any(), any(), any(), any());
   }
 
