@@ -145,11 +145,11 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
   @DisplayName("로그아웃한 세션으로 보호 경로를 부르면 401 UNAUTHORIZED다")
   void logoutInvalidatesSession() throws Exception {
     MockHttpSession session = session("USER");
-    mockMvc.perform(get("/api/applications/mine").session(session)).andExpect(status().isOk());
+    mockMvc.perform(get("/api/probe/protected").session(session)).andExpect(status().isOk());
     logout(session);
 
     mockMvc
-        .perform(get("/api/applications/mine").session(session))
+        .perform(get("/api/probe/protected").session(session))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
@@ -176,7 +176,7 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
       return "ok";
     }
 
-    @GetMapping("/api/applications/mine")
+    @GetMapping("/api/probe/protected")
     String mine() {
       return "ok";
     }

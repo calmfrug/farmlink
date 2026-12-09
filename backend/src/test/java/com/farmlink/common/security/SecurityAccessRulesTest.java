@@ -94,7 +94,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("비로그인이 보호된 GET을 부르면 401 UNAUTHORIZED JSON이고 X-Request-Id가 있다")
   void anonymousProtectedGet() throws Exception {
     mockMvc
-        .perform(get("/api/applications/mine"))
+        .perform(get("/api/probe/protected"))
         .andExpect(status().isUnauthorized())
         .andExpect(header().exists("X-Request-Id"))
         .andExpect(content().contentTypeCompatibleWith("application/json"))
@@ -115,7 +115,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("ADMIN 세션이 USER 전용 경로를 부르면 403 FORBIDDEN이다")
   void adminOnUserOnlyPath() throws Exception {
     mockMvc
-        .perform(get("/api/applications/mine").with(user("member").roles("ADMIN")))
+        .perform(get("/api/probe/protected").with(user("member").roles("ADMIN")))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
@@ -157,7 +157,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("비로그인이 GET만 있는 보호 경로를 토큰과 함께 PUT하면 401 UNAUTHORIZED다")
   void anonymousPutOnGetOnlyPath() throws Exception {
     mockMvc
-        .perform(withToken(put("/api/applications/mine")))
+        .perform(withToken(put("/api/probe/protected")))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
@@ -166,7 +166,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
   @DisplayName("USER 세션이 GET만 있는 경로를 토큰과 함께 PUT하면 405 METHOD_NOT_ALLOWED와 Allow 헤더다")
   void userPutOnGetOnlyPath() throws Exception {
     mockMvc
-        .perform(withToken(put("/api/applications/mine")).with(user("member").roles("USER")))
+        .perform(withToken(put("/api/probe/protected")).with(user("member").roles("USER")))
         .andExpect(status().isMethodNotAllowed())
         .andExpect(header().string("Allow", containsString("GET")))
         .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
@@ -243,7 +243,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
       return "ok";
     }
 
-    @GetMapping("/api/applications/mine")
+    @GetMapping("/api/probe/protected")
     String applicationsMine() {
       return "ok";
     }

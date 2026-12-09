@@ -11,6 +11,11 @@ public final class ApplicationFixture {
   private ApplicationFixture() {}
 
   public static long insert(JdbcTemplate jdbc, long jobId, long applicantId, String status) {
+    return insert(jdbc, jobId, applicantId, status, APPLIED_AT);
+  }
+
+  public static long insert(
+      JdbcTemplate jdbc, long jobId, long applicantId, String status, LocalDateTime appliedAt) {
     GeneratedKeyHolder key = new GeneratedKeyHolder();
     jdbc.update(
         con -> {
@@ -23,7 +28,7 @@ public final class ApplicationFixture {
           ps.setLong(2, applicantId);
           ps.setString(3, status);
           ps.setString(4, "CANCELED".equals(status) ? "APPLICANT" : null);
-          ps.setObject(5, APPLIED_AT);
+          ps.setObject(5, appliedAt);
           return ps;
         },
         key);
