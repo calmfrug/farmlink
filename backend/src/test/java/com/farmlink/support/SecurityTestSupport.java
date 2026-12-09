@@ -8,7 +8,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextImpl;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
-import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.AbstractMockHttpServletRequestBuilder;
 
 public final class SecurityTestSupport {
 
@@ -26,7 +26,7 @@ public final class SecurityTestSupport {
     return session;
   }
 
-  public static MockHttpServletRequestBuilder withToken(MockHttpServletRequestBuilder builder) {
+  public static <B extends AbstractMockHttpServletRequestBuilder<B>> B withToken(B builder) {
     return builder.cookie(new Cookie("XSRF-TOKEN", TOKEN)).header("X-XSRF-TOKEN", TOKEN);
   }
 }
