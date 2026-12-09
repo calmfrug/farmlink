@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -45,6 +46,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 
@@ -113,6 +115,20 @@ class JobUpdateServiceTest {
 
     verifyAppliedStatus(JobStatus.PENDING);
     verify(mapper).updatePost(post);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 수정으로 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
+  void updateLocksJobPostThenPoster() {
+    when(post.getStatus()).thenReturn(JobStatus.OPEN);
+    when(checker.hasActiveApplication(JOB_ID)).thenReturn(false);
+
+    service.update(JOB_ID, POSTER_ID, request("title", "사과 수확 일손"));
+
+    InOrder order = inOrder(mapper, memberService);
+    order.verify(mapper).findPostForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(mapper).updatePost(post);
   }
 
   @ParameterizedTest(name = "{0}")

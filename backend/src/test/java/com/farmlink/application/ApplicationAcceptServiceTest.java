@@ -3,11 +3,13 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -32,6 +34,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -120,6 +123,21 @@ class ApplicationAcceptServiceTest {
     verify(jobService, never()).increaseAccepted(any());
   }
 
+  @Test
+  @DisplayName("[APP-02] 수락은 job_post, 지원자·구인자 member FOR SHARE, 지원 FOR UPDATE, 근무 INSERT 순서로 호출한다")
+  void acceptLocksInOrder() {
+    given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+
+    when(mapper.findRowById(APPLICATION_ID)).thenReturn(row(ApplicationStatus.ACCEPTED));
+    service.accept(APPLICATION_ID, POSTER_ID);
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(jobService).lockOwnedForUpdate(JOB_ID, POSTER_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).insertSchedules(any(), any(), any());
+  }
+
   private void assertInvalidState(ErrorCode expected) {
     assertThatThrownBy(() -> service.accept(APPLICATION_ID, POSTER_ID))
         .isInstanceOfSatisfying(
@@ -155,5 +173,30 @@ class ApplicationAcceptServiceTest {
             List.of(
                 new MemberLock(WORKER_ID, MemberType.USER, applicantStatus),
                 new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
+  }
+
+  private static ApplicationRow row(ApplicationStatus status) {
+    return new ApplicationRow(
+        APPLICATION_ID,
+        status,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        JOB_ID,
+        "공고",
+        JobStatus.OPEN,
+        null,
+        null,
+        1,
+        POSTER_ID,
+        "구인자",
+        WORKER_ID,
+        "작업자",
+        "SPROUT");
   }
 }

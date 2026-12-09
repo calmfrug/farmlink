@@ -3,12 +3,15 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.application.domain.ApplicationRow;
+import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
@@ -32,10 +35,12 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 class ApplicationApplyServiceTest {
 
+  private static final long APPLICATION_ID = 3L;
   private static final long JOB_ID = 5L;
   private static final long POSTER_ID = 7L;
   private static final long WORKER_ID = 9L;
@@ -67,6 +72,22 @@ class ApplicationApplyServiceTest {
 
     verify(mapper, never()).insert(any());
     verifyNoInteractions(blockPolicy);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 지원은 job_post, 지원자·구인자 member FOR SHARE, member_block, 지원 INSERT 순서로 호출한다")
+  void applyLocksInOrder() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.ACTIVE);
+
+    when(mapper.findRowById(any())).thenReturn(row(ApplicationStatus.APPLIED));
+    service.apply(JOB_ID, WORKER_ID);
+
+    InOrder order = inOrder(jobService, memberService, blockPolicy, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(blockPolicy).isBlocked(WORKER_ID, POSTER_ID);
+    order.verify(mapper).insert(any());
   }
 
   @Test
@@ -132,5 +153,30 @@ class ApplicationApplyServiceTest {
             List.of(
                 new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
                 new MemberLock(WORKER_ID, MemberType.USER, workerStatus)));
+  }
+
+  private static ApplicationRow row(ApplicationStatus status) {
+    return new ApplicationRow(
+        APPLICATION_ID,
+        status,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        JOB_ID,
+        "공고",
+        JobStatus.OPEN,
+        null,
+        null,
+        1,
+        POSTER_ID,
+        "구인자",
+        WORKER_ID,
+        "작업자",
+        "SPROUT");
   }
 }

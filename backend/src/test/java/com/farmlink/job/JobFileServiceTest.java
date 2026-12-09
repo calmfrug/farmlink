@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -39,6 +40,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
@@ -145,6 +147,37 @@ class JobFileServiceTest {
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
     verify(mapper).updateStatus(JOB_ID, JobStatus.PENDING, null, NOW);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사진을 올려 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
+  void addFileLocksJobPostThenPoster() {
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    stubValidAndStore();
+
+    service.addFile(JOB_ID, POSTER_ID, FILE);
+
+    InOrder order = inOrder(mapper, memberService);
+    order.verify(mapper).findPostForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(mapper).insertFile(any(JobPostFile.class));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사진을 지워 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
+  void deleteFileLocksJobPostThenPoster() {
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    when(mapper.findFileOfJob(JOB_ID, FILE_ID))
+        .thenReturn(new JobFileRow(FILE_ID, JOB_ID, "s", "image/png"));
+
+    service.deleteFile(JOB_ID, FILE_ID, POSTER_ID);
+
+    InOrder order = inOrder(mapper, memberService);
+    order.verify(mapper).findPostForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(mapper).deleteFile(FILE_ID);
   }
 
   @Test
