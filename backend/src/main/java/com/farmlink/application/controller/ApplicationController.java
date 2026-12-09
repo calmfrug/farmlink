@@ -4,14 +4,19 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.dto.ApplicationCancelRequest;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationRejectRequest;
+import com.farmlink.application.dto.AttendanceRequest;
+import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
 import jakarta.validation.Valid;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -75,5 +80,18 @@ public class ApplicationController {
   @PostMapping("/api/applications/{id:\\d+}/accept")
   ApplicationItem accept(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
     return applicationService.accept(id, login.id());
+  }
+
+  @GetMapping("/api/applications/{id:\\d+}/schedules")
+  List<ScheduleItem> schedules(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return applicationService.getSchedules(id, login.id());
+  }
+
+  @PatchMapping("/api/schedules/{id:\\d+}/attendance")
+  AttendanceResult checkAttendance(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody AttendanceRequest request) {
+    return applicationService.checkAttendance(id, login.id(), request);
   }
 }

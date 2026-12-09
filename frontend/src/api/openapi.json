@@ -211,6 +211,32 @@
         },
         "type" : "object"
       },
+      "AttendanceRequest" : {
+        "properties" : {
+          "attendance" : {
+            "enum" : [ "ATTENDED", "NO_SHOW" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "attendance" ],
+        "type" : "object"
+      },
+      "AttendanceResult" : {
+        "properties" : {
+          "applicationStatus" : {
+            "enum" : [ "ACCEPTED", "COMPLETED", "NO_SHOW" ],
+            "type" : "string"
+          },
+          "schedule" : {
+            "$ref" : "#/components/schemas/ScheduleItem"
+          },
+          "settlementId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -1017,6 +1043,35 @@
         "required" : [ "reason" ],
         "type" : "object"
       },
+      "ScheduleItem" : {
+        "properties" : {
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "attendance" : {
+            "enum" : [ "PENDING", "ATTENDED", "NO_SHOW" ],
+            "type" : "string"
+          },
+          "checkedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkedBy" : {
+            "enum" : [ "POSTER", "SYSTEM" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "SignupRequest" : {
         "properties" : {
           "email" : {
@@ -1773,6 +1828,36 @@
         "tags" : [ "application-controller" ]
       }
     },
+    "/api/applications/{id}/schedules" : {
+      "get" : {
+        "operationId" : "schedules",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/ScheduleItem"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "application-controller" ]
+      }
+    },
     "/api/auth/csrf" : {
       "get" : {
         "operationId" : "csrf",
@@ -2398,6 +2483,43 @@
           }
         },
         "tags" : [ "member-controller" ]
+      }
+    },
+    "/api/schedules/{id}/attendance" : {
+      "patch" : {
+        "operationId" : "checkAttendance",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttendanceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendanceResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "application-controller" ]
       }
     }
   },

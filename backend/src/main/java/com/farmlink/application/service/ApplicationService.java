@@ -2,12 +2,20 @@ package com.farmlink.application.service;
 
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
+import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.ScheduleOwner;
+import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
+import com.farmlink.application.dto.AttendanceRequest;
+import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.common.block.NoMemberBlockPolicy;
+import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
@@ -23,6 +31,7 @@ import com.farmlink.member.service.MemberService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Set;
@@ -35,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ApplicationService {
+  static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
@@ -250,6 +260,82 @@ public class ApplicationService {
             .map(converter::toPosterItem)
             .toList();
     return PageResponse.of(content, page, mapper.countByJob(jobId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public List<ScheduleItem> getSchedules(Long applicationId, Long actorId) {
+    ApplicationRow row = mapper.findRowById(applicationId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!actorId.equals(row.applicantId()) && !actorId.equals(row.posterId())) {
+      throw notParty(row.jobId(), actorId);
+    }
+    return mapper.findSchedulesByApplication(applicationId).stream()
+        .map(ApplicationService::toScheduleItem)
+        .toList();
+  }
+
+  @Transactional
+  public AttendanceResult checkAttendance(
+      Long scheduleId, Long posterId, AttendanceRequest request) {
+    ScheduleOwner owner = mapper.findScheduleOwner(scheduleId);
+    if (owner == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockOwnedForUpdate(owner.jobPostId(), posterId);
+    memberService.lockForShare(List.of(owner.applicantId(), job.getPosterId()));
+    JobApplication application = mapper.findByIdForUpdate(owner.applicationId());
+    if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    WorkSchedule schedule = mapper.findScheduleByIdForUpdate(scheduleId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (schedule == null || schedule.attendance() != Attendance.PENDING) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (now.toLocalDate().isBefore(schedule.workDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_WORK_DATE_REASON);
+    }
+    mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
+    ApplicationStatus status = finishIfAllChecked(application.getId(), now);
+    WorkSchedule checked =
+        new WorkSchedule(
+            schedule.id(),
+            schedule.applicationId(),
+            schedule.workerId(),
+            schedule.workDate(),
+            request.attendance().attendance(),
+            now,
+            CheckedBy.POSTER);
+    return new AttendanceResult(
+        toScheduleItem(checked), AttendanceResult.AttendanceApplicationStatus.from(status), null);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ApplicationStatus finishIfAllChecked(Long applicationId, LocalDateTime now) {
+    List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
+    if (schedules.stream().anyMatch(s -> s.attendance() == Attendance.PENDING)) {
+      return ApplicationStatus.ACCEPTED;
+    }
+    boolean anyAttended = schedules.stream().anyMatch(s -> s.attendance() == Attendance.ATTENDED);
+    ApplicationStatus finished =
+        anyAttended ? ApplicationStatus.COMPLETED : ApplicationStatus.NO_SHOW;
+    mapper.finish(applicationId, finished, now);
+    return finished;
+  }
+
+  private static ScheduleItem toScheduleItem(WorkSchedule schedule) {
+    LocalDateTime checkedAt = schedule.checkedAt();
+    OffsetDateTime offset =
+        checkedAt == null ? null : checkedAt.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
+    return new ScheduleItem(
+        schedule.id(),
+        schedule.applicationId(),
+        schedule.workDate(),
+        schedule.attendance(),
+        offset,
+        schedule.checkedBy());
   }
 
   private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {

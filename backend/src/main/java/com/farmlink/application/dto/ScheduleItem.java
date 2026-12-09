@@ -1,0 +1,14 @@
+package com.farmlink.application.dto;
+
+import com.farmlink.application.domain.Attendance;
+import com.farmlink.application.domain.CheckedBy;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+
+public record ScheduleItem(
+    Long id,
+    Long applicationId,
+    LocalDate workDate,
+    Attendance attendance,
+    OffsetDateTime checkedAt,
+    CheckedBy checkedBy) {}
