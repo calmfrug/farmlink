@@ -19,6 +19,7 @@ import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.AttendanceResult.AttendanceApplicationStatus;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
@@ -30,6 +31,7 @@ import com.farmlink.member.service.MemberService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -76,9 +78,9 @@ class ApplicationAttendanceServiceTest {
 
     AttendanceResult result = check(AttendanceChoice.ATTENDED);
 
-    assertThat(result.applicationStatus()).isEqualTo(ApplicationStatus.COMPLETED);
+    assertThat(result.applicationStatus()).isEqualTo(AttendanceApplicationStatus.COMPLETED);
     verify(mapper)
-        .finish(any(), org.mockito.ArgumentMatchers.eq(ApplicationStatus.COMPLETED), any());
+        .finish(APPLICATION_ID, ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 4, 1, 12, 0));
   }
 
   @Test
@@ -94,7 +96,7 @@ class ApplicationAttendanceServiceTest {
 
     AttendanceResult result = check(AttendanceChoice.ATTENDED);
 
-    assertThat(result.applicationStatus()).isEqualTo(ApplicationStatus.ACCEPTED);
+    assertThat(result.applicationStatus()).isEqualTo(AttendanceApplicationStatus.ACCEPTED);
     assertThat(result.schedule().checkedBy()).isEqualTo(CheckedBy.POSTER);
     verify(mapper, never()).finish(any(), any(), any());
   }

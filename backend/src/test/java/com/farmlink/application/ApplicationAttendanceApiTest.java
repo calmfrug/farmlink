@@ -70,7 +70,8 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
 
     check(scheduleId, poster, "ATTENDED")
         .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"))
+        .andExpect(jsonPath("$.message").value("작업일 당일부터 출근을 처리할 수 있습니다."));
 
     assertThat(attendanceOf(scheduleId)).isEqualTo("PENDING");
   }
@@ -124,7 +125,7 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.applicationStatus").value("NO_SHOW"));
 
     assertThat(statusOf(applicationId)).isEqualTo("NO_SHOW");
-    assertThat(finishedAtOf(applicationId)).isNotNull();
+    assertThat(finishedAtOf(applicationId)).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0));
   }
 
   @Test

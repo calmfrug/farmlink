@@ -44,6 +44,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ApplicationService {
+  static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
@@ -290,10 +291,11 @@ public class ApplicationService {
     }
     WorkSchedule schedule = mapper.findScheduleByIdForUpdate(scheduleId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    if (schedule == null
-        || schedule.attendance() != Attendance.PENDING
-        || now.toLocalDate().isBefore(schedule.workDate())) {
+    if (schedule == null || schedule.attendance() != Attendance.PENDING) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (now.toLocalDate().isBefore(schedule.workDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_WORK_DATE_REASON);
     }
     mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
     ApplicationStatus status = finishIfAllChecked(application.getId(), now);
@@ -306,7 +308,8 @@ public class ApplicationService {
             request.attendance().attendance(),
             now,
             CheckedBy.POSTER);
-    return new AttendanceResult(toScheduleItem(checked), status, null);
+    return new AttendanceResult(
+        toScheduleItem(checked), AttendanceResult.AttendanceApplicationStatus.from(status), null);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

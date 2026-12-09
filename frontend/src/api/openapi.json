@@ -224,7 +224,7 @@
       "AttendanceResult" : {
         "properties" : {
           "applicationStatus" : {
-            "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
+            "enum" : [ "ACCEPTED", "COMPLETED", "NO_SHOW" ],
             "type" : "string"
           },
           "schedule" : {
