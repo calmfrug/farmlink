@@ -6,5 +6,9 @@ public enum JobStatus {
   OPEN,
   CLOSED,
   COMPLETED,
-  CANCELED
+  CANCELED;
+
+  public boolean isEditable() {
+    return this == PENDING || this == REJECTED || this == OPEN;
+  }
 }

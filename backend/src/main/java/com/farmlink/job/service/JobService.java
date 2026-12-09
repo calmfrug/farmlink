@@ -134,14 +134,14 @@ public class JobService {
     Viewer viewer = new Viewer(viewerId, admin);
     JobView view = requireViewable(jobId, viewer);
     JobDetailRow row = mapper.findDetailRow(view.id());
+    List<LocalDate> workDates = mapper.findWorkDates(view.id());
+    if (row == null || workDates.isEmpty()) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
     boolean ownerOrAdmin = admin || viewer.isMember(view.posterId());
     Long applicantId = viewerId != null && !admin ? viewerId : null;
     return converter.toDetail(
-        row,
-        mapper.findWorkDates(view.id()),
-        mapper.findFiles(view.id()),
-        ownerOrAdmin,
-        applicantId);
+        row, workDates, mapper.findFiles(view.id()), ownerOrAdmin, applicantId);
   }
 
   @Transactional(readOnly = true)
@@ -345,11 +345,7 @@ public class JobService {
   @Transactional
   public void delete(Long jobId, Long posterId) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
-    boolean deletable =
-        post.getStatus() == JobStatus.PENDING
-            || post.getStatus() == JobStatus.REJECTED
-            || post.getStatus() == JobStatus.OPEN;
-    if (!deletable || activityChecker.hasAnyApplication(jobId)) {
+    if (!post.getStatus().isEditable() || activityChecker.hasAnyApplication(jobId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     List<String> storedNames = mapper.findStoredNames(jobId);
@@ -378,9 +374,7 @@ public class JobService {
   }
 
   private JobStatus statusAfterEdit(JobStatus current, Long jobId, boolean restrictedItemChanged) {
-    boolean editable =
-        current == JobStatus.PENDING || current == JobStatus.REJECTED || current == JobStatus.OPEN;
-    if (!editable) {
+    if (!current.isEditable()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (current == JobStatus.OPEN && activityChecker.hasActiveApplication(jobId)) {

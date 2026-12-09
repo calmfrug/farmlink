@@ -2,7 +2,6 @@ package com.farmlink.job.service;
 
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.job.domain.JobDetailRow;
-import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
@@ -80,7 +79,7 @@ public class JobDetailConverter {
   }
 
   JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
-    boolean editable = isEditable(row.status());
+    boolean editable = row.status().isEditable();
     return toSummary(row, editable, editable && !jobIdsWithApplication.contains(row.id()));
   }
 
@@ -109,9 +108,5 @@ public class JobDetailConverter {
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         editable,
         deletable);
-  }
-
-  private static boolean isEditable(JobStatus status) {
-    return status == JobStatus.PENDING || status == JobStatus.REJECTED || status == JobStatus.OPEN;
   }
 }

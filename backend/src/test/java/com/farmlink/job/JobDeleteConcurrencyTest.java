@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -101,6 +102,54 @@ class JobDeleteConcurrencyTest extends SpyBeansIntegrationTestBase {
       assertThat(results.get(0)).isEqualTo("409INVALID_STATE");
       assertThat(applyResults).hasSize(WORKERS).containsOnly("201");
       assertThat(jobRows(jobId)).isEqualTo(1);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-13) 지원 이력이 없는 OPEN 공고에 삭제와 상세 조회를 동시에 보내면 상세는 200(작업일 1개 이상) 또는 404 NOT_FOUND이고 500이 없다")
+  void deleteAndDetailRace() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, encoder, "drace-poster@farm.com", "USER", "ACTIVE");
+    MockHttpSession poster = login("drace-poster@farm.com");
+    for (int round = 0; round < 40; round++) {
+      long jobId =
+          JobFixture.insert(
+              jdbc,
+              posterId,
+              "OPEN",
+              LocalDateTime.of(2031, 3, 1, 9, 0),
+              List.of(LocalDate.now(clock).plusDays(3)));
+      CountDownLatch start = new CountDownLatch(1);
+      List<Callable<String>> calls = new ArrayList<>();
+      calls.add(() -> {
+        start.await();
+        return "D"
+            + mockMvc
+                .perform(withToken(delete("/api/jobs/{id}", jobId)).session(poster))
+                .andReturn()
+                .getResponse()
+                .getStatus();
+      });
+      for (int i = 0; i < 30; i++) {
+        calls.add(() -> {
+          start.await();
+          var response =
+              mockMvc
+                  .perform(get("/api/jobs/{id}", jobId).session(poster))
+                  .andReturn()
+                  .getResponse();
+          if (response.getStatus() != 200) {
+            return "G" + response.getStatus();
+          }
+          List<Object> dates = JsonPath.read(response.getContentAsString(), "$.workDates");
+          return dates.isEmpty() ? "G200-empty" : "G200";
+        });
+      }
+
+      List<String> results = runAll(calls, start);
+
+      assertThat(results.get(0)).isEqualTo("D204");
+      assertThat(results.subList(1, results.size())).isSubsetOf("G200", "G404");
     }
   }
 

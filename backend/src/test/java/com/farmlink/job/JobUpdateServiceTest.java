@@ -16,6 +16,7 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.file.FileStorage;
+import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
@@ -99,6 +100,7 @@ class JobUpdateServiceTest {
                 TODAY.plusDays(10),
                 MemberStatus.ACTIVE));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
   }
 
   @Test
