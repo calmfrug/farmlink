@@ -149,6 +149,42 @@
     FOR UPDATE
   </select>
 
+  <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
+    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
+           end_time, headcount, daily_wage, description, first_work_date, last_work_date, status,
+           created_at, updated_at
+    FROM job_post
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
+  <select id="countFiles" resultType="int">
+    SELECT COUNT(*) FROM job_post_file WHERE job_post_id = #{jobPostId}
+  </select>
+
+  <insert id="insertFile" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO job_post_file
+      (job_post_id, original_name, stored_name, content_type, size_bytes, created_at)
+    VALUES
+      (#{jobPostId}, #{originalName}, #{storedName}, #{contentType}, #{sizeBytes}, #{createdAt})
+  </insert>
+
+  <select id="findFileOfJob" resultType="com.farmlink.job.domain.JobFileRow">
+    SELECT id, job_post_id, stored_name, content_type
+    FROM job_post_file
+    WHERE id = #{fileId} AND job_post_id = #{jobPostId}
+  </select>
+
+  <select id="findFileRow" resultType="com.farmlink.job.domain.JobFileRow">
+    SELECT id, job_post_id, stored_name, content_type
+    FROM job_post_file
+    WHERE id = #{fileId}
+  </select>
+
+  <delete id="deleteFile">
+    DELETE FROM job_post_file WHERE id = #{fileId}
+  </delete>
+
   <update id="updateStatus">
     UPDATE job_post
     SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}

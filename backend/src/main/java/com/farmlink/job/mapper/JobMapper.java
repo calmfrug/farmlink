@@ -1,7 +1,9 @@
 package com.farmlink.job.mapper;
 
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
@@ -71,4 +73,16 @@ public interface JobMapper {
       @Param("status") JobStatus status,
       @Param("rejectReason") String rejectReason,
       @Param("now") LocalDateTime now);
+
+  JobPost findPostForUpdate(@Param("id") Long id);
+
+  int countFiles(@Param("jobPostId") Long jobPostId);
+
+  void insertFile(JobPostFile file);
+
+  JobFileRow findFileOfJob(@Param("jobPostId") Long jobPostId, @Param("fileId") Long fileId);
+
+  JobFileRow findFileRow(@Param("fileId") Long fileId);
+
+  int deleteFile(@Param("fileId") Long fileId);
 }

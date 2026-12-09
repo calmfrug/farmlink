@@ -7,12 +7,19 @@ import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.file.FileStorage;
+import com.farmlink.common.file.JobFilesDeletedEvent;
+import com.farmlink.common.file.StoredFile;
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
+import com.farmlink.job.dto.JobFileContent;
+import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
@@ -28,16 +35,30 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class JobService {
+
+  private static final Logger log = LoggerFactory.getLogger(JobService.class);
 
   private final JobMapper mapper;
   private final MemberService memberService;
   private final CommonCodeService commonCodeService;
   private final JobDetailConverter converter;
+  private final ApplicationActivityChecker activityChecker;
+  private final FileStorage fileStorage;
+  private final ApplicationEventPublisher eventPublisher;
   private final Clock clock;
 
   public JobService(
@@ -45,11 +66,17 @@ public class JobService {
       MemberService memberService,
       CommonCodeService commonCodeService,
       JobDetailConverter converter,
+      ObjectProvider<ApplicationActivityChecker> activityChecker,
+      FileStorage fileStorage,
+      ApplicationEventPublisher eventPublisher,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
     this.commonCodeService = commonCodeService;
     this.converter = converter;
+    this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
+    this.fileStorage = fileStorage;
+    this.eventPublisher = eventPublisher;
     this.clock = clock;
   }
 
@@ -173,6 +200,103 @@ public class JobService {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.updateStatus(jobId, JobStatus.REJECTED, request.reason(), now);
     return get(jobId, adminId, true);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public JobPost lockOwnedForUpdate(Long jobId, Long posterId) {
+    JobPost post = mapper.findPostForUpdate(jobId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!posterId.equals(post.getPosterId())) {
+      boolean visible = viewable(mapper.findViewRow(jobId), new Viewer(posterId, false));
+      throw new BusinessException(visible ? ErrorCode.FORBIDDEN : ErrorCode.NOT_FOUND);
+    }
+    return post;
+  }
+
+  @Transactional
+  public JobFileItem addFile(Long jobId, Long posterId, MultipartFile file) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    JobStatus next = statusAfterEdit(post.getStatus(), jobId, false);
+    requireReapprovable(next, jobId, posterId, now.toLocalDate());
+    if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
+      throw new BusinessException(ErrorCode.FILE_INVALID);
+    }
+    StoredFile stored = fileStorage.store(fileStorage.validate(file));
+    deleteStoredFileUnlessCommitted(stored.storedName());
+    JobPostFile row = JobPostFile.of(jobId, stored, now);
+    mapper.insertFile(row);
+    mapper.updateStatus(jobId, next, null, now);
+    return new JobFileItem(
+        row.getId(), stored.originalName(), stored.contentType(), stored.sizeBytes());
+  }
+
+  @Transactional
+  public void deleteFile(Long jobId, Long fileId, Long posterId) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    JobFileRow file = mapper.findFileOfJob(jobId, fileId);
+    if (file == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    JobStatus next = statusAfterEdit(post.getStatus(), jobId, false);
+    requireReapprovable(next, jobId, posterId, now.toLocalDate());
+    mapper.deleteFile(fileId);
+    mapper.updateStatus(jobId, next, null, now);
+    eventPublisher.publishEvent(new JobFilesDeletedEvent(List.of(file.storedName())));
+  }
+
+  @Transactional(readOnly = true)
+  public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
+    JobFileRow file = mapper.findFileRow(fileId);
+    if (file == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    requireViewable(file.jobPostId(), new Viewer(viewerId, admin));
+    Resource resource = fileStorage.load(file.storedName());
+    return new JobFileContent(resource, file.contentType());
+  }
+
+  private JobStatus statusAfterEdit(JobStatus current, Long jobId, boolean restrictedItemChanged) {
+    boolean editable =
+        current == JobStatus.PENDING || current == JobStatus.REJECTED || current == JobStatus.OPEN;
+    if (!editable) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (current == JobStatus.OPEN && activityChecker.hasActiveApplication(jobId)) {
+      if (restrictedItemChanged) {
+        throw new BusinessException(ErrorCode.INVALID_STATE);
+      }
+      return JobStatus.OPEN;
+    }
+    return JobStatus.PENDING;
+  }
+
+  private void requireReapprovable(JobStatus next, Long jobId, Long posterId, LocalDate today) {
+    if (next != JobStatus.PENDING) {
+      return;
+    }
+    requireActivePoster(posterId);
+    validWorkDates(mapper.findWorkDates(jobId), today);
+  }
+
+  private void deleteStoredFileUnlessCommitted(String storedName) {
+    TransactionSynchronizationManager.registerSynchronization(
+        new TransactionSynchronization() {
+          @Override
+          public void afterCompletion(int status) {
+            if (status == STATUS_COMMITTED) {
+              return;
+            }
+            try {
+              fileStorage.delete(storedName);
+            } catch (RuntimeException e) {
+              log.warn("롤백된 사진 파일을 지우지 못했습니다. storedName={}", storedName, e);
+            }
+          }
+        });
   }
 
   private JobView lockPending(Long jobId) {
