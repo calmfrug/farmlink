@@ -31,6 +31,10 @@ if command -v gitleaks >/dev/null 2>&1; then
   step "secrets: gitleaks" . gitleaks detect --no-banner
 else skip secrets "gitleaks 미설치"; fi
 
+if git rev-parse --verify -q origin/main >/dev/null; then
+  step "ratchet: 새 주석·검사 억제·번역투" . python3 scripts/check_ratchet.py --base origin/main
+else skip ratchet "origin/main 없음: git fetch origin main"; fi
+
 if [ -f scripts/check_traceability.py ]; then
   step "traceability: requirement-ids 동기화" . python3 scripts/check_traceability.py --check-export
   if git rev-parse --verify -q origin/main >/dev/null; then
