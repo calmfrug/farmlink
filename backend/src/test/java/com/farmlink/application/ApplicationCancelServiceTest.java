@@ -23,6 +23,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Map;
@@ -73,11 +74,42 @@ class ApplicationCancelServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-01] ACCEPTED 지원은 이 단계에서 409 INVALID_STATE다")
-  void acceptedIsInvalidState() {
-    givenApplication(ApplicationStatus.ACCEPTED);
+  @DisplayName("[APP-02] (E-16) 마지막 작업일이 어제인 ACCEPTED 지원을 취소하면 409 INVALID_STATE이고 갱신하지 않는다")
+  void acceptedAfterLastWorkDateIsInvalidState() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 3, 31));
 
     assertInvalidState();
+
+    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).deletePendingFrom(any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-16) ACCEPTED 취소는 오늘 이전 PENDING을 ATTENDED로, 오늘 이후를 삭제하고 accepted_count를 줄인다")
+  void acceptedCancelProcessesSchedules() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    LocalDateTime now = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
+    verify(mapper).attendPendingBefore(APPLICATION_ID, LocalDate.of(2031, 4, 1), now);
+    verify(mapper).deletePendingFrom(APPLICATION_ID, LocalDate.of(2031, 4, 1));
+    verify(mapper).cancel(APPLICATION_ID, CanceledBy.APPLICANT, now, null);
+    verify(jobService).decreaseAccepted(post, LocalDate.of(2031, 4, 1));
+  }
+
+  @Test
+  @DisplayName("[APP-01] APPLIED 취소는 근무를 건드리지 않고 accepted_count도 줄이지 않는다")
+  void appliedCancelLeavesSchedulesAndCount() {
+    givenApplication(ApplicationStatus.APPLIED);
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    verify(mapper, never()).deletePendingFrom(any(), any());
+    verify(jobService, never()).decreaseAccepted(any(), any());
   }
 
   @Test
@@ -114,7 +146,7 @@ class ApplicationCancelServiceTest {
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
   }
 
-  private void givenApplication(ApplicationStatus status) {
+  private JobPost givenApplication(ApplicationStatus status) {
     JobApplication application = new JobApplication();
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
     ReflectionTestUtils.setField(application, "jobPostId", JOB_ID);
@@ -150,5 +182,6 @@ class ApplicationCancelServiceTest {
                 WORKER_ID,
                 "작업자",
                 "SPROUT"));
+    return post;
   }
 }

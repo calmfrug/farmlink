@@ -1,0 +1,273 @@
+package com.farmlink.application;
+
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.annotation.Transactional;
+
+@Transactional
+class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
+
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder encoder;
+
+  private long posterId;
+  private long workerId;
+  private LocalDate today;
+  private MockHttpSession worker;
+  private MockHttpSession poster;
+  private MockHttpSession stranger;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    doReturn(NOW).when(clock).instant();
+    today = LocalDate.now(clock);
+    posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
+    workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "stranger@farm.com", "USER", "ACTIVE");
+    worker = login("worker@farm.com");
+    poster = login("poster@farm.com");
+    stranger = login("stranger@farm.com");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-02) 정원 2가 차서 CLOSED인 공고의 ACCEPTED 지원을 작업자가 취소하면 CANCELED(APPLICANT)이고 accepted_count 1, 공고 OPEN이다")
+  void workerCancelReopensClosedJob() throws Exception {
+    long jobId = closedJob(2, today.plusDays(2), today.plusDays(3));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2), today.plusDays(3));
+
+    cancel(applicationId, worker, null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"))
+        .andExpect(jsonPath("$.canceledBy").value("APPLICANT"));
+
+    assertThat(jobRow(jobId)).containsEntry("status", "OPEN").containsEntry("accepted_count", 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-02) 정원이 찬 CLOSED 공고의 ACCEPTED 지원을 구인자가 취소하면 CANCELED(POSTER)이고 공고 OPEN이다")
+  void posterCancelReopensClosedJob() throws Exception {
+    long jobId = closedJob(2, today.plusDays(2));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, poster, "{\"reason\":\"사정이 생겼습니다.\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"))
+        .andExpect(jsonPath("$.canceledBy").value("POSTER"));
+
+    assertThat(jobRow(jobId)).containsEntry("status", "OPEN").containsEntry("accepted_count", 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-16) 작업일 D-1, D, D+1의 PENDING 근무를 오늘 D에 ACCEPTED 취소하면 D-1은 ATTENDED(SYSTEM)이고 D와 D+1 행은 삭제된다")
+  void splitsSchedulesAtToday() throws Exception {
+    long jobId = openJob(today.minusDays(1), today, today.plusDays(1));
+    long applicationId = accepted(jobId, workerId, today.minusDays(1), today, today.plusDays(1));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    List<Map<String, Object>> rows = schedules(applicationId);
+    assertThat(rows).hasSize(1);
+    assertThat(rows.get(0))
+        .containsEntry("work_date", java.sql.Date.valueOf(today.minusDays(1)))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "SYSTEM");
+    assertThat(rows.get(0).get("checked_at")).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-16) D-1이 이미 ATTENDED(POSTER)이고 D+1이 PENDING이면 취소 뒤 D-1은 그대로이고 D+1은 삭제되며 지원은 CANCELED다")
+  void keepsAlreadyAttended() throws Exception {
+    long jobId = openJob(today.minusDays(1), today.plusDays(1));
+    long applicationId = acceptedApplication(jobId, workerId);
+    WorkScheduleFixture.attended(jdbc, applicationId, workerId, today.minusDays(1), "POSTER");
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.plusDays(1));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    List<Map<String, Object>> rows = schedules(applicationId);
+    assertThat(rows).hasSize(1);
+    assertThat(rows.get(0))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "POSTER");
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-02] (E-16) 모든 근무가 오늘 이후 PENDING이면 취소 뒤 근무 행이 모두 지워진다")
+  void deletesAllFutureSchedules() throws Exception {
+    long jobId = openJob(today.plusDays(1), today.plusDays(2), today.plusDays(3));
+    long applicationId =
+        accepted(jobId, workerId, today.plusDays(1), today.plusDays(2), today.plusDays(3));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    assertThat(schedules(applicationId)).isEmpty();
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-16) (D11) 마지막 작업일이 어제인 ACCEPTED 지원을 작업자가 취소하면 409 INVALID_STATE이고 근무와 지원이 그대로다")
+  void afterLastWorkDateIsConflict() throws Exception {
+    long jobId = openJob(today.minusDays(3), today.minusDays(1));
+    long applicationId = accepted(jobId, workerId, today.minusDays(3), today.minusDays(1));
+
+    cancel(applicationId, worker, null)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(schedules(applicationId))
+        .hasSize(2)
+        .allSatisfy(r -> assertThat(r).containsEntry("attendance", "PENDING"));
+    assertThat(jobRow(jobId)).containsEntry("accepted_count", 1);
+  }
+
+  @Test
+  @DisplayName("[APP-02] (E-16) 마지막 작업일이 오늘인 ACCEPTED 지원을 취소하면 200 CANCELED다")
+  void onLastWorkDateIsOk() throws Exception {
+    long jobId = openJob(today);
+    long applicationId = accepted(jobId, workerId, today);
+
+    cancel(applicationId, worker, null)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"));
+  }
+
+  @Test
+  @DisplayName("[APP-02] 취소된 ACCEPTED 지원을 조회하면 acceptedAt이 남아 있다")
+  void acceptedAtSurvivesCancel() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/applications/{id}", applicationId).session(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"))
+        .andExpect(jsonPath("$.acceptedAt").isNotEmpty());
+  }
+
+  @Test
+  @DisplayName("[APP-02] 당사자가 아닌 USER가 ACCEPTED 지원을 취소하면 403 FORBIDDEN이고 지원과 근무는 그대로다")
+  void strangerIsForbidden() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, stranger, null)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(schedules(applicationId)).hasSize(1);
+  }
+
+  private long openJob(LocalDate... dates) {
+    long jobId =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
+    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    return jobId;
+  }
+
+  private long closedJob(int headcount, LocalDate... dates) {
+    long jobId = openJob(dates);
+    jdbc.update(
+        "UPDATE job_post SET status = 'CLOSED', headcount = ?, accepted_count = ? WHERE id = ?",
+        headcount,
+        headcount,
+        jobId);
+    return jobId;
+  }
+
+  private long accepted(long jobId, long applicantId, LocalDate... dates) {
+    long applicationId = acceptedApplication(jobId, applicantId);
+    for (LocalDate date : dates) {
+      WorkScheduleFixture.pending(jdbc, applicationId, applicantId, date);
+    }
+    return applicationId;
+  }
+
+  private long acceptedApplication(long jobId, long applicantId) {
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, applicantId, "ACCEPTED");
+    jdbc.update(
+        "UPDATE job_application SET accepted_at = '2031-03-25 10:00:00', decided_at ="
+            + " '2031-03-25 10:00:00' WHERE id = ?",
+        applicationId);
+    return applicationId;
+  }
+
+  private Map<String, Object> jobRow(long jobId) {
+    return jdbc.queryForMap("SELECT status, accepted_count FROM job_post WHERE id = ?", jobId);
+  }
+
+  private List<Map<String, Object>> schedules(long applicationId) {
+    return jdbc.queryForList(
+        "SELECT work_date, attendance, checked_by, checked_at FROM work_schedule WHERE"
+            + " application_id = ? ORDER BY work_date",
+        applicationId);
+  }
+
+  private String statusOf(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT status FROM job_application WHERE id = ?", String.class, applicationId);
+  }
+
+  private ResultActions cancel(long applicationId, MockHttpSession session, String body)
+      throws Exception {
+    var request = withToken(post("/api/applications/{id}/cancel", applicationId)).session(session);
+    if (body != null) {
+      request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+    return mockMvc.perform(request);
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+}
