@@ -257,6 +257,46 @@ class JobFileServiceTest {
     assertLockFails(ErrorCode.FORBIDDEN);
   }
 
+  @Test
+  @DisplayName("[JOB-02] 사진을 지우면 고정 시계의 시각으로 공고 상태를 갱신한다")
+  void deleteFileRecordsFixedClockTime() {
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    when(mapper.findFileOfJob(JOB_ID, FILE_ID))
+        .thenReturn(new JobFileRow(FILE_ID, JOB_ID, "s", "image/png"));
+
+    service.deleteFile(JOB_ID, FILE_ID, POSTER_ID);
+
+    verify(mapper).updateStatus(JOB_ID, JobStatus.PENDING, null, NOW);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 구인자가 아닌 회원이 사진을 올리면 403 FORBIDDEN이고 저장하지 않는다")
+  void addFileByStrangerIsForbidden() {
+    lockedOthers(JobStatus.OPEN);
+
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, FILE))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(fileStorage, never()).store(any());
+    verify(mapper, never()).insertFile(any(JobPostFile.class));
+    verify(mapper, never()).updateStatus(any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 구인자가 아닌 회원이 사진을 지우면 403 FORBIDDEN이고 지우지 않는다")
+  void deleteFileByStrangerIsForbidden() {
+    lockedOthers(JobStatus.OPEN);
+
+    assertThatThrownBy(() -> service.deleteFile(JOB_ID, FILE_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).deleteFile(any());
+    verify(mapper, never()).updateStatus(any(), any(), any(), any());
+  }
+
   private void assertLockFails(ErrorCode expected) {
     assertThatThrownBy(() -> service.lockOwnedForUpdate(JOB_ID, POSTER_ID))
         .isInstanceOfSatisfying(

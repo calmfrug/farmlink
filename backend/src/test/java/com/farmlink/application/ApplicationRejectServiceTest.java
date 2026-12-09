@@ -91,6 +91,21 @@ class ApplicationRejectServiceTest {
         .reject(APPLICATION_ID, LocalDateTime.of(2031, 4, 1, 12, 0, 0), "자격이 맞지 않습니다.");
   }
 
+  @Test
+  @DisplayName("[APP-02] 구인자가 아닌 회원이 거절하면 403 FORBIDDEN이고 갱신하지 않는다")
+  void notPosterIsForbidden() {
+    long stranger = 99L;
+    givenApplication(ApplicationStatus.APPLIED);
+    when(jobService.lockOwnedForUpdate(JOB_ID, stranger))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() -> service.reject(APPLICATION_ID, stranger, null))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).reject(any(), any(), any());
+  }
+
   private void givenApplication(ApplicationStatus status) {
     JobApplication application = new JobApplication();
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);

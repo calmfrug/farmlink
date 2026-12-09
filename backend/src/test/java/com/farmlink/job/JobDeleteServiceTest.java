@@ -16,13 +16,16 @@ import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.function.Supplier;
@@ -109,6 +112,27 @@ class JobDeleteServiceTest {
     order.verify(mapper).findStoredNames(JOB_ID);
     order.verify(mapper).deletePost(JOB_ID);
     order.verify(publisher).publishEvent(new JobFilesDeletedEvent(List.of("a", "b")));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 구인자가 아닌 회원이 조회할 수 있는 공고를 삭제하면 403 FORBIDDEN이고 행을 지우지 않는다")
+  void strangerIsForbidden() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID,
+                POSTER_ID,
+                JobStatus.OPEN,
+                LocalDate.of(2031, 4, 11),
+                LocalDate.of(2031, 4, 11),
+                MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.delete(JOB_ID, POSTER_ID + 1))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).deletePost(any());
+    verify(publisher, never()).publishEvent(any(Object.class));
   }
 
   private void assertInvalidState() {

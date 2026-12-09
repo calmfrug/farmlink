@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
@@ -31,11 +32,13 @@ import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
@@ -131,6 +134,20 @@ class ApplicationApplyServiceTest {
     assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED));
+  }
+
+  @Test
+  @DisplayName("[APP-01] 지원하면 고정 시계의 시각을 지원 시각으로 넣는다")
+  void applyRecordsFixedClockTime() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.ACTIVE);
+    when(mapper.findRowById(any())).thenReturn(row(ApplicationStatus.APPLIED));
+
+    service.apply(JOB_ID, WORKER_ID);
+
+    ArgumentCaptor<JobApplication> inserted = ArgumentCaptor.forClass(JobApplication.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().getAppliedAt()).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0));
   }
 
   private void assertInvalidState() {

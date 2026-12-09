@@ -185,6 +185,27 @@ class JobUpdateServiceTest {
     verify(mapper, times(1)).findWorkDates(JOB_ID);
   }
 
+  @Test
+  @DisplayName("[JOB-01] 구인자가 아닌 회원이 조회할 수 있는 공고를 수정하면 403 FORBIDDEN이고 값을 바꾸지 않는다")
+  void strangerIsForbidden() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID,
+                POSTER_ID,
+                JobStatus.OPEN,
+                TODAY.plusDays(10),
+                TODAY.plusDays(10),
+                MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.update(JOB_ID, POSTER_ID + 1, request("description", "설명")))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).updatePost(any());
+    verify(mapper, never()).deleteWorkDates(any());
+  }
+
   private void verifyAppliedStatus(JobStatus expected) {
     verify(post)
         .applyEdit(
