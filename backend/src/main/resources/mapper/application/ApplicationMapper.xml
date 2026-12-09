@@ -80,6 +80,12 @@
     WHERE id = #{id}
   </update>
 
+  <update id="reject">
+    UPDATE job_application
+    SET status = 'REJECTED', decided_at = #{decidedAt}, reject_reason = #{reason}
+    WHERE id = #{id}
+  </update>
+
   <select id="findRowById" resultType="com.farmlink.application.domain.ApplicationRow">
     SELECT <include refid="rowColumns"/>
     FROM job_application a
