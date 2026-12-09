@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobView;
@@ -24,6 +25,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,6 +60,8 @@ class JobAdminServiceTest {
         .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 10)));
 
     when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
+    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
 
     service.approve(JOB_ID, ADMIN_ID);
 
@@ -71,6 +75,8 @@ class JobAdminServiceTest {
         .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 1)));
 
     when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
+    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
 
     service.reject(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
 

@@ -89,4 +89,8 @@ public interface JobMapper {
   JobFileRow findFileRow(@Param("fileId") Long fileId);
 
   int deleteFile(@Param("fileId") Long fileId);
+
+  List<String> findStoredNames(@Param("jobPostId") Long jobPostId);
+
+  int deletePost(@Param("id") Long id);
 }

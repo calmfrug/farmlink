@@ -134,14 +134,14 @@ public class JobService {
     Viewer viewer = new Viewer(viewerId, admin);
     JobView view = requireViewable(jobId, viewer);
     JobDetailRow row = mapper.findDetailRow(view.id());
+    List<LocalDate> workDates = mapper.findWorkDates(view.id());
+    if (row == null || workDates.isEmpty()) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
     boolean ownerOrAdmin = admin || viewer.isMember(view.posterId());
     Long applicantId = viewerId != null && !admin ? viewerId : null;
     return converter.toDetail(
-        row,
-        mapper.findWorkDates(view.id()),
-        mapper.findFiles(view.id()),
-        ownerOrAdmin,
-        applicantId);
+        row, workDates, mapper.findFiles(view.id()), ownerOrAdmin, applicantId);
   }
 
   @Transactional(readOnly = true)
@@ -342,6 +342,17 @@ public class JobService {
     eventPublisher.publishEvent(new JobFilesDeletedEvent(List.of(file.storedName())));
   }
 
+  @Transactional
+  public void delete(Long jobId, Long posterId) {
+    JobPost post = lockOwnedForUpdate(jobId, posterId);
+    if (!post.getStatus().isEditable() || activityChecker.hasAnyApplication(jobId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    List<String> storedNames = mapper.findStoredNames(jobId);
+    mapper.deletePost(jobId);
+    eventPublisher.publishEvent(new JobFilesDeletedEvent(storedNames));
+  }
+
   @Transactional(readOnly = true)
   public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
     JobFileRow file = mapper.findFileRow(fileId);
@@ -363,9 +374,7 @@ public class JobService {
   }
 
   private JobStatus statusAfterEdit(JobStatus current, Long jobId, boolean restrictedItemChanged) {
-    boolean editable =
-        current == JobStatus.PENDING || current == JobStatus.REJECTED || current == JobStatus.OPEN;
-    if (!editable) {
+    if (!current.isEditable()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (current == JobStatus.OPEN && activityChecker.hasActiveApplication(jobId)) {

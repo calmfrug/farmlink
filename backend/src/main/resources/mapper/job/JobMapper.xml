@@ -205,4 +205,11 @@
     SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}
     WHERE id = #{id}
   </update>
+  <select id="findStoredNames" resultType="string">
+    SELECT stored_name FROM job_post_file WHERE job_post_id = #{jobPostId} ORDER BY id
+  </select>
+
+  <delete id="deletePost">
+    DELETE FROM job_post WHERE id = #{id}
+  </delete>
 </mapper>
