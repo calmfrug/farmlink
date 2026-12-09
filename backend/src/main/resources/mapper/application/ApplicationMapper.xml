@@ -100,6 +100,24 @@
     </foreach>
   </insert>
 
+  <select id="lockPendingScheduleIds" resultType="long">
+    SELECT id FROM work_schedule
+    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
+  <update id="attendPendingBefore">
+    UPDATE work_schedule
+    SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
+    WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &lt; #{today}
+  </update>
+
+  <delete id="deletePendingFrom">
+    DELETE FROM work_schedule
+    WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &gt;= #{today}
+  </delete>
+
   <select id="findRowById" resultType="com.farmlink.application.domain.ApplicationRow">
     SELECT <include refid="rowColumns"/>
     FROM job_application a

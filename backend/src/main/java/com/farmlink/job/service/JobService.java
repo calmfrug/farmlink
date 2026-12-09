@@ -243,6 +243,14 @@ public class JobService {
     mapper.updateAccepted(job.getId(), accepted, status, now);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void decreaseAccepted(JobPost job, LocalDate today) {
+    boolean reopen = job.getStatus() == JobStatus.CLOSED && today.isBefore(job.getFirstWorkDate());
+    JobStatus status = reopen ? JobStatus.OPEN : job.getStatus();
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.updateAccepted(job.getId(), job.getAcceptedCount() - 1, status, now);
+  }
+
   @Transactional(readOnly = true)
   public List<LocalDate> workDates(Long jobId) {
     return mapper.findWorkDates(jobId);

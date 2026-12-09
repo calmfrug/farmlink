@@ -107,17 +107,40 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    canceledBy(found, job, actorId);
+    memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
     JobApplication application = mapper.findByIdForUpdate(applicationId);
     CanceledBy canceledBy = canceledBy(application, job, actorId);
-    if (application.getStatus() != ApplicationStatus.APPLIED) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (application.getStatus() == ApplicationStatus.ACCEPTED) {
+      if (now.toLocalDate().isAfter(job.getLastWorkDate())) {
+        throw new BusinessException(ErrorCode.INVALID_STATE);
+      }
+      cancelAccepted(application, job, canceledBy, reason, now);
+    } else if (application.getStatus() == ApplicationStatus.APPLIED) {
+      mapper.cancel(applicationId, canceledBy, now, reason);
+    } else {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.cancel(applicationId, canceledBy, now, reason);
     ApplicationRow row = mapper.findRowById(applicationId);
     return canceledBy == CanceledBy.APPLICANT
         ? converter.toWorkerItem(row)
         : converter.toPosterItem(row);
+  }
+
+  private void cancelAccepted(
+      JobApplication application,
+      JobPost job,
+      CanceledBy canceledBy,
+      String reason,
+      LocalDateTime now) {
+    LocalDate today = now.toLocalDate();
+    Long applicationId = application.getId();
+    mapper.lockPendingScheduleIds(applicationId);
+    mapper.attendPendingBefore(applicationId, today, now);
+    mapper.deletePendingFrom(applicationId, today);
+    mapper.cancel(applicationId, canceledBy, now, reason);
+    jobService.decreaseAccepted(job, today);
   }
 
   @Transactional
