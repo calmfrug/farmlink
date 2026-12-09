@@ -118,6 +118,34 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[JOB-01] (E-04) ACCEPTED 지원만 있는 OPEN 공고에 기존과 같은 headcount를 보내면 409 INVALID_STATE이고 DB가 그대로다")
+  void sameHeadcountWithAcceptedApplicationIsConflict() throws Exception {
+    long id = job("OPEN");
+    jdbc.update("UPDATE job_post SET headcount = 3, accepted_count = 1 WHERE id = ?", id);
+    ApplicationFixture.insert(jdbc, id, workerId, "ACCEPTED");
+
+    update(id, poster, "{\"headcount\":3}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(column(id, "status")).isEqualTo("OPEN");
+    assertThat(column(id, "headcount")).isEqualTo("3");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] workDates 요소가 null이면 400 INVALID_INPUT, field workDates[0], 문구 REQUIRED다")
+  void nullWorkDateElement() throws Exception {
+    long id = job("PENDING");
+
+    update(id, poster, "{\"workDates\":[null]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates[0]"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUIRED));
+  }
+
+  @Test
   @DisplayName("[JOB-01] (E-04) description을 null로 보내면 값을 지우고 수정으로 본다")
   void nullDescriptionClearsAndCountsAsEdit() throws Exception {
     long id = job("OPEN");
@@ -217,6 +245,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
 
     update(id, poster, "{\"title\":null}")
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("title"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUIRED));
   }
@@ -228,6 +257,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
 
     update(id, poster, "{\"startTime\":\"18:00\"}")
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
   }
@@ -239,7 +269,9 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
 
     update(id, poster, "{\"regionCode\":\"ZZ\"}")
         .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"));
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 값입니다. 목록에서 다시 고르세요."));
   }
 
   @Test
@@ -249,6 +281,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
 
     update(id, poster, "{\"dailyWage\":120500}")
         .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("dailyWage"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.DAILY_WAGE_MESSAGE));
   }

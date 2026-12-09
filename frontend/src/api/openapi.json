@@ -621,9 +621,6 @@
           "description" : {
             "type" : [ "string", "null" ]
           },
-          "empty" : {
-            "type" : "boolean"
-          },
           "endTime" : {
             "format" : "time-local",
             "type" : [ "string", "null" ]

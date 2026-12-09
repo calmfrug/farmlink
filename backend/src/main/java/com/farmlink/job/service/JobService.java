@@ -238,7 +238,7 @@ public class JobService {
   @Transactional
   public JobDetail update(Long jobId, Long posterId, JobUpdateRequest request) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
-    if (request.isEmpty()) {
+    if (request.hasNoFields()) {
       throw new BusinessException(ErrorCode.INVALID_INPUT);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);

@@ -74,6 +74,22 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(paths.get("/api/members/me/password").get("patch")).doesNotContainKey("parameters");
   }
 
+  @Test
+  @DisplayName("공고 수정 요청 스키마의 속성은 공고 등록 요청 필드 집합과 같다")
+  void jobUpdateSchemaHasSameFieldsAsCreate() throws Exception {
+    export();
+    Map<String, Object> doc =
+        MAPPER.readValue(
+            Files.readString(TARGET, StandardCharsets.UTF_8), new TypeReference<>() {});
+    Map<String, Map<String, Map<String, Object>>> components = cast(doc.get("components"));
+    Map<String, Map<String, Object>> schemas = cast(components.get("schemas"));
+    Map<String, Object> update = cast(schemas.get("JobUpdateRequest").get("properties"));
+    Map<String, Object> create = cast(schemas.get("JobCreateRequest").get("properties"));
+
+    assertThat(create).isNotEmpty();
+    assertThat(update.keySet()).containsExactlyInAnyOrderElementsOf(create.keySet());
+  }
+
   @SuppressWarnings("unchecked")
   private static <T> T cast(Object value) {
     return (T) value;

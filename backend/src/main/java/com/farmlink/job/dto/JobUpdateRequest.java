@@ -41,7 +41,7 @@ public record JobUpdateRequest(
     workDates = workDates == null ? PatchField.absent() : workDates;
   }
 
-  public boolean isEmpty() {
+  public boolean hasNoFields() {
     return !touchesDescription() && !touchesRestricted();
   }
 

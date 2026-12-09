@@ -12,6 +12,7 @@ import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -41,6 +42,7 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    emptyUploadDir();
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_file");
     jdbc.update("DELETE FROM job_post_date");
@@ -57,7 +59,7 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
     List<Callable<String>> calls = new ArrayList<>();
     calls.add(() -> {
       start.await();
-      return String.valueOf(
+      var response =
           mockMvc
               .perform(
                   withToken(patch("/api/jobs/{id}", f.jobId))
@@ -65,8 +67,10 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
                       .contentType(MediaType.APPLICATION_JSON)
                       .content("{\"title\":\"동시에 바꾼 제목\"}"))
               .andReturn()
-              .getResponse()
-              .getStatus());
+              .getResponse();
+      String code =
+          response.getStatus() == 200 ? "" : JsonPath.read(response.getContentAsString(), "$.code");
+      return response.getStatus() + code;
     });
     for (MockHttpSession worker : f.workers) {
       calls.add(apply(f.jobId, worker, start));
@@ -74,14 +78,16 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     List<String> results = runAll(calls, start);
 
-    String updateResult = results.get(0);
+    String updateResult = results.get(0).substring(0, 3);
     List<String> applyResults = results.subList(1, results.size());
     String finalStatus = statusOf(f.jobId);
     if (updateResult.equals("200")) {
       assertThat(finalStatus).isEqualTo("PENDING");
       assertThat(applyResults).containsOnly("404");
     } else {
-      assertThat(updateResult).isEqualTo("409");
+      assertThat(results.get(0)).isEqualTo("409INVALID_STATE");
+      assertThat(applyResults).hasSize(WORKERS).containsOnly("201");
+      assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
       assertThat(finalStatus).isEqualTo("OPEN");
       assertThat(activeApplications(f.jobId)).isPositive();
     }
@@ -121,7 +127,10 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
       assertThat(results.subList(1, results.size())).containsOnly("404");
     } else {
       assertThat(finalStatus).isEqualTo("OPEN");
-      assertThat(activeApplications(f.jobId)).isPositive();
+      assertThat(results.get(0)).isEqualTo("201");
+      assertThat(results.subList(1, results.size())).hasSize(WORKERS).containsOnly("201");
+      assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
+      assertThat(fileRows(f.jobId)).isEqualTo(1);
     }
     assertThat(finalStatus.equals("PENDING") && activeApplications(f.jobId) > 0).isFalse();
   }
@@ -176,6 +185,11 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private String statusOf(long jobId) {
     return jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId);
+  }
+
+  private int fileRows(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM job_post_file WHERE job_post_id = ?", Integer.class, jobId);
   }
 
   private int activeApplications(long jobId) {
