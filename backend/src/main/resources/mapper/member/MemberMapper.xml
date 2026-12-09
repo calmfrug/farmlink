@@ -86,7 +86,7 @@
       <arg column="open_post_count" name="openPostCount" javaType="_int"/>
       <arg column="completed_as_poster" name="completedAsPoster" javaType="_int"/>
       <arg column="unpaid_settlement_as_poster_count" name="unpaidSettlementAsPosterCount" javaType="_int"/>
-      <arg column="unpaid_settlement_as_poster_amount" name="unpaidSettlementAsPosterAmount" javaType="_int"/>
+      <arg column="unpaid_settlement_as_poster_amount" name="unpaidSettlementAsPosterAmount" javaType="_long"/>
       <arg column="applied_count" name="appliedCount" javaType="_int"/>
       <arg column="accepted_work_count" name="acceptedWorkCount" javaType="_int"/>
       <arg column="completed_as_worker" name="completedAsWorker" javaType="_int"/>

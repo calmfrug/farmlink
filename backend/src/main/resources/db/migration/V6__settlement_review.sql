@@ -34,5 +34,6 @@ CREATE TABLE review (
     CONSTRAINT fk_review_reviewee FOREIGN KEY (reviewee_id) REFERENCES member (id) ON DELETE RESTRICT,
     CONSTRAINT ck_review_rating CHECK (rating BETWEEN 1 AND 5),
     CONSTRAINT uk_review_application_reviewer UNIQUE (application_id, reviewer_id),
+    INDEX idx_review_reviewer (reviewer_id),
     INDEX idx_review_reviewee_created (reviewee_id, created_at)
 );
