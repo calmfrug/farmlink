@@ -149,6 +149,19 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @ParameterizedTest
+  @ValueSource(
+      strings = {"withdrawn_1@deleted.local", "  Kim@DELETED.LOCAL  ", "kim@Deleted.Local"})
+  @DisplayName("[MEM-04] 정규화한 email이 @deleted.local로 끝나면 가입은 400(email, 형식 문구)이고 회원이 생기지 않는다")
+  void reservedWithdrawnDomain(String email) throws Exception {
+    expectInvalid(body("email", email), "email", EMAIL_MESSAGE);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member WHERE email LIKE '%@deleted.local'", Integer.class))
+        .isZero();
+  }
+
+  @ParameterizedTest
   @NullSource
   @MethodSource("invalidPasswords")
   @DisplayName("[MEM-01] 길이·구성·허용 문자를 어긴 password는 400(password)이다")
