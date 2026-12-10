@@ -15,6 +15,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -42,16 +44,22 @@ public class MemberService {
   private final CommonCodeService commonCodeService;
   private final PasswordEncoder passwordEncoder;
   private final Clock clock;
+  private final List<WithdrawalGuard> withdrawalGuards;
+  private final ApplicationEventPublisher events;
 
   public MemberService(
       MemberMapper mapper,
       CommonCodeService commonCodeService,
       PasswordEncoder passwordEncoder,
-      Clock clock) {
+      Clock clock,
+      List<WithdrawalGuard> withdrawalGuards,
+      ApplicationEventPublisher events) {
     this.mapper = mapper;
     this.commonCodeService = commonCodeService;
     this.passwordEncoder = passwordEncoder;
     this.clock = clock;
+    this.withdrawalGuards = List.copyOf(withdrawalGuards);
+    this.events = events;
   }
 
   @Transactional
@@ -152,6 +160,9 @@ public class MemberService {
     }
     mapper.updatePassword(memberId, passwordEncoder.encode(request.newPassword()), now());
   }
+
+  @Transactional
+  public void withdraw(Long memberId, WithdrawRequest request) {}
 
   @Transactional(propagation = Propagation.MANDATORY)
   public List<MemberLock> lockForShare(Collection<Long> ids) {

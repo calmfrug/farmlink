@@ -35,7 +35,12 @@ class MemberAdminServiceTest {
           mapper,
           mock(MemberHistoryMapper.class),
           new MemberService(
-              mapper, commonCodeService, mock(PasswordEncoder.class), Clock.systemUTC()),
+              mapper,
+              commonCodeService,
+              mock(PasswordEncoder.class),
+              Clock.systemUTC(),
+              List.of(),
+              event -> {}),
           commonCodeService,
           JsonMapper.builder().build(),
           Clock.systemUTC(),

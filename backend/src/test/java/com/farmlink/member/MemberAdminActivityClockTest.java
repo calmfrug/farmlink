@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
@@ -34,7 +35,12 @@ class MemberAdminActivityClockTest {
           mapper,
           mock(MemberHistoryMapper.class),
           new MemberService(
-              mapper, mock(CommonCodeService.class), mock(PasswordEncoder.class), FIXED),
+              mapper,
+              mock(CommonCodeService.class),
+              mock(PasswordEncoder.class),
+              FIXED,
+              List.of(),
+              event -> {}),
           mock(CommonCodeService.class),
           JsonMapper.builder().build(),
           FIXED,

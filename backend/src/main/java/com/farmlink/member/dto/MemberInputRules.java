@@ -13,6 +13,8 @@ public final class MemberInputRules {
   public static final String PASSWORD_MESSAGE =
       "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
 
+  public static final String PASSWORD_MISMATCH_MESSAGE = "비밀번호가 맞지 않습니다.";
+
   public static final int REASON_MIN = 2;
   public static final int REASON_MAX = 500;
   public static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";

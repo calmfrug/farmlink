@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class MemberProfileServiceTest extends IntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    service = new MemberService(mapper, commonCodeService, encoder, FIXED);
+    service = new MemberService(mapper, commonCodeService, encoder, FIXED, List.of(), event -> {});
     target = MemberFixture.insert(jdbc, encoder, "target@farm.com", "USER", "ACTIVE");
     other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
   }
