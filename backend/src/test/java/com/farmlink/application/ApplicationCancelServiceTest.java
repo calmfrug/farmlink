@@ -199,7 +199,7 @@ class ApplicationCancelServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);
-    when(mapper.findRowById(APPLICATION_ID))
+    when(mapper.findRowById(eq(APPLICATION_ID), any()))
         .thenReturn(
             new ApplicationRow(
                 APPLICATION_ID,
@@ -223,6 +223,10 @@ class ApplicationCancelServiceTest {
                 WORKER_ID,
                 "작업자",
                 "SPROUT",
+                0L,
+                0,
+                0,
+                0,
                 false,
                 false));
     return post;

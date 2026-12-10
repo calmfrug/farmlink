@@ -7,6 +7,7 @@ import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationJobSummary;
 import com.farmlink.application.dto.ApplicationPosterSummary;
 import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.rating.RatingAverage;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -30,7 +31,12 @@ public class ApplicationItemConverter {
         row,
         null,
         new ApplicationApplicantSummary(
-            row.applicantId(), row.applicantName(), row.applicantGradeCode(), null, 0, 0),
+            row.applicantId(),
+            row.applicantName(),
+            row.applicantGradeCode(),
+            RatingAverage.of(row.applicantRatingSum(), row.applicantReviewCount()),
+            row.applicantCompletedCount(),
+            row.applicantNoShowCount90d()),
         row.posterReviewWritten(),
         ReviewEligibility.mayReview(row.status(), true),
         today);

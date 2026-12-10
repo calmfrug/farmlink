@@ -61,7 +61,8 @@ class ApplicantStatsApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-07] 지원자 2명인 공고의 지원자 목록은 각 applicant에 gradeCode, avgRating, completedCount, noShowCount90d를 채운다")
+  @DisplayName(
+      "[GRD-07] 지원자 2명인 공고의 지원자 목록은 각 applicant에 gradeCode, avgRating, completedCount, noShowCount90d를 채운다")
   void listFillsApplicantStats() throws Exception {
     long jobId = openJob();
     ApplicationFixture.insert(jdbc, jobId, experiencedId, "APPLIED", at(9));
@@ -164,11 +165,7 @@ class ApplicantStatsApiTest extends SpyBeansIntegrationTestBase {
 
   private long openJob() {
     return JobFixture.insert(
-        jdbc,
-        posterId,
-        "OPEN",
-        LocalDateTime.of(2031, 3, 20, 9, 0),
-        List.of(today.plusDays(5)));
+        jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 20, 9, 0), List.of(today.plusDays(5)));
   }
 
   private LocalDateTime at(int hour) {

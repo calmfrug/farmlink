@@ -76,11 +76,12 @@ public interface ApplicationMapper {
   int deletePendingFrom(
       @Param("applicationId") Long applicationId, @Param("today") LocalDate today);
 
-  ApplicationRow findRowById(@Param("id") Long id);
+  ApplicationRow findRowById(@Param("id") Long id, @Param("today") LocalDate today);
 
   List<ApplicationRow> findMineRows(
       @Param("workerId") Long workerId,
       @Param("status") ApplicationStatus status,
+      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
@@ -89,6 +90,7 @@ public interface ApplicationMapper {
   List<ApplicationRow> findByJobRows(
       @Param("jobId") Long jobId,
       @Param("status") ApplicationStatus status,
+      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 

@@ -114,7 +114,8 @@ class MemberProfileServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-07] 작업자로 COMPLETED 지원 1건, 구인자로 COMPLETED 공고 2건(1건만 COMPLETED 지원 있음)이면 completedCount는 2다")
+  @DisplayName(
+      "[GRD-07] 작업자로 COMPLETED 지원 1건, 구인자로 COMPLETED 공고 2건(1건만 COMPLETED 지원 있음)이면 completedCount는 2다")
   void completedCountIsWorkerPlusPosterWithCompletedApplication() {
     long workedJob = StatsFixture.completedJob(jdbc, other, BEFORE_TOMORROW);
     StatsFixture.completedApplication(jdbc, workedJob, target, BEFORE_TOMORROW);
@@ -175,11 +176,9 @@ class MemberProfileServiceTest extends IntegrationTestBase {
 
     assertThatThrownBy(() -> service.getProfile(admin))
         .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
     assertThatThrownBy(() -> service.getProfile(Long.MAX_VALUE))
         .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
   }
 }

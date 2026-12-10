@@ -85,7 +85,7 @@ class ApplicationApplyServiceTest {
     givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
     givenMembers(MemberStatus.ACTIVE);
 
-    when(mapper.findRowById(any())).thenReturn(row(ApplicationStatus.APPLIED));
+    when(mapper.findRowById(any(), any())).thenReturn(row(ApplicationStatus.APPLIED));
     service.apply(JOB_ID, WORKER_ID);
 
     InOrder order = inOrder(jobService, memberService, blockPolicy, mapper);
@@ -141,7 +141,7 @@ class ApplicationApplyServiceTest {
   void applyRecordsFixedClockTime() {
     givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
     givenMembers(MemberStatus.ACTIVE);
-    when(mapper.findRowById(any())).thenReturn(row(ApplicationStatus.APPLIED));
+    when(mapper.findRowById(any(), any())).thenReturn(row(ApplicationStatus.APPLIED));
 
     service.apply(JOB_ID, WORKER_ID);
 
@@ -199,6 +199,10 @@ class ApplicationApplyServiceTest {
         WORKER_ID,
         "작업자",
         "SPROUT",
+        0L,
+        0,
+        0,
+        0,
         false,
         false);
   }

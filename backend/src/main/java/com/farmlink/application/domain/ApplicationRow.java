@@ -26,5 +26,9 @@ public record ApplicationRow(
     Long applicantId,
     String applicantName,
     String applicantGradeCode,
+    long applicantRatingSum,
+    int applicantReviewCount,
+    int applicantCompletedCount,
+    int applicantNoShowCount90d,
     boolean applicantReviewWritten,
     boolean posterReviewWritten) {}

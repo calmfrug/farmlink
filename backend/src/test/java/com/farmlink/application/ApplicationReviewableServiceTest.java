@@ -2,6 +2,9 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -53,7 +56,7 @@ class ApplicationReviewableServiceTest {
   @Test
   @DisplayName("[REV-01] (E-07) NO_SHOW 지원을 작업자가 조회하면 reviewable false이고 구인자가 조회하면 true다")
   void noShowIsReviewableOnlyForPoster() {
-    when(mapper.findRowById(APPLICATION_ID))
+    when(mapper.findRowById(eq(APPLICATION_ID), any()))
         .thenReturn(row(ApplicationStatus.NO_SHOW, LocalDateTime.of(2031, 3, 31, 18, 0), false));
 
     ApplicationItem forWorker = service.get(APPLICATION_ID, WORKER_ID);
@@ -67,7 +70,7 @@ class ApplicationReviewableServiceTest {
   @DisplayName(
       "[REV-01] 내 지원 목록의 COMPLETED 지원은 고정 시계 기준 기한 안이면 reviewable true, 이미 썼으면 false·myReviewWritten true다")
   void mineListUsesFixedClockWindowAndWrittenFlag() {
-    when(mapper.findMineRows(WORKER_ID, null, 20, 0))
+    when(mapper.findMineRows(eq(WORKER_ID), isNull(), any(), eq(20), eq(0L)))
         .thenReturn(
             List.of(
                 row(ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 3, 18, 9, 0), false),
@@ -90,7 +93,7 @@ class ApplicationReviewableServiceTest {
         .thenReturn(
             new JobView(
                 5L, POSTER_ID, JobStatus.OPEN, LocalDate.of(2031, 3, 1), LocalDate.of(2031, 3, 2)));
-    when(mapper.findByJobRows(5L, null, 20, 0))
+    when(mapper.findByJobRows(eq(5L), isNull(), any(), eq(20), eq(0L)))
         .thenReturn(
             List.of(
                 row(ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 3, 31, 9, 0), false, true),
@@ -141,6 +144,10 @@ class ApplicationReviewableServiceTest {
         WORKER_ID,
         "작업자",
         "SPROUT",
+        0L,
+        0,
+        0,
+        0,
         workerWritten,
         posterWritten);
   }

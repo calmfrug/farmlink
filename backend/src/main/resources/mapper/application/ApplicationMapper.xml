@@ -45,6 +45,13 @@
     LIMIT 1
   </select>
 
+  <sql id="applicantStatColumns">
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="w.id"/></include> AS applicant_rating_sum,
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="w.id"/></include> AS applicant_review_count,
+    (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="w.id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="w.id"/></include>) AS applicant_completed_count,
+    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="w.id"/></include> AS applicant_no_show_count90d
+  </sql>
+
   <sql id="rowColumns">
     a.id, a.status, a.canceled_by, a.applied_at, a.decided_at, a.accepted_at, a.canceled_at,
     a.finished_at, a.cancel_reason, a.reject_reason,
@@ -52,6 +59,7 @@
     j.last_work_date, j.daily_wage,
     p.id AS poster_id, p.name AS poster_name,
     w.id AS applicant_id, w.name AS applicant_name, w.grade_code AS applicant_grade_code,
+    <include refid="applicantStatColumns"/>,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = w.id)
       AS applicant_review_written,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = p.id)
