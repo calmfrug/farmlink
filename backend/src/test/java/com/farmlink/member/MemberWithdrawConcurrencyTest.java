@@ -3,6 +3,8 @@ package com.farmlink.member;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,9 +22,15 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -36,13 +44,32 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static final int OTHERS = 99;
   private static final String WORKER_EMAIL = "wdrace-worker@farm.com";
   private static final String POSTER_EMAIL = "wdrace-poster@farm.com";
-  private static final String WITHDRAW = "WITHDRAW";
+  private static final long GATE_SECONDS = 2;
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
+  private final CountDownLatch withdrawCommitted = new CountDownLatch(1);
+  private final AtomicBoolean gateUsed = new AtomicBoolean();
+  private final CountDownLatch withdrawReachedWrite = new CountDownLatch(1);
+  private final CountDownLatch rivalWrote = new CountDownLatch(1);
+  private final AtomicReference<Thread> withdrawThread = new AtomicReference<>();
+
+  @BeforeEach
+  void signalWithdrawCommit() {
+    doAnswer(
+            invocation -> {
+              Object result = realCall(invocation);
+              withdrawCommitted.countDown();
+              return result;
+            })
+        .when(expirer)
+        .expireAllSessions(any());
+  }
+
   @AfterEach
   void cleanUp() {
+    Mockito.reset(expirer, jobMapper, memberMapper);
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application");
@@ -114,6 +141,8 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     MockHttpSession withdrawSession = login(WORKER_EMAIL);
     MockHttpSession template = login(WORKER_EMAIL);
     String body = jobBody(LocalDate.now(clock).plusDays(2));
+    gateWithdrawWriteUntilRivalWrites();
+    doAnswer(this::signalRivalWrote).when(jobMapper).insert(any());
 
     List<String> results =
         race(
@@ -156,6 +185,9 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     long memberId = MemberFixture.insert(jdbc, passwordEncoder, WORKER_EMAIL, "USER", "ACTIVE");
     MockHttpSession withdrawSession = login(WORKER_EMAIL);
     MockHttpSession template = login(WORKER_EMAIL);
+    doAnswer(this::firstCallWaitsForWithdrawCommit)
+        .when(memberMapper)
+        .updateProfile(any(), any(), any(), any(), any());
 
     List<String> results =
         race(
@@ -174,6 +206,46 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(jdbc.queryForObject("SELECT name FROM member WHERE id = ?", String.class, memberId))
         .isEqualTo("탈퇴회원");
     assertThat(memberStatus(memberId)).isEqualTo("WITHDRAWN");
+  }
+
+  private void gateWithdrawWriteUntilRivalWrites() {
+    doAnswer(
+            invocation -> {
+              withdrawReachedWrite.countDown();
+              rivalWrote.await(GATE_SECONDS, TimeUnit.SECONDS);
+              return realCall(invocation);
+            })
+        .when(memberMapper)
+        .withdraw(any(), any(), any(), any());
+    doAnswer(
+            invocation -> {
+              if (Thread.currentThread() != withdrawThread.get()) {
+                withdrawReachedWrite.await(GATE_SECONDS, TimeUnit.SECONDS);
+              }
+              return realCall(invocation);
+            })
+        .when(memberMapper)
+        .findStatusById(any());
+  }
+
+  private Object signalRivalWrote(InvocationOnMock invocation) throws Throwable {
+    Object result = realCall(invocation);
+    rivalWrote.countDown();
+    return result;
+  }
+
+  private Object firstCallWaitsForWithdrawCommit(InvocationOnMock invocation) throws Throwable {
+    if (gateUsed.compareAndSet(false, true)) {
+      withdrawCommitted.await(GATE_SECONDS, TimeUnit.SECONDS);
+    }
+    return realCall(invocation);
+  }
+
+  private static Object realCall(InvocationOnMock invocation) throws Throwable {
+    return Mockito.mockingDetails(invocation.getMock())
+        .getMockCreationSettings()
+        .getDefaultAnswer()
+        .answer(invocation);
   }
 
   private Callable<MockHttpServletRequestBuilder> withdrawRequest(MockHttpSession session) {
@@ -196,7 +268,13 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     CountDownLatch start = new CountDownLatch(1);
     List<Future<String>> futures = new ArrayList<>();
     try (var executor = Executors.newFixedThreadPool(requests.size())) {
-      for (MockHttpServletRequestBuilder request : requests) {
+      MockHttpServletRequestBuilder withdrawing = requests.get(0);
+      futures.add(
+          executor.submit(() -> {
+            withdrawThread.set(Thread.currentThread());
+            return perform(withdrawing, start);
+          }));
+      for (MockHttpServletRequestBuilder request : requests.subList(1, requests.size())) {
         futures.add(executor.submit(() -> perform(request, start)));
       }
       start.countDown();
