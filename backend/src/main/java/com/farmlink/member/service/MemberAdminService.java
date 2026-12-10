@@ -16,6 +16,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberSuspendedEvent;
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
@@ -159,6 +160,24 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     changeStatus(target, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
+    return toDetail(mapper.findById(memberId), activityOf(memberId));
+  }
+
+  @Transactional
+  public MemberAdminDetail withdraw(Long memberId, ReasonRequest request, Long adminId) {
+    MemberLock target = lockTarget(memberId, adminId);
+    if (target.memberType() == MemberType.ADMIN || target.status() == MemberStatus.WITHDRAWN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    memberService.deidentify(memberId);
+    record(
+        memberId,
+        adminId,
+        MemberHistoryAction.WITHDRAW,
+        new MemberHistoryChanges().track("status", target.status(), MemberStatus.WITHDRAWN),
+        request.reason(),
+        now());
+    events.publishEvent(new MemberWithdrawnEvent(memberId));
     return toDetail(mapper.findById(memberId), activityOf(memberId));
   }
 

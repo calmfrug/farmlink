@@ -77,4 +77,12 @@ public class MemberAdminController {
       @AuthenticationPrincipal LoginMember login) {
     return service.resume(id, request, login.id());
   }
+
+  @PostMapping("/api/admin/members/{id}/withdraw")
+  MemberAdminDetail withdraw(
+      @PathVariable Long id,
+      @Valid @RequestBody ReasonRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.withdraw(id, request, login.id());
+  }
 }

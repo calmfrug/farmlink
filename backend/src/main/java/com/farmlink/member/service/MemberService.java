@@ -175,10 +175,14 @@ public class MemberService {
       throw new BusinessException(
           ErrorCode.INVALID_INPUT, message, List.of(new FieldError("password", message)));
     }
+    deidentify(memberId);
+    events.publishEvent(new MemberWithdrawnEvent(memberId));
+  }
+
+  void deidentify(Long memberId) {
     withdrawalGuards.forEach(guard -> guard.check(memberId));
     mapper.withdraw(memberId, Member.withdrawnEmail(memberId), Member.WITHDRAWN_NAME, now());
     historyMapper.anonymizeByMemberId(memberId);
-    events.publishEvent(new MemberWithdrawnEvent(memberId));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

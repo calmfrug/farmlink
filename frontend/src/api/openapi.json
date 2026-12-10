@@ -1862,6 +1862,43 @@
         "tags" : [ "member-admin-controller" ]
       }
     },
+    "/api/admin/members/{id}/withdraw" : {
+      "post" : {
+        "operationId" : "withdraw",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      }
+    },
     "/api/applications/mine" : {
       "get" : {
         "operationId" : "listMine",
@@ -2665,7 +2702,7 @@
     },
     "/api/members/me" : {
       "delete" : {
-        "operationId" : "withdraw",
+        "operationId" : "withdraw_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
