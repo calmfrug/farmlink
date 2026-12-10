@@ -1,0 +1,135 @@
+package com.farmlink.job;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.JobSearchRequest;
+import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.ApplicationActivityChecker;
+import com.farmlink.job.service.JobDetailConverter;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberStatus;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.function.Supplier;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
+
+class JobStatsClockServiceTest {
+
+  private static final Clock FIXED =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final PageRequest PAGE = new PageRequest(0, 20);
+  private static final long JOB_ID = 5L;
+  private static final long POSTER_ID = 7L;
+
+  private final JobMapper mapper = mock(JobMapper.class);
+
+  @Test
+  @DisplayName("[GRD-07] 공고 검색은 고정 시계의 오늘을 평점 집계 기준일로 매퍼에 넘긴다")
+  void searchPassesTodayFromClock() {
+    service().search(new JobSearchRequest(null, null, null, null, null, null, null), null, PAGE);
+
+    verify(mapper)
+        .search(
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            any(),
+            eq(LocalDate.of(2031, 4, 1)),
+            anyInt(),
+            anyLong());
+  }
+
+  @Test
+  @DisplayName("[GRD-07] 내 공고 목록은 고정 시계의 오늘을 평점 집계 기준일로 매퍼에 넘긴다")
+  void listMinePassesTodayFromClock() {
+    service().listMine(POSTER_ID, null, PAGE);
+
+    verify(mapper)
+        .findMine(eq(POSTER_ID), any(), eq(LocalDate.of(2031, 4, 1)), anyInt(), anyLong());
+  }
+
+  @Test
+  @DisplayName("[GRD-07] 관리자 공고 목록은 고정 시계의 오늘을 평점 집계 기준일로 매퍼에 넘긴다")
+  void listForAdminPassesTodayFromClock() {
+    service().listForAdmin(null, null, PAGE);
+
+    verify(mapper).findForAdmin(any(), any(), eq(LocalDate.of(2031, 4, 1)), anyInt(), anyLong());
+  }
+
+  @Test
+  @DisplayName("[GRD-07] 공고 상세는 고정 시계의 오늘을 평점·완료 건수 집계 기준일로 매퍼에 넘긴다")
+  void getPassesTodayFromClock() {
+    LocalDate workDate = LocalDate.of(2031, 4, 5);
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID, POSTER_ID, JobStatus.OPEN, workDate, workDate, MemberStatus.ACTIVE));
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(detailRow(workDate));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(workDate));
+    when(mapper.findFiles(JOB_ID)).thenReturn(List.of());
+
+    service().get(JOB_ID, null, false);
+
+    verify(mapper).findDetailRow(JOB_ID, LocalDate.of(2031, 4, 1));
+  }
+
+  @SuppressWarnings("unchecked")
+  private JobService service() {
+    ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
+    when(provider.getIfAvailable(any(Supplier.class)))
+        .thenReturn(mock(ApplicationActivityChecker.class));
+    return new JobService(
+        mapper, null, null, new JobDetailConverter(provider), provider, null, null, FIXED);
+  }
+
+  private static JobDetailRow detailRow(LocalDate workDate) {
+    return new JobDetailRow(
+        JOB_ID,
+        "제목",
+        "47",
+        "경북",
+        "APPLE",
+        "사과",
+        "HARVEST",
+        "수확",
+        "경북 안동시",
+        LocalTime.of(8, 0),
+        LocalTime.of(17, 0),
+        3,
+        0,
+        120000,
+        null,
+        workDate,
+        workDate,
+        JobStatus.OPEN,
+        null,
+        null,
+        LocalDateTime.of(2031, 3, 1, 9, 0),
+        POSTER_ID,
+        "김농부",
+        "SPROUT",
+        0L,
+        0,
+        0);
+  }
+}

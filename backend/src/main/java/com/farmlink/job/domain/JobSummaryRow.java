@@ -22,5 +22,7 @@ public record JobSummaryRow(
     Long posterId,
     String posterName,
     String posterGradeCode,
+    long posterRatingSum,
+    int posterReviewCount,
     Long thumbnailFileId,
     LocalDateTime createdAt) {}

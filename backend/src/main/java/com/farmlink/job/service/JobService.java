@@ -118,7 +118,7 @@ public class JobService {
             now);
     mapper.insert(post);
     mapper.insertWorkDates(post.getId(), workDates);
-    return converter.toPosterView(mapper.findDetailRow(post.getId()), workDates);
+    return converter.toPosterView(mapper.findDetailRow(post.getId(), today()), workDates);
   }
 
   @Transactional(readOnly = true)
@@ -135,7 +135,7 @@ public class JobService {
   public JobDetail get(Long jobId, Long viewerId, boolean admin) {
     Viewer viewer = new Viewer(viewerId, admin);
     JobView view = requireViewable(jobId, viewer);
-    JobDetailRow row = mapper.findDetailRow(view.id());
+    JobDetailRow row = mapper.findDetailRow(view.id(), today());
     List<LocalDate> workDates = mapper.findWorkDates(view.id());
     if (row == null || workDates.isEmpty()) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -148,7 +148,8 @@ public class JobService {
 
   @Transactional(readOnly = true)
   public PageResponse<JobSummary> listMine(Long posterId, JobStatus status, PageRequest page) {
-    List<JobSummaryRow> rows = mapper.findMine(posterId, status, page.size(), page.offset());
+    List<JobSummaryRow> rows =
+        mapper.findMine(posterId, status, today(), page.size(), page.offset());
     Set<Long> jobIdsWithApplication =
         activityChecker.jobIdsWithAnyApplication(rows.stream().map(JobSummaryRow::id).toList());
     List<JobSummary> content =
@@ -169,6 +170,7 @@ public class JobService {
                 request.dateTo(),
                 request.minWage(),
                 request.sort().orderBy(),
+                today(),
                 page.size(),
                 page.offset())
             .stream()
@@ -190,7 +192,7 @@ public class JobService {
     String stripped = keyword == null ? "" : keyword.strip();
     String likeKeyword = stripped.isEmpty() ? null : escapeLike(stripped);
     List<JobSummary> content =
-        mapper.findForAdmin(status, likeKeyword, page.size(), page.offset()).stream()
+        mapper.findForAdmin(status, likeKeyword, today(), page.size(), page.offset()).stream()
             .map(converter::toSearchSummary)
             .toList();
     return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
@@ -262,6 +264,10 @@ public class JobService {
     mapper.cancelPost(jobId, request.reason(), now);
     eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
     return get(jobId, posterId, false);
+  }
+
+  private LocalDate today() {
+    return LocalDate.now(clock);
   }
 
   private static void requireCancelable(JobPost post, LocalDate today) {

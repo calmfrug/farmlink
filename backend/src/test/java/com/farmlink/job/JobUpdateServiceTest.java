@@ -102,7 +102,7 @@ class JobUpdateServiceTest {
                 TODAY.plusDays(10),
                 MemberStatus.ACTIVE));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
-    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
   }
 
   @Test

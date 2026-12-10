@@ -70,7 +70,7 @@ class JobMineServiceTest {
   }
 
   private void stubRows(JobSummaryRow... rows) {
-    when(mapper.findMine(eq(POSTER_ID), any(), eq(20), eq(0L))).thenReturn(List.of(rows));
+    when(mapper.findMine(eq(POSTER_ID), any(), any(), eq(20), eq(0L))).thenReturn(List.of(rows));
     when(mapper.countMine(eq(POSTER_ID), any())).thenReturn((long) rows.length);
   }
 
@@ -109,6 +109,8 @@ class JobMineServiceTest {
         POSTER_ID,
         "김농부",
         "SPROUT",
+        0L,
+        0,
         null,
         LocalDateTime.of(2031, 3, 1, 9, 0));
   }

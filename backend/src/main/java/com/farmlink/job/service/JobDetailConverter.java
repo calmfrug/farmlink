@@ -1,6 +1,7 @@
 package com.farmlink.job.service;
 
 import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.dto.JobDetail;
@@ -37,6 +38,7 @@ public class JobDetailConverter {
         myApplicantId == null
             ? null
             : activityChecker.findLatestOf(row.id(), myApplicantId).orElse(null);
+    Double posterAvgRating = RatingAverage.of(row.posterRatingSum(), row.posterReviewCount());
     return new JobDetail(
         row.id(),
         row.title(),
@@ -56,7 +58,7 @@ public class JobDetailConverter {
         row.posterId(),
         row.posterName(),
         row.posterGradeCode(),
-        null,
+        posterAvgRating,
         files.isEmpty() ? null : files.get(0).id(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         null,
@@ -67,7 +69,12 @@ public class JobDetailConverter {
         row.description(),
         workDates,
         files,
-        new JobPosterSummary(row.posterId(), row.posterName(), row.posterGradeCode(), null, 0),
+        new JobPosterSummary(
+            row.posterId(),
+            row.posterName(),
+            row.posterGradeCode(),
+            posterAvgRating,
+            row.posterCompletedCount()),
         ownerOrAdmin ? row.rejectReason() : null,
         ownerOrAdmin ? row.cancelReason() : null,
         myApplication,
@@ -103,7 +110,7 @@ public class JobDetailConverter {
         row.posterId(),
         row.posterName(),
         row.posterGradeCode(),
-        null,
+        RatingAverage.of(row.posterRatingSum(), row.posterReviewCount()),
         row.thumbnailFileId(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         editable,

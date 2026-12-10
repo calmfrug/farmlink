@@ -23,7 +23,7 @@ public interface JobMapper {
   void insertWorkDates(
       @Param("jobPostId") Long jobPostId, @Param("workDates") List<LocalDate> workDates);
 
-  JobDetailRow findDetailRow(@Param("id") Long id);
+  JobDetailRow findDetailRow(@Param("id") Long id, @Param("today") LocalDate today);
 
   List<LocalDate> findWorkDates(@Param("jobPostId") Long jobPostId);
 
@@ -34,6 +34,7 @@ public interface JobMapper {
   List<JobSummaryRow> findMine(
       @Param("posterId") Long posterId,
       @Param("status") JobStatus status,
+      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
@@ -47,6 +48,7 @@ public interface JobMapper {
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
       @Param("orderBy") String orderBy,
+      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
@@ -61,6 +63,7 @@ public interface JobMapper {
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,
       @Param("keyword") String keyword,
+      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
