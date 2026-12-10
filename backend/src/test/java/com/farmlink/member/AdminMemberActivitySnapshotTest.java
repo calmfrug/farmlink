@@ -103,12 +103,14 @@ class AdminMemberActivitySnapshotTest extends SpyBeansIntegrationTestBase {
     doAnswer(
             invocation -> {
               Object activity =
-                  sqlSession.getMapper(MemberMapper.class).findActivity(invocation.getArgument(0));
+                  sqlSession
+                      .getMapper(MemberMapper.class)
+                      .findActivity(invocation.getArgument(0), invocation.getArgument(1));
               CompletableFuture.runAsync(commitOtherTransaction).get(10, TimeUnit.SECONDS);
               return activity;
             })
         .when(memberMapper)
-        .findActivity(any());
+        .findActivity(any(), any());
   }
 
   private String detail(long memberId) throws Exception {

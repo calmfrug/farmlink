@@ -1,12 +1,12 @@
 package com.farmlink.member.mapper;
 
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberActivityRow;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
-import com.farmlink.member.dto.MemberActivity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -53,7 +53,7 @@ public interface MemberMapper {
 
   MemberStats findStats(@Param("memberId") Long memberId, @Param("today") LocalDate today);
 
-  MemberActivity findActivity(@Param("memberId") Long memberId);
+  MemberActivityRow findActivity(@Param("memberId") Long memberId, @Param("today") LocalDate today);
 
   List<Member> search(
       @Param("condition") AdminMemberSearchRequest condition,

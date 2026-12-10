@@ -6,8 +6,7 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.member.domain.Member;
-import com.farmlink.member.domain.MemberStats;
-import com.farmlink.member.dto.MemberActivity;
+import com.farmlink.member.domain.MemberActivityRow;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
@@ -47,12 +46,11 @@ class MemberAdminActivityClockTest {
     Member member = mock(Member.class);
     when(member.getCreatedAt()).thenReturn(LocalDateTime.of(2031, 3, 1, 9, 0));
     when(mapper.findById(MEMBER_ID)).thenReturn(member);
-    when(mapper.findActivity(MEMBER_ID)).thenReturn(mock(MemberActivity.class));
-    when(mapper.findStats(MEMBER_ID, LocalDate.of(2031, 4, 1)))
-        .thenReturn(new MemberStats(0, 0, 0, 0, 0));
+    when(mapper.findActivity(MEMBER_ID, LocalDate.of(2031, 4, 1)))
+        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     service.get(MEMBER_ID);
 
-    verify(mapper).findStats(MEMBER_ID, LocalDate.of(2031, 4, 1));
+    verify(mapper).findActivity(MEMBER_ID, LocalDate.of(2031, 4, 1));
   }
 }

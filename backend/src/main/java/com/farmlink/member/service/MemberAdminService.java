@@ -232,9 +232,7 @@ public class MemberAdminService {
   }
 
   private MemberActivity activityOf(Long memberId) {
-    return mapper
-        .findActivity(memberId)
-        .withStats(mapper.findStats(memberId, LocalDate.now(clock)));
+    return mapper.findActivity(memberId, LocalDate.now(clock)).toActivity();
   }
 
   private LocalDateTime now() {
