@@ -27,7 +27,10 @@
            j.address, j.start_time, j.end_time, j.headcount, j.accepted_count, j.daily_wage,
            j.description, j.first_work_date, j.last_work_date, j.status, j.reject_reason,
            j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
-           m.grade_code AS poster_grade_code
+           m.grade_code AS poster_grade_code,
+           <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
+           <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
+           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="j.poster_id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="j.poster_id"/></include>) AS poster_completed_count
     FROM job_post j
     JOIN member m ON m.id = j.poster_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
@@ -62,6 +65,8 @@
     (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
     j.daily_wage, j.headcount, j.accepted_count, j.status, j.poster_id,
     m.name AS poster_name, m.grade_code AS poster_grade_code,
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
     (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
     j.created_at
   </sql>

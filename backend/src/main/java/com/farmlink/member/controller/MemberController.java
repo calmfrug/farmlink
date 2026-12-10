@@ -4,6 +4,7 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
+import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.service.MemberService;
 import jakarta.servlet.http.HttpSession;
@@ -12,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -30,6 +32,11 @@ public class MemberController {
   @GetMapping("/api/members/me")
   MemberMe getMe(@AuthenticationPrincipal LoginMember login) {
     return memberService.getMe(login.id());
+  }
+
+  @GetMapping("/api/members/{id}/profile")
+  MemberProfile getProfile(@PathVariable Long id) {
+    return memberService.getProfile(id);
   }
 
   @PatchMapping("/api/members/me")

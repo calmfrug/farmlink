@@ -28,4 +28,7 @@ public record JobDetailRow(
     LocalDateTime createdAt,
     Long posterId,
     String posterName,
-    String posterGradeCode) {}
+    String posterGradeCode,
+    long posterRatingSum,
+    int posterReviewCount,
+    int posterCompletedCount) {}

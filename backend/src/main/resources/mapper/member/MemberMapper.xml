@@ -80,19 +80,59 @@
     SELECT status FROM member WHERE id = #{id}
   </select>
 
-  <resultMap id="activityMap" type="com.farmlink.member.dto.MemberActivity">
+  <sql id="ratingSumOf">
+    (SELECT COALESCE(SUM(rv.rating), 0) FROM review rv
+     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
+  <sql id="reviewCountOf">
+    (SELECT COUNT(*) FROM review rv
+     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
+  <sql id="completedAsWorkerOf">
+    (SELECT COUNT(*) FROM job_application ja
+     WHERE ja.applicant_id = ${memberId} AND ja.status = 'COMPLETED'
+       AND ja.finished_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
+  <sql id="completedAsPosterOf">
+    (SELECT COUNT(*) FROM job_post jp
+     WHERE jp.poster_id = ${memberId} AND jp.status = 'COMPLETED'
+       AND jp.completed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
+       AND EXISTS (SELECT 1 FROM job_application ja
+                   WHERE ja.job_post_id = jp.id AND ja.status = 'COMPLETED'))
+  </sql>
+
+  <sql id="noShowCount90dOf">
+    (SELECT COUNT(*) FROM work_schedule ws
+     WHERE ws.worker_id = ${memberId} AND ws.attendance = 'NO_SHOW'
+       AND ws.work_date BETWEEN DATE_SUB(#{today}, INTERVAL 89 DAY) AND #{today})
+  </sql>
+
+  <select id="findStats" resultType="com.farmlink.member.domain.MemberStats">
+    SELECT <include refid="ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
+           <include refid="reviewCountOf"><property name="memberId" value="m.id"/></include> AS review_count,
+           <include refid="completedAsWorkerOf"><property name="memberId" value="m.id"/></include> AS completed_as_worker,
+           <include refid="completedAsPosterOf"><property name="memberId" value="m.id"/></include> AS completed_as_poster,
+           <include refid="noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS no_show_count90d
+    FROM member m
+    WHERE m.id = #{memberId}
+  </select>
+
+  <resultMap id="activityMap" type="com.farmlink.member.domain.MemberActivityRow">
     <constructor>
       <arg column="posted_count" name="postedCount" javaType="_int"/>
       <arg column="open_post_count" name="openPostCount" javaType="_int"/>
-      <arg column="completed_as_poster" name="completedAsPoster" javaType="_int"/>
       <arg column="unpaid_settlement_as_poster_count" name="unpaidSettlementAsPosterCount" javaType="_int"/>
       <arg column="unpaid_settlement_as_poster_amount" name="unpaidSettlementAsPosterAmount" javaType="_long"/>
       <arg column="applied_count" name="appliedCount" javaType="_int"/>
       <arg column="accepted_work_count" name="acceptedWorkCount" javaType="_int"/>
-      <arg column="completed_as_worker" name="completedAsWorker" javaType="_int"/>
-      <arg column="no_show_days90d" name="noShowDays90d" javaType="_int"/>
-      <arg column="avg_rating" name="avgRating" javaType="java.lang.Double"/>
+      <arg column="rating_sum" name="ratingSum" javaType="_long"/>
       <arg column="review_count" name="reviewCount" javaType="_int"/>
+      <arg column="completed_as_worker" name="completedAsWorker" javaType="_int"/>
+      <arg column="completed_as_poster" name="completedAsPoster" javaType="_int"/>
+      <arg column="no_show_days90d" name="noShowDays90d" javaType="_int"/>
       <arg column="reports_received_count" name="reportsReceivedCount" javaType="_int"/>
       <arg column="reports_filed_count" name="reportsFiledCount" javaType="_int"/>
       <arg column="active_block_count" name="activeBlockCount" javaType="_int"/>
@@ -102,7 +142,6 @@
   <select id="findActivity" resultMap="activityMap">
     SELECT (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id) AS posted_count,
            (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id AND jp.status = 'OPEN') AS open_post_count,
-           0 AS completed_as_poster,
            (SELECT COUNT(*) FROM settlement st
             WHERE st.poster_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_poster_count,
            (SELECT COALESCE(SUM(st.amount), 0) FROM settlement st
@@ -110,10 +149,11 @@
            (SELECT COUNT(*) FROM job_application ja WHERE ja.applicant_id = m.id) AS applied_count,
            (SELECT COUNT(*) FROM job_application ja
             WHERE ja.applicant_id = m.id AND ja.status = 'ACCEPTED') AS accepted_work_count,
-           0 AS completed_as_worker,
-           0 AS no_show_days90d,
-           NULL AS avg_rating,
-           0 AS review_count,
+           <include refid="ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
+           <include refid="reviewCountOf"><property name="memberId" value="m.id"/></include> AS review_count,
+           <include refid="completedAsWorkerOf"><property name="memberId" value="m.id"/></include> AS completed_as_worker,
+           <include refid="completedAsPosterOf"><property name="memberId" value="m.id"/></include> AS completed_as_poster,
+           <include refid="noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS no_show_days90d,
            0 AS reports_received_count,
            0 AS reports_filed_count,
            0 AS active_block_count

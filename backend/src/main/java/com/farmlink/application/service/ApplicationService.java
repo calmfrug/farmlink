@@ -102,7 +102,7 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
-    return converter.toWorkerItem(mapper.findRowById(application.getId()), today());
+    return converter.toWorkerItem(mapper.findRowById(application.getId(), today()), today());
   }
 
   @Transactional(readOnly = true)
@@ -124,7 +124,7 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public ApplicationItem get(Long applicationId, Long actorId) {
-    ApplicationRow row = mapper.findRowById(applicationId);
+    ApplicationRow row = mapper.findRowById(applicationId, today());
     if (row == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
@@ -159,7 +159,7 @@ public class ApplicationService {
     } else {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    ApplicationRow row = mapper.findRowById(applicationId);
+    ApplicationRow row = mapper.findRowById(applicationId, today());
     return canceledBy == CanceledBy.APPLICANT
         ? converter.toWorkerItem(row, today())
         : converter.toPosterItem(row, today());
@@ -216,7 +216,7 @@ public class ApplicationService {
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.reject(applicationId, now, reason);
-    return converter.toPosterItem(mapper.findRowById(applicationId), today());
+    return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
   }
 
   @Transactional
@@ -234,7 +234,7 @@ public class ApplicationService {
     insertSchedules(applicationId, application.getApplicantId(), job);
     mapper.accept(applicationId, now);
     jobService.increaseAccepted(job);
-    return converter.toPosterItem(mapper.findRowById(applicationId), today());
+    return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
   }
 
   private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
@@ -270,7 +270,7 @@ public class ApplicationService {
       Long workerId, ApplicationStatus status, PageRequest page) {
     LocalDate today = today();
     List<ApplicationItem> content =
-        mapper.findMineRows(workerId, status, page.size(), page.offset()).stream()
+        mapper.findMineRows(workerId, status, today, page.size(), page.offset()).stream()
             .map(row -> converter.toWorkerItem(row, today))
             .toList();
     return PageResponse.of(content, page, mapper.countMine(workerId, status));
@@ -285,7 +285,7 @@ public class ApplicationService {
     }
     LocalDate today = today();
     List<ApplicationItem> content =
-        mapper.findByJobRows(jobId, status, page.size(), page.offset()).stream()
+        mapper.findByJobRows(jobId, status, today, page.size(), page.offset()).stream()
             .map(row -> converter.toPosterItem(row, today))
             .toList();
     return PageResponse.of(content, page, mapper.countByJob(jobId, status));
@@ -293,7 +293,7 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<ScheduleItem> getSchedules(Long applicationId, Long actorId) {
-    ApplicationRow row = mapper.findRowById(applicationId);
+    ApplicationRow row = mapper.findRowById(applicationId, today());
     if (row == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }

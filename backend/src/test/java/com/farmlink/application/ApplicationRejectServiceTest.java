@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -116,7 +117,7 @@ class ApplicationRejectServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
-    when(mapper.findRowById(APPLICATION_ID))
+    when(mapper.findRowById(eq(APPLICATION_ID), any()))
         .thenReturn(
             new ApplicationRow(
                 APPLICATION_ID,
@@ -140,6 +141,10 @@ class ApplicationRejectServiceTest {
                 WORKER_ID,
                 "작업자",
                 "SPROUT",
+                0L,
+                0,
+                0,
+                0,
                 false,
                 false));
   }

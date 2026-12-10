@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -131,7 +132,7 @@ class ApplicationAcceptServiceTest {
   void acceptLocksInOrder() {
     given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
 
-    when(mapper.findRowById(APPLICATION_ID)).thenReturn(row(ApplicationStatus.ACCEPTED));
+    when(mapper.findRowById(eq(APPLICATION_ID), any())).thenReturn(row(ApplicationStatus.ACCEPTED));
     service.accept(APPLICATION_ID, POSTER_ID);
 
     InOrder order = inOrder(jobService, memberService, mapper);
@@ -148,7 +149,7 @@ class ApplicationAcceptServiceTest {
   @DisplayName("[APP-02] 수락하면 고정 시계의 시각으로 지원을 수락 처리한다")
   void acceptRecordsFixedClockTime() {
     given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
-    when(mapper.findRowById(APPLICATION_ID)).thenReturn(row(ApplicationStatus.ACCEPTED));
+    when(mapper.findRowById(eq(APPLICATION_ID), any())).thenReturn(row(ApplicationStatus.ACCEPTED));
 
     service.accept(APPLICATION_ID, POSTER_ID);
 
@@ -236,6 +237,10 @@ class ApplicationAcceptServiceTest {
         WORKER_ID,
         "작업자",
         "SPROUT",
+        0L,
+        0,
+        0,
+        0,
         false,
         false);
   }

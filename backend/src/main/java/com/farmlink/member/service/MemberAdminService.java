@@ -25,6 +25,7 @@ import com.farmlink.member.dto.MemberHistoryItem;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
@@ -85,7 +86,7 @@ public class MemberAdminService {
     if (member == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    return toDetail(member, mapper.findActivity(memberId));
+    return toDetail(member, activityOf(memberId));
   }
 
   @Transactional
@@ -109,7 +110,7 @@ public class MemberAdminService {
             .created("memberType", member.getMemberType())
             .created("gradeCode", member.getGradeCode());
     record(member.getId(), adminId, MemberHistoryAction.CREATE, changes, request.reason(), now);
-    return toDetail(member, mapper.findActivity(member.getId()));
+    return toDetail(member, activityOf(member.getId()));
   }
 
   @Transactional
@@ -137,7 +138,7 @@ public class MemberAdminService {
       mapper.updateProfile(memberId, name, phone, regionCode, now);
       record(memberId, adminId, MemberHistoryAction.UPDATE, changes, request.reason(), now);
     }
-    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId));
   }
 
   @Transactional
@@ -148,7 +149,7 @@ public class MemberAdminService {
     }
     changeStatus(target, adminId, MemberStatus.SUSPENDED, MemberHistoryAction.SUSPEND, request);
     events.publishEvent(new MemberSuspendedEvent(memberId));
-    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId));
   }
 
   @Transactional
@@ -158,7 +159,7 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     changeStatus(target, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
-    return toDetail(mapper.findById(memberId), mapper.findActivity(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId));
   }
 
   private MemberLock lockTarget(Long memberId, Long adminId) {
@@ -228,6 +229,10 @@ public class MemberAdminService {
         changes,
         row.reason(),
         toOffset(row.createdAt()));
+  }
+
+  private MemberActivity activityOf(Long memberId) {
+    return mapper.findActivity(memberId, LocalDate.now(clock)).toActivity();
   }
 
   private LocalDateTime now() {

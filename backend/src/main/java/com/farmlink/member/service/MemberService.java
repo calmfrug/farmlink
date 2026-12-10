@@ -7,14 +7,17 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
+import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -98,6 +101,24 @@ public class MemberService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return toMemberMe(member);
+  }
+
+  @Transactional(readOnly = true)
+  public MemberProfile getProfile(Long targetId) {
+    Member member = mapper.findById(targetId);
+    if (member == null || member.getMemberType() == MemberType.ADMIN) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    MemberStats stats = mapper.findStats(targetId, LocalDate.now(clock));
+    return new MemberProfile(
+        member.getId(),
+        member.getName(),
+        member.getGradeCode(),
+        member.getGradeName(),
+        stats.avgRating(),
+        stats.reviewCount(),
+        stats.completedCount(),
+        stats.noShowCount90d());
   }
 
   @Transactional

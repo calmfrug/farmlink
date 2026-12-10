@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -87,7 +89,7 @@ class ApplicationPartyAccessServiceTest {
 
     assertForbidden(() -> service.listByJob(JOB_ID, STRANGER_ID, null, new PageRequest(0, 20)));
 
-    verify(mapper, never()).findByJobRows(any(), any(), anyInt(), anyInt());
+    verify(mapper, never()).findByJobRows(any(), any(), any(), anyInt(), anyLong());
   }
 
   private void assertForbidden(Runnable call) {
@@ -97,7 +99,7 @@ class ApplicationPartyAccessServiceTest {
   }
 
   private void givenApplicationOnViewableJob() {
-    when(mapper.findRowById(APPLICATION_ID)).thenReturn(row());
+    when(mapper.findRowById(eq(APPLICATION_ID), any())).thenReturn(row());
   }
 
   private static ApplicationRow row() {
@@ -123,6 +125,10 @@ class ApplicationPartyAccessServiceTest {
         WORKER_ID,
         "작업자",
         "SPROUT",
+        0L,
+        0,
+        0,
+        0,
         false,
         false);
   }

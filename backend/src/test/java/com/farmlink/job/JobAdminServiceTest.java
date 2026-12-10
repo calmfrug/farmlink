@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -60,7 +61,7 @@ class JobAdminServiceTest {
         .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 10)));
 
     when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
-    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
 
     service.approve(JOB_ID, ADMIN_ID);
@@ -75,7 +76,7 @@ class JobAdminServiceTest {
         .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 1)));
 
     when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
-    when(mapper.findDetailRow(JOB_ID)).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
 
     service.reject(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
