@@ -13,10 +13,14 @@ public final class MemberInputRules {
   public static final String PASSWORD_MESSAGE =
       "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
 
+  public static final String PASSWORD_MISMATCH_MESSAGE = "비밀번호가 맞지 않습니다.";
+
   public static final int REASON_MIN = 2;
   public static final int REASON_MAX = 500;
   public static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
 
+  public static final String EMAIL_PRINTABLE_ASCII_NOT_WITHDRAWN_DOMAIN_REGEX =
+      "(?!.*@deleted\\.local$)[\\x21-\\x7E]*";
   public static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
 
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";

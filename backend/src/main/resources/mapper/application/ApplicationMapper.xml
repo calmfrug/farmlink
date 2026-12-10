@@ -234,4 +234,17 @@
   <update id="finish">
     UPDATE job_application SET status = #{status}, finished_at = #{finishedAt} WHERE id = #{id}
   </update>
+
+  <select id="existsAcceptedOfApplicant" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application WHERE applicant_id = #{applicantId} AND status = 'ACCEPTED'
+    )
+  </select>
+
+  <update id="cancelAppliedOfApplicant">
+    UPDATE job_application
+    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
+        cancel_reason = NULL
+    WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
+  </update>
 </mapper>

@@ -47,6 +47,12 @@ public interface MemberMapper {
       @Param("status") MemberStatus status,
       @Param("updatedAt") LocalDateTime updatedAt);
 
+  void withdraw(
+      @Param("id") Long id,
+      @Param("email") String email,
+      @Param("name") String name,
+      @Param("withdrawnAt") LocalDateTime withdrawnAt);
+
   Member findByEmail(@Param("email") String email);
 
   MemberStatus findStatusById(@Param("id") Long id);

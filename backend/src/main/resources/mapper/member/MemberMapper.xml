@@ -70,6 +70,13 @@
     UPDATE member SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
 
+  <update id="withdraw">
+    UPDATE member
+    SET email = #{email}, name = #{name}, phone = NULL, status = 'WITHDRAWN',
+        withdrawn_at = #{withdrawnAt}, updated_at = #{withdrawnAt}
+    WHERE id = #{id}
+  </update>
+
   <select id="findByEmail" resultType="com.farmlink.member.domain.Member">
     SELECT m.password, <include refid="memberColumns"/>
     <include refid="memberTables"/>

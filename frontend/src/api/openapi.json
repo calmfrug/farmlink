@@ -7,6 +7,7 @@
             "format" : "email",
             "maxLength" : 100,
             "minLength" : 0,
+            "pattern" : "(?!.*@deleted\\.local$)[\\x21-\\x7E]*",
             "type" : "string"
           },
           "memberType" : {
@@ -1272,6 +1273,7 @@
             "format" : "email",
             "maxLength" : 100,
             "minLength" : 0,
+            "pattern" : "(?!.*@deleted\\.local$)[\\x21-\\x7E]*",
             "type" : "string"
           },
           "name" : {
@@ -1314,6 +1316,16 @@
             "type" : [ "string", "null" ]
           }
         },
+        "type" : "object"
+      },
+      "WithdrawRequest" : {
+        "properties" : {
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password" ],
         "type" : "object"
       }
     }
@@ -2652,6 +2664,25 @@
       }
     },
     "/api/members/me" : {
+      "delete" : {
+        "operationId" : "withdraw",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "member-controller" ]
+      },
       "get" : {
         "operationId" : "getMe",
         "responses" : {

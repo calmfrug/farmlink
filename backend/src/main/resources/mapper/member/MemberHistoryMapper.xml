@@ -19,4 +19,13 @@
   <select id="countByMemberId" resultType="long">
     SELECT COUNT(*) FROM member_history WHERE member_id = #{memberId}
   </select>
+
+  <update id="anonymizeByMemberId">
+    UPDATE member_history
+    SET changes = JSON_REPLACE(changes,
+        '$.email.before', NULL, '$.email.after', NULL,
+        '$.name.before', NULL, '$.name.after', NULL,
+        '$.phone.before', NULL, '$.phone.after', NULL)
+    WHERE member_id = #{memberId}
+  </update>
 </mapper>

@@ -10,11 +10,15 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.ChangePasswordRequest;
+import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.dto.WithdrawRequest;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -26,6 +30,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -39,19 +44,28 @@ public class MemberService {
   private static final String DUPLICATE_EMAIL = "이미 가입된 이메일입니다.";
 
   private final MemberMapper mapper;
+  private final MemberHistoryMapper historyMapper;
   private final CommonCodeService commonCodeService;
   private final PasswordEncoder passwordEncoder;
   private final Clock clock;
+  private final List<WithdrawalGuard> withdrawalGuards;
+  private final ApplicationEventPublisher events;
 
   public MemberService(
       MemberMapper mapper,
+      MemberHistoryMapper historyMapper,
       CommonCodeService commonCodeService,
       PasswordEncoder passwordEncoder,
-      Clock clock) {
+      Clock clock,
+      List<WithdrawalGuard> withdrawalGuards,
+      ApplicationEventPublisher events) {
     this.mapper = mapper;
+    this.historyMapper = historyMapper;
     this.commonCodeService = commonCodeService;
     this.passwordEncoder = passwordEncoder;
     this.clock = clock;
+    this.withdrawalGuards = List.copyOf(withdrawalGuards);
+    this.events = events;
   }
 
   @Transactional
@@ -151,6 +165,20 @@ public class MemberService {
           ErrorCode.INVALID_INPUT, message, List.of(new FieldError("currentPassword", message)));
     }
     mapper.updatePassword(memberId, passwordEncoder.encode(request.newPassword()), now());
+  }
+
+  @Transactional
+  public void withdraw(Long memberId, WithdrawRequest request) {
+    Member member = lockActive(memberId);
+    if (!passwordEncoder.matches(request.password(), member.getPassword())) {
+      String message = MemberInputRules.PASSWORD_MISMATCH_MESSAGE;
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT, message, List.of(new FieldError("password", message)));
+    }
+    withdrawalGuards.forEach(guard -> guard.check(memberId));
+    mapper.withdraw(memberId, Member.withdrawnEmail(memberId), Member.WITHDRAWN_NAME, now());
+    historyMapper.anonymizeByMemberId(memberId);
+    events.publishEvent(new MemberWithdrawnEvent(memberId));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PatchField;
@@ -10,6 +11,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
@@ -18,6 +20,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -86,7 +89,15 @@ class MyInfoServiceTest extends IntegrationTestBase {
   void updateMeWritesClockTime() {
     long id = MemberFixture.insert(jdbc, passwordEncoder, "c@farm.com", "USER", "ACTIVE");
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
-    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+    MemberService service =
+        new MemberService(
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     service.updateMe(
         id,
@@ -103,7 +114,15 @@ class MyInfoServiceTest extends IntegrationTestBase {
   void changePasswordWritesClockTime() {
     long id = MemberFixture.insert(jdbc, passwordEncoder, "p@farm.com", "USER", "ACTIVE");
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
-    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+    MemberService service =
+        new MemberService(
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     service.changePassword(id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"));
 
@@ -117,7 +136,15 @@ class MyInfoServiceTest extends IntegrationTestBase {
   @DisplayName("[MEM-01] signup은 member.created_at과 updated_at에 주입된 Clock 시각을 기록한다")
   void signupUsesClock() {
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
-    MemberService service = new MemberService(mapper, commonCodeService, passwordEncoder, fixed);
+    MemberService service =
+        new MemberService(
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     long id =
         service

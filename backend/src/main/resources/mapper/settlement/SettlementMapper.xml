@@ -84,4 +84,9 @@
     VALUES (#{applicationId}, #{posterId}, #{workerId}, #{dailyWage}, #{workDays}, #{amount},
             'UNPAID', #{createdAt})
   </insert>
+
+  <select id="existsUnpaidOf" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM settlement WHERE poster_id = #{memberId} AND status = 'UNPAID')
+        OR EXISTS (SELECT 1 FROM settlement WHERE worker_id = #{memberId} AND status = 'UNPAID')
+  </select>
 </mapper>

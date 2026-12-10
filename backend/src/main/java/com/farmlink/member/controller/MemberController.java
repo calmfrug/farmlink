@@ -1,16 +1,21 @@
 package com.farmlink.member.controller;
 
+import com.farmlink.common.security.CurrentSessionLogout;
 import com.farmlink.common.security.LoginMember;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.service.MemberService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -23,10 +28,15 @@ public class MemberController {
 
   private final MemberService memberService;
   private final MemberSessionExpirer sessionExpirer;
+  private final CurrentSessionLogout currentSessionLogout;
 
-  public MemberController(MemberService memberService, MemberSessionExpirer sessionExpirer) {
+  public MemberController(
+      MemberService memberService,
+      MemberSessionExpirer sessionExpirer,
+      CurrentSessionLogout currentSessionLogout) {
     this.memberService = memberService;
     this.sessionExpirer = sessionExpirer;
+    this.currentSessionLogout = currentSessionLogout;
   }
 
   @GetMapping("/api/members/me")
@@ -53,5 +63,16 @@ public class MemberController {
       HttpSession session) {
     memberService.changePassword(login.id(), request);
     sessionExpirer.expireOtherSessions(login.id(), session.getId());
+  }
+
+  @DeleteMapping("/api/members/me")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void withdraw(
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody WithdrawRequest request,
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
+    memberService.withdraw(login.id(), request);
+    currentSessionLogout.logout(httpRequest, httpResponse);
   }
 }

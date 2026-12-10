@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -228,6 +229,35 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
 
     assertThat(memberCountByEmail()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "withdrawn_1@deleted.local",
+        "  Kim@DELETED.LOCAL  ",
+        "kim@Deleted.Local",
+        "withdrawn_1@dele\u00adted.local",
+        "withdrawn_1@deleted\u200b.local",
+        "홍길동@example.com"
+      })
+  @DisplayName(
+      "[MEM-04] 정규화한 email이 @deleted.local로 끝나거나 ASCII 출력 문자 밖의 문자를 담으면 관리자 회원 등록은 400(email, 형식 문구)이고 회원이 생기지 않는다")
+  void reservedWithdrawnDomain(String email) throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    create(body("email", email))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("email")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(EMAIL_MESSAGE)));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member WHERE email LIKE '%@deleted.local'", Integer.class))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
   }
 
   @Test

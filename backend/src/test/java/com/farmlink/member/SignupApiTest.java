@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -122,9 +123,9 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-01] 악센트만 다른 이메일은 다른 이메일이다")
+  @DisplayName("[MEM-01] 악센트만 다른 이메일의 회원이 있어도 가입은 201이다")
   void accentedEmailIsDistinct() throws Exception {
-    signup(body("email", "k\u00edm@farm.com")).andExpect(status().isCreated());
+    MemberFixture.insert(jdbc, passwordEncoder, "k\u00edm@farm.com", "USER", "ACTIVE");
 
     signup(body()).andExpect(status().isCreated());
   }
@@ -146,6 +147,31 @@ class SignupApiTest extends IntegrationTestBase {
   void invalidEmail(String email) throws Exception {
     expectInvalid(
         body("email", email), "email", email == null || email.isBlank() ? REQUIRED : EMAIL_MESSAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "withdrawn_1@deleted.local",
+        "  Kim@DELETED.LOCAL  ",
+        "kim@Deleted.Local",
+        "withdrawn_1@dele\u00adted.local",
+        "withdrawn_1@deleted\u200b.local",
+        "홍길동@example.com"
+      })
+  @DisplayName(
+      "[MEM-04] 정규화한 email이 @deleted.local로 끝나거나 ASCII 출력 문자 밖의 문자를 담으면 가입은 400(email, 형식 문구)이고 회원이 생기지 않는다")
+  void reservedWithdrawnDomain(String email) throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    expectInvalid(body("email", email), "email", EMAIL_MESSAGE);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member WHERE email LIKE '%@deleted.local'", Integer.class))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
   }
 
   @ParameterizedTest

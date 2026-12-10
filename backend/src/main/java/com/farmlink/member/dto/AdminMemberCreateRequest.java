@@ -14,6 +14,9 @@ public record AdminMemberCreateRequest(
     @NotBlank(message = REQUIRED)
         @Email(message = MemberInputRules.EMAIL_MESSAGE)
         @Size(max = 100, message = MemberInputRules.EMAIL_MESSAGE)
+        @Pattern(
+            regexp = MemberInputRules.EMAIL_PRINTABLE_ASCII_NOT_WITHDRAWN_DOMAIN_REGEX,
+            message = MemberInputRules.EMAIL_MESSAGE)
         String email,
     @NotBlank(message = REQUIRED)
         @Pattern(
