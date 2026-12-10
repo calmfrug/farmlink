@@ -98,6 +98,13 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
     MockHttpSession poster = login(POSTER_EMAIL);
     MockHttpSession worker = login(WORKER_EMAIL);
+    gateWithdrawWriteUntilRivalWrites();
+    doAnswer(invocation ->
+            invocation.getArgument(0).equals(workerId)
+                ? signalRivalWrote(invocation)
+                : realCall(invocation))
+        .when(memberMapper)
+        .lockRowForShare(any());
 
     List<String> results =
         race(
