@@ -11,6 +11,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
+import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.mapper.MemberMapper;
@@ -98,6 +99,11 @@ public class MemberService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return toMemberMe(member);
+  }
+
+  @Transactional(readOnly = true)
+  public MemberProfile getProfile(Long targetId) {
+    return new MemberProfile(targetId, "", null, null, null, 0, 0, 0);
   }
 
   @Transactional
