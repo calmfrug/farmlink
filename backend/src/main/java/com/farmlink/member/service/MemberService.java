@@ -18,6 +18,7 @@ import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.dto.WithdrawRequest;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ public class MemberService {
   private static final String DUPLICATE_EMAIL = "이미 가입된 이메일입니다.";
 
   private final MemberMapper mapper;
+  private final MemberHistoryMapper historyMapper;
   private final CommonCodeService commonCodeService;
   private final PasswordEncoder passwordEncoder;
   private final Clock clock;
@@ -51,12 +53,14 @@ public class MemberService {
 
   public MemberService(
       MemberMapper mapper,
+      MemberHistoryMapper historyMapper,
       CommonCodeService commonCodeService,
       PasswordEncoder passwordEncoder,
       Clock clock,
       List<WithdrawalGuard> withdrawalGuards,
       ApplicationEventPublisher events) {
     this.mapper = mapper;
+    this.historyMapper = historyMapper;
     this.commonCodeService = commonCodeService;
     this.passwordEncoder = passwordEncoder;
     this.clock = clock;
@@ -173,6 +177,7 @@ public class MemberService {
     }
     withdrawalGuards.forEach(guard -> guard.check(memberId));
     mapper.withdraw(memberId, Member.withdrawnEmail(memberId), Member.WITHDRAWN_NAME, now());
+    historyMapper.anonymizeByMemberId(memberId);
     events.publishEvent(new MemberWithdrawnEvent(memberId));
   }
 

@@ -22,4 +22,6 @@ public interface MemberHistoryMapper {
       @Param("memberId") Long memberId, @Param("limit") int limit, @Param("offset") long offset);
 
   long countByMemberId(@Param("memberId") Long memberId);
+
+  void anonymizeByMemberId(@Param("memberId") Long memberId);
 }

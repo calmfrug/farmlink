@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PatchField;
@@ -10,6 +11,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
@@ -89,7 +91,13 @@ class MyInfoServiceTest extends IntegrationTestBase {
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
     MemberService service =
         new MemberService(
-            mapper, commonCodeService, passwordEncoder, fixed, List.of(), event -> {});
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     service.updateMe(
         id,
@@ -108,7 +116,13 @@ class MyInfoServiceTest extends IntegrationTestBase {
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
     MemberService service =
         new MemberService(
-            mapper, commonCodeService, passwordEncoder, fixed, List.of(), event -> {});
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     service.changePassword(id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"));
 
@@ -124,7 +138,13 @@ class MyInfoServiceTest extends IntegrationTestBase {
     Clock fixed = Clock.fixed(Instant.parse("2030-01-02T03:04:05Z"), ZoneId.of("Asia/Seoul"));
     MemberService service =
         new MemberService(
-            mapper, commonCodeService, passwordEncoder, fixed, List.of(), event -> {});
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            passwordEncoder,
+            fixed,
+            List.of(),
+            event -> {});
 
     long id =
         service

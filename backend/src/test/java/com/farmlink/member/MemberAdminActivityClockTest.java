@@ -36,6 +36,7 @@ class MemberAdminActivityClockTest {
           mock(MemberHistoryMapper.class),
           new MemberService(
               mapper,
+              mock(MemberHistoryMapper.class),
               mock(CommonCodeService.class),
               mock(PasswordEncoder.class),
               FIXED,

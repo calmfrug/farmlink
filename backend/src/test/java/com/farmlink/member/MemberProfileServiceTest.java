@@ -2,11 +2,13 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.MemberProfile;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
@@ -47,7 +49,15 @@ class MemberProfileServiceTest extends IntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    service = new MemberService(mapper, commonCodeService, encoder, FIXED, List.of(), event -> {});
+    service =
+        new MemberService(
+            mapper,
+            mock(MemberHistoryMapper.class),
+            commonCodeService,
+            encoder,
+            FIXED,
+            List.of(),
+            event -> {});
     target = MemberFixture.insert(jdbc, encoder, "target@farm.com", "USER", "ACTIVE");
     other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
   }

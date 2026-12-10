@@ -18,6 +18,7 @@ import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.WithdrawRequest;
+import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.WithdrawalGuard;
@@ -48,7 +49,13 @@ class MemberWithdrawServiceTest {
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final MemberService service =
       new MemberService(
-          mapper, mock(CommonCodeService.class), encoder, FIXED, List.of(guard), events);
+          mapper,
+          mock(MemberHistoryMapper.class),
+          mock(CommonCodeService.class),
+          encoder,
+          FIXED,
+          List.of(guard),
+          events);
 
   @ParameterizedTest
   @EnumSource(

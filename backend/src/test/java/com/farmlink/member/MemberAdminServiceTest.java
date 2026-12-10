@@ -36,6 +36,7 @@ class MemberAdminServiceTest {
           mock(MemberHistoryMapper.class),
           new MemberService(
               mapper,
+              mock(MemberHistoryMapper.class),
               commonCodeService,
               mock(PasswordEncoder.class),
               Clock.systemUTC(),
