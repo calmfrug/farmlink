@@ -2,10 +2,12 @@ package com.farmlink.member.mapper;
 
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.MemberActivity;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -48,6 +50,8 @@ public interface MemberMapper {
   Member findByEmail(@Param("email") String email);
 
   MemberStatus findStatusById(@Param("id") Long id);
+
+  MemberStats findStats(@Param("memberId") Long memberId, @Param("today") LocalDate today);
 
   MemberActivity findActivity(@Param("memberId") Long memberId);
 
