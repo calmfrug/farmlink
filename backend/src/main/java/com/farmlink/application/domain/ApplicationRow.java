@@ -25,4 +25,6 @@ public record ApplicationRow(
     String posterName,
     Long applicantId,
     String applicantName,
-    String applicantGradeCode) {}
+    String applicantGradeCode,
+    boolean applicantReviewWritten,
+    boolean posterReviewWritten) {}
