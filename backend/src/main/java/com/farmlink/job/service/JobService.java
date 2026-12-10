@@ -31,7 +31,6 @@ import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
-import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import java.io.FileNotFoundException;
@@ -504,13 +503,7 @@ public class JobService {
   }
 
   private void requireActivePoster(Long posterId) {
-    MemberLock poster =
-        memberService.lockForShare(List.of(posterId)).stream()
-            .findFirst()
-            .orElseThrow(() -> new BusinessException(ErrorCode.INVALID_STATE));
-    if (poster.status() != MemberStatus.ACTIVE) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
-    }
+    memberService.lockForShare(List.of(posterId), posterId);
   }
 
   private List<LocalDate> validWorkDates(List<LocalDate> requested, LocalDate today) {

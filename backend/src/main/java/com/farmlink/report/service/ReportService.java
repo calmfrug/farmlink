@@ -76,9 +76,8 @@ public class ReportService {
     }
     Long jobId = peeked != null ? peeked.jobPostId() : request.jobPostId();
     JobPost job = jobId == null ? null : lockJob(jobId);
-    List<MemberLock> locks = memberService.lockForShare(List.of(reporterId, targetId));
+    List<MemberLock> locks = memberService.lockForShare(List.of(reporterId, targetId), reporterId);
     requireReportable(reporterId, targetId, typeOf(targetId, locks));
-    requireActive(reporterId, locks);
     if (request.applicationId() != null) {
       ApplicationParties parties = applicationService.getParties(request.applicationId());
       requirePair(parties.posterId(), parties.workerId(), reporterId, targetId);
@@ -164,14 +163,6 @@ public class ReportService {
     }
     if (targetId.equals(reporterId) || targetType == MemberType.ADMIN) {
       throw invalid("targetId");
-    }
-  }
-
-  private static void requireActive(Long memberId, List<MemberLock> locks) {
-    boolean active =
-        locks.stream().anyMatch(l -> l.id().equals(memberId) && l.status() == MemberStatus.ACTIVE);
-    if (!active) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
     }
   }
 

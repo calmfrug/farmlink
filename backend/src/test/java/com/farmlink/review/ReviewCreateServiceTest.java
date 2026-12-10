@@ -3,6 +3,7 @@ package com.farmlink.review;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -26,6 +27,7 @@ import com.farmlink.review.dto.ReviewItem;
 import com.farmlink.review.dto.ReviewRequest;
 import com.farmlink.review.mapper.ReviewMapper;
 import com.farmlink.review.service.ReviewService;
+import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -135,7 +137,7 @@ class ReviewCreateServiceTest {
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
     verify(jobService).requireViewable(JOB_ID, new com.farmlink.job.dto.Viewer(99L, false));
-    verify(memberService, never()).lockForShare(any());
+    verify(memberService, never()).lockForShare(any(), any());
     verify(applicationService, never()).getParties(any());
   }
 
@@ -160,7 +162,7 @@ class ReviewCreateServiceTest {
 
     InOrder order = inOrder(applicationService, memberService, mapper);
     order.verify(applicationService).peekParties(APPLICATION_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID));
+    order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID), WORKER_ID);
     order.verify(applicationService).getParties(APPLICATION_ID);
     ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
     order.verify(mapper).insert(saved.capture());
@@ -266,9 +268,9 @@ class ReviewCreateServiceTest {
   }
 
   private void givenLocks(MemberStatus posterStatus, MemberStatus workerStatus) {
-    when(memberService.lockForShare(List.of(POSTER_ID, WORKER_ID)))
-        .thenReturn(
-            List.of(
+    when(memberService.lockForShare(eq(List.of(POSTER_ID, WORKER_ID)), any()))
+        .thenAnswer(
+            MemberLockAnswer.lockedAs(
                 new MemberLock(POSTER_ID, MemberType.USER, posterStatus),
                 new MemberLock(WORKER_ID, MemberType.USER, workerStatus)));
   }
