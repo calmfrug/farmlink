@@ -162,6 +162,12 @@ public class MemberAdminService {
     return toDetail(mapper.findById(memberId), activityOf(memberId));
   }
 
+  @Transactional
+  public MemberAdminDetail withdraw(Long memberId, ReasonRequest request, Long adminId) {
+    lockTarget(memberId, adminId);
+    return toDetail(mapper.findById(memberId), activityOf(memberId));
+  }
+
   private MemberLock lockTarget(Long memberId, Long adminId) {
     return memberService.lockMixed(List.of(memberId), List.of(adminId)).stream()
         .filter(lock -> lock.id().equals(memberId))
