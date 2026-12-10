@@ -86,19 +86,48 @@ class ForeignKeyIndexTest extends IntegrationTestBase {
   static List<String> violations(List<ForeignKey> foreignKeys, List<Index> indexes) {
     List<String> violations = new ArrayList<>();
     for (ForeignKey foreignKey : foreignKeys) {
-      for (String column : foreignKey.columns()) {
-        boolean covered =
-            indexes.stream()
-                .anyMatch(index ->
-                    index.table().equals(foreignKey.table())
-                        && index.columns().get(0).equals(column)
-                        && !index.name().equals(foreignKey.name()));
-        if (!covered) {
-          violations.add(foreignKey.table() + "." + column);
-        }
+      String where =
+          foreignKey.table()
+              + "의 FK "
+              + foreignKey.name()
+              + "("
+              + String.join(", ", foreignKey.columns())
+              + ")";
+      if (!foreignKey.name().startsWith("fk_")) {
+        violations.add(
+            where
+                + ": 이름이 fk_로 시작하지 않는다. CONSTRAINT fk_"
+                + foreignKey.table()
+                + "_<의미>로 이름을 붙인다(.claude/rules/migration.md)");
+      }
+      boolean covered =
+          indexes.stream()
+              .anyMatch(index ->
+                  index.table().equals(foreignKey.table())
+                      && isExplicit(index.name())
+                      && startsWith(index.columns(), foreignKey.columns()));
+      if (!covered) {
+        violations.add(
+            where
+                + ": 같은 순서의 선두 컬럼으로 덮는 명시 인덱스(PRIMARY, idx_, uk_)가 없다. 새 마이그레이션에 idx_"
+                + foreignKey.table()
+                + "_"
+                + String.join("_", foreignKey.columns())
+                + " 인덱스를 더한다(docs/ERD.md 인덱스 표, .claude/rules/migration.md)");
       }
     }
     return violations;
+  }
+
+  private static boolean isExplicit(String indexName) {
+    return indexName.equals("PRIMARY")
+        || indexName.startsWith("idx_")
+        || indexName.startsWith("uk_");
+  }
+
+  private static boolean startsWith(List<String> indexColumns, List<String> foreignKeyColumns) {
+    return indexColumns.size() >= foreignKeyColumns.size()
+        && indexColumns.subList(0, foreignKeyColumns.size()).equals(foreignKeyColumns);
   }
 
   private List<ForeignKey> foreignKeys() {
