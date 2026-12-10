@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.test.web.servlet.MockMvc;
 
 class AdminMemberWithdrawSessionTest extends SpyBeansIntegrationTestBase {
@@ -27,6 +28,7 @@ class AdminMemberWithdrawSessionTest extends SpyBeansIntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired SessionRegistry sessionRegistry;
 
   private long userId;
   private MockHttpSession admin;
@@ -64,6 +66,7 @@ class AdminMemberWithdrawSessionTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[MEM-06] 탈퇴 처리가 커밋되면 대상의 로그인 세션은 401 UNAUTHORIZED이고 처리한 관리자 세션은 그대로 200이다")
   void expiresTargetSessionsOnly() throws Exception {
     mockMvc.perform(get("/api/members/me").session(user)).andExpect(status().isOk());
+    assertThat(expiredOf(user)).isFalse();
 
     mockMvc
         .perform(
@@ -73,6 +76,8 @@ class AdminMemberWithdrawSessionTest extends SpyBeansIntegrationTestBase {
                 .content("{\"reason\":\"허위 정보로 가입한 사실이 확인됨\"}"))
         .andExpect(status().isOk());
 
+    assertThat(expiredOf(user)).isTrue();
+    assertThat(expiredOf(admin)).isFalse();
     mockMvc
         .perform(get("/api/members/me").session(user))
         .andExpect(status().isUnauthorized())
@@ -80,6 +85,10 @@ class AdminMemberWithdrawSessionTest extends SpyBeansIntegrationTestBase {
     mockMvc.perform(get("/api/admin/members/" + userId).session(admin)).andExpect(status().isOk());
     assertThat(jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, userId))
         .isEqualTo("WITHDRAWN");
+  }
+
+  private boolean expiredOf(MockHttpSession session) {
+    return sessionRegistry.getSessionInformation(session.getId()).isExpired();
   }
 
   private MockHttpSession login(String email) throws Exception {
