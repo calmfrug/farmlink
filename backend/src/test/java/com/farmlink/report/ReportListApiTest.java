@@ -119,7 +119,8 @@ class ReportListApiTest extends IntegrationTestBase {
         .perform(get("/api/reports/mine").param("size", size).session(login("a@farm.com")))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("size"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력하세요."));
   }
 
   @Test

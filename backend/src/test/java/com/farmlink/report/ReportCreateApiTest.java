@@ -36,6 +36,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
   private static final String CONTENT = "약속한 날에 나오지 않았습니다.";
   private static final long MISSING_ID = 999_999L;
+  private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -148,7 +149,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("jobPostId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("jobPostId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @Test
@@ -159,7 +161,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @Test
@@ -175,7 +178,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @Test
@@ -189,7 +193,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
     report(a, body(bId, "NO_SHOW", CONTENT, anotherJob, applicationId))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("applicationId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @ParameterizedTest
@@ -207,7 +212,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("reasonType"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reasonType"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
 
     assertThat(reportCount(aId, bId)).isZero();
   }
@@ -219,7 +225,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
     report(a, body(MISSING_ID, "NOT_A_CODE", CONTENT, null, null))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("reasonType"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reasonType"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @Test
@@ -230,7 +237,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
   }
 
   @Test
@@ -311,7 +319,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
     report(a, body(aId, "NO_SHOW", CONTENT, null, null))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
 
     assertThat(reportCount(aId, aId)).isZero();
   }
@@ -322,7 +331,8 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
     report(a, body(adminId, "NO_SHOW", CONTENT, null, null))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("targetId"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE));
 
     assertThat(reportCount(aId, adminId)).isZero();
   }
