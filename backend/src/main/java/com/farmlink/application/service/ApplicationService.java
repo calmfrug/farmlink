@@ -209,6 +209,11 @@ public class ApplicationService {
     return mapper.cancelAppliedOfApplicant(memberId, CanceledBy.SYSTEM, now);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelAppliedByMember(Long memberId) {
+    return 0;
+  }
+
   @Transactional
   public ApplicationItem reject(Long applicationId, Long posterId, String reason) {
     JobApplication found = mapper.findById(applicationId);
