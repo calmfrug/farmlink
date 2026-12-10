@@ -23,7 +23,7 @@ class ApplicationMigrationTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-01] V5 적용 뒤 같은 공고·작업자의 진행 중 행을 직접 2개 넣으면 UNIQUE (job_post_id, active_key) 위반이다")
+      "[APP-01] V5 적용 뒤 같은 공고·작업자의 진행 중 행을 직접 2개 넣으면 UNIQUE (active_key, job_post_id) 위반이다")
   void activeRowsAreUnique() {
     long poster = MemberFixture.insert(jdbc, encoder, "mig-poster@farm.com", "USER", "ACTIVE");
     long worker = MemberFixture.insert(jdbc, encoder, "mig-worker@farm.com", "USER", "ACTIVE");
