@@ -232,6 +232,11 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public JobPost lockForShare(Long jobId) {
+    throw new UnsupportedOperationException();
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockOwnedForUpdate(Long jobId, Long posterId) {
     JobPost post = mapper.findPostForUpdate(jobId);
     if (post == null) {

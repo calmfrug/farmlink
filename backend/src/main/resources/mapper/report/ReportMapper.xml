@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.report.mapper.ReportMapper">
+
+  <select id="findMemberType" resultType="com.farmlink.member.domain.MemberType">
+    SELECT member_type FROM member WHERE id = #{memberId}
+  </select>
+
+  <select id="existsJobPost" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM job_post WHERE id = #{jobPostId})
+  </select>
+
+  <select id="existsApplicationOf" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND applicant_id = #{applicantId}
+    )
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO report (reporter_id, target_id, job_post_id, application_id, reason_type, content,
+                        created_at)
+    VALUES (#{reporterId}, #{targetId}, #{jobPostId}, #{applicationId}, #{reasonType}, #{content},
+            #{createdAt})
+  </insert>
+
+  <sql id="rowColumns">
+    r.id, r.target_id, m.name AS target_name, m.status AS target_status, r.reason_type,
+    r.content, r.job_post_id, jp.title AS job_title, r.application_id, r.status,
+    r.admin_comment, r.created_at, r.processed_at
+  </sql>
+
+  <select id="findRowById" resultType="com.farmlink.report.domain.ReportRow">
+    SELECT <include refid="rowColumns"/>
+    FROM report r
+    JOIN member m ON m.id = r.target_id
+    LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    WHERE r.id = #{id}
+  </select>
+
+  <select id="findRowsByReporter" resultType="com.farmlink.report.domain.ReportRow">
+    SELECT <include refid="rowColumns"/>
+    FROM report r
+    JOIN member m ON m.id = r.target_id
+    LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    WHERE r.reporter_id = #{reporterId}
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByReporter" resultType="long">
+    SELECT COUNT(*) FROM report WHERE reporter_id = #{reporterId}
+  </select>
+</mapper>
