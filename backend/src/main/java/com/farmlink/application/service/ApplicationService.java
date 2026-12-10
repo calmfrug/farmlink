@@ -205,7 +205,8 @@ public class ApplicationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelAppliedOfWorker(Long memberId) {
-    return 0;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    return mapper.cancelAppliedOfApplicant(memberId, CanceledBy.SYSTEM, now);
   }
 
   @Transactional
