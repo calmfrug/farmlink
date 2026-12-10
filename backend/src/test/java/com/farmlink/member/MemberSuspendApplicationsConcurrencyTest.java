@@ -3,13 +3,15 @@ package com.farmlink.member;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.ApplicationFixture;
-import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -18,18 +20,22 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
+class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private static final int OTHERS = 99;
   private static final String ADMIN_EMAIL = "susprace-admin@farm.com";
@@ -39,10 +45,16 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired PasswordEncoder encoder;
+
+  private static final long GATE_SECONDS = 5;
+  private volatile boolean commitHeld;
+  private final AtomicReference<Thread> suspender = new AtomicReference<>();
+  private final CountDownLatch suspendUpdatedApplications = new CountDownLatch(1);
+  private final CountDownLatch acceptReachedMemberLock = new CountDownLatch(1);
 
   @AfterEach
   void cleanUp() {
+    Mockito.reset(memberMapper);
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application");
@@ -59,14 +71,14 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
   @DisplayName(
       "[MEM-06] 구인자 P의 정지 1건과 서로 다른 작업자 지원 99건을 동시에 보내면 그 공고에 APPLIED 지원이 남지 않고 정지 뒤 지원은 404 NOT_FOUND다")
   void suspendVersusApplyToPostersJob(long suspendDelayMillis) throws Exception {
-    MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
-    long posterId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
     long jobId = openJob(posterId);
     MockHttpSession admin = login(ADMIN_EMAIL);
     List<MockHttpSession> workers = new ArrayList<>();
     for (int i = 0; i < OTHERS; i++) {
       String email = "susprace-w" + i + "@farm.com";
-      MemberFixture.insert(jdbc, encoder, email, "USER", "ACTIVE");
+      MemberFixture.insert(jdbc, passwordEncoder, email, "USER", "ACTIVE");
       workers.add(login(email));
     }
     List<Callable<String>> calls = new ArrayList<>();
@@ -95,9 +107,10 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
   @DisplayName(
       "[MEM-06] 작업자 W가 낸 APPLIED 지원에 W의 정지 1건과 구인자의 수락 99건을 동시에 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE, 수락이 먼저면 ACCEPTED 유지이며 APPLIED로 남지 않는다")
   void suspendWorkerVersusAccept(long accepterDelayMillis) throws Exception {
-    MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
-    long workerId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
-    long posterId = MemberFixture.insert(jdbc, encoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
+    long posterId =
+        MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
 
     List<String> accepts =
@@ -111,9 +124,10 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
   @DisplayName(
       "[MEM-06] 구인자 P의 공고에 온 APPLIED 지원에 P의 정지 1건과 P의 수락 99건을 동시에 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE 또는 401, 수락이 먼저면 ACCEPTED 유지다")
   void suspendPosterVersusAccept(long accepterDelayMillis) throws Exception {
-    MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
-    long posterId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
-    long workerId = MemberFixture.insert(jdbc, encoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
+    long workerId =
+        MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
 
     List<String> accepts =
@@ -122,13 +136,86 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     assertAcceptOutcome(applicationId, accepts);
   }
 
+  @Test
+  @DisplayName(
+      "[MEM-06] 작업자 W의 정지가 지원을 취소한 뒤 커밋하기 전에 구인자의 수락이 들어오면 수락은 INVALID_STATE이고 지원은 CANCELED(SYSTEM)으로 남는다")
+  void suspendWorkerCommitHeldWhileAcceptArrives() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
+    long posterId =
+        MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
+    long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
+    holdSuspendCommitUntilAcceptArrives();
+
+    List<String> accepts = suspendVersusAccepts(workerId, COUNTERPART_EMAIL, applicationId, 0);
+
+    assertThat(accepts).allMatch(r -> r.equals("409 INVALID_STATE"));
+    assertAcceptOutcome(applicationId, accepts);
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-06] 구인자 P의 정지가 지원을 취소한 뒤 커밋하기 전에 P의 수락이 들어오면 수락은 INVALID_STATE 또는 401이고 지원은 CANCELED(SYSTEM)으로 남는다")
+  void suspendPosterCommitHeldWhileAcceptArrives() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
+    long workerId =
+        MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
+    long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
+    holdSuspendCommitUntilAcceptArrives();
+
+    List<String> accepts = suspendVersusAccepts(posterId, PARTY_EMAIL, applicationId, 0);
+
+    assertThat(accepts).allMatch(r -> r.equals("409 INVALID_STATE") || r.equals("401"));
+    assertAcceptOutcome(applicationId, accepts);
+  }
+
+  private void holdSuspendCommitUntilAcceptArrives() {
+    commitHeld = true;
+    doAnswer(
+            invocation -> {
+              Object result = realCall(invocation);
+              suspender.set(Thread.currentThread());
+              suspendUpdatedApplications.countDown();
+              return result;
+            })
+        .when(memberMapper)
+        .updateStatus(any(), any(), any());
+    doAnswer(
+            invocation -> {
+              if (Thread.currentThread() == suspender.get()) {
+                awaitQuietly(acceptReachedMemberLock);
+              }
+              return realCall(invocation);
+            })
+        .when(memberMapper)
+        .findById(any());
+    doAnswer(
+            invocation -> {
+              if (suspender.get() != null && Thread.currentThread() != suspender.get()) {
+                acceptReachedMemberLock.countDown();
+              }
+              return realCall(invocation);
+            })
+        .when(memberMapper)
+        .lockRowForShare(any());
+  }
+
+  private static Object realCall(InvocationOnMock invocation) throws Throwable {
+    return Mockito.mockingDetails(invocation.getMock())
+        .getMockCreationSettings()
+        .getDefaultAnswer()
+        .answer(invocation);
+  }
+
   @ParameterizedTest
   @ValueSource(longs = {0, 50})
   @DisplayName("[MEM-06] 작업자 W의 정지 1건과 W 본인의 지원 99건(서로 다른 공고)을 동시에 보내면 W의 APPLIED 지원이 남지 않는다")
   void suspendWorkerVersusOwnApplies(long suspendDelayMillis) throws Exception {
-    MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
-    long workerId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
-    long posterId = MemberFixture.insert(jdbc, encoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
+    long posterId =
+        MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     MockHttpSession admin = login(ADMIN_EMAIL);
     MockHttpSession worker = login(PARTY_EMAIL);
     CountDownLatch start = new CountDownLatch(1);
@@ -169,6 +256,9 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
           call(
               () -> {
                 pause(accepterDelayMillis);
+                if (commitHeld) {
+                  awaitQuietly(suspendUpdatedApplications);
+                }
                 return withToken(post("/api/applications/{id}/accept", applicationId))
                     .session(copyOf(accepter));
               },
@@ -197,6 +287,26 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     } else {
       assertThat(applicationStatus).isEqualTo("ACCEPTED");
       assertThat(accepted).isEqualTo(1);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT canceled_by FROM job_application WHERE id = ?",
+                  String.class,
+                  applicationId))
+          .isNull();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT canceled_at FROM job_application WHERE id = ?",
+                  java.sql.Timestamp.class,
+                  applicationId))
+          .isNull();
+    }
+  }
+
+  private static void awaitQuietly(CountDownLatch latch) {
+    try {
+      latch.await(GATE_SECONDS, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
     }
   }
 
