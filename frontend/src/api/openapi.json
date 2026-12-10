@@ -912,6 +912,40 @@
         },
         "type" : "object"
       },
+      "MemberProfile" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "gradeName" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "noShowCount90d" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reviewCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "MyApplicationRef" : {
         "properties" : {
           "id" : {
@@ -2677,6 +2711,33 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "member-controller" ]
+      }
+    },
+    "/api/members/{id}/profile" : {
+      "get" : {
+        "operationId" : "getProfile",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberProfile"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "member-controller" ]
