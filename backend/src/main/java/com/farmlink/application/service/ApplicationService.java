@@ -211,7 +211,11 @@ public class ApplicationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelAppliedByMember(Long memberId) {
-    return 0;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<Long> jobIds = jobService.idsOfPoster(memberId);
+    int onOwnJobs =
+        jobIds.isEmpty() ? 0 : mapper.cancelAppliedOfJobs(jobIds, CanceledBy.SYSTEM, now);
+    return onOwnJobs + mapper.cancelAppliedOfApplicant(memberId, CanceledBy.SYSTEM, now);
   }
 
   @Transactional

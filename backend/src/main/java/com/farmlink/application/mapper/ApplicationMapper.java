@@ -117,6 +117,11 @@ public interface ApplicationMapper {
 
   boolean existsAcceptedOfApplicant(@Param("applicantId") Long applicantId);
 
+  int cancelAppliedOfJobs(
+      @Param("jobIds") List<Long> jobIds,
+      @Param("canceledBy") CanceledBy canceledBy,
+      @Param("canceledAt") LocalDateTime canceledAt);
+
   int cancelAppliedOfApplicant(
       @Param("applicantId") Long applicantId,
       @Param("canceledBy") CanceledBy canceledBy,

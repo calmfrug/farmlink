@@ -230,6 +230,10 @@
     DELETE FROM job_post WHERE id = #{id}
   </delete>
 
+  <select id="findIdsByPoster" resultType="long">
+    SELECT id FROM job_post WHERE poster_id = #{posterId}
+  </select>
+
   <select id="existsInProgressByPoster" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_post

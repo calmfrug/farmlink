@@ -218,6 +218,11 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public List<Long> idsOfPoster(Long posterId) {
+    return mapper.findIdsByPoster(posterId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockForUpdate(Long jobId) {
     JobPost post = mapper.findPostForUpdate(jobId);
     if (post == null) {
