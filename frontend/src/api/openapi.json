@@ -1032,6 +1032,33 @@
         },
         "type" : "object"
       },
+      "PageResponseReviewItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReviewItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseSettlementItem" : {
         "properties" : {
           "content" : {
@@ -1068,6 +1095,54 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReviewItem" : {
+        "properties" : {
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "comment" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "rating" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reviewerId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reviewerName" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ReviewRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "rating" : {
+            "format" : "int32",
+            "maximum" : 5,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        },
+        "required" : [ "rating" ],
         "type" : "object"
       },
       "ScheduleItem" : {
@@ -1244,7 +1319,7 @@
         "tags" : [ "common-code-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -1533,7 +1608,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1911,6 +1986,43 @@
           }
         },
         "tags" : [ "application-controller" ]
+      }
+    },
+    "/api/applications/{id}/reviews" : {
+      "post" : {
+        "operationId" : "create_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReviewItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "review-controller" ]
       }
     },
     "/api/applications/{id}/schedules" : {
@@ -2568,6 +2680,52 @@
           }
         },
         "tags" : [ "member-controller" ]
+      }
+    },
+    "/api/members/{id}/reviews" : {
+      "get" : {
+        "operationId" : "listReceived",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseReviewItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "review-controller" ]
       }
     },
     "/api/schedules/{id}/attendance" : {

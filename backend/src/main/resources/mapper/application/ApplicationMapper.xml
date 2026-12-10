@@ -51,7 +51,11 @@
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.first_work_date,
     j.last_work_date, j.daily_wage,
     p.id AS poster_id, p.name AS poster_name,
-    w.id AS applicant_id, w.name AS applicant_name, w.grade_code AS applicant_grade_code
+    w.id AS applicant_id, w.name AS applicant_name, w.grade_code AS applicant_grade_code,
+    EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = w.id)
+      AS applicant_review_written,
+    EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = p.id)
+      AS poster_review_written
   </sql>
 
   <sql id="rowJoins">
@@ -64,6 +68,23 @@
     id, job_post_id, applicant_id, status, canceled_by, applied_at, decided_at, accepted_at,
     canceled_at, finished_at, cancel_reason, reject_reason
   </sql>
+
+  <select id="findPartiesById" resultType="com.farmlink.application.dto.ApplicationParties">
+    SELECT a.id AS application_id, j.poster_id, a.applicant_id AS worker_id, a.job_post_id,
+           NULL AS status, NULL AS finished_at
+    FROM job_application a
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE a.id = #{id}
+  </select>
+
+  <select id="findPartiesByIdForShare" resultType="com.farmlink.application.dto.ApplicationParties">
+    SELECT a.id AS application_id, j.poster_id, a.applicant_id AS worker_id, a.job_post_id,
+           a.status, a.finished_at
+    FROM job_application a
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE a.id = #{id}
+    FOR SHARE OF a
+  </select>
 
   <select id="findById" resultType="com.farmlink.application.domain.JobApplication">
     SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id}

@@ -9,6 +9,7 @@ import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
+import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.FinishResult;
@@ -101,7 +102,24 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
-    return converter.toWorkerItem(mapper.findRowById(application.getId()));
+    return converter.toWorkerItem(mapper.findRowById(application.getId()), today());
+  }
+
+  @Transactional(readOnly = true)
+  public ApplicationParties peekParties(Long applicationId) {
+    return requireFound(mapper.findPartiesById(applicationId));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ApplicationParties getParties(Long applicationId) {
+    return requireFound(mapper.findPartiesByIdForShare(applicationId));
+  }
+
+  private static ApplicationParties requireFound(ApplicationParties parties) {
+    if (parties == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return parties;
   }
 
   @Transactional(readOnly = true)
@@ -111,10 +129,10 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (actorId.equals(row.applicantId())) {
-      return converter.toWorkerItem(row);
+      return converter.toWorkerItem(row, today());
     }
     if (actorId.equals(row.posterId())) {
-      return converter.toPosterItem(row);
+      return converter.toPosterItem(row, today());
     }
     throw notParty(row.jobId(), actorId);
   }
@@ -143,8 +161,8 @@ public class ApplicationService {
     }
     ApplicationRow row = mapper.findRowById(applicationId);
     return canceledBy == CanceledBy.APPLICANT
-        ? converter.toWorkerItem(row)
-        : converter.toPosterItem(row);
+        ? converter.toWorkerItem(row, today())
+        : converter.toPosterItem(row, today());
   }
 
   private void cancelAccepted(
@@ -198,7 +216,7 @@ public class ApplicationService {
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.reject(applicationId, now, reason);
-    return converter.toPosterItem(mapper.findRowById(applicationId));
+    return converter.toPosterItem(mapper.findRowById(applicationId), today());
   }
 
   @Transactional
@@ -216,7 +234,7 @@ public class ApplicationService {
     insertSchedules(applicationId, application.getApplicantId(), job);
     mapper.accept(applicationId, now);
     jobService.increaseAccepted(job);
-    return converter.toPosterItem(mapper.findRowById(applicationId));
+    return converter.toPosterItem(mapper.findRowById(applicationId), today());
   }
 
   private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
@@ -250,9 +268,10 @@ public class ApplicationService {
   @Transactional(readOnly = true)
   public PageResponse<ApplicationItem> listMine(
       Long workerId, ApplicationStatus status, PageRequest page) {
+    LocalDate today = today();
     List<ApplicationItem> content =
         mapper.findMineRows(workerId, status, page.size(), page.offset()).stream()
-            .map(converter::toWorkerItem)
+            .map(row -> converter.toWorkerItem(row, today))
             .toList();
     return PageResponse.of(content, page, mapper.countMine(workerId, status));
   }
@@ -264,9 +283,10 @@ public class ApplicationService {
     if (!posterId.equals(job.posterId())) {
       throw new BusinessException(ErrorCode.FORBIDDEN);
     }
+    LocalDate today = today();
     List<ApplicationItem> content =
         mapper.findByJobRows(jobId, status, page.size(), page.offset()).stream()
-            .map(converter::toPosterItem)
+            .map(row -> converter.toPosterItem(row, today))
             .toList();
     return PageResponse.of(content, page, mapper.countByJob(jobId, status));
   }
@@ -336,6 +356,10 @@ public class ApplicationService {
     Long settlementId =
         settlementService.createFor(applicationId).map(SettlementItem::id).orElse(null);
     return new FinishResult(finished, settlementId);
+  }
+
+  private LocalDate today() {
+    return LocalDate.now(clock);
   }
 
   private static ScheduleItem toScheduleItem(WorkSchedule schedule) {

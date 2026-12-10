@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.review.mapper.ReviewMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO review (application_id, reviewer_id, reviewee_id, rating, comment, created_at)
+    VALUES (#{applicationId}, #{reviewerId}, #{revieweeId}, #{rating}, #{comment}, #{createdAt})
+  </insert>
+
+  <select id="findRowById" resultType="com.farmlink.review.domain.ReviewRow">
+    SELECT r.id, r.application_id, r.reviewer_id, m.name AS reviewer_name,
+           m.status AS reviewer_status, r.rating, r.comment, r.created_at
+    FROM review r
+    JOIN member m ON m.id = r.reviewer_id
+    WHERE r.id = #{id}
+  </select>
+
+  <select id="findReceivedRows" resultType="com.farmlink.review.domain.ReviewRow">
+    SELECT r.id, r.application_id, r.reviewer_id, m.name AS reviewer_name,
+           m.status AS reviewer_status, r.rating, r.comment, r.created_at
+    FROM review r
+    JOIN member m ON m.id = r.reviewer_id
+    WHERE r.reviewee_id = #{memberId}
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countReceived" resultType="long">
+    SELECT COUNT(*) FROM review WHERE reviewee_id = #{memberId}
+  </select>
+
+  <select id="existsUser" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM member WHERE id = #{memberId} AND member_type = 'USER')
+  </select>
+</mapper>

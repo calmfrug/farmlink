@@ -8,6 +8,7 @@ import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
+import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.job.dto.MyApplicationRef;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,6 +35,10 @@ public interface ApplicationMapper {
 
   MyApplicationRef findLatestOf(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);
+
+  ApplicationParties findPartiesById(@Param("id") Long id);
+
+  ApplicationParties findPartiesByIdForShare(@Param("id") Long id);
 
   JobApplication findById(@Param("id") Long id);
 

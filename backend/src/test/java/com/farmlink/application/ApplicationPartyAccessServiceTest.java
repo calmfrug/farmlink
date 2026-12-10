@@ -122,6 +122,8 @@ class ApplicationPartyAccessServiceTest {
         "구인자",
         WORKER_ID,
         "작업자",
-        "SPROUT");
+        "SPROUT",
+        false,
+        false);
   }
 }

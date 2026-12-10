@@ -1,11 +1,13 @@
 package com.farmlink.application.service;
 
 import com.farmlink.application.domain.ApplicationRow;
+import com.farmlink.application.domain.ReviewEligibility;
 import com.farmlink.application.dto.ApplicationApplicantSummary;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationJobSummary;
 import com.farmlink.application.dto.ApplicationPosterSummary;
 import com.farmlink.common.config.ClockConfig;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import org.springframework.stereotype.Component;
@@ -13,20 +15,36 @@ import org.springframework.stereotype.Component;
 @Component
 public class ApplicationItemConverter {
 
-  public ApplicationItem toWorkerItem(ApplicationRow row) {
-    return toItem(row, new ApplicationPosterSummary(row.posterId(), row.posterName()), null);
+  public ApplicationItem toWorkerItem(ApplicationRow row, LocalDate today) {
+    return toItem(
+        row,
+        new ApplicationPosterSummary(row.posterId(), row.posterName()),
+        null,
+        row.applicantReviewWritten(),
+        ReviewEligibility.mayReview(row.status(), false),
+        today);
   }
 
-  public ApplicationItem toPosterItem(ApplicationRow row) {
+  public ApplicationItem toPosterItem(ApplicationRow row, LocalDate today) {
     return toItem(
         row,
         null,
         new ApplicationApplicantSummary(
-            row.applicantId(), row.applicantName(), row.applicantGradeCode(), null, 0, 0));
+            row.applicantId(), row.applicantName(), row.applicantGradeCode(), null, 0, 0),
+        row.posterReviewWritten(),
+        ReviewEligibility.mayReview(row.status(), true),
+        today);
   }
 
   private ApplicationItem toItem(
-      ApplicationRow row, ApplicationPosterSummary poster, ApplicationApplicantSummary applicant) {
+      ApplicationRow row,
+      ApplicationPosterSummary poster,
+      ApplicationApplicantSummary applicant,
+      boolean reviewWritten,
+      boolean mayReview,
+      LocalDate today) {
+    boolean reviewable =
+        mayReview && !reviewWritten && ReviewEligibility.isWindowOpen(row.finishedAt(), today);
     return new ApplicationItem(
         row.id(),
         row.status(),
@@ -47,8 +65,8 @@ public class ApplicationItemConverter {
             row.dailyWage()),
         poster,
         applicant,
-        false,
-        false);
+        reviewable,
+        reviewWritten);
   }
 
   private static OffsetDateTime offset(LocalDateTime value) {
