@@ -28,12 +28,15 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 @Transactional
 class MemberWithdrawApiTest extends IntegrationTestBase {
@@ -48,6 +51,7 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
 
+  private final JsonMapper json = JsonMapper.builder().build();
   private long memberId;
   private long otherId;
 
@@ -331,6 +335,59 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
     assertThat(memberStatus()).isEqualTo("WITHDRAWN");
   }
 
+  @Test
+  @DisplayName(
+      "[MEM-04] 탈퇴하면 그 회원의 member_history changes 안 email·name·phone의 있는 before·after 값만 null이 되고 다른 키와 다른 회원의 이력은 그대로다")
+  void anonymizesMemberHistory() throws Exception {
+    long adminId =
+        MemberFixture.insert(jdbc, passwordEncoder, "withdraw-admin@farm.com", "ADMIN", "ACTIVE");
+    String created =
+        """
+        {"email":{"after":"withdraw@farm.com"},"name":{"after":"김농부"},\
+        "phone":{"after":"010-1234-5678"},"regionCode":{"after":"46"},\
+        "memberType":{"after":"USER"},"gradeCode":{"after":"SPROUT"}}\
+        """;
+    String updated =
+        """
+        {"name":{"before":"김농부","after":"박농부"},"phone":{"before":"010-1234-5678","after":null},\
+        "regionCode":{"before":"46","after":"11"}}\
+        """;
+    String emailOnly = "{\"email\":{\"before\":\"old@farm.com\",\"after\":\"withdraw@farm.com\"}}";
+    String suspended =
+        "{\"status\":{\"before\":\"ACTIVE\",\"after\":\"SUSPENDED\"},\"reason\":\"신고 누적\"}";
+    long createdId = history(memberId, adminId, "CREATE", created);
+    long updatedId = history(memberId, adminId, "UPDATE", updated);
+    long emailOnlyId = history(memberId, adminId, "UPDATE", emailOnly);
+    long suspendedId = history(memberId, adminId, "SUSPEND", suspended);
+    long otherHistoryId = history(otherId, adminId, "UPDATE", updated);
+
+    withdraw(login(EMAIL), PASSWORD).andExpect(status().isNoContent());
+
+    assertThat(historyChanges(createdId))
+        .isEqualTo(
+            json.readTree(
+                """
+                {"email":{"after":null},"name":{"after":null},"phone":{"after":null},\
+                "regionCode":{"after":"46"},"memberType":{"after":"USER"},\
+                "gradeCode":{"after":"SPROUT"}}\
+                """));
+    assertThat(historyChanges(updatedId))
+        .isEqualTo(
+            json.readTree(
+                """
+                {"name":{"before":null,"after":null},"phone":{"before":null,"after":null},\
+                "regionCode":{"before":"46","after":"11"}}\
+                """));
+    assertThat(historyChanges(emailOnlyId))
+        .isEqualTo(json.readTree("{\"email\":{\"before\":null,\"after\":null}}"));
+    assertThat(historyChanges(suspendedId)).isEqualTo(json.readTree(suspended));
+    assertThat(historyChanges(otherHistoryId)).isEqualTo(json.readTree(updated));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT reason FROM member_history WHERE id = ?", String.class, createdId))
+        .isEqualTo("등록 사유");
+  }
+
   private void expectBlocked() throws Exception {
     withdraw(login(EMAIL), PASSWORD)
         .andExpect(status().isConflict())
@@ -338,6 +395,32 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
 
     assertThat(memberStatus()).isEqualTo("ACTIVE");
     assertThat(column("email")).isEqualTo(EMAIL);
+  }
+
+  private long history(long targetId, long adminId, String action, String changes) {
+    GeneratedKeyHolder key = new GeneratedKeyHolder();
+    jdbc.update(
+        con -> {
+          var ps =
+              con.prepareStatement(
+                  "INSERT INTO member_history (member_id, admin_id, action, changes, reason,"
+                      + " created_at) VALUES (?, ?, ?, ?, '등록 사유', ?)",
+                  new String[] {"id"});
+          ps.setLong(1, targetId);
+          ps.setLong(2, adminId);
+          ps.setString(3, action);
+          ps.setString(4, changes);
+          ps.setObject(5, FINISHED_AT);
+          return ps;
+        },
+        key);
+    return key.getKey().longValue();
+  }
+
+  private JsonNode historyChanges(long historyId) {
+    return json.readTree(
+        jdbc.queryForObject(
+            "SELECT changes FROM member_history WHERE id = ?", String.class, historyId));
   }
 
   private String memberStatus() {
