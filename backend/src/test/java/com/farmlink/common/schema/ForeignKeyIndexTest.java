@@ -3,7 +3,10 @@ package com.farmlink.common.schema;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.support.IntegrationTestBase;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,42 +16,126 @@ class ForeignKeyIndexTest extends IntegrationTestBase {
 
   @Autowired JdbcTemplate jdbc;
 
+  record ForeignKey(String table, String name, List<String> columns) {}
+
+  record Index(String table, String name, List<String> columns) {}
+
   @Test
-  @DisplayName("Flyway 적용 뒤 모든 FK 컬럼은 FK 자동 인덱스가 아닌 명시 인덱스의 선두 컬럼이다")
-  void everyForeignKeyColumnLeadsAnExplicitIndex() {
-    Integer foreignKeyColumns =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM information_schema.key_column_usage"
-                + " WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL",
-            Integer.class);
+  @DisplayName("Flyway 적용 뒤 모든 FK는 fk_ 이름이고 같은 순서의 선두 컬럼을 가진 명시 인덱스로 덮인다")
+  void everyForeignKeyIsCoveredByAnExplicitIndex() {
+    List<ForeignKey> foreignKeys = foreignKeys();
+    List<String> violations = violations(foreignKeys, indexes());
 
-    List<String> missing =
-        jdbc.queryForList(
-            "SELECT DISTINCT CONCAT(k.table_name, '.', k.column_name)"
-                + " FROM information_schema.key_column_usage k"
-                + " WHERE k.table_schema = DATABASE()"
-                + " AND k.referenced_table_name IS NOT NULL"
-                + " AND NOT EXISTS ("
-                + " SELECT 1 FROM information_schema.statistics s"
-                + " WHERE s.table_schema = k.table_schema"
-                + " AND s.table_name = k.table_name"
-                + " AND s.column_name = k.column_name"
-                + " AND s.seq_in_index = 1"
-                + " AND s.index_name <> k.constraint_name)"
-                + " ORDER BY 1",
-            String.class);
+    assertThat(foreignKeys).isNotEmpty();
+    assertThat(violations).as(() -> String.join("\n", violations)).isEmpty();
+  }
 
-    assertThat(foreignKeyColumns).isPositive();
-    assertThat(missing)
-        .as(() ->
-            missing.stream()
-                .map(column ->
-                    column
-                        + "에 명시 인덱스가 없다. 새 마이그레이션에 idx_"
-                        + column.substring(0, column.indexOf('.'))
-                        + "_<의미> 인덱스를 더한다(docs/ERD.md 인덱스 표, .claude/rules/migration.md)")
-                .reduce((a, b) -> a + "\n" + b)
-                .orElse(""))
-        .isEmpty();
+  @Test
+  @DisplayName("이름 없는 FK는 MySQL이 컬럼 이름으로 만든 자동 인덱스가 있어도 위반이다")
+  void unnamedForeignKeyIsViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "t_ibfk_1", List.of("member_id")));
+    List<Index> indexes =
+        List.of(
+            new Index("t", "PRIMARY", List.of("id")),
+            new Index("t", "member_id", List.of("member_id")));
+
+    assertThat(violations(foreignKeys, indexes)).isNotEmpty();
+  }
+
+  @Test
+  @DisplayName("FOREIGN KEY some_name처럼 인덱스 이름만 준 FK는 위반이다")
+  void foreignKeyWithOnlyIndexNameIsViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "t_ibfk_1", List.of("member_id")));
+    List<Index> indexes = List.of(new Index("t", "some_name", List.of("member_id")));
+
+    assertThat(violations(foreignKeys, indexes)).isNotEmpty();
+  }
+
+  @Test
+  @DisplayName("FK 이름과 대소문자만 다른 인덱스는 idx_·uk_ 이름이 아니므로 명시 인덱스가 아니다")
+  void indexNamedLikeForeignKeyIsNotExplicit() {
+    List<ForeignKey> foreignKeys =
+        List.of(new ForeignKey("t", "fk_t_member", List.of("member_id")));
+    List<Index> indexes = List.of(new Index("t", "FK_T_MEMBER", List.of("member_id")));
+
+    assertThat(violations(foreignKeys, indexes)).isNotEmpty();
+  }
+
+  @Test
+  @DisplayName("복합 FK (a,b)는 같은 순서의 명시 인덱스 (a,b) 하나로 덮인다")
+  void compositeForeignKeyCoveredBySameOrderIndex() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "fk_t_parent", List.of("a", "b")));
+    List<Index> indexes = List.of(new Index("t", "idx_t_a_b", List.of("a", "b")));
+
+    assertThat(violations(foreignKeys, indexes)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("복합 FK (a,b)를 단일 인덱스 (a)와 (b)로 나눠 두면 위반이다")
+  void compositeForeignKeyWithSplitIndexesIsViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "fk_t_parent", List.of("a", "b")));
+    List<Index> indexes =
+        List.of(
+            new Index("t", "idx_t_a", List.of("a")),
+            new Index("t", "idx_t_b", List.of("b")),
+            new Index("t", "fk_t_parent", List.of("a", "b")));
+
+    assertThat(violations(foreignKeys, indexes)).isNotEmpty();
+  }
+
+  static List<String> violations(List<ForeignKey> foreignKeys, List<Index> indexes) {
+    List<String> violations = new ArrayList<>();
+    for (ForeignKey foreignKey : foreignKeys) {
+      for (String column : foreignKey.columns()) {
+        boolean covered =
+            indexes.stream()
+                .anyMatch(index ->
+                    index.table().equals(foreignKey.table())
+                        && index.columns().get(0).equals(column)
+                        && !index.name().equals(foreignKey.name()));
+        if (!covered) {
+          violations.add(foreignKey.table() + "." + column);
+        }
+      }
+    }
+    return violations;
+  }
+
+  private List<ForeignKey> foreignKeys() {
+    Map<List<String>, ForeignKey> byConstraint = new LinkedHashMap<>();
+    jdbc.query(
+        "SELECT table_name AS t, constraint_name AS c, column_name AS col"
+            + " FROM information_schema.key_column_usage"
+            + " WHERE table_schema = DATABASE() AND referenced_table_name IS NOT NULL"
+            + " ORDER BY table_name, constraint_name, ordinal_position",
+        rs -> {
+          String table = rs.getString("t");
+          String name = rs.getString("c");
+          byConstraint
+              .computeIfAbsent(
+                  List.of(table, name), key -> new ForeignKey(table, name, new ArrayList<>()))
+              .columns()
+              .add(rs.getString("col"));
+        });
+    return List.copyOf(byConstraint.values());
+  }
+
+  private List<Index> indexes() {
+    Map<List<String>, Index> byName = new LinkedHashMap<>();
+    jdbc.query(
+        "SELECT table_name AS t, index_name AS i, column_name AS col"
+            + " FROM information_schema.statistics"
+            + " WHERE table_schema = DATABASE()"
+            + " ORDER BY table_name, index_name, seq_in_index",
+        rs -> {
+          String table = rs.getString("t");
+          String name = rs.getString("i");
+          byName
+              .computeIfAbsent(
+                  List.of(table, name), key -> new Index(table, name, new ArrayList<>()))
+              .columns()
+              .add(rs.getString("col"));
+        });
+    return List.copyOf(byName.values());
   }
 }
