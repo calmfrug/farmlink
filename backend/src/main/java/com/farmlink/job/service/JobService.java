@@ -233,7 +233,11 @@ public class JobService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockForShare(Long jobId) {
-    throw new UnsupportedOperationException();
+    JobPost post = mapper.findPostForShare(jobId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return post;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

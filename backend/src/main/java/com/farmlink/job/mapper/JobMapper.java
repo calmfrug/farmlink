@@ -82,6 +82,8 @@ public interface JobMapper {
 
   JobPost findPostForUpdate(@Param("id") Long id);
 
+  JobPost findPostForShare(@Param("id") Long id);
+
   int updateAccepted(
       @Param("id") Long id,
       @Param("acceptedCount") int acceptedCount,
