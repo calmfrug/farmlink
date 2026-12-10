@@ -186,8 +186,8 @@ public class MemberService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public List<MemberLock> lockForShare(Collection<Long> ids) {
-    return lockMixed(List.of(), ids);
+  public void lockForShare(Collection<Long> ids) {
+    lockMixed(List.of(), ids);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
