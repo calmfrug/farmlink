@@ -37,6 +37,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.dao.DuplicateKeyException;
@@ -141,6 +143,27 @@ class ReportCreateServiceTest {
               assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
               assertThat(e.fieldErrors()).extracting("field").containsExactly("jobPostId");
             });
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = MemberStatus.class,
+      names = {"SUSPENDED", "WITHDRAWN"})
+  @DisplayName("[RPT-01] 판정 5까지 통과한 신고자가 잠그기 전에 정지·탈퇴되면 잠근 뒤 409 INVALID_STATE이고 저장하지 않는다")
+  void reporterNotActiveAfterLockIsInvalidState(MemberStatus status) {
+    givenApplicationPostedBy(REPORTER_ID);
+    when(memberService.lockForShare(any()))
+        .thenReturn(
+            List.of(
+                new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(REPORTER_ID, MemberType.USER, status)));
+
+    assertThatThrownBy(() -> service.create(REPORTER_ID, request(JOB_ID, APPLICATION_ID)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
     verify(mapper, never()).insert(any());
   }
