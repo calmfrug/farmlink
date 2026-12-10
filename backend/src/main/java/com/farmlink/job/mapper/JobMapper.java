@@ -105,4 +105,6 @@ public interface JobMapper {
   List<String> findStoredNames(@Param("jobPostId") Long jobPostId);
 
   int deletePost(@Param("id") Long id);
+
+  boolean existsInProgressByPoster(@Param("posterId") Long posterId);
 }

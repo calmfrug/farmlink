@@ -229,4 +229,11 @@
   <delete id="deletePost">
     DELETE FROM job_post WHERE id = #{id}
   </delete>
+
+  <select id="existsInProgressByPoster" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_post
+      WHERE poster_id = #{posterId} AND status IN ('PENDING', 'OPEN', 'CLOSED')
+    )
+  </select>
 </mapper>

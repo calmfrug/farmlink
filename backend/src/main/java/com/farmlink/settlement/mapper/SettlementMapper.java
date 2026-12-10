@@ -42,4 +42,6 @@ public interface SettlementMapper {
       @Param("memberId") Long memberId,
       @Param("role") SettlementRole role,
       @Param("status") SettlementStatus status);
+
+  boolean existsUnpaidOf(@Param("memberId") Long memberId);
 }

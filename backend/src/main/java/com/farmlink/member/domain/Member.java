@@ -5,6 +5,8 @@ import java.time.LocalDateTime;
 
 public class Member {
 
+  public static final String WITHDRAWN_NAME = "탈퇴회원";
+
   private Long id;
   private String email;
   private String password;
@@ -45,6 +47,10 @@ public class Member {
     member.createdAt = now;
     member.updatedAt = now;
     return member;
+  }
+
+  public static String withdrawnEmail(Long id) {
+    return "withdrawn_" + id + "@deleted.local";
   }
 
   public static Member newAdmin(String email, String passwordHash, LocalDateTime now) {

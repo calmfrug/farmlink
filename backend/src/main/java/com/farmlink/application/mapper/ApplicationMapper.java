@@ -114,4 +114,11 @@ public interface ApplicationMapper {
       @Param("finishedAt") LocalDateTime finishedAt);
 
   int countAttended(@Param("applicationId") Long applicationId);
+
+  boolean existsAcceptedOfApplicant(@Param("applicantId") Long applicantId);
+
+  int cancelAppliedOfApplicant(
+      @Param("applicantId") Long applicantId,
+      @Param("canceledBy") CanceledBy canceledBy,
+      @Param("canceledAt") LocalDateTime canceledAt);
 }

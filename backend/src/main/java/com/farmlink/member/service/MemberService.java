@@ -10,7 +10,9 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.ChangePasswordRequest;
+import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.SignupRequest;
@@ -162,7 +164,17 @@ public class MemberService {
   }
 
   @Transactional
-  public void withdraw(Long memberId, WithdrawRequest request) {}
+  public void withdraw(Long memberId, WithdrawRequest request) {
+    Member member = lockActive(memberId);
+    if (!passwordEncoder.matches(request.password(), member.getPassword())) {
+      String message = MemberInputRules.PASSWORD_MISMATCH_MESSAGE;
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT, message, List.of(new FieldError("password", message)));
+    }
+    withdrawalGuards.forEach(guard -> guard.check(memberId));
+    mapper.withdraw(memberId, Member.withdrawnEmail(memberId), Member.WITHDRAWN_NAME, now());
+    events.publishEvent(new MemberWithdrawnEvent(memberId));
+  }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public List<MemberLock> lockForShare(Collection<Long> ids) {
