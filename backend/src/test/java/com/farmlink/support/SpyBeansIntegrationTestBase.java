@@ -3,6 +3,7 @@ package com.farmlink.support;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.settlement.mapper.SettlementMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -25,6 +26,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected Clock clock;
   @MockitoSpyBean protected FileStorage fileStorage;
   @MockitoSpyBean protected JobMapper jobMapper;
+  @MockitoSpyBean protected MemberMapper memberMapper;
   @MockitoSpyBean protected SettlementMapper settlementMapper;
 
   @DynamicPropertySource
