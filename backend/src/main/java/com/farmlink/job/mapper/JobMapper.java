@@ -106,5 +106,7 @@ public interface JobMapper {
 
   int deletePost(@Param("id") Long id);
 
+  List<Long> findIdsByPoster(@Param("posterId") Long posterId);
+
   boolean existsInProgressByPoster(@Param("posterId") Long posterId);
 }

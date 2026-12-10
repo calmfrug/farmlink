@@ -209,6 +209,25 @@ public class ApplicationService {
     return mapper.cancelAppliedOfApplicant(memberId, CanceledBy.SYSTEM, now);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelAppliedByMember(Long memberId) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    Set<Long> targetIds = new TreeSet<>(mapper.findAppliedIdsOfApplicant(memberId));
+    List<Long> jobIds = jobService.idsOfPoster(memberId);
+    if (!jobIds.isEmpty()) {
+      targetIds.addAll(mapper.findAppliedIdsOfJobs(jobIds));
+    }
+    int canceled = 0;
+    for (Long applicationId : targetIds) {
+      JobApplication application = mapper.findByIdForUpdate(applicationId);
+      if (application.getStatus() == ApplicationStatus.APPLIED) {
+        mapper.cancel(applicationId, CanceledBy.SYSTEM, now, null);
+        canceled++;
+      }
+    }
+    return canceled;
+  }
+
   @Transactional
   public ApplicationItem reject(Long applicationId, Long posterId, String reason) {
     JobApplication found = mapper.findById(applicationId);
