@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -122,9 +123,9 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-01] 악센트만 다른 이메일은 다른 이메일이다")
+  @DisplayName("[MEM-01] 악센트만 다른 이메일의 회원이 있어도 가입은 201이다")
   void accentedEmailIsDistinct() throws Exception {
-    signup(body("email", "k\u00edm@farm.com")).andExpect(status().isCreated());
+    MemberFixture.insert(jdbc, passwordEncoder, "k\u00edm@farm.com", "USER", "ACTIVE");
 
     signup(body()).andExpect(status().isCreated());
   }

@@ -7,7 +7,7 @@
             "format" : "email",
             "maxLength" : 100,
             "minLength" : 0,
-            "pattern" : "(?!.*@deleted\\.local$).*",
+            "pattern" : "(?!.*@deleted\\.local$)[\\x21-\\x7E]*",
             "type" : "string"
           },
           "memberType" : {
@@ -1273,7 +1273,7 @@
             "format" : "email",
             "maxLength" : 100,
             "minLength" : 0,
-            "pattern" : "(?!.*@deleted\\.local$).*",
+            "pattern" : "(?!.*@deleted\\.local$)[\\x21-\\x7E]*",
             "type" : "string"
           },
           "name" : {
