@@ -205,6 +205,48 @@ class ReviewCreateServiceTest {
     assertThat(item.reviewerId()).isEqualTo(WORKER_ID);
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = MemberStatus.class,
+      names = {"SUSPENDED", "WITHDRAWN"})
+  @DisplayName("[REV-01] 구인자가 작성자이고 잠근 뒤 구인자가 SUSPENDED·WITHDRAWN이면 409 INVALID_STATE이고 저장하지 않는다")
+  void inactivePosterReviewerIsInvalidState(MemberStatus posterStatus) {
+    givenParties(ApplicationStatus.COMPLETED, FINISHED_AT);
+    givenLocks(posterStatus, MemberStatus.ACTIVE);
+
+    assertThatThrownBy(() -> service.create(APPLICATION_ID, POSTER_ID, request()))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[REV-01] 구인자가 작성자이면 작업자가 SUSPENDED여도 저장한다")
+  void posterCanReviewSuspendedWorker() {
+    givenParties(ApplicationStatus.COMPLETED, FINISHED_AT);
+    givenLocks(MemberStatus.ACTIVE, MemberStatus.SUSPENDED);
+    when(mapper.findRowById(any()))
+        .thenReturn(
+            new ReviewRow(
+                1L,
+                APPLICATION_ID,
+                POSTER_ID,
+                "박구인",
+                MemberStatus.ACTIVE,
+                4,
+                null,
+                LocalDateTime.of(2031, 4, 1, 12, 0)));
+
+    ReviewItem item = service.create(APPLICATION_ID, POSTER_ID, request());
+
+    ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
+    verify(mapper).insert(saved.capture());
+    assertThat(saved.getValue().getRevieweeId()).isEqualTo(WORKER_ID);
+    assertThat(item.reviewerId()).isEqualTo(POSTER_ID);
+  }
+
   private void givenLocks(MemberStatus posterStatus, MemberStatus workerStatus) {
     when(memberService.lockForShare(List.of(POSTER_ID, WORKER_ID)))
         .thenReturn(
