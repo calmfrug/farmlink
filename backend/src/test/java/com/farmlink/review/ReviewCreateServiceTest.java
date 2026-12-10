@@ -76,20 +76,38 @@ class ReviewCreateServiceTest {
   @DisplayName(
       "[REV-01] peekParties 값이 COMPLETED여도 getParties가 CANCELED면 409 INVALID_STATE다 (상태는 잠근 뒤 값)")
   void stateComesFromLockedRead() {
+    givenLocks(MemberStatus.ACTIVE, MemberStatus.ACTIVE);
     when(applicationService.peekParties(APPLICATION_ID))
         .thenReturn(
             new ApplicationParties(
-                APPLICATION_ID, POSTER_ID, WORKER_ID, JOB_ID, ApplicationStatus.COMPLETED, null));
+                APPLICATION_ID,
+                POSTER_ID,
+                WORKER_ID,
+                JOB_ID,
+                ApplicationStatus.COMPLETED,
+                FINISHED_AT));
     when(applicationService.getParties(APPLICATION_ID))
         .thenReturn(
             new ApplicationParties(
                 APPLICATION_ID, POSTER_ID, WORKER_ID, JOB_ID, ApplicationStatus.CANCELED, null));
+    when(mapper.findRowById(any()))
+        .thenReturn(
+            new ReviewRow(
+                1L,
+                APPLICATION_ID,
+                WORKER_ID,
+                "김농부",
+                MemberStatus.ACTIVE,
+                4,
+                null,
+                LocalDateTime.of(2031, 4, 1, 12, 0)));
 
     assertThatThrownBy(() -> service.create(APPLICATION_ID, WORKER_ID, request()))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
+    verify(applicationService).getParties(APPLICATION_ID);
     verify(mapper, never()).insert(any());
   }
 
