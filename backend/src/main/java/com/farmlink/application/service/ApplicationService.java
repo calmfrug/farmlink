@@ -27,8 +27,6 @@ import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
-import com.farmlink.member.domain.MemberLock;
-import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
@@ -78,9 +76,7 @@ public class ApplicationService {
   @Transactional
   public ApplicationItem apply(Long jobId, Long workerId) {
     JobPost job = jobService.lockForUpdate(jobId);
-    List<MemberLock> locks = memberService.lockForShare(List.of(workerId, job.getPosterId()));
-    jobService.requireViewable(jobId, new Viewer(workerId, false));
-    requireActive(workerId, locks);
+    lockViewableApplicant(jobId, job.getPosterId(), workerId);
     if (workerId.equals(job.getPosterId())) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
@@ -251,11 +247,14 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     JobPost job = jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
-    List<MemberLock> locks =
-        memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
-    JobApplication application = mapper.findByIdForUpdate(applicationId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    requireAcceptable(job, application, locks, now.toLocalDate());
+    requireAcceptable(job, now.toLocalDate());
+    memberService.lockForShare(
+        List.of(found.getApplicantId(), job.getPosterId()), found.getApplicantId());
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    if (application.getStatus() != ApplicationStatus.APPLIED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
     insertSchedules(applicationId, application.getApplicantId(), job);
     mapper.accept(applicationId, now);
     jobService.increaseAccepted(job);
@@ -270,8 +269,7 @@ public class ApplicationService {
     }
   }
 
-  private static void requireAcceptable(
-      JobPost job, JobApplication application, List<MemberLock> locks, LocalDate today) {
+  private static void requireAcceptable(JobPost job, LocalDate today) {
     if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
@@ -284,10 +282,6 @@ public class ApplicationService {
     if (job.getStatus() == JobStatus.CLOSED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    if (application.getStatus() != ApplicationStatus.APPLIED) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
-    }
-    requireActive(application.getApplicantId(), locks);
   }
 
   @Transactional(readOnly = true)
@@ -415,11 +409,14 @@ public class ApplicationService {
     return new BusinessException(ErrorCode.FORBIDDEN);
   }
 
-  private static void requireActive(Long memberId, List<MemberLock> locks) {
-    boolean active =
-        locks.stream().anyMatch(l -> l.id().equals(memberId) && l.status() == MemberStatus.ACTIVE);
-    if (!active) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
+  private void lockViewableApplicant(Long jobId, Long posterId, Long workerId) {
+    Viewer viewer = new Viewer(workerId, false);
+    try {
+      memberService.lockForShare(List.of(workerId, posterId), workerId);
+    } catch (BusinessException notActive) {
+      jobService.requireViewable(jobId, viewer);
+      throw notActive;
     }
+    jobService.requireViewable(jobId, viewer);
   }
 }
