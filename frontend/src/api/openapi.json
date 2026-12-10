@@ -1067,6 +1067,33 @@
         },
         "type" : "object"
       },
+      "PageResponseReportItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReportItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseReviewItem" : {
         "properties" : {
           "content" : {
@@ -1130,6 +1157,92 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReportCreateRequest" : {
+        "properties" : {
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "content" : {
+            "maxLength" : 1000,
+            "minLength" : 10,
+            "type" : "string"
+          },
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reasonType" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "targetId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "content", "reasonType", "targetId" ],
+        "type" : "object"
+      },
+      "ReportItem" : {
+        "properties" : {
+          "adminComment" : {
+            "type" : "string"
+          },
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "jobTitle" : {
+            "type" : "string"
+          },
+          "processedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reasonName" : {
+            "type" : "string"
+          },
+          "reasonType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/ReportTarget"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportTarget" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "ReviewItem" : {
@@ -1365,7 +1478,7 @@
         "tags" : [ "common-code-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -1654,7 +1767,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1901,7 +2014,7 @@
     },
     "/api/applications/mine" : {
       "get" : {
-        "operationId" : "listMine",
+        "operationId" : "listMine_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -2073,7 +2186,7 @@
     },
     "/api/applications/{id}/reviews" : {
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2361,7 +2474,7 @@
         "tags" : [ "job-controller" ]
       },
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -2855,6 +2968,72 @@
           }
         },
         "tags" : [ "review-controller" ]
+      }
+    },
+    "/api/reports" : {
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReportCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "report-controller" ]
+      }
+    },
+    "/api/reports/mine" : {
+      "get" : {
+        "operationId" : "listMine",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseReportItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-controller" ]
       }
     },
     "/api/schedules/{id}/attendance" : {
