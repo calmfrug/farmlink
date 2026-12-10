@@ -20,7 +20,6 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -123,7 +122,8 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     assertAcceptOutcome(applicationId, accepts);
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(longs = {0, 50})
   @DisplayName("[MEM-06] 작업자 W의 정지 1건과 W 본인의 지원 99건(서로 다른 공고)을 동시에 보내면 W의 APPLIED 지원이 남지 않는다")
   void suspendWorkerVersusOwnApplies(long suspendDelayMillis) throws Exception {
     MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
