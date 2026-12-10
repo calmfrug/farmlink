@@ -83,6 +83,39 @@ class ForeignKeyIndexTest extends IntegrationTestBase {
     assertThat(violations(foreignKeys, indexes)).isNotEmpty();
   }
 
+  @Test
+  @DisplayName("fk_ 이름이 아닌 FK는 명시 인덱스로 덮여 있어도 이름 위반 한 건이다")
+  void unnamedForeignKeyWithExplicitIndexHasOnlyNameViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "t_ibfk_1", List.of("member_id")));
+    List<Index> indexes = List.of(new Index("t", "idx_t_member", List.of("member_id")));
+
+    assertThat(violations(foreignKeys, indexes))
+        .containsExactly(
+            "t의 FK t_ibfk_1(member_id): 이름이 fk_로 시작하지 않는다. CONSTRAINT fk_t_<의미>로 이름을 붙인다(.claude/rules/migration.md)");
+  }
+
+  @Test
+  @DisplayName("복합 FK (a,b)는 컬럼 순서가 다른 인덱스 (b,a)로 덮이지 않는다")
+  void compositeForeignKeyWithReversedIndexIsViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "fk_t_x", List.of("a", "b")));
+    List<Index> indexes = List.of(new Index("t", "idx_t_b_a", List.of("b", "a")));
+
+    assertThat(violations(foreignKeys, indexes)).containsExactly(compositeIndexViolation());
+  }
+
+  @Test
+  @DisplayName("복합 FK (a,b)는 첫 컬럼만 같은 인덱스 (a,c)로 덮이지 않는다")
+  void compositeForeignKeyWithSameFirstColumnIndexIsViolation() {
+    List<ForeignKey> foreignKeys = List.of(new ForeignKey("t", "fk_t_x", List.of("a", "b")));
+    List<Index> indexes = List.of(new Index("t", "idx_t_a_c", List.of("a", "c")));
+
+    assertThat(violations(foreignKeys, indexes)).containsExactly(compositeIndexViolation());
+  }
+
+  private static String compositeIndexViolation() {
+    return "t의 FK fk_t_x(a, b): 같은 순서의 선두 컬럼으로 덮는 명시 인덱스(PRIMARY, idx_, uk_)가 없다. 새 마이그레이션에 idx_t_a_b 인덱스를 더한다(docs/ERD.md 인덱스 표, .claude/rules/migration.md)";
+  }
+
   static List<String> violations(List<ForeignKey> foreignKeys, List<Index> indexes) {
     List<String> violations = new ArrayList<>();
     for (ForeignKey foreignKey : foreignKeys) {
