@@ -1315,6 +1315,16 @@
           }
         },
         "type" : "object"
+      },
+      "WithdrawRequest" : {
+        "properties" : {
+          "password" : {
+            "minLength" : 1,
+            "type" : "string"
+          }
+        },
+        "required" : [ "password" ],
+        "type" : "object"
       }
     }
   },
@@ -2652,6 +2662,25 @@
       }
     },
     "/api/members/me" : {
+      "delete" : {
+        "operationId" : "withdraw",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WithdrawRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "member-controller" ]
+      },
       "get" : {
         "operationId" : "getMe",
         "responses" : {

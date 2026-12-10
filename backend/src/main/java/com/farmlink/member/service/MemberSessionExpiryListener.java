@@ -2,6 +2,7 @@ package com.farmlink.member.service;
 
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.domain.MemberSuspendedEvent;
+import com.farmlink.member.domain.MemberWithdrawnEvent;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -21,6 +22,11 @@ public class MemberSessionExpiryListener {
 
   @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
   public void onSuspended(MemberSuspendedEvent event) {
+    expire(event.memberId());
+  }
+
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void onWithdrawn(MemberWithdrawnEvent event) {
     expire(event.memberId());
   }
 
