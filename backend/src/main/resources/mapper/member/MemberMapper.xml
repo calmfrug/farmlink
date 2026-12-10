@@ -161,8 +161,8 @@
            <include refid="completedAsWorkerOf"><property name="memberId" value="m.id"/></include> AS completed_as_worker,
            <include refid="completedAsPosterOf"><property name="memberId" value="m.id"/></include> AS completed_as_poster,
            <include refid="noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS no_show_days90d,
-           0 AS reports_received_count,
-           0 AS reports_filed_count,
+           (SELECT COUNT(*) FROM report rp WHERE rp.target_id = m.id) AS reports_received_count,
+           (SELECT COUNT(*) FROM report rp WHERE rp.reporter_id = m.id) AS reports_filed_count,
            0 AS active_block_count
     FROM member m
     WHERE m.id = #{memberId}
