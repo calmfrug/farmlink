@@ -47,6 +47,7 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
   @Autowired JdbcTemplate jdbc;
 
   private static final long GATE_SECONDS = 5;
+  private static final int CROSS_ROUNDS = 20;
   private volatile boolean commitHeld;
   private final AtomicReference<Thread> suspender = new AtomicReference<>();
   private final CountDownLatch suspendUpdatedApplications = new CountDownLatch(1);
@@ -168,6 +169,44 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
 
     assertThat(accepts).allMatch(r -> r.equals("409 INVALID_STATE") || r.equals("401"));
     assertAcceptOutcome(applicationId, accepts);
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-06] 서로의 공고에 서로가 낸 APPLIED 지원이 있는 두 회원의 정지를 동시에 보내면 두 정지 모두 200이고 두 지원이 모두 CANCELED(SYSTEM)이다")
+  void suspendTwoMembersWithCrossApplications() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    MockHttpSession admin = login(ADMIN_EMAIL);
+    for (int round = 0; round < CROSS_ROUNDS; round++) {
+      long a =
+          MemberFixture.insert(
+              jdbc, passwordEncoder, "susprace-a" + round + "@farm.com", "USER", "ACTIVE");
+      long b =
+          MemberFixture.insert(
+              jdbc, passwordEncoder, "susprace-b" + round + "@farm.com", "USER", "ACTIVE");
+      long jobOfA = openJob(a);
+      long jobOfB = openJob(b);
+      long appliedByB = ApplicationFixture.insert(jdbc, jobOfA, b, "APPLIED");
+      long appliedByA = ApplicationFixture.insert(jdbc, jobOfB, a, "APPLIED");
+      CountDownLatch start = new CountDownLatch(1);
+
+      List<String> results =
+          race(
+              List.of(
+                  suspendCall(a, copyOf(admin), start, 0), suspendCall(b, copyOf(admin), start, 0)),
+              start);
+
+      assertThat(results).containsExactly("200", "200");
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT status, canceled_by FROM job_application WHERE id IN (?, ?)",
+                  appliedByB,
+                  appliedByA))
+          .allSatisfy(row -> {
+            assertThat(row.get("status")).isEqualTo("CANCELED");
+            assertThat(row.get("canceled_by")).isEqualTo("SYSTEM");
+          });
+    }
   }
 
   private void holdSuspendCommitUntilAcceptArrives() {
