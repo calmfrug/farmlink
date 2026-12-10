@@ -20,6 +20,8 @@ import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -91,13 +93,39 @@ class ApplicationCancelAppliedByMemberServiceTest extends IntegrationTestBase {
     assertThat(status(asWorker)).isEqualTo("CANCELED");
   }
 
+  @Test
+  @DisplayName(
+      "[MEM-06] (E-05) cancelAppliedByMember는 공고 순서와 지원 id 순서가 달라도 대상 지원 행을 id 오름차순으로 한 행씩 잠근다")
+  void locksTargetApplicationsInIdOrder() {
+    long member = MemberFixture.insert(jdbc, encoder, "member@farm.com", "USER", "ACTIVE");
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long otherJob = JobFixture.insert(jdbc, other, "OPEN");
+    long ownJob1 = JobFixture.insert(jdbc, member, "OPEN");
+    long ownJob2 = JobFixture.insert(jdbc, member, "OPEN");
+    long onOwn2 = ApplicationFixture.insert(jdbc, ownJob2, other, "APPLIED");
+    long asWorker = ApplicationFixture.insert(jdbc, otherJob, member, "APPLIED");
+    long onOwn1 = ApplicationFixture.insert(jdbc, ownJob1, other, "APPLIED");
+    ApplicationMapper spied = Mockito.spy(mapper);
+
+    serviceOver(spied).cancelAppliedByMember(member);
+
+    InOrder inOrder = Mockito.inOrder(spied);
+    inOrder.verify(spied).findByIdForUpdate(onOwn2);
+    inOrder.verify(spied).findByIdForUpdate(asWorker);
+    inOrder.verify(spied).findByIdForUpdate(onOwn1);
+  }
+
   private String status(long id) {
     return jdbc.queryForObject("SELECT status FROM job_application WHERE id = ?", String.class, id);
   }
 
   private ApplicationService service() {
+    return serviceOver(mapper);
+  }
+
+  private ApplicationService serviceOver(ApplicationMapper applicationMapper) {
     return new ApplicationService(
-        mapper,
+        applicationMapper,
         jobService,
         memberService,
         settlementService,
