@@ -16,7 +16,9 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.review.domain.Review;
 import com.farmlink.review.domain.ReviewRow;
@@ -161,7 +163,58 @@ class ReviewCreateServiceTest {
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.DUPLICATE));
   }
 
+  @ParameterizedTest
+  @EnumSource(
+      value = MemberStatus.class,
+      names = {"SUSPENDED", "WITHDRAWN"})
+  @DisplayName("[REV-01] 잠근 뒤 읽은 작성자가 SUSPENDED·WITHDRAWN이면 409 INVALID_STATE이고 저장하지 않는다")
+  void inactiveReviewerIsInvalidState(MemberStatus reviewerStatus) {
+    givenParties(ApplicationStatus.COMPLETED, FINISHED_AT);
+    givenLocks(MemberStatus.ACTIVE, reviewerStatus);
+
+    assertThatThrownBy(() -> service.create(APPLICATION_ID, WORKER_ID, request()))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[REV-01] 평가 대상이 SUSPENDED여도 작성자가 ACTIVE면 저장한다")
+  void suspendedRevieweeCanBeReviewed() {
+    givenParties(ApplicationStatus.COMPLETED, FINISHED_AT);
+    givenLocks(MemberStatus.SUSPENDED, MemberStatus.ACTIVE);
+    when(mapper.findRowById(any()))
+        .thenReturn(
+            new ReviewRow(
+                1L,
+                APPLICATION_ID,
+                WORKER_ID,
+                "김농부",
+                MemberStatus.ACTIVE,
+                4,
+                null,
+                LocalDateTime.of(2031, 4, 1, 12, 0)));
+
+    ReviewItem item = service.create(APPLICATION_ID, WORKER_ID, request());
+
+    ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
+    verify(mapper).insert(saved.capture());
+    assertThat(saved.getValue().getRevieweeId()).isEqualTo(POSTER_ID);
+    assertThat(item.reviewerId()).isEqualTo(WORKER_ID);
+  }
+
+  private void givenLocks(MemberStatus posterStatus, MemberStatus workerStatus) {
+    when(memberService.lockForShare(List.of(POSTER_ID, WORKER_ID)))
+        .thenReturn(
+            List.of(
+                new MemberLock(POSTER_ID, MemberType.USER, posterStatus),
+                new MemberLock(WORKER_ID, MemberType.USER, workerStatus)));
+  }
+
   private void givenParties(ApplicationStatus status, LocalDateTime finishedAt) {
+    givenLocks(MemberStatus.ACTIVE, MemberStatus.ACTIVE);
     when(applicationService.peekParties(APPLICATION_ID))
         .thenReturn(
             new ApplicationParties(APPLICATION_ID, POSTER_ID, WORKER_ID, JOB_ID, null, null));
