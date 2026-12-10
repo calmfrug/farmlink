@@ -55,10 +55,11 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     jdbc.update("DELETE FROM member WHERE email LIKE 'susprace-%@farm.com'");
   }
 
-  @Test
+  @ParameterizedTest
+  @ValueSource(longs = {0, 50})
   @DisplayName(
       "[MEM-06] 구인자 P의 정지 1건과 서로 다른 작업자 지원 99건을 동시에 보내면 그 공고에 APPLIED 지원이 남지 않고 정지 뒤 지원은 404 NOT_FOUND다")
-  void suspendVersusApplyToPostersJob() throws Exception {
+  void suspendVersusApplyToPostersJob(long suspendDelayMillis) throws Exception {
     MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long posterId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
     long jobId = openJob(posterId);
@@ -71,7 +72,7 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     }
     List<Callable<String>> calls = new ArrayList<>();
     CountDownLatch start = new CountDownLatch(1);
-    calls.add(suspendCall(posterId, admin, start));
+    calls.add(suspendCall(posterId, admin, start, suspendDelayMillis));
     for (MockHttpSession worker : workers) {
       calls.add(
           call(() -> withToken(post("/api/jobs/{id}/applications", jobId)).session(worker), start));
@@ -124,7 +125,7 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
 
   @Test
   @DisplayName("[MEM-06] 작업자 W의 정지 1건과 W 본인의 지원 99건(서로 다른 공고)을 동시에 보내면 W의 APPLIED 지원이 남지 않는다")
-  void suspendWorkerVersusOwnApplies() throws Exception {
+  void suspendWorkerVersusOwnApplies(long suspendDelayMillis) throws Exception {
     MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long workerId = MemberFixture.insert(jdbc, encoder, PARTY_EMAIL, "USER", "ACTIVE");
     long posterId = MemberFixture.insert(jdbc, encoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
@@ -132,7 +133,7 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     MockHttpSession worker = login(PARTY_EMAIL);
     CountDownLatch start = new CountDownLatch(1);
     List<Callable<String>> calls = new ArrayList<>();
-    calls.add(suspendCall(workerId, admin, start));
+    calls.add(suspendCall(workerId, admin, start, suspendDelayMillis));
     for (int i = 0; i < OTHERS; i++) {
       long jobId = openJob(posterId);
       calls.add(
@@ -162,7 +163,7 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
     MockHttpSession accepter = login(accepterEmail);
     CountDownLatch start = new CountDownLatch(1);
     List<Callable<String>> calls = new ArrayList<>();
-    calls.add(suspendCall(suspendedId, admin, start));
+    calls.add(suspendCall(suspendedId, admin, start, 0));
     for (int i = 0; i < OTHERS; i++) {
       calls.add(
           call(
@@ -221,13 +222,16 @@ class MemberSuspendApplicationsConcurrencyTest extends IntegrationTestBase {
         List.of(LocalDate.now().plusDays(3)));
   }
 
-  private Callable<String> suspendCall(long memberId, MockHttpSession admin, CountDownLatch start) {
+  private Callable<String> suspendCall(
+      long memberId, MockHttpSession admin, CountDownLatch start, long delayMillis) {
     return call(
-        () ->
-            withToken(post("/api/admin/members/{id}/suspend", memberId))
-                .session(admin)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(REASON_BODY),
+        () -> {
+          pause(delayMillis);
+          return withToken(post("/api/admin/members/{id}/suspend", memberId))
+              .session(admin)
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(REASON_BODY);
+        },
         start);
   }
 
