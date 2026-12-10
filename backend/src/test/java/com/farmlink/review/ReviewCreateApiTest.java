@@ -238,9 +238,9 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[REV-01] ADMIN이 평가하면 403 FORBIDDEN이고 평가는 없다")
+  @DisplayName("[REV-01] ADMIN이 조회할 수 없는 공고의 지원을 평가해도 403 FORBIDDEN이고 평가는 없다")
   void adminIsForbidden() throws Exception {
-    long applicationId = finished("COMPLETED", today.minusDays(1));
+    long applicationId = finished("PENDING", "COMPLETED", today.minusDays(1));
 
     review(applicationId, admin, "{\"rating\":5}")
         .andExpect(status().isForbidden())
@@ -292,11 +292,15 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private long finished(String status, LocalDate finishedDate) {
+    return finished("OPEN", status, finishedDate);
+  }
+
+  private long finished(String jobStatus, String status, LocalDate finishedDate) {
     long jobId =
         JobFixture.insert(
             jdbc,
             posterId,
-            "OPEN",
+            jobStatus,
             LocalDateTime.of(2031, 1, 1, 9, 0),
             List.of(today.minusDays(20)));
     if (finishedDate == null) {
