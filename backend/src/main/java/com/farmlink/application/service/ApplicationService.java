@@ -9,6 +9,7 @@ import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
+import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.FinishResult;
@@ -102,6 +103,16 @@ public class ApplicationService {
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
     return converter.toWorkerItem(mapper.findRowById(application.getId()));
+  }
+
+  @Transactional(readOnly = true)
+  public ApplicationParties peekParties(Long applicationId) {
+    return null;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public ApplicationParties getParties(Long applicationId) {
+    return null;
   }
 
   @Transactional(readOnly = true)

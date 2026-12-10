@@ -34,4 +34,11 @@ public final class ApplicationFixture {
         key);
     return key.getKey().longValue();
   }
+
+  public static long insertFinished(
+      JdbcTemplate jdbc, long jobId, long applicantId, String status, LocalDateTime finishedAt) {
+    long id = insert(jdbc, jobId, applicantId, status);
+    jdbc.update("UPDATE job_application SET finished_at = ? WHERE id = ?", finishedAt, id);
+    return id;
+  }
 }
