@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -34,6 +35,7 @@ import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.test.web.servlet.MockMvc;
@@ -206,6 +208,79 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(jdbc.queryForObject("SELECT name FROM member WHERE id = ?", String.class, memberId))
         .isEqualTo("탈퇴회원");
     assertThat(memberStatus(memberId)).isEqualTo("WITHDRAWN");
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-05] 탈퇴가 X의 member를 잠근 채 지원 취소 직전에 멈추고 수락이 job_post를 잠근 뒤 X의 member를 기다릴 때 탈퇴를 진행하면 교착 없이 탈퇴 204, 수락 409 INVALID_STATE이고 지원은 CANCELED(SYSTEM)다")
+  void withdrawThenAcceptInForcedOrder() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, POSTER_EMAIL, "USER", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, passwordEncoder, WORKER_EMAIL, "USER", "ACTIVE");
+    long jobId =
+        JobFixture.insert(
+            jdbc,
+            posterId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(LocalDate.now(clock).plusDays(3)));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+    MockHttpSession poster = login(POSTER_EMAIL);
+    MockHttpSession worker = login(WORKER_EMAIL);
+    CountDownLatch acceptReadsWorker = new CountDownLatch(1);
+    doAnswer(
+            invocation -> {
+              Object result = realCall(invocation);
+              acceptReadsWorker.await(GATE_SECONDS, TimeUnit.SECONDS);
+              awaitLockWait();
+              return result;
+            })
+        .when(memberMapper)
+        .withdraw(any(), any(), any(), any());
+    doAnswer(
+            invocation -> {
+              if (invocation.getArgument(0).equals(workerId)) {
+                acceptReadsWorker.countDown();
+              }
+              return realCall(invocation);
+            })
+        .when(memberMapper)
+        .lockRowForShare(any());
+
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<String> withdraw =
+          executor.submit(() -> perform(withdrawRequest(worker).call(), new CountDownLatch(0)));
+      Future<String> accept =
+          executor.submit(() ->
+              perform(
+                  withToken(post("/api/applications/{id}/accept", applicationId)).session(poster),
+                  new CountDownLatch(0)));
+
+      assertThat(withdraw.get()).isEqualTo("204");
+      assertThat(accept.get()).isEqualTo("409 INVALID_STATE");
+    }
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT status, canceled_by FROM job_application WHERE id = ?", applicationId))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(memberStatus(workerId)).isEqualTo("WITHDRAWN");
+  }
+
+  private static void awaitLockWait() {
+    JdbcTemplate root =
+        new JdbcTemplate(
+            new DriverManagerDataSource(
+                IntegrationTestBase.jdbcUrl(), "root", IntegrationTestBase.dbPassword()));
+    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(GATE_SECONDS);
+    while (System.nanoTime() < deadline) {
+      Integer waits =
+          root.queryForObject(
+              "SELECT COUNT(*) FROM performance_schema.data_lock_waits", Integer.class);
+      if (waits != null && waits > 0) {
+        return;
+      }
+    }
+    throw new IllegalStateException("accept did not wait for the member lock");
   }
 
   private void gateWithdrawWriteUntilRivalWrites() {
