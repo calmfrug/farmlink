@@ -25,7 +25,9 @@ CREATE TABLE report (
     INDEX idx_report_status_created (status, created_at),
     INDEX idx_report_target (target_id),
     INDEX idx_report_job_post (job_post_id),
-    INDEX idx_report_application (application_id)
+    INDEX idx_report_application (application_id),
+    INDEX idx_report_admin (admin_id),
+    INDEX idx_report_block (block_id)
 );
 
 CREATE TABLE member_block (
@@ -51,7 +53,10 @@ CREATE TABLE member_block (
     CONSTRAINT ck_member_block_order CHECK (member_low_id < member_high_id),
     CONSTRAINT uk_member_block_active UNIQUE (member_low_id, active_key),
     INDEX idx_member_block_high_released (member_high_id, released_at),
-    INDEX idx_member_block_low_released (member_low_id, released_at)
+    INDEX idx_member_block_low_released (member_low_id, released_at),
+    INDEX idx_member_block_report (report_id),
+    INDEX idx_member_block_blocked_by (blocked_by),
+    INDEX idx_member_block_released_by (released_by)
 );
 
 ALTER TABLE report
