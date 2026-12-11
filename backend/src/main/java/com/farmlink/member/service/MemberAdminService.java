@@ -229,7 +229,11 @@ public class MemberAdminService {
       LocalDate afterLockedUntil,
       String reason,
       Long adminId) {
-    throw new UnsupportedOperationException();
+    MemberHistoryChanges changes =
+        new MemberHistoryChanges()
+            .changed("gradeCode", beforeGrade, afterGrade)
+            .changed("lockedUntil", beforeLockedUntil, afterLockedUntil);
+    record(memberId, adminId, MemberHistoryAction.GRADE, changes, reason, now());
   }
 
   void record(

@@ -20,7 +20,7 @@ public class GradeController {
   }
 
   @GetMapping("/api/members/me/grade-history")
-  PageResponse<GradeHistoryItem> history(
+  PageResponse<GradeHistoryItem> myGradeHistory(
       @AuthenticationPrincipal LoginMember login, @Valid PageRequest page) {
     return gradeService.getHistory(login.id(), page);
   }

@@ -218,7 +218,7 @@ public class MemberService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void changeGrade(Long memberId, String gradeCode, LocalDate lockedUntil) {
-    throw new UnsupportedOperationException();
+    mapper.updateGrade(memberId, gradeCode, lockedUntil, now());
   }
 
   private Member lockActive(Long memberId) {

@@ -10,11 +10,16 @@ public final class MemberHistoryChanges {
 
   public MemberHistoryChanges track(String field, Object before, Object after) {
     if (!Objects.equals(before, after)) {
-      Map<String, Object> change = new LinkedHashMap<>();
-      change.put("before", before);
-      change.put("after", after);
-      changes.put(field, change);
+      changed(field, before, after);
     }
+    return this;
+  }
+
+  public MemberHistoryChanges changed(String field, Object before, Object after) {
+    Map<String, Object> change = new LinkedHashMap<>();
+    change.put("before", before);
+    change.put("after", after);
+    changes.put(field, change);
     return this;
   }
 

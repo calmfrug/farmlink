@@ -21,7 +21,7 @@ public class GradeAdminController {
   }
 
   @PutMapping("/api/admin/members/{id}/grade")
-  MemberAdminDetail assign(
+  MemberAdminDetail assignGrade(
       @PathVariable Long id,
       @Valid @RequestBody GradeAssignRequest request,
       @AuthenticationPrincipal LoginMember login) {
