@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.FarmlinkApplication;
 import com.farmlink.member.service.DemoSeeder;
 import com.farmlink.support.IntegrationTestBase;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +35,7 @@ class DemoSeederTest {
 
   private static final String DEMO_PASSWORD = "FakeDemo1234!";
   private static final String ADMIN_EMAIL = "fake-admin@farm.com";
+  private static final String NON_KST_SESSION = "&sessionVariables=time_zone='%2B14:00'";
   private static final List<String> SEED_EMAILS =
       List.of(
           "poster1@demo.local",
@@ -43,13 +47,36 @@ class DemoSeederTest {
           "worker4@demo.local",
           "worker5@demo.local");
 
+  private static final String EVENT_TIMES =
+      String.join(
+          " UNION ALL ",
+          "SELECT created_at AS t FROM job_post",
+          "SELECT updated_at FROM job_post",
+          "SELECT completed_at FROM job_post",
+          "SELECT applied_at FROM job_application",
+          "SELECT decided_at FROM job_application",
+          "SELECT accepted_at FROM job_application",
+          "SELECT canceled_at FROM job_application",
+          "SELECT finished_at FROM job_application",
+          "SELECT checked_at FROM work_schedule",
+          "SELECT created_at FROM settlement",
+          "SELECT paid_at FROM settlement",
+          "SELECT created_at FROM review",
+          "SELECT created_at FROM report",
+          "SELECT processed_at FROM report",
+          "SELECT created_at FROM member_block",
+          "SELECT created_at FROM grade_history",
+          "SELECT created_at FROM member_history",
+          "SELECT created_at FROM member WHERE email LIKE '%@demo.local'",
+          "SELECT updated_at FROM member WHERE email LIKE '%@demo.local'");
+
   private static String url;
   private static ConfigurableApplicationContext context;
   private static JdbcTemplate jdbc;
 
   @BeforeAll
   static void startDemo() {
-    url = IntegrationTestBase.recreateDatabase("farmlink_demo");
+    url = IntegrationTestBase.recreateDatabase("farmlink_demo") + NON_KST_SESSION;
     context = run("--DEMO_PASSWORD=" + DEMO_PASSWORD);
     jdbc = context.getBean(JdbcTemplate.class);
   }
@@ -147,6 +174,54 @@ class DemoSeederTest {
             count(
                 "SELECT COUNT(*) FROM (SELECT 1 FROM member_block WHERE active_key IS NOT NULL"
                     + " GROUP BY member_low_id, active_key HAVING COUNT(*) > 1) d"))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("DB 세션 시간대가 KST가 아니어도 시연 데이터의 날짜와 시각은 주입한 Clock 기준이다")
+  void demoTimesFollowInjectedClock() {
+    Clock clock = context.getBean(Clock.class);
+
+    assertThat(jdbc.queryForObject("SELECT @@session.time_zone", String.class)).isEqualTo("+14:00");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT MAX(last_work_date) FROM job_post WHERE status = 'COMPLETED'",
+                LocalDate.class))
+        .isEqualTo(LocalDate.now(clock).minusDays(4));
+    assertThat(
+            jdbc.queryForObject("SELECT MAX(t) FROM (" + EVENT_TIMES + ") e", LocalDateTime.class))
+        .isBeforeOrEqualTo(LocalDateTime.now(clock));
+  }
+
+  @Test
+  @DisplayName("시드 회원의 created_at은 그 회원의 공고·지원·등급 이력 시각보다 늦지 않다")
+  void seedMembersJoinBeforeTheirActivity() {
+    String activity =
+        "FROM member m JOIN (SELECT poster_id AS member_id, created_at AS t FROM job_post"
+            + " UNION ALL SELECT applicant_id, applied_at FROM job_application"
+            + " UNION ALL SELECT member_id, created_at FROM grade_history) a"
+            + " ON a.member_id = m.id WHERE m.email LIKE '%@demo.local'";
+
+    assertThat(count("SELECT COUNT(*) " + activity)).isPositive();
+    assertThat(count("SELECT COUNT(*) " + activity + " AND m.created_at > a.t")).isZero();
+  }
+
+  @Test
+  @DisplayName("완료 공고의 completed_at은 그 공고 지원의 finished_at보다 앞서지 않고 finished_at은 마지막 출근 확인 시각이다")
+  void completedPostTimelineFollowsServiceRules() {
+    String finished =
+        "FROM job_post p JOIN job_application a ON a.job_post_id = p.id"
+            + " WHERE p.status = 'COMPLETED' AND a.finished_at IS NOT NULL";
+
+    assertThat(count("SELECT COUNT(*) " + finished)).isPositive();
+    assertThat(count("SELECT COUNT(*) " + finished + " AND p.completed_at < a.finished_at"))
+        .isZero();
+    assertThat(
+            count(
+                "SELECT COUNT(*) "
+                    + finished
+                    + " AND NOT a.finished_at <=> (SELECT MAX(s.checked_at) FROM work_schedule s"
+                    + " WHERE s.application_id = a.id)"))
         .isZero();
   }
 
