@@ -58,7 +58,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
   }
 
@@ -68,7 +68,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
       hold.release().countDown();
     }
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
   }
 
   @Test

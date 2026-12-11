@@ -70,7 +70,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
     MemberFixture.insert(jdbc, passwordEncoder, "djf-admin@farm.com", "ADMIN", "ACTIVE");
     poster = MemberFixture.insert(jdbc, passwordEncoder, "djf-poster@farm.com", "USER", "ACTIVE");
@@ -81,8 +81,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
   @AfterEach
   void tearDown() {
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
-    jdbc.update("DELETE FROM daily_stat");
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_application");

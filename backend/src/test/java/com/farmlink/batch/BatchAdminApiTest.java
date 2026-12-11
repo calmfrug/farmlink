@@ -52,7 +52,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(NOW).when(clock).instant();
     today = LocalDate.now(clock);
     MemberFixture.insert(jdbc, passwordEncoder, "batch-admin@farm.com", "ADMIN", "ACTIVE");
@@ -66,7 +66,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
       hold.release().countDown();
     }
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM member WHERE email LIKE 'batch-%@farm.com'");
   }
 

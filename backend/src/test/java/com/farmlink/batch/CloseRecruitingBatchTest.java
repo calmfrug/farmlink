@@ -60,7 +60,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
     poster = MemberFixture.insert(jdbc, passwordEncoder, "crb-poster@farm.com", "USER", "ACTIVE");
     worker = MemberFixture.insert(jdbc, passwordEncoder, "crb-worker@farm.com", "USER", "ACTIVE");
@@ -72,7 +72,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   void tearDown() {
     Mockito.reset(spiedApplicationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");

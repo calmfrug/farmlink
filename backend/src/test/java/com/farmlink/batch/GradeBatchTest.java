@@ -72,7 +72,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
     other = MemberFixture.insert(jdbc, passwordEncoder, "grb-other@farm.com", "USER", "ACTIVE");
     sharedJob = JobFixture.insert(jdbc, other, "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE));
@@ -82,7 +82,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   void tearDown() {
     Mockito.reset(spiedGradeService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM review");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");

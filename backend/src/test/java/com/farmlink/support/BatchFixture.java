@@ -30,7 +30,8 @@ public final class BatchFixture {
 
   private BatchFixture() {}
 
-  public static void deleteExecutions(JdbcTemplate jdbc) {
+  public static void deleteExecutionsAndStats(JdbcTemplate jdbc) {
+    jdbc.update("DELETE FROM daily_stat");
     jdbc.update("DELETE FROM BATCH_STEP_EXECUTION_CONTEXT");
     jdbc.update("DELETE FROM BATCH_STEP_EXECUTION");
     jdbc.update("DELETE FROM BATCH_JOB_EXECUTION_CONTEXT");
