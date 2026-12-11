@@ -384,7 +384,7 @@ class ReportAdminApiTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[RPT-05] A와 B 사이 활성 차단 1건과 A와 C 사이 해제된 차단 1건이 있을 때 관리자가 A의 회원 상세를 보면 activity.activeBlockCount는 1이다")
+      "[RPT-05] A와 B 사이 활성 차단 1건과 A와 C 사이 해제된 차단 1건이 있을 때 관리자가 A(low 쪽)와 B(high 쪽)의 회원 상세를 보면 activity.activeBlockCount는 각각 1이다")
   void memberDetailCountsActiveBlocks() throws Exception {
     BlockFixture.active(jdbc, aId, bId, adminId);
     BlockFixture.released(jdbc, aId, cId, adminId);
@@ -393,6 +393,12 @@ class ReportAdminApiTest extends IntegrationTestBase {
         .perform(get("/api/admin/members/{id}", aId).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(aId))
+        .andExpect(jsonPath("$.activity.activeBlockCount").value(1));
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", bId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(bId))
         .andExpect(jsonPath("$.activity.activeBlockCount").value(1));
   }
 
