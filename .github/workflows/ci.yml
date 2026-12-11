@@ -38,6 +38,19 @@ jobs:
         if: steps.guard.outputs.run == 'true'
         working-directory: backend
         run: ./gradlew spotlessCheck test jacocoTestCoverageVerification
+      - name: 셸에 export된 관리자 변수가 통합 테스트에 새지 않는지
+        if: steps.guard.outputs.run == 'true'
+        working-directory: backend
+        env:
+          ADMIN_EMAIL: shell-admin@example.com
+          ADMIN_PASSWORD: ShellAdmin1234
+        run: |
+          ./gradlew test --tests '*IntegrationTestBaseAdminEnvTest'
+          result=build/test-results/test/TEST-com.farmlink.support.IntegrationTestBaseAdminEnvTest.xml
+          if ! grep -q 'skipped="0"' "$result"; then
+            echo "::error::IntegrationTestBaseAdminEnvTest가 건너뛰었다. ADMIN_EMAIL이 테스트 JVM에 넘어가지 않았다."
+            exit 1
+          fi
       - name: OpenAPI 스냅샷 최신 여부
         if: steps.guard.outputs.run == 'true'
         run: |
@@ -174,6 +187,11 @@ jobs:
     needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      SPRING_PROFILES_ACTIVE: e2e
+      DB_URL: "jdbc:mysql://mysql:3306/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
+      ADMIN_EMAIL: e2e-admin@example.com
+      ADMIN_PASSWORD: E2eAdmin1234
     steps:
       - uses: actions/checkout@v4
       - name: e2e 존재 확인

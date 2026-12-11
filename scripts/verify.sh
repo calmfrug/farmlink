@@ -2,13 +2,14 @@
 cd "$(dirname "$0")/.." || exit 1
 results=()
 failed=0
+skipped=0
 
 step() {
   local name="$1" dir="$2"; shift 2
   echo "=== $name ==="
   if (cd "$dir" && "$@"); then results+=("통과  $name"); else results+=("실패  $name"); failed=1; fi
 }
-skip() { echo "=== $1: 건너뜀 ($2) ==="; results+=("건너뜀 $1 ($2)"); }
+skip() { echo "=== $1: 건너뜀 ($2) ==="; results+=("건너뜀 $1 ($2)"); skipped=1; }
 
 if [ -f backend/gradlew ]; then
   step "backend: spotlessCheck test jacoco" backend ./gradlew spotlessCheck test jacocoTestCoverageVerification
@@ -47,9 +48,13 @@ fi
 if [ -d docs ] && [ -f scripts/check_docs.py ]; then
   step "docs: 설계 문서 기계 검사" . python3 scripts/check_docs.py
   step "docs: 서버 검증 문구와 SCREENS 5절 대조" . python3 scripts/check_messages.py
-else skip docs "docs/ 없음 (로컬 전용)"; fi
+else results+=("해당 없음 docs (docs/ 없음: 로컬 전용 문서라 CI도 돌리지 않는다)"); fi
 
 echo; echo "===== 요약 ====="
 printf '%s\n' "${results[@]}"
-if [ "$failed" = 0 ]; then echo "결과: 통과"; else echo "결과: 실패"; fi
-exit $failed
+if [ "$failed" != 0 ]; then echo "결과: 실패"; exit 1; fi
+if [ "$skipped" != 0 ]; then
+  echo "결과: 불완전 (건너뛴 검사가 있어 CI와 같은 검사가 아니다. 위 안내대로 준비한 뒤 다시 돌린다)"
+  exit 3
+fi
+echo "결과: 통과"

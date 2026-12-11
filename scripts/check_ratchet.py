@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """기준 대비 새로 더한 줄에서 주석, 검사 억제, 번역투 문구를 막는다. 이미 있는 줄은 보지 않는다(래칫).
+이름을 바꾼 파일의 새 줄도 본다. 빌드·lint·타입·CI 설정 파일은 검사를 끄는 설정만 본다.
 
 사용: python3 scripts/check_ratchet.py [--base 기준(기본 origin/main)]
 예외: scripts/ratchet-allow.txt 에 "경로<TAB>줄 내용(앞뒤 공백 제외)<TAB>이유"를 한 줄씩 적는다.
@@ -24,6 +25,28 @@ SUPPRESS = [
     (re.compile(r"@ts-(ignore|expect-error|nocheck)"), "@ts-*: 타입 오류를 고친다"),
     (re.compile(r"""@SuppressWarnings\((?!\s*\{?\s*"(unchecked|rawtypes)"\s*\}?\s*\))"""),
      "@SuppressWarnings: unchecked·rawtypes 말고는 경고 원인을 고친다"),
+    (re.compile(r"\b(assumeTrue|assumeFalse|assumingThat)\s*\(|\bAssumptions\b"),
+     "assume*: 조건부로 건너뛰지 말고 테스트가 항상 돌게 만든다"),
+    (re.compile(r"@(Disabled|Enabled)(If|On)\w*"), "@DisabledIf·@EnabledIf 등: 조건부로 테스트를 끄지 않는다"),
+    (re.compile(r"\b(it|test|describe)\.(skip|only|todo)\b|\bx(it|describe|test)\s*\("),
+     "skip·only: 테스트를 끄거나 일부만 돌리지 않는다"),
+]
+CONFIG_SUPPRESS = [
+    (re.compile(r"^backend/(build|settings)\.gradle$"),
+     re.compile(r"ignoreFailures|\benabled\s*=\s*false|\bexclude\b|failOnNoDiscoveredTests\s*=\s*false"),
+     "build.gradle: 테스트·검사를 끄거나 대상에서 빼지 않는다"),
+    (re.compile(r"^frontend/eslint\.config\.\w+$"),
+     re.compile(r"""["']off["']|:\s*0\s*[,}\]]|["']warn["']"""),
+     "eslint 설정: 규칙을 끄거나 경고로 낮추지 않는다"),
+    (re.compile(r"^frontend/tsconfig[\w.]*\.json$"),
+     re.compile(r'"(strict|noImplicitAny|strictNullChecks|noUnusedLocals|noUnusedParameters)"\s*:\s*false'),
+     "tsconfig: 타입 검사를 끄지 않는다"),
+    (re.compile(r"^frontend/vite(st)?\.config\.\w+$"),
+     re.compile(r"passWithNoTests|\bexclude\b"),
+     "vitest 설정: 테스트를 대상에서 빼지 않는다"),
+    (re.compile(r"^\.github/workflows/.+\.ya?ml$"),
+     re.compile(r"continue-on-error\s*:\s*true|\|\|\s*true\b"),
+     "CI: 실패를 무시하지 않는다"),
 ]
 HANGUL_STRING = re.compile(r"""(["'`])((?:(?!\1).)*[가-힣](?:(?!\1).)*)\1""")
 WORDING = [
@@ -36,8 +59,8 @@ WORDING = [
 ]
 
 
-def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
+def git(*args, cwd=ROOT):
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True)
 
 
 def diff_base(base):
@@ -47,8 +70,8 @@ def diff_base(base):
     return merge_base.stdout.strip() if merge_base.returncode == 0 else base
 
 
-def added_lines(base):
-    out = git("diff", "--unified=0", "--no-color", "--diff-filter=AM", base, "--").stdout
+def added_lines(base, cwd=ROOT):
+    out = git("diff", "--unified=0", "--no-color", "--diff-filter=AMR", base, "--", cwd=cwd).stdout
     path = None
     for line in out.splitlines():
         if line.startswith("+++ "):
@@ -72,7 +95,12 @@ def load_allow():
 
 def violations(lines, allowed):
     for path, number, text in lines:
-        if not CODE.match(path) or (path, text.strip()) in allowed:
+        if (path, text.strip()) in allowed:
+            continue
+        for config, pattern, reason in CONFIG_SUPPRESS:
+            if config.match(path) and pattern.search(text):
+                yield path, number, text, reason
+        if not CODE.match(path):
             continue
         if COMMENT.match(text) or TRAILING_COMMENT.match(text):
             yield path, number, text, "새 주석: 이름·타입·테스트로 옮긴다. 외부 동작 설명이면 scripts/ratchet-allow.txt"

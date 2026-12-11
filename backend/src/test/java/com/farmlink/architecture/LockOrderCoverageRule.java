@@ -19,13 +19,20 @@ final class LockOrderCoverageRule {
   private LockOrderCoverageRule() {}
 
   static List<String> uncoveredMethods(JavaClasses production, JavaClasses tests) {
-    Set<String> coveredByInOrderTests =
-        tests.stream()
-            .flatMap(test -> test.getCodeUnits().stream())
-            .filter(LockOrderCoverageRule::callsInOrder)
-            .flatMap(unit -> unit.getMethodCallsFromSelf().stream())
-            .map(call -> call.getTarget().getFullName())
-            .collect(Collectors.toSet());
+    Set<String> coveredByInOrderTests = new HashSet<>();
+    for (TestCallers.TopLevel top : TestCallers.topLevel(tests)) {
+      List<TestCallers.Statement> statements =
+          TestCallers.statements(TestCallers.SOURCE_FILE.apply(top.type()));
+      top.members().stream()
+          .flatMap(member -> member.getCodeUnits().stream())
+          .filter(LockOrderCoverageRule::callsInOrder)
+          .forEach(unit -> {
+            List<JavaMethodCall> real = TestCallers.realCalls(unit, statements);
+            if (verifiedLockCalls(unit, statements) >= 2) {
+              real.forEach(call -> coveredByInOrderTests.add(call.getTarget().getFullName()));
+            }
+          });
+    }
     return production.stream()
         .filter(type -> type.getPackageName().endsWith(".service"))
         .flatMap(type -> type.getMethods().stream())
@@ -43,6 +50,26 @@ final class LockOrderCoverageRule {
         .anyMatch(call ->
             call.getTargetOwner().getName().equals("org.mockito.Mockito")
                 && call.getName().equals("inOrder"));
+  }
+
+  private static long verifiedLockCalls(JavaCodeUnit unit, List<TestCallers.Statement> statements) {
+    Set<Integer> inOrderVerifyLines =
+        unit.getMethodCallsFromSelf().stream()
+            .filter(call ->
+                call.getTargetOwner().getName().equals("org.mockito.InOrder")
+                    && call.getName().equals("verify"))
+            .map(JavaMethodCall::getLineNumber)
+            .collect(Collectors.toSet());
+    List<TestCallers.Statement> inOrderStatements =
+        statements.stream().filter(s -> inOrderVerifyLines.stream().anyMatch(s::contains)).toList();
+    return unit.getMethodCallsFromSelf().stream()
+        .filter(call -> LOCK_METHOD.matcher(call.getName()).matches())
+        .filter(call ->
+            inOrderVerifyLines.contains(call.getLineNumber())
+                || inOrderStatements.stream().anyMatch(s -> s.contains(call.getLineNumber())))
+        .map(call -> call.getTarget().getFullName())
+        .distinct()
+        .count();
   }
 
   private static Set<String> lockCalls(JavaCodeUnit unit, Set<JavaCodeUnit> visited) {
