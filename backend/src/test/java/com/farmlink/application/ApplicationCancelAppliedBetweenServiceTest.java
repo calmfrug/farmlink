@@ -20,6 +20,8 @@ import java.time.ZoneId;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,13 +95,39 @@ class ApplicationCancelAppliedBetweenServiceTest extends IntegrationTestBase {
     assertThat(status(lowToThird)).isEqualTo("APPLIED");
   }
 
+  @Test
+  @DisplayName(
+      "[RPT-06] (E-11) cancelAppliedBetween은 방향별 수집 순서와 지원 id 순서가 달라도 대상 지원 행을 id 오름차순으로 한 행씩 잠근다")
+  void locksTargetApplicationsInIdOrder() {
+    long low = MemberFixture.insert(jdbc, encoder, "cab-low@farm.com", "USER", "ACTIVE");
+    long high = MemberFixture.insert(jdbc, encoder, "cab-high@farm.com", "USER", "ACTIVE");
+    long lowJob = JobFixture.insert(jdbc, low, "OPEN");
+    long highJob1 = JobFixture.insert(jdbc, high, "OPEN");
+    long highJob2 = JobFixture.insert(jdbc, high, "OPEN");
+    long highToLow = ApplicationFixture.insert(jdbc, lowJob, high, "APPLIED");
+    long lowToHigh2 = ApplicationFixture.insert(jdbc, highJob2, low, "APPLIED");
+    long lowToHigh1 = ApplicationFixture.insert(jdbc, highJob1, low, "APPLIED");
+    ApplicationMapper spied = Mockito.spy(mapper);
+
+    serviceOver(spied).cancelAppliedBetween(low, high);
+
+    InOrder inOrder = Mockito.inOrder(spied);
+    inOrder.verify(spied).findByIdForUpdate(highToLow);
+    inOrder.verify(spied).findByIdForUpdate(lowToHigh2);
+    inOrder.verify(spied).findByIdForUpdate(lowToHigh1);
+  }
+
   private String status(long id) {
     return jdbc.queryForObject("SELECT status FROM job_application WHERE id = ?", String.class, id);
   }
 
   private ApplicationService service() {
+    return serviceOver(mapper);
+  }
+
+  private ApplicationService serviceOver(ApplicationMapper applicationMapper) {
     return new ApplicationService(
-        mapper,
+        applicationMapper,
         jobService,
         memberService,
         settlementService,
