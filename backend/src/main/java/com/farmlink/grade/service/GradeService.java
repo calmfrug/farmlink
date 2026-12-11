@@ -8,6 +8,8 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
+import com.farmlink.grade.domain.GradePolicy;
+import com.farmlink.grade.domain.GradeStats;
 import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.dto.GradeHistoryItem;
@@ -94,12 +96,48 @@ public class GradeService {
 
   @Transactional(readOnly = true)
   public List<Long> findRecalculateTargets(LocalDate targetDate, long afterId, int limit) {
-    return List.of();
+    return mapper.findTargetIds(targetDate, afterId, limit);
   }
 
   @Transactional
   public GradeChangeResult recalculate(Long memberId, LocalDate targetDate) {
-    return GradeChangeResult.skipped(memberId);
+    List<MemberLock> locks = memberService.lockForUpdate(List.of(memberId));
+    if (locks.isEmpty() || !isRecalculated(locks.getFirst())) {
+      return GradeChangeResult.skipped(memberId);
+    }
+    MemberMe member = memberService.getMe(memberId);
+    LocalDate lockedUntil = member.gradeLockedUntil();
+    if (lockedUntil != null && !lockedUntil.isBefore(targetDate)) {
+      return GradeChangeResult.skipped(memberId);
+    }
+    GradeStats stats = mapper.findStats(memberId, targetDate);
+    String gradeCode =
+        mapper.findPoliciesHighestFirst().stream()
+            .filter(policy -> policy.accepts(stats))
+            .findFirst()
+            .map(GradePolicy::gradeCode)
+            .orElseThrow(() -> new IllegalStateException("grade_policy에 맞는 등급이 없다"));
+    if (gradeCode.equals(member.gradeCode())) {
+      return new GradeChangeResult(
+          memberId, GradeChangeResult.Outcome.UNCHANGED, member.gradeCode(), gradeCode);
+    }
+    memberService.changeGrade(memberId, gradeCode, null);
+    mapper.insertHistory(
+        memberId,
+        member.gradeCode(),
+        gradeCode,
+        GradeChangeType.AUTO,
+        null,
+        null,
+        null,
+        LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    return new GradeChangeResult(
+        memberId, GradeChangeResult.Outcome.CHANGED, member.gradeCode(), gradeCode);
+  }
+
+  private static boolean isRecalculated(MemberLock member) {
+    return member.memberType() == MemberType.USER
+        && (member.status() == MemberStatus.ACTIVE || member.status() == MemberStatus.SUSPENDED);
   }
 
   @Transactional(readOnly = true)

@@ -2,6 +2,8 @@ package com.farmlink.grade.mapper;
 
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
+import com.farmlink.grade.domain.GradePolicy;
+import com.farmlink.grade.domain.GradeStats;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -12,6 +14,15 @@ import org.apache.ibatis.annotations.Param;
 public interface GradeMapper {
 
   boolean existsPolicy(@Param("gradeCode") String gradeCode);
+
+  List<GradePolicy> findPoliciesHighestFirst();
+
+  List<Long> findTargetIds(
+      @Param("targetDate") LocalDate targetDate,
+      @Param("afterId") long afterId,
+      @Param("limit") int limit);
+
+  GradeStats findStats(@Param("memberId") Long memberId, @Param("targetDate") LocalDate targetDate);
 
   void insertHistory(
       @Param("memberId") Long memberId,
