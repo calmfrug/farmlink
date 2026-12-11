@@ -158,6 +158,7 @@ class ClockFixedCoverageTest {
             "    a;",
             "    \"\"\";",
             "x(); // c",
+            "y(); /* d; */",
             "char d = '{';",
             "verify(m)",
             "    .record();");
@@ -167,7 +168,8 @@ class ClockFixedCoverageTest {
             new TestCallers.Statement(1, 3),
             new TestCallers.Statement(4, 4),
             new TestCallers.Statement(5, 5),
-            new TestCallers.Statement(6, 7));
+            new TestCallers.Statement(6, 6),
+            new TestCallers.Statement(7, 8));
   }
 
   @Test
