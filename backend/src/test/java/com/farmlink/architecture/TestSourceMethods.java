@@ -18,12 +18,14 @@ final class TestSourceMethods {
 
   private static final Pattern CALLED_NAME = Pattern.compile("\\b(\\w+)\\(");
   private static final Pattern NOT_CODE =
-      Pattern.compile("(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|(?m:^[ \\t]*@[^\\n]*)");
+      Pattern.compile(
+          "(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'"
+              + "|(?s:/\\*.*?\\*/)|//[^\\n]*|(?m:^[ \\t]*@[^\\n]*)");
 
   private TestSourceMethods() {}
 
   static String codeOnly(String body) {
-    return NOT_CODE.matcher(body).replaceAll(" ");
+    return NOT_CODE.matcher(body).replaceAll(m -> " " + m.group().replaceAll("[^\\n]", ""));
   }
 
   static Stream<Method> withCalledHelpers(Method method, List<Method> all) {
