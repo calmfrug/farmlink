@@ -383,6 +383,55 @@
         },
         "type" : "object"
       },
+      "GradeAssignRequest" : {
+        "properties" : {
+          "gradeCode" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "lockedUntil" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "gradeCode", "lockedUntil", "reason" ],
+        "type" : "object"
+      },
+      "GradeHistoryItem" : {
+        "properties" : {
+          "afterGrade" : {
+            "type" : "string"
+          },
+          "beforeGrade" : {
+            "type" : "string"
+          },
+          "changeType" : {
+            "enum" : [ "AUTO", "MANUAL" ],
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lockedUntil" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "JobCancelRequest" : {
         "properties" : {
           "reason" : {
@@ -1045,6 +1094,33 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/BlockItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseGradeHistoryItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/GradeHistoryItem"
             },
             "type" : "array"
           },
@@ -2194,6 +2270,43 @@
           }
         },
         "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/members/{id}/grade" : {
+      "put" : {
+        "operationId" : "assignGrade",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GradeAssignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MemberAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "grade-admin-controller" ]
       }
     },
     "/api/admin/members/{id}/history" : {
@@ -3385,6 +3498,44 @@
           }
         },
         "tags" : [ "member-controller" ]
+      }
+    },
+    "/api/members/me/grade-history" : {
+      "get" : {
+        "operationId" : "myGradeHistory",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseGradeHistoryItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "grade-controller" ]
       }
     },
     "/api/members/me/password" : {
