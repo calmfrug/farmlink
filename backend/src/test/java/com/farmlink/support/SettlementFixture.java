@@ -54,7 +54,8 @@ public final class SettlementFixture {
         "INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days,"
             + " amount, status, created_at)"
             + " SELECT a.id, ?, ?, 100000, 1, 100000, 'UNPAID', ? FROM job_application a"
-            + " WHERE a.job_post_id = ?",
+            + " WHERE a.job_post_id = ?"
+            + " AND NOT EXISTS (SELECT 1 FROM settlement WHERE application_id = a.id)",
         posterId,
         workerId,
         createdAt,
