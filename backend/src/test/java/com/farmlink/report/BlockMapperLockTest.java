@@ -1,20 +1,18 @@
 package com.farmlink.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.report.domain.BlockLock;
 import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.support.BlockFixture;
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.LockProbe;
 import com.farmlink.support.MemberFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,8 +24,7 @@ class BlockMapperLockTest extends IntegrationTestBase {
   @Autowired PasswordEncoder encoder;
   @Autowired PlatformTransactionManager transactionManager;
 
-  private final JdbcTemplate other =
-      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
+  private final LockProbe probe = new LockProbe();
 
   @AfterEach
   void cleanUp() {
@@ -48,10 +45,7 @@ class BlockMapperLockTest extends IntegrationTestBase {
           BlockLock lock = mapper.findByIdForUpdate(id);
 
           assertThat(lock.active()).isTrue();
-          assertThatThrownBy(() ->
-                  other.queryForObject(
-                      "SELECT id FROM member_block WHERE id = ? FOR SHARE NOWAIT", Long.class, id))
-              .isInstanceOf(DataAccessException.class);
+          probe.assertExclusive("member_block", id);
         });
   }
 }

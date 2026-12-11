@@ -1,20 +1,18 @@
 package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.LockProbe;
 import com.farmlink.support.MemberFixture;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -26,8 +24,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired PlatformTransactionManager transactionManager;
 
-  private final JdbcTemplate other =
-      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
+  private final LockProbe probe = new LockProbe();
 
   private long first;
   private long second;
@@ -48,10 +45,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
           List<MemberLock> locks = memberService.lockMixed(List.of(first, second), List.of(first));
 
           assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
-          assertThatThrownBy(() ->
-                  other.queryForObject(
-                      "SELECT id FROM member WHERE id = ? FOR SHARE NOWAIT", Long.class, first))
-              .isInstanceOf(DataAccessException.class);
+          probe.assertExclusive("member", first);
         });
   }
 
@@ -65,14 +59,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
         .executeWithoutResult(tx -> {
           memberService.lockMixed(List.of(second), List.of(first));
 
-          assertThat(
-                  other.queryForObject(
-                      "SELECT id FROM member WHERE id = ? FOR SHARE NOWAIT", Long.class, first))
-              .isEqualTo(first);
-          assertThatThrownBy(() ->
-                  other.queryForObject(
-                      "SELECT id FROM member WHERE id = ? FOR UPDATE NOWAIT", Long.class, first))
-              .isInstanceOf(DataAccessException.class);
+          probe.assertShared("member", first);
         });
   }
 
@@ -87,14 +74,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
           List<MemberLock> locks = memberService.lockForShare(List.of(second, first), second);
 
           assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
-          assertThat(
-                  other.queryForObject(
-                      "SELECT id FROM member WHERE id = ? FOR SHARE NOWAIT", Long.class, second))
-              .isEqualTo(second);
-          assertThatThrownBy(() ->
-                  other.queryForObject(
-                      "SELECT id FROM member WHERE id = ? FOR UPDATE NOWAIT", Long.class, second))
-              .isInstanceOf(DataAccessException.class);
+          probe.assertShared("member", second);
         });
   }
 }

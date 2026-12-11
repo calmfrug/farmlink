@@ -1,0 +1,16 @@
+# LockProbeCoverageTest 예외. 메서드 전체 이름<TAB>이유. 줄은 줄기만 한다(새 잠금 문은 LockProbe 테스트를 둔다).
+com.farmlink.application.mapper.ApplicationMapper.findActiveByJobForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.application.mapper.ApplicationMapper.findByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.application.mapper.ApplicationMapper.findPartiesByIdForShare(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.application.mapper.ApplicationMapper.findScheduleByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.application.mapper.ApplicationMapper.lockPendingScheduleIds(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.common.code.mapper.CommonCodeMapper.findOneForUpdate(java.lang.String, java.lang.String)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.job.mapper.JobMapper.findForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.job.mapper.JobMapper.findPostForShare(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.job.mapper.JobMapper.findPostForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.member.mapper.MemberMapper.findByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.report.mapper.BlockMapper.existsActiveForShare(java.lang.Long, java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.report.mapper.BlockMapper.findActiveIdForShare(java.lang.Long, java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.report.mapper.ReportMapper.findByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.settlement.mapper.SettlementMapper.findByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
+com.farmlink.settlement.mapper.SettlementMapper.findSourceForShare(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
