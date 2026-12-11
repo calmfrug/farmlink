@@ -52,4 +52,33 @@
       application_count = src.application_count,
       settlement_amount = src.settlement_amount
   </insert>
+
+  <resultMap id="monthlyStatMap" type="com.farmlink.admin.domain.MonthlyStat">
+    <constructor>
+      <arg column="month" name="month" javaType="string"/>
+      <arg column="region_code" name="regionCode" javaType="string"/>
+      <arg column="region_name" name="regionName" javaType="string"/>
+      <arg column="posted_count" name="postedCount" javaType="_int"/>
+      <arg column="headcount_sum" name="headcountSum" javaType="_int"/>
+      <arg column="accepted_count" name="acceptedCount" javaType="_int"/>
+      <arg column="application_count" name="applicationCount" javaType="_int"/>
+      <arg column="settlement_amount" name="settlementAmount" javaType="_long"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findMonthly" resultMap="monthlyStatMap">
+    SELECT DATE_FORMAT(d.stat_date, '%Y-%m') AS month, d.region_code, r.code_name AS region_name,
+           SUM(d.posted_count) AS posted_count, SUM(d.headcount_sum) AS headcount_sum,
+           SUM(d.accepted_count) AS accepted_count, SUM(d.application_count) AS application_count,
+           SUM(d.settlement_amount) AS settlement_amount
+    FROM daily_stat d
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = d.region_code
+    WHERE d.stat_date &gt;= #{from}
+      AND d.stat_date &lt;= #{to}
+      <if test="regionCode != null">
+        AND d.region_code = #{regionCode}
+      </if>
+    GROUP BY month, d.region_code, r.code_name, r.sort_order
+    ORDER BY month, r.sort_order, d.region_code
+  </select>
 </mapper>

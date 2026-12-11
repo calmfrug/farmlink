@@ -1827,6 +1827,44 @@
         "required" : [ "email", "name", "password", "phone" ],
         "type" : "object"
       },
+      "StatsRow" : {
+        "properties" : {
+          "acceptedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "applicationCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "headcountSum" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "matchRate" : {
+            "format" : "double",
+            "type" : "number"
+          },
+          "month" : {
+            "type" : "string"
+          },
+          "postedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "settlementAmount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateMemberRequest" : {
         "properties" : {
           "name" : {
@@ -2878,6 +2916,51 @@
           }
         },
         "tags" : [ "admin-excel-controller" ]
+      }
+    },
+    "/api/admin/stats" : {
+      "get" : {
+        "operationId" : "stats",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "regionCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "items" : {
+                    "$ref" : "#/components/schemas/StatsRow"
+                  },
+                  "type" : "array"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-stats-controller" ]
       }
     },
     "/api/applications/mine" : {

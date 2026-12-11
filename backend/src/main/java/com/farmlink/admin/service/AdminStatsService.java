@@ -1,5 +1,8 @@
 package com.farmlink.admin.service;
 
+import com.farmlink.admin.domain.MonthlyStat;
+import com.farmlink.admin.dto.StatsRequest;
+import com.farmlink.admin.dto.StatsRow;
 import com.farmlink.admin.mapper.StatsMapper;
 import com.farmlink.common.code.dto.CodeItem;
 import com.farmlink.common.code.service.CommonCodeService;
@@ -27,5 +30,28 @@ public class AdminStatsService {
         commonCodeService.listAll(REGION).stream().map(CodeItem::code).toList();
     mapper.upsertDaily(targetDate, regionCodes);
     return regionCodes.size();
+  }
+
+  @Transactional(readOnly = true)
+  public List<StatsRow> getStats(StatsRequest request) {
+    if (request.regionCode() != null) {
+      commonCodeService.requireActive(REGION, request.regionCode(), "regionCode");
+    }
+    return mapper.findMonthly(request.from(), request.to(), request.regionCode()).stream()
+        .map(AdminStatsService::toRow)
+        .toList();
+  }
+
+  private static StatsRow toRow(MonthlyStat stat) {
+    return new StatsRow(
+        stat.month(),
+        stat.regionCode(),
+        stat.regionName(),
+        stat.postedCount(),
+        stat.headcountSum(),
+        stat.acceptedCount(),
+        stat.matchRate(),
+        stat.applicationCount(),
+        stat.settlementAmount());
   }
 }
