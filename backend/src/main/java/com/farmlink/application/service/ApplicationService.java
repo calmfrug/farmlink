@@ -234,6 +234,14 @@ public class ApplicationService {
     return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
   }
 
+  @Transactional(readOnly = true)
+  public List<Long> findAutoAttendTargets(LocalDate targetDate) {
+    return List.of();
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void autoAttend(Long applicationId, LocalDate targetDate) {}
+
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
     List<Long> jobIds = jobService.idsOfPoster(posterId);
     if (jobIds.isEmpty()) {

@@ -1,0 +1,144 @@
+package com.farmlink.application;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.Attendance;
+import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.WorkSchedule;
+import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationItemConverter;
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.block.MemberBlockPolicy;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.settlement.service.SettlementService;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.test.util.ReflectionTestUtils;
+
+class ApplicationAutoAttendServiceTest {
+
+  private static final long APPLICATION_ID = 3L;
+  private static final long JOB_ID = 5L;
+  private static final long POSTER_ID = 7L;
+  private static final long WORKER_ID = 9L;
+  private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
+  private static final LocalDate LAST_WORK_DATE = LocalDate.of(2031, 3, 28);
+  private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+
+  private final ApplicationMapper mapper = mock(ApplicationMapper.class);
+  private final JobService jobService = mock(JobService.class);
+  private final MemberService memberService = mock(MemberService.class);
+  private final SettlementService settlementService = mock(SettlementService.class);
+  private final ApplicationService service =
+      new ApplicationService(
+          mapper,
+          jobService,
+          memberService,
+          settlementService,
+          new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
+          new ApplicationItemConverter(),
+          CLOCK);
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 잠근 뒤 다시 읽은 지원이 ACCEPTED가 아니면 autoAttend는 BusinessException을 던지고 근무를 바꾸지 않는다")
+  void notAcceptedThrowsAndKeepsSchedules() {
+    given(ApplicationStatus.COMPLETED, LAST_WORK_DATE);
+
+    assertThatThrownBy(() -> service.autoAttend(APPLICATION_ID, TARGET))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).attendPending(any(), any());
+    verify(mapper, never()).finish(any(), any(), any());
+    verify(settlementService, never()).createFor(any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 자동 출근은 일반 SELECT, 공고, 회원, 지원, 근무 순으로 잠그고 PENDING 근무를 Clock 시각의 ATTENDED(SYSTEM)로 바꾼 뒤 COMPLETED로 끝내고 정산을 만든다")
+  void locksInOrderThenCompletes() {
+    given(ApplicationStatus.ACCEPTED, LAST_WORK_DATE);
+    when(mapper.findSchedulesByApplication(APPLICATION_ID))
+        .thenReturn(List.of(schedule(Attendance.ATTENDED)));
+    when(settlementService.createFor(APPLICATION_ID)).thenReturn(Optional.empty());
+
+    service.autoAttend(APPLICATION_ID, TARGET);
+
+    InOrder order = inOrder(jobService, memberService, mapper, settlementService);
+    order.verify(mapper).findById(APPLICATION_ID);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
+    order.verify(mapper).attendPending(APPLICATION_ID, NOW);
+    order.verify(mapper).finish(APPLICATION_ID, ApplicationStatus.COMPLETED, NOW);
+    order.verify(settlementService).createFor(APPLICATION_ID);
+    verify(jobService, times(1)).lockForUpdate(JOB_ID);
+    verify(memberService, times(1)).lockForShare(any());
+    verify(mapper, times(1)).findByIdForUpdate(APPLICATION_ID);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-01) 잠근 공고의 마지막 작업일 + 3일이 targetDate보다 뒤면 autoAttend는 BusinessException을 던지고 근무를 바꾸지 않는다")
+  void notYetDueThrowsAndKeepsSchedules() {
+    given(ApplicationStatus.ACCEPTED, TARGET.minusDays(2));
+
+    assertThatThrownBy(() -> service.autoAttend(APPLICATION_ID, TARGET))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).attendPending(any(), any());
+    verify(mapper, never()).finish(any(), any(), any());
+  }
+
+  private void given(ApplicationStatus status, LocalDate lastWorkDate) {
+    when(mapper.findById(APPLICATION_ID)).thenReturn(application(ApplicationStatus.ACCEPTED));
+    JobPost job = mock(JobPost.class);
+    when(job.getPosterId()).thenReturn(POSTER_ID);
+    when(job.getLastWorkDate()).thenReturn(lastWorkDate);
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
+    when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application(status));
+  }
+
+  private static JobApplication application(ApplicationStatus status) {
+    JobApplication application = new JobApplication();
+    ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
+    ReflectionTestUtils.setField(application, "jobPostId", JOB_ID);
+    ReflectionTestUtils.setField(application, "applicantId", WORKER_ID);
+    ReflectionTestUtils.setField(application, "status", status);
+    return application;
+  }
+
+  private static WorkSchedule schedule(Attendance attendance) {
+    return new WorkSchedule(1L, APPLICATION_ID, WORKER_ID, LAST_WORK_DATE, attendance, NOW, null);
+  }
+}

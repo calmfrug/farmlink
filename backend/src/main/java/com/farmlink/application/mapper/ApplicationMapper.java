@@ -73,6 +73,9 @@ public interface ApplicationMapper {
       @Param("today") LocalDate today,
       @Param("checkedAt") LocalDateTime checkedAt);
 
+  int attendPending(
+      @Param("applicationId") Long applicationId, @Param("checkedAt") LocalDateTime checkedAt);
+
   int deletePendingFrom(
       @Param("applicationId") Long applicationId, @Param("today") LocalDate today);
 
