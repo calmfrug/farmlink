@@ -51,4 +51,80 @@
   <select id="countByReporter" resultType="long">
     SELECT COUNT(*) FROM report WHERE reporter_id = #{reporterId}
   </select>
+  <sql id="searchCondition">
+    <where>
+      <if test="condition.status != null">AND r.status = #{condition.status}</if>
+      <if test="condition.reasonType != null">AND r.reason_type = #{condition.reasonType}</if>
+      <if test="fromAt != null">AND r.created_at &gt;= #{fromAt}</if>
+      <if test="toBefore != null">AND r.created_at &lt; #{toBefore}</if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.farmlink.report.domain.ReportRow">
+    SELECT <include refid="rowColumns"/>
+    FROM report r
+    JOIN member m ON m.id = r.target_id
+    LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    <include refid="searchCondition"/>
+    ORDER BY r.created_at DESC, r.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM report r
+    <include refid="searchCondition"/>
+  </select>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.report.domain.ReportLock">
+    SELECT id, reporter_id, target_id, status FROM report WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <update id="process">
+    UPDATE report
+    SET status = #{status}, admin_id = #{adminId}, admin_comment = #{adminComment},
+        block_id = #{blockId}, processed_at = #{processedAt}
+    WHERE id = #{id}
+  </update>
+
+  <select id="findAdminRowById" resultType="com.farmlink.report.domain.ReportAdminRow">
+    SELECT r.id,
+           r.reporter_id, rm.name AS reporter_name, rm.status AS reporter_status,
+           rm.grade_code AS reporter_grade_code,
+           r.target_id, tm.name AS target_name, tm.status AS target_status,
+           tm.grade_code AS target_grade_code,
+           r.reason_type, r.content, r.job_post_id, jp.title AS job_title, r.application_id,
+           r.status, r.admin_comment, r.admin_id, am.name AS admin_name, r.block_id,
+           r.created_at, r.processed_at
+    FROM report r
+    JOIN member rm ON rm.id = r.reporter_id
+    JOIN member tm ON tm.id = r.target_id
+    LEFT JOIN member am ON am.id = r.admin_id
+    LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    WHERE r.id = #{id}
+  </select>
+
+  <select id="findDealings" resultType="com.farmlink.report.domain.ReportDealingRow">
+    SELECT ja.id AS application_id, jp.id AS job_post_id, jp.title AS job_title,
+           CASE WHEN jp.poster_id = #{reporterId} THEN 'POSTER' ELSE 'WORKER' END AS reporter_role,
+           ja.status, ja.applied_at,
+           (SELECT COUNT(*) FROM work_schedule ws
+            WHERE ws.application_id = ja.id AND ws.attendance = 'NO_SHOW') AS no_show_days
+    FROM job_application ja
+    JOIN job_post jp ON jp.id = ja.job_post_id
+    WHERE (jp.poster_id = #{reporterId} AND ja.applicant_id = #{targetId})
+       OR (jp.poster_id = #{targetId} AND ja.applicant_id = #{reporterId})
+    ORDER BY ja.applied_at DESC, ja.id DESC
+  </select>
+
+  <select id="findPastReports" resultType="com.farmlink.report.domain.PastReportRow">
+    SELECT r.id,
+           CASE WHEN r.reporter_id = #{reporterId} THEN 'REPORTER_TO_TARGET'
+                ELSE 'TARGET_TO_REPORTER' END AS direction,
+           r.reason_type, r.status, r.created_at
+    FROM report r
+    WHERE r.id &lt;&gt; #{reportId}
+      AND ((r.reporter_id = #{reporterId} AND r.target_id = #{targetId})
+        OR (r.reporter_id = #{targetId} AND r.target_id = #{reporterId}))
+    ORDER BY r.created_at DESC, r.id DESC
+  </select>
 </mapper>

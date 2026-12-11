@@ -1,4 +1,16 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.farmlink.report.mapper.BlockMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO member_block (member_low_id, member_high_id, report_id, reason, blocked_by,
+                              created_at)
+    VALUES (#{memberLowId}, #{memberHighId}, #{reportId}, #{reason}, #{blockedBy}, #{createdAt})
+  </insert>
+
+  <select id="findActiveIdForShare" resultType="java.lang.Long">
+    SELECT id FROM member_block
+    WHERE member_low_id = #{lowId} AND active_key = #{highId}
+    FOR SHARE
+  </select>
 </mapper>
