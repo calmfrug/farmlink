@@ -11,6 +11,11 @@ public final class BlockFixture {
   private BlockFixture() {}
 
   public static long active(JdbcTemplate jdbc, long aId, long bId, long adminId) {
+    return active(jdbc, aId, bId, adminId, CREATED_AT);
+  }
+
+  public static long active(
+      JdbcTemplate jdbc, long aId, long bId, long adminId, LocalDateTime createdAt) {
     GeneratedKeyHolder key = new GeneratedKeyHolder();
     jdbc.update(
         con -> {
@@ -22,7 +27,7 @@ public final class BlockFixture {
           ps.setLong(1, Math.min(aId, bId));
           ps.setLong(2, Math.max(aId, bId));
           ps.setLong(3, adminId);
-          ps.setObject(4, CREATED_AT);
+          ps.setObject(4, createdAt);
           return ps;
         },
         key);
@@ -30,11 +35,16 @@ public final class BlockFixture {
   }
 
   public static long released(JdbcTemplate jdbc, long aId, long bId, long adminId) {
-    long id = active(jdbc, aId, bId, adminId);
+    return released(jdbc, aId, bId, adminId, CREATED_AT);
+  }
+
+  public static long released(
+      JdbcTemplate jdbc, long aId, long bId, long adminId, LocalDateTime createdAt) {
+    long id = active(jdbc, aId, bId, adminId, createdAt);
     jdbc.update(
         "UPDATE member_block SET released_at = ?, released_by = ?, release_reason = ?"
             + " WHERE id = ?",
-        CREATED_AT.plusDays(1),
+        createdAt.plusDays(1),
         adminId,
         "오해가 풀렸습니다.",
         id);
