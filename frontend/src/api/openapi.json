@@ -238,6 +238,68 @@
         },
         "type" : "object"
       },
+      "BatchExecutionItem" : {
+        "properties" : {
+          "endedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "startedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "STARTED", "COMPLETED", "FAILED" ],
+            "type" : "string"
+          },
+          "steps" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BatchStepItem"
+            },
+            "type" : "array"
+          },
+          "targetDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "BatchRunRequest" : {
+        "properties" : {
+          "targetDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "targetDate" ],
+        "type" : "object"
+      },
+      "BatchStepItem" : {
+        "properties" : {
+          "name" : {
+            "enum" : [ "CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE", "STATS" ],
+            "type" : "string"
+          },
+          "readCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "STARTED", "COMPLETED", "FAILED" ],
+            "type" : "string"
+          },
+          "writeCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "BlockItem" : {
         "properties" : {
           "active" : {
@@ -1089,6 +1151,33 @@
         },
         "type" : "object"
       },
+      "PageResponseBatchExecutionItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BatchExecutionItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseBlockItem" : {
         "properties" : {
           "content" : {
@@ -1776,6 +1865,72 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/batch/daily" : {
+      "post" : {
+        "operationId" : "runDaily",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/BatchRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchExecutionItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "batch-admin-controller" ]
+      }
+    },
+    "/api/admin/batch/executions" : {
+      "get" : {
+        "operationId" : "executions",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseBatchExecutionItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "batch-admin-controller" ]
+      }
+    },
     "/api/admin/blocks" : {
       "get" : {
         "operationId" : "search_3",

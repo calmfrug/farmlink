@@ -17,6 +17,11 @@ spring:
       accept-float-as-int: false
   flyway:
     enabled: true
+  batch:
+    job:
+      enabled: false
+    jdbc:
+      initialize-schema: never
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
@@ -52,6 +57,8 @@ server:
 
 farmlink:
   upload-dir: ${UPLOAD_DIR:/data/uploads}
+  batch:
+    cron: "0 10 0 * * *"
   cookie-secure: false
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
   admin:
