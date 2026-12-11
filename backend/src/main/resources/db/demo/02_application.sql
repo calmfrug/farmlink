@@ -3,7 +3,7 @@ SET @w2 = (SELECT id FROM member WHERE email = 'worker2@demo.local');
 SET @w3 = (SELECT id FROM member WHERE email = 'worker3@demo.local');
 SET @w4 = (SELECT id FROM member WHERE email = 'worker4@demo.local');
 SET @w5 = (SELECT id FROM member WHERE email = 'worker5@demo.local');
-SET @finished = @today - INTERVAL 3 DAY + INTERVAL 18 HOUR;
+SET @finished = @today - INTERVAL 4 DAY + INTERVAL 18 HOUR;
 
 INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
 VALUES (@job_open, @w1, 'APPLIED', @now - INTERVAL 1 DAY);
