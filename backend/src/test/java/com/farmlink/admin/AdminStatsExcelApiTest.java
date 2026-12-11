@@ -38,6 +38,9 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
   private static final String EXCEL = "/api/admin/stats/excel";
   private static final String XLSX =
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
+  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있습니다.";
+  private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
   private static final List<String> HEADER =
       List.of(
           "month",
@@ -108,7 +111,8 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[ADM-03] use_yn = N인 regionCode로 통계 엑셀을 요청하면 400 INVALID_INPUT(field regionCode)이다 (D70)")
+  @DisplayName(
+      "[ADM-03] use_yn = N인 regionCode로 통계 엑셀을 요청하면 400 INVALID_INPUT(field regionCode)이다 (D70)")
   void inactiveRegionIsInvalid() throws Exception {
     jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'REGION' AND code = '48'");
 
@@ -118,6 +122,7 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("regionCode"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(UNSELECTABLE))
         .andExpect(header().doesNotExist("Content-Disposition"));
   }
 
@@ -129,6 +134,7 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("to"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(PERIOD_ORDER))
         .andExpect(header().doesNotExist("Content-Disposition"));
   }
 
@@ -140,6 +146,7 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("to"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(PERIOD_MAX))
         .andExpect(header().doesNotExist("Content-Disposition"));
   }
 
@@ -184,8 +191,7 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
 
   private String statsJson() throws Exception {
     return mockMvc
-        .perform(
-            get(STATS).param("from", "2026-11-01").param("to", "2026-12-31").session(admin))
+        .perform(get(STATS).param("from", "2026-11-01").param("to", "2026-12-31").session(admin))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()
