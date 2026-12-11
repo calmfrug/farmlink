@@ -5,7 +5,9 @@
   <insert id="upsertDaily">
     INSERT INTO daily_stat (stat_date, region_code, posted_count, headcount_sum, accepted_count,
                             application_count, settlement_amount)
-    SELECT * FROM (
+    SELECT src.stat_date, src.region_code, src.posted_count, src.headcount_sum, src.accepted_count,
+           src.application_count, src.settlement_amount
+    FROM (
       SELECT #{statDate} AS stat_date, r.region_code,
              COALESCE(p.posted_count, 0) AS posted_count,
              COALESCE(p.headcount_sum, 0) AS headcount_sum,
