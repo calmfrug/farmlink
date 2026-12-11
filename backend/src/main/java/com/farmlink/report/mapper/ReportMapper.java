@@ -1,8 +1,15 @@
 package com.farmlink.report.mapper;
 
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.report.domain.PastReportRow;
 import com.farmlink.report.domain.Report;
+import com.farmlink.report.domain.ReportAdminRow;
+import com.farmlink.report.domain.ReportDealingRow;
+import com.farmlink.report.domain.ReportLock;
 import com.farmlink.report.domain.ReportRow;
+import com.farmlink.report.domain.ReportStatus;
+import com.farmlink.report.dto.ReportSearchRequest;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -27,4 +34,36 @@ public interface ReportMapper {
       @Param("offset") long offset);
 
   long countByReporter(@Param("reporterId") Long reporterId);
+
+  List<ReportRow> search(
+      @Param("condition") ReportSearchRequest condition,
+      @Param("fromAt") LocalDateTime fromAt,
+      @Param("toBefore") LocalDateTime toBefore,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countSearch(
+      @Param("condition") ReportSearchRequest condition,
+      @Param("fromAt") LocalDateTime fromAt,
+      @Param("toBefore") LocalDateTime toBefore);
+
+  ReportLock findByIdForUpdate(@Param("id") Long id);
+
+  void process(
+      @Param("id") Long id,
+      @Param("status") ReportStatus status,
+      @Param("adminId") Long adminId,
+      @Param("adminComment") String adminComment,
+      @Param("blockId") Long blockId,
+      @Param("processedAt") LocalDateTime processedAt);
+
+  ReportAdminRow findAdminRowById(@Param("id") Long id);
+
+  List<ReportDealingRow> findDealings(
+      @Param("reporterId") Long reporterId, @Param("targetId") Long targetId);
+
+  List<PastReportRow> findPastReports(
+      @Param("reportId") Long reportId,
+      @Param("reporterId") Long reporterId,
+      @Param("targetId") Long targetId);
 }

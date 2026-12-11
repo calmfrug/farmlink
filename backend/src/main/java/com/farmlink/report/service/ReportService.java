@@ -18,16 +18,21 @@ import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.report.domain.Report;
 import com.farmlink.report.domain.ReportRow;
+import com.farmlink.report.dto.ProcessRequest;
+import com.farmlink.report.dto.ReportAdminDetail;
 import com.farmlink.report.dto.ReportCreateRequest;
 import com.farmlink.report.dto.ReportInputRules;
 import com.farmlink.report.dto.ReportItem;
+import com.farmlink.report.dto.ReportSearchRequest;
 import com.farmlink.report.dto.ReportTarget;
+import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,25 +43,31 @@ public class ReportService {
   private static final String REPORT_REASON = "REPORT_REASON";
 
   private final ReportMapper mapper;
+  private final BlockMapper blockMapper;
   private final CommonCodeService commonCodeService;
   private final ApplicationService applicationService;
   private final JobService jobService;
   private final MemberService memberService;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public ReportService(
       ReportMapper mapper,
+      BlockMapper blockMapper,
       CommonCodeService commonCodeService,
       ApplicationService applicationService,
       JobService jobService,
       MemberService memberService,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.mapper = mapper;
+    this.blockMapper = blockMapper;
     this.commonCodeService = commonCodeService;
     this.applicationService = applicationService;
     this.jobService = jobService;
     this.memberService = memberService;
     this.clock = clock;
+    this.events = events;
   }
 
   @Transactional
@@ -109,6 +120,32 @@ public class ReportService {
             .map(this::toItem)
             .toList();
     return PageResponse.of(content, page, mapper.countByReporter(reporterId));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<ReportItem> search(ReportSearchRequest request, PageRequest page) {
+    return PageResponse.of(List.of(), page, 0);
+  }
+
+  @Transactional(readOnly = true)
+  public ReportAdminDetail get(Long reportId) {
+    return emptyDetail(reportId);
+  }
+
+  @Transactional
+  public ReportAdminDetail accept(Long reportId, ProcessRequest request, Long adminId) {
+    return emptyDetail(reportId);
+  }
+
+  @Transactional
+  public ReportAdminDetail dismiss(Long reportId, ProcessRequest request, Long adminId) {
+    return emptyDetail(reportId);
+  }
+
+  private static ReportAdminDetail emptyDetail(Long reportId) {
+    return new ReportAdminDetail(
+        reportId, null, null, null, null, null, null, null, null, null, null, null, null, null,
+        null, List.of(), List.of());
   }
 
   private ApplicationParties peekParties(Long applicationId) {

@@ -28,6 +28,7 @@ import com.farmlink.report.domain.ReportRow;
 import com.farmlink.report.domain.ReportStatus;
 import com.farmlink.report.dto.ReportCreateRequest;
 import com.farmlink.report.dto.ReportItem;
+import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import com.farmlink.report.service.ReportService;
 import com.farmlink.support.MemberLockAnswer;
@@ -43,6 +44,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 
 class ReportCreateServiceTest {
@@ -65,7 +67,14 @@ class ReportCreateServiceTest {
   private final JobPost job = mock(JobPost.class);
   private final ReportService service =
       new ReportService(
-          mapper, commonCodeService, applicationService, jobService, memberService, CLOCK);
+          mapper,
+          mock(BlockMapper.class),
+          commonCodeService,
+          applicationService,
+          jobService,
+          memberService,
+          CLOCK,
+          mock(ApplicationEventPublisher.class));
 
   @BeforeEach
   void setUp() {
