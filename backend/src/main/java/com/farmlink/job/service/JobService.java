@@ -219,6 +219,16 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public int closeExpired(LocalDate targetDate) {
+    return 0;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<Long> idsOfStartedRecruiting(LocalDate targetDate) {
+    return List.of();
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public List<Long> idsOfPoster(Long posterId) {
     return mapper.findIdsByPoster(posterId);
   }

@@ -224,6 +224,11 @@ public class ApplicationService {
     return cancelAppliedInIdOrder(targetIds, now);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelAppliedOfStartedJobs(LocalDate targetDate) {
+    return 0;
+  }
+
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
     List<Long> jobIds = jobService.idsOfPoster(posterId);
     if (jobIds.isEmpty()) {
