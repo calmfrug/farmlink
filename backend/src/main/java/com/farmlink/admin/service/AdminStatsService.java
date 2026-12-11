@@ -1,5 +1,7 @@
 package com.farmlink.admin.service;
 
+import com.farmlink.admin.dto.StatsRequest;
+import com.farmlink.admin.dto.StatsRow;
 import com.farmlink.admin.mapper.StatsMapper;
 import com.farmlink.common.code.dto.CodeItem;
 import com.farmlink.common.code.service.CommonCodeService;
@@ -27,5 +29,9 @@ public class AdminStatsService {
         commonCodeService.listAll(REGION).stream().map(CodeItem::code).toList();
     mapper.upsertDaily(targetDate, regionCodes);
     return regionCodes.size();
+  }
+
+  public List<StatsRow> getStats(StatsRequest request) {
+    return List.of();
   }
 }
