@@ -121,14 +121,11 @@ public interface ApplicationMapper {
 
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
 
+  List<Long> findAppliedIdsOfApplicantInJobs(
+      @Param("applicantId") Long applicantId, @Param("jobIds") List<Long> jobIds);
+
   int cancelAppliedOfApplicant(
       @Param("applicantId") Long applicantId,
-      @Param("canceledBy") CanceledBy canceledBy,
-      @Param("canceledAt") LocalDateTime canceledAt);
-
-  int cancelAppliedOfApplicantInJobs(
-      @Param("applicantId") Long applicantId,
-      @Param("jobIds") List<Long> jobIds,
       @Param("canceledBy") CanceledBy canceledBy,
       @Param("canceledAt") LocalDateTime canceledAt);
 }

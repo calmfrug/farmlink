@@ -252,19 +252,17 @@
       AND status = 'APPLIED'
   </select>
 
+  <select id="findAppliedIdsOfApplicantInJobs" resultType="long">
+    SELECT id FROM job_application
+    WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
+      AND job_post_id IN
+        <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+  </select>
+
   <update id="cancelAppliedOfApplicant">
     UPDATE job_application
     SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
         cancel_reason = NULL
     WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
-  </update>
-
-  <update id="cancelAppliedOfApplicantInJobs">
-    UPDATE job_application
-    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
-        cancel_reason = NULL
-    WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
-      AND job_post_id IN
-        <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
   </update>
 </mapper>

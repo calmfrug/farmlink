@@ -213,6 +213,26 @@ public class ApplicationService {
     if (!jobIds.isEmpty()) {
       targetIds.addAll(mapper.findAppliedIdsOfJobs(jobIds));
     }
+    return cancelAppliedInIdOrder(targetIds, now);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelAppliedBetween(Long memberLowId, Long memberHighId) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    Set<Long> targetIds = new TreeSet<>(appliedIdsOfWorkerInJobsOf(memberLowId, memberHighId));
+    targetIds.addAll(appliedIdsOfWorkerInJobsOf(memberHighId, memberLowId));
+    return cancelAppliedInIdOrder(targetIds, now);
+  }
+
+  private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
+    List<Long> jobIds = jobService.idsOfPoster(posterId);
+    if (jobIds.isEmpty()) {
+      return List.of();
+    }
+    return mapper.findAppliedIdsOfApplicantInJobs(workerId, jobIds);
+  }
+
+  private int cancelAppliedInIdOrder(Set<Long> targetIds, LocalDateTime now) {
     int canceled = 0;
     for (Long applicationId : targetIds) {
       JobApplication application = mapper.findByIdForUpdate(applicationId);
@@ -222,21 +242,6 @@ public class ApplicationService {
       }
     }
     return canceled;
-  }
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public int cancelAppliedBetween(Long memberLowId, Long memberHighId) {
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    return cancelAppliedOfWorkerInJobsOf(memberLowId, memberHighId, now)
-        + cancelAppliedOfWorkerInJobsOf(memberHighId, memberLowId, now);
-  }
-
-  private int cancelAppliedOfWorkerInJobsOf(Long workerId, Long posterId, LocalDateTime now) {
-    List<Long> jobIds = jobService.idsOfPoster(posterId);
-    if (jobIds.isEmpty()) {
-      return 0;
-    }
-    return mapper.cancelAppliedOfApplicantInJobs(workerId, jobIds, CanceledBy.SYSTEM, now);
   }
 
   @Transactional
