@@ -47,6 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ApplicationService {
   static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
+  private static final int AUTO_ATTEND_AFTER_DAYS = 3;
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
@@ -236,11 +237,29 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<Long> findAutoAttendTargets(LocalDate targetDate) {
-    return List.of();
+    return mapper.findAutoAttendTargetIds(targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void autoAttend(Long applicationId, LocalDate targetDate) {}
+  public void autoAttend(Long applicationId, LocalDate targetDate) {
+    JobApplication found = mapper.findById(applicationId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (job.getLastWorkDate().plusDays(AUTO_ATTEND_AFTER_DAYS).isAfter(targetDate)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.lockPendingScheduleIds(applicationId);
+    mapper.attendPending(applicationId, now);
+    finishIfAllChecked(applicationId, now);
+  }
 
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
     List<Long> jobIds = jobService.idsOfPoster(posterId);
