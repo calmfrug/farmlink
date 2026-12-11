@@ -1,8 +1,6 @@
 SET @p1 = (SELECT id FROM member WHERE email = 'poster1@demo.local');
 SET @p2 = (SELECT id FROM member WHERE email = 'poster2@demo.local');
 SET @p3 = (SELECT id FROM member WHERE email = 'poster3@demo.local');
-SET @today = CURDATE();
-SET @now = CAST(DATE_FORMAT(NOW(), '%Y-%m-%d %H:%i:%s') AS DATETIME);
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,

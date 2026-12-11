@@ -27,7 +27,9 @@ INSERT INTO grade_history
 VALUES (@w1, 'SPROUT', 'SPROUT', 'MANUAL', '시연용 등급 고정', @locked_until, @demo_admin_id,
         @now - INTERVAL 1 DAY);
 
-UPDATE member SET grade_code = 'SPROUT', grade_locked_until = @locked_until WHERE id = @w1;
+UPDATE member
+SET grade_code = 'SPROUT', grade_locked_until = @locked_until, updated_at = @now - INTERVAL 1 DAY
+WHERE id = @w1;
 
 INSERT INTO member_history (member_id, admin_id, action, changes, reason, created_at)
 VALUES (@w1, @demo_admin_id, 'GRADE',

@@ -13,6 +13,7 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -43,6 +44,9 @@ public class DemoSeeder implements ApplicationRunner {
   private static final int POSTER_COUNT = 3;
   private static final int WORKER_COUNT = 5;
   private static final String SCRIPTS = "classpath:db/demo/*.sql";
+  private static final int ACCOUNT_AGE_DAYS = 30;
+  private static final DateTimeFormatter SQL_DATETIME =
+      DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
   private final MemberMapper mapper;
   private final PasswordEncoder passwordEncoder;
@@ -75,21 +79,26 @@ public class DemoSeeder implements ApplicationRunner {
     }
     long adminId = bootstrapAdminId();
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    insertAccounts("poster", "데모구인자", POSTER_COUNT, now);
-    insertAccounts("worker", "데모작업자", WORKER_COUNT, now);
-    runScripts(adminId);
+    LocalDateTime joinedAt = now.minusDays(ACCOUNT_AGE_DAYS);
+    insertAccounts("poster", "데모구인자", POSTER_COUNT, joinedAt);
+    insertAccounts("worker", "데모작업자", WORKER_COUNT, joinedAt);
+    runScripts(adminId, now);
     log.info("데모 시드를 넣었습니다.");
   }
 
   private long bootstrapAdminId() {
     Member admin = mapper.findByEmail(EmailNormalizer.normalize(adminProperties.email()));
+    if (admin == null && mapper.existsByMemberType(MemberType.ADMIN)) {
+      throw new IllegalStateException(
+          "ADMIN_EMAIL과 다른 이메일의 관리자가 이미 있어 데모 시드를 넣을 수 없습니다. ADMIN_EMAIL을 그 관리자의 이메일로 맞춥니다.");
+    }
     if (admin == null || admin.getMemberType() != MemberType.ADMIN) {
       throw new IllegalStateException("ADMIN_EMAIL의 관리자 계정이 없어 데모 시드를 넣을 수 없습니다.");
     }
     return admin.getId();
   }
 
-  private void insertAccounts(String prefix, String name, int count, LocalDateTime now) {
+  private void insertAccounts(String prefix, String name, int count, LocalDateTime joinedAt) {
     for (int i = 1; i <= count; i++) {
       mapper.insert(
           Member.create(
@@ -99,14 +108,18 @@ public class DemoSeeder implements ApplicationRunner {
               name + i,
               null,
               null,
-              now));
+              joinedAt));
     }
   }
 
-  private void runScripts(long adminId) {
+  private void runScripts(long adminId, LocalDateTime now) {
     Connection connection = DataSourceUtils.getConnection(dataSource);
-    try (PreparedStatement statement = connection.prepareStatement("SET @demo_admin_id = ?")) {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "SET @demo_admin_id = ?, @today = CAST(? AS DATE), @now = CAST(? AS DATETIME)")) {
       statement.setLong(1, adminId);
+      statement.setString(2, now.toLocalDate().toString());
+      statement.setString(3, now.format(SQL_DATETIME));
       statement.execute();
       for (Resource script : scripts()) {
         ScriptUtils.executeSqlScript(
@@ -114,6 +127,8 @@ public class DemoSeeder implements ApplicationRunner {
       }
     } catch (SQLException e) {
       throw new IllegalStateException("데모 시드 실행에 실패했습니다.", e);
+    } finally {
+      DataSourceUtils.releaseConnection(connection, dataSource);
     }
   }
 
