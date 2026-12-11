@@ -30,7 +30,7 @@ jobs:
             run=false
           elif [ -n "$BASE_REF" ]; then
             git fetch --depth=1 origin "$BASE_REF"
-            changed=$(git diff --name-only FETCH_HEAD HEAD)
+            changed=$(git diff --name-only --no-renames FETCH_HEAD HEAD)
             echo "$changed"
             if [ -n "$changed" ] \
               && ! grep -qvE '^(frontend/|e2e/)' <<<"$changed" \

@@ -11,8 +11,11 @@ step() {
 }
 skip() { echo "=== $1: 건너뜀 ($2) ==="; results+=("건너뜀 $1 ($2)"); skipped=1; }
 
-changed=$( { git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
 frontend_only=0
+changed=""
+if git rev-parse --verify -q origin/main >/dev/null; then
+  changed=$( { git diff --name-only --no-renames origin/main...HEAD; git diff --name-only --no-renames HEAD; git ls-files --others --exclude-standard; } | sort -u)
+fi
 if [ -n "$changed" ] && ! grep -qvE '^(frontend/|e2e/)' <<<"$changed" && ! grep -qx 'frontend/src/api/openapi.json' <<<"$changed"; then
   frontend_only=1
 fi
