@@ -238,6 +238,60 @@
         },
         "type" : "object"
       },
+      "BlockItem" : {
+        "properties" : {
+          "active" : {
+            "type" : "boolean"
+          },
+          "blockedBy" : {
+            "$ref" : "#/components/schemas/BlockMember"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "memberA" : {
+            "$ref" : "#/components/schemas/BlockMember"
+          },
+          "memberB" : {
+            "$ref" : "#/components/schemas/BlockMember"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "releaseReason" : {
+            "type" : "string"
+          },
+          "releasedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "releasedBy" : {
+            "$ref" : "#/components/schemas/BlockMember"
+          },
+          "reportId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "BlockMember" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "ChangePasswordRequest" : {
         "properties" : {
           "currentPassword" : {
@@ -986,6 +1040,33 @@
         },
         "type" : "object"
       },
+      "PageResponseBlockItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/BlockItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseJobSummary" : {
         "properties" : {
           "content" : {
@@ -1619,6 +1700,96 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/blocks" : {
+      "get" : {
+        "operationId" : "search_3",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "memberId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "active",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseBlockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "block-admin-controller" ]
+      }
+    },
+    "/api/admin/blocks/{id}/release" : {
+      "post" : {
+        "operationId" : "release",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BlockItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "block-admin-controller" ]
+      }
+    },
     "/api/admin/codes/{groupCode}" : {
       "get" : {
         "operationId" : "listAll",
