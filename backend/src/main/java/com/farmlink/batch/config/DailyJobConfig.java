@@ -5,6 +5,7 @@ import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.exception.BusinessException;
+import com.farmlink.grade.service.GradeService;
 import java.time.LocalDate;
 import java.util.function.ToLongFunction;
 import org.springframework.batch.core.configuration.annotation.StepScope;
@@ -27,6 +28,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 public class DailyJobConfig {
 
   static final int AUTO_ATTENDANCE_CHUNK_SIZE = 1;
+  static final int GRADE_CHUNK_SIZE = 100;
   static final int SKIP_LIMIT = 100;
 
   @Bean
@@ -56,12 +58,30 @@ public class DailyJobConfig {
   }
 
   @Bean
+  @StepScope
+  GradeTargetReader gradeTargetReader(
+      GradeService gradeService,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+    return new GradeTargetReader(gradeService, targetDate);
+  }
+
+  @Bean
+  @StepScope
+  ItemWriter<Long> gradeWriter(
+      GradeService gradeService,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+    return chunk -> chunk.forEach(id -> gradeService.recalculate(id, targetDate));
+  }
+
+  @Bean
   Job dailyJob(
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
       DailyBatchTasks tasks,
       AutoAttendTargetReader autoAttendTargetReader,
-      ItemWriter<Long> autoAttendWriter) {
+      ItemWriter<Long> autoAttendWriter,
+      GradeTargetReader gradeTargetReader,
+      ItemWriter<Long> gradeWriter) {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
@@ -74,11 +94,22 @@ public class DailyJobConfig {
             .skipLimit(SKIP_LIMIT)
             .skipListener(new AutoAttendanceSkipListener())
             .build();
+    Step grade =
+        new StepBuilder(DailyStep.GRADE.name(), jobRepository)
+            .<Long, Long>chunk(GRADE_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(gradeTargetReader)
+            .writer(gradeWriter)
+            .faultTolerant()
+            .skip(BusinessException.class)
+            .skipLimit(SKIP_LIMIT)
+            .skipListener(new GradeSkipListener())
+            .build();
     return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
         .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
         .next(autoAttendance)
         .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))
-        .next(steps.tasklet(DailyStep.GRADE, tasks::grade))
+        .next(grade)
         .next(steps.tasklet(DailyStep.STATS, tasks::stats))
         .build();
   }

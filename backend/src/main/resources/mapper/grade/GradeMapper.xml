@@ -6,6 +6,43 @@
     SELECT EXISTS (SELECT 1 FROM grade_policy WHERE grade_code = #{gradeCode})
   </select>
 
+  <select id="findPoliciesHighestFirst" resultType="com.farmlink.grade.domain.GradePolicy">
+    SELECT grade_code, min_completed, min_rating, max_penalty
+    FROM grade_policy
+    ORDER BY sort_order DESC
+  </select>
+
+  <select id="findTargetIds" resultType="long">
+    SELECT id FROM member
+    WHERE member_type = 'USER' AND status IN ('ACTIVE', 'SUSPENDED')
+      AND (grade_locked_until IS NULL OR grade_locked_until &lt; #{targetDate})
+      AND id &gt; #{afterId}
+    ORDER BY id
+    LIMIT #{limit}
+  </select>
+
+  <sql id="posterLateCancelCount90dOf">
+    (SELECT COUNT(*) FROM job_application ja
+     JOIN job_post jp ON jp.id = ja.job_post_id
+     WHERE jp.poster_id = ${memberId} AND ja.status = 'CANCELED' AND ja.canceled_by = 'POSTER'
+       AND ja.accepted_at IS NOT NULL
+       AND ja.canceled_at &gt;= DATE_SUB(jp.first_work_date, INTERVAL 1 DAY)
+       AND ja.canceled_at &gt;= DATE_SUB(#{today}, INTERVAL 89 DAY)
+       AND ja.canceled_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
+  <select id="findStats" resultType="com.farmlink.grade.domain.GradeStats">
+    <bind name="today" value="targetDate"/>
+    SELECT <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
+           <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="m.id"/></include> AS review_count,
+           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="m.id"/></include>
+            + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="m.id"/></include>) AS completed_count,
+           (<include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include>
+            + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
+    FROM member m
+    WHERE m.id = #{memberId}
+  </select>
+
   <insert id="insertHistory">
     INSERT INTO grade_history
       (member_id, before_grade, after_grade, change_type, reason, locked_until, changed_by,

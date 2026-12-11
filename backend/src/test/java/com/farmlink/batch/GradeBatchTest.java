@@ -1,0 +1,819 @@
+package com.farmlink.batch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+
+import com.farmlink.batch.dto.BatchExecutionItem;
+import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.grade.service.GradeService;
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.BatchFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.ReviewFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
+import java.sql.Date;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.IntStream;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.AopTestUtils;
+
+@ExtendWith(OutputCaptureExtension.class)
+class GradeBatchTest extends SpyBeansIntegrationTestBase {
+
+  private static final Clock FIXED =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final Clock NEXT_DAY =
+      Clock.fixed(Instant.parse("2031-04-02T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
+  private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
+  private static final LocalDateTime IN_RANGE = LocalDateTime.of(2031, 3, 31, 10, 0);
+  private static final LocalDateTime DAY_END = LocalDateTime.of(2031, 4, 1, 0, 0);
+  private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final LocalDate FAR_WORK_DATE = LocalDate.of(2031, 5, 1);
+
+  @Autowired DailyBatchLauncher launcher;
+  @Autowired JobRepository jobRepository;
+  @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
+  @Autowired JdbcTemplate jdbc;
+
+  private long other;
+  private long sharedJob;
+  private int seq;
+
+  @BeforeEach
+  void setUp() {
+    BatchFixture.deleteExecutions(jdbc);
+    doReturn(FIXED.instant()).when(clock).instant();
+    other = MemberFixture.insert(jdbc, passwordEncoder, "grb-other@farm.com", "USER", "ACTIVE");
+    sharedJob = JobFixture.insert(jdbc, other, "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE));
+  }
+
+  @AfterEach
+  void tearDown() {
+    Mockito.reset(spiedGradeService());
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    BatchFixture.deleteExecutions(jdbc);
+    jdbc.update("DELETE FROM review");
+    jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update(
+        "DELETE FROM grade_history WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'grb-%@farm.com')");
+    jdbc.update(
+        "DELETE FROM member_history WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'grb-%@farm.com')");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'grb-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 완료 3건, 평균 평점 3.0, 감점 2인 SPROUT 회원은 배치 실행 뒤 NORMAL이고 grade_history AUTO 1행(before SPROUT, after NORMAL, changed_by NULL, created_at Clock 시각)이 생긴다")
+  void normalCriteriaPromotesWithAutoHistory() {
+    long member = member("SPROUT");
+    completed(member, 3);
+    ratings(member, 3, 3);
+    noShow(member, TARGET);
+    noShow(member, TARGET.minusDays(1));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    assertThat(history(member))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("before_grade", "SPROUT")
+                .containsEntry("after_grade", "NORMAL")
+                .containsEntry("change_type", "AUTO")
+                .containsEntry("reason", null)
+                .containsEntry("locked_until", null)
+                .containsEntry("changed_by", null)
+                .containsEntry("created_at", NOW));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 완료 2건, 평점 5.0, 감점 0인 회원은 배치 실행 뒤 SPROUT로 남고, 완료 3건인 회원은 NORMAL이다(완료 건수 경계)")
+  void completedCountBoundary() {
+    long two = member("SPROUT");
+    completed(two, 2);
+    ratings(two, 5);
+    long three = member("SPROUT");
+    completed(three, 3);
+    ratings(three, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(three)).isEqualTo("NORMAL");
+    assertThat(grade(two)).isEqualTo("SPROUT");
+    assertThat(history(two)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 완료 3건, 평균 평점 2.9인 회원은 배치 실행 뒤 SPROUT이고, 평균 3.0인 회원은 NORMAL이다(평점 경계)")
+  void ratingBoundary() {
+    long low = member("SPROUT");
+    completed(low, 3);
+    ratings(low, 3, 3, 3, 3, 3, 3, 3, 3, 3, 2);
+    long enough = member("SPROUT");
+    completed(enough, 3);
+    ratings(enough, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(enough)).isEqualTo("NORMAL");
+    assertThat(grade(low)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 완료 3건, 평점 3.0, 감점 3인 회원은 배치 실행 뒤 SPROUT이고, 감점 2인 회원은 NORMAL이다(감점 경계)")
+  void penaltyBoundary() {
+    long three = member("SPROUT");
+    completed(three, 3);
+    ratings(three, 3);
+    noShows(three, 3);
+    long two = member("SPROUT");
+    completed(two, 3);
+    ratings(two, 3);
+    noShows(two, 2);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(two)).isEqualTo("NORMAL");
+    assertThat(grade(three)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 완료 10건, 평균 평점 3.95(반올림하면 4.0), 감점 0인 회원은 배치 실행 뒤 GOOD이 아니라 NORMAL이고, 평균 4.0인 회원은 GOOD이다(반올림 전 값으로 판정)")
+  void ratingIsJudgedBeforeRounding() {
+    long almost = member("SPROUT");
+    completed(almost, 10);
+    ratings(almost, repeat(4, 19, 3));
+    long exact = member("SPROUT");
+    completed(exact, 10);
+    ratings(exact, repeat(4, 20));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(exact)).isEqualTo("GOOD");
+    assertThat(grade(almost)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 완료 30건, 평균 평점 4.5, 감점 0인 회원은 배치 실행 뒤 BEST다")
+  void bestCriteria() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    ratings(member, 4, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 완료 30건, 받은 평가 없음, 감점 0인 회원은 배치 실행 뒤 BEST다(평가가 없으면 평점 기준 통과)")
+  void noReviewPassesRating() {
+    long member = member("SPROUT");
+    completed(member, 30);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 최근 감점이 1로 늘어난 BEST 회원은 배치 실행 뒤 GOOD으로 내려가고 AUTO 이력(before BEST, after GOOD)이 남는다")
+  void bestWithOnePenaltyFallsToGood() {
+    long member = member("BEST");
+    completed(member, 30);
+    ratings(member, 5);
+    noShow(member, TARGET);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+    assertThat(history(member))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("before_grade", "BEST")
+                .containsEntry("after_grade", "GOOD")
+                .containsEntry("change_type", "AUTO"));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 작업자로 COMPLETED 지원 2건과 구인자로 COMPLETED 지원이 있는 COMPLETED 공고 1건이 있는 회원은 완료 3건으로 세어 배치 실행 뒤 NORMAL이다")
+  void workerAndPosterCompletionsAreSummed() {
+    long member = member("SPROUT");
+    completed(member, 2);
+    completedPost(member, "COMPLETED");
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 지원이 NO_SHOW·CANCELED뿐인 COMPLETED 공고는 구인자 완료 건수에 들어가지 않아 작업자 완료 2건인 회원은 배치 실행 뒤 SPROUT이고, COMPLETED 지원이 있는 공고를 가진 회원은 NORMAL이다")
+  void completedPostWithoutCompletedApplicationIsNotCounted() {
+    long noCompleted = member("SPROUT");
+    completed(noCompleted, 2);
+    completedPost(noCompleted, "NO_SHOW", "CANCELED");
+    long withCompleted = member("SPROUT");
+    completed(withCompleted, 2);
+    completedPost(withCompleted, "COMPLETED", "NO_SHOW");
+
+    runAndWait(TARGET);
+
+    assertThat(grade(withCompleted)).isEqualTo("NORMAL");
+    assertThat(grade(noCompleted)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] finished_at이 targetDate + 1일 00:00인 COMPLETED 지원은 완료 건수에 들어가지 않고, 그 1초 앞이면 들어간다(D의 끝 경계)")
+  void finishedAtDayEndBoundary() {
+    long atEnd = member("SPROUT");
+    completed(atEnd, 2);
+    ApplicationFixture.insertFinished(jdbc, sharedJob, atEnd, "COMPLETED", DAY_END);
+    long beforeEnd = member("SPROUT");
+    completed(beforeEnd, 2);
+    ApplicationFixture.insertFinished(
+        jdbc, sharedJob, beforeEnd, "COMPLETED", DAY_END.minusSeconds(1));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(beforeEnd)).isEqualTo("NORMAL");
+    assertThat(grade(atEnd)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] created_at이 targetDate + 1일 00:00인 평점 1 평가는 평균 평점에 들어가지 않아 완료 3건, 그 전 평점 3.0인 회원은 배치 실행 뒤 NORMAL이다")
+  void reviewAtDayEndIsNotCounted() {
+    long member = member("SPROUT");
+    completed(member, 3);
+    ratings(member, 3, 3);
+    review(member, 1, DAY_END);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] work_date가 D - 89인 NO_SHOW 근무와 D - 90인 NO_SHOW 근무가 있는 완료 30건 회원은 감점 1이라 배치 실행 뒤 GOOD이다(최근 90일)")
+  void noShowWindowIsNinetyDays() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    noShow(member, TARGET.minusDays(89));
+    noShow(member, TARGET.minusDays(90));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] ACCEPTED였던 지원을 구인자가 첫 작업일 전날 00:00에 취소한 완료 30건 회원은 구인자 감점 1이라 배치 실행 뒤 GOOD이다")
+  void posterCancelAtDayBeforeFirstWorkIsPenalty() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    LocalDate first = TARGET.minusDays(5);
+    canceled(member, "CLOSED", first, first.minusDays(1).atStartOfDay(), "POSTER", true);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] ACCEPTED였던 지원을 구인자가 첫 작업일 전날 00:00보다 1초 앞에 취소한 완료 30건 회원은 감점이 아니라 배치 실행 뒤 BEST다")
+  void posterCancelBeforeDayBeforeFirstWorkIsNotPenalty() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    LocalDate first = TARGET.minusDays(5);
+    canceled(
+        member, "CLOSED", first, first.minusDays(1).atStartOfDay().minusSeconds(1), "POSTER", true);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 공고 취소(JOB-05)로 함께 취소된 ACCEPTED 지원이 직전 취소 조건에 맞으면 구인자 감점에 들어가 완료 30건 회원은 배치 실행 뒤 GOOD이다")
+  void jobCancelCountsAsPosterLateCancel() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    LocalDate first = TARGET.minusDays(5);
+    canceled(member, "CANCELED", first, first.minusDays(1).atStartOfDay(), "POSTER", true);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 취소 뒤 공고 수정으로 first_work_date가 앞당겨지면 직전 취소 판정은 산정할 때의 first_work_date를 써서 완료 30건 회원은 배치 실행 뒤 GOOD이다")
+  void posterLateCancelUsesCurrentFirstWorkDate() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    LocalDate firstAtCancel = TARGET.minusDays(2);
+    LocalDateTime canceledAt = TARGET.minusDays(10).atTime(10, 0);
+    long job = canceled(member, "CLOSED", firstAtCancel, canceledAt, "POSTER", true);
+    jdbc.update("UPDATE job_post SET first_work_date = ? WHERE id = ?", TARGET.minusDays(10), job);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 작업자가 취소한 ACCEPTED 지원, APPLIED에서 구인자가 취소한 지원, SYSTEM 취소(E-14) 지원은 어느 것도 감점이 아니라 완료 30건 회원은 배치 실행 뒤 BEST다")
+  void otherCancelsAreNotPenalty() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    LocalDate first = TARGET.minusDays(5);
+    LocalDateTime late = first.minusDays(1).atTime(10, 0);
+    canceled(member, "CLOSED", first, late, "APPLICANT", true);
+    canceled(member, "CLOSED", first, late, "POSTER", false);
+    canceled(member, "CLOSED", first, late, "SYSTEM", false);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] canceled_at이 D - 89일 00:00인 직전 취소와 D + 1일 00:00인 직전 취소 중 앞의 것만 세어 완료 30건 회원은 배치 실행 뒤 GOOD이다")
+  void posterLateCancelWindow() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    canceled(
+        member,
+        "CLOSED",
+        TARGET.minusDays(88),
+        TARGET.minusDays(89).atStartOfDay(),
+        "POSTER",
+        true);
+    canceled(member, "CLOSED", TARGET.plusDays(2), DAY_END, "POSTER", true);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] (E-01) 자동 출근으로 ATTENDED가 된 근무만 있는 COMPLETED 지원은 완료 건수에 들어가고 감점은 0이라 완료 29건과 합쳐 배치 실행 뒤 BEST다")
+  void autoAttendedCompletionCountsWithoutPenalty() {
+    long member = member("SPROUT");
+    completed(member, 29);
+    long auto = ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", IN_RANGE);
+    WorkScheduleFixture.attended(jdbc, auto, member, TARGET.minusDays(3), "SYSTEM");
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 기준을 넘는 실적의 ADMIN 회원과 WITHDRAWN 회원은 배치 실행 뒤 등급과 이력이 바뀌지 않고, 같은 실적의 ACTIVE 회원은 NORMAL이다")
+  void adminAndWithdrawnAreNotTargets() {
+    long admin =
+        MemberFixture.insert(jdbc, passwordEncoder, "grb-admin@farm.com", "ADMIN", "ACTIVE");
+    long withdrawn =
+        MemberFixture.insert(jdbc, passwordEncoder, "grb-withdrawn@farm.com", "USER", "WITHDRAWN");
+    long active = member("SPROUT");
+    for (long member : List.of(admin, withdrawn, active)) {
+      completed(member, 3);
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(active)).isEqualTo("NORMAL");
+    assertThat(grade(admin)).isNull();
+    assertThat(grade(withdrawn)).isEqualTo("SPROUT");
+    assertThat(history(admin)).isEmpty();
+    assertThat(history(withdrawn)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 기준을 넘는 실적의 SUSPENDED 회원은 배치 실행 뒤 등급이 NORMAL로 바뀐다")
+  void suspendedIsTarget() {
+    long member =
+        MemberFixture.insert(jdbc, passwordEncoder, "grb-suspended@farm.com", "USER", "SUSPENDED");
+    completed(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    assertThat(history(member)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 계산 결과가 현재 등급과 같은 NORMAL 회원은 배치 실행 뒤 grade_history가 생기지 않고, 등급이 바뀌는 회원은 1행이 생긴다")
+  void sameGradeLeavesNoHistory() {
+    long same = member("NORMAL");
+    completed(same, 3);
+    long changing = member("SPROUT");
+    completed(changing, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(history(changing)).hasSize(1);
+    assertThat(grade(same)).isEqualTo("NORMAL");
+    assertThat(history(same)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] (D53) SPROUT에서 NORMAL로 바뀌는 회원은 배치 실행 뒤 grade_history AUTO가 1행이고 member_history 행은 생기지 않는다")
+  void recalculationLeavesNoMemberHistory() {
+    long member = member("SPROUT");
+    completed(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(history(member))
+        .singleElement()
+        .satisfies(row -> assertThat(row).containsEntry("change_type", "AUTO"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member_history WHERE member_id = ?", Integer.class, member))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 한 번 COMPLETED된 targetDate로 다음 날 다시 실행하면 새 JobInstance가 COMPLETED이고 grade_history 행 수가 그대로다")
+  void rerunDoesNotDuplicateHistory() {
+    long member = member("SPROUT");
+    completed(member, 3);
+    JobExecution first = runAndWait(TARGET);
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(history(member)).hasSize(1);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution second = runAndWait(TARGET);
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(second.getJobInstance().getId()).isNotEqualTo(first.getJobInstance().getId());
+    assertThat(history(member)).hasSize(1);
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-03] grade_locked_until = targetDate인 관리자 지정 회원은 배치 실행 뒤 등급이 바뀌지 않고, 지정이 없는 같은 실적 회원은 NORMAL이다")
+  void lockedUntilTargetDateIsSkipped() {
+    long locked = member("GOOD");
+    lockUntil(locked, TARGET);
+    completed(locked, 3);
+    long free = member("SPROUT");
+    completed(free, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(free)).isEqualTo("NORMAL");
+    assertThat(grade(locked)).isEqualTo("GOOD");
+    assertThat(history(locked)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-03] grade_locked_until = targetDate - 1인 관리자 지정 GOOD 회원(지정 만료)은 배치 실행으로 NORMAL이 되고 grade_locked_until은 그대로다")
+  void expiredManualGradeIsRecalculatedKeepingLockedUntil() {
+    long admin =
+        MemberFixture.insert(jdbc, passwordEncoder, "grb-admin@farm.com", "ADMIN", "ACTIVE");
+    long member = member("GOOD");
+    LocalDate expired = TARGET.minusDays(1);
+    lockUntil(member, expired);
+    jdbc.update(
+        "INSERT INTO grade_history (member_id, before_grade, after_grade, change_type, reason,"
+            + " locked_until, changed_by, created_at)"
+            + " VALUES (?, 'SPROUT', 'GOOD', 'MANUAL', '우수 활동 회원으로 지정합니다.', ?, ?, ?)",
+        member,
+        expired,
+        admin,
+        CREATED_AT);
+    completed(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    assertThat(lockedUntil(member)).isEqualTo(expired);
+    assertThat(history(member))
+        .hasSize(2)
+        .last()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("before_grade", "GOOD")
+                .containsEntry("after_grade", "NORMAL")
+                .containsEntry("change_type", "AUTO"));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-03] grade_locked_until = targetDate - 1인 회원은 배치 실행에서 다시 산정되어 NORMAL이 되고 grade_locked_until 값은 그대로 남는다")
+  void expiredLockIsRecalculatedAndKept() {
+    long member = member("SPROUT");
+    lockUntil(member, TARGET.minusDays(1));
+    completed(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    assertThat(lockedUntil(member)).isEqualTo(TARGET.minusDays(1));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 대상 회원 3명 중 1명에서 recalculate가 BusinessException을 던지면 나머지 2명은 산정되고 GRADE Step은 COMPLETED, skip 수 1이며 그 회원 id와 오류 코드가 WARN 로그에 남는다")
+  void businessExceptionIsSkippedAndLogged(CapturedOutput output) {
+    long first = member("SPROUT");
+    long skipped = member("SPROUT");
+    long third = member("SPROUT");
+    for (long member : List.of(first, skipped, third)) {
+      completed(member, 3);
+    }
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spiedGradeService())
+        .recalculate(eq(skipped), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    Map<String, Object> step = gradeStep(execution.getId());
+    assertThat(step).containsEntry("STATUS", "COMPLETED").containsEntry("WRITE_SKIP_COUNT", 1L);
+    assertThat(step.get("WRITE_COUNT")).isEqualTo((Long) step.get("READ_COUNT") - 1);
+    assertThat(grade(first)).isEqualTo("NORMAL");
+    assertThat(grade(third)).isEqualTo("NORMAL");
+    assertThat(grade(skipped)).isEqualTo("SPROUT");
+    assertThat(output.getOut())
+        .containsPattern(
+            "WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=%d, code=INVALID_STATE"
+                .formatted(skipped));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] skip 한도 100건보다 1건 많은 BusinessException이 나면 GRADE와 Job이 FAILED이고 STATS Step 실행이 없다")
+  void skipLimitExceededFailsJob() {
+    GradeService spied = spiedGradeService();
+    doReturn(LongStream.rangeClosed(1, 100).boxed().toList())
+        .when(spied)
+        .findRecalculateTargets(TARGET, 0L, 100);
+    doReturn(List.of(101L)).when(spied).findRecalculateTargets(TARGET, 100L, 100);
+    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 101L, 100);
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE)).when(spied).recalculate(any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE");
+    assertThat(gradeStep(execution.getId())).containsEntry("STATUS", "FAILED");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 한 회원에서 DataAccessException이 나면 skip 없이 GRADE가 FAILED이고, 정상으로 돌린 뒤 다시 실행하면 GRADE부터 재시작해 모든 대상이 산정되고 이력은 회원마다 1행이다")
+  void dataAccessExceptionFailsAndRestartRecalculatesAll() {
+    List<Long> members = List.of(member("NORMAL"), member("NORMAL"), member("NORMAL"));
+    doAnswer(
+            invocation -> {
+              invocation.callRealMethod();
+              throw new DataAccessResourceFailureException("등급 산정 DB 오류");
+            })
+        .when(spiedGradeService())
+        .recalculate(eq(members.get(1)), any());
+
+    JobExecution failed = runAndWait(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(gradeStep(failed.getId()))
+        .containsEntry("STATUS", "FAILED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L)
+        .containsEntry("PROCESS_SKIP_COUNT", 0L)
+        .containsEntry("READ_SKIP_COUNT", 0L);
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId())).doesNotContain("STATS");
+    Mockito.reset(spiedGradeService());
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("GRADE");
+    for (long member : members) {
+      assertThat(grade(member)).isEqualTo("SPROUT");
+      assertThat(history(member))
+          .singleElement()
+          .satisfies(row ->
+              assertThat(row)
+                  .containsEntry("before_grade", "NORMAL")
+                  .containsEntry("after_grade", "SPROUT"));
+    }
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 청크 크기 100보다 많은 150명의 대상 회원은 배치 실행 뒤 모두 산정되고 GRADE readCount가 대상 수와 같다")
+  void moreTargetsThanChunkAreAllRecalculated() {
+    List<Long> members = new ArrayList<>();
+    for (int i = 0; i < 150; i++) {
+      members.add(memberWithoutPassword("NORMAL"));
+    }
+    long targets =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM member WHERE member_type = 'USER'"
+                + " AND status IN ('ACTIVE', 'SUSPENDED')"
+                + " AND (grade_locked_until IS NULL OR grade_locked_until < ?)",
+            Long.class,
+            TARGET);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(targets).isGreaterThanOrEqualTo(150L);
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("READ_COUNT", targets)
+        .containsEntry("WRITE_COUNT", targets);
+    for (long member : members) {
+      assertThat(grade(member)).isEqualTo("SPROUT");
+      assertThat(history(member)).hasSize(1);
+    }
+  }
+
+  private GradeService spiedGradeService() {
+    return AopTestUtils.getUltimateTargetObject(gradeService);
+  }
+
+  private long member(String gradeCode) {
+    seq++;
+    long id =
+        MemberFixture.insert(jdbc, passwordEncoder, "grb-m" + seq + "@farm.com", "USER", "ACTIVE");
+    jdbc.update("UPDATE member SET grade_code = ? WHERE id = ?", gradeCode, id);
+    return id;
+  }
+
+  private long memberWithoutPassword(String gradeCode) {
+    seq++;
+    jdbc.update(
+        "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
+            + " updated_at) VALUES (?, 'unused', '김농부', 'USER', 'ACTIVE', ?, ?, ?)",
+        "grb-m" + seq + "@farm.com",
+        gradeCode,
+        CREATED_AT,
+        CREATED_AT);
+    return jdbc.queryForObject(
+        "SELECT id FROM member WHERE email = ?", Long.class, "grb-m" + seq + "@farm.com");
+  }
+
+  private void lockUntil(long member, LocalDate lockedUntil) {
+    jdbc.update("UPDATE member SET grade_locked_until = ? WHERE id = ?", lockedUntil, member);
+  }
+
+  private void completed(long member, int count) {
+    for (int i = 0; i < count; i++) {
+      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", IN_RANGE);
+    }
+  }
+
+  private void ratings(long member, int... ratings) {
+    for (int rating : ratings) {
+      review(member, rating, IN_RANGE);
+    }
+  }
+
+  private void review(long member, int rating, LocalDateTime createdAt) {
+    long application = ApplicationFixture.insert(jdbc, sharedJob, other, "REJECTED");
+    ReviewFixture.insert(jdbc, application, other, member, rating, createdAt);
+  }
+
+  private void noShow(long member, LocalDate workDate) {
+    long application = ApplicationFixture.insert(jdbc, sharedJob, member, "NO_SHOW");
+    WorkScheduleFixture.noShow(jdbc, application, member, workDate);
+  }
+
+  private void noShows(long member, int count) {
+    for (int i = 0; i < count; i++) {
+      noShow(member, TARGET.minusDays(i));
+    }
+  }
+
+  private void completedPost(long poster, String... applicationStatuses) {
+    long job =
+        JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
+    jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", IN_RANGE, job);
+    for (String status : applicationStatuses) {
+      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
+    }
+  }
+
+  private long canceled(
+      long poster,
+      String jobStatus,
+      LocalDate firstWorkDate,
+      LocalDateTime canceledAt,
+      String canceledBy,
+      boolean wasAccepted) {
+    long job = JobFixture.insert(jdbc, poster, jobStatus, CREATED_AT, List.of(firstWorkDate));
+    long application = ApplicationFixture.insert(jdbc, job, other, "CANCELED");
+    jdbc.update(
+        "UPDATE job_application SET canceled_by = ?, canceled_at = ?, accepted_at = ?"
+            + " WHERE id = ?",
+        canceledBy,
+        canceledAt,
+        wasAccepted ? CREATED_AT : null,
+        application);
+    return job;
+  }
+
+  private static int[] repeat(int rating, int times, int... rest) {
+    return IntStream.concat(IntStream.generate(() -> rating).limit(times), IntStream.of(rest))
+        .toArray();
+  }
+
+  private JobExecution runAndWait(LocalDate targetDate) {
+    BatchExecutionItem item = launcher.run(targetDate);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    JobExecution execution = jobRepository.getJobExecution(item.id());
+    assertThat(execution).as("run이 시작한 JobExecution").isNotNull();
+    return execution;
+  }
+
+  private String grade(long member) {
+    return jdbc.queryForObject("SELECT grade_code FROM member WHERE id = ?", String.class, member);
+  }
+
+  private LocalDate lockedUntil(long member) {
+    Date value =
+        jdbc.queryForObject(
+            "SELECT grade_locked_until FROM member WHERE id = ?", Date.class, member);
+    return value == null ? null : value.toLocalDate();
+  }
+
+  private List<Map<String, Object>> history(long member) {
+    return jdbc.queryForList(
+        "SELECT before_grade, after_grade, change_type, reason, locked_until, changed_by,"
+            + " created_at FROM grade_history WHERE member_id = ? ORDER BY id",
+        member);
+  }
+
+  private Map<String, Object> gradeStep(long executionId) {
+    return jdbc.queryForMap(
+        "SELECT STATUS, READ_COUNT, WRITE_COUNT, READ_SKIP_COUNT, PROCESS_SKIP_COUNT,"
+            + " WRITE_SKIP_COUNT FROM BATCH_STEP_EXECUTION"
+            + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'GRADE'",
+        executionId);
+  }
+}
