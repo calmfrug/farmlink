@@ -18,7 +18,9 @@ final class TestSourceMethods {
 
   private static final Pattern CALLED_NAME = Pattern.compile("\\b(\\w+)\\(");
   private static final Pattern NOT_CODE =
-      Pattern.compile("(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|(?m:^[ \\t]*@[^\\n]*)");
+      Pattern.compile(
+          "(?s:\"\"\".*?\"\"\")|\"(?:[^\"\\\\\\n]|\\\\.)*\"|'(?:[^'\\\\\\n]|\\\\.)*'"
+              + "|(?s:/\\*.*?\\*/)|//[^\\n]*|(?m:^[ \\t]*@[^\\n]*)");
 
   private TestSourceMethods() {}
 

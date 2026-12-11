@@ -149,6 +149,28 @@ class ClockFixedCoverageTest {
   }
 
   @Test
+  @DisplayName("문장 범위는 텍스트 블록의 줄 수를 지키고 주석·문자 리터럴 안의 ;{}로 끊기지 않는다")
+  void statementLinesSkipNonCode() {
+    String source =
+        String.join(
+            "\n",
+            "String s = \"\"\"",
+            "    a;",
+            "    \"\"\";",
+            "x(); // c",
+            "char d = '{';",
+            "verify(m)",
+            "    .record();");
+
+    assertThat(TestCallers.statements(source))
+        .containsExactly(
+            new TestCallers.Statement(1, 3),
+            new TestCallers.Statement(4, 4),
+            new TestCallers.Statement(5, 5),
+            new TestCallers.Statement(6, 7));
+  }
+
+  @Test
   @DisplayName("시각을 다른 객체에 넘기는 Clock 메서드는 Clock.fixed 테스트가 그 고정 시각을 단언한다")
   void everyRecordingMethodHasFixedTimeAssertion() {
     JavaClasses production =
