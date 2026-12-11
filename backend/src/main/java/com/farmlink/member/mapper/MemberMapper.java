@@ -47,6 +47,12 @@ public interface MemberMapper {
       @Param("status") MemberStatus status,
       @Param("updatedAt") LocalDateTime updatedAt);
 
+  void updateGrade(
+      @Param("id") Long id,
+      @Param("gradeCode") String gradeCode,
+      @Param("lockedUntil") LocalDate lockedUntil,
+      @Param("updatedAt") LocalDateTime updatedAt);
+
   void withdraw(
       @Param("id") Long id,
       @Param("email") String email,

@@ -70,6 +70,12 @@
     UPDATE member SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
 
+  <update id="updateGrade">
+    UPDATE member
+    SET grade_code = #{gradeCode}, grade_locked_until = #{lockedUntil}, updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
   <update id="withdraw">
     UPDATE member
     SET email = #{email}, name = #{name}, phone = NULL, status = 'WITHDRAWN',

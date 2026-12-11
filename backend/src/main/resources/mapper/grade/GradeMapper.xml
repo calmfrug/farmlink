@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.grade.mapper.GradeMapper">
+
+  <select id="existsPolicy" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM grade_policy WHERE grade_code = #{gradeCode})
+  </select>
+
+  <insert id="insertHistory">
+    INSERT INTO grade_history
+      (member_id, before_grade, after_grade, change_type, reason, locked_until, changed_by,
+       created_at)
+    VALUES
+      (#{memberId}, #{beforeGrade}, #{afterGrade}, #{changeType}, #{reason}, #{lockedUntil},
+       #{changedBy}, #{createdAt})
+  </insert>
+
+  <select id="findByMemberId" resultType="com.farmlink.grade.domain.GradeHistoryRow">
+    SELECT id, before_grade, after_grade, change_type, reason, locked_until, created_at
+    FROM grade_history
+    WHERE member_id = #{memberId}
+    ORDER BY created_at DESC, id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByMemberId" resultType="long">
+    SELECT COUNT(*) FROM grade_history WHERE member_id = #{memberId}
+  </select>
+</mapper>

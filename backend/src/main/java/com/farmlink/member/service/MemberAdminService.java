@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
@@ -217,6 +218,22 @@ public class MemberAdminService {
             .map(this::toHistoryItem)
             .toList();
     return PageResponse.of(content, page, historyMapper.countByMemberId(memberId));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void recordGradeAssigned(
+      Long memberId,
+      String beforeGrade,
+      String afterGrade,
+      LocalDate beforeLockedUntil,
+      LocalDate afterLockedUntil,
+      String reason,
+      Long adminId) {
+    MemberHistoryChanges changes =
+        new MemberHistoryChanges()
+            .changed("gradeCode", beforeGrade, afterGrade)
+            .changed("lockedUntil", beforeLockedUntil, afterLockedUntil);
+    record(memberId, adminId, MemberHistoryAction.GRADE, changes, reason, now());
   }
 
   void record(
