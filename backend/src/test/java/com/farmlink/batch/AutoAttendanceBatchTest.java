@@ -1,0 +1,406 @@
+package com.farmlink.batch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
+
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.dto.BatchExecutionItem;
+import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.BatchFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.LongStream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mockito;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+
+@ExtendWith(OutputCaptureExtension.class)
+class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
+
+  private static final Clock FIXED =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final Clock NEXT_DAY =
+      Clock.fixed(Instant.parse("2031-04-02T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
+  private static final LocalDate DUE_LAST = LocalDate.of(2031, 3, 28);
+  private static final List<LocalDate> DUE_DAYS =
+      List.of(DUE_LAST.minusDays(2), DUE_LAST.minusDays(1), DUE_LAST);
+  private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
+  private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final int DAILY_WAGE = 120000;
+
+  @Autowired DailyBatchLauncher launcher;
+  @Autowired JobRepository jobRepository;
+  @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
+  @Autowired PlatformTransactionManager transactionManager;
+  @Autowired JdbcTemplate jdbc;
+
+  private long poster;
+  private int workerSeq;
+
+  @BeforeEach
+  void setUp() {
+    BatchFixture.deleteExecutions(jdbc);
+    doReturn(FIXED.instant()).when(clock).instant();
+    poster = MemberFixture.insert(jdbc, passwordEncoder, "aab-poster@farm.com", "USER", "ACTIVE");
+  }
+
+  @AfterEach
+  void tearDown() {
+    Mockito.reset(spiedApplicationService());
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    BatchFixture.deleteExecutions(jdbc);
+    jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'aab-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 마지막 작업일 + 3일 = targetDate인 ACCEPTED 지원의 PENDING 근무 3일은 배치 실행 뒤 모두 ATTENDED(checked_by SYSTEM, checked_at 기록)이고 지원은 COMPLETED, finished_at은 Clock 시각이다")
+  void dueApplicationIsAttendedAndCompleted() {
+    long application = accepted(DUE_DAYS);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(schedules(application))
+        .hasSize(3)
+        .allSatisfy(s ->
+            assertThat(s)
+                .containsEntry("attendance", "ATTENDED")
+                .containsEntry("checked_by", "SYSTEM")
+                .containsEntry("checked_at", NOW));
+    assertThat(application(application))
+        .containsEntry("status", "COMPLETED")
+        .containsEntry("finished_at", NOW);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 마지막 작업일 + 3일 = targetDate인 지원은 배치 실행 뒤 UNPAID 정산 1건이 생기고 amount = 일당 × 3이다")
+  void dueApplicationGetsSettlement() {
+    long application = accepted(DUE_DAYS);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(settlements(application))
+        .singleElement()
+        .satisfies(s ->
+            assertThat(s)
+                .containsEntry("status", "UNPAID")
+                .containsEntry("work_days", 3)
+                .containsEntry("amount", DAILY_WAGE * 3));
+  }
+
+  @Test
+  @DisplayName("[APP-04] (E-01) 마지막 작업일 + 3일 = targetDate + 1인 지원은 배치 실행 뒤 근무와 지원이 바뀌지 않는다")
+  void notYetDueApplicationIsUnchanged() {
+    long due = accepted(DUE_DAYS);
+    long notYet = accepted(List.of(DUE_LAST.plusDays(1)));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(due)).containsEntry("status", "COMPLETED");
+    assertThat(application(notYet))
+        .containsEntry("status", "ACCEPTED")
+        .containsEntry("finished_at", null);
+    assertThat(schedules(notYet))
+        .singleElement()
+        .satisfies(s ->
+            assertThat(s)
+                .containsEntry("attendance", "PENDING")
+                .containsEntry("checked_by", null)
+                .containsEntry("checked_at", null));
+    assertThat(settlements(notYet)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 구인자가 1일은 ATTENDED, 1일은 NO_SHOW로 처리하고 1일은 PENDING인 지원은 배치 실행 뒤 NO_SHOW는 그대로, PENDING만 ATTENDED(SYSTEM), 지원은 COMPLETED, 정산 work_days는 2다")
+  void onlyPendingIsAttended() {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, DUE_DAYS);
+    WorkScheduleFixture.attended(jdbc, application, worker, DUE_DAYS.get(0), "POSTER");
+    WorkScheduleFixture.noShow(jdbc, application, worker, DUE_DAYS.get(1));
+    WorkScheduleFixture.pending(jdbc, application, worker, DUE_DAYS.get(2));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Map<String, Object>> schedules = schedules(application);
+    assertThat(schedules.get(0))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "POSTER");
+    assertThat(schedules.get(1))
+        .containsEntry("attendance", "NO_SHOW")
+        .containsEntry("checked_by", "POSTER");
+    assertThat(schedules.get(2))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "SYSTEM")
+        .containsEntry("checked_at", NOW);
+    assertThat(application(application)).containsEntry("status", "COMPLETED");
+    assertThat(settlements(application))
+        .singleElement()
+        .satisfies(s -> assertThat(s).containsEntry("work_days", 2));
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 구인자가 앞의 날을 모두 NO_SHOW로 처리하고 마지막 날이 PENDING인 지원은 배치 실행 뒤 COMPLETED이고 정산 work_days는 1이다")
+  void lastPendingAfterNoShowsCompletes() {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, DUE_DAYS);
+    WorkScheduleFixture.noShow(jdbc, application, worker, DUE_DAYS.get(0));
+    WorkScheduleFixture.noShow(jdbc, application, worker, DUE_DAYS.get(1));
+    WorkScheduleFixture.pending(jdbc, application, worker, DUE_DAYS.get(2));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(application)).containsEntry("status", "COMPLETED");
+    assertThat(settlements(application))
+        .singleElement()
+        .satisfies(s -> assertThat(s).containsEntry("work_days", 1));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 날짜 조건은 맞지만 CANCELED·COMPLETED인 지원은 findAutoAttendTargets 결과에 없다")
+  void canceledAndCompletedAreNotTargets() {
+    long due = accepted(DUE_DAYS);
+    long canceled = accepted(DUE_DAYS);
+    long completed = accepted(DUE_DAYS);
+    jdbc.update(
+        "UPDATE job_application SET status = 'CANCELED', canceled_by = 'APPLICANT' WHERE id = ?",
+        canceled);
+    jdbc.update("UPDATE job_application SET status = 'COMPLETED' WHERE id = ?", completed);
+
+    List<Long> targets = applicationService.findAutoAttendTargets(TARGET);
+
+    assertThat(targets).containsExactly(due);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 3건 중 1건에서 autoAttend가 BusinessException을 던지면 나머지 2건은 COMPLETED, Step은 COMPLETED, skip 수 1이고 그 지원 id와 오류 코드가 WARN 로그에 남는다")
+  void businessExceptionIsSkippedAndLogged(CapturedOutput output) {
+    long first = accepted(DUE_DAYS);
+    long skipped = accepted(DUE_DAYS);
+    long third = accepted(DUE_DAYS);
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spiedApplicationService())
+        .autoAttend(eq(skipped), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 2L);
+    assertThat(application(first)).containsEntry("status", "COMPLETED");
+    assertThat(application(third)).containsEntry("status", "COMPLETED");
+    assertThat(application(skipped)).containsEntry("status", "ACCEPTED");
+    assertThat(output.getOut())
+        .containsPattern(
+            "WARN .*AutoAttendanceSkipListener - 자동 출근을 건너뜁니다\\. applicationId=%d, code=INVALID_STATE"
+                .formatted(skipped));
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] skip 한도 100건보다 1건 많은 BusinessException이 나면 AUTO_ATTENDANCE와 Job이 FAILED이고 COMPLETE_POSTS Step 실행이 없다")
+  void skipLimitExceededFailsJob() {
+    List<Long> targets = LongStream.rangeClosed(1, 101).boxed().toList();
+    doReturn(targets).when(spiedApplicationService()).findAutoAttendTargets(TARGET);
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spiedApplicationService())
+        .autoAttend(any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE");
+    assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 3건 중 두 번째에서 DataAccessException이 나면 skip 없이 Step이 FAILED이고 첫 번째 건은 커밋, 두 번째 건은 롤백되어 PENDING으로 남는다")
+  void dataAccessExceptionFailsStepAndRollsBackThatItem() {
+    long first = accepted(DUE_DAYS);
+    long failing = accepted(DUE_DAYS);
+    long third = accepted(DUE_DAYS);
+    failAfterRealWork(failing);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(step(execution.getId()))
+        .containsEntry("STATUS", "FAILED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L)
+        .containsEntry("PROCESS_SKIP_COUNT", 0L)
+        .containsEntry("READ_SKIP_COUNT", 0L);
+    assertThat(application(first)).containsEntry("status", "COMPLETED");
+    assertThat(settlements(first)).hasSize(1);
+    assertThat(application(failing))
+        .containsEntry("status", "ACCEPTED")
+        .containsEntry("finished_at", null);
+    assertThat(schedules(failing))
+        .hasSize(3)
+        .allSatisfy(s -> assertThat(s).containsEntry("attendance", "PENDING"));
+    assertThat(settlements(failing)).isEmpty();
+    assertThat(application(third)).containsEntry("status", "ACCEPTED");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] DataAccessException 실패 뒤 테스트 빈을 정상으로 돌리고 같은 targetDate로 다시 실행하면 재시작한 reader가 대상을 다시 조회해 남은 2건만 처리하고 지원마다 정산은 1건이다")
+  void restartProcessesRemainingTargets() {
+    long first = accepted(DUE_DAYS);
+    long failing = accepted(DUE_DAYS);
+    long third = accepted(DUE_DAYS);
+    failAfterRealWork(failing);
+    JobExecution failed = runAndWait(TARGET);
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    Mockito.reset(spiedApplicationService());
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("AUTO_ATTENDANCE");
+    assertThat(step(restarted.getId()))
+        .containsEntry("READ_COUNT", 2L)
+        .containsEntry("WRITE_COUNT", 2L);
+    for (long application : List.of(first, failing, third)) {
+      assertThat(application(application)).containsEntry("status", "COMPLETED");
+      assertThat(settlements(application)).hasSize(1);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 한 번 COMPLETED된 targetDate로 다음 날 다시 실행하면 AUTO_ATTENDANCE readCount는 0이고 근무·정산 행 수와 처리 시각이 그대로다")
+  void rerunAfterCompletedChangesNothing() {
+    long application = accepted(DUE_DAYS);
+    JobExecution first = runAndWait(TARGET);
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Map<String, Object>> schedulesBefore = schedules(application);
+    List<Map<String, Object>> settlementsBefore = settlements(application);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution second = runAndWait(TARGET);
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(second.getJobInstance().getId()).isNotEqualTo(first.getJobInstance().getId());
+    assertThat(step(second.getId())).containsEntry("READ_COUNT", 0L);
+    assertThat(schedules(application)).hasSize(3).isEqualTo(schedulesBefore);
+    assertThat(settlements(application)).hasSize(1).isEqualTo(settlementsBefore);
+    assertThat(application(application)).containsEntry("finished_at", NOW);
+  }
+
+  private void failAfterRealWork(long applicationId) {
+    doAnswer(
+            invocation -> {
+              invocation.callRealMethod();
+              throw new DataAccessResourceFailureException("자동 출근 DB 오류");
+            })
+        .when(spiedApplicationService())
+        .autoAttend(eq(applicationId), any());
+  }
+
+  private ApplicationService spiedApplicationService() {
+    return AopTestUtils.getUltimateTargetObject(applicationService);
+  }
+
+  private long worker() {
+    workerSeq++;
+    return MemberFixture.insert(
+        jdbc, passwordEncoder, "aab-worker" + workerSeq + "@farm.com", "USER", "ACTIVE");
+  }
+
+  private long accepted(List<LocalDate> workDates) {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, workDates);
+    for (LocalDate date : workDates) {
+      WorkScheduleFixture.pending(jdbc, application, worker, date);
+    }
+    return application;
+  }
+
+  private long acceptedWithoutSchedules(long worker, List<LocalDate> workDates) {
+    long job = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, workDates);
+    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", job);
+    return ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
+  }
+
+  private JobExecution runAndWait(LocalDate targetDate) {
+    BatchExecutionItem item = launcher.run(targetDate);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    JobExecution execution = jobRepository.getJobExecution(item.id());
+    assertThat(execution).as("run이 시작한 JobExecution").isNotNull();
+    return execution;
+  }
+
+  private Map<String, Object> application(long id) {
+    return jdbc.queryForMap("SELECT status, finished_at FROM job_application WHERE id = ?", id);
+  }
+
+  private List<Map<String, Object>> schedules(long applicationId) {
+    return jdbc.queryForList(
+        "SELECT id, work_date, attendance, checked_by, checked_at FROM work_schedule"
+            + " WHERE application_id = ? ORDER BY work_date",
+        applicationId);
+  }
+
+  private List<Map<String, Object>> settlements(long applicationId) {
+    return jdbc.queryForList(
+        "SELECT id, status, work_days, amount, created_at FROM settlement WHERE application_id = ?",
+        applicationId);
+  }
+
+  private Map<String, Object> step(long executionId) {
+    return jdbc.queryForMap(
+        "SELECT STATUS, READ_COUNT, WRITE_COUNT, READ_SKIP_COUNT, PROCESS_SKIP_COUNT,"
+            + " WRITE_SKIP_COUNT FROM BATCH_STEP_EXECUTION"
+            + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'AUTO_ATTENDANCE'",
+        executionId);
+  }
+}
