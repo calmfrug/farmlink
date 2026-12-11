@@ -231,7 +231,7 @@ public class ApplicationService {
     if (jobIds.isEmpty()) {
       return 0;
     }
-    return mapper.cancelAppliedOfJobs(jobIds, now);
+    return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
   }
 
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
