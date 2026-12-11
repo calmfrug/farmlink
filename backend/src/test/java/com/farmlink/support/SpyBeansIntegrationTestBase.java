@@ -1,5 +1,6 @@
 package com.farmlink.support;
 
+import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.file.FileStorage;
@@ -36,6 +37,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected DailyBatchTasks dailyBatchTasks;
   @MockitoSpyBean protected JobService jobService;
   @MockitoSpyBean protected GradeService gradeService;
+  @MockitoSpyBean protected AdminStatsService adminStatsService;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {

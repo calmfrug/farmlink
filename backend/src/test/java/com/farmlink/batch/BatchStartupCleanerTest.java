@@ -41,13 +41,13 @@ class BatchStartupCleanerTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
   }
 
   @AfterEach
   void tearDown() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
   }
 
   @Test

@@ -52,7 +52,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() throws Exception {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(NOW).when(clock).instant();
     today = LocalDate.now(clock);
     MemberFixture.insert(jdbc, passwordEncoder, "batch-admin@farm.com", "ADMIN", "ACTIVE");
@@ -66,7 +66,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
       hold.release().countDown();
     }
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM member WHERE email LIKE 'batch-%@farm.com'");
   }
 
@@ -180,16 +180,20 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 다섯 steps readCount와 writeCount가 모두 0이다 (D72)")
+      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 앞 네 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
   void runWithoutTargetsCountsZero() throws Exception {
     jdbc.update("DELETE FROM member WHERE email = 'batch-user@farm.com'");
+    int regions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM common_code WHERE group_code = 'REGION'", Integer.class);
     runAndWait(today.minusDays(1));
 
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0)))
-        .andExpect(jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, 0)));
+        .andExpect(jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, regions)))
+        .andExpect(
+            jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, regions)));
   }
 
   @Test
