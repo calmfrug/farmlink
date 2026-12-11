@@ -273,4 +273,23 @@
   <update id="close">
     UPDATE job_post SET status = 'CLOSED', updated_at = #{now} WHERE id = #{id}
   </update>
+
+  <select id="findFinishedClosedIds" resultType="long">
+    SELECT id FROM job_post
+    WHERE status = 'CLOSED' AND last_work_date &lt;= #{targetDate}
+    ORDER BY id
+  </select>
+
+  <select id="existsAcceptedApplication" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND status = 'ACCEPTED'
+    )
+  </select>
+
+  <update id="complete">
+    UPDATE job_post
+    SET status = 'COMPLETED', completed_at = #{now}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
 </mapper>

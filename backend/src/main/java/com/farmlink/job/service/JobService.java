@@ -236,7 +236,19 @@ public class JobService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int completeFinished(LocalDate targetDate) {
-    return 0;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    int completed = 0;
+    for (Long jobId : mapper.findFinishedClosedIds(targetDate)) {
+      JobPost post = mapper.findPostForUpdate(jobId);
+      if (post != null
+          && post.getStatus() == JobStatus.CLOSED
+          && !post.getLastWorkDate().isAfter(targetDate)
+          && !mapper.existsAcceptedApplication(jobId)) {
+        mapper.complete(jobId, now);
+        completed++;
+      }
+    }
+    return completed;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

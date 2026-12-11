@@ -22,7 +22,7 @@ public class DailyBatchTasks {
   }
 
   public long completePosts(LocalDate targetDate) {
-    return 0;
+    return jobService.completeFinished(targetDate);
   }
 
   public long grade(LocalDate targetDate) {
