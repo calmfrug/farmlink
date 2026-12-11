@@ -21,10 +21,6 @@ public class DailyBatchTasks {
         + applicationService.cancelAppliedOfStartedJobs(targetDate);
   }
 
-  public long autoAttendance(LocalDate targetDate) {
-    return 0;
-  }
-
   public long completePosts(LocalDate targetDate) {
     return 0;
   }
