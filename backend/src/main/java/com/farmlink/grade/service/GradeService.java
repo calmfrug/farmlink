@@ -9,6 +9,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.dto.GradeAssignRequest;
+import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.dto.GradeHistoryItem;
 import com.farmlink.grade.mapper.GradeMapper;
 import com.farmlink.member.domain.MemberLock;
@@ -89,6 +90,16 @@ public class GradeService {
         request.reason(),
         adminId);
     return memberAdminService.get(memberId);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Long> findRecalculateTargets(LocalDate targetDate, long afterId, int limit) {
+    return List.of();
+  }
+
+  @Transactional
+  public GradeChangeResult recalculate(Long memberId, LocalDate targetDate) {
+    return GradeChangeResult.skipped(memberId);
   }
 
   @Transactional(readOnly = true)
