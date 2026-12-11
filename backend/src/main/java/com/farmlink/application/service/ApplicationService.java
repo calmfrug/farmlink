@@ -226,7 +226,12 @@ public class ApplicationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelAppliedOfStartedJobs(LocalDate targetDate) {
-    return 0;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<Long> jobIds = jobService.idsOfStartedRecruiting(targetDate);
+    if (jobIds.isEmpty()) {
+      return 0;
+    }
+    return mapper.cancelAppliedOfJobs(jobIds, now);
   }
 
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {

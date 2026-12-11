@@ -258,4 +258,12 @@
       AND job_post_id IN
         <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
   </select>
+
+  <update id="cancelAppliedOfJobs">
+    UPDATE job_application
+    SET status = 'CANCELED', canceled_by = 'SYSTEM', canceled_at = #{canceledAt}, cancel_reason = NULL
+    WHERE job_post_id IN
+      <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+      AND status = 'APPLIED'
+  </update>
 </mapper>
