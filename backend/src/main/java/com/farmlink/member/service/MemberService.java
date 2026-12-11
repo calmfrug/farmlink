@@ -202,6 +202,11 @@ public class MemberService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public List<MemberLock> lockForUpdate(Collection<Long> ids) {
+    return lockMixed(ids, List.of());
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public List<MemberLock> lockMixed(Collection<Long> updateIds, Collection<Long> shareIds) {
     Set<Long> ids = new TreeSet<>(updateIds);
     ids.addAll(shareIds);

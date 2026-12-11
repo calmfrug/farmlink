@@ -72,7 +72,9 @@
 
   <update id="updateGrade">
     UPDATE member
-    SET grade_code = #{gradeCode}, grade_locked_until = #{lockedUntil}, updated_at = #{updatedAt}
+    SET grade_code = #{gradeCode},
+        <if test="lockedUntil != null">grade_locked_until = #{lockedUntil},</if>
+        updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
 
