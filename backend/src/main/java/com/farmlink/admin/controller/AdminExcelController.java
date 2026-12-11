@@ -1,6 +1,7 @@
 package com.farmlink.admin.controller;
 
 import com.farmlink.admin.dto.SettlementExcelRequest;
+import com.farmlink.admin.dto.StatsRequest;
 import com.farmlink.admin.service.ExcelExportService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
@@ -43,6 +44,11 @@ public class AdminExcelController {
   void settlements(@Valid SettlementExcelRequest request, HttpServletResponse response)
       throws IOException {
     service.exportSettlements(request.from(), request.to(), download(response, "settlements"));
+  }
+
+  @GetMapping("/api/admin/stats/excel")
+  void stats(@Valid StatsRequest request, HttpServletResponse response) throws IOException {
+    service.exportStats(request, download(response, "stats"));
   }
 
   private OutputStream download(HttpServletResponse response, String kind) throws IOException {
