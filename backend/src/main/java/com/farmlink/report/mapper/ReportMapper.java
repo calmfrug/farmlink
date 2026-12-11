@@ -38,14 +38,14 @@ public interface ReportMapper {
   List<ReportRow> search(
       @Param("condition") ReportSearchRequest condition,
       @Param("fromAt") LocalDateTime fromAt,
-      @Param("toBefore") LocalDateTime toBefore,
+      @Param("toAt") LocalDateTime toAt,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
   long countSearch(
       @Param("condition") ReportSearchRequest condition,
       @Param("fromAt") LocalDateTime fromAt,
-      @Param("toBefore") LocalDateTime toBefore);
+      @Param("toAt") LocalDateTime toAt);
 
   ReportLock findByIdForUpdate(@Param("id") Long id);
 

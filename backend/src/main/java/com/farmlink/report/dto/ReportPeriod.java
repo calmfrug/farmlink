@@ -9,6 +9,7 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 
 @Documented
@@ -26,22 +27,36 @@ public @interface ReportPeriod {
   class Validator implements ConstraintValidator<ReportPeriod, ReportSearchRequest> {
     @Override
     public boolean isValid(ReportSearchRequest value, ConstraintValidatorContext context) {
+      if (outOfRange(value.from())) {
+        return reject(context, "from", ReportInputRules.DATE_RANGE_MESSAGE);
+      }
+      if (outOfRange(value.to())) {
+        return reject(context, "to", ReportInputRules.DATE_RANGE_MESSAGE);
+      }
       if (value.from() == null || value.to() == null) {
         return true;
       }
-      String message;
       if (value.from().isAfter(value.to())) {
-        message = ReportInputRules.PERIOD_ORDER_MESSAGE;
-      } else if (ChronoUnit.DAYS.between(value.from(), value.to()) + 1
-          > ReportInputRules.PERIOD_MAX_DAYS) {
-        message = ReportInputRules.PERIOD_MAX_MESSAGE;
-      } else {
-        return true;
+        return reject(context, "to", ReportInputRules.PERIOD_ORDER_MESSAGE);
       }
+      if (ChronoUnit.DAYS.between(value.from(), value.to()) + 1
+          > ReportInputRules.PERIOD_MAX_DAYS) {
+        return reject(context, "to", ReportInputRules.PERIOD_MAX_MESSAGE);
+      }
+      return true;
+    }
+
+    private static boolean outOfRange(LocalDate date) {
+      return date != null
+          && (date.isBefore(ReportInputRules.DATE_MIN) || date.isAfter(ReportInputRules.DATE_MAX));
+    }
+
+    private static boolean reject(
+        ConstraintValidatorContext context, String field, String message) {
       context.disableDefaultConstraintViolation();
       context
           .buildConstraintViolationWithTemplate(message)
-          .addPropertyNode("to")
+          .addPropertyNode(field)
           .addConstraintViolation();
       return false;
     }

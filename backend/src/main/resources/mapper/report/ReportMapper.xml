@@ -56,7 +56,7 @@
       <if test="condition.status != null">AND r.status = #{condition.status}</if>
       <if test="condition.reasonType != null">AND r.reason_type = #{condition.reasonType}</if>
       <if test="fromAt != null">AND r.created_at &gt;= #{fromAt}</if>
-      <if test="toBefore != null">AND r.created_at &lt; #{toBefore}</if>
+      <if test="toAt != null">AND r.created_at &lt;= #{toAt}</if>
     </where>
   </sql>
 

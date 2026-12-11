@@ -40,6 +40,7 @@ import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -136,12 +137,13 @@ public class ReportService {
   @Transactional(readOnly = true)
   public PageResponse<ReportItem> search(ReportSearchRequest request, PageRequest page) {
     LocalDateTime fromAt = request.from() == null ? null : request.from().atStartOfDay();
-    LocalDateTime toBefore = request.to() == null ? null : request.to().plusDays(1).atStartOfDay();
+    LocalDateTime toAt =
+        request.to() == null ? null : request.to().atTime(LocalTime.of(23, 59, 59));
     List<ReportItem> content =
-        mapper.search(request, fromAt, toBefore, page.size(), page.offset()).stream()
+        mapper.search(request, fromAt, toAt, page.size(), page.offset()).stream()
             .map(this::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countSearch(request, fromAt, toBefore));
+    return PageResponse.of(content, page, mapper.countSearch(request, fromAt, toAt));
   }
 
   @Transactional(readOnly = true)
