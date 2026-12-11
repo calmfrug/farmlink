@@ -60,11 +60,6 @@ public class SettlementService {
   }
 
   @Transactional(readOnly = true)
-  public long countCreatedBetween(LocalDate from, LocalDate to) {
-    return mapper.countCreatedBetween(from.atStartOfDay(), endOfDay(to));
-  }
-
-  @Transactional(readOnly = true)
   public List<SettlementItem> listCreatedBetween(LocalDate from, LocalDate to, int limit) {
     return mapper.findRowsCreatedBetween(from.atStartOfDay(), endOfDay(to), limit).stream()
         .map(SettlementService::toItem)

@@ -1,6 +1,5 @@
 package com.farmlink.admin.service;
 
-import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
@@ -10,7 +9,6 @@ import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
@@ -53,16 +51,15 @@ public class ExcelExportService {
     this.settlementService = settlementService;
   }
 
-  public void exportMembers(AdminMemberSearchRequest request, OutputStream out) {
-    requireWithinLimit(memberAdminService.count(request));
+  public void exportMembers(AdminMemberSearchRequest request, OutputStream out) throws IOException {
     List<MemberAdminDetail> members =
-        memberAdminService.search(request, new PageRequest(0, MAX_ROWS)).content();
+        withinLimit(memberAdminService.searchAll(request, MAX_ROWS + 1));
     write(out, "members", MEMBER_HEADER, members.stream().map(ExcelExportService::cells).toList());
   }
 
-  public void exportSettlements(LocalDate from, LocalDate to, OutputStream out) {
-    requireWithinLimit(settlementService.countCreatedBetween(from, to));
-    List<SettlementItem> settlements = settlementService.listCreatedBetween(from, to, MAX_ROWS);
+  public void exportSettlements(LocalDate from, LocalDate to, OutputStream out) throws IOException {
+    List<SettlementItem> settlements =
+        withinLimit(settlementService.listCreatedBetween(from, to, MAX_ROWS + 1));
     write(
         out,
         "settlements",
@@ -70,10 +67,11 @@ public class ExcelExportService {
         settlements.stream().map(ExcelExportService::cells).toList());
   }
 
-  private static void requireWithinLimit(long count) {
-    if (count > MAX_ROWS) {
+  private static <T> List<T> withinLimit(List<T> rows) {
+    if (rows.size() > MAX_ROWS) {
       throw new BusinessException(ErrorCode.TOO_MANY_ROWS);
     }
+    return rows;
   }
 
   private static List<Object> cells(MemberAdminDetail m) {
@@ -106,7 +104,8 @@ public class ExcelExportService {
   }
 
   private static void write(
-      OutputStream out, String sheetName, List<String> header, List<List<Object>> rows) {
+      OutputStream out, String sheetName, List<String> header, List<List<Object>> rows)
+      throws IOException {
     try (SXSSFWorkbook workbook = new SXSSFWorkbook()) {
       Sheet sheet = workbook.createSheet(sheetName);
       writeRow(sheet.createRow(0), List.copyOf(header));
@@ -114,8 +113,6 @@ public class ExcelExportService {
         writeRow(sheet.createRow(i + 1), rows.get(i));
       }
       workbook.write(out);
-    } catch (IOException e) {
-      throw new UncheckedIOException(e);
     }
   }
 

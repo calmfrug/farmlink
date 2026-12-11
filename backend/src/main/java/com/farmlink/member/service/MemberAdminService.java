@@ -79,7 +79,8 @@ public class MemberAdminService {
             .stream()
             .map(member -> toDetail(member, null))
             .toList();
-    return PageResponse.of(content, page, count(request));
+    return PageResponse.of(
+        content, page, mapper.countSearch(request, keywords.name(), keywords.email()));
   }
 
   @Transactional(readOnly = true)
@@ -88,12 +89,6 @@ public class MemberAdminService {
     return mapper.search(request, keywords.name(), keywords.email(), limit, 0).stream()
         .map(member -> toDetail(member, null))
         .toList();
-  }
-
-  @Transactional(readOnly = true)
-  public long count(AdminMemberSearchRequest request) {
-    Keywords keywords = Keywords.of(request);
-    return mapper.countSearch(request, keywords.name(), keywords.email());
   }
 
   private record Keywords(String name, String email) {

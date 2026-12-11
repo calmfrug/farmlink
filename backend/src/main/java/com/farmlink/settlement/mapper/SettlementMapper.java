@@ -48,8 +48,5 @@ public interface SettlementMapper {
       @Param("toAt") LocalDateTime toAt,
       @Param("limit") int limit);
 
-  long countCreatedBetween(
-      @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);
-
   boolean existsUnpaidOf(@Param("memberId") Long memberId);
 }
