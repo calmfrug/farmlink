@@ -10,6 +10,11 @@
     SELECT EXISTS (SELECT 1 FROM member WHERE member_type = #{memberType})
   </select>
 
+  <select id="existsUserWithEmailDomain" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM member WHERE member_type = 'USER' AND email LIKE CONCAT('%@', #{domain}))
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO member
       (email, password, name, phone, region_code, member_type, status, grade_code,

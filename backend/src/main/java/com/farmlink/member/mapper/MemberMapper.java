@@ -20,6 +20,8 @@ public interface MemberMapper {
 
   boolean existsByMemberType(@Param("memberType") MemberType memberType);
 
+  boolean existsUserWithEmailDomain(@Param("domain") String domain);
+
   void insert(Member member);
 
   Member findById(@Param("id") Long id);
