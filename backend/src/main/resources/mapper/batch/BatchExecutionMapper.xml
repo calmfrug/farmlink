@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.batch.mapper.BatchExecutionMapper">
+
+  <select id="findLast" resultType="com.farmlink.batch.domain.LastDailyExecution">
+    SELECT E.STATUS, CAST(R.PARAMETER_VALUE AS SIGNED)
+    FROM BATCH_JOB_EXECUTION E
+    JOIN BATCH_JOB_INSTANCE I ON I.JOB_INSTANCE_ID = E.JOB_INSTANCE_ID
+    JOIN BATCH_JOB_EXECUTION_PARAMS T
+      ON T.JOB_EXECUTION_ID = E.JOB_EXECUTION_ID AND T.PARAMETER_NAME = 'targetDate'
+    JOIN BATCH_JOB_EXECUTION_PARAMS R
+      ON R.JOB_EXECUTION_ID = E.JOB_EXECUTION_ID AND R.PARAMETER_NAME = 'rerun'
+    WHERE I.JOB_NAME = #{jobName}
+      AND T.PARAMETER_VALUE = #{targetDate}
+    ORDER BY E.JOB_EXECUTION_ID DESC
+    LIMIT 1
+  </select>
+
+  <select id="findExecutions" resultType="com.farmlink.batch.domain.BatchExecutionRow">
+    SELECT E.JOB_EXECUTION_ID, CAST(T.PARAMETER_VALUE AS DATE), E.STATUS, E.CREATE_TIME,
+           E.END_TIME
+    FROM BATCH_JOB_EXECUTION E
+    JOIN BATCH_JOB_INSTANCE I ON I.JOB_INSTANCE_ID = E.JOB_INSTANCE_ID
+    JOIN BATCH_JOB_EXECUTION_PARAMS T
+      ON T.JOB_EXECUTION_ID = E.JOB_EXECUTION_ID AND T.PARAMETER_NAME = 'targetDate'
+    WHERE I.JOB_NAME = #{jobName}
+    ORDER BY E.JOB_EXECUTION_ID DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countExecutions" resultType="long">
+    SELECT COUNT(*)
+    FROM BATCH_JOB_EXECUTION E
+    JOIN BATCH_JOB_INSTANCE I ON I.JOB_INSTANCE_ID = E.JOB_INSTANCE_ID
+    WHERE I.JOB_NAME = #{jobName}
+  </select>
+
+  <select id="findSteps" resultType="com.farmlink.batch.domain.BatchStepRow">
+    SELECT JOB_EXECUTION_ID, STEP_NAME, STATUS, READ_COUNT, WRITE_COUNT
+    FROM BATCH_STEP_EXECUTION
+    WHERE JOB_EXECUTION_ID IN
+    <foreach collection="jobExecutionIds" item="id" open="(" separator="," close=")">
+      #{id}
+    </foreach>
+    ORDER BY JOB_EXECUTION_ID, STEP_EXECUTION_ID
+  </select>
+</mapper>

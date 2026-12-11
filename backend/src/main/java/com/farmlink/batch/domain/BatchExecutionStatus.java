@@ -8,6 +8,10 @@ public enum BatchExecutionStatus {
   FAILED;
 
   public static BatchExecutionStatus from(BatchStatus status) {
-    return null;
+    return switch (status) {
+      case STARTING, STARTED -> STARTED;
+      case COMPLETED -> COMPLETED;
+      case FAILED, STOPPING, STOPPED, ABANDONED, UNKNOWN -> FAILED;
+    };
   }
 }
