@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -213,7 +215,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
         .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS");
     assertThat(stepStatuses(execution.getId())).containsExactly("COMPLETED", "COMPLETED", "FAILED");
-    verify(dailyBatchTasks, times(0)).grade(any());
+    verify(gradeService, times(0)).findRecalculateTargets(any(), anyLong(), anyInt());
   }
 
   @Test

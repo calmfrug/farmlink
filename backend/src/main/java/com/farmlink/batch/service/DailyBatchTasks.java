@@ -25,10 +25,6 @@ public class DailyBatchTasks {
     return jobService.completeFinished(targetDate);
   }
 
-  public long grade(LocalDate targetDate) {
-    return 0;
-  }
-
   public long stats(LocalDate targetDate) {
     return 0;
   }

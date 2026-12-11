@@ -182,6 +182,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 다섯 steps readCount와 writeCount가 모두 0이다 (D72)")
   void runWithoutTargetsCountsZero() throws Exception {
+    jdbc.update("DELETE FROM member WHERE email = 'batch-user@farm.com'");
     runAndWait(today.minusDays(1));
 
     mockMvc
