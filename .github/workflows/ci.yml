@@ -44,7 +44,13 @@ jobs:
         env:
           ADMIN_EMAIL: shell-admin@example.com
           ADMIN_PASSWORD: ShellAdmin1234
-        run: ./gradlew test --tests '*IntegrationTestBaseAdminEnvTest'
+        run: |
+          ./gradlew test --tests '*IntegrationTestBaseAdminEnvTest'
+          result=build/test-results/test/TEST-com.farmlink.support.IntegrationTestBaseAdminEnvTest.xml
+          if ! grep -q 'skipped="0"' "$result"; then
+            echo "::error::IntegrationTestBaseAdminEnvTest가 건너뛰었다. ADMIN_EMAIL이 테스트 JVM에 넘어가지 않았다."
+            exit 1
+          fi
       - name: OpenAPI 스냅샷 최신 여부
         if: steps.guard.outputs.run == 'true'
         run: |
