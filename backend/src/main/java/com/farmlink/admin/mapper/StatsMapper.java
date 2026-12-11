@@ -1,5 +1,6 @@
 package com.farmlink.admin.mapper;
 
+import com.farmlink.admin.domain.MonthlyStat;
 import java.time.LocalDate;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -10,4 +11,9 @@ public interface StatsMapper {
 
   void upsertDaily(
       @Param("statDate") LocalDate statDate, @Param("regionCodes") List<String> regionCodes);
+
+  List<MonthlyStat> findMonthly(
+      @Param("from") LocalDate from,
+      @Param("to") LocalDate to,
+      @Param("regionCode") String regionCode);
 }

@@ -50,4 +50,26 @@ public final class StatsFixture {
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "COMPLETED");
     WorkScheduleFixture.attended(jdbc, applicationId, workerId, workDate, "SYSTEM");
   }
+
+  public static void dailyStat(
+      JdbcTemplate jdbc,
+      LocalDate statDate,
+      String regionCode,
+      int postedCount,
+      int headcountSum,
+      int acceptedCount,
+      int applicationCount,
+      long settlementAmount) {
+    jdbc.update(
+        "INSERT INTO daily_stat (stat_date, region_code, posted_count, headcount_sum,"
+            + " accepted_count, application_count, settlement_amount)"
+            + " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        statDate,
+        regionCode,
+        postedCount,
+        headcountSum,
+        acceptedCount,
+        applicationCount,
+        settlementAmount);
+  }
 }
