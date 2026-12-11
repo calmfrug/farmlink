@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.IntegrationTestBase;
@@ -37,6 +38,7 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
 
   @Autowired DailyBatchTasks dailyBatchTasks;
   @Autowired ApplicationMapper mapper;
+  @Autowired ApplicationService applicationService;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
@@ -91,6 +93,53 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
     assertThat(status("job_post", started)).isEqualTo("CLOSED");
     assertThat(status("job_application", aToStarted)).isEqualTo("CANCELED");
     assertThat(status("job_application", dToStarted)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) 같은 작업자가 id가 큰 공고에 먼저, 작은 공고에 나중에 지원해 지원 id 순서와 공고 id 순서가 엇갈려도 정지의 지원 취소와 모집 마감 배치가 교착 없이 두 쪽 모두 성공한다")
+  void closeRecruitingDoesNotDeadlockWithSuspendLockingTwoApplicationsInIdOrder() throws Exception {
+    long w = MemberFixture.insert(jdbc, encoder, "crc-w@farm.com", "USER", "ACTIVE");
+    long c = MemberFixture.insert(jdbc, encoder, "crc-c@farm.com", "USER", "ACTIVE");
+    long d = MemberFixture.insert(jdbc, encoder, "crc-d@farm.com", "USER", "ACTIVE");
+    long jobLow = JobFixture.insert(jdbc, c, "OPEN", CREATED_AT, List.of(TARGET));
+    long jobHigh = JobFixture.insert(jdbc, c, "OPEN", CREATED_AT, List.of(TARGET));
+    long appToJobHigh = ApplicationFixture.insert(jdbc, jobHigh, w, "APPLIED");
+    long appToJobLow = ApplicationFixture.insert(jdbc, jobLow, w, "APPLIED");
+    for (int i = 0; i < HISTORY; i++) {
+      ApplicationFixture.insert(jdbc, JobFixture.insert(jdbc, c, "COMPLETED"), d, "CANCELED");
+    }
+    jdbc.execute("ANALYZE TABLE job_application");
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch suspendLocked = new CountDownLatch(1);
+
+    String suspendOutcome;
+    String batchOutcome;
+    try (var executor = Executors.newFixedThreadPool(1)) {
+      Future<String> batch =
+          executor.submit(() -> {
+            suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return outcome(() -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
+          });
+      suspendOutcome =
+          outcome(() ->
+              tx.execute(s -> {
+                mapper.findByIdForUpdate(appToJobHigh);
+                suspendLocked.countDown();
+                awaitDoneOrLockWait(batch);
+                return applicationService.cancelAppliedByMember(w);
+              }));
+      batchOutcome = batch.get();
+    }
+
+    assertThat(appToJobHigh).isLessThan(appToJobLow);
+    assertThat(jobLow).isLessThan(jobHigh);
+    assertThat(suspendOutcome).isEqualTo("OK");
+    assertThat(batchOutcome).isEqualTo("OK");
+    assertThat(status("job_post", jobLow)).isEqualTo("CLOSED");
+    assertThat(status("job_post", jobHigh)).isEqualTo("CLOSED");
+    assertThat(status("job_application", appToJobHigh)).isEqualTo("CANCELED");
+    assertThat(status("job_application", appToJobLow)).isEqualTo("CANCELED");
   }
 
   private static void awaitDoneOrLockWait(Future<?> batch) {
