@@ -1,5 +1,9 @@
 package com.farmlink.support;
 
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.context.ActiveProfiles;
@@ -30,8 +34,25 @@ public abstract class IntegrationTestBase {
   }
 
   public static String jdbcUrl() {
-    return "jdbc:mysql://%s:%d/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
-        .formatted(MYSQL.getHost(), MYSQL.getMappedPort(3306));
+    return jdbcUrl("farmlink");
+  }
+
+  public static String jdbcUrl(String database) {
+    return "jdbc:mysql://%s:%d/%s?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul"
+        .formatted(MYSQL.getHost(), MYSQL.getMappedPort(3306), database);
+  }
+
+  public static String recreateDatabase(String database) {
+    try (Connection connection =
+            DriverManager.getConnection(jdbcUrl(""), "root", MYSQL.getPassword());
+        Statement statement = connection.createStatement()) {
+      statement.execute("DROP DATABASE IF EXISTS " + database);
+      statement.execute("CREATE DATABASE " + database);
+      statement.execute("GRANT ALL ON %s.* TO '%s'@'%%'".formatted(database, MYSQL.getUsername()));
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    }
+    return jdbcUrl(database);
   }
 
   public static String dbUsername() {

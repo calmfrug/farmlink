@@ -1,0 +1,151 @@
+package com.farmlink.job;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.farmlink.support.IntegrationTestBase;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
+
+class JobSearchExplainTest extends IntegrationTestBase {
+
+  private static final String REGION = "47";
+
+  private static String perfUrl;
+  private static LocalDate today;
+
+  @Autowired SqlSessionFactory sqlSessionFactory;
+
+  @BeforeAll
+  static void seedTenThousandPosts() throws SQLException {
+    perfUrl = recreateDatabase("farmlink_perf");
+    Flyway.configure()
+        .dataSource(perfUrl, dbUsername(), dbPassword())
+        .locations("classpath:db/migration")
+        .load()
+        .migrate();
+    try (Connection connection = connect()) {
+      ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/perf/job_post_10k.sql"));
+      try (ResultSet rs = connection.createStatement().executeQuery("SELECT CURDATE()")) {
+        rs.next();
+        today = rs.getObject(1, LocalDate.class);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 기본 목록 쿼리는 기본 검색 목록 인덱스 (status, created_at, id)를 쓴다")
+  void defaultListUsesStatusCreatedIndex() throws SQLException {
+    List<Map<String, Object>> plan = explain("search", listParams(null, null, null));
+
+    assertThat(table(plan, "j").get("key"))
+        .as(plan.toString())
+        .isEqualTo("idx_job_post_status_created");
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 기본 목록 건수 쿼리는 작성자 인덱스로 먼저 읽고 공고는 (poster_id, status) 인덱스만 읽는다 (ADR-036)")
+  void defaultCountReadsIndexesOnly() throws SQLException {
+    List<Map<String, Object>> plan = explain("countSearch", params(null, null, null));
+
+    assertThat(table(plan, "j").get("key"))
+        .as(plan.toString())
+        .isEqualTo("idx_job_post_poster_status");
+    assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
+    assertThat(table(plan, "m").get("key")).as(plan.toString()).isEqualTo("idx_member_type_status");
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 지역+기간 목록 쿼리는 지역 + 기간 조건 인덱스를 쓴다")
+  void regionPeriodListUsesRegionIndex() throws SQLException {
+    List<Map<String, Object>> plan =
+        explain("search", listParams(REGION, today, today.plusDays(14)));
+
+    assertThat(table(plan, "j").get("key"))
+        .as(plan.toString())
+        .isEqualTo("idx_job_post_region_status_first_work_date");
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 지역+기간 건수 쿼리는 지역 + 기간 조건 인덱스를 쓴다")
+  void regionPeriodCountUsesRegionIndex() throws SQLException {
+    List<Map<String, Object>> plan =
+        explain("countSearch", params(REGION, today, today.plusDays(14)));
+
+    assertThat(table(plan, "j").get("key"))
+        .as(plan.toString())
+        .isEqualTo("idx_job_post_region_status_first_work_date");
+  }
+
+  private static Map<String, Object> params(
+      String regionCode, LocalDate dateFrom, LocalDate dateTo) {
+    Map<String, Object> params = new HashMap<>();
+    params.put("regionCode", regionCode);
+    params.put("dateFrom", dateFrom);
+    params.put("dateTo", dateTo);
+    return params;
+  }
+
+  private static Map<String, Object> listParams(
+      String regionCode, LocalDate dateFrom, LocalDate dateTo) {
+    Map<String, Object> params = params(regionCode, dateFrom, dateTo);
+    params.put("orderBy", "j.created_at DESC, j.id DESC");
+    params.put("today", today);
+    params.put("limit", 20);
+    params.put("offset", 0L);
+    return params;
+  }
+
+  private List<Map<String, Object>> explain(String statement, Map<String, Object> params)
+      throws SQLException {
+    BoundSql bound =
+        sqlSessionFactory
+            .getConfiguration()
+            .getMappedStatement("com.farmlink.job.mapper.JobMapper." + statement)
+            .getBoundSql(params);
+    List<Map<String, Object>> rows = new ArrayList<>();
+    try (Connection connection = connect();
+        PreparedStatement ps = connection.prepareStatement("EXPLAIN " + bound.getSql())) {
+      List<ParameterMapping> mappings = bound.getParameterMappings();
+      for (int i = 0; i < mappings.size(); i++) {
+        ps.setObject(i + 1, params.get(mappings.get(i).getProperty()));
+      }
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          Map<String, Object> row = new LinkedHashMap<>();
+          for (String column : List.of("table", "type", "key", "rows", "Extra")) {
+            row.put(column, rs.getObject(column));
+          }
+          rows.add(row);
+        }
+      }
+    }
+    return rows;
+  }
+
+  private static Map<String, Object> table(List<Map<String, Object>> plan, String alias) {
+    return plan.stream().filter(row -> alias.equals(row.get("table"))).findFirst().orElseThrow();
+  }
+
+  private static Connection connect() throws SQLException {
+    return DriverManager.getConnection(perfUrl, dbUsername(), dbPassword());
+  }
+}
