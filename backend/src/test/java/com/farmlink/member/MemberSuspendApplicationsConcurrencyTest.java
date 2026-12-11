@@ -22,11 +22,12 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Mockito;
 import org.mockito.invocation.InvocationOnMock;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,12 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
   private final CountDownLatch suspendUpdatedApplications = new CountDownLatch(1);
   private final CountDownLatch acceptReachedMemberLock = new CountDownLatch(1);
 
+  private enum Order {
+    SIMULTANEOUS,
+    SUSPEND_FIRST,
+    OTHERS_FIRST
+  }
+
   @AfterEach
   void cleanUp() {
     Mockito.reset(memberMapper);
@@ -68,10 +75,10 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
   }
 
   @ParameterizedTest
-  @ValueSource(longs = {0, 50})
+  @EnumSource(Order.class)
   @DisplayName(
-      "[MEM-06] 구인자 P의 정지 1건과 서로 다른 작업자 지원 99건을 동시에 보내면 그 공고에 APPLIED 지원이 남지 않고 정지 뒤 지원은 404 NOT_FOUND다")
-  void suspendVersusApplyToPostersJob(long suspendDelayMillis) throws Exception {
+      "[MEM-06] 구인자 P의 정지 1건과 서로 다른 작업자 지원 99건을 동시에(또는 한쪽을 먼저 끝내고) 보내면 그 공고에 APPLIED 지원이 남지 않고 정지 뒤 지원은 404 NOT_FOUND다")
+  void suspendVersusApplyToPostersJob(Order order) throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long posterId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
     long jobId = openJob(posterId);
@@ -82,19 +89,29 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
       MemberFixture.insert(jdbc, passwordEncoder, email, "USER", "ACTIVE");
       workers.add(login(email));
     }
-    List<Callable<String>> calls = new ArrayList<>();
-    CountDownLatch start = new CountDownLatch(1);
-    calls.add(suspendCall(posterId, admin, start, suspendDelayMillis));
-    for (MockHttpSession worker : workers) {
-      calls.add(
-          call(() -> withToken(post("/api/jobs/{id}/applications", jobId)).session(worker), start));
-    }
-
-    List<String> results = race(calls, start);
+    List<String> results =
+        run(
+            order,
+            start -> suspendCall(posterId, admin, start),
+            start -> {
+              List<Callable<String>> applies = new ArrayList<>();
+              for (MockHttpSession worker : workers) {
+                applies.add(
+                    call(
+                        () -> withToken(post("/api/jobs/{id}/applications", jobId)).session(worker),
+                        start));
+              }
+              return applies;
+            });
 
     assertThat(results.get(0)).isEqualTo("200");
-    assertThat(results.subList(1, results.size()))
-        .allMatch(r -> r.equals("201") || r.equals("404 NOT_FOUND"));
+    List<String> applies = results.subList(1, results.size());
+    assertThat(applies).allMatch(r -> r.equals("201") || r.equals("404 NOT_FOUND"));
+    if (order == Order.SUSPEND_FIRST) {
+      assertThat(applies).allMatch(r -> r.equals("404 NOT_FOUND"));
+    } else if (order == Order.OTHERS_FIRST) {
+      assertThat(applies).allMatch(r -> r.equals("201"));
+    }
     assertThat(count("job_post_id = ? AND status = 'APPLIED'", jobId)).isZero();
     assertThat(count("job_post_id = ? AND canceled_by = 'SYSTEM'", jobId))
         .isEqualTo(results.stream().filter(r -> r.equals("201")).count());
@@ -104,37 +121,35 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
   }
 
   @ParameterizedTest
-  @ValueSource(longs = {0, 100})
+  @EnumSource(Order.class)
   @DisplayName(
-      "[MEM-06] 작업자 W가 낸 APPLIED 지원에 W의 정지 1건과 구인자의 수락 99건을 동시에 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE, 수락이 먼저면 ACCEPTED 유지이며 APPLIED로 남지 않는다")
-  void suspendWorkerVersusAccept(long accepterDelayMillis) throws Exception {
+      "[MEM-06] 작업자 W가 낸 APPLIED 지원에 W의 정지 1건과 구인자의 수락 99건을 동시에(또는 한쪽을 먼저 끝내고) 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE, 수락이 먼저면 ACCEPTED 유지이며 APPLIED로 남지 않는다")
+  void suspendWorkerVersusAccept(Order order) throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long workerId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
     long posterId =
         MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
 
-    List<String> accepts =
-        suspendVersusAccepts(workerId, COUNTERPART_EMAIL, applicationId, accepterDelayMillis);
+    List<String> accepts = suspendVersusAccepts(order, workerId, COUNTERPART_EMAIL, applicationId);
 
-    assertAcceptOutcome(applicationId, accepts);
+    assertAcceptOutcome(order, applicationId, accepts, false);
   }
 
   @ParameterizedTest
-  @ValueSource(longs = {0, 100})
+  @EnumSource(Order.class)
   @DisplayName(
-      "[MEM-06] 구인자 P의 공고에 온 APPLIED 지원에 P의 정지 1건과 P의 수락 99건을 동시에 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE 또는 401, 수락이 먼저면 ACCEPTED 유지다")
-  void suspendPosterVersusAccept(long accepterDelayMillis) throws Exception {
+      "[MEM-06] 구인자 P의 공고에 온 APPLIED 지원에 P의 정지 1건과 P의 수락 99건을 동시에(또는 한쪽을 먼저 끝내고) 보내면 정지가 먼저면 CANCELED(SYSTEM)이고 수락은 모두 INVALID_STATE 또는 401(정지 커밋 뒤 요청), 수락이 먼저면 ACCEPTED 유지다")
+  void suspendPosterVersusAccept(Order order) throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long posterId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
     long workerId =
         MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
 
-    List<String> accepts =
-        suspendVersusAccepts(posterId, PARTY_EMAIL, applicationId, accepterDelayMillis);
+    List<String> accepts = suspendVersusAccepts(order, posterId, PARTY_EMAIL, applicationId);
 
-    assertAcceptOutcome(applicationId, accepts);
+    assertAcceptOutcome(order, applicationId, accepts, true);
   }
 
   @Test
@@ -148,10 +163,11 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
     holdSuspendCommitUntilAcceptArrives();
 
-    List<String> accepts = suspendVersusAccepts(workerId, COUNTERPART_EMAIL, applicationId, 0);
+    List<String> accepts =
+        suspendVersusAccepts(Order.SIMULTANEOUS, workerId, COUNTERPART_EMAIL, applicationId);
 
     assertThat(accepts).allMatch(r -> r.equals("409 INVALID_STATE"));
-    assertAcceptOutcome(applicationId, accepts);
+    assertAcceptOutcome(Order.SIMULTANEOUS, applicationId, accepts, false);
   }
 
   @Test
@@ -165,10 +181,11 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
     long applicationId = ApplicationFixture.insert(jdbc, openJob(posterId), workerId, "APPLIED");
     holdSuspendCommitUntilAcceptArrives();
 
-    List<String> accepts = suspendVersusAccepts(posterId, PARTY_EMAIL, applicationId, 0);
+    List<String> accepts =
+        suspendVersusAccepts(Order.SIMULTANEOUS, posterId, PARTY_EMAIL, applicationId);
 
     assertThat(accepts).allMatch(r -> r.equals("409 INVALID_STATE") || r.equals("401"));
-    assertAcceptOutcome(applicationId, accepts);
+    assertAcceptOutcome(Order.SIMULTANEOUS, applicationId, accepts, true);
   }
 
   @Test
@@ -192,8 +209,7 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
 
       List<String> results =
           race(
-              List.of(
-                  suspendCall(a, copyOf(admin), start, 0), suspendCall(b, copyOf(admin), start, 0)),
+              List.of(suspendCall(a, copyOf(admin), start), suspendCall(b, copyOf(admin), start)),
               start);
 
       assertThat(results).containsExactly("200", "200");
@@ -248,73 +264,102 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
   }
 
   @ParameterizedTest
-  @ValueSource(longs = {0, 50})
-  @DisplayName("[MEM-06] 작업자 W의 정지 1건과 W 본인의 지원 99건(서로 다른 공고)을 동시에 보내면 W의 APPLIED 지원이 남지 않는다")
-  void suspendWorkerVersusOwnApplies(long suspendDelayMillis) throws Exception {
+  @EnumSource(Order.class)
+  @DisplayName(
+      "[MEM-06] 작업자 W의 정지 1건과 W 본인의 지원 99건(서로 다른 공고)을 동시에(또는 한쪽을 먼저 끝내고) 보내면 W의 APPLIED 지원이 남지 않는다")
+  void suspendWorkerVersusOwnApplies(Order order) throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     long workerId = MemberFixture.insert(jdbc, passwordEncoder, PARTY_EMAIL, "USER", "ACTIVE");
     long posterId =
         MemberFixture.insert(jdbc, passwordEncoder, COUNTERPART_EMAIL, "USER", "ACTIVE");
     MockHttpSession admin = login(ADMIN_EMAIL);
     MockHttpSession worker = login(PARTY_EMAIL);
-    CountDownLatch start = new CountDownLatch(1);
-    List<Callable<String>> calls = new ArrayList<>();
-    calls.add(suspendCall(workerId, admin, start, suspendDelayMillis));
+    List<Long> jobIds = new ArrayList<>();
     for (int i = 0; i < OTHERS; i++) {
-      long jobId = openJob(posterId);
-      calls.add(
-          call(
-              () -> withToken(post("/api/jobs/{id}/applications", jobId)).session(copyOf(worker)),
-              start));
+      jobIds.add(openJob(posterId));
     }
 
-    List<String> results = race(calls, start);
+    List<String> results =
+        run(
+            order,
+            start -> suspendCall(workerId, admin, start),
+            start -> {
+              List<Callable<String>> applies = new ArrayList<>();
+              for (long jobId : jobIds) {
+                applies.add(
+                    call(
+                        () ->
+                            withToken(post("/api/jobs/{id}/applications", jobId))
+                                .session(copyOf(worker)),
+                        start));
+              }
+              return applies;
+            });
 
     assertThat(results.get(0)).isEqualTo("200");
-    assertThat(results.subList(1, results.size()))
+    List<String> applies = results.subList(1, results.size());
+    assertThat(applies)
         .allMatch(r ->
             r.equals("201")
                 || r.equals("401")
                 || r.equals("404 NOT_FOUND")
                 || r.equals("409 INVALID_STATE"));
+    if (order == Order.SUSPEND_FIRST) {
+      assertThat(applies).allMatch(r -> r.equals("401"));
+    } else if (order == Order.OTHERS_FIRST) {
+      assertThat(applies).allMatch(r -> r.equals("201"));
+    }
     assertThat(count("applicant_id = ? AND status = 'APPLIED'", workerId)).isZero();
     assertThat(count("applicant_id = ? AND canceled_by = 'SYSTEM'", workerId))
         .isEqualTo(results.stream().filter(r -> r.equals("201")).count());
   }
 
   private List<String> suspendVersusAccepts(
-      long suspendedId, String accepterEmail, long applicationId, long accepterDelayMillis)
-      throws Exception {
+      Order order, long suspendedId, String accepterEmail, long applicationId) throws Exception {
     MockHttpSession admin = login(ADMIN_EMAIL);
     MockHttpSession accepter = login(accepterEmail);
-    CountDownLatch start = new CountDownLatch(1);
-    List<Callable<String>> calls = new ArrayList<>();
-    calls.add(suspendCall(suspendedId, admin, start, 0));
-    for (int i = 0; i < OTHERS; i++) {
-      calls.add(
-          call(
-              () -> {
-                pause(accepterDelayMillis);
-                if (commitHeld) {
-                  awaitQuietly(suspendUpdatedApplications);
-                }
-                return withToken(post("/api/applications/{id}/accept", applicationId))
-                    .session(copyOf(accepter));
-              },
-              start));
-    }
-    List<String> results = race(calls, start);
+    List<String> results =
+        run(
+            order,
+            start -> suspendCall(suspendedId, admin, start),
+            start -> {
+              List<Callable<String>> accepts = new ArrayList<>();
+              for (int i = 0; i < OTHERS; i++) {
+                accepts.add(
+                    call(
+                        () -> {
+                          if (commitHeld) {
+                            awaitQuietly(suspendUpdatedApplications);
+                          }
+                          return withToken(post("/api/applications/{id}/accept", applicationId))
+                              .session(copyOf(accepter));
+                        },
+                        start));
+              }
+              return accepts;
+            });
     assertThat(results.get(0)).isEqualTo("200");
     return results.subList(1, results.size());
   }
 
-  private void assertAcceptOutcome(long applicationId, List<String> accepts) {
+  private void assertAcceptOutcome(
+      Order order, long applicationId, List<String> accepts, boolean accepterSuspended) {
     String applicationStatus =
         jdbc.queryForObject(
             "SELECT status FROM job_application WHERE id = ?", String.class, applicationId);
     long accepted = accepts.stream().filter(r -> r.equals("200")).count();
-    assertThat(accepts)
-        .allMatch(r -> r.equals("200") || r.equals("409 INVALID_STATE") || r.equals("401"));
+    if (accepterSuspended) {
+      assertThat(accepts)
+          .allMatch(r -> r.equals("200") || r.equals("409 INVALID_STATE") || r.equals("401"));
+    } else {
+      assertThat(accepts).allMatch(r -> r.equals("200") || r.equals("409 INVALID_STATE"));
+    }
+    if (order == Order.SUSPEND_FIRST) {
+      assertThat(applicationStatus).isEqualTo("CANCELED");
+      assertThat(accepts).allMatch(r -> r.equals(accepterSuspended ? "401" : "409 INVALID_STATE"));
+    } else if (order == Order.OTHERS_FIRST) {
+      assertThat(applicationStatus).isEqualTo("ACCEPTED");
+    }
     if (applicationStatus.equals("CANCELED")) {
       assertThat(accepted).isZero();
       assertThat(
@@ -349,14 +394,6 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
     }
   }
 
-  private static void pause(long millis) {
-    try {
-      Thread.sleep(millis);
-    } catch (InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
-  }
-
   private long count(String where, long id) {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM job_application WHERE " + where, Long.class, id);
@@ -371,17 +408,44 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
         List.of(LocalDate.now().plusDays(3)));
   }
 
-  private Callable<String> suspendCall(
-      long memberId, MockHttpSession admin, CountDownLatch start, long delayMillis) {
+  private Callable<String> suspendCall(long memberId, MockHttpSession admin, CountDownLatch start) {
     return call(
-        () -> {
-          pause(delayMillis);
-          return withToken(post("/api/admin/members/{id}/suspend", memberId))
-              .session(admin)
-              .contentType(MediaType.APPLICATION_JSON)
-              .content(REASON_BODY);
-        },
+        () ->
+            withToken(post("/api/admin/members/{id}/suspend", memberId))
+                .session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(REASON_BODY),
         start);
+  }
+
+  private static List<String> run(
+      Order order,
+      Function<CountDownLatch, Callable<String>> suspend,
+      Function<CountDownLatch, List<Callable<String>>> others)
+      throws Exception {
+    if (order == Order.SIMULTANEOUS) {
+      CountDownLatch start = new CountDownLatch(1);
+      List<Callable<String>> calls = new ArrayList<>();
+      calls.add(suspend.apply(start));
+      calls.addAll(others.apply(start));
+      return race(calls, start);
+    }
+    CountDownLatch suspendStart = new CountDownLatch(1);
+    CountDownLatch othersStart = new CountDownLatch(1);
+    List<Callable<String>> suspendCalls = List.of(suspend.apply(suspendStart));
+    List<Callable<String>> otherCalls = others.apply(othersStart);
+    List<String> suspendResult;
+    List<String> otherResults;
+    if (order == Order.SUSPEND_FIRST) {
+      suspendResult = race(suspendCalls, suspendStart);
+      otherResults = race(otherCalls, othersStart);
+    } else {
+      otherResults = race(otherCalls, othersStart);
+      suspendResult = race(suspendCalls, suspendStart);
+    }
+    List<String> results = new ArrayList<>(suspendResult);
+    results.addAll(otherResults);
+    return results;
   }
 
   private Callable<String> call(
