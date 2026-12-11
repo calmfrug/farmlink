@@ -4,7 +4,7 @@ import com.farmlink.job.domain.JobSort;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
 
-@DateFromNotAfterDateTo
+@JobSearchPeriod
 public record JobSearchRequest(
     String regionCode,
     String cropCode,

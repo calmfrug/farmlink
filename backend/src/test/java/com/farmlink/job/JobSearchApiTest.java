@@ -17,10 +17,13 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -30,6 +33,7 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   private static final String DATE_MESSAGE = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
   private static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
   private static final String TYPE_MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
+  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -172,6 +176,44 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("dateTo"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(DATE_MESSAGE));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "+10000-01-01, , dateFrom",
+    ", +10000-01-01, dateTo",
+    "0999-12-31, , dateFrom",
+    "0999-12-31, +10000-01-01, dateFrom",
+    "+10000-01-01, 2031-03-01, dateFrom"
+  })
+  @DisplayName(
+      "[JOB-03] dateFrom·dateTo가 MySQL DATE 범위 밖이면 400 INVALID_INPUT이고 둘 다 밖이면 field dateFrom 하나만 온다")
+  void searchRejectsDateOutOfMysqlRange(String dateFrom, String dateTo, String field)
+      throws Exception {
+    MockHttpServletRequestBuilder request = get("/api/jobs");
+    if (dateFrom != null) {
+      request.param("dateFrom", dateFrom);
+    }
+    if (dateTo != null) {
+      request.param("dateTo", dateTo);
+    }
+    mockMvc
+        .perform(request)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(DATE_RANGE_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] dateFrom = 1000-01-01, dateTo = 9999-12-31이면 범위 안이라 200이다")
+  void searchAcceptsMysqlDateBounds() throws Exception {
+    long id = job(posterId, "OPEN", 1, D.plusDays(5), D.plusDays(7));
+    mockMvc
+        .perform(get("/api/jobs").param("dateFrom", "1000-01-01").param("dateTo", "9999-12-31"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
   }
 
   @Test
