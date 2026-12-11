@@ -1,0 +1,5 @@
+# MapperSqlTest 여러 행 UPDATE·DELETE 예외. "매퍼 파일 문 id"<TAB>이유. 줄은 줄기만 한다.
+application/ApplicationMapper.xml attendPending	lockPendingScheduleIds가 같은 행을 id 오름차순으로 먼저 잠근다
+application/ApplicationMapper.xml attendPendingBefore	lockPendingScheduleIds가 같은 행을 id 오름차순으로 먼저 잠근다
+application/ApplicationMapper.xml deletePendingFrom	lockPendingScheduleIds가 같은 행을 id 오름차순으로 먼저 잠근다
+common/CommonCodeMapper.xml update	WHERE group_code·code가 복합 PK라 한 행만 바꾼다
