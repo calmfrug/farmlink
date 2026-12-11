@@ -186,8 +186,19 @@ public class MemberService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public List<MemberLock> lockForShare(Collection<Long> ids) {
-    return lockMixed(List.of(), ids);
+  public void lockForShare(Collection<Long> ids) {
+    lockMixed(List.of(), ids);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<MemberLock> lockForShare(Collection<Long> ids, Long activeId) {
+    List<MemberLock> locks = lockMixed(List.of(), ids);
+    boolean active =
+        locks.stream().anyMatch(l -> l.id().equals(activeId) && l.status() == MemberStatus.ACTIVE);
+    if (!active) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return locks;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

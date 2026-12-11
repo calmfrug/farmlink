@@ -83,7 +83,7 @@ class JobFileServiceTest {
             fileStorage,
             publisher,
             CLOCK);
-    when(memberService.lockForShare(List.of(POSTER_ID)))
+    when(memberService.lockForShare(List.of(POSTER_ID), POSTER_ID))
         .thenReturn(List.of(new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
   }
 
@@ -134,7 +134,7 @@ class JobFileServiceTest {
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
     verify(mapper).updateStatus(JOB_ID, JobStatus.OPEN, null, NOW);
-    verify(memberService, never()).lockForShare(any());
+    verify(memberService, never()).lockForShare(any(), any());
   }
 
   @Test
@@ -160,10 +160,10 @@ class JobFileServiceTest {
 
     InOrder order = inOrder(mapper, memberService);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).insertFile(any(JobPostFile.class));
     verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any());
+    verify(memberService).lockForShare(any(), any());
   }
 
   @Test
@@ -178,10 +178,10 @@ class JobFileServiceTest {
 
     InOrder order = inOrder(mapper, memberService);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).deleteFile(FILE_ID);
     verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any());
+    verify(memberService).lockForShare(any(), any());
   }
 
   @Test

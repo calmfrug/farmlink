@@ -84,7 +84,7 @@ class MemberLockMixedTest extends IntegrationTestBase {
 
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(tx -> {
-          List<MemberLock> locks = memberService.lockForShare(List.of(second, first));
+          List<MemberLock> locks = memberService.lockForShare(List.of(second, first), second);
 
           assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
           assertThat(

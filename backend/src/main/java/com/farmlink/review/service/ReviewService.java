@@ -11,7 +11,6 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
-import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.review.domain.Review;
@@ -60,9 +59,7 @@ public class ReviewService {
       jobService.requireViewable(peeked.jobPostId(), new Viewer(reviewerId, false));
       throw new BusinessException(ErrorCode.FORBIDDEN);
     }
-    List<MemberLock> locks =
-        memberService.lockForShare(List.of(peeked.posterId(), peeked.workerId()));
-    requireActive(reviewerId, locks);
+    memberService.lockForShare(List.of(peeked.posterId(), peeked.workerId()), reviewerId);
     ApplicationParties parties = applicationService.getParties(applicationId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireWritable(parties, reviewerIsPoster, now.toLocalDate());
@@ -88,14 +85,6 @@ public class ReviewService {
             .map(ReviewService::toItem)
             .toList();
     return PageResponse.of(content, page, mapper.countReceived(memberId));
-  }
-
-  private static void requireActive(Long memberId, List<MemberLock> locks) {
-    boolean active =
-        locks.stream().anyMatch(l -> l.id().equals(memberId) && l.status() == MemberStatus.ACTIVE);
-    if (!active) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
-    }
   }
 
   private static void requireWritable(

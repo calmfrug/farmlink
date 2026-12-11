@@ -26,6 +26,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.settlement.service.SettlementService;
+import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -128,6 +129,21 @@ class ApplicationAcceptServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "[APP-02] 정원이 찬 공고에서 정지로 취소된 지원을 수락하면 INVALID_STATE가 아니라 HEADCOUNT_FULL이다 (검사 4가 6·7보다 앞)")
+  void headcountFullBeforeSuspendedApplicant() {
+    given(
+        JobStatus.CLOSED,
+        TODAY.plusDays(3),
+        3,
+        3,
+        ApplicationStatus.CANCELED,
+        MemberStatus.SUSPENDED);
+
+    assertInvalidState(ErrorCode.HEADCOUNT_FULL);
+  }
+
+  @Test
   @DisplayName("[APP-02] 수락은 job_post, 지원자·구인자 member FOR SHARE, 지원 FOR UPDATE, 근무 INSERT 순서로 호출한다")
   void acceptLocksInOrder() {
     given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
@@ -137,11 +153,11 @@ class ApplicationAcceptServiceTest {
 
     InOrder order = inOrder(jobService, memberService, mapper);
     order.verify(jobService).lockOwnedForUpdate(JOB_ID, POSTER_ID);
-    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID), WORKER_ID);
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
     order.verify(mapper).insertSchedules(any(), any(), any());
     verify(jobService).lockOwnedForUpdate(any(), any());
-    verify(memberService).lockForShare(any());
+    verify(memberService).lockForShare(any(), any());
     verify(mapper).findByIdForUpdate(any());
   }
 
@@ -207,9 +223,9 @@ class ApplicationAcceptServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
-    when(memberService.lockForShare(List.of(WORKER_ID, POSTER_ID)))
-        .thenReturn(
-            List.of(
+    when(memberService.lockForShare(eq(List.of(WORKER_ID, POSTER_ID)), any()))
+        .thenAnswer(
+            MemberLockAnswer.lockedAs(
                 new MemberLock(WORKER_ID, MemberType.USER, applicantStatus),
                 new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
   }

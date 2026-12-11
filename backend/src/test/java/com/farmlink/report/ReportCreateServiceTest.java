@@ -3,6 +3,7 @@ package com.farmlink.report;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -29,6 +30,7 @@ import com.farmlink.report.dto.ReportCreateRequest;
 import com.farmlink.report.dto.ReportItem;
 import com.farmlink.report.mapper.ReportMapper;
 import com.farmlink.report.service.ReportService;
+import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -71,9 +73,9 @@ class ReportCreateServiceTest {
     when(mapper.existsJobPost(JOB_ID)).thenReturn(true);
     when(job.getId()).thenReturn(JOB_ID);
     when(jobService.lockForShare(JOB_ID)).thenReturn(job);
-    when(memberService.lockForShare(any()))
-        .thenReturn(
-            List.of(
+    when(memberService.lockForShare(any(), any()))
+        .thenAnswer(
+            MemberLockAnswer.lockedAs(
                 new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE),
                 new MemberLock(REPORTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
     when(commonCodeService.findNameIncludingInactive("REPORT_REASON", "NO_SHOW")).thenReturn("노쇼");
@@ -106,7 +108,7 @@ class ReportCreateServiceTest {
     InOrder order = inOrder(applicationService, jobService, memberService, mapper);
     order.verify(applicationService).peekParties(APPLICATION_ID);
     order.verify(jobService).lockForShare(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(REPORTER_ID, TARGET_ID));
+    order.verify(memberService).lockForShare(List.of(REPORTER_ID, TARGET_ID), REPORTER_ID);
     order.verify(applicationService).getParties(APPLICATION_ID);
     ArgumentCaptor<Report> saved = ArgumentCaptor.forClass(Report.class);
     order.verify(mapper).insert(saved.capture());
@@ -154,11 +156,12 @@ class ReportCreateServiceTest {
   @DisplayName("[RPT-01] 판정 5까지 통과한 신고자가 잠그기 전에 정지·탈퇴되면 잠근 뒤 409 INVALID_STATE이고 저장하지 않는다")
   void reporterNotActiveAfterLockIsInvalidState(MemberStatus status) {
     givenApplicationPostedBy(REPORTER_ID);
-    when(memberService.lockForShare(any()))
-        .thenReturn(
-            List.of(
+    doAnswer(
+            MemberLockAnswer.lockedAs(
                 new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE),
-                new MemberLock(REPORTER_ID, MemberType.USER, status)));
+                new MemberLock(REPORTER_ID, MemberType.USER, status)))
+        .when(memberService)
+        .lockForShare(any(), any());
 
     assertThatThrownBy(() -> service.create(REPORTER_ID, request(JOB_ID, APPLICATION_ID)))
         .isInstanceOfSatisfying(

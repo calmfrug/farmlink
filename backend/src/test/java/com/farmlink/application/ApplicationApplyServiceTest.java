@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -29,6 +30,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.settlement.service.SettlementService;
+import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -80,6 +82,22 @@ class ApplicationApplyServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-01] 볼 수 없는 공고에 잠근 뒤 SUSPENDED인 지원자가 지원하면 404 NOT_FOUND다 (검사 1이 2보다 앞)")
+  void notViewableBeforeSuspendedApplicant() {
+    givenJob(POSTER_ID, JobStatus.PENDING, TODAY.plusDays(2));
+    givenMembers(MemberStatus.SUSPENDED);
+    doThrow(new BusinessException(ErrorCode.NOT_FOUND))
+        .when(jobService)
+        .requireViewable(JOB_ID, new Viewer(WORKER_ID, false));
+
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
   @DisplayName("[APP-01] 지원은 job_post, 지원자·구인자 member FOR SHARE, member_block, 지원 INSERT 순서로 호출한다")
   void applyLocksInOrder() {
     givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
@@ -90,11 +108,11 @@ class ApplicationApplyServiceTest {
 
     InOrder order = inOrder(jobService, memberService, blockPolicy, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID), WORKER_ID);
     order.verify(blockPolicy).isBlocked(WORKER_ID, POSTER_ID);
     order.verify(mapper).insert(any());
     verify(jobService).lockForUpdate(any());
-    verify(memberService).lockForShare(any());
+    verify(memberService).lockForShare(any(), any());
   }
 
   @Test
@@ -169,9 +187,9 @@ class ApplicationApplyServiceTest {
   }
 
   private void givenMembers(MemberStatus workerStatus) {
-    when(memberService.lockForShare(any()))
-        .thenReturn(
-            List.of(
+    when(memberService.lockForShare(any(), any()))
+        .thenAnswer(
+            MemberLockAnswer.lockedAs(
                 new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
                 new MemberLock(WORKER_ID, MemberType.USER, workerStatus)));
   }

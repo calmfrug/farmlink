@@ -82,7 +82,7 @@ class JobUpdateServiceTest {
             mock(FileStorage.class),
             mock(ApplicationEventPublisher.class),
             CLOCK);
-    when(memberService.lockForShare(List.of(POSTER_ID)))
+    when(memberService.lockForShare(List.of(POSTER_ID), POSTER_ID))
         .thenReturn(List.of(new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
     when(post.getId()).thenReturn(JOB_ID);
     when(post.getPosterId()).thenReturn(POSTER_ID);
@@ -127,10 +127,10 @@ class JobUpdateServiceTest {
 
     InOrder order = inOrder(mapper, memberService);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID));
+    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).updatePost(post);
     verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any());
+    verify(memberService).lockForShare(any(), any());
   }
 
   @ParameterizedTest(name = "{0}")
@@ -181,7 +181,7 @@ class JobUpdateServiceTest {
     service.update(JOB_ID, POSTER_ID, request("description", "설명"));
 
     verifyAppliedStatus(JobStatus.OPEN);
-    verify(memberService, never()).lockForShare(any());
+    verify(memberService, never()).lockForShare(any(), any());
     verify(mapper, times(1)).findWorkDates(JOB_ID);
   }
 
