@@ -43,5 +43,13 @@ public interface SettlementMapper {
       @Param("role") SettlementRole role,
       @Param("status") SettlementStatus status);
 
+  List<SettlementRow> findRowsCreatedBetween(
+      @Param("fromAt") LocalDateTime fromAt,
+      @Param("toAt") LocalDateTime toAt,
+      @Param("limit") int limit);
+
+  long countCreatedBetween(
+      @Param("fromAt") LocalDateTime fromAt, @Param("toAt") LocalDateTime toAt);
+
   boolean existsUnpaidOf(@Param("memberId") Long memberId);
 }

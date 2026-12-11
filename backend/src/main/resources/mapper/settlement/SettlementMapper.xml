@@ -78,6 +78,20 @@
     WHERE <include refid="listFilter"/>
   </select>
 
+  <select id="findRowsCreatedBetween" resultType="com.farmlink.settlement.domain.SettlementRow">
+    SELECT <include refid="rowColumns"/>
+    FROM settlement s
+    <include refid="rowJoins"/>
+    WHERE s.created_at &gt;= #{fromAt} AND s.created_at &lt;= #{toAt}
+    ORDER BY s.created_at DESC, s.id DESC
+    LIMIT #{limit}
+  </select>
+
+  <select id="countCreatedBetween" resultType="long">
+    SELECT COUNT(*) FROM settlement s
+    WHERE s.created_at &gt;= #{fromAt} AND s.created_at &lt;= #{toAt}
+  </select>
+
   <insert id="insert">
     INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
                             status, created_at)

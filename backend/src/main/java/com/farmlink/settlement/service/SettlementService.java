@@ -13,7 +13,9 @@ import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.dto.SettlementParty;
 import com.farmlink.settlement.mapper.SettlementMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -55,6 +57,22 @@ public class SettlementService {
             .map(SettlementService::toItem)
             .toList();
     return PageResponse.of(content, page, mapper.count(memberId, role, status));
+  }
+
+  @Transactional(readOnly = true)
+  public long countCreatedBetween(LocalDate from, LocalDate to) {
+    return mapper.countCreatedBetween(from.atStartOfDay(), endOfDay(to));
+  }
+
+  @Transactional(readOnly = true)
+  public List<SettlementItem> listCreatedBetween(LocalDate from, LocalDate to, int limit) {
+    return mapper.findRowsCreatedBetween(from.atStartOfDay(), endOfDay(to), limit).stream()
+        .map(SettlementService::toItem)
+        .toList();
+  }
+
+  private static LocalDateTime endOfDay(LocalDate date) {
+    return date.atTime(LocalTime.of(23, 59, 59));
   }
 
   @Transactional

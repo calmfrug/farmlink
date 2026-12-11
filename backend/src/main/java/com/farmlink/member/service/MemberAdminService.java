@@ -72,14 +72,30 @@ public class MemberAdminService {
   @Transactional(readOnly = true)
   public PageResponse<MemberAdminDetail> search(
       AdminMemberSearchRequest request, PageRequest page) {
-    String keyword = request.keyword() == null ? "" : request.keyword().strip();
-    String nameKeyword = keyword.isEmpty() ? null : escapeLike(keyword);
-    String emailKeyword = keyword.isEmpty() ? null : escapeLike(EmailNormalizer.normalize(keyword));
+    Keywords keywords = Keywords.of(request);
     List<MemberAdminDetail> content =
-        mapper.search(request, nameKeyword, emailKeyword, page.size(), page.offset()).stream()
+        mapper
+            .search(request, keywords.name(), keywords.email(), page.size(), page.offset())
+            .stream()
             .map(member -> toDetail(member, null))
             .toList();
-    return PageResponse.of(content, page, mapper.countSearch(request, nameKeyword, emailKeyword));
+    return PageResponse.of(content, page, count(request));
+  }
+
+  @Transactional(readOnly = true)
+  public long count(AdminMemberSearchRequest request) {
+    Keywords keywords = Keywords.of(request);
+    return mapper.countSearch(request, keywords.name(), keywords.email());
+  }
+
+  private record Keywords(String name, String email) {
+    static Keywords of(AdminMemberSearchRequest request) {
+      String keyword = request.keyword() == null ? "" : request.keyword().strip();
+      if (keyword.isEmpty()) {
+        return new Keywords(null, null);
+      }
+      return new Keywords(escapeLike(keyword), escapeLike(EmailNormalizer.normalize(keyword)));
+    }
   }
 
   @Transactional(readOnly = true)
