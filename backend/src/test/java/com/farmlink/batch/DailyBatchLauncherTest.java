@@ -23,7 +23,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -45,6 +50,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
   private static final LocalDate OTHER = LocalDate.of(2031, 3, 30);
+  private static final int CONCURRENT_RUNS = 8;
   private static final List<String> ALL_STEPS =
       List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE", "STATS");
 
@@ -98,6 +104,37 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.INVALID_STATE);
     assertThat(BatchFixture.executionIds(jdbc)).containsExactly(first.id());
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 실행 중 Job이 없을 때 8개 스레드가 서로 다른 targetDate로 동시에 수동 실행하면 1건만 시작되고 나머지 7건은 409 INVALID_STATE이며 JobExecution은 1건이다")
+  void concurrentRunsStartOnlyOne() throws Exception {
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<String>> futures = new ArrayList<>();
+
+    try (var executor = Executors.newFixedThreadPool(CONCURRENT_RUNS)) {
+      for (int i = 0; i < CONCURRENT_RUNS; i++) {
+        LocalDate targetDate = TARGET.minusDays(i);
+        futures.add(
+            executor.submit(() -> {
+              start.await();
+              return outcome(targetDate);
+            }));
+      }
+      start.countDown();
+    }
+    List<String> outcomes = new ArrayList<>();
+    for (Future<String> future : futures) {
+      outcomes.add(future.get());
+    }
+
+    List<String> expected =
+        new ArrayList<>(Collections.nCopies(CONCURRENT_RUNS - 1, "INVALID_STATE"));
+    expected.add("STARTED");
+    assertThat(outcomes).containsExactlyInAnyOrderElementsOf(expected);
+    assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
   }
 
   @Test
@@ -249,6 +286,17 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     jobRepository.update(first);
     assertThat(jobRepository.getJobExecution(first.getId()).getStatus()).isEqualTo(status);
     return first;
+  }
+
+  private String outcome(LocalDate targetDate) {
+    try {
+      launcher.run(targetDate);
+      return "STARTED";
+    } catch (BusinessException e) {
+      return e.errorCode().name();
+    } catch (RuntimeException e) {
+      return e.getClass().getSimpleName() + ": " + e.getMessage();
+    }
   }
 
   private JobExecution runAndWait(LocalDate targetDate) {

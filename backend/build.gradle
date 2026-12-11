@@ -50,6 +50,9 @@ tasks.named('test') {
     useJUnitPlatform()
     jvmArgs "-Duser.timezone=${serviceTimeZone}"
     systemProperty 'spring.profiles.active', 'test'
+    inputs.property 'ADMIN_EMAIL', providers.environmentVariable('ADMIN_EMAIL').orElse('')
+    inputs.property 'ADMIN_PASSWORD_SET', providers.environmentVariable('ADMIN_PASSWORD').map { 'set' }.orElse('')
+    inputs.property 'ALLOWED_HOSTS', providers.environmentVariable('ALLOWED_HOSTS').orElse('')
     systemProperty 'farmlink.openapi-export', file('../frontend/src/api/openapi.json').absolutePath
     finalizedBy 'jacocoTestReport'
 }
