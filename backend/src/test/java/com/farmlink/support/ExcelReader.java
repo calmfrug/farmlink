@@ -5,6 +5,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -15,7 +16,7 @@ public final class ExcelReader {
   private ExcelReader() {}
 
   public static List<List<String>> rows(byte[] xlsx) {
-    DataFormatter formatter = new DataFormatter();
+    DataFormatter formatter = new DataFormatter(Locale.ROOT);
     try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
       Sheet sheet = workbook.getSheetAt(0);
       int width = sheet.getRow(0).getLastCellNum();
