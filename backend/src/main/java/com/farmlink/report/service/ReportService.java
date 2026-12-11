@@ -16,18 +16,35 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.report.domain.MemberBlock;
+import com.farmlink.report.domain.MemberBlockedEvent;
+import com.farmlink.report.domain.PastReportRow;
 import com.farmlink.report.domain.Report;
+import com.farmlink.report.domain.ReportAdminRow;
+import com.farmlink.report.domain.ReportDealingRow;
+import com.farmlink.report.domain.ReportLock;
 import com.farmlink.report.domain.ReportRow;
+import com.farmlink.report.domain.ReportStatus;
+import com.farmlink.report.dto.PastReport;
+import com.farmlink.report.dto.ProcessRequest;
+import com.farmlink.report.dto.ReportAdminDetail;
+import com.farmlink.report.dto.ReportAdminSummary;
 import com.farmlink.report.dto.ReportCreateRequest;
+import com.farmlink.report.dto.ReportDealing;
 import com.farmlink.report.dto.ReportInputRules;
 import com.farmlink.report.dto.ReportItem;
+import com.farmlink.report.dto.ReportPartySummary;
+import com.farmlink.report.dto.ReportSearchRequest;
 import com.farmlink.report.dto.ReportTarget;
+import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -38,25 +55,31 @@ public class ReportService {
   private static final String REPORT_REASON = "REPORT_REASON";
 
   private final ReportMapper mapper;
+  private final BlockMapper blockMapper;
   private final CommonCodeService commonCodeService;
   private final ApplicationService applicationService;
   private final JobService jobService;
   private final MemberService memberService;
   private final Clock clock;
+  private final ApplicationEventPublisher events;
 
   public ReportService(
       ReportMapper mapper,
+      BlockMapper blockMapper,
       CommonCodeService commonCodeService,
       ApplicationService applicationService,
       JobService jobService,
       MemberService memberService,
-      Clock clock) {
+      Clock clock,
+      ApplicationEventPublisher events) {
     this.mapper = mapper;
+    this.blockMapper = blockMapper;
     this.commonCodeService = commonCodeService;
     this.applicationService = applicationService;
     this.jobService = jobService;
     this.memberService = memberService;
     this.clock = clock;
+    this.events = events;
   }
 
   @Transactional
@@ -109,6 +132,147 @@ public class ReportService {
             .map(this::toItem)
             .toList();
     return PageResponse.of(content, page, mapper.countByReporter(reporterId));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<ReportItem> search(ReportSearchRequest request, PageRequest page) {
+    LocalDateTime fromAt = request.from() == null ? null : request.from().atStartOfDay();
+    LocalDateTime toAt =
+        request.to() == null ? null : request.to().atTime(LocalTime.of(23, 59, 59));
+    List<ReportItem> content =
+        mapper.search(request, fromAt, toAt, page.size(), page.offset()).stream()
+            .map(this::toItem)
+            .toList();
+    return PageResponse.of(content, page, mapper.countSearch(request, fromAt, toAt));
+  }
+
+  @Transactional(readOnly = true)
+  public ReportAdminDetail get(Long reportId) {
+    ReportAdminRow row = mapper.findAdminRowById(reportId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return toDetail(row);
+  }
+
+  @Transactional
+  public ReportAdminDetail accept(Long reportId, ProcessRequest request, Long adminId) {
+    ReportLock report = lockReceived(reportId);
+    List<MemberLock> members = lockParties(report, adminId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    Long blockId =
+        anyWithdrawn(members, report) ? null : block(report, request.comment(), adminId, now);
+    mapper.process(reportId, ReportStatus.ACCEPTED, adminId, request.comment(), blockId, now);
+    return toDetail(mapper.findAdminRowById(reportId));
+  }
+
+  @Transactional
+  public ReportAdminDetail dismiss(Long reportId, ProcessRequest request, Long adminId) {
+    ReportLock report = lockReceived(reportId);
+    lockParties(report, adminId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.process(reportId, ReportStatus.DISMISSED, adminId, request.comment(), null, now);
+    return toDetail(mapper.findAdminRowById(reportId));
+  }
+
+  private ReportLock lockReceived(Long reportId) {
+    ReportLock report = mapper.findByIdForUpdate(reportId);
+    if (report == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (report.status() != ReportStatus.RECEIVED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return report;
+  }
+
+  private List<MemberLock> lockParties(ReportLock report, Long adminId) {
+    return memberService.lockMixed(
+        List.of(report.reporterId(), report.targetId()), List.of(adminId));
+  }
+
+  private static boolean anyWithdrawn(List<MemberLock> members, ReportLock report) {
+    return members.stream()
+        .filter(m -> m.id().equals(report.reporterId()) || m.id().equals(report.targetId()))
+        .anyMatch(m -> m.status() == MemberStatus.WITHDRAWN);
+  }
+
+  private Long block(ReportLock report, String reason, Long adminId, LocalDateTime now) {
+    MemberBlock block =
+        MemberBlock.between(
+            report.reporterId(), report.targetId(), report.id(), reason, adminId, now);
+    try {
+      blockMapper.insert(block);
+    } catch (DuplicateKeyException e) {
+      return blockMapper.findActiveIdForShare(block.getMemberLowId(), block.getMemberHighId());
+    }
+    events.publishEvent(new MemberBlockedEvent(block.getMemberLowId(), block.getMemberHighId()));
+    return block.getId();
+  }
+
+  private ReportAdminDetail toDetail(ReportAdminRow row) {
+    List<ReportDealing> dealings =
+        mapper.findDealings(row.reporterId(), row.targetId()).stream()
+            .map(ReportService::toDealing)
+            .toList();
+    List<PastReport> pastReports =
+        mapper.findPastReports(row.id(), row.reporterId(), row.targetId()).stream()
+            .map(this::toPastReport)
+            .toList();
+    ReportAdminSummary admin =
+        row.adminId() == null ? null : new ReportAdminSummary(row.adminId(), row.adminName());
+    return new ReportAdminDetail(
+        row.id(),
+        party(row.reporterId(), row.reporterName(), row.reporterStatus(), row.reporterGradeCode()),
+        party(row.targetId(), row.targetName(), row.targetStatus(), row.targetGradeCode()),
+        row.reasonType(),
+        reasonName(row.reasonType()),
+        row.content(),
+        row.jobPostId(),
+        row.jobTitle(),
+        row.applicationId(),
+        row.status(),
+        row.adminComment(),
+        admin,
+        row.blockId(),
+        toOffset(row.createdAt()),
+        toOffset(row.processedAt()),
+        dealings,
+        pastReports);
+  }
+
+  private static ReportPartySummary party(
+      Long id, String name, MemberStatus status, String gradeCode) {
+    return new ReportPartySummary(id, displayName(name, status), status, gradeCode);
+  }
+
+  private static ReportDealing toDealing(ReportDealingRow row) {
+    return new ReportDealing(
+        row.applicationId(),
+        row.jobPostId(),
+        row.jobTitle(),
+        row.reporterRole(),
+        row.status(),
+        toOffset(row.appliedAt()),
+        Math.toIntExact(row.noShowDays()));
+  }
+
+  private PastReport toPastReport(PastReportRow row) {
+    return new PastReport(
+        row.id(),
+        row.direction(),
+        row.reasonType(),
+        reasonName(row.reasonType()),
+        row.status(),
+        toOffset(row.createdAt()));
+  }
+
+  private String reasonName(String reasonType) {
+    return commonCodeService.findNameIncludingInactive(REPORT_REASON, reasonType);
+  }
+
+  private static String displayName(String name, MemberStatus status) {
+    return status == MemberStatus.WITHDRAWN ? Member.WITHDRAWN_NAME : name;
   }
 
   private ApplicationParties peekParties(Long applicationId) {
@@ -182,13 +346,11 @@ public class ReportService {
   }
 
   private ReportItem toItem(ReportRow row) {
-    String targetName =
-        row.targetStatus() == MemberStatus.WITHDRAWN ? Member.WITHDRAWN_NAME : row.targetName();
     return new ReportItem(
         row.id(),
-        new ReportTarget(row.targetId(), targetName),
+        new ReportTarget(row.targetId(), displayName(row.targetName(), row.targetStatus())),
         row.reasonType(),
-        commonCodeService.findNameIncludingInactive(REPORT_REASON, row.reasonType()),
+        reasonName(row.reasonType()),
         row.content(),
         row.jobPostId(),
         row.jobTitle(),

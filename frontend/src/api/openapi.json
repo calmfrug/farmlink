@@ -1148,6 +1148,44 @@
         },
         "type" : "object"
       },
+      "PastReport" : {
+        "properties" : {
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "direction" : {
+            "enum" : [ "REPORTER_TO_TARGET", "TARGET_TO_REPORTER" ],
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "reasonName" : {
+            "type" : "string"
+          },
+          "reasonType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "ProcessRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "comment" ],
+        "type" : "object"
+      },
       "ReasonRequest" : {
         "properties" : {
           "reason" : {
@@ -1157,6 +1195,87 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "ReportAdminDetail" : {
+        "properties" : {
+          "admin" : {
+            "$ref" : "#/components/schemas/ReportAdminSummary"
+          },
+          "adminComment" : {
+            "type" : "string"
+          },
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "blockId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "dealings" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ReportDealing"
+            },
+            "type" : "array"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "jobTitle" : {
+            "type" : "string"
+          },
+          "pastReports" : {
+            "items" : {
+              "$ref" : "#/components/schemas/PastReport"
+            },
+            "type" : "array"
+          },
+          "processedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "reasonName" : {
+            "type" : "string"
+          },
+          "reasonType" : {
+            "type" : "string"
+          },
+          "reporter" : {
+            "$ref" : "#/components/schemas/ReportPartySummary"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          },
+          "target" : {
+            "$ref" : "#/components/schemas/ReportPartySummary"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportAdminSummary" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "ReportCreateRequest" : {
@@ -1184,6 +1303,38 @@
           }
         },
         "required" : [ "content", "reasonType", "targetId" ],
+        "type" : "object"
+      },
+      "ReportDealing" : {
+        "properties" : {
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "appliedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "jobTitle" : {
+            "type" : "string"
+          },
+          "noShowDays" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "reporterRole" : {
+            "enum" : [ "POSTER", "WORKER" ],
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "ReportItem" : {
@@ -1229,6 +1380,25 @@
           },
           "target" : {
             "$ref" : "#/components/schemas/ReportTarget"
+          }
+        },
+        "type" : "object"
+      },
+      "ReportPartySummary" : {
+        "properties" : {
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -1610,7 +1780,7 @@
     },
     "/api/admin/jobs/{id}" : {
       "get" : {
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2010,6 +2180,176 @@
           }
         },
         "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/reports" : {
+      "get" : {
+        "operationId" : "search_2",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "reasonType",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseReportItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-admin-controller" ]
+      }
+    },
+    "/api/admin/reports/{id}" : {
+      "get" : {
+        "operationId" : "get_4",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-admin-controller" ]
+      }
+    },
+    "/api/admin/reports/{id}/accept" : {
+      "post" : {
+        "operationId" : "accept_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProcessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-admin-controller" ]
+      }
+    },
+    "/api/admin/reports/{id}/dismiss" : {
+      "post" : {
+        "operationId" : "dismiss",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProcessRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ReportAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "report-admin-controller" ]
       }
     },
     "/api/applications/mine" : {

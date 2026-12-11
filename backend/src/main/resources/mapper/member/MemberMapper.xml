@@ -163,7 +163,9 @@
            <include refid="noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS no_show_days90d,
            (SELECT COUNT(*) FROM report rp WHERE rp.target_id = m.id) AS reports_received_count,
            (SELECT COUNT(*) FROM report rp WHERE rp.reporter_id = m.id) AS reports_filed_count,
-           0 AS active_block_count
+           (SELECT COUNT(*) FROM member_block mb
+            WHERE (mb.member_low_id = m.id OR mb.member_high_id = m.id)
+              AND mb.released_at IS NULL) AS active_block_count
     FROM member m
     WHERE m.id = #{memberId}
   </select>
