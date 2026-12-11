@@ -19,4 +19,64 @@
     WHERE member_low_id = #{lowId} AND active_key = #{highId}
     FOR SHARE
   </select>
+
+  <sql id="rowColumns">
+    b.id, b.member_low_id, lm.name AS member_low_name, b.member_high_id,
+    hm.name AS member_high_name, b.report_id, b.reason, b.blocked_by AS blocked_by_id,
+    bm.name AS blocked_by_name, b.created_at, b.released_at, b.released_by AS released_by_id,
+    rm.name AS released_by_name, b.release_reason
+  </sql>
+
+  <sql id="rowJoins">
+    JOIN member lm ON lm.id = b.member_low_id
+    JOIN member hm ON hm.id = b.member_high_id
+    JOIN member bm ON bm.id = b.blocked_by
+    LEFT JOIN member rm ON rm.id = b.released_by
+  </sql>
+
+  <sql id="searchCondition">
+    <where>
+      <if test="condition.memberId != null">
+        AND (b.member_low_id = #{condition.memberId} OR b.member_high_id = #{condition.memberId})
+      </if>
+      <if test="condition.active != null and condition.active">AND b.released_at IS NULL</if>
+      <if test="condition.active != null and !condition.active">AND b.released_at IS NOT NULL</if>
+    </where>
+  </sql>
+
+  <select id="search" resultType="com.farmlink.report.domain.BlockRow">
+    SELECT <include refid="rowColumns"/>
+    FROM member_block b
+    <include refid="rowJoins"/>
+    <include refid="searchCondition"/>
+    ORDER BY b.created_at DESC, b.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM member_block b
+    <include refid="searchCondition"/>
+  </select>
+
+  <select id="findRowById" resultType="com.farmlink.report.domain.BlockRow">
+    SELECT <include refid="rowColumns"/>
+    FROM member_block b
+    <include refid="rowJoins"/>
+    WHERE b.id = #{id}
+  </select>
+
+  <select id="findPairById" resultType="com.farmlink.report.domain.BlockPair">
+    SELECT member_low_id, member_high_id FROM member_block WHERE id = #{id}
+  </select>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.report.domain.BlockLock">
+    SELECT id, released_at FROM member_block WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <update id="release">
+    UPDATE member_block
+    SET released_at = #{releasedAt}, released_by = #{releasedBy},
+        release_reason = #{releaseReason}
+    WHERE id = #{id}
+  </update>
 </mapper>
