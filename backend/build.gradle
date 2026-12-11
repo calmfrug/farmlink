@@ -49,6 +49,7 @@ tasks.named('bootRun') {
 
 tasks.named('test') {
     useJUnitPlatform()
+    maxParallelForks = (providers.gradleProperty('testForks').orNull ?: Math.min(4, Runtime.runtime.availableProcessors())) as int
     jvmArgs "-Duser.timezone=${serviceTimeZone}"
     systemProperty 'spring.profiles.active', 'test'
     inputs.property 'ADMIN_EMAIL', providers.environmentVariable('ADMIN_EMAIL').orElse('')

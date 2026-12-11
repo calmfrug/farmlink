@@ -11,7 +11,15 @@ step() {
 }
 skip() { echo "=== $1: 건너뜀 ($2) ==="; results+=("건너뜀 $1 ($2)"); skipped=1; }
 
-if [ -f backend/gradlew ]; then
+changed=$( { git diff --name-only origin/main...HEAD; git diff --name-only HEAD; git ls-files --others --exclude-standard; } 2>/dev/null | sort -u)
+frontend_only=0
+if [ -n "$changed" ] && ! grep -qvE '^(frontend/|e2e/)' <<<"$changed" && ! grep -qx 'frontend/src/api/openapi.json' <<<"$changed"; then
+  frontend_only=1
+fi
+
+if [ "$frontend_only" = 1 ]; then
+  results+=("해당 없음 backend (frontend·e2e만 바뀜: backend는 origin/main과 같아 CI도 돌리지 않는다)")
+elif [ -f backend/gradlew ]; then
   step "backend: spotlessCheck test jacoco" backend ./gradlew spotlessCheck test jacocoTestCoverageVerification
   # OpenApiExportTest가 테스트 중에 openapi.json을 다시 쓴다. CI와 같은 비교로, 다시 만든 결과가 커밋(스테이징)되지 않았으면 실패한다.
   if git ls-files --error-unmatch frontend/src/api/openapi.json >/dev/null 2>&1; then
