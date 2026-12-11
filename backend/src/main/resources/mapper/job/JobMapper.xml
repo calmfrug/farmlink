@@ -257,4 +257,20 @@
       WHERE poster_id = #{posterId} AND status IN ('PENDING', 'OPEN', 'CLOSED')
     )
   </select>
+
+  <select id="findExpiredOpenIds" resultType="long">
+    SELECT id FROM job_post
+    WHERE status = 'OPEN' AND first_work_date &lt;= #{targetDate}
+    ORDER BY id
+  </select>
+
+  <select id="findStartedRecruitingIds" resultType="long">
+    SELECT id FROM job_post
+    WHERE status IN ('OPEN', 'CLOSED') AND first_work_date &lt;= #{targetDate}
+    ORDER BY id
+  </select>
+
+  <update id="close">
+    UPDATE job_post SET status = 'CLOSED', updated_at = #{now} WHERE id = #{id}
+  </update>
 </mapper>

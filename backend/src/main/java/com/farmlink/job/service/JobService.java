@@ -219,6 +219,27 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public int closeExpired(LocalDate targetDate) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    int closed = 0;
+    for (Long jobId : mapper.findExpiredOpenIds(targetDate)) {
+      JobPost post = mapper.findPostForUpdate(jobId);
+      if (post != null
+          && post.getStatus() == JobStatus.OPEN
+          && !post.getFirstWorkDate().isAfter(targetDate)) {
+        mapper.close(jobId, now);
+        closed++;
+      }
+    }
+    return closed;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<Long> idsOfStartedRecruiting(LocalDate targetDate) {
+    return mapper.findStartedRecruitingIds(targetDate);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public List<Long> idsOfPoster(Long posterId) {
     return mapper.findIdsByPoster(posterId);
   }
