@@ -224,6 +224,11 @@ public class ApplicationService {
     return canceled;
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelAppliedBetween(Long memberLowId, Long memberHighId) {
+    return 0;
+  }
+
   @Transactional
   public ApplicationItem reject(Long applicationId, Long posterId, String reason) {
     JobApplication found = mapper.findById(applicationId);
