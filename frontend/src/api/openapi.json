@@ -2963,6 +2963,41 @@
         "tags" : [ "admin-stats-controller" ]
       }
     },
+    "/api/admin/stats/excel" : {
+      "get" : {
+        "operationId" : "stats_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "regionCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-excel-controller" ]
+      }
+    },
     "/api/applications/mine" : {
       "get" : {
         "operationId" : "listMine_1",

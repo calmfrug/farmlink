@@ -1,5 +1,7 @@
 package com.farmlink.admin.service;
 
+import com.farmlink.admin.dto.StatsRequest;
+import com.farmlink.admin.dto.StatsRow;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
@@ -41,14 +43,29 @@ public class ExcelExportService {
           "status",
           "paidAt",
           "createdAt");
+  private static final List<String> STATS_HEADER =
+      List.of(
+          "month",
+          "regionCode",
+          "regionName",
+          "postedCount",
+          "headcountSum",
+          "acceptedCount",
+          "matchRate",
+          "applicationCount",
+          "settlementAmount");
 
   private final MemberAdminService memberAdminService;
   private final SettlementService settlementService;
+  private final AdminStatsService adminStatsService;
 
   public ExcelExportService(
-      MemberAdminService memberAdminService, SettlementService settlementService) {
+      MemberAdminService memberAdminService,
+      SettlementService settlementService,
+      AdminStatsService adminStatsService) {
     this.memberAdminService = memberAdminService;
     this.settlementService = settlementService;
+    this.adminStatsService = adminStatsService;
   }
 
   public void exportMembers(AdminMemberSearchRequest request, OutputStream out) throws IOException {
@@ -65,6 +82,11 @@ public class ExcelExportService {
         "settlements",
         SETTLEMENT_HEADER,
         settlements.stream().map(ExcelExportService::cells).toList());
+  }
+
+  public void exportStats(StatsRequest request, OutputStream out) throws IOException {
+    List<StatsRow> stats = withinLimit(adminStatsService.getStats(request));
+    write(out, "stats", STATS_HEADER, stats.stream().map(ExcelExportService::cells).toList());
   }
 
   private static <T> List<T> withinLimit(List<T> rows) {
@@ -101,6 +123,19 @@ public class ExcelExportService {
         s.status(),
         s.paidAt(),
         s.createdAt());
+  }
+
+  private static List<Object> cells(StatsRow s) {
+    return Arrays.asList(
+        s.month(),
+        s.regionCode(),
+        s.regionName(),
+        s.postedCount(),
+        s.headcountSum(),
+        s.acceptedCount(),
+        s.matchRate(),
+        s.applicationCount(),
+        s.settlementAmount());
   }
 
   private static void write(

@@ -8,6 +8,9 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.admin.dto.StatsRequest;
+import com.farmlink.admin.dto.StatsRow;
+import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.admin.service.ExcelExportService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
@@ -26,8 +29,9 @@ class ExcelExportServiceTest {
 
   private final MemberAdminService memberAdminService = mock(MemberAdminService.class);
   private final SettlementService settlementService = mock(SettlementService.class);
+  private final AdminStatsService adminStatsService = mock(AdminStatsService.class);
   private final ExcelExportService service =
-      new ExcelExportService(memberAdminService, settlementService);
+      new ExcelExportService(memberAdminService, settlementService, adminStatsService);
 
   @Test
   @DisplayName("회원 조회가 한도 + 1건을 돌려주면 TOO_MANY_ROWS이고 아무것도 쓰지 않는다")
@@ -58,6 +62,22 @@ class ExcelExportServiceTest {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
 
     assertThatThrownBy(() -> service.exportSettlements(day, day, out))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_ROWS));
+    assertThat(out.size()).isZero();
+  }
+
+  @Test
+  @DisplayName("통계 조회가 한도 + 1건을 돌려주면 TOO_MANY_ROWS이고 아무것도 쓰지 않는다")
+  void statsOverLimitWritesNothing() {
+    LocalDate day = LocalDate.of(2031, 4, 1);
+    StatsRequest request = new StatsRequest(day, day, null);
+    StatsRow row = new StatsRow("2031-04", "R1", null, 0, 0, 0, 0.0, 0, 0L);
+    when(adminStatsService.getStats(request)).thenReturn(Collections.nCopies(MAX_ROWS + 1, row));
+    ByteArrayOutputStream out = new ByteArrayOutputStream();
+
+    assertThatThrownBy(() -> service.exportStats(request, out))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_ROWS));
