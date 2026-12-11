@@ -27,6 +27,9 @@ public @interface StatsPeriod {
   class Validator implements ConstraintValidator<StatsPeriod, StatsRequest> {
     @Override
     public boolean isValid(StatsRequest value, ConstraintValidatorContext context) {
+      if (value == null) {
+        return true;
+      }
       if (outOfRange(value.from())) {
         return reject(context, "from", StatsInputRules.DATE_RANGE_MESSAGE);
       }
