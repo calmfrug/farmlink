@@ -1,0 +1,93 @@
+package com.farmlink.architecture;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+final class MapperSqlRule {
+
+  record Statement(String file, String kind, String id, String sql) {
+
+    String name() {
+      return file + " " + id;
+    }
+  }
+
+  private static final Pattern STATEMENT =
+      Pattern.compile(
+          "<(select|update|insert|delete|sql)\\b[^>]*\\bid\\s*=\\s*[\"'](\\w+)[\"'][^>]*>(.*?)</\\1>",
+          Pattern.DOTALL);
+  private static final Pattern XML_COMMENT = Pattern.compile("<!--.*?-->", Pattern.DOTALL);
+  private static final Pattern STAR =
+      Pattern.compile(
+          "\\bSELECT\\s+(DISTINCT\\s+)?(\\w+\\.)?\\*|,\\s*\\w+\\.\\*", Pattern.CASE_INSENSITIVE);
+  private static final Pattern LOCK =
+      Pattern.compile("\\bFOR\\s+(UPDATE|SHARE)\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern READ_TABLE =
+      Pattern.compile("\\b(?:FROM|JOIN)\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern WRITE_TABLE =
+      Pattern.compile("^\\s*(?:UPDATE|DELETE\\s+FROM)\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern BY_ID =
+      Pattern.compile("\\bWHERE\\s+(\\w+\\.)?id\\s*=\\s*#\\{", Pattern.CASE_INSENSITIVE);
+
+  private MapperSqlRule() {}
+
+  static List<Statement> statements(Path mapperDir) {
+    List<Statement> found = new ArrayList<>();
+    try (Stream<Path> files = Files.walk(mapperDir)) {
+      for (Path file : files.filter(path -> path.toString().endsWith(".xml")).sorted().toList()) {
+        found.addAll(statements(mapperDir.relativize(file).toString(), Files.readString(file)));
+      }
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return found;
+  }
+
+  static List<Statement> statements(String file, String xml) {
+    List<Statement> found = new ArrayList<>();
+    Matcher m = STATEMENT.matcher(XML_COMMENT.matcher(xml).replaceAll(""));
+    while (m.find()) {
+      found.add(new Statement(file, m.group(1), m.group(2), m.group(3)));
+    }
+    return found;
+  }
+
+  static List<String> selectStar(List<Statement> statements) {
+    return statements.stream()
+        .filter(s -> STAR.matcher(s.sql()).find())
+        .map(s ->
+            "%s: SELECT *는 테이블에 컬럼이 늘면 결과와 INSERT ... SELECT 대상이 조용히 바뀐다. 컬럼을 이름으로 쓴다(EXISTS 안은 SELECT 1)."
+                .formatted(s.name()))
+        .toList();
+  }
+
+  static Map<String, String> bulkWritesOnLockedTables(List<Statement> statements) {
+    Set<String> locked = new HashSet<>();
+    statements.stream()
+        .filter(s -> LOCK.matcher(s.sql()).find())
+        .forEach(s -> READ_TABLE.matcher(s.sql()).results().forEach(r -> locked.add(r.group(1))));
+    Map<String, String> found = new TreeMap<>();
+    for (Statement s : statements) {
+      Matcher table = WRITE_TABLE.matcher(s.sql());
+      if (table.find() && locked.contains(table.group(1)) && !BY_ID.matcher(s.sql()).find()) {
+        found.put(
+            s.name(),
+            "%s: %s 테이블은 행 단위로 잠그는데 이 문은 조건에 맞는 여러 행을 한 번에 바꾼다. 잠금 순서를 정할 수 없어 행 단위 잠금 경로와 교착한다(#188, #194, #205)."
+                    .formatted(s.name(), table.group(1))
+                + " id를 일반 SELECT로 모아 오름차순으로 한 행씩 *ForUpdate로 잠근 뒤 WHERE id = #{id}로 바꾼다(예: ApplicationService#cancelAppliedInIdOrder).");
+      }
+    }
+    return found;
+  }
+}
