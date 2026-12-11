@@ -60,11 +60,31 @@ class JobCloseExpiredServiceTest {
     verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
   }
 
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 공고를 잠근 뒤 읽은 첫 작업일이 targetDate 다음 날인 OPEN 공고는 closeExpired가 UPDATE하지 않고 반환 건수에서 뺀다")
+  void lockedPostStartingAfterTargetDateIsSkipped() {
+    when(mapper.findExpiredOpenIds(TARGET)).thenReturn(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    when(mapper.findPostForUpdate(CLOSED_JOB_ID))
+        .thenReturn(post(CLOSED_JOB_ID, JobStatus.OPEN, TARGET.plusDays(1)));
+    when(mapper.findPostForUpdate(OPEN_JOB_ID)).thenReturn(post(OPEN_JOB_ID, JobStatus.OPEN));
+
+    int closed = service.closeExpired(TARGET);
+
+    assertThat(closed).isEqualTo(1);
+    verify(mapper).close(OPEN_JOB_ID, NOW);
+    verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
+  }
+
   private static JobPost post(long id, JobStatus status) {
+    return post(id, status, TARGET);
+  }
+
+  private static JobPost post(long id, JobStatus status, LocalDate firstWorkDate) {
     JobPost post = new JobPost();
     ReflectionTestUtils.setField(post, "id", id);
     ReflectionTestUtils.setField(post, "status", status);
-    ReflectionTestUtils.setField(post, "firstWorkDate", TARGET);
+    ReflectionTestUtils.setField(post, "firstWorkDate", firstWorkDate);
     return post;
   }
 }
