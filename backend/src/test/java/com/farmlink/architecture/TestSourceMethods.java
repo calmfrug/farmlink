@@ -23,7 +23,7 @@ final class TestSourceMethods {
   private TestSourceMethods() {}
 
   static String codeOnly(String body) {
-    return NOT_CODE.matcher(body).replaceAll(" ");
+    return NOT_CODE.matcher(body).replaceAll(m -> " " + m.group().replaceAll("[^\\n]", ""));
   }
 
   static Stream<Method> withCalledHelpers(Method method, List<Method> all) {

@@ -30,11 +30,19 @@ final class TestCallers {
     }
 
     Set<String> realCallTargets() {
+      List<Statement> statements = statements(SOURCE_FILE.apply(type));
       return members.stream()
           .flatMap(member -> member.getCodeUnits().stream())
-          .flatMap(unit -> realCalls(unit).stream())
+          .flatMap(unit -> realCalls(unit, statements).stream())
           .map(call -> call.getTarget().getFullName())
           .collect(Collectors.toSet());
+    }
+  }
+
+  record Statement(int firstLine, int lastLine) {
+
+    boolean contains(int line) {
+      return firstLine <= line && line <= lastLine;
     }
   }
 
@@ -79,15 +87,39 @@ final class TestCallers {
     return byName.values();
   }
 
-  static List<JavaMethodCall> realCalls(JavaCodeUnit unit) {
+  static List<JavaMethodCall> realCalls(JavaCodeUnit unit, List<Statement> statements) {
     Set<Integer> mockLines =
         unit.getMethodCallsFromSelf().stream()
             .filter(TestCallers::isMockitoVerifyOrStub)
             .map(JavaMethodCall::getLineNumber)
             .collect(Collectors.toSet());
+    List<Statement> mockStatements =
+        statements.stream().filter(s -> mockLines.stream().anyMatch(s::contains)).toList();
     return unit.getMethodCallsFromSelf().stream()
         .filter(call -> !mockLines.contains(call.getLineNumber()))
+        .filter(call -> mockStatements.stream().noneMatch(s -> s.contains(call.getLineNumber())))
         .toList();
+  }
+
+  static List<Statement> statements(String source) {
+    String code = TestSourceMethods.codeOnly(source);
+    List<Statement> statements = new ArrayList<>();
+    int line = 1;
+    int first = 0;
+    for (char c : code.toCharArray()) {
+      if (c == ';' || c == '{' || c == '}') {
+        if (first > 0) {
+          statements.add(new Statement(first, line));
+        }
+        first = 0;
+      } else if (first == 0 && !Character.isWhitespace(c)) {
+        first = line;
+      }
+      if (c == '\n') {
+        line++;
+      }
+    }
+    return statements;
   }
 
   private static boolean isMockitoVerifyOrStub(JavaMethodCall call) {
