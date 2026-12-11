@@ -43,6 +43,12 @@ class GradeServiceTest {
   private static final long MEMBER_ID = 10L;
   private static final long ADMIN_ID = 1L;
   private static final String REASON = "우수 활동 회원으로 지정합니다.";
+  private static final List<GradePolicy> POLICIES =
+      List.of(
+          new GradePolicy("BEST", 30, new BigDecimal("4.5"), 0),
+          new GradePolicy("GOOD", 10, new BigDecimal("4.0"), 1),
+          new GradePolicy("NORMAL", 3, new BigDecimal("3.0"), 2),
+          new GradePolicy("SPROUT", 0, null, null));
 
   private final GradeMapper mapper = mock(GradeMapper.class);
   private final MemberService memberService = mock(MemberService.class);
@@ -111,13 +117,7 @@ class GradeServiceTest {
         .thenReturn(List.of(new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.SUSPENDED)));
     when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
     when(mapper.findStats(MEMBER_ID, targetDate)).thenReturn(new GradeStats(9, 3, 3, 0));
-    when(mapper.findPoliciesHighestFirst())
-        .thenReturn(
-            List.of(
-                new GradePolicy("BEST", 30, new BigDecimal("4.5"), 0),
-                new GradePolicy("GOOD", 10, new BigDecimal("4.0"), 1),
-                new GradePolicy("NORMAL", 3, new BigDecimal("3.0"), 2),
-                new GradePolicy("SPROUT", 0, null, null)));
+    when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
 
     GradeChangeResult result = service.recalculate(MEMBER_ID, targetDate);
 
@@ -126,6 +126,34 @@ class GradeServiceTest {
     verify(mapper)
         .insertHistory(
             MEMBER_ID, "SPROUT", "NORMAL", GradeChangeType.AUTO, null, null, null, NOW_KST);
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] recalculate는 잠근 뒤 ADMIN·WITHDRAWN으로 읽힌 회원과 grade_locked_until >= targetDate로 읽힌 회원의 등급을 바꾸지 않고 SKIPPED를 돌려준다")
+  void recalculateSkipsWhenNotTargetAfterLock() {
+    LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
+    when(mapper.findStats(MEMBER_ID, targetDate)).thenReturn(new GradeStats(9, 3, 3, 0));
+    when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
+    List<MemberLock> notTargets =
+        List.of(
+            new MemberLock(MEMBER_ID, MemberType.ADMIN, MemberStatus.ACTIVE),
+            new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.WITHDRAWN));
+    for (MemberLock lock : notTargets) {
+      when(memberService.lockForUpdate(List.of(MEMBER_ID))).thenReturn(List.of(lock));
+
+      assertThat(service.recalculate(MEMBER_ID, targetDate).outcome())
+          .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
+    }
+    when(memberService.lockForUpdate(List.of(MEMBER_ID)))
+        .thenReturn(List.of(new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.ACTIVE)));
+    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("GOOD", targetDate));
+
+    assertThat(service.recalculate(MEMBER_ID, targetDate).outcome())
+        .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
+    verify(memberService, never()).changeGrade(any(), any(), any());
+    verify(mapper, never()).insertHistory(any(), any(), any(), any(), any(), any(), any(), any());
   }
 
   private static MemberMe memberWith(String gradeCode, LocalDate lockedUntil) {
