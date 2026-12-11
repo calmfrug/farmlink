@@ -13,4 +13,10 @@
     WHERE member_low_id = #{lowId} AND active_key = #{highId}
     FOR SHARE
   </select>
+
+  <select id="existsActiveForShare" resultType="boolean">
+    SELECT COUNT(*) > 0 FROM member_block
+    WHERE member_low_id = #{lowId} AND active_key = #{highId}
+    FOR SHARE
+  </select>
 </mapper>
