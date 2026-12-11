@@ -2403,6 +2403,67 @@
         "tags" : [ "member-admin-controller" ]
       }
     },
+    "/api/admin/members/excel" : {
+      "get" : {
+        "operationId" : "members",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "gradeCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "memberType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "USER", "ADMIN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-excel-controller" ]
+      }
+    },
     "/api/admin/members/{id}" : {
       "get" : {
         "operationId" : "get_1",
@@ -2827,6 +2888,34 @@
           }
         },
         "tags" : [ "report-admin-controller" ]
+      }
+    },
+    "/api/admin/settlements/excel" : {
+      "get" : {
+        "operationId" : "settlements",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "to",
+          "required" : true,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-excel-controller" ]
       }
     },
     "/api/admin/stats" : {
