@@ -179,8 +179,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 빈 Tasklet 다섯 개로 실행이 끝나면 실행 이력의 모든 steps readCount와 writeCount가 0이다 (D72)")
-  void emptyTaskletsCountZero() throws Exception {
+  @DisplayName(
+      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 다섯 steps readCount와 writeCount가 모두 0이다 (D72)")
+  void runWithoutTargetsCountsZero() throws Exception {
     runAndWait(today.minusDays(1));
 
     mockMvc
