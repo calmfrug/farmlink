@@ -1,5 +1,6 @@
 package com.farmlink.batch.service;
 
+import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.job.service.JobService;
 import java.time.LocalDate;
@@ -10,10 +11,15 @@ public class DailyBatchTasks {
 
   private final JobService jobService;
   private final ApplicationService applicationService;
+  private final AdminStatsService adminStatsService;
 
-  public DailyBatchTasks(JobService jobService, ApplicationService applicationService) {
+  public DailyBatchTasks(
+      JobService jobService,
+      ApplicationService applicationService,
+      AdminStatsService adminStatsService) {
     this.jobService = jobService;
     this.applicationService = applicationService;
+    this.adminStatsService = adminStatsService;
   }
 
   public long closeRecruiting(LocalDate targetDate) {
@@ -26,6 +32,6 @@ public class DailyBatchTasks {
   }
 
   public long stats(LocalDate targetDate) {
-    return 0;
+    return adminStatsService.aggregate(targetDate);
   }
 }

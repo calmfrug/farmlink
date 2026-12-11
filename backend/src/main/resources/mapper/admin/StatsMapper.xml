@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.admin.mapper.StatsMapper">
+
+  <insert id="upsertDaily">
+    INSERT INTO daily_stat (stat_date, region_code, posted_count, headcount_sum, accepted_count,
+                            application_count, settlement_amount)
+    SELECT * FROM (
+      SELECT #{statDate} AS stat_date, r.region_code,
+             COALESCE(p.posted_count, 0) AS posted_count,
+             COALESCE(p.headcount_sum, 0) AS headcount_sum,
+             COALESCE(p.accepted_count, 0) AS accepted_count,
+             COALESCE(a.application_count, 0) AS application_count,
+             COALESCE(s.settlement_amount, 0) AS settlement_amount
+      FROM (
+        <foreach collection="regionCodes" item="code" separator=" UNION ALL ">
+          SELECT #{code} AS region_code
+        </foreach>
+      ) r
+      LEFT JOIN (
+        SELECT region_code, COUNT(*) AS posted_count, SUM(headcount) AS headcount_sum,
+               SUM(accepted_count) AS accepted_count
+        FROM job_post
+        WHERE status IN ('OPEN', 'CLOSED', 'COMPLETED')
+          AND first_work_date = #{statDate}
+        GROUP BY region_code
+      ) p ON p.region_code = r.region_code
+      LEFT JOIN (
+        SELECT jp.region_code, COUNT(*) AS application_count
+        FROM job_application ja
+        JOIN job_post jp ON jp.id = ja.job_post_id
+        WHERE ja.applied_at &gt;= #{statDate}
+          AND ja.applied_at &lt; #{statDate} + INTERVAL 1 DAY
+        GROUP BY jp.region_code
+      ) a ON a.region_code = r.region_code
+      LEFT JOIN (
+        SELECT jp.region_code, SUM(st.amount) AS settlement_amount
+        FROM settlement st
+        JOIN job_application ja ON ja.id = st.application_id
+        JOIN job_post jp ON jp.id = ja.job_post_id
+        WHERE st.created_at &gt;= #{statDate}
+          AND st.created_at &lt; #{statDate} + INTERVAL 1 DAY
+        GROUP BY jp.region_code
+      ) s ON s.region_code = r.region_code
+    ) src
+    ON DUPLICATE KEY UPDATE
+      posted_count = src.posted_count,
+      headcount_sum = src.headcount_sum,
+      accepted_count = src.accepted_count,
+      application_count = src.application_count,
+      settlement_amount = src.settlement_amount
+  </insert>
+</mapper>
