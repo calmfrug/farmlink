@@ -32,6 +32,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -43,6 +44,7 @@ class ReportAdminApiTest extends IntegrationTestBase {
   private static final String COMMENT_LENGTH = "사유는 2~500자로 입력하세요.";
   private static final String PERIOD_ORDER = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
   private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있습니다.";
+  private static final String DATE_RANGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -153,6 +155,49 @@ class ReportAdminApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("to"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(PERIOD_MAX));
+  }
+
+  @Test
+  @DisplayName(
+      "[RPT-04] from 없이 to = 9999-12-31이면 200이고 from = 0999-12-31이면 400 INVALID_INPUT(field from)이다 (D166)")
+  void periodWithinMysqlDateRange() throws Exception {
+    long last = report(aId, bId, "NO_SHOW", LocalDateTime.of(9999, 12, 31, 23, 59, 59));
+
+    mockMvc
+        .perform(get("/api/admin/reports").param("to", "9999-12-31").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(last));
+
+    mockMvc
+        .perform(get("/api/admin/reports").param("from", "0999-12-31").session(admin))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("from"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(DATE_RANGE));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "0999-12-31, +999999999-12-31, from",
+    ", +999999999-12-31, to",
+    "2031-03-01, +10000-01-01, to"
+  })
+  @DisplayName(
+      "[RPT-04] from·to가 MySQL DATE 범위 밖이면 400 INVALID_INPUT이고 둘 다 밖이면 field from 하나만 온다 (D166)")
+  void dateOutOfMysqlRangeIsInvalid(String from, String to, String field) throws Exception {
+    MockHttpServletRequestBuilder request = get("/api/admin/reports").param("to", to);
+    if (from != null) {
+      request.param("from", from);
+    }
+    mockMvc
+        .perform(request.session(admin))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(DATE_RANGE));
   }
 
   @Test
