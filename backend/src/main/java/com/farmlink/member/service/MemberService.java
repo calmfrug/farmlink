@@ -216,6 +216,11 @@ public class MemberService {
     return locks;
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void changeGrade(Long memberId, String gradeCode, LocalDate lockedUntil) {
+    throw new UnsupportedOperationException();
+  }
+
   private Member lockActive(Long memberId) {
     Member member = mapper.findByIdForUpdate(memberId);
     if (member == null) {
