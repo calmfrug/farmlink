@@ -125,4 +125,10 @@ public interface ApplicationMapper {
       @Param("applicantId") Long applicantId,
       @Param("canceledBy") CanceledBy canceledBy,
       @Param("canceledAt") LocalDateTime canceledAt);
+
+  int cancelAppliedOfApplicantInJobs(
+      @Param("applicantId") Long applicantId,
+      @Param("jobIds") List<Long> jobIds,
+      @Param("canceledBy") CanceledBy canceledBy,
+      @Param("canceledAt") LocalDateTime canceledAt);
 }

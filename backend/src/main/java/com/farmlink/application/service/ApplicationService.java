@@ -226,7 +226,17 @@ public class ApplicationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int cancelAppliedBetween(Long memberLowId, Long memberHighId) {
-    return 0;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    return cancelAppliedOfWorkerInJobsOf(memberLowId, memberHighId, now)
+        + cancelAppliedOfWorkerInJobsOf(memberHighId, memberLowId, now);
+  }
+
+  private int cancelAppliedOfWorkerInJobsOf(Long workerId, Long posterId, LocalDateTime now) {
+    List<Long> jobIds = jobService.idsOfPoster(posterId);
+    if (jobIds.isEmpty()) {
+      return 0;
+    }
+    return mapper.cancelAppliedOfApplicantInJobs(workerId, jobIds, CanceledBy.SYSTEM, now);
   }
 
   @Transactional
