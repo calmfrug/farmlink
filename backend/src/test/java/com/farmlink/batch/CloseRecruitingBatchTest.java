@@ -316,7 +316,12 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     doAnswer(
             invocation -> {
               @SuppressWarnings("unchecked")
-              List<Long> ids = (List<Long>) invocation.callRealMethod();
+              List<Long> ids =
+                  (List<Long>)
+                      Mockito.mockingDetails(jobMapper)
+                          .getMockCreationSettings()
+                          .getDefaultAnswer()
+                          .answer(invocation);
               targetJobIds.add(ids);
               return ids;
             })
