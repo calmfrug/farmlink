@@ -7,6 +7,6 @@ public record StatsRow(
     int postedCount,
     int headcountSum,
     int acceptedCount,
-    Double matchRate,
+    double matchRate,
     int applicationCount,
     long settlementAmount) {}
