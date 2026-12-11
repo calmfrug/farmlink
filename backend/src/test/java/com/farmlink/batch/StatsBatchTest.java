@@ -61,7 +61,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @BeforeEach
   void setUp() {
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     doReturn(FIXED.instant()).when(clock).instant();
     poster = MemberFixture.insert(jdbc, passwordEncoder, "stb-poster@farm.com", "USER", "ACTIVE");
   }
@@ -70,9 +70,8 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
   void tearDown() {
     Mockito.reset(spiedAdminStatsService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-    BatchFixture.deleteExecutions(jdbc);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("UPDATE common_code SET use_yn = 'Y' WHERE group_code = 'REGION' AND code = '50'");
-    jdbc.update("DELETE FROM daily_stat");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_application");
@@ -83,7 +82,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] (E-09) 첫 작업일이 targetDate인 OPEN, CLOSED, COMPLETED 공고와 PENDING, REJECTED, CANCELED 공고(지역 47)가 있으면 배치 실행 뒤 지역 47 행의 posted_count, headcount_sum, accepted_count는 승인된 세 공고만 합친 값이다")
+      "[BAT-01] (E-09) 첫 작업일이 targetDate인 OPEN, CLOSED, COMPLETED 공고와 PENDING, REJECTED, CANCELED 공고(지역 47)가 있으면 aggregate(targetDate) 호출 뒤 지역 47 행의 posted_count, headcount_sum, accepted_count는 승인된 세 공고만 합친 값이다")
   void approvedPostsOnlyAreCounted() {
     job("OPEN", TARGET, 3, 1);
     job("CLOSED", TARGET, 4, 4);
@@ -92,9 +91,9 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
     job("REJECTED", TARGET, 7, 0);
     job("CANCELED", TARGET, 8, 0);
 
-    JobExecution execution = runAndWait(TARGET);
+    int regions = adminStatsService.aggregate(TARGET);
 
-    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat((long) regions).isEqualTo(regionCount());
     assertThat(stats(TARGET, "47"))
         .singleElement()
         .satisfies(row ->
@@ -144,10 +143,11 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] created_at이 targetDate인 정산 2건과 다음 날 정산 1건이 있으면 settlement_amount는 앞의 2건 금액 합이고 공고의 region_code 행에 들어간다")
+      "[BAT-01] created_at이 targetDate인 정산 2건, 전날 23:59:59 정산 1건, 다음 날 00:00 정산 1건이 있으면 settlement_amount는 targetDate 2건 금액 합이고 공고의 region_code 행에 들어간다")
   void settlementsAreSummedByCreatedDateAndPostRegion() {
     long job = job("COMPLETED", TARGET.minusDays(5), 3, 3);
     jdbc.update("UPDATE job_post SET region_code = '44' WHERE id = ?", job);
+    settlement(job, 120000, 4, TARGET.atStartOfDay().minusSeconds(1));
     settlement(job, 120000, 1, TARGET.atTime(0, 0));
     settlement(job, 120000, 2, NEXT_DAY_START.minusSeconds(1));
     settlement(job, 120000, 3, NEXT_DAY_START);
@@ -197,16 +197,22 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] targetDate 행이 있고 그 뒤 데이터가 바뀌면 같은 targetDate로 다시 실행했을 때 행 수는 지역 수 그대로이고 값은 새로 계산한 값이다")
+      "[BAT-01] targetDate 행이 있고 그 뒤 공고·지원·정산이 더해지면 같은 targetDate로 다시 실행했을 때 행 수는 지역 수 그대로이고 다섯 값이 모두 새로 계산한 값이다")
   void rerunOverwritesRows() {
     long first = job("OPEN", TARGET, 3, 1);
     JobExecution initial = runAndWait(TARGET);
     assertThat(initial.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(stats(TARGET, "47"))
         .singleElement()
-        .satisfies(row -> assertThat(row).containsEntry("posted_count", 1));
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("posted_count", 1)
+                .containsEntry("application_count", 0)
+                .containsEntry("settlement_amount", 0L));
     jdbc.update("UPDATE job_post SET accepted_count = 3 WHERE id = ?", first);
-    job("COMPLETED", TARGET, 5, 2);
+    long second = job("COMPLETED", TARGET, 5, 2);
+    ApplicationFixture.insert(jdbc, second, worker(), "APPLIED", TARGET.atTime(10, 0));
+    settlement(second, 120000, 1, TARGET.atTime(18, 0));
     doReturn(NEXT_DAY.instant()).when(clock).instant();
 
     JobExecution rerun = runAndWait(TARGET);
@@ -220,7 +226,9 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
             assertThat(row)
                 .containsEntry("posted_count", 2)
                 .containsEntry("headcount_sum", 8)
-                .containsEntry("accepted_count", 5));
+                .containsEntry("accepted_count", 5)
+                .containsEntry("application_count", 1)
+                .containsEntry("settlement_amount", 120000L));
   }
 
   @Test
