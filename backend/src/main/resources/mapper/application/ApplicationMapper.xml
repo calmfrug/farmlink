@@ -155,6 +155,12 @@
     WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &lt; #{today}
   </update>
 
+  <update id="attendPending">
+    UPDATE work_schedule
+    SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
+    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
+  </update>
+
   <delete id="deletePendingFrom">
     DELETE FROM work_schedule
     WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &gt;= #{today}
@@ -243,6 +249,16 @@
 
   <select id="findAppliedIdsOfApplicant" resultType="long">
     SELECT id FROM job_application WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
+  </select>
+
+  <select id="findAutoAttendTargetIds" resultType="long">
+    SELECT DISTINCT s.application_id
+    FROM work_schedule s
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE s.attendance = 'PENDING' AND s.work_date &lt;= #{lastWorkDate}
+      AND a.status = 'ACCEPTED' AND j.last_work_date &lt;= #{lastWorkDate}
+    ORDER BY s.application_id
   </select>
 
   <select id="findAppliedIdsOfJobs" resultType="long">

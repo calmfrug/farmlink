@@ -161,7 +161,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(BatchFixture.stepNames(jdbc, second.getId()))
         .containsExactly("COMPLETE_POSTS", "GRADE", "STATS");
     verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
-    verify(dailyBatchTasks, times(1)).autoAttendance(TARGET);
+    verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
 
   @Test
