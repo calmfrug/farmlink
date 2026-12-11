@@ -90,6 +90,7 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
             Future<?> started =
                 executor.submit(() -> tx.executeWithoutResult(b -> batchTask.run()));
             await().atMost(WAIT).until(() -> started.isDone() || lockWaits() > 0);
+            assertThat(started).isNotDone();
 
             assertThatThrownBy(() ->
                     other.queryForObject(
