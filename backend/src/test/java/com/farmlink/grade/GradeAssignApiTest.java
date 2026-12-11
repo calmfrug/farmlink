@@ -36,6 +36,7 @@ class GradeAssignApiTest extends SpyBeansIntegrationTestBase {
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
   private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
+  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
   private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
 
   @Autowired MockMvc mockMvc;
@@ -90,6 +91,22 @@ class GradeAssignApiTest extends SpyBeansIntegrationTestBase {
           .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("lockedUntil")))
           .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(LOCKED_UNTIL_MESSAGE)));
     }
+    assertUnchanged(userId);
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-03] lockedUntil이 MySQL DATE 범위(9999-12-31) 밖이면 400 INVALID_INPUT(field lockedUntil)이고 member와 이력은 그대로다")
+  void lockedUntilWithinDateRange() throws Exception {
+    assign(
+            userId,
+            "{\"gradeCode\":\"GOOD\",\"reason\":\"%s\",\"lockedUntil\":\"+10000-01-01\"}"
+                .formatted(REASON))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("lockedUntil")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(DATE_RANGE_MESSAGE)));
+
     assertUnchanged(userId);
   }
 
