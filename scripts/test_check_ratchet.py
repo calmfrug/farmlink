@@ -1,7 +1,10 @@
 """check_ratchet.py 테스트. 실행: python3 scripts/test_check_ratchet.py"""
+import subprocess
+import tempfile
 import unittest
+from pathlib import Path
 
-from check_ratchet import violations
+from check_ratchet import added_lines, violations
 
 MAIN = "backend/src/main/java/com/farmlink/job/service/JobService.java"
 TEST = "backend/src/test/java/com/farmlink/job/JobServiceTest.java"
@@ -46,6 +49,56 @@ class RatchetTest(unittest.TestCase):
         self.assertEqual([], reasons(MAIN, "  if (!closed) {"))
         self.assertEqual([], reasons(TEST, '  @DisplayName("공고에 대해 지원하면 201이다")'))
         self.assertEqual([], reasons("docs/README.md", "이것을 통해"))
+
+
+    def test_conditional_skips_are_flagged(self):
+        for text in ('    assumeTrue(ready, "x");', "import org.junit.jupiter.api.Assumptions;",
+                     '  @DisabledIfEnvironmentVariable(named = "CI", matches = "true")',
+                     '  @EnabledOnOs(OS.LINUX)'):
+            with self.subTest(text=text):
+                self.assertTrue(reasons(TEST, text))
+        for text in ("  it.skip('목록', () => {});", "  describe.only('목록', () => {});", "  xit('목록', () => {});"):
+            with self.subTest(text=text):
+                self.assertTrue(any("skip" in r for r in reasons("frontend/src/pages/JobList.test.tsx", text)))
+        self.assertEqual([], reasons(MAIN, "    return ids.stream().skip(1).toList();"))
+
+    def test_config_files_that_turn_off_checks_are_flagged(self):
+        cases = [
+            ("backend/build.gradle", "    ignoreFailures = true"),
+            ("backend/build.gradle", "        exclude '**/*ConcurrencyTest*'"),
+            ("frontend/eslint.config.js", "      '@typescript-eslint/no-explicit-any': 'off',"),
+            ("frontend/tsconfig.app.json", '    "strict": false,'),
+            ("frontend/vite.config.ts", "    passWithNoTests: true,"),
+            (".github/workflows/ci.yml", "        continue-on-error: true"),
+            (".github/workflows/ci.yml", "        run: ./gradlew test || true"),
+        ]
+        for path, text in cases:
+            with self.subTest(path=path, text=text):
+                self.assertTrue(reasons(path, text))
+        self.assertEqual([], reasons("backend/build.gradle", "    useJUnitPlatform()"))
+        self.assertEqual([], reasons(".github/workflows/ci.yml", "        run: ./gradlew test"))
+
+    def test_renamed_file_lines_are_checked(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def run(*args):
+                subprocess.run(["git", *args], cwd=tmp, check=True, capture_output=True)
+            run("init", "-q")
+            run("config", "user.email", "t@example.com")
+            run("config", "user.name", "t")
+            old = Path(tmp, "backend/src/test/java/A.java")
+            old.parent.mkdir(parents=True)
+            old.write_text("".join(f"class A {{ int f{i}; }}\n" for i in range(20)))
+            run("add", ".")
+            run("commit", "-qm", "base")
+            base = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tmp, capture_output=True, text=True).stdout.strip()
+            run("mv", "backend/src/test/java/A.java", "backend/src/test/java/B.java")
+            new = Path(tmp, "backend/src/test/java/B.java")
+            new.write_text(new.read_text() + "  @Disabled\n")
+            run("add", ".")
+            run("commit", "-qm", "rename")
+            lines = list(added_lines(base, cwd=tmp))
+            self.assertIn(("backend/src/test/java/B.java", 21, "  @Disabled"), lines)
+            self.assertTrue(list(violations(lines, set())))
 
 
 if __name__ == "__main__":
