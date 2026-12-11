@@ -85,7 +85,7 @@ public class ExcelExportService {
   }
 
   public void exportStats(StatsRequest request, OutputStream out) throws IOException {
-    List<StatsRow> stats = adminStatsService.getStats(request);
+    List<StatsRow> stats = withinLimit(adminStatsService.getStats(request));
     write(out, "stats", STATS_HEADER, stats.stream().map(ExcelExportService::cells).toList());
   }
 
