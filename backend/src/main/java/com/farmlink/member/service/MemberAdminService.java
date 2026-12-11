@@ -83,6 +83,14 @@ public class MemberAdminService {
   }
 
   @Transactional(readOnly = true)
+  public List<MemberAdminDetail> searchAll(AdminMemberSearchRequest request, int limit) {
+    Keywords keywords = Keywords.of(request);
+    return mapper.search(request, keywords.name(), keywords.email(), limit, 0).stream()
+        .map(member -> toDetail(member, null))
+        .toList();
+  }
+
+  @Transactional(readOnly = true)
   public long count(AdminMemberSearchRequest request) {
     Keywords keywords = Keywords.of(request);
     return mapper.countSearch(request, keywords.name(), keywords.email());
