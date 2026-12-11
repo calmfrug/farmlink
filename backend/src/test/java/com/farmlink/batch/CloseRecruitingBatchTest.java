@@ -44,6 +44,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   private static final Clock NEXT_DAY =
       Clock.fixed(Instant.parse("2031-04-02T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
+  private static final LocalDate LAST_WORK_DATE = TARGET.plusDays(2);
   private static final LocalDateTime CANCELED_AT = LocalDateTime.of(2031, 4, 1, 12, 0);
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
 
@@ -348,7 +349,8 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   private long job(String status, LocalDate firstWorkDate) {
-    return JobFixture.insert(jdbc, poster, status, CREATED_AT, List.of(firstWorkDate));
+    return JobFixture.insert(
+        jdbc, poster, status, CREATED_AT, List.of(firstWorkDate, LAST_WORK_DATE));
   }
 
   private JobExecution runAndWait(LocalDate targetDate) {
