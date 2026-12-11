@@ -10,6 +10,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 final class LockOrderCoverageRule {
 
@@ -27,7 +28,7 @@ final class LockOrderCoverageRule {
           .filter(LockOrderCoverageRule::callsInOrder)
           .forEach(unit -> {
             List<JavaMethodCall> real = TestCallers.realCalls(unit, statements);
-            if (verifiedLockCalls(unit, real) >= 2) {
+            if (verifiedLockCalls(unit, statements) >= 2) {
               real.forEach(call -> coveredByInOrderTests.add(call.getTarget().getFullName()));
             }
           });
@@ -51,10 +52,23 @@ final class LockOrderCoverageRule {
                 && call.getName().equals("inOrder"));
   }
 
-  private static long verifiedLockCalls(JavaCodeUnit unit, List<JavaMethodCall> realCalls) {
+  private static long verifiedLockCalls(JavaCodeUnit unit, List<TestCallers.Statement> statements) {
+    Set<Integer> inOrderVerifyLines =
+        unit.getMethodCallsFromSelf().stream()
+            .filter(call ->
+                call.getTargetOwner().getName().equals("org.mockito.InOrder")
+                    && call.getName().equals("verify"))
+            .map(JavaMethodCall::getLineNumber)
+            .collect(Collectors.toSet());
+    List<TestCallers.Statement> inOrderStatements =
+        statements.stream().filter(s -> inOrderVerifyLines.stream().anyMatch(s::contains)).toList();
     return unit.getMethodCallsFromSelf().stream()
         .filter(call -> LOCK_METHOD.matcher(call.getName()).matches())
-        .filter(call -> !realCalls.contains(call))
+        .filter(call ->
+            inOrderVerifyLines.contains(call.getLineNumber())
+                || inOrderStatements.stream().anyMatch(s -> s.contains(call.getLineNumber())))
+        .map(call -> call.getTarget().getFullName())
+        .distinct()
         .count();
   }
 

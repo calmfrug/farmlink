@@ -7,11 +7,16 @@ import com.farmlink.fakea.service.ServiceTakingTwoLocksInOrderCaller;
 import com.farmlink.fakea.service.ServiceTakingTwoLocksInOrderWithoutLocksCaller;
 import com.farmlink.fakea.service.ServiceTakingTwoLocksMockOnlyInOrderCaller;
 import com.farmlink.fakea.service.ServiceTakingTwoLocksPlainCaller;
+import com.farmlink.fakea.service.ServiceTakingTwoLocksSameLockTwiceCaller;
+import com.farmlink.fakea.service.ServiceTakingTwoLocksStubbedLocksCaller;
+import com.farmlink.fakea.service.ServiceTakingTwoLocksUnorderedVerifyCaller;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class LockOrderCoverageTest {
 
@@ -60,6 +65,22 @@ class LockOrderCoverageTest {
     JavaClasses production = new ClassFileImporter().importClasses(ServiceTakingTwoLocks.class);
     JavaClasses tests =
         new ClassFileImporter().importClasses(ServiceTakingTwoLocksInOrderWithoutLocksCaller.class);
+
+    assertThat(LockOrderCoverageRule.uncoveredMethods(production, tests))
+        .containsExactly(ServiceTakingTwoLocks.class.getName() + ".change()");
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      classes = {
+        ServiceTakingTwoLocksStubbedLocksCaller.class,
+        ServiceTakingTwoLocksUnorderedVerifyCaller.class,
+        ServiceTakingTwoLocksSameLockTwiceCaller.class
+      })
+  @DisplayName("잠금 호출을 스텁·순서 없는 verify로만 다루거나 inOrder로 같은 잠금 하나만 검증한 테스트는 덮은 것으로 세지 않는다")
+  void lockCallsOutsideInOrderVerifyAreViolation(Class<?> caller) {
+    JavaClasses production = new ClassFileImporter().importClasses(ServiceTakingTwoLocks.class);
+    JavaClasses tests = new ClassFileImporter().importClasses(caller);
 
     assertThat(LockOrderCoverageRule.uncoveredMethods(production, tests))
         .containsExactly(ServiceTakingTwoLocks.class.getName() + ".change()");
