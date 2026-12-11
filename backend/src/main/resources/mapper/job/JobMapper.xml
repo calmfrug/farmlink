@@ -99,6 +99,14 @@
 
   <sql id="searchVisible">
     j.status = 'OPEN' AND m.status = 'ACTIVE'
+    <if test="viewerId != null">
+      AND j.poster_id NOT IN (
+        SELECT b.member_high_id FROM member_block b
+        WHERE b.member_low_id = #{viewerId} AND b.released_at IS NULL)
+      AND j.poster_id NOT IN (
+        SELECT b.member_low_id FROM member_block b
+        WHERE b.member_high_id = #{viewerId} AND b.released_at IS NULL)
+    </if>
   </sql>
 
   <sql id="searchWhere">
