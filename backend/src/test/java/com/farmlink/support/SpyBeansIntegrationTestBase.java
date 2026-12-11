@@ -5,6 +5,7 @@ import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.service.JobService;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.settlement.mapper.SettlementMapper;
 import java.io.IOException;
@@ -32,6 +33,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected SettlementMapper settlementMapper;
   @MockitoSpyBean protected ApplicationService applicationService;
   @MockitoSpyBean protected DailyBatchTasks dailyBatchTasks;
+  @MockitoSpyBean protected JobService jobService;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {

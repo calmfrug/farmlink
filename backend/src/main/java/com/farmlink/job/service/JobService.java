@@ -235,6 +235,11 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public int completeFinished(LocalDate targetDate) {
+    return 0;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public List<Long> idsOfStartedRecruiting(LocalDate targetDate) {
     return mapper.findStartedRecruitingIds(targetDate);
   }

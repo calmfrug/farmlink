@@ -119,4 +119,10 @@ public interface JobMapper {
   List<Long> findStartedRecruitingIds(@Param("targetDate") LocalDate targetDate);
 
   int close(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  List<Long> findFinishedClosedIds(@Param("targetDate") LocalDate targetDate);
+
+  boolean existsAcceptedApplication(@Param("jobPostId") Long jobPostId);
+
+  int complete(@Param("id") Long id, @Param("now") LocalDateTime now);
 }
