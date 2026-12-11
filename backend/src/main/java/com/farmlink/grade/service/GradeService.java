@@ -102,7 +102,7 @@ public class GradeService {
   @Transactional
   public GradeChangeResult recalculate(Long memberId, LocalDate targetDate) {
     List<MemberLock> locks = memberService.lockForUpdate(List.of(memberId));
-    if (locks.isEmpty() || !isRecalculated(locks.getFirst())) {
+    if (locks.isEmpty() || !isGradeTarget(locks.getFirst())) {
       return GradeChangeResult.skipped(memberId);
     }
     MemberMe member = memberService.getMe(memberId);
@@ -135,7 +135,7 @@ public class GradeService {
         memberId, GradeChangeResult.Outcome.CHANGED, member.gradeCode(), gradeCode);
   }
 
-  private static boolean isRecalculated(MemberLock member) {
+  private static boolean isGradeTarget(MemberLock member) {
     return member.memberType() == MemberType.USER
         && (member.status() == MemberStatus.ACTIVE || member.status() == MemberStatus.SUSPENDED);
   }
