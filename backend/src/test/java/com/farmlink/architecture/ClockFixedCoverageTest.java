@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.farmlink.fakea.service.ServiceRecordingTime;
 import com.farmlink.fakea.service.ServiceRecordingTimeFixedClockCaller;
 import com.farmlink.fakea.service.ServiceRecordingTimeMockOnlyCaller;
+import com.farmlink.fakea.service.ServiceRecordingTimeMultilineMockCaller;
 import com.farmlink.fakea.service.ServiceStampingTime;
 import com.farmlink.fakea.service.ServiceStampingTimeFixedClockCaller;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -134,6 +135,41 @@ class ClockFixedCoverageTest {
 
     assertThat(ClockFixedCoverageRule.uncoveredMethods(production, tests))
         .containsExactly(ServiceRecordingTime.class.getName() + ".record()");
+  }
+
+  @Test
+  @DisplayName("여러 줄에 걸친 Mockito 검증·스텁 문장 안의 호출도 호출로 세지 않는다")
+  void multilineMockCallIsViolation() {
+    JavaClasses production = new ClassFileImporter().importClasses(ServiceRecordingTime.class);
+    JavaClasses tests =
+        new ClassFileImporter().importClasses(ServiceRecordingTimeMultilineMockCaller.class);
+
+    assertThat(ClockFixedCoverageRule.uncoveredMethods(production, tests))
+        .containsExactly(ServiceRecordingTime.class.getName() + ".record()");
+  }
+
+  @Test
+  @DisplayName("문장 범위는 텍스트 블록의 줄 수를 지키고 주석·문자 리터럴 안의 ;{}로 끊기지 않는다")
+  void statementLinesSkipNonCode() {
+    String source =
+        String.join(
+            "\n",
+            "String s = \"\"\"",
+            "    a;",
+            "    \"\"\";",
+            "x(); // c",
+            "y(); /* d; */",
+            "char d = '{';",
+            "verify(m)",
+            "    .record();");
+
+    assertThat(TestCallers.statements(source))
+        .containsExactly(
+            new TestCallers.Statement(1, 3),
+            new TestCallers.Statement(4, 4),
+            new TestCallers.Statement(5, 5),
+            new TestCallers.Statement(6, 6),
+            new TestCallers.Statement(7, 8));
   }
 
   @Test
