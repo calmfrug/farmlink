@@ -128,15 +128,32 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-04] (E-01) 마지막 작업일 + 3일 = targetDate + 1인 지원은 배치 실행 뒤 근무와 지원이 바뀌지 않는다")
+  @DisplayName(
+      "[APP-04] (E-01) 마지막 작업일 + 3일 = targetDate + 1인 지원은 근무가 하루든, 앞날만 targetDate - 3일인 이틀이든 대상으로 읽히지 않아 배치 실행 뒤 skip 수 0이고 근무와 지원이 바뀌지 않는다")
   void notYetDueApplicationIsUnchanged() {
     long due = accepted(DUE_DAYS);
     long notYet = accepted(List.of(DUE_LAST.plusDays(1)));
+    long notYetSpanning = accepted(List.of(DUE_LAST, DUE_LAST.plusDays(1)));
 
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId()))
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_SKIP_COUNT", 0L);
+    assertThat(applicationService.findAutoAttendTargets(TARGET)).isEmpty();
     assertThat(application(due)).containsEntry("status", "COMPLETED");
+    assertThat(application(notYetSpanning))
+        .containsEntry("status", "ACCEPTED")
+        .containsEntry("finished_at", null);
+    assertThat(schedules(notYetSpanning))
+        .hasSize(2)
+        .allSatisfy(s ->
+            assertThat(s)
+                .containsEntry("attendance", "PENDING")
+                .containsEntry("checked_by", null)
+                .containsEntry("checked_at", null));
+    assertThat(settlements(notYetSpanning)).isEmpty();
     assertThat(application(notYet))
         .containsEntry("status", "ACCEPTED")
         .containsEntry("finished_at", null);
