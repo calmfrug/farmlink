@@ -168,6 +168,7 @@ public class JobService {
                 request.dateFrom(),
                 request.dateTo(),
                 request.minWage(),
+                viewerId,
                 request.sort().orderBy(),
                 today(),
                 page.size(),
@@ -182,7 +183,8 @@ public class JobService {
             request.workTypeCode(),
             request.dateFrom(),
             request.dateTo(),
-            request.minWage());
+            request.minWage(),
+            viewerId);
     return PageResponse.of(content, page, total);
   }
 

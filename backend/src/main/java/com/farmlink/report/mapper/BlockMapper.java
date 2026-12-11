@@ -10,4 +10,6 @@ public interface BlockMapper {
   void insert(MemberBlock block);
 
   Long findActiveIdForShare(@Param("lowId") Long lowId, @Param("highId") Long highId);
+
+  boolean existsActiveForShare(@Param("lowId") Long lowId, @Param("highId") Long highId);
 }

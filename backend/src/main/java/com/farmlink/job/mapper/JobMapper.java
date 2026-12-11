@@ -47,6 +47,7 @@ public interface JobMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
+      @Param("viewerId") Long viewerId,
       @Param("orderBy") String orderBy,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
@@ -58,7 +59,8 @@ public interface JobMapper {
       @Param("workTypeCode") String workTypeCode,
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
-      @Param("minWage") Integer minWage);
+      @Param("minWage") Integer minWage,
+      @Param("viewerId") Long viewerId);
 
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,

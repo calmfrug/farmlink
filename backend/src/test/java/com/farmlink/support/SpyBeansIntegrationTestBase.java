@@ -1,5 +1,6 @@
 package com.farmlink.support;
 
+import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.job.mapper.JobMapper;
@@ -28,6 +29,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected JobMapper jobMapper;
   @MockitoSpyBean protected MemberMapper memberMapper;
   @MockitoSpyBean protected SettlementMapper settlementMapper;
+  @MockitoSpyBean protected ApplicationService applicationService;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {
