@@ -1,6 +1,8 @@
 package com.farmlink.support;
 
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -35,5 +37,22 @@ public final class MemberFixture {
         },
         key);
     return key.getKey().longValue();
+  }
+
+  public static void insertMany(JdbcTemplate jdbc, String emailPrefix, int count, String status) {
+    int chunk = 1000;
+    for (int start = 0; start < count; start += chunk) {
+      List<String> values = new ArrayList<>();
+      for (int i = start; i < Math.min(start + chunk, count); i++) {
+        values.add(
+            "('%s%d@farm.com', 'x', '대량회원', '010-0000-0000', 'USER', '%s', 'SPROUT',"
+                    .formatted(emailPrefix, i, status)
+                + " '2026-12-01 09:00:00', '2026-12-01 09:00:00')");
+      }
+      jdbc.update(
+          "INSERT INTO member (email, password, name, phone, member_type, status, grade_code,"
+              + " created_at, updated_at) VALUES "
+              + String.join(", ", values));
+    }
   }
 }
