@@ -2,6 +2,7 @@ package com.farmlink.admin;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -143,6 +144,20 @@ class AdminStatsApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.length()").value(1))
         .andExpect(jsonPath("$[0].regionCode").value("47"))
         .andExpect(jsonPath("$[0].postedCount").value(1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "  "})
+  @DisplayName("[ADM-02] 지역 47과 48의 행이 있을 때 regionCode가 빈 값이거나 공백만이면 값 없음과 같아 200으로 두 지역 행이 모두 온다")
+  void blankRegionMeansNoFilter(String regionCode) throws Exception {
+    stat("2026-11-03", "47", 1, 0, 0, 0, 0L);
+    stat("2026-11-03", "48", 2, 0, 0, 0, 0L);
+
+    mockMvc
+        .perform(stats("2026-11-01", "2026-11-30").param("regionCode", regionCode))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[*].regionCode").value(containsInAnyOrder("47", "48")));
   }
 
   @Test
