@@ -9,6 +9,7 @@ const BUSAN = { code: 'BUSAN', codeName: '부산', groupCode: 'REGION', sortOrde
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
+  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
 } as const;
 const CODE_MESSAGE = '코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.';
 const CODE_NAME_MESSAGE = '코드 이름은 1~50자로 입력하세요.';
@@ -226,27 +227,34 @@ describe('관리자 공통코드', () => {
     });
   });
 
-  it('[ADM-01] Given 수정이 409 INVALID_STATE, When 저장, Then 3절 토스트 뒤 목록 새로고침이다', async () => {
-    const user = userEvent.setup();
-    const { fetchMock } = enter(
-      codesApi({
-        update: () => json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] }),
-      }),
-    );
-    await screen.findByText('SEOUL');
+  it.each([
+    [409, 'INVALID_STATE', MESSAGES.INVALID_STATE],
+    [404, 'NOT_FOUND', MESSAGES.NOT_FOUND],
+  ])(
+    '[ADM-01] Given 수정이 %i %s, When 저장, Then 3절 토스트 뒤 목록 새로고침이고 수정 줄이 닫힌다',
+    async (status, code, message) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter(
+        codesApi({
+          update: () => json(status, { code, message: '', fieldErrors: [] }),
+        }),
+      );
+      await screen.findByText('SEOUL');
 
-    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
-    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
-    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
-    await user.click(edit.getByRole('button', { name: '저장' }));
+      await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+      const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+      await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+      await user.click(edit.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
-    await waitFor(() =>
-      expect(
-        requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/codes/REGION'),
-      ).toHaveLength(2),
-    );
-  });
+      expect(await screen.findByText(message)).toBeVisible();
+      await waitFor(() =>
+        expect(
+          requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/codes/REGION'),
+        ).toHaveLength(2),
+      );
+      expect(screen.queryByRole('form', { name: 'SEOUL 수정' })).not.toBeInTheDocument();
+    },
+  );
 
   it('[ADM-01] Given 캐시된 WORK_TYPE과 CROP에 같은 ETC가 있고 CROP에서 수정 줄을 연 상태, When 그룹을 WORK_TYPE으로 바꿈, Then 수정 줄이 닫히고 WORK_TYPE 행이 읽기 상태다', async () => {
     const user = userEvent.setup();
