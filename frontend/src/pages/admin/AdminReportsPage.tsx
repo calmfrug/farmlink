@@ -142,13 +142,13 @@ function ReportRowView({ report }: { report: ReportRow }) {
           {report.id}
         </Link>
       </Td>
-      <Td>{report.target?.name ?? '-'}</Td>
-      <Td>{report.reasonName ?? '-'}</Td>
+      <Td>{report.target.name}</Td>
+      <Td>{report.reasonName}</Td>
       <Td>{report.jobTitle ?? '-'}</Td>
       <Td>
         <Badge {...REPORT_STATUS[report.status]} />
       </Td>
-      <Td>{report.createdAt === undefined ? '-' : formatDate(report.createdAt)}</Td>
+      <Td>{formatDate(report.createdAt)}</Td>
     </tr>
   );
 }

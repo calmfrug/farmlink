@@ -15,6 +15,8 @@ import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { BLOCK_ACTIVE } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { useForm } from '../../lib/useForm';
+import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -39,8 +41,10 @@ const COLUMNS = [
 
 type FilterValues = { memberId: string; active: string };
 
-function dateOrDash(value: string | undefined): string {
-  return value === undefined ? '-' : formatDate(value);
+const FILTER_RULES: Rules<FilterValues> = { memberId: [optionalNonNegativeIntRule] };
+
+function dateOrDash(value: string | null | undefined): string {
+  return value == null ? '-' : formatDate(value);
 }
 
 function FilterForm({
@@ -50,11 +54,13 @@ function FilterForm({
   initial: FilterValues;
   onSearch: (values: FilterValues) => void;
 }) {
-  const [values, setValues] = useState(initial);
+  const form = useForm(initial, FILTER_RULES);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    onSearch(values);
+    if (form.validateForSubmit(event.currentTarget)) {
+      onSearch(form.values);
+    }
   }
 
   return (
@@ -69,15 +75,17 @@ function FilterForm({
         name="memberId"
         inputMode="numeric"
         className="w-40"
-        value={values.memberId}
-        onChange={(event) => setValues({ ...values, memberId: event.target.value })}
+        value={form.values.memberId}
+        onChange={(event) => form.change('memberId', event.target.value)}
+        onBlur={() => form.blur('memberId')}
+        error={form.errors.memberId}
       />
       <Select
         label="상태"
         name="active"
         className="w-40"
-        value={values.active}
-        onChange={(event) => setValues({ ...values, active: event.target.value })}
+        value={form.values.active}
+        onChange={(event) => form.change('active', event.target.value)}
       >
         <option value="">전체</option>
         <option value="true">{BLOCK_ACTIVE.true.label}</option>
@@ -111,11 +119,11 @@ function ReleaseModal({ block, onClose }: { block: Block; onClose: () => void })
 function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void }) {
   return (
     <tr>
-      <Td>{block.memberA?.name ?? '-'}</Td>
-      <Td>{block.memberB?.name ?? '-'}</Td>
-      <Td>{block.reason ?? '-'}</Td>
+      <Td>{block.memberA.name}</Td>
+      <Td>{block.memberB.name}</Td>
+      <Td>{block.reason}</Td>
       <Td>
-        {block.reportId === undefined ? (
+        {block.reportId == null ? (
           '-'
         ) : (
           <Link to={`/admin/reports/${block.reportId}`} className={LINK}>
@@ -123,8 +131,8 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
           </Link>
         )}
       </Td>
-      <Td>{block.blockedBy?.name ?? '-'}</Td>
-      <Td>{dateOrDash(block.createdAt)}</Td>
+      <Td>{block.blockedBy.name}</Td>
+      <Td>{formatDate(block.createdAt)}</Td>
       <Td>
         <Badge {...(block.active ? BLOCK_ACTIVE.true : BLOCK_ACTIVE.false)} />
       </Td>

@@ -12,8 +12,11 @@ const REPORT = {
   content: '약속한 날 나오지 않았습니다.',
   jobPostId: 101,
   jobTitle: '사과 수확 일손 구합니다',
+  applicationId: null,
   status: 'RECEIVED',
+  adminComment: null,
   createdAt: '2026-12-05T10:00:00+09:00',
+  processedAt: null,
 };
 
 const DISMISSED = {
@@ -22,8 +25,13 @@ const DISMISSED = {
   reasonType: 'R2',
   reasonName: '욕설',
   content: '욕설을 했습니다.',
+  jobPostId: null,
+  jobTitle: null,
+  applicationId: null,
   status: 'DISMISSED',
+  adminComment: null,
   createdAt: '2026-12-01T09:00:00+09:00',
+  processedAt: null,
 };
 
 const CODES = [

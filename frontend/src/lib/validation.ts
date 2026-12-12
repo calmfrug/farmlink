@@ -79,8 +79,10 @@ export function isNonNegativeInt(value: string): boolean {
   return NON_NEGATIVE_INT.test(value) && Number(value) <= INT_MAX;
 }
 
-export const minWageRule: Rule<string> = (value) =>
+export const optionalNonNegativeIntRule: Rule<string> = (value) =>
   value === '' || isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
+
+export const minWageRule: Rule<string> = optionalNonNegativeIntRule;
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 

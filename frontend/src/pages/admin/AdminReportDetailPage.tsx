@@ -70,12 +70,12 @@ function Summary({ report }: { report: ReportDetail }) {
         items={[
           ['신고자', <Party key="reporter" party={report.reporter} />],
           ['피신고자', <Party key="target" party={report.target} />],
-          ['사유 유형', report.reasonName ?? '-'],
-          ['접수일', report.createdAt === undefined ? '-' : formatDate(report.createdAt)],
-          ['내용', report.content ?? '-'],
+          ['사유 유형', report.reasonName],
+          ['접수일', formatDate(report.createdAt)],
+          ['내용', report.content],
           [
             '관련 공고',
-            report.jobPostId === undefined ? (
+            report.jobPostId == null ? (
               '-'
             ) : (
               <Link key="job" to={`/admin/jobs/${report.jobPostId}`} className={LINK}>
@@ -94,11 +94,11 @@ function DealingRow({ dealing }: { dealing: Dealing }) {
     <tr>
       <Td>{dealing.jobTitle ?? '-'}</Td>
       <Td>{REPORTER_ROLE[dealing.reporterRole]}</Td>
-      <Td>{dealing.appliedAt === undefined ? '-' : formatDate(dealing.appliedAt)}</Td>
+      <Td>{formatDate(dealing.appliedAt)}</Td>
       <Td>
         <Badge {...APPLICATION_STATUS[dealing.status]} />
       </Td>
-      <Td>{dealing.noShowDays ?? '-'}</Td>
+      <Td>{dealing.noShowDays}</Td>
     </tr>
   );
 }
@@ -107,11 +107,11 @@ function PastReportRow({ past }: { past: PastReport }) {
   return (
     <tr>
       <Td>{REPORT_DIRECTION[past.direction]}</Td>
-      <Td>{past.reasonName ?? '-'}</Td>
+      <Td>{past.reasonName}</Td>
       <Td>
         <Badge {...REPORT_STATUS[past.status]} />
       </Td>
-      <Td>{past.createdAt === undefined ? '-' : formatDate(past.createdAt)}</Td>
+      <Td>{formatDate(past.createdAt)}</Td>
     </tr>
   );
 }
@@ -149,7 +149,7 @@ function Result({ report }: { report: ReportDetail }) {
         items={[
           ['처리 사유', report.adminComment ?? '-'],
           ['처리자', report.admin?.name ?? '-'],
-          ['처리일', report.processedAt === undefined ? '-' : formatDate(report.processedAt)],
+          ['처리일', report.processedAt == null ? '-' : formatDate(report.processedAt)],
           ['차단 번호', report.blockId ?? '-'],
         ]}
       />
