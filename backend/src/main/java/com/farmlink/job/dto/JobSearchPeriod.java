@@ -26,6 +26,9 @@ public @interface JobSearchPeriod {
   class Validator implements ConstraintValidator<JobSearchPeriod, JobSearchRequest> {
     @Override
     public boolean isValid(JobSearchRequest value, ConstraintValidatorContext context) {
+      if (value == null) {
+        return true;
+      }
       if (outOfRange(value.dateFrom())) {
         return reject(context, "dateFrom", JobInputRules.SEARCH_DATE_OUT_OF_RANGE_MESSAGE);
       }

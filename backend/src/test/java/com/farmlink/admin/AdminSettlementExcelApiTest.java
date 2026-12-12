@@ -143,6 +143,12 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[ADM-03] 양 끝 포함 367일 기간(2031-01-01~2032-01-02)도 200이다")
+  void periodOverMaxDaysIsAllowed() throws Exception {
+    excel("2031-01-01", "2032-01-02").andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("[ADM-03] from 또는 to가 없으면 400 INVALID_INPUT(field는 빠진 쪽)이다")
   void fromAndToAreRequired() throws Exception {
     mockMvc

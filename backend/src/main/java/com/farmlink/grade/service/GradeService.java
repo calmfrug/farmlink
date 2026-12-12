@@ -6,6 +6,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.validation.PeriodRules;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.domain.GradePolicy;
@@ -33,8 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class GradeService {
 
   private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
-  private static final LocalDate DATE_MAX = LocalDate.of(9999, 12, 31);
-  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
+  private static final LocalDate DATE_MAX = PeriodRules.DATE_MAX;
+  private static final String DATE_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
   private static final String UNSELECTABLE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
 
   private final GradeMapper mapper;
