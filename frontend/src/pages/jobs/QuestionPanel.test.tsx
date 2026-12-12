@@ -6,6 +6,8 @@ import { createQueryClient } from '../../api/queryClient';
 import { json } from '../../testing/session';
 import { QuestionPage } from './QuestionPanel';
 
+const jobKeyOf = (id: number) => ['jobs', id];
+
 describe('QuestionPage', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -26,7 +28,7 @@ describe('QuestionPage', () => {
           <MemoryRouter>
             <QuestionPage
               jobId={101}
-              jobQueryKey={['jobs', 101]}
+              jobKeyOf={jobKeyOf}
               page={1}
               onPage={() => {}}
               renderActions={() => null}

@@ -98,6 +98,7 @@ function AnswerForm({
 
 function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: JobQuestion }) {
   const [editing, setEditing] = useState(false);
+  const remove = useDeleteQuestion(job.id);
   const action = answerAction(job, me, item.answer !== null);
   if (editing) {
     return <AnswerForm jobId={job.id} item={item} onClose={() => setEditing(false)} />;
@@ -112,9 +113,7 @@ function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: Jo
           {action === 'edit' ? '답변 수정' : '답변'}
         </Button>
       )}
-      {item.deletable && (
-        <DeleteQuestionAction jobId={job.id} questionId={item.id} useDelete={useDeleteQuestion} />
-      )}
+      {item.deletable && <DeleteQuestionAction questionId={item.id} remove={remove} />}
     </div>
   );
 }
@@ -147,7 +146,7 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
       <AskArea job={job} me={me} onCreated={() => changePage(1)} />
       <QuestionPage
         jobId={job.id}
-        jobQueryKey={jobDetailQueryKey(job.id)}
+        jobKeyOf={jobDetailQueryKey}
         page={page}
         onPage={changePage}
         renderActions={(item) => <RowActions job={job} me={me} item={item} />}

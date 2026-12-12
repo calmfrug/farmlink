@@ -118,23 +118,24 @@ function Reasons({ job }: { job: JobDetail }) {
   );
 }
 
+function QuestionActions({ jobId, questionId }: { jobId: number; questionId: number }) {
+  const remove = useDeleteQuestionByAdmin(jobId);
+  return (
+    <div className="flex gap-2">
+      <DeleteQuestionAction questionId={questionId} remove={remove} />
+    </div>
+  );
+}
+
 function Questions({ jobId }: { jobId: number }) {
   const [page, changePage] = useQuestionPage();
   return (
     <QuestionPage
       jobId={jobId}
-      jobQueryKey={jobKey(jobId)}
+      jobKeyOf={jobKey}
       page={page}
       onPage={changePage}
-      renderActions={(item) => (
-        <div className="flex gap-2">
-          <DeleteQuestionAction
-            jobId={jobId}
-            questionId={item.id}
-            useDelete={useDeleteQuestionByAdmin}
-          />
-        </div>
-      )}
+      renderActions={(item) => <QuestionActions jobId={jobId} questionId={item.id} />}
     />
   );
 }

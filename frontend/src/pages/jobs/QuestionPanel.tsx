@@ -13,7 +13,7 @@ import { JobQuestionList } from './JobQuestionList';
 const PAGE_KEY = 'qpage';
 const PAGE = /^[1-9]\d*$/;
 
-type DeleteQuestion = (jobId: number) => {
+type DeleteQuestion = {
   mutate: (questionId: number, options: { onSettled: () => void }) => void;
   isPending: boolean;
 };
@@ -35,17 +35,14 @@ export function useQuestionPage(): [number, (next: number) => void] {
 }
 
 function DeleteModal({
-  jobId,
   questionId,
-  useDelete,
+  remove,
   onClose,
 }: {
-  jobId: number;
   questionId: number;
-  useDelete: DeleteQuestion;
+  remove: DeleteQuestion;
   onClose: () => void;
 }) {
-  const remove = useDelete(jobId);
   return (
     <GlassModal
       title="문의를 삭제할까요?"
@@ -67,13 +64,11 @@ function DeleteModal({
 }
 
 export function DeleteQuestionAction({
-  jobId,
   questionId,
-  useDelete,
+  remove,
 }: {
-  jobId: number;
   questionId: number;
-  useDelete: DeleteQuestion;
+  remove: DeleteQuestion;
 }) {
   const [deleting, setDeleting] = useState(false);
   return (
@@ -82,12 +77,7 @@ export function DeleteQuestionAction({
         삭제
       </Button>
       {deleting && (
-        <DeleteModal
-          jobId={jobId}
-          questionId={questionId}
-          useDelete={useDelete}
-          onClose={() => setDeleting(false)}
-        />
+        <DeleteModal questionId={questionId} remove={remove} onClose={() => setDeleting(false)} />
       )}
     </>
   );
@@ -95,13 +85,13 @@ export function DeleteQuestionAction({
 
 export function QuestionPage({
   jobId,
-  jobQueryKey,
+  jobKeyOf,
   page,
   onPage,
   renderActions,
 }: {
   jobId: number;
-  jobQueryKey: QueryKey;
+  jobKeyOf: (jobId: number) => QueryKey;
   page: number;
   onPage: (page: number) => void;
   renderActions: (item: JobQuestion) => ReactNode;
@@ -112,9 +102,9 @@ export function QuestionPage({
 
   useEffect(() => {
     if (notFound) {
-      void client.invalidateQueries({ queryKey: jobQueryKey });
+      void client.invalidateQueries({ queryKey: jobKeyOf(jobId) });
     }
-  }, [notFound, client, jobQueryKey]);
+  }, [notFound, client, jobKeyOf, jobId]);
 
   if (questions.isPending) {
     return <SkeletonRows rows={3} />;
