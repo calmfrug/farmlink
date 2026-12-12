@@ -16,6 +16,7 @@ const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면
 const FILE_INVALID =
   '올리지 못한 사진입니다. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인하세요.';
 const PAYLOAD_TOO_LARGE = '파일이 너무 큽니다. 5MB 이하로 올려 주세요.';
+const GENERIC = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [
@@ -519,6 +520,19 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
 
     expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
     expect(screen.queryByRole('form', { name: '공고 수정' })).not.toBeInTheDocument();
+  });
+
+  it('[JOB-02] Given 사진 2장 중 첫 업로드가 500, When 업로드, Then 토스트가 한 번 보이고 남은 파일은 올리지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(editApi({ upload: failure(500, 'INTERNAL_ERROR') }));
+    await loaded();
+
+    await user.upload(screen.getByLabelText('사진'), [photo('a.jpg'), photo('b.png')]);
+    await waitFor(() => expect(screen.queryAllByText(GENERIC).length).toBeGreaterThan(0));
+    await waitFor(() => expect(screen.getByLabelText('사진')).toBeEnabled());
+
+    expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
+    expect(screen.getAllByText(GENERIC)).toHaveLength(1);
   });
 
   it('[JOB-02] Given 사진 업로드가 400 FILE_INVALID, When 업로드, Then 그 파일 항목에 3절 FILE_INVALID 문구가 보이고 나머지 파일은 그대로다', async () => {
