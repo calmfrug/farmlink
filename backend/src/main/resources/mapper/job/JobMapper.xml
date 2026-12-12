@@ -130,7 +130,7 @@
 
   <select id="countSearch" resultType="long">
     SELECT COUNT(*) FROM job_post j
-    JOIN member m ON m.id = j.poster_id
+    STRAIGHT_JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>
   </select>
 
