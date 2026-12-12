@@ -116,10 +116,12 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
 
 function MyJobList({
   params,
+  filtered,
   page,
   onPage,
 }: {
   params: MyJobsParams;
+  filtered: boolean;
   page: number;
   onPage: (page: number) => void;
 }) {
@@ -130,6 +132,9 @@ function MyJobList({
   }
   if (jobs.isError) {
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
+  }
+  if (jobs.data.totalElements === 0 && filtered) {
+    return <EmptyState message="조건에 맞는 공고가 없습니다." />;
   }
   if (jobs.data.totalElements === 0) {
     return (
@@ -189,6 +194,7 @@ export function MyJobsPage() {
       {request.kind === 'ready' && (
         <MyJobList
           params={Object.fromEntries(request.params)}
+          filtered={query.values.status !== undefined}
           page={query.page}
           onPage={changePage}
         />

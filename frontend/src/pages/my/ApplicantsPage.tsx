@@ -218,11 +218,13 @@ function ApplicantRow({
 function ApplicantList({
   job,
   params,
+  filtered,
   page,
   onPage,
 }: {
   job: JobDetail;
   params: ApplicantsParams;
+  filtered: boolean;
   page: number;
   onPage: (page: number) => void;
 }) {
@@ -235,7 +237,11 @@ function ApplicantList({
     return <AreaError error={applicants.error} onRetry={() => void applicants.refetch()} />;
   }
   if (applicants.data.totalElements === 0) {
-    return <EmptyState message="아직 지원자가 없습니다." />;
+    return (
+      <EmptyState
+        message={filtered ? '조건에 맞는 지원자가 없습니다.' : '아직 지원자가 없습니다.'}
+      />
+    );
   }
   const close = () => setPending(null);
   return (
@@ -300,6 +306,7 @@ function Applicants({ job }: { job: JobDetail }) {
         <ApplicantList
           job={job}
           params={Object.fromEntries(request.params)}
+          filtered={query.values.status !== undefined}
           page={query.page}
           onPage={changePage}
         />
