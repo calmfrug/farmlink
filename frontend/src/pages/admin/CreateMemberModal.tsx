@@ -11,6 +11,7 @@ import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { showsInForm } from '../../lib/errors';
 import { MEMBER_TYPE } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import {
@@ -77,7 +78,11 @@ export function CreateMemberModal({
     }
     create.mutate(toRequest(form.values, memberType), {
       onSuccess: (member) => onCreated(member.id),
-      onError: (error) => form.showError(error, element),
+      onError: (error) => {
+        if (showsInForm(error)) {
+          form.showError(error, element);
+        }
+      },
     });
   }
 
