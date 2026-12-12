@@ -106,6 +106,27 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName(
+      "[APP-06] demo 프로필로 기동하면 시드 회원의 phone이 poster1~3, worker1~5 순서로 010-0000-0001~010-0000-0008이다")
+  void seedMembersHaveFakePhones() {
+    List<String> phones =
+        jdbc.queryForList(
+            "SELECT phone FROM member WHERE email LIKE '%@demo.local' ORDER BY email",
+            String.class);
+
+    assertThat(phones)
+        .containsExactly(
+            "010-0000-0001",
+            "010-0000-0002",
+            "010-0000-0003",
+            "010-0000-0004",
+            "010-0000-0005",
+            "010-0000-0006",
+            "010-0000-0007",
+            "010-0000-0008");
+  }
+
+  @Test
   @DisplayName("[MEM-10] demo 프로필로 기동하면 시드 회원의 terms_agreed_at·privacy_agreed_at이 NULL이다")
   void seedMembersHaveNoConsent() {
     List<Map<String, Object>> rows =

@@ -19,7 +19,7 @@ public class ApplicationItemConverter {
   public ApplicationItem toWorkerItem(ApplicationRow row, LocalDate today) {
     return toItem(
         row,
-        new ApplicationPosterSummary(row.posterId(), row.posterName()),
+        new ApplicationPosterSummary(row.posterId(), row.posterName(), row.posterPhone()),
         null,
         row.applicantReviewWritten(),
         ReviewEligibility.mayReview(row.status(), false),
@@ -33,6 +33,7 @@ public class ApplicationItemConverter {
         new ApplicationApplicantSummary(
             row.applicantId(),
             row.applicantName(),
+            row.applicantPhone(),
             row.applicantGradeCode(),
             RatingAverage.of(row.applicantRatingSum(), row.applicantReviewCount()),
             row.applicantCompletedCount(),

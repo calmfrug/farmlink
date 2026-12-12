@@ -903,6 +903,7 @@ export interface components {
             name?: string;
             /** Format: int32 */
             noShowCount90d?: number;
+            phone?: string;
         };
         ApplicationCancelRequest: {
             reason?: string;
@@ -949,6 +950,7 @@ export interface components {
             /** Format: int64 */
             id?: number;
             name?: string;
+            phone?: string;
         };
         ApplicationRejectRequest: {
             reason?: string;
