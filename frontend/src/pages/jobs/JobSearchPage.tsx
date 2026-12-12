@@ -105,7 +105,12 @@ type FilterBarProps = {
 
 function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterBarProps) {
   const form = useForm(initial, FILTER_RULES);
-  const [rangeError, setRangeError] = useState<string | null>(null);
+  const [rangeError, setRangeError] = useState(urlRangeError);
+
+  function changeDate(key: 'dateFrom' | 'dateTo', value: string): void {
+    form.change(key, value);
+    setRangeError(null);
+  }
 
   function reset(): void {
     form.reset();
@@ -151,7 +156,7 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
           type="date"
           className="w-44"
           value={form.values.dateFrom}
-          onChange={(event) => form.change('dateFrom', event.target.value)}
+          onChange={(event) => changeDate('dateFrom', event.target.value)}
         />
         <Input
           label="작업일 종료"
@@ -159,8 +164,8 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
           type="date"
           className="w-44"
           value={form.values.dateTo}
-          onChange={(event) => form.change('dateTo', event.target.value)}
-          error={rangeError ?? urlRangeError}
+          onChange={(event) => changeDate('dateTo', event.target.value)}
+          error={rangeError}
         />
         <Input
           label="최소 일당"
