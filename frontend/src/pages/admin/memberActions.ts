@@ -12,13 +12,15 @@ export type MemberActions = {
   resetPassword: boolean;
 };
 
-export function memberActions(_member: MemberActionTarget): MemberActions {
+export function memberActions({ memberType, status }: MemberActionTarget): MemberActions {
+  const notWithdrawn = status !== 'WITHDRAWN';
+  const user = memberType === 'USER';
   return {
-    edit: false,
-    suspend: false,
-    resume: false,
-    withdraw: false,
-    grade: false,
-    resetPassword: false,
+    edit: notWithdrawn,
+    suspend: user && status === 'ACTIVE',
+    resume: user && status === 'SUSPENDED',
+    withdraw: user && notWithdrawn,
+    grade: user && notWithdrawn,
+    resetPassword: user && notWithdrawn,
   };
 }
