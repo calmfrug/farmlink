@@ -22,6 +22,7 @@ import {
   photoErrors,
   ratingRule,
   reasonRule,
+  reportContentRule,
   required,
   reviewCommentRule,
   sortOrderRule,
@@ -427,4 +428,22 @@ describe('평가 입력 규칙', () => {
     expect(reviewCommentRule('가'.repeat(500))).toBeNull();
     expect(reviewCommentRule('')).toBeNull();
   });
+});
+
+describe('신고 입력 규칙', () => {
+  const MESSAGE = '신고 내용은 10~1,000자로 입력하세요.';
+
+  it.each([
+    ['빈 문자열', '', REQUIRED],
+    ['공백만', '   ', REQUIRED],
+    ['9자', '가'.repeat(9), MESSAGE],
+    ['1001자', '가'.repeat(1001), MESSAGE],
+    ['10자', '가'.repeat(10), null],
+    ['1000자', '가'.repeat(1000), null],
+  ])(
+    '[RPT-01] Given 신고 content가 %s, When 검사, Then 5절 신고 content 문구다 (PRD 6절 신고 content)',
+    (_case, value, expected) => {
+      expect(reportContentRule(value)).toBe(expected);
+    },
+  );
 });
