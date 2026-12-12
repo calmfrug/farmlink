@@ -2,33 +2,24 @@ import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
-import { isJobCard, type JobCard } from './useJobs';
+import type { JobCard } from './useJobs';
 
 type JobPageResponse = components['schemas']['PageResponseJobSummary'];
-type JobSummaryResponse = components['schemas']['JobSummary'];
 
-export type MyJob = JobCard & { firstWorkDate: string; lastWorkDate: string };
+export type MyJob = JobCard;
 export type MyJobPage = { content: MyJob[]; totalElements: number; totalPages: number };
 export type MyJobsParams = Readonly<Record<string, string>>;
 export type CancelJob = { jobId: number; reason: string };
-
-function isMyJob(item: JobSummaryResponse): item is MyJob {
-  return (
-    isJobCard(item) &&
-    typeof item.firstWorkDate === 'string' &&
-    typeof item.lastWorkDate === 'string'
-  );
-}
 
 async function fetchMyJobs(params: MyJobsParams): Promise<MyJobPage> {
   const body = await api<JobPageResponse>(
     `/api/jobs/mine?${new URLSearchParams(params).toString()}`,
   );
-  const content = body.content ?? [];
-  if (!content.every(isMyJob)) {
-    throw new Error('GET /api/jobs/mine 응답 항목에 id, status, 작업일 중 빠진 값이 있습니다.');
-  }
-  return { content, totalElements: body.totalElements ?? 0, totalPages: body.totalPages ?? 0 };
+  return {
+    content: body.content ?? [],
+    totalElements: body.totalElements ?? 0,
+    totalPages: body.totalPages ?? 0,
+  };
 }
 
 export function useMyJobs(params: MyJobsParams) {

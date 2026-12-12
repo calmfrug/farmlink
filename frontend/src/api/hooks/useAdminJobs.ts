@@ -3,7 +3,7 @@ import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { questionsQueryKey } from './useJobQuestions';
-import { isJobCard, parseJobDetail, type JobSearchParams, type JobSearchResult } from './useJobs';
+import { parseJobDetail, type JobSearchParams, type JobSearchResult } from './useJobs';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
 type JobPageResponse = components['schemas']['PageResponseJobSummary'];
@@ -21,11 +21,11 @@ export function useAdminJobs(params: JobSearchParams) {
       const body = await api<JobPageResponse>(
         `/api/admin/jobs?${new URLSearchParams(params).toString()}`,
       );
-      const content = body.content ?? [];
-      if (!content.every(isJobCard)) {
-        throw new Error('GET /api/admin/jobs 응답 항목에 id나 status가 없습니다.');
-      }
-      return { content, totalElements: body.totalElements ?? 0, totalPages: body.totalPages ?? 0 };
+      return {
+        content: body.content ?? [],
+        totalElements: body.totalElements ?? 0,
+        totalPages: body.totalPages ?? 0,
+      };
     },
   });
 }

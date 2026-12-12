@@ -1,3 +1,11 @@
 package com.farmlink.job.dto;
 
-public record JobFileItem(Long id, String originalName, String contentType, long sizeBytes) {}
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record JobFileItem(
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) String originalName,
+    @Schema(requiredMode = REQUIRED) String contentType,
+    @Schema(requiredMode = REQUIRED) long sizeBytes) {}
