@@ -6,6 +6,7 @@ import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
@@ -32,6 +33,7 @@ import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,6 +56,7 @@ public class ApplicationService {
   static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
   private static final int DISPUTE_DEADLINE_DAYS = 3;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
+  private static final int CHECKIN_CODE_BOUND = 1_000_000;
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
@@ -63,6 +66,7 @@ public class ApplicationService {
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
   private final Clock clock;
+  private final SecureRandom random = new SecureRandom();
 
   public ApplicationService(
       ApplicationMapper mapper,
@@ -363,10 +367,18 @@ public class ApplicationService {
 
   private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
     try {
-      mapper.insertSchedules(applicationId, workerId, jobService.workDates(job.getId()));
+      List<NewSchedule> schedules =
+          jobService.workDates(job.getId()).stream()
+              .map(workDate -> new NewSchedule(workDate, newCheckinCode()))
+              .toList();
+      mapper.insertSchedules(applicationId, workerId, schedules);
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.SCHEDULE_CONFLICT);
     }
+  }
+
+  private String newCheckinCode() {
+    return "%06d".formatted(random.nextInt(CHECKIN_CODE_BOUND));
   }
 
   private static void requireAcceptable(JobPost job, LocalDate today) {
@@ -467,7 +479,11 @@ public class ApplicationService {
             request.attendance().attendance(),
             now,
             CheckedBy.POSTER,
-            job.getStartTime());
+            job.getStartTime(),
+            schedule.checkinAt(),
+            schedule.checkinType(),
+            schedule.checkinCode(),
+            schedule.checkinFailCount());
     return new AttendanceResult(
         toScheduleItem(checked),
         AttendanceResult.AttendanceApplicationStatus.from(finish.status()),

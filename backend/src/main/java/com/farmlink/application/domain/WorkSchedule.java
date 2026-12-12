@@ -12,4 +12,8 @@ public record WorkSchedule(
     Attendance attendance,
     LocalDateTime checkedAt,
     CheckedBy checkedBy,
-    LocalTime startTime) {}
+    LocalTime startTime,
+    LocalDateTime checkinAt,
+    CheckinType checkinType,
+    String checkinCode,
+    int checkinFailCount) {}

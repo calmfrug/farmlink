@@ -12,6 +12,7 @@ import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -65,11 +66,7 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
     long workerId = member("conflict-worker@farm.com");
     long existingJob = job(posterId, 3, List.of(today.plusDays(9)));
     long existing = ApplicationFixture.insert(jdbc, existingJob, workerId, "ACCEPTED");
-    jdbc.update(
-        "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
-        existing,
-        workerId,
-        today.plusDays(9));
+    WorkScheduleFixture.pending(jdbc, existing, workerId, today.plusDays(9));
     long jobId = job(posterId, 3, List.of(today.plusDays(3), today.plusDays(4), today.plusDays(9)));
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
 

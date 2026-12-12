@@ -6,6 +6,7 @@ import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationParties;
@@ -66,7 +67,7 @@ public interface ApplicationMapper {
   void insertSchedules(
       @Param("applicationId") Long applicationId,
       @Param("workerId") Long workerId,
-      @Param("workDates") List<LocalDate> workDates);
+      @Param("schedules") List<NewSchedule> schedules);
 
   List<Long> lockPendingScheduleIds(@Param("applicationId") Long applicationId);
 

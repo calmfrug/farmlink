@@ -94,7 +94,11 @@ class ApplicationNoShowTimeServiceTest {
             Attendance.PENDING,
             null,
             null,
-            startTime);
+            startTime,
+            null,
+            null,
+            "123456",
+            0);
     when(mapper.findScheduleByIdForUpdate(SCHEDULE_ID)).thenReturn(schedule);
     when(mapper.findSchedulesByApplication(APPLICATION_ID)).thenReturn(List.of(schedule));
   }

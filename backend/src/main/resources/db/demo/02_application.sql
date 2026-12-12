@@ -48,16 +48,17 @@ VALUES (@job_completed, @w5, 'NO_SHOW', @now - INTERVAL 15 DAY, @now - INTERVAL 
         @now - INTERVAL 14 DAY, @finished);
 SET @app_no_show = LAST_INSERT_ID();
 
-INSERT INTO work_schedule (application_id, worker_id, work_date, attendance)
-SELECT @app_accepted, @w2, work_date, 'PENDING' FROM job_post_date WHERE job_post_id = @job_open;
+INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checkin_code)
+SELECT @app_accepted, @w2, work_date, 'PENDING', LPAD(FLOOR(RAND() * 1000000), 6, '0') FROM job_post_date WHERE job_post_id = @job_open;
 
-INSERT INTO work_schedule (application_id, worker_id, work_date, attendance)
-SELECT @app_closed, @w3, work_date, 'PENDING' FROM job_post_date WHERE job_post_id = @job_closed;
+INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checkin_code)
+SELECT @app_closed, @w3, work_date, 'PENDING', LPAD(FLOOR(RAND() * 1000000), 6, '0') FROM job_post_date WHERE job_post_id = @job_closed;
 
-INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at, checked_by)
+INSERT INTO work_schedule
+    (application_id, worker_id, work_date, attendance, checked_at, checked_by, checkin_code)
 SELECT a.id, a.applicant_id, d.work_date,
        CASE WHEN a.id = @app_no_show THEN 'NO_SHOW' ELSE 'ATTENDED' END,
-       d.work_date + INTERVAL 18 HOUR, 'POSTER'
+       d.work_date + INTERVAL 18 HOUR, 'POSTER', LPAD(FLOOR(RAND() * 1000000), 6, '0')
 FROM job_application a
 JOIN job_post_date d ON d.job_post_id = a.job_post_id
 WHERE a.id IN (@app_paid, @app_unpaid, @app_no_show);

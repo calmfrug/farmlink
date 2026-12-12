@@ -132,7 +132,11 @@ class ApplicationAttendanceServiceTest {
                 Attendance.ATTENDED,
                 null,
                 CheckedBy.SYSTEM,
-                LocalTime.of(8, 0)));
+                LocalTime.of(8, 0),
+                null,
+                null,
+                "123456",
+                0));
 
     assertInvalidState();
 
@@ -231,7 +235,18 @@ class ApplicationAttendanceServiceTest {
 
   private static WorkSchedule schedule(long id, LocalDate date, Attendance attendance) {
     return new WorkSchedule(
-        id, APPLICATION_ID, WORKER_ID, date, attendance, null, null, LocalTime.of(8, 0));
+        id,
+        APPLICATION_ID,
+        WORKER_ID,
+        date,
+        attendance,
+        null,
+        null,
+        LocalTime.of(8, 0),
+        null,
+        null,
+        "123456",
+        0);
   }
 
   private AttendanceResult check(AttendanceChoice choice) {
