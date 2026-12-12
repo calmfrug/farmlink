@@ -171,10 +171,12 @@ function ApplicationRow({
 
 function ApplicationList({
   params,
+  filtered,
   page,
   onPage,
 }: {
   params: Readonly<Record<string, string>>;
+  filtered: boolean;
   page: number;
   onPage: (page: number) => void;
 }) {
@@ -187,20 +189,25 @@ function ApplicationList({
     return <AreaError error={applications.error} onRetry={() => void applications.refetch()} />;
   }
   if (applications.data.totalElements === 0) {
-    return (
+    return filtered ? (
+      <EmptyState message="조건에 맞는 지원이 없습니다." />
+    ) : (
       <EmptyState
         message="지원한 공고가 없습니다. 공고를 찾아 지원해 보세요."
         link={{ to: '/jobs', label: '공고 찾기' }}
       />
     );
   }
+  const pastLastPage = applications.data.content.length === 0;
   return (
     <div className="flex flex-col gap-4">
-      <Table columns={COLUMNS}>
-        {applications.data.content.map((item) => (
-          <ApplicationRow key={item.id} item={item} onCancel={setCanceling} />
-        ))}
-      </Table>
+      {!pastLastPage && (
+        <Table columns={COLUMNS}>
+          {applications.data.content.map((item) => (
+            <ApplicationRow key={item.id} item={item} onCancel={setCanceling} />
+          ))}
+        </Table>
+      )}
       <div className="flex justify-center">
         <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
       </div>
@@ -242,6 +249,7 @@ export function MyApplicationsPage() {
       {request.kind === 'ready' && (
         <ApplicationList
           params={Object.fromEntries(request.params)}
+          filtered={query.values.status !== undefined}
           page={query.page}
           onPage={changePage}
         />
