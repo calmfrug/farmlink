@@ -82,6 +82,8 @@ const ok =
   () =>
     Promise.resolve(json(status, body));
 
+const noContent: Answer = () => Promise.resolve(new Response(null, { status: 204 }));
+
 function failure(
   status: number,
   code: string,
@@ -98,8 +100,8 @@ function myPageApi({
   me = USER_ME,
   history = ok(200, historyPage([])),
   update = ok(200, USER_ME),
-  password = ok(204, null),
-  withdraw = ok(204, null),
+  password = noContent,
+  withdraw = noContent,
 }: {
   me?: object;
   history?: Answer;
@@ -221,7 +223,7 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(phone).toHaveValue('010-9999-8888');
   });
 
-  it('[MEM-03] Given 정보 저장이 409 INVALID_STATE, When [저장], Then 3절 INVALID_STATE 문구 토스트 뒤 [\'me\']가 무효화된다', async () => {
+  it("[MEM-03] Given 정보 저장이 409 INVALID_STATE, When [저장], Then 3절 INVALID_STATE 문구 토스트 뒤 ['me']가 무효화된다", async () => {
     const { client } = enter(myPageApi({ update: failure(409, 'INVALID_STATE') }).handle);
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const user = userEvent.setup();
@@ -301,7 +303,7 @@ describe('마이페이지 정보·비밀번호', () => {
   });
 
   it('[MEM-04] Given 비로그인, When /my 진입, Then /login?next=%2Fmy로 이동한다', async () => {
-    enter(myPageApi().handle, { session: 'guest' });
+    enter(() => undefined, { session: 'guest' });
 
     await waitFor(() => expect(currentLocation()).toBe('/login?next=%2Fmy'));
   });
