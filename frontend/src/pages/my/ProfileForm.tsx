@@ -36,8 +36,8 @@ function changedFields(values: ProfileValues, initial: ProfileValues): UpdateMem
 }
 
 export function ProfileForm({ me }: { me: Me }) {
-  const [initial] = useState(() => valuesOf(me));
-  const form = useForm(initial, RULES);
+  const [saved, setSaved] = useState(() => valuesOf(me));
+  const form = useForm(saved, RULES);
   const update = useUpdateMe();
   const regions = useCodes('REGION');
   const toast = useToast();
@@ -48,8 +48,12 @@ export function ProfileForm({ me }: { me: Me }) {
     if (!form.validateForSubmit(element)) {
       return;
     }
-    update.mutate(changedFields(form.values, initial), {
-      onSuccess: () => toast.show('저장했습니다.'),
+    const sent = form.values;
+    update.mutate(changedFields(sent, saved), {
+      onSuccess: () => {
+        setSaved(sent);
+        toast.show('저장했습니다.');
+      },
       onError: (error) => form.showError(error, element),
     });
   }
