@@ -1,3 +1,5 @@
+const wonFormat = new Intl.NumberFormat('ko-KR');
+
 export function formatWon(amount: number): string {
-  return String(amount);
+  return `${wonFormat.format(amount)}원`;
 }
