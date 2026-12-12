@@ -15,6 +15,7 @@ import {
   lockedUntilRule,
   minWageRule,
   nameRule,
+  passwordConfirmRule,
   passwordRule,
   optionalReasonRule,
   periodRule,
@@ -256,6 +257,13 @@ describe('공고 입력 규칙', () => {
     expect(endTimeRule('08:00', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
     expect(endTimeRule('07:30', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
     expect(endTimeRule('17:00', { startTime: '08:00' })).toBeNull();
+  });
+
+  it('[MEM-01] Given 비밀번호 확인, When 비밀번호와 같음·다름, Then 같으면 null이고 다르면 5절 passwordConfirm 문구다', () => {
+    expect(passwordConfirmRule('farm1234', { password: 'farm1234' })).toBeNull();
+    expect(passwordConfirmRule('farm1235', { password: 'farm1234' })).toBe(
+      '비밀번호가 일치하지 않습니다.',
+    );
   });
 
   it('[JOB-01] (E-08) Given 작업일 0개와 15개, When 검사, Then 5절 workDates의 0개·최대 초과 문구이고 1개와 14개는 통과한다', () => {
