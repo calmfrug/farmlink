@@ -9,6 +9,7 @@ import com.farmlink.grade.service.GradeService;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.mapper.SettlementMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -38,6 +39,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected JobService jobService;
   @MockitoSpyBean protected GradeService gradeService;
   @MockitoSpyBean protected AdminStatsService adminStatsService;
+  @MockitoSpyBean protected NotificationService notificationService;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {
