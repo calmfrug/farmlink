@@ -6,12 +6,15 @@ import {
   currentLocation,
   json,
   renderAt,
+  urlOf,
   requestsOf,
   type ApiHandler,
   type Session,
 } from '../../testing/session';
 
 const MY_ID = 1;
+const USER: Session = 'USER';
+const ADMIN: Session = 'ADMIN';
 
 const DETAIL = {
   id: 101,
@@ -48,7 +51,13 @@ const ANSWERED = {
   answeredAt: '2099-12-03T08:15:00+09:00',
 };
 
-const MINE = { ...WAITING, id: 9, asker: { id: MY_ID, name: '김농부' }, deletable: true };
+const MINE = {
+  ...WAITING,
+  id: 9,
+  content: '제 문의입니다.',
+  asker: { id: MY_ID, name: '김농부' },
+  deletable: true,
+};
 
 const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
@@ -77,7 +86,7 @@ function questionsApi({
   detail = ok(200, DETAIL),
   list = ok(200, page([WAITING, ANSWERED])),
   create = ok(201, WAITING),
-  remove = ok(204, null),
+  remove = () => new Response(null, { status: 204 }),
   answer = ok(200, ANSWERED),
 }: {
   detail?: Answer;
@@ -122,7 +131,7 @@ function bodyOfRequest(
   url: string,
 ): unknown {
   const call = fetchMock.mock.calls.find(
-    ([input, init]) => String(input) === url && (init?.method ?? 'GET').toUpperCase() === method,
+    ([input, init]) => urlOf(input) === url && (init?.method ?? 'GET').toUpperCase() === method,
   );
   return typeof call?.[1]?.body === 'string' ? JSON.parse(call[1].body) : undefined;
 }
@@ -159,9 +168,9 @@ describe('공고 상세 문의 영역 입력', () => {
   });
 
   it.each([
-    ['본인 공고', ok(200, OWN), 'USER' as Session],
-    ['CLOSED 공고', ok(200, { ...DETAIL, status: 'CLOSED' }), 'USER' as Session],
-    ['ADMIN', ok(200, DETAIL), 'ADMIN' as Session],
+    ['본인 공고', ok(200, OWN), USER],
+    ['CLOSED 공고', ok(200, { ...DETAIL, status: 'CLOSED' }), USER],
+    ['ADMIN', ok(200, DETAIL), ADMIN],
   ])('[JOB-06] Given %s, When 렌더, Then 문의 입력란이 없다', async (_name, detail, session) => {
     enter(questionsApi({ detail }), session);
     await loaded();
@@ -257,7 +266,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     let detailCalls = 0;
     const detail: Answer = () => {
       detailCalls += 1;
-      return detailCalls === 1 ? json(200, DETAIL) : json(404, { code: 'NOT_FOUND', message: '' });
+      return detailCalls === 1 ? json(200, DETAIL) : failure(404, 'NOT_FOUND')();
     };
     enter(questionsApi({ detail, list: failure(404, 'NOT_FOUND') }));
 

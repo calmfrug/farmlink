@@ -21,6 +21,8 @@ export const LIMITS = {
   WORK_DATE_RANGE_DAYS: 60,
   REASON_MIN: 2,
   REASON_MAX: 500,
+  QUESTION_MIN: 2,
+  QUESTION_MAX: 500,
 } as const;
 
 const PLACEHOLDER = /\{([A-Z_]+)\}/g;

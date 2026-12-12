@@ -84,6 +84,11 @@ function detailApi({
     if (method === 'GET' && url === '/api/jobs/101') {
       return Promise.resolve(detail());
     }
+    if (method === 'GET' && url.startsWith('/api/jobs/101/questions')) {
+      return Promise.resolve(
+        json(200, { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+      );
+    }
     if (method === 'POST' && url === '/api/jobs/101/applications') {
       return Promise.resolve(apply());
     }
