@@ -23,6 +23,7 @@ import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberActivity;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
+import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
@@ -200,6 +201,11 @@ public class MemberAdminService {
         now());
     events.publishEvent(new MemberWithdrawnEvent(memberId));
     return toDetail(mapper.findById(memberId), activityOf(memberId));
+  }
+
+  @Transactional
+  public TemporaryPassword resetPassword(Long memberId, ReasonRequest request, Long adminId) {
+    return new TemporaryPassword("");
   }
 
   private MemberLock lockTarget(Long memberId, Long adminId) {

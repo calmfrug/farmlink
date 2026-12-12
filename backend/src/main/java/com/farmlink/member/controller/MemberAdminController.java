@@ -9,6 +9,7 @@ import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
+import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.service.MemberAdminService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -84,5 +85,13 @@ public class MemberAdminController {
       @Valid @RequestBody ReasonRequest request,
       @AuthenticationPrincipal LoginMember login) {
     return service.withdraw(id, request, login.id());
+  }
+
+  @PostMapping("/api/admin/members/{id}/reset-password")
+  TemporaryPassword resetPassword(
+      @PathVariable Long id,
+      @Valid @RequestBody ReasonRequest request,
+      @AuthenticationPrincipal LoginMember login) {
+    return service.resetPassword(id, request, login.id());
   }
 }
