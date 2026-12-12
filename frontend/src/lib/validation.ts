@@ -213,6 +213,15 @@ export const answerRule: Rule<string> = (value) => {
     : null;
 };
 
+export const reportContentRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.REPORT_MIN, LIMITS.REPORT_MAX)
+    ? fill('신고 내용은 {REPORT_MIN}~{REPORT_MAX}자로 입력하세요.')
+    : null;
+};
+
 export const optionalReasonRule: Rule<string> = (value) =>
   value === '' ? null : reasonRule(value);
 
