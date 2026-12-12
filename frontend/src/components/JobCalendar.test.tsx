@@ -1,0 +1,82 @@
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { JobCalendar } from './JobCalendar';
+
+function Harness({ initial }: { initial: string[] }) {
+  const [dates, setDates] = useState(initial);
+  return <JobCalendar selected={dates} onChange={setDates} />;
+}
+
+function day(iso: string): HTMLElement {
+  return screen.getByRole('button', { name: iso });
+}
+
+function decemberDates(from: number, to: number): string[] {
+  return Array.from({ length: to - from + 1 }, (_, index) => `2026-12-${from + index}`);
+}
+
+describe('JobCalendar', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('[JOB-01] (E-08) Given 달력, When 렌더, Then 오늘과 오늘 이전 날짜, E-08 범위 끝 다음 날짜가 aria-disabled="true"이고 내일과 범위 끝 날짜는 고를 수 있다 (가짜 시계)', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[]} />);
+
+    expect(day('2026-12-11')).toHaveAttribute('aria-disabled', 'true');
+    expect(day('2026-12-12')).toHaveAttribute('aria-disabled', 'true');
+    expect(day('2026-12-13')).not.toHaveAttribute('aria-disabled');
+
+    await user.click(screen.getByRole('button', { name: '다음 달' }));
+    await user.click(screen.getByRole('button', { name: '다음 달' }));
+
+    expect(day('2027-02-10')).not.toHaveAttribute('aria-disabled');
+    expect(day('2027-02-11')).toHaveAttribute('aria-disabled', 'true');
+    await user.click(day('2027-02-10'));
+    expect(day('2027-02-10')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('[JOB-01] (E-08) Given 최대 개수(PRD 6절)만큼 선택, When 렌더, Then 선택하지 않은 날짜가 모두 비활성이다. 하나를 [x]로 빼면 다시 고를 수 있다', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={decemberDates(13, 26)} />);
+
+    for (const iso of decemberDates(27, 31)) {
+      expect(day(iso)).toHaveAttribute('aria-disabled', 'true');
+    }
+    expect(day('2026-12-26')).not.toHaveAttribute('aria-disabled');
+
+    await user.click(screen.getByRole('button', { name: '2026-12-13 빼기' }));
+
+    for (const iso of decemberDates(27, 31)) {
+      expect(day(iso)).not.toHaveAttribute('aria-disabled');
+    }
+  });
+
+  it('[JOB-01] Given 날짜 3개 선택, When 렌더, Then 오른쪽 목록에 날짜 3개와 [x]가 보인다', () => {
+    render(<Harness initial={['2026-12-15', '2026-12-13', '2026-12-20']} />);
+
+    const list = screen.getByRole('list', { name: '선택한 날짜 (3)' });
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual([
+      expect.stringContaining('2026-12-13'),
+      expect.stringContaining('2026-12-15'),
+      expect.stringContaining('2026-12-20'),
+    ]);
+    expect(
+      within(list)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['2026-12-13 빼기', '2026-12-15 빼기', '2026-12-20 빼기']);
+  });
+});
