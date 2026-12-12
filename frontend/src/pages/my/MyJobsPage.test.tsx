@@ -92,13 +92,13 @@ function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): number {
     .length;
 }
 
-async function row(title = JOB.title): Promise<ReturnType<typeof within>> {
+async function row(title = JOB.title): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name: title });
   const tableRow = link.closest('tr');
   if (tableRow === null) {
     throw new Error('공고 행이 없습니다.');
   }
-  return within(tableRow);
+  return tableRow;
 }
 
 describe('내 공고 /my/jobs 표시', () => {
@@ -108,7 +108,7 @@ describe('내 공고 /my/jobs 표시', () => {
 
   it('[JOB-01] Given JobSummary 목록, When 렌더, Then 행에 4.8 행 필드가 보이고 title은 /jobs/:id 링크다', async () => {
     enter(myJobsApi());
-    const cells = await row();
+    const cells = within(await row());
 
     expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
     expect(cells.getByText('모집중')).toBeVisible();
@@ -124,8 +124,8 @@ describe('내 공고 /my/jobs 표시', () => {
 
   it('[JOB-01] Given editable true와 false, When 렌더, Then true만 [수정](/jobs/:id/edit)이 보인다', async () => {
     enter(myJobsApi({ jobs: [JOB, { ...OTHER, editable: false }] }));
-    const cells = await row();
-    const other = await row(OTHER.title);
+    const cells = within(await row());
+    const other = within(await row(OTHER.title));
 
     expect(cells.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
     expect(other.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
@@ -164,8 +164,8 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
         jobs: [JOB_DELETABLE, { ...OTHER, deletable: false }],
       }),
     );
-    const cells = await row();
-    const other = await row(OTHER.title);
+    const cells = within(await row());
+    const other = within(await row(OTHER.title));
     expect(other.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument();
 
     await user.click(cells.getByRole('button', { name: '삭제' }));
@@ -180,7 +180,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
   it('[JOB-05] Given [취소], When 사유 없이 확인, Then 요청하지 않고 필수 문구다. 사유가 PRD 6절 처리 사유 길이 밖이면 5절 reason 문구다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(myJobsApi());
-    const cells = await row();
+    const cells = within(await row());
 
     await user.click(cells.getByRole('button', { name: '취소' }));
     const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
@@ -198,7 +198,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
   it('[JOB-05] Given [취소] 모달, When 렌더, Then 지원 건과 남은 근무가 함께 취소된다는 안내가 보인다', async () => {
     const user = userEvent.setup();
     enter(myJobsApi());
-    const cells = await row();
+    const cells = within(await row());
 
     await user.click(cells.getByRole('button', { name: '취소' }));
 
@@ -212,7 +212,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     const { fetchMock } = enter(myJobsApi({ sent }));
-    const cells = await row();
+    const cells = within(await row());
 
     await user.click(cells.getByRole('button', { name: '취소' }));
     const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
@@ -240,7 +240,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
           cancel: failure(409, 'INVALID_STATE'),
         }),
       );
-      const cells = await row();
+      const cells = within(await row());
 
       await user.click(cells.getByRole('button', { name: button }));
       const dialog = within(screen.getByRole('dialog', { name: title }));

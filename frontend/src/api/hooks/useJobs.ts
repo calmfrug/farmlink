@@ -32,7 +32,7 @@ function isJobStatus(value: unknown): value is JobStatus {
   return typeof value === 'string' && Object.hasOwn(JOB_STATUS, value);
 }
 
-function isJobCard(item: JobSummaryResponse): item is JobCard {
+export function isJobCard(item: JobSummaryResponse): item is JobCard {
   return typeof item.id === 'number' && isJobStatus(item.status);
 }
 

@@ -1,0 +1,73 @@
+import { useId, type FormEvent } from 'react';
+import { useForm } from '../lib/useForm';
+import { optionalReasonRule, reasonRule, type Rules } from '../lib/validation';
+import { Button } from './Button';
+import { Textarea } from './Textarea';
+import { GlassModal } from './ui/glass/GlassModal';
+
+type ReasonValues = { reason: string };
+
+const RULES: Record<'required' | 'optional', Rules<ReasonValues>> = {
+  required: { reason: [reasonRule] },
+  optional: { reason: [optionalReasonRule] },
+};
+
+type ReasonModalProps = {
+  title: string;
+  description?: string;
+  label: string;
+  mode: 'required' | 'optional';
+  confirmLabel: string;
+  pending: boolean;
+  onConfirm: (reason: string) => void;
+  onClose: () => void;
+};
+
+export function ReasonModal({
+  title,
+  description,
+  label,
+  mode,
+  confirmLabel,
+  pending,
+  onConfirm,
+  onClose,
+}: ReasonModalProps) {
+  const formId = useId();
+  const form = useForm<ReasonValues>({ reason: '' }, RULES[mode]);
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (!form.validateForSubmit(event.currentTarget)) {
+      return;
+    }
+    onConfirm(form.values.reason);
+  }
+
+  return (
+    <GlassModal
+      title={title}
+      {...(description === undefined ? {} : { description })}
+      cancelLabel="닫기"
+      closeDisabled={pending}
+      onClose={onClose}
+      actions={
+        <Button type="submit" form={formId} variant="danger" className="flex-1" disabled={pending}>
+          {pending ? '처리 중...' : confirmLabel}
+        </Button>
+      }
+    >
+      <form id={formId} noValidate onSubmit={submit} className="mt-4">
+        <Textarea
+          label={mode === 'optional' ? `${label} (선택)` : label}
+          name="reason"
+          value={form.values.reason}
+          disabled={pending}
+          onChange={(event) => form.change('reason', event.target.value)}
+          onBlur={() => form.blur('reason')}
+          error={form.errors.reason}
+        />
+      </form>
+    </GlassModal>
+  );
+}

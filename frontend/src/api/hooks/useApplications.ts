@@ -8,7 +8,7 @@ function refreshesData(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 409 || error.status === 404);
 }
 
-function useActionResult(successMessage: string) {
+export function useActionResult(successMessage: string) {
   const client = useQueryClient();
   const toast = useToast();
   const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
@@ -42,12 +42,25 @@ function cancelKeys(applicationId: number): readonly QueryKey[] {
   return [['applications'], ['jobs'], ['schedules', applicationId], ['settlements']];
 }
 
+export type CancelApplication = { applicationId: number; reason?: string };
+
+export function postReason(reason: string | undefined): RequestInit {
+  if (reason === undefined || reason === '') {
+    return { method: 'POST' };
+  }
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  };
+}
+
 export function useCancelApplication() {
   const result = useActionResult('지원을 취소했습니다.');
   return useMutation({
-    mutationFn: (applicationId: number) =>
-      api<unknown>(`/api/applications/${applicationId}/cancel`, { method: 'POST' }),
-    onSuccess: (_data, applicationId) => result.succeeded(cancelKeys(applicationId)),
-    onError: (error, applicationId) => result.failed(error, cancelKeys(applicationId)),
+    mutationFn: ({ applicationId, reason }: CancelApplication) =>
+      api<unknown>(`/api/applications/${applicationId}/cancel`, postReason(reason)),
+    onSuccess: (_data, { applicationId }) => result.succeeded(cancelKeys(applicationId)),
+    onError: (error, { applicationId }) => result.failed(error, cancelKeys(applicationId)),
   });
 }
