@@ -1,17 +1,19 @@
-import { useId, type ComponentPropsWithoutRef } from 'react';
+import type { ComponentPropsWithoutRef } from 'react';
+import { Field } from './Field';
+import { fieldClass } from './styles';
 
-type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id'> & {
+type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'className'> & {
   label: string;
   error?: string | null;
+  className?: string;
 };
 
-export function Input({ label, error, ...rest }: InputProps) {
-  const id = useId();
-  void error;
+export function Input({ label, error, className, ...rest }: InputProps) {
   return (
-    <div>
-      <label htmlFor={id}>{label}</label>
-      <input id={id} {...rest} />
-    </div>
+    <Field label={label} error={error} className={className}>
+      {({ invalid, ...control }) => (
+        <input {...rest} {...control} className={`${fieldClass(invalid)} h-12`} />
+      )}
+    </Field>
   );
 }
