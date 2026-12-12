@@ -431,6 +431,28 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     },
   );
 
+  it('[MEM-06] Given GET /api/codes/REGION이 500, When [수정] 모달에서 [다시 시도] 클릭, Then 지역 선택 영역에 3절 5xx 문구가 보이고 다시 조회해 코드가 보인다', async () => {
+    let regionRequests = 0;
+    const base = detailApi();
+    enter((request) => {
+      if (request.method === 'GET' && request.url === '/api/codes/REGION') {
+        regionRequests += 1;
+        if (regionRequests <= 2) {
+          return failure(500, 'INTERNAL_ERROR')();
+        }
+      }
+      return base(request);
+    });
+    const { user, dialog } = await openModal('수정');
+
+    const retry = await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
+    expect(dialog.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    await user.click(retry);
+
+    await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });
+    expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+
   it('[MEM-06] Given 탈퇴 처리가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 문구가 보이고 /my/... 링크는 없다', async () => {
     enter(detailApi({ actions: { withdraw: failure(409, 'WITHDRAW_BLOCKED') } }));
 
