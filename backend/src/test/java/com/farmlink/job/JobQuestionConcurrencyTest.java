@@ -21,6 +21,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -125,6 +126,72 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
         assertThat(rows).isZero();
       }
     }
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-07] 답변 요청이 문의를 읽은 뒤 UPDATE 전에 질문자 삭제가 끝나면 삭제 204·답변 404 NOT_FOUND이고 문의가 남지 않는다")
+  void askerDeleteBetweenAnswerReadAndUpdate() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, POSTER_EMAIL, "USER", "ACTIVE");
+    long askerId = MemberFixture.insert(jdbc, passwordEncoder, ASKER_EMAIL, "USER", "ACTIVE");
+    long jobId =
+        JobFixture.insert(
+            jdbc,
+            posterId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(LocalDate.now(clock).plusDays(3)));
+    long questionId =
+        JobQuestionFixture.insert(
+            jdbc, jobId, askerId, "주차할 곳이 있나요?", LocalDateTime.of(2031, 3, 2, 9, 0));
+    MockHttpSession poster = login(POSTER_EMAIL);
+    MockHttpSession asker = login(ASKER_EMAIL);
+    CountDownLatch answerBeforeUpdate = new CountDownLatch(1);
+    CountDownLatch deleteDone = new CountDownLatch(1);
+    AtomicReference<Thread> answerThread = new AtomicReference<>();
+    doAnswer(
+            invocation -> {
+              if (Thread.currentThread() == answerThread.get()
+                  && answerBeforeUpdate.getCount() > 0) {
+                answerBeforeUpdate.countDown();
+                assertThat(deleteDone.await(TIMEOUT_SECONDS, TimeUnit.SECONDS)).isTrue();
+              }
+              return invocation.callRealMethod();
+            })
+        .when(clock)
+        .instant();
+
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<String> answer =
+          executor.submit(() -> {
+            answerThread.set(Thread.currentThread());
+            return result(
+                withToken(put("/api/jobs/{id}/questions/{questionId}/answer", jobId, questionId))
+                    .session(poster)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"answer\":\"네, 창고 앞 공터에 세우시면 됩니다.\"}"));
+          });
+      Future<String> remove =
+          executor.submit(() -> {
+            assertThat(answerBeforeUpdate.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .as("답변 요청이 UPDATE 직전에 멈추지 않으면 순서를 고정할 수 없다")
+                .isTrue();
+            try {
+              return result(
+                  withToken(delete("/api/jobs/{id}/questions/{questionId}", jobId, questionId))
+                      .session(asker));
+            } finally {
+              deleteDone.countDown();
+            }
+          });
+
+      assertThat(remove.get(2 * TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo("204");
+      assertThat(answer.get(2 * TIMEOUT_SECONDS, TimeUnit.SECONDS)).isEqualTo("404 NOT_FOUND");
+    }
+    int rows =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM job_question WHERE id = ?", Integer.class, questionId);
+    assertThat(rows).isZero();
   }
 
   private void signalWhenAnswerReachesService() {
