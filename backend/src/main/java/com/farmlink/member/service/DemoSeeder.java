@@ -45,6 +45,7 @@ public class DemoSeeder implements ApplicationRunner {
   private static final int WORKER_COUNT = 5;
   private static final String SCRIPTS = "classpath:db/demo/*.sql";
   private static final int ACCOUNT_AGE_DAYS = 30;
+  private static final String PHONE_FORMAT = "010-0000-%04d";
   private static final DateTimeFormatter SQL_DATETIME =
       DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
@@ -80,8 +81,8 @@ public class DemoSeeder implements ApplicationRunner {
     long adminId = bootstrapAdminId();
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     LocalDateTime joinedAt = now.minusDays(ACCOUNT_AGE_DAYS);
-    insertAccounts("poster", "데모구인자", POSTER_COUNT, joinedAt);
-    insertAccounts("worker", "데모작업자", WORKER_COUNT, joinedAt);
+    insertAccounts("poster", "데모구인자", POSTER_COUNT, 1, joinedAt);
+    insertAccounts("worker", "데모작업자", WORKER_COUNT, POSTER_COUNT + 1, joinedAt);
     runScripts(adminId, now);
     log.info("데모 시드를 넣었습니다.");
   }
@@ -98,7 +99,8 @@ public class DemoSeeder implements ApplicationRunner {
     return admin.getId();
   }
 
-  private void insertAccounts(String prefix, String name, int count, LocalDateTime joinedAt) {
+  private void insertAccounts(
+      String prefix, String name, int count, int firstPhoneNumber, LocalDateTime joinedAt) {
     for (int i = 1; i <= count; i++) {
       mapper.insert(
           Member.create(
@@ -106,7 +108,7 @@ public class DemoSeeder implements ApplicationRunner {
               prefix + i + "@" + DOMAIN,
               passwordEncoder.encode(demoProperties.password()),
               name + i,
-              null,
+              PHONE_FORMAT.formatted(firstPhoneNumber + i - 1),
               null,
               joinedAt));
     }
