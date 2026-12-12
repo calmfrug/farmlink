@@ -41,6 +41,13 @@ export function ProfileForm({ me }: { me: Me }) {
   const update = useUpdateMe();
   const regions = useCodes('REGION');
   const toast = useToast();
+  const myRegion = me.regionCode ?? '';
+  const inactiveRegion =
+    myRegion !== '' &&
+    regions.data !== undefined &&
+    !regions.data.some((region) => region.code === myRegion)
+      ? { code: myRegion, label: me.regionName ?? myRegion }
+      : null;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -95,6 +102,9 @@ export function ProfileForm({ me }: { me: Me }) {
               {region.codeName}
             </option>
           ))}
+          {inactiveRegion !== null && (
+            <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+          )}
         </Select>
         {regions.isError && (
           <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
