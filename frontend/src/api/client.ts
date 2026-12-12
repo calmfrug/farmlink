@@ -1,64 +1,132 @@
-export const ERROR_CODES = [
-  'INVALID_INPUT',
-  'FILE_INVALID',
-  'UNAUTHORIZED',
-  'FORBIDDEN',
-  'CSRF_INVALID',
-  'ACCOUNT_SUSPENDED',
-  'NOT_FOUND',
-  'METHOD_NOT_ALLOWED',
-  'INVALID_STATE',
-  'CONFLICT_RETRY',
-  'HEADCOUNT_FULL',
-  'SCHEDULE_CONFLICT',
-  'DUPLICATE',
-  'BLOCKED',
-  'WITHDRAW_BLOCKED',
-  'REVIEW_WINDOW_CLOSED',
-  'TOO_MANY_ROWS',
-  'PAYLOAD_TOO_LARGE',
-  'UNSUPPORTED_MEDIA_TYPE',
-  'LOGIN_LOCKED',
-  'INTERNAL_ERROR',
-  'SERVICE_UNAVAILABLE',
-] as const;
+import { ApiError, isErrorCode, type FieldError } from './apiError';
+import { clearSession } from './queryClient';
+import type { components } from './schema';
 
-export type ErrorCode = (typeof ERROR_CODES)[number];
+export { ApiError, type ErrorCode, type FieldError } from './apiError';
 
-export type FieldError = { field: string; message: string };
-
-export class ApiError extends Error {
-  readonly status: number;
-  readonly code: ErrorCode | null;
-  readonly fieldErrors: readonly FieldError[];
-
-  constructor(init: {
-    status: number;
-    code: ErrorCode | null;
-    message: string;
-    fieldErrors: readonly FieldError[];
-  }) {
-    super(init.message);
-    this.name = 'ApiError';
-    this.status = init.status;
-    this.code = init.code;
-    this.fieldErrors = init.fieldErrors;
-  }
-}
+export type CsrfTokenInfo = components['schemas']['CsrfTokenInfo'];
 
 type Navigate = (to: string) => void;
 
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const LOGGED_STATUSES = new Set([405, 415]);
+const NO_LOGIN_REDIRECT = new Set(['POST /api/auth/login', 'GET /api/members/me']);
+
+let navigate: Navigate = (to) => {
+  window.location.assign(to);
+};
+
 export function setNavigator(next: Navigate): void {
-  void next;
+  navigate = next;
 }
 
-export function refreshCsrf(): Promise<unknown> {
-  return Promise.resolve(null);
+export function refreshCsrf(): Promise<CsrfTokenInfo> {
+  return api<CsrfTokenInfo>('/api/auth/csrf');
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(path, init);
-  return readJson<T>(response);
+  const method = (init.method ?? 'GET').toUpperCase();
+  let result = await send(path, init, method);
+  if (
+    result instanceof ApiError &&
+    result.code === 'CSRF_INVALID' &&
+    MUTATING_METHODS.has(method)
+  ) {
+    await refreshCsrf();
+    result = await send(path, init, method);
+  }
+  if (result instanceof ApiError) {
+    if (result.status === 401 && !NO_LOGIN_REDIRECT.has(`${method} ${path}`)) {
+      clearSession();
+      navigate(`/login?next=${encodeURIComponent(currentPath())}`);
+    }
+    throw result;
+  }
+  if (result.status === 204) {
+    return readJson<T>(new Response('null'));
+  }
+  return readJson<T>(result);
+}
+
+async function send(path: string, init: RequestInit, method: string): Promise<Response | ApiError> {
+  const headers = new Headers(init.headers);
+  const token = readCookie('XSRF-TOKEN');
+  if (MUTATING_METHODS.has(method) && token !== null) {
+    headers.set('X-XSRF-TOKEN', token);
+  }
+  let response: Response;
+  try {
+    response = await fetch(path, { ...init, method, headers, credentials: 'include' });
+  } catch {
+    return unreadableError();
+  }
+  return response.ok ? response : toApiError(response);
+}
+
+async function toApiError(response: Response): Promise<ApiError> {
+  let body: unknown;
+  try {
+    body = await response.json();
+  } catch {
+    return unreadableError();
+  }
+  if (!isErrorBody(body)) {
+    return unreadableError();
+  }
+  if (LOGGED_STATUSES.has(response.status)) {
+    logClientBug(body.code, response.headers.get('X-Request-Id'));
+  }
+  return new ApiError({
+    status: response.status,
+    code: isErrorCode(body.code) ? body.code : null,
+    message: body.message,
+    fieldErrors: body.fieldErrors,
+  });
+}
+
+function logClientBug(code: string, requestId: string | null): void {
+  globalThis.console.error(`[api] ${code}`, requestId);
+}
+
+function unreadableError(): ApiError {
+  return new ApiError({ status: 0, code: null, message: '', fieldErrors: [] });
+}
+
+type ErrorBody = { code: string; message: string; fieldErrors: FieldError[] };
+
+function isErrorBody(value: unknown): value is ErrorBody {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'code' in value &&
+    typeof value.code === 'string' &&
+    'message' in value &&
+    typeof value.message === 'string' &&
+    'fieldErrors' in value &&
+    Array.isArray(value.fieldErrors) &&
+    value.fieldErrors.every(isFieldError)
+  );
+}
+
+function isFieldError(value: unknown): value is FieldError {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'field' in value &&
+    typeof value.field === 'string' &&
+    'message' in value &&
+    typeof value.message === 'string'
+  );
+}
+
+function readCookie(name: string): string | null {
+  const prefix = `${name}=`;
+  const entry = document.cookie.split('; ').find((part) => part.startsWith(prefix));
+  return entry === undefined ? null : decodeURIComponent(entry.slice(prefix.length));
+}
+
+function currentPath(): string {
+  return window.location.pathname + window.location.search;
 }
 
 function readJson<T>(response: Response): Promise<T> {
