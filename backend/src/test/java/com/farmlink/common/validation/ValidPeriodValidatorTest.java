@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.tuple;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
+import jakarta.validation.ValidatorFactory;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.assertj.core.groups.Tuple;
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -18,13 +20,19 @@ class ValidPeriodValidatorTest {
   private static final LocalDate BEFORE_MIN = LocalDate.of(999, 12, 31);
   private static final LocalDate AFTER_MAX = LocalDate.of(10000, 1, 1);
 
-  private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
+  private static final ValidatorFactory FACTORY = Validation.buildDefaultValidatorFactory();
+  private static final Validator validator = FACTORY.getValidator();
 
   @ValidPeriod
   record Limited(LocalDate from, LocalDate to) implements DatePeriod {}
 
   @ValidPeriod(limitDays = false)
   record Unlimited(LocalDate from, LocalDate to) implements DatePeriod {}
+
+  @AfterAll
+  static void closeFactory() {
+    FACTORY.close();
+  }
 
   @Test
   @DisplayName("검사할 값이 null이면 기간 검사는 통과한다")
@@ -39,10 +47,20 @@ class ValidPeriodValidatorTest {
   }
 
   @Test
-  @DisplayName("from이나 to 하나만 있으면 순서·최대 일수 검사 없이 통과한다")
-  void oneSidedPeriodPasses() {
+  @DisplayName("from만 있으면 순서·최대 일수 검사 없이 통과한다")
+  void fromOnlyPasses() {
     assertThat(validator.validate(new Limited(date(2031, 1, 1), null))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("to만 있으면 순서·최대 일수 검사 없이 통과한다")
+  void toOnlyPasses() {
     assertThat(validator.validate(new Limited(null, date(2031, 1, 1)))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("from·to가 둘 다 없으면 통과한다")
+  void emptyPeriodPasses() {
     assertThat(validator.validate(new Limited(null, null))).isEmpty();
   }
 
@@ -89,19 +107,34 @@ class ValidPeriodValidatorTest {
   }
 
   @Test
-  @DisplayName("양 끝 포함 366일은 통과하고 367일이면 field to, 최대 기간 문구다")
-  void maxDays() {
+  @DisplayName("양 끝 포함 366일은 통과한다")
+  void maxDaysPasses() {
     assertThat(validator.validate(new Limited(date(2031, 1, 1), date(2032, 1, 1)))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("양 끝 포함 367일이면 field to, 최대 기간 문구다")
+  void overMaxDays() {
     assertThat(violations(new Limited(date(2031, 1, 1), date(2032, 1, 2))))
         .containsExactly(tuple("to", PeriodRules.PERIOD_MAX_MESSAGE));
   }
 
   @Test
-  @DisplayName("limitDays = false면 367일 넘는 기간도 통과하고 순서·범위 검사는 그대로다")
-  void unlimitedSkipsMaxDaysOnly() {
+  @DisplayName("limitDays = false면 367일 넘는 기간도 통과한다")
+  void unlimitedSkipsMaxDays() {
     assertThat(validator.validate(new Unlimited(date(2031, 1, 1), date(2035, 1, 1)))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("limitDays = false여도 from > to이면 field to, 순서 문구다")
+  void unlimitedKeepsOrderCheck() {
     assertThat(violations(new Unlimited(date(2031, 1, 2), date(2031, 1, 1))))
         .containsExactly(tuple("to", PeriodRules.PERIOD_ORDER_MESSAGE));
+  }
+
+  @Test
+  @DisplayName("limitDays = false여도 from이 DATE 범위 밖이면 field from, 날짜 범위 문구다")
+  void unlimitedKeepsRangeCheck() {
     assertThat(violations(new Unlimited(BEFORE_MIN, date(2031, 1, 1))))
         .containsExactly(tuple("from", PeriodRules.DATE_RANGE_MESSAGE));
   }
