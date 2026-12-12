@@ -3,6 +3,7 @@ package com.farmlink.job.controller;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.job.dto.JobAnswerRequest;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
 import com.farmlink.job.dto.Viewer;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -53,5 +55,14 @@ public class JobQuestionController {
       @PathVariable Long questionId,
       @AuthenticationPrincipal LoginMember login) {
     questionService.delete(id, questionId, login.id());
+  }
+
+  @PutMapping("/api/jobs/{id:\\d+}/questions/{questionId:\\d+}/answer")
+  JobQuestionItem answer(
+      @PathVariable Long id,
+      @PathVariable Long questionId,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody JobAnswerRequest request) {
+    return questionService.answer(id, questionId, login.id(), request);
   }
 }

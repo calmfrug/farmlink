@@ -500,6 +500,17 @@
         },
         "type" : "object"
       },
+      "JobAnswerRequest" : {
+        "properties" : {
+          "answer" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "answer" ],
+        "type" : "object"
+      },
       "JobCancelRequest" : {
         "properties" : {
           "reason" : {
@@ -4079,6 +4090,51 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "job-question-controller" ]
+      }
+    },
+    "/api/jobs/{id}/questions/{questionId}/answer" : {
+      "put" : {
+        "operationId" : "answer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "path",
+          "name" : "questionId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobAnswerRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobQuestionItem"
+                }
+              }
+            },
+            "description" : "OK"
           }
         },
         "tags" : [ "job-question-controller" ]
