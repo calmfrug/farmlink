@@ -433,6 +433,20 @@ describe('마이페이지 등급', () => {
     expect(manual).toHaveTextContent('우수 활동 인정');
   });
 
+  it('[GRD-04] Given 이력이 한 쪽뿐인데 page=2(content 빈 배열, totalElements 2), When 렌더, Then 빈 상태 문구 대신 페이지 이동이 보인다 (5절 목록 URL)', async () => {
+    enter(
+      myPageApi({
+        history: ok(200, { content: [], page: 1, size: 20, totalElements: 2, totalPages: 1 }),
+      }).handle,
+      { path: '/my?page=2' },
+    );
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(within(grade).queryByText('등급 변경 이력이 없습니다.')).not.toBeInTheDocument();
+  });
+
   it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없습니다."가 보인다', async () => {
     enter(myPageApi().handle);
 

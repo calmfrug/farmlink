@@ -388,6 +388,25 @@ describe('공고 검색 /jobs', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('[JOB-03] Given 결과가 한 쪽뿐인데 page=2(content 빈 배열, totalPages 1), When 렌더, Then 빈 상태 대신 페이지 이동이 보이고 1을 누르면 page=1이다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/jobs?page=2',
+      searchApi(() =>
+        json(200, { content: [], page: 1, size: 20, totalElements: 3, totalPages: 1 }),
+      ),
+    );
+
+    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+    const nav = await list.findByRole('navigation', { name: '페이지' });
+
+    expect(
+      list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+    ).not.toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: '1' }));
+    await waitFor(() => expect(searchParams().get('page')).toBe('1'));
+  });
+
   it('[JOB-03] Given URL regionCode가 코드 목록에 없는 값, When 렌더, Then regionCode를 보내지 않고 오류를 보이지 않는다', async () => {
     const { fetchMock } = enter('/jobs?regionCode=99');
 
