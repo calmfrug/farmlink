@@ -11,20 +11,18 @@ function refreshesData(error: unknown): boolean {
 function useActionResult(successMessage: string) {
   const client = useQueryClient();
   const toast = useToast();
-  const invalidate = (keys: readonly QueryKey[]) => {
-    for (const queryKey of keys) {
-      void client.invalidateQueries({ queryKey });
-    }
+  const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
+    await Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })));
   };
   return {
-    succeeded: (keys: readonly QueryKey[]) => {
+    succeeded: (keys: readonly QueryKey[]): Promise<void> => {
       toast.show(successMessage);
-      invalidate(keys);
+      return invalidate(keys);
     },
-    failed: (error: unknown, keys: readonly QueryKey[]) => {
+    failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
       toast.show(errorView(error, 'action').message, 'error');
       if (refreshesData(error)) {
-        invalidate(keys);
+        await invalidate(keys);
       }
     },
   };
