@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.support.BlockFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobQuestionFixture;
@@ -48,6 +49,7 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired JobQuestionMapper questionMapper;
 
   private long posterId;
   private long askerId;
@@ -293,6 +295,18 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
     remove(jobId, questionId, asker)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(countOf(jobId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-06] 답변이 있는 문의에 조건부 DELETE를 직접 실행하면 0행이고 문의가 남는다")
+  void conditionalDeleteKeepsAnsweredQuestion() {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(2));
+    JobQuestionFixture.answer(jdbc, questionId, NOW_KST.minusDays(1));
+
+    assertThat(questionMapper.deleteUnanswered(questionId)).isZero();
 
     assertThat(countOf(jobId)).isEqualTo(1);
   }
