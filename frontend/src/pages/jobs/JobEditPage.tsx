@@ -313,12 +313,11 @@ function JobEditContent({ id }: { id: number }) {
   if (detail.isPending || auth.status !== 'member') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError) {
-    return errorView(detail.error, 'query').display === 'notFound' ? (
-      <JobNotFound />
-    ) : (
-      <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-    );
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <JobNotFound />;
+  }
+  if (detail.isError && detail.data === undefined) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   const job = detail.data;
   if (viewerOf(job, auth.me) !== 'owner') {
