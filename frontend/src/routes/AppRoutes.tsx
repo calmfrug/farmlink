@@ -6,6 +6,7 @@ import { JobDetailPage } from '../pages/jobs/JobDetailPage';
 import { JobEditPage } from '../pages/jobs/JobEditPage';
 import { JobNewPage } from '../pages/jobs/JobNewPage';
 import { JobSearchPage } from '../pages/jobs/JobSearchPage';
+import { MyJobsPage } from '../pages/my/MyJobsPage';
 import { MyPage } from '../pages/my/MyPage';
 import { AdminLayout } from './AdminLayout';
 import { AppLayout } from './AppLayout';
@@ -31,6 +32,7 @@ export function AppRoutes() {
         <Route element={<RequireUser />}>
           <Route path="jobs/new" element={<JobNewPage />} />
           <Route path="jobs/:id/edit" element={<JobEditPage />} />
+          <Route path="my/jobs" element={<MyJobsPage />} />
         </Route>
         <Route element={<RequireAuth />}>
           <Route path="my" element={<MyPage />} />
