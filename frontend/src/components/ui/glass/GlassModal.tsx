@@ -8,6 +8,7 @@ type GlassModalProps = {
   children?: ReactNode;
   actions?: ReactNode;
   cancelLabel?: string;
+  closeDisabled?: boolean;
   onClose: () => void;
 };
 
@@ -17,6 +18,7 @@ export function GlassModal({
   children,
   actions,
   cancelLabel = '취소',
+  closeDisabled = false,
   onClose,
 }: GlassModalProps) {
   const titleId = useId();
@@ -24,13 +26,13 @@ export function GlassModal({
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
+      if (event.key === 'Escape' && !closeDisabled) {
         onClose();
       }
     }
     document.addEventListener('keydown', closeOnEscape);
     return () => document.removeEventListener('keydown', closeOnEscape);
-  }, [onClose]);
+  }, [onClose, closeDisabled]);
 
   return (
     <div className={`fixed inset-0 z-40 bg-black/30 ${TRANSITION}`}>
@@ -51,7 +53,13 @@ export function GlassModal({
         )}
         {children}
         <div className="mt-6 flex gap-2">
-          <Button variant="secondary" className="flex-1" autoFocus onClick={onClose}>
+          <Button
+            variant="secondary"
+            className="flex-1"
+            autoFocus
+            disabled={closeDisabled}
+            onClick={onClose}
+          >
             {cancelLabel}
           </Button>
           {actions}

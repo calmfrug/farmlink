@@ -1,0 +1,69 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useToast } from '../../components/Toast';
+import { ApiError, api } from '../client';
+import { meQueryKey } from '../queryClient';
+import type { components } from '../schema';
+import { useEndSession } from './useAuthMutations';
+
+export type UpdateMemberRequest = components['schemas']['UpdateMemberRequest'];
+export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
+export type WithdrawRequest = components['schemas']['WithdrawRequest'];
+export type GradeHistoryPage = components['schemas']['PageResponseGradeHistoryItem'];
+export type GradeHistoryItem = components['schemas']['GradeHistoryItem'];
+export type GradeHistoryParams = { page: number };
+
+function jsonRequest(
+  method: 'PATCH' | 'DELETE',
+  body: UpdateMemberRequest | ChangePasswordRequest | WithdrawRequest,
+): RequestInit {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
+function refreshesData(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 409 || error.status === 404);
+}
+
+export function useUpdateMe() {
+  const client = useQueryClient();
+  const invalidateMe = () => void client.invalidateQueries({ queryKey: meQueryKey });
+  return useMutation({
+    mutationFn: (body: UpdateMemberRequest) =>
+      api<unknown>('/api/members/me', jsonRequest('PATCH', body)),
+    onSuccess: invalidateMe,
+    onError: (error) => {
+      if (refreshesData(error)) {
+        invalidateMe();
+      }
+    },
+  });
+}
+
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: ChangePasswordRequest) =>
+      api<null>('/api/members/me/password', jsonRequest('PATCH', body)),
+  });
+}
+
+export function useWithdraw() {
+  const endSession = useEndSession();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: (body: WithdrawRequest) =>
+      api<null>('/api/members/me', jsonRequest('DELETE', body)),
+    onSuccess: async () => {
+      await endSession();
+      toast.show('탈퇴했습니다.');
+    },
+  });
+}
+
+export function useGradeHistory(params: GradeHistoryParams) {
+  return useQuery({
+    queryKey: ['gradeHistory', params],
+    queryFn: () =>
+      api<GradeHistoryPage>(
+        `/api/members/me/grade-history?${new URLSearchParams({ page: String(params.page) }).toString()}`,
+      ),
+  });
+}

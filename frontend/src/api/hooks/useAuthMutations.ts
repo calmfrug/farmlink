@@ -40,17 +40,22 @@ export function useLogin() {
   });
 }
 
-export function useLogout() {
+export function useEndSession(): () => Promise<void> {
   const client = useQueryClient();
   const navigate = useNavigate();
+  return async () => {
+    void navigate('/jobs');
+    client.setQueryData(meQueryKey, null);
+    clearCacheExceptMe(client);
+    await refreshCsrfIgnoringFailure();
+  };
+}
+
+export function useLogout() {
+  const endSession = useEndSession();
   return useMutation({
     mutationFn: () => api<null>('/api/auth/logout', { method: 'POST' }),
-    onSuccess: async () => {
-      void navigate('/jobs');
-      client.setQueryData(meQueryKey, null);
-      clearCacheExceptMe(client);
-      await refreshCsrfIgnoringFailure();
-    },
+    onSuccess: endSession,
   });
 }
 
