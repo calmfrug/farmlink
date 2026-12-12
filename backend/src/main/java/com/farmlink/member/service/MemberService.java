@@ -185,6 +185,10 @@ public class MemberService {
     events.publishEvent(new MemberWithdrawnEvent(memberId));
   }
 
+  void resetPassword(Long memberId, String rawPassword, LocalDateTime now) {
+    mapper.resetPassword(memberId, passwordEncoder.encode(rawPassword), now);
+  }
+
   void deidentify(Long memberId) {
     withdrawalGuards.forEach(guard -> guard.check(memberId));
     mapper.withdraw(memberId, Member.withdrawnEmail(memberId), Member.WITHDRAWN_NAME, now());

@@ -1018,7 +1018,7 @@
       "MemberHistoryItem" : {
         "properties" : {
           "action" : {
-            "enum" : [ "CREATE", "UPDATE", "SUSPEND", "RESUME", "WITHDRAW", "GRADE" ],
+            "enum" : [ "CREATE", "UPDATE", "SUSPEND", "RESUME", "WITHDRAW", "GRADE", "PASSWORD_RESET" ],
             "type" : "string"
           },
           "adminId" : {
@@ -1885,6 +1885,14 @@
         },
         "type" : "object"
       },
+      "TemporaryPassword" : {
+        "properties" : {
+          "temporaryPassword" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "UpdateMemberRequest" : {
         "properties" : {
           "name" : {
@@ -2620,6 +2628,43 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseMemberHistoryItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/members/{id}/reset-password" : {
+      "post" : {
+        "operationId" : "resetPassword",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TemporaryPassword"
                 }
               }
             },

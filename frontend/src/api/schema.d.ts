@@ -244,6 +244,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/members/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["resetPassword"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/members/{id}/resume": {
         parameters: {
             query?: never;
@@ -1279,7 +1295,7 @@ export interface components {
         };
         MemberHistoryItem: {
             /** @enum {string} */
-            action?: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE";
+            action?: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE" | "PASSWORD_RESET";
             /** Format: int64 */
             adminId?: number;
             adminName?: string;
@@ -1633,6 +1649,9 @@ export interface components {
             regionName?: string;
             /** Format: int64 */
             settlementAmount?: number;
+        };
+        TemporaryPassword: {
+            temporaryPassword?: string;
         };
         UpdateMemberRequest: {
             /** @description null을 주면 400 INVALID_INPUT */
@@ -2093,6 +2112,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseMemberHistoryItem"];
+                };
+            };
+        };
+    };
+    resetPassword: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["TemporaryPassword"];
                 };
             };
         };
