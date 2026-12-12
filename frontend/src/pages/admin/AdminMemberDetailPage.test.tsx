@@ -115,6 +115,7 @@ const LOCKED_UNTIL_MESSAGE = '만료일은 오늘 다음 날 이후로 고르세
 const TEMPORARY_NOTICE =
   '이 창을 닫으면 다시 볼 수 없습니다. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내하세요.';
 const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
+const COPY_FAILED = '복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -439,6 +440,19 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(dialog.queryAllByRole('link')).toEqual([]);
   });
 
+  it('[MEM-06] Given 탈퇴 처리가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안 안내가 남고 6절대로 상세와 이력이 새로고침된다', async () => {
+    const { fetchMock } = enter(
+      detailApi({ actions: { withdraw: failure(409, 'WITHDRAW_BLOCKED') } }),
+    );
+
+    const { dialog } = await confirmReason('탈퇴 처리', '탈퇴 처리 사유', '탈퇴 처리', '본인 요청');
+
+    expect(await dialog.findByText(MESSAGES.WITHDRAW_BLOCKED)).toBeVisible();
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('[MEM-06] Given 처리 요청이 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 상세가 새로고침된다', async () => {
     const { fetchMock } = enter(detailApi({ actions: { suspend: failure(409, 'INVALID_STATE') } }));
 
@@ -608,4 +622,48 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
+
+  it('[MEM-11] Given 발급 성공, When 결과 화면이 보이는 동안, Then mutation 캐시 어디에도 임시 비밀번호가 없다', async () => {
+    const { client } = enter(detailApi());
+
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+
+    expect(await screen.findByText(TEMPORARY_PASSWORD)).toBeVisible();
+    const states = client
+      .getMutationCache()
+      .getAll()
+      .map((mutation) => JSON.stringify(mutation.state));
+    expect(states.filter((state) => state.includes(TEMPORARY_PASSWORD))).toEqual([]);
+  });
+
+  it.each<[string, () => void]>([
+    [
+      'navigator.clipboard가 없음(비보안 컨텍스트)',
+      () => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+      },
+    ],
+    [
+      'writeText가 거절',
+      () => {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: { writeText: () => Promise.reject(new Error('denied')) },
+          configurable: true,
+        });
+      },
+    ],
+  ])(
+    '[MEM-11] Given 결과 모달에서 %s, When [복사], Then "복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요." 토스트다',
+    async (_case, breakClipboard) => {
+      const user = userEvent.setup();
+      enter(detailApi());
+      await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+      await screen.findByText(TEMPORARY_PASSWORD);
+      breakClipboard();
+
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '복사' }));
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(COPY_FAILED);
+    },
+  );
 });

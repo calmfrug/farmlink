@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
+  flushQueryNotifications,
   json,
   renderAt,
   requestsOf,
@@ -53,6 +54,7 @@ const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
 const EMPTY_MESSAGE = '조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요.';
 const DUPLICATE_EMAIL = '이미 가입된 이메일입니다.';
+const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -328,5 +330,22 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(dialog.getByLabelText('이메일')).toHaveValue('new@example.com');
     expect(dialog.getByLabelText('등록 사유')).toHaveValue('현장 등록 요청');
     expect(currentLocation()).toBe('/admin/members');
+  });
+
+  it('[MEM-07] Given 등록이 500, When 제출, Then 3절 오류 토스트가 1개만 뜬다', async () => {
+    enter(
+      membersApi({
+        create: () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      }),
+    );
+    const { user, dialog } = await fillCreate();
+
+    await user.click(dialog.getByRole('button', { name: '등록' }));
+
+    await screen.findAllByRole('alert');
+    await flushQueryNotifications();
+    const alerts = screen.getAllByRole('alert');
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]).toHaveTextContent(GENERIC_MESSAGE);
   });
 });
