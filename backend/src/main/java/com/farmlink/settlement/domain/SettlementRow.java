@@ -5,6 +5,7 @@ import java.time.LocalDateTime;
 public record SettlementRow(
     Long id,
     Long applicationId,
+    Long jobPostId,
     String jobTitle,
     Long posterId,
     String posterName,

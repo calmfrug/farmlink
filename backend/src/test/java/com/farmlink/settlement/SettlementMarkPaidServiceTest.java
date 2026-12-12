@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementStatus;
 import com.farmlink.settlement.dto.SettlementItem;
@@ -28,7 +29,8 @@ class SettlementMarkPaidServiceTest {
   private static final LocalDateTime PAID_AT = LocalDateTime.of(2031, 4, 1, 18, 0, 0);
 
   private final SettlementMapper mapper = mock(SettlementMapper.class);
-  private final SettlementService service = new SettlementService(mapper, CLOCK);
+  private final SettlementService service =
+      new SettlementService(mapper, mock(NotificationService.class), CLOCK);
 
   @Test
   @DisplayName("[PAY-02] 구인자가 아닌 회원이 지급 완료를 표시하면 FORBIDDEN이고 갱신하지 않는다")
@@ -57,6 +59,7 @@ class SettlementMarkPaidServiceTest {
     return new SettlementRow(
         5L,
         3L,
+        4L,
         "사과 수확",
         7L,
         "구인자",

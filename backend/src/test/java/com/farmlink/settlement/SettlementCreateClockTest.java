@@ -4,6 +4,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
 import com.farmlink.settlement.mapper.SettlementMapper;
@@ -21,7 +22,8 @@ class SettlementCreateClockTest {
       Clock.fixed(Instant.parse("2031-04-01T09:00:00.789Z"), ZoneId.of("Asia/Seoul"));
 
   private final SettlementMapper mapper = mock(SettlementMapper.class);
-  private final SettlementService service = new SettlementService(mapper, CLOCK);
+  private final SettlementService service =
+      new SettlementService(mapper, mock(NotificationService.class), CLOCK);
 
   @Test
   @DisplayName("[PAY-01] 정산은 Clock의 지금을 초 단위로 버린 시각을 created_at으로 INSERT한다")
@@ -33,6 +35,7 @@ class SettlementCreateClockTest {
             new SettlementRow(
                 1L,
                 3L,
+                4L,
                 "사과 수확",
                 7L,
                 "구인자",

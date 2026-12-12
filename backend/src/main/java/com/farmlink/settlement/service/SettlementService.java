@@ -5,6 +5,8 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.domain.SettlementRole;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
@@ -28,10 +30,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class SettlementService {
 
   private final SettlementMapper mapper;
+  private final NotificationService notificationService;
   private final Clock clock;
 
-  public SettlementService(SettlementMapper mapper, Clock clock) {
+  public SettlementService(
+      SettlementMapper mapper, NotificationService notificationService, Clock clock) {
     this.mapper = mapper;
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -83,6 +88,12 @@ public class SettlementService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     mapper.markPaid(settlementId, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    notificationService.notify(
+        row.workerId(),
+        NotificationType.SETTLEMENT_PAID,
+        row.jobPostId(),
+        row.applicationId(),
+        row.jobTitle());
     return toItem(mapper.findById(settlementId));
   }
 

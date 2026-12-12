@@ -14,6 +14,7 @@ import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -45,6 +46,7 @@ class JobCompleteFinishedServiceTest {
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
           null,
           null,
+          mock(NotificationService.class),
           CLOCK);
 
   @Test

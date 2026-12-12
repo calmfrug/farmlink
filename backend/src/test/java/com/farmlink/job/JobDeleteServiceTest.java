@@ -23,6 +23,7 @@ import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -66,6 +67,7 @@ class JobDeleteServiceTest {
             provider,
             mock(FileStorage.class),
             publisher,
+            mock(NotificationService.class),
             CLOCK);
     when(post.getPosterId()).thenReturn(POSTER_ID);
     when(mapper.findPostForUpdate(JOB_ID)).thenReturn(post);

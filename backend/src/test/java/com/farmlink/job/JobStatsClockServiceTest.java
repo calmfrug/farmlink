@@ -18,6 +18,7 @@ import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -100,7 +101,15 @@ class JobStatsClockServiceTest {
     when(provider.getIfAvailable(any(Supplier.class)))
         .thenReturn(mock(ApplicationActivityChecker.class));
     return new JobService(
-        mapper, null, null, new JobDetailConverter(provider), provider, null, null, FIXED);
+        mapper,
+        null,
+        null,
+        new JobDetailConverter(provider),
+        provider,
+        null,
+        null,
+        mock(NotificationService.class),
+        FIXED);
   }
 
   private static JobDetailRow detailRow(LocalDate workDate) {
