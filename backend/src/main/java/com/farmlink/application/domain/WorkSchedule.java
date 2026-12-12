@@ -2,6 +2,7 @@ package com.farmlink.application.domain;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 public record WorkSchedule(
     Long id,
@@ -10,4 +11,5 @@ public record WorkSchedule(
     LocalDate workDate,
     Attendance attendance,
     LocalDateTime checkedAt,
-    CheckedBy checkedBy) {}
+    CheckedBy checkedBy,
+    LocalTime startTime) {}

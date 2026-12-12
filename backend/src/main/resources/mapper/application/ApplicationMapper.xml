@@ -218,7 +218,8 @@
   </select>
 
   <sql id="scheduleColumns">
-    id, application_id, worker_id, work_date, attendance, checked_at, checked_by
+    s.id, s.application_id, s.worker_id, s.work_date, s.attendance, s.checked_at, s.checked_by,
+    j.start_time
   </sql>
 
   <select id="findScheduleOwner" resultType="com.farmlink.application.domain.ScheduleOwner">
@@ -229,13 +230,21 @@
   </select>
 
   <select id="findScheduleByIdForUpdate" resultType="com.farmlink.application.domain.WorkSchedule">
-    SELECT <include refid="scheduleColumns"/> FROM work_schedule WHERE id = #{scheduleId} FOR UPDATE
+    SELECT <include refid="scheduleColumns"/>
+    FROM work_schedule s
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE s.id = #{scheduleId}
+    FOR UPDATE OF s
   </select>
 
   <select id="findSchedulesByApplication" resultType="com.farmlink.application.domain.WorkSchedule">
-    SELECT <include refid="scheduleColumns"/> FROM work_schedule
-    WHERE application_id = #{applicationId}
-    ORDER BY work_date ASC, id ASC
+    SELECT <include refid="scheduleColumns"/>
+    FROM work_schedule s
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE s.application_id = #{applicationId}
+    ORDER BY s.work_date ASC, s.id ASC
   </select>
 
   <select id="countAttended" resultType="int">

@@ -1784,6 +1784,8 @@ export interface components {
             checkedBy?: "POSTER" | "SYSTEM";
             /** Format: int64 */
             id?: number;
+            /** Format: date-time */
+            noShowFrom?: string;
             /** Format: date */
             workDate?: string;
         };

@@ -10,6 +10,7 @@ import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationParties;
+import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.FinishResult;
@@ -49,6 +50,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ApplicationService {
   static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
+  static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
+  static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
+  private static final int DISPUTE_DEADLINE_DAYS = 3;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
 
   private final ApplicationMapper mapper;
@@ -444,6 +448,14 @@ public class ApplicationService {
     if (now.toLocalDate().isBefore(schedule.workDate())) {
       throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_WORK_DATE_REASON);
     }
+    if (request.attendance() == AttendanceChoice.NO_SHOW) {
+      if (now.isBefore(schedule.workDate().atTime(job.getStartTime()))) {
+        throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_START_TIME_REASON);
+      }
+      if (now.toLocalDate().isAfter(job.getLastWorkDate().plusDays(DISPUTE_DEADLINE_DAYS))) {
+        throw new BusinessException(ErrorCode.INVALID_STATE, PAST_DISPUTE_DEADLINE_REASON);
+      }
+    }
     mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
     FinishResult finish = finishIfAllChecked(application.getId(), now);
     WorkSchedule checked =
@@ -454,7 +466,8 @@ public class ApplicationService {
             schedule.workDate(),
             request.attendance().attendance(),
             now,
-            CheckedBy.POSTER);
+            CheckedBy.POSTER,
+            job.getStartTime());
     return new AttendanceResult(
         toScheduleItem(checked),
         AttendanceResult.AttendanceApplicationStatus.from(finish.status()),
@@ -490,7 +503,12 @@ public class ApplicationService {
         schedule.workDate(),
         schedule.attendance(),
         offset,
-        schedule.checkedBy());
+        schedule.checkedBy(),
+        schedule
+            .workDate()
+            .atTime(schedule.startTime())
+            .atZone(ClockConfig.SERVICE_ZONE)
+            .toOffsetDateTime());
   }
 
   private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {

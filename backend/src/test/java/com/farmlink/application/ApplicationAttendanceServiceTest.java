@@ -34,6 +34,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -130,7 +131,8 @@ class ApplicationAttendanceServiceTest {
                 TODAY.minusDays(1),
                 Attendance.ATTENDED,
                 null,
-                CheckedBy.SYSTEM));
+                CheckedBy.SYSTEM,
+                LocalTime.of(8, 0)));
 
     assertInvalidState();
 
@@ -219,6 +221,7 @@ class ApplicationAttendanceServiceTest {
         .thenReturn(new ScheduleOwner(APPLICATION_ID, JOB_ID, WORKER_ID));
     JobPost post = mock(JobPost.class);
     when(post.getPosterId()).thenReturn(POSTER_ID);
+    when(post.getStartTime()).thenReturn(LocalTime.of(8, 0));
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
     JobApplication application = new JobApplication();
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
@@ -227,7 +230,8 @@ class ApplicationAttendanceServiceTest {
   }
 
   private static WorkSchedule schedule(long id, LocalDate date, Attendance attendance) {
-    return new WorkSchedule(id, APPLICATION_ID, WORKER_ID, date, attendance, null, null);
+    return new WorkSchedule(
+        id, APPLICATION_ID, WORKER_ID, date, attendance, null, null, LocalTime.of(8, 0));
   }
 
   private AttendanceResult check(AttendanceChoice choice) {
