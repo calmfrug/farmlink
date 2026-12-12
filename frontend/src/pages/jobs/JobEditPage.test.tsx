@@ -74,6 +74,16 @@ function failure(status: number, code: string, fieldErrors: unknown[] = []): Ans
   return ok(status, { code, message: '', fieldErrors });
 }
 
+function inOrder(first: Answer, ...rest: Answer[]): Answer {
+  const answers = [first, ...rest];
+  let index = 0;
+  return () => {
+    const answer = answers[Math.min(index, answers.length - 1)] ?? first;
+    index += 1;
+    return answer();
+  };
+}
+
 function editApi({
   detail = ok(200, DETAIL),
   patch = ok(200, DETAIL),
@@ -377,6 +387,52 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
     expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(0);
     await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     await waitFor(() => expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(1));
+  });
+
+  const OPEN_ACTIVE = { ...DETAIL, status: 'OPEN', hasActiveApplications: true };
+
+  it('[JOB-01] (E-04) Given OPEN, hasActiveApplications false에서 title을 바꾼 저장이 409 INVALID_STATE이고 다시 받은 상세가 제한 상태, When 설명만 고쳐 다시 [저장], Then 폼이 다시 받은 상세로 채워지고 PATCH 본문에 description만 있다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({
+        detail: inOrder(ok(200, OPEN_IDLE), ok(200, OPEN_ACTIVE)),
+        patch: inOrder(failure(409, 'INVALID_STATE'), ok(200, OPEN_ACTIVE)),
+      }),
+    );
+    await loaded();
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
+    expect(await screen.findByText(INVALID_STATE)).toBeVisible();
+
+    await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
+    expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
+    await user.type(screen.getByLabelText('설명'), ' 추가');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(2));
+    expect(patchBodies(fetchMock)[1]).toEqual({ description: '점심 제공 추가' });
+  });
+
+  it('[JOB-01] (E-04) Given title을 바꾼 뒤 사진 추가로 다시 받은 상세가 제한 상태, When 설명을 고쳐 [저장], Then 비활성인 title은 PATCH 본문에 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: inOrder(ok(200, OPEN_IDLE), ok(200, OPEN_ACTIVE)) }),
+    );
+    await loaded();
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.upload(screen.getByLabelText('사진'), [photo('road.png')]);
+    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
+    await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText('사진')).toBeEnabled());
+
+    await user.type(screen.getByLabelText('설명'), ' 추가');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({ description: '점심 제공 추가' });
   });
 
   it.each(['PENDING', 'REJECTED'])(
