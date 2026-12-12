@@ -306,9 +306,9 @@ const TEMPORARY_NOTICE =
 const COPY_FAILED = '복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요.';
 
 export function ResetPasswordModal({ member, onClose }: ModalProps) {
-  const reset = useResetPassword(member.id);
   const toast = useToast();
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  const reset = useResetPassword(member.id, setTemporaryPassword);
 
   if (temporaryPassword !== null) {
     const copy = async () => {
@@ -344,9 +344,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
       mode="required"
       confirmLabel="발급"
       pending={reset.isPending}
-      onConfirm={(reason, options) =>
-        reset.mutate(reason, { onSuccess: setTemporaryPassword, onError: options.onError })
-      }
+      onConfirm={(reason, options) => reset.mutate(reason, { onError: options.onError })}
       onClose={onClose}
     />
   );

@@ -182,11 +182,13 @@ async function issueTemporaryPassword(id: number, reason: string): Promise<strin
   return body.temporaryPassword;
 }
 
-export function useResetPassword(id: number) {
+export function useResetPassword(id: number, onIssued: (temporaryPassword: string) => void) {
   const result = useActionResult(null, 'form');
   const keys = [memberKey(id), historyKey(id)];
   return useMutation({
-    mutationFn: (reason: string) => issueTemporaryPassword(id, reason),
+    mutationFn: async (reason: string): Promise<void> => {
+      onIssued(await issueTemporaryPassword(id, reason));
+    },
     gcTime: 0,
     onSuccess: () => {
       void result.succeeded(keys);
