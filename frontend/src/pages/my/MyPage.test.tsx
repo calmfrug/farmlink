@@ -237,6 +237,52 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: meQueryKey });
   });
 
+  it('[MEM-03] Given name을 A에서 B로 바꿔 저장 성공, When 다시 A로 바꿔 [저장], Then PATCH /api/members/me 본문에 name A가 있다', async () => {
+    const { handle, bodies } = myPageApi();
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await within(info).findByRole('option', { name: '전남' });
+    const name = within(info).getByLabelText('이름');
+
+    await user.clear(name);
+    await user.type(name, '박농부');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    await user.clear(name);
+    await user.type(name, '김농부');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(bodies.update).toHaveLength(2));
+    expect(bodies.update).toEqual([{ name: '박농부' }, { name: '김농부' }]);
+  });
+
+  it('[MEM-03] Given me.regionCode가 GET /api/codes/REGION 목록에 없음, When 렌더, Then 지역 선택에 me.regionName이 선택되어 보이고 그대로 [저장]하면 본문에 regionCode가 없다', async () => {
+    const { handle, bodies } = myPageApi({
+      me: { ...USER_ME, regionCode: '41', regionName: '경기' },
+    });
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await within(info).findByRole('option', { name: '전남' });
+
+    const regionSelect = within(info).getByLabelText('지역');
+    expect(
+      within(regionSelect)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['선택하지 않음', '전남', '경북', '경기']);
+    expect(
+      within(regionSelect).getByRole('option', { name: '경기', selected: true }),
+    ).toBeVisible();
+    expect(regionSelect).toHaveValue('41');
+
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(bodies.update).toHaveLength(1));
+    expect(bodies.update[0]).not.toHaveProperty('regionCode');
+  });
+
   it('[MEM-03] Given 비밀번호 영역, When currentPassword와 규칙에 맞는 newPassword로 [변경], Then PATCH /api/members/me/password 뒤 두 입력이 비고 토스트 "비밀번호를 바꿨습니다."이며 화면에 머문다', async () => {
     const { handle, bodies } = myPageApi();
     enter(handle);
@@ -444,6 +490,34 @@ describe('마이페이지 탈퇴', () => {
     await waitFor(() => expect(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다.'));
     expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
     expect(currentLocation()).toBe('/my');
+  });
+
+  it('[MEM-04] Given 탈퇴 요청이 진행 중, When Esc 또는 취소 버튼, Then 모달이 닫히지 않고 응답이 400 INVALID_INPUT이면 모달 안 비밀번호 아래 서버 문구가 보인다', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    const pending: Answer = () =>
+      new Promise<Response>((resolve) => {
+        answer = resolve;
+      });
+    const { handle, bodies } = myPageApi({ withdraw: pending });
+    const { user, dialog } = await openWithdraw(handle);
+    const password = within(dialog).getByLabelText('비밀번호');
+    await user.type(password, 'wrong1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+    await waitFor(() => expect(bodies.withdraw).toHaveLength(1));
+
+    await user.keyboard('{Escape}');
+    await user.click(within(dialog).getByRole('button', { name: '취소' }));
+
+    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
+    answer(
+      json(400, {
+        code: 'INVALID_INPUT',
+        message: '',
+        fieldErrors: [{ field: 'password', message: '비밀번호가 맞지 않습니다.' }],
+      }),
+    );
+    await waitFor(() => expect(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다.'));
+    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
   });
 
   it('[MEM-05] Given 탈퇴가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 WITHDRAW_BLOCKED 문구와 /my/jobs, /my/applications, /my/settlements 링크 세 개가 보인다', async () => {
