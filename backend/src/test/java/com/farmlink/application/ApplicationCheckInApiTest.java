@@ -152,7 +152,7 @@ class ApplicationCheckInApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] (E-20) 한 자리 짧은 숫자, 숫자가 아닌 값, 빈 문자열, 공백만 있는 값을 code로 신고하면 각각 400 INVALID_INPUT(field code)이고 실패 횟수가 늘지 않는다")
+      "[APP-04] (E-20) 다섯 자리 짧은 숫자, 일곱 자리 긴 숫자, 숫자가 아닌 값, 빈 문자열, 공백만 있는 값을 code로 신고하면 각각 400 INVALID_INPUT(field code)이고 실패 횟수가 늘지 않는다")
   void malformedCodeIsRejectedBeforeCounting() throws Exception {
     long scheduleId = pendingSchedule(TODAY);
 
