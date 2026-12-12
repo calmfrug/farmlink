@@ -69,3 +69,9 @@ export const agreeTermsRule: Rule<boolean> = (value) =>
 
 export const agreePrivacyRule: Rule<boolean> = (value) =>
   value ? null : '개인정보 수집·이용에 동의해야 가입할 수 있습니다.';
+
+export const minWageRule: Rule<string> = () => null;
+
+export function dateRangeRule(_from: string, _to: string): string | null {
+  return null;
+}

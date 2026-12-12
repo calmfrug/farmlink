@@ -1,4 +1,7 @@
-export type FieldRule = { kind: 'oneOf'; values: readonly string[] } | { kind: 'date' };
+export type FieldRule =
+  | { kind: 'oneOf'; values: readonly string[] }
+  | { kind: 'date' }
+  | { kind: 'nonNegativeInt' };
 
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
@@ -30,6 +33,8 @@ function allows(rule: FieldRule, value: string): boolean {
       return rule.values.includes(value);
     case 'date':
       return isDate(value);
+    case 'nonNegativeInt':
+      return false;
     default: {
       const exhaustive: never = rule;
       return exhaustive;
