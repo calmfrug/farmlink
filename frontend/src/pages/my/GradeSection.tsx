@@ -8,22 +8,11 @@ import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
-import { GRADE, GRADE_CHANGE_TYPE, type BadgeLabel } from '../../lib/labels';
+import { GRADE_CHANGE_TYPE, gradeBadge } from '../../lib/labels';
 import { parseListQuery, type ListSchema } from '../../lib/listParams';
 
 const HISTORY_LIST: ListSchema = { fields: {} };
 const HISTORY_COLUMNS = ['변경 일시', '등급 변경', '구분', '사유'] as const;
-
-function isGradeCode(code: string): code is keyof typeof GRADE {
-  return Object.hasOwn(GRADE, code);
-}
-
-function gradeBadge(code: string | undefined): BadgeLabel {
-  if (code === undefined) {
-    return { label: '-', tone: 'neutral' };
-  }
-  return isGradeCode(code) ? GRADE[code] : { label: code, tone: 'neutral' };
-}
 
 function HistoryRow({ item }: { item: GradeHistoryItem }) {
   return (
