@@ -311,10 +311,12 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
   const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
 
   if (temporaryPassword !== null) {
-    const copy = () => {
-      navigator.clipboard
-        .writeText(temporaryPassword)
-        .catch(() => toast.show(COPY_FAILED, 'error'));
+    const copy = async () => {
+      try {
+        await navigator.clipboard.writeText(temporaryPassword);
+      } catch {
+        toast.show(COPY_FAILED, 'error');
+      }
     };
     return (
       <GlassModal
@@ -323,7 +325,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
         cancelLabel="닫기"
         onClose={onClose}
         actions={
-          <Button className="flex-1" onClick={copy}>
+          <Button className="flex-1" onClick={() => void copy()}>
             복사
           </Button>
         }
