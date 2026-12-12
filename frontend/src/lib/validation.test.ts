@@ -31,8 +31,7 @@ describe('validation', () => {
   });
 });
 
-const EMAIL_MESSAGE =
-  '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
+const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
 const PASSWORD_MESSAGE =
   '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.';
 const NAME_MESSAGE = '이름은 2~20자로 입력하세요.';
