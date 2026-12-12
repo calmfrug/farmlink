@@ -50,6 +50,8 @@ export const passwordRule: Rule<string> = (value) =>
       )
     : null;
 
+export const newPasswordRule: Rule<string> = passwordRule;
+
 export const nameRule: Rule<string> = (value) => {
   if (value.trim() === '') {
     return REQUIRED_MESSAGE;

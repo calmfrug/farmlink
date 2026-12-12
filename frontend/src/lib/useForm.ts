@@ -13,6 +13,7 @@ export type Form<T> = {
   validateForSubmit: (element: HTMLFormElement) => boolean;
   showError: (error: unknown, element: HTMLFormElement) => void;
   showFormError: (message: string) => void;
+  reset: () => void;
 };
 
 function isFieldOf<T extends object>(values: T, field: string): field is Extract<keyof T, string> {
@@ -106,6 +107,12 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
     }
   }
 
+  function reset(): void {
+    setValues(initial);
+    setErrors({});
+    setFormError(null);
+  }
+
   return {
     values,
     errors,
@@ -115,5 +122,6 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
     validateForSubmit,
     showError,
     showFormError: setFormError,
+    reset,
   };
 }
