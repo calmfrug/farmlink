@@ -120,7 +120,12 @@ export function JobNewPage() {
           />
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
+          <Button
+            variant="secondary"
+            size="lg"
+            disabled={busy}
+            onClick={() => void navigate(MY_JOBS)}
+          >
             취소
           </Button>
           <Button type="submit" size="lg" className="flex-1" disabled={busy}>

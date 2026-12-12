@@ -280,7 +280,7 @@ function JobEditForm({
             type="submit"
             size="lg"
             className="flex-1"
-            disabled={unchanged || update.isPending}
+            disabled={unchanged || update.isPending || photoBusy}
           >
             {update.isPending ? '처리 중...' : '저장'}
           </Button>
