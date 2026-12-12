@@ -202,6 +202,41 @@ describe('관리자 대시보드', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
   });
 
+  it.each([
+    ['from', '시작일', '시작일 형식이 올바르지 않습니다.'],
+    ['to', '종료일', '종료일은 오늘 이후로 정할 수 없습니다.'],
+  ])(
+    '[ADM-02] Given 통계 조회가 400 INVALID_INPUT이고 fieldErrors에 %s, When 렌더, Then 서버 message를 그 입력 아래에 보이고 폼 상단 문구는 없다',
+    async (field, label, message) => {
+      enter(
+        dashboardApi({
+          stats: () =>
+            json(400, { code: 'INVALID_INPUT', message: '', fieldErrors: [{ field, message }] }),
+        }),
+      );
+
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(message);
+      expect(screen.queryByText('입력값을 확인해 주세요.')).toBeNull();
+    },
+  );
+
+  it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT이고 화면에 없는 field, When 렌더, Then 폼 상단 문구다', async () => {
+    enter(
+      dashboardApi({
+        stats: () =>
+          json(400, {
+            code: 'INVALID_INPUT',
+            message: '',
+            fieldErrors: [{ field: 'unknown', message: '서버 문구' }],
+          }),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+    expect(screen.queryByText('서버 문구')).toBeNull();
+  });
+
   it('[ADM-03] Given [통계 엑셀], When 클릭, Then 같은 from, to, regionCode로 GET /api/admin/stats/excel을 부르고 응답 Content-Disposition의 파일명으로 저장한다', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     const { fetchMock } = enter(
