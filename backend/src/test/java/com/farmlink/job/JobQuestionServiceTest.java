@@ -125,6 +125,17 @@ class JobQuestionServiceTest {
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
   }
 
+  @Test
+  @DisplayName("[JOB-06] 관리자 삭제에서 읽은 문의라도 DELETE가 0행이면(경쟁한 삭제) 404 NOT_FOUND다")
+  void adminDeleteRacingDeleteIsNotFound() {
+    when(mapper.findRowById(QUESTION_ID)).thenReturn(row("네, 공터에 주차할 수 있습니다."));
+    when(mapper.delete(QUESTION_ID)).thenReturn(0);
+
+    assertThatThrownBy(() -> service.deleteByAdmin(JOB_ID, QUESTION_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
   private void givenOpenJob() {
     JobPost post = mock(JobPost.class);
     when(post.getId()).thenReturn(JOB_ID);
