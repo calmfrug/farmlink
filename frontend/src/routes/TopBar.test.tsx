@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setNavigator } from '../api/client';
 import { meQueryKey } from '../api/queryClient';
@@ -12,7 +13,9 @@ import {
   type ApiHandler,
   type Session,
 } from '../testing/session';
+import { AppLayout } from './AppLayout';
 import { AppRoutes } from './AppRoutes';
+import { RequireAuth } from './guards';
 
 function loggingOut({ csrfAfterLogout = 200 } = {}): ApiHandler {
   let loggedOut = false;
@@ -38,6 +41,35 @@ function csrfRequestsAfterLogout(requests: string[]): number {
     .slice(requests.indexOf('POST /api/auth/logout') + 1)
     .filter((request) => request === 'GET /api/auth/csrf').length;
 }
+
+function BusyRow() {
+  const until = performance.now() + 1;
+  let spins = 0;
+  while (performance.now() < until) spins += 1;
+  return <li data-spins={spins} />;
+}
+
+function SlowJobs() {
+  return (
+    <ul>
+      {Array.from({ length: 20 }, (_, index) => (
+        <BusyRow key={index} />
+      ))}
+    </ul>
+  );
+}
+
+const slowJobsRoutes = (
+  <Routes>
+    <Route element={<AppLayout />}>
+      <Route path="my" element={<RequireAuth />}>
+        <Route index element={<p>내 정보</p>} />
+      </Route>
+      <Route path="jobs" element={<SlowJobs />} />
+      <Route path="login" element={<p>로그인 화면</p>} />
+    </Route>
+  </Routes>
+);
 
 function enter(path: string, session: Session, handle: ApiHandler) {
   return renderAt({ path, session, routes: <AppRoutes />, handle });
@@ -107,6 +139,22 @@ describe('상단 바 로그아웃', () => {
     expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 로그인 상태로 /my에 있고 /jobs 렌더가 느림, When [로그아웃] 클릭, Then /login?next=를 거치지 않고 /jobs에 도착한다 (5절 성공 동작 로그아웃 행)', async () => {
+    const { visited } = renderAt({
+      path: '/my',
+      session: 'USER',
+      routes: slowJobsRoutes,
+      handle: loggingOut(),
+    });
+
+    await clickLogout();
+    await waitFor(() => expect(visited.length).toBeGreaterThan(1));
+    await flushQueryNotifications();
+
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
+    expect(currentLocation()).toBe('/jobs');
   });
 
   it('(ID 없음) Given 로그아웃 API가 500, When [로그아웃] 클릭, Then 토스트에 5xx 문구가 보이고 로그인 상태로 머문다 (3절 5xx 행)', async () => {
