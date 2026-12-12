@@ -8,6 +8,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { DownloadButton } from '../../components/DownloadButton';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
@@ -16,6 +17,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
+import { isTooManyRows } from '../../lib/errors';
 import { GRADE, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
 import {
   changeFilters,
@@ -66,9 +68,11 @@ function filterValuesOf(query: ListQuery): FilterValues {
 
 function FilterForm({
   initial,
+  highlighted,
   onSearch,
 }: {
   initial: FilterValues;
+  highlighted: boolean;
   onSearch: (values: FilterValues) => void;
 }) {
   const [values, setValues] = useState(initial);
@@ -83,7 +87,8 @@ function FilterForm({
       aria-label="회원 검색"
       noValidate
       onSubmit={submit}
-      className="flex flex-wrap items-end gap-2"
+      data-highlighted={highlighted ? 'true' : undefined}
+      className={`flex flex-wrap items-end gap-2 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
     >
       <Input
         label="검색어"
@@ -178,6 +183,7 @@ export function AdminMembersPage() {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [highlighted, setHighlighted] = useState(false);
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const filters = filterValuesOf(query);
@@ -194,12 +200,27 @@ export function AdminMembersPage() {
     <div className="flex flex-col gap-6 pb-10 pt-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-text">회원 목록</h1>
-        <Button onClick={() => setCreating(true)}>회원 등록</Button>
+        <div className="flex gap-2">
+          <DownloadButton
+            label="엑셀"
+            request={{
+              path: '/api/admin/members/excel',
+              params: query.values,
+            }}
+            onStart={() => setHighlighted(false)}
+            onError={(error) => setHighlighted(isTooManyRows(error))}
+          />
+          <Button onClick={() => setCreating(true)}>회원 등록</Button>
+        </div>
       </div>
       <FilterForm
         key={JSON.stringify(filters)}
         initial={filters}
-        onSearch={(values) => setSearch(changeFilters(search, values))}
+        highlighted={highlighted}
+        onSearch={(values) => {
+          setHighlighted(false);
+          setSearch(changeFilters(search, values));
+        }}
       />
       {request.kind === 'ready' && (
         <MemberList

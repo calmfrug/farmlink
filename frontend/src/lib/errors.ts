@@ -129,3 +129,7 @@ function generic(trigger: ErrorTrigger): ErrorView {
     fieldErrors: [],
   };
 }
+
+export function isTooManyRows(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'TOO_MANY_ROWS';
+}

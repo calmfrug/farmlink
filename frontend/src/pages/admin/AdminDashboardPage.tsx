@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
-import { ApiError } from '../../api/client';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { DownloadButton } from '../../components/DownloadButton';
@@ -13,7 +12,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { todayKst } from '../../lib/date';
-import { showsInForm } from '../../lib/errors';
+import { isTooManyRows, showsInForm } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
 import { changeFilters, parseListQuery, type ListSchema } from '../../lib/listParams';
 import { dateRangeRule, periodRule } from '../../lib/validation';
@@ -161,10 +160,6 @@ function StatsTable({ params }: { params: Record<string, string> }) {
       ))}
     </Table>
   );
-}
-
-function isTooManyRows(error: unknown): boolean {
-  return error instanceof ApiError && error.code === 'TOO_MANY_ROWS';
 }
 
 function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
