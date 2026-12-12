@@ -96,3 +96,8 @@ export const MEMBER_TYPE = {
   USER: '일반회원',
   ADMIN: '관리자',
 } as const;
+
+export const BLOCK_ACTIVE = {
+  true: { label: '차단 중', tone: 'danger' },
+  false: { label: '해제됨', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;

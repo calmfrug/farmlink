@@ -173,7 +173,7 @@ describe('관리자 차단 해제', () => {
     expect(sent[0]?.body).toEqual({ reason: '오해가 풀렸습니다.' });
   });
 
-  it('[RPT-07] Given 해제 성공, When 확인, Then 토스트 뒤 [\'admin\', \'blocks\']가 무효화된다', async () => {
+  it("[RPT-07] Given 해제 성공, When 확인, Then 토스트 뒤 ['admin', 'blocks']가 무효화된다", async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter();
     const invalidate = vi.spyOn(client, 'invalidateQueries');
