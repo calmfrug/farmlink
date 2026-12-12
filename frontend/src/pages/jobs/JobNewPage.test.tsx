@@ -133,7 +133,9 @@ function photo(name: string, size = 10): File {
 function createBodies(fetchMock: ReturnType<typeof enter>['fetchMock']): unknown[] {
   return fetchMock.mock.calls
     .filter(([input, init]) => urlOf(input) === '/api/jobs' && init?.method === 'POST')
-    .map(([, init]) => (typeof init?.body === 'string' ? JSON.parse(init.body) : undefined));
+    .map(([, init]): unknown =>
+      typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
+    );
 }
 
 function uploadedNames(fetchMock: ReturnType<typeof enter>['fetchMock']): string[] {

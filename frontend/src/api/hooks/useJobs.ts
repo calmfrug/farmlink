@@ -68,7 +68,7 @@ function parseMyApplication(ref: JobDetailResponse['myApplication']): MyApplicat
   return { id, status };
 }
 
-function parseJobDetail(body: JobDetailResponse): JobDetail {
+export function parseJobDetail(body: JobDetailResponse): JobDetail {
   const { id, status, firstWorkDate, lastWorkDate, poster } = body;
   const posterId = poster?.id;
   if (
