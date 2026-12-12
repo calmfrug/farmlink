@@ -106,6 +106,19 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[MEM-10] demo 프로필로 기동하면 시드 회원의 terms_agreed_at·privacy_agreed_at이 NULL이다")
+  void seedMembersHaveNoConsent() {
+    List<Map<String, Object>> rows =
+        jdbc.queryForList(
+            "SELECT terms_agreed_at, privacy_agreed_at FROM member WHERE email LIKE"
+                + " '%@demo.local'");
+
+    assertThat(rows).hasSize(SEED_EMAILS.size());
+    assertThat(rows).extracting(row -> row.get("terms_agreed_at")).containsOnlyNulls();
+    assertThat(rows).extracting(row -> row.get("privacy_agreed_at")).containsOnlyNulls();
+  }
+
+  @Test
   @DisplayName("구인자·작업자 시드 계정은 DEMO_PASSWORD로 로그인하면 200이고 DB 비밀번호는 평문과 다르다")
   void seededAccountsLogIn() throws Exception {
     MockMvc mockMvc =

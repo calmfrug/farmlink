@@ -54,7 +54,7 @@ class SignupConcurrencyTest extends SpyBeansIntegrationTestBase {
                           .content(
                               """
                               {"email":"%s","password":"farm1234","name":"김농부",
-                               "phone":"010-1234-5678"}
+                               "phone":"010-1234-5678","agreeTerms":true,"agreePrivacy":true}
                               """
                                   .formatted(EMAIL)))
                   .andReturn()

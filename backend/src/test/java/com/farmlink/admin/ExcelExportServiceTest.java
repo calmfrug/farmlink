@@ -39,8 +39,8 @@ class ExcelExportServiceTest {
     AdminMemberSearchRequest request = new AdminMemberSearchRequest(null, null, null, null);
     MemberAdminDetail member =
         new MemberAdminDetail(
-            1L, null, null, null, null, null, null, null, null, null, null, null, null, 0, null,
-            null);
+            1L, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
+            0, null, null);
     when(memberAdminService.searchAll(any(), eq(MAX_ROWS + 1)))
         .thenReturn(Collections.nCopies(MAX_ROWS + 1, member));
     ByteArrayOutputStream out = new ByteArrayOutputStream();

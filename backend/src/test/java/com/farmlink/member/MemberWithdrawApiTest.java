@@ -184,7 +184,7 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
             withToken(post("/api/auth/signup"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\"email\":\"%s\",\"password\":\"farmpass1234\",\"name\":\"김농부\",\"phone\":\"010-1234-5678\"}"
+                    "{\"email\":\"%s\",\"password\":\"farmpass1234\",\"name\":\"김농부\",\"phone\":\"010-1234-5678\",\"agreeTerms\":true,\"agreePrivacy\":true}"
                         .formatted(EMAIL)))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.email").value(EMAIL));

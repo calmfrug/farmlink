@@ -984,6 +984,10 @@
           "phone" : {
             "type" : "string"
           },
+          "privacyAgreedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "regionCode" : {
             "type" : "string"
           },
@@ -992,6 +996,10 @@
           },
           "status" : {
             "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          },
+          "termsAgreedAt" : {
+            "format" : "date-time",
             "type" : "string"
           },
           "withdrawnAt" : {
@@ -1798,6 +1806,12 @@
       },
       "SignupRequest" : {
         "properties" : {
+          "agreePrivacy" : {
+            "type" : "boolean"
+          },
+          "agreeTerms" : {
+            "type" : "boolean"
+          },
           "email" : {
             "format" : "email",
             "maxLength" : 100,
@@ -1824,7 +1838,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "email", "name", "password", "phone" ],
+        "required" : [ "agreePrivacy", "agreeTerms", "email", "name", "password", "phone" ],
         "type" : "object"
       },
       "StatsRow" : {

@@ -70,6 +70,7 @@ public class MemberService {
 
   @Transactional
   public MemberMe signup(SignupRequest request) {
+    LocalDateTime now = now();
     Member member =
         register(
             MemberType.USER,
@@ -78,7 +79,8 @@ public class MemberService {
             request.name(),
             request.phone(),
             request.regionCode(),
-            now());
+            now,
+            now);
     return toMemberMe(member);
   }
 
@@ -90,7 +92,8 @@ public class MemberService {
       String name,
       String phone,
       String regionCode,
-      LocalDateTime now) {
+      LocalDateTime now,
+      LocalDateTime agreedAt) {
     if (regionCode != null) {
       commonCodeService.requireActive(REGION, regionCode, "regionCode");
     }
@@ -100,6 +103,9 @@ public class MemberService {
     Member member =
         Member.create(
             memberType, email, passwordEncoder.encode(rawPassword), name, phone, regionCode, now);
+    if (agreedAt != null) {
+      member.agreeToTermsAndPrivacy(agreedAt);
+    }
     try {
       mapper.insert(member);
     } catch (DuplicateKeyException e) {
