@@ -78,6 +78,7 @@ function detailApi({
   approve = () => json(200, { ...DETAIL, status: 'OPEN' }),
   reject = () => json(200, { ...DETAIL, status: 'REJECTED' }),
   questions = [QUESTION, ANSWERED],
+  list,
   remove = () => new Response(null, { status: 204 }),
   sent = [],
 }: {
@@ -85,6 +86,7 @@ function detailApi({
   approve?: Answer;
   reject?: Answer;
   questions?: readonly unknown[];
+  list?: Answer;
   remove?: Answer;
   sent?: Sent[];
 } = {}): ApiHandler {
@@ -94,7 +96,7 @@ function detailApi({
       return Promise.resolve(detail());
     }
     if (method === 'GET' && url.startsWith('/api/jobs/101/questions')) {
-      return Promise.resolve(json(200, questionPage(questions)));
+      return Promise.resolve(list ? list() : json(200, questionPage(questions)));
     }
     if (method === 'GET' && url.startsWith('/api/admin/jobs?')) {
       return Promise.resolve(json(200, questionPage([])));
@@ -305,6 +307,18 @@ describe('관리자 공고 상세 문의', () => {
       ).toHaveLength(2),
     );
     expect(currentLocation()).toBe('/admin/jobs/101');
+  });
+
+  it('[JOB-06] Given 문의 목록 조회가 404 NOT_FOUND, When 렌더, Then [admin, job, id]를 다시 조회해 화면 전체가 404 빈 상태다', async () => {
+    let detailCalls = 0;
+    const detail: Answer = () => {
+      detailCalls += 1;
+      return detailCalls === 1 ? json(200, DETAIL) : failure(404, 'NOT_FOUND')();
+    };
+    enter(detailApi({ detail, list: failure(404, 'NOT_FOUND') }));
+
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(detailCalls).toBe(2);
   });
 
   it('[JOB-06] Given 문의 0건, When 렌더, Then "아직 문의가 없습니다."다', async () => {

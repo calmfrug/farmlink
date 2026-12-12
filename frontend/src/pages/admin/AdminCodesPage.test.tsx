@@ -247,4 +247,59 @@ describe('관리자 공통코드', () => {
       ).toHaveLength(2),
     );
   });
+
+  it('[ADM-01] Given 캐시된 WORK_TYPE과 CROP에 같은 ETC가 있고 CROP에서 수정 줄을 연 상태, When 그룹을 WORK_TYPE으로 바꿈, Then 수정 줄이 닫히고 WORK_TYPE 행이 읽기 상태다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const etc = (groupCode: string, codeName: string) => ({
+      code: 'ETC',
+      codeName,
+      groupCode,
+      sortOrder: 9,
+      useYn: 'Y',
+    });
+    const base = codesApi({ sent });
+    enter((request) => {
+      if (request.method === 'GET' && request.url === '/api/admin/codes/CROP') {
+        return Promise.resolve(json(200, [etc('CROP', '기타 작물')]));
+      }
+      if (request.method === 'GET' && request.url === '/api/admin/codes/WORK_TYPE') {
+        return Promise.resolve(json(200, [etc('WORK_TYPE', '기타 작업')]));
+      }
+      return base(request);
+    }, '/admin/codes?group=WORK_TYPE');
+    await screen.findByText('기타 작업');
+
+    await user.selectOptions(screen.getByRole('combobox', { name: '그룹' }), 'CROP');
+    await screen.findByText('기타 작물');
+    await user.click(rowOf('ETC').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'ETC 수정' }));
+    await user.clear(edit.getByRole('textbox', { name: '코드 이름' }));
+    await user.type(edit.getByRole('textbox', { name: '코드 이름' }), '기타작물');
+    await user.selectOptions(screen.getByRole('combobox', { name: '그룹' }), 'WORK_TYPE');
+
+    expect(await screen.findByText('기타 작업')).toBeVisible();
+    expect(screen.queryByRole('form', { name: 'ETC 수정' })).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('[ADM-01] Given 수정 저장이 500, When 저장, Then 토스트만 보이고 수정 줄과 입력값이 그대로다', async () => {
+    const user = userEvent.setup();
+    enter(
+      codesApi({
+        update: () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+    await user.clear(edit.getByRole('textbox', { name: '코드 이름' }));
+    await user.type(edit.getByRole('textbox', { name: '코드 이름' }), '서울특별시');
+    await user.click(edit.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(edit.getByRole('button', { name: '저장' })).toBeEnabled());
+    expect(screen.getByRole('form', { name: 'SEOUL 수정' })).toBeVisible();
+    expect(edit.getByRole('textbox', { name: '코드 이름' })).toHaveValue('서울특별시');
+  });
 });
