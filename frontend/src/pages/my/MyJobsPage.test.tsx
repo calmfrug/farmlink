@@ -36,6 +36,8 @@ const OTHER = { ...JOB, id: 102, title: '배 수확 일손' };
 const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
+const SERVER_REASON = '서버가 거절한 사유입니다.';
+const INVALID_INPUT = '입력값을 확인해 주세요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -50,8 +52,8 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function failure(status: number, code: string): Answer {
-  return () => json(status, { code, message: '', fieldErrors: [] });
+function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+  return () => json(status, { code, message: '', fieldErrors });
 }
 
 function myJobsApi({
@@ -139,6 +141,16 @@ describe('내 공고 /my/jobs 표시', () => {
       'href',
       '/jobs/new',
     );
+  });
+
+  it('[JOB-01] Given URL status=COMPLETED이고 0건, When 렌더, Then "조건에 맞는 공고가 없습니다."이고 /jobs/new 링크가 없다', async () => {
+    enter(myJobsApi({ jobs: [] }), '/my/jobs?status=COMPLETED');
+
+    expect(await screen.findByText('조건에 맞는 공고가 없습니다.')).toBeVisible();
+    expect(
+      screen.queryByText('등록한 공고가 없습니다. 공고를 등록해 보세요.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '공고 등록하기' })).not.toBeInTheDocument();
   });
 
   it('[JOB-01] Given URL status=OPEN&page=2, When 렌더, Then GET /api/jobs/mine에 status=OPEN, page=1이다', async () => {
@@ -253,4 +265,40 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
       await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
     },
   );
+
+  async function submitCancel(answer: Answer): Promise<{
+    dialog: HTMLElement;
+    fetchMock: Parameters<typeof requestsOf>[0];
+  }> {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(myJobsApi({ cancel: answer }));
+    const cells = within(await row());
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
+    await user.type(within(dialog).getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
+    await user.click(within(dialog).getByRole('button', { name: '공고 취소' }));
+    return { dialog, fetchMock };
+  }
+
+  it('[JOB-05] Given [취소] 모달에서 확인, When 400 INVALID_INPUT(fieldErrors field reason), Then 모달이 열린 채 입력한 사유가 남고 사유 입력 아래에 서버 fieldErrors[].message가 보인다', async () => {
+    const { dialog, fetchMock } = await submitCancel(
+      failure(400, 'INVALID_INPUT', [{ field: 'reason', message: SERVER_REASON }]),
+    );
+
+    const reason = within(dialog).getByLabelText('취소 사유');
+    await waitFor(() => expect(reason).toHaveAccessibleDescription(SERVER_REASON));
+    expect(dialog).toBeInTheDocument();
+    expect(reason).toHaveValue('기상 악화로 취소합니다.');
+    expect(screen.queryByText(INVALID_INPUT)).not.toBeInTheDocument();
+    expect(listRequests(fetchMock)).toBe(1);
+  });
+
+  it('[JOB-05] Given [취소] 모달에서 확인, When 400 INVALID_INPUT이고 fieldErrors가 비었음, Then 모달이 열린 채 상단 오류 박스에 "입력값을 확인해 주세요."가 보인다', async () => {
+    const { dialog } = await submitCancel(failure(400, 'INVALID_INPUT'));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(INVALID_INPUT);
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('취소 사유')).toHaveValue('기상 악화로 취소합니다.');
+    expect(screen.getAllByText(INVALID_INPUT)).toHaveLength(1);
+  });
 });

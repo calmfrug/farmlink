@@ -97,6 +97,8 @@ const MESSAGES = {
 } as const;
 
 const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
+const SERVER_REASON = '서버가 거절한 사유입니다.';
+const INVALID_INPUT = '입력값을 확인해 주세요.';
 const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보입니다.';
 
 type Answer = () => Response;
@@ -112,8 +114,8 @@ function page(content: readonly unknown[]) {
   };
 }
 
-function failure(status: number, code: string): Answer {
-  return () => json(status, { code, message: '', fieldErrors: [] });
+function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+  return () => json(status, { code, message: '', fieldErrors });
 }
 
 function applicantsApi({
@@ -277,6 +279,13 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     enter(applicantsApi({ applicants: [] }));
 
     expect(await screen.findByText('아직 지원자가 없습니다.')).toBeVisible();
+  });
+
+  it('[APP-02] Given URL status=REJECTED이고 0명, When 렌더, Then "조건에 맞는 지원자가 없습니다."다', async () => {
+    enter(applicantsApi({ applicants: [] }), '/my/jobs/101/applicants?status=REJECTED');
+
+    expect(await screen.findByText('조건에 맞는 지원자가 없습니다.')).toBeVisible();
+    expect(screen.queryByText('아직 지원자가 없습니다.')).not.toBeInTheDocument();
   });
 
   it('[APP-02] Given URL status=APPLIED, When 렌더, Then GET /api/jobs/{id}/applications에 status=APPLIED를 보낸다', async () => {
@@ -461,5 +470,42 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     expect(requestsOf(fetchMock)).toContain('POST /api/applications/31/cancel');
     await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
     expect(detailRequests(fetchMock)).toBe(2);
+  });
+
+  it('[APP-02] Given [거절] 모달에서 사유를 넣고 확인, When 400 INVALID_INPUT(fieldErrors field reason), Then 모달이 열린 채 사유가 남고 입력 아래에 서버 메시지가 보인다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      applicantsApi({
+        reject: failure(400, 'INVALID_INPUT', [{ field: 'reason', message: SERVER_REASON }]),
+      }),
+    );
+    const dialog = await openReject();
+    const reason = within(dialog).getByLabelText('거절 사유 (선택)');
+
+    await user.type(reason, '일정이 맞지 않습니다.');
+    await user.click(within(dialog).getByRole('button', { name: '거절' }));
+
+    await waitFor(() => expect(reason).toHaveAccessibleDescription(SERVER_REASON));
+    expect(dialog).toBeInTheDocument();
+    expect(reason).toHaveValue('일정이 맞지 않습니다.');
+    expect(screen.queryByText(INVALID_INPUT)).not.toBeInTheDocument();
+    expect(listRequests(fetchMock)).toBe(1);
+  });
+
+  it('[APP-02] Given ACCEPTED [취소] 모달에서 사유를 넣고 확인, When 400 INVALID_INPUT이고 fieldErrors가 비었음, Then 모달이 열린 채 상단 오류 박스에 "입력값을 확인해 주세요."가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(applicantsApi({ cancel: failure(400, 'INVALID_INPUT') }));
+    const cells = within(await row('최민수'));
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = screen.getByRole('dialog', { name: '수락을 취소할까요?' });
+    const reason = within(dialog).getByLabelText('취소 사유 (선택)');
+
+    await user.type(reason, '작업자가 요청했습니다.');
+    await user.click(within(dialog).getByRole('button', { name: '수락 취소' }));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(INVALID_INPUT);
+    expect(dialog).toBeInTheDocument();
+    expect(reason).toHaveValue('작업자가 요청했습니다.');
+    expect(screen.getAllByText(INVALID_INPUT)).toHaveLength(1);
   });
 });
