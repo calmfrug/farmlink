@@ -24,7 +24,6 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
-import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
@@ -395,9 +394,12 @@ public class ApplicationService {
   @Transactional(readOnly = true)
   public PageResponse<ApplicationItem> listByJob(
       Long jobId, Long posterId, ApplicationStatus status, PageRequest page) {
-    JobView job = jobService.requireViewable(jobId, new Viewer(posterId, false));
-    if (!posterId.equals(job.posterId())) {
-      throw new BusinessException(ErrorCode.FORBIDDEN);
+    Long jobPosterId = mapper.findPosterIdOfJob(jobId);
+    if (jobPosterId == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!posterId.equals(jobPosterId)) {
+      throw notParty(jobId, posterId);
     }
     LocalDate today = today();
     List<ApplicationItem> content =

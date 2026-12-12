@@ -80,6 +80,7 @@ class ApplicationPartyAccessServiceTest {
   @Test
   @DisplayName("[GRD-07] 조회할 수 있는 공고에서 구인자가 아닌 회원이 지원 목록을 조회하면 403 FORBIDDEN이고 목록을 읽지 않는다")
   void listByJobByStrangerIsForbidden() {
+    when(mapper.findPosterIdOfJob(JOB_ID)).thenReturn(POSTER_ID);
     when(jobService.requireViewable(JOB_ID, new Viewer(STRANGER_ID, false)))
         .thenReturn(
             new JobView(
@@ -92,6 +93,16 @@ class ApplicationPartyAccessServiceTest {
     assertForbidden(() -> service.listByJob(JOB_ID, STRANGER_ID, null, new PageRequest(0, 20)));
 
     verify(mapper, never()).findByJobRows(any(), any(), any(), anyInt(), anyLong());
+  }
+
+  @Test
+  @DisplayName("[GRD-07] 구인자 본인의 지원 목록 조회는 공고 조회 가능 여부(requireViewable)를 보지 않는다")
+  void listByJobByPosterSkipsViewableCheck() {
+    when(mapper.findPosterIdOfJob(JOB_ID)).thenReturn(POSTER_ID);
+
+    service.listByJob(JOB_ID, POSTER_ID, null, new PageRequest(0, 20));
+
+    verify(jobService, never()).requireViewable(any(), any());
   }
 
   private void assertForbidden(Runnable call) {

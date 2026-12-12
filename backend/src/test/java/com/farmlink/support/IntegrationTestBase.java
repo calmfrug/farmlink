@@ -4,12 +4,16 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import org.junit.jupiter.api.AfterEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.transaction.TestTransaction;
 import org.testcontainers.mysql.MySQLContainer;
 
 @SpringBootTest
@@ -31,6 +35,15 @@ public abstract class IntegrationTestBase {
 
   static {
     MYSQL.start();
+  }
+
+  @Autowired private JdbcTemplate notificationCleanupJdbc;
+
+  @AfterEach
+  void deleteNotificationsLeftByCommittedTests() {
+    if (!TestTransaction.isActive()) {
+      notificationCleanupJdbc.update("DELETE FROM notification");
+    }
   }
 
   public static String jdbcUrl() {

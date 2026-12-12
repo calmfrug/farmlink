@@ -348,4 +348,28 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(alerts).toHaveLength(1);
     expect(alerts[0]).toHaveTextContent(GENERIC_MESSAGE);
   });
+
+  it('[MEM-07] Given GET /api/codes/REGION이 500, When 등록 모달을 열고 [다시 시도] 클릭, Then 지역 선택 영역에 3절 5xx 문구가 보이고 다시 조회해 코드가 보인다', async () => {
+    let regionRequests = 0;
+    const base = membersApi();
+    enter((request) => {
+      if (request.method === 'GET' && request.url === '/api/codes/REGION') {
+        regionRequests += 1;
+        if (regionRequests <= 2) {
+          return Promise.resolve(
+            json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+          );
+        }
+      }
+      return base(request);
+    });
+    const { user, dialog } = await openCreate();
+
+    const retry = await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
+    expect(dialog.getByText(GENERIC_MESSAGE)).toBeVisible();
+    await user.click(retry);
+
+    await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });
+    expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
 });

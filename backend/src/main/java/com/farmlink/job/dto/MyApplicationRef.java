@@ -1,3 +1,19 @@
 package com.farmlink.job.dto;
 
-public record MyApplicationRef(Long id, String status) {}
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record MyApplicationRef(
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(
+            requiredMode = REQUIRED,
+            allowableValues = {
+              "APPLIED",
+              "ACCEPTED",
+              "REJECTED",
+              "CANCELED",
+              "COMPLETED",
+              "NO_SHOW"
+            })
+        String status) {}

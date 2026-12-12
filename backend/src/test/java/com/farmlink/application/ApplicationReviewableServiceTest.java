@@ -16,8 +16,6 @@ import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.job.domain.JobStatus;
-import com.farmlink.job.dto.JobView;
-import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
@@ -91,10 +89,7 @@ class ApplicationReviewableServiceTest {
   @Test
   @DisplayName("[REV-01] 공고별 지원자 목록에서 구인자의 reviewable은 구인자가 쓴 평가로 판정한다")
   void posterListUsesPosterWrittenFlag() {
-    when(jobService.requireViewable(5L, new Viewer(POSTER_ID, false)))
-        .thenReturn(
-            new JobView(
-                5L, POSTER_ID, JobStatus.OPEN, LocalDate.of(2031, 3, 1), LocalDate.of(2031, 3, 2)));
+    when(mapper.findPosterIdOfJob(5L)).thenReturn(POSTER_ID);
     when(mapper.findByJobRows(eq(5L), isNull(), any(), eq(20), eq(0L)))
         .thenReturn(
             List.of(

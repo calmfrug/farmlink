@@ -586,7 +586,7 @@
             "type" : "string"
           },
           "cancelReason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -603,13 +603,13 @@
             "type" : "integer"
           },
           "deletable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "description" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "editable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "endTime" : {
             "format" : "time-local",
@@ -626,7 +626,7 @@
             "type" : "string"
           },
           "hasActiveApplications" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "headcount" : {
             "format" : "int32",
@@ -648,10 +648,10 @@
           },
           "posterAvgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "posterGradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "posterId" : {
             "format" : "int64",
@@ -667,7 +667,7 @@
             "type" : "string"
           },
           "rejectReason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "remainingHeadcount" : {
             "format" : "int32",
@@ -683,7 +683,7 @@
           },
           "thumbnailFileId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "title" : {
             "type" : "string"
@@ -706,6 +706,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "endTime", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobFileItem" : {
@@ -725,20 +726,21 @@
             "type" : "integer"
           }
         },
+        "required" : [ "contentType", "id", "originalName", "sizeBytes" ],
         "type" : "object"
       },
       "JobPosterSummary" : {
         "properties" : {
           "avgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "completedCount" : {
             "format" : "int32",
             "type" : "integer"
           },
           "gradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -748,6 +750,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "completedCount", "id", "name" ],
         "type" : "object"
       },
       "JobQuestionAsker" : {
@@ -823,10 +826,10 @@
             "type" : "integer"
           },
           "deletable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "editable" : {
-            "type" : "boolean"
+            "type" : [ "boolean", "null" ]
           },
           "firstWorkDate" : {
             "format" : "date",
@@ -846,10 +849,10 @@
           },
           "posterAvgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "posterGradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "posterId" : {
             "format" : "int64",
@@ -874,7 +877,7 @@
           },
           "thumbnailFileId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "title" : {
             "type" : "string"
@@ -890,6 +893,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "cropCode", "cropName", "dailyWage", "firstWorkDate", "headcount", "id", "lastWorkDate", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "status", "title", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobUpdateRequest" : {
@@ -1200,9 +1204,11 @@
             "type" : "integer"
           },
           "status" : {
+            "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
             "type" : "string"
           }
         },
+        "required" : [ "id", "status" ],
         "type" : "object"
       },
       "NotificationItem" : {

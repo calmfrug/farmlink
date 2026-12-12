@@ -3,8 +3,8 @@ import type { JobStatus } from '../../api/hooks/useJobs';
 export type MyJobTarget = {
   status: JobStatus;
   lastWorkDate: string;
-  editable?: boolean;
-  deletable?: boolean;
+  editable?: boolean | null;
+  deletable?: boolean | null;
 };
 
 export type MyJobActions = { applicants: boolean; edit: boolean; delete: boolean; cancel: boolean };

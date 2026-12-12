@@ -1,44 +1,47 @@
 package com.farmlink.job.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import com.farmlink.job.domain.JobStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.util.List;
 
 public record JobDetail(
-    Long id,
-    String title,
-    String regionCode,
-    String regionName,
-    String cropCode,
-    String cropName,
-    String workTypeCode,
-    String workTypeName,
-    LocalDate firstWorkDate,
-    LocalDate lastWorkDate,
-    int workDayCount,
-    int dailyWage,
-    int headcount,
-    int remainingHeadcount,
-    JobStatus status,
-    Long posterId,
-    String posterName,
-    String posterGradeCode,
-    Double posterAvgRating,
-    Long thumbnailFileId,
-    OffsetDateTime createdAt,
-    Boolean editable,
-    Boolean deletable,
-    String address,
-    @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-    @JsonFormat(pattern = "HH:mm") LocalTime endTime,
-    String description,
-    List<LocalDate> workDates,
-    List<JobFileItem> files,
-    JobPosterSummary poster,
-    String rejectReason,
-    String cancelReason,
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) String title,
+    @Schema(requiredMode = REQUIRED) String regionCode,
+    @Schema(requiredMode = REQUIRED) String regionName,
+    @Schema(requiredMode = REQUIRED) String cropCode,
+    @Schema(requiredMode = REQUIRED) String cropName,
+    @Schema(requiredMode = REQUIRED) String workTypeCode,
+    @Schema(requiredMode = REQUIRED) String workTypeName,
+    @Schema(requiredMode = REQUIRED) LocalDate firstWorkDate,
+    @Schema(requiredMode = REQUIRED) LocalDate lastWorkDate,
+    @Schema(requiredMode = REQUIRED) int workDayCount,
+    @Schema(requiredMode = REQUIRED) int dailyWage,
+    @Schema(requiredMode = REQUIRED) int headcount,
+    @Schema(requiredMode = REQUIRED) int remainingHeadcount,
+    @Schema(requiredMode = REQUIRED) JobStatus status,
+    @Schema(requiredMode = REQUIRED) Long posterId,
+    @Schema(requiredMode = REQUIRED) String posterName,
+    @Schema(nullable = true) String posterGradeCode,
+    @Schema(nullable = true) Double posterAvgRating,
+    @Schema(nullable = true) Long thumbnailFileId,
+    @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
+    @Schema(nullable = true) Boolean editable,
+    @Schema(nullable = true) Boolean deletable,
+    @Schema(requiredMode = REQUIRED) String address,
+    @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
+    @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
+    @Schema(nullable = true) String description,
+    @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
+    @Schema(requiredMode = REQUIRED) List<JobFileItem> files,
+    @Schema(requiredMode = REQUIRED) JobPosterSummary poster,
+    @Schema(nullable = true) String rejectReason,
+    @Schema(nullable = true) String cancelReason,
     MyApplicationRef myApplication,
-    Boolean hasActiveApplications) {}
+    @Schema(nullable = true) Boolean hasActiveApplications) {}

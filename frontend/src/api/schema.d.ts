@@ -1239,72 +1239,72 @@ export interface components {
             workTypeCode: string;
         };
         JobDetail: {
-            address?: string;
-            cancelReason?: string;
+            address: string;
+            cancelReason?: string | null;
             /** Format: date-time */
-            createdAt?: string;
-            cropCode?: string;
-            cropName?: string;
+            createdAt: string;
+            cropCode: string;
+            cropName: string;
             /** Format: int32 */
-            dailyWage?: number;
-            deletable?: boolean;
-            description?: string;
-            editable?: boolean;
+            dailyWage: number;
+            deletable?: boolean | null;
+            description?: string | null;
+            editable?: boolean | null;
             /** Format: time-local */
-            endTime?: string;
-            files?: components["schemas"]["JobFileItem"][];
+            endTime: string;
+            files: components["schemas"]["JobFileItem"][];
             /** Format: date */
-            firstWorkDate?: string;
-            hasActiveApplications?: boolean;
+            firstWorkDate: string;
+            hasActiveApplications?: boolean | null;
             /** Format: int32 */
-            headcount?: number;
+            headcount: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date */
-            lastWorkDate?: string;
+            lastWorkDate: string;
             myApplication?: components["schemas"]["MyApplicationRef"];
-            poster?: components["schemas"]["JobPosterSummary"];
+            poster: components["schemas"]["JobPosterSummary"];
             /** Format: double */
-            posterAvgRating?: number;
-            posterGradeCode?: string;
+            posterAvgRating?: number | null;
+            posterGradeCode?: string | null;
             /** Format: int64 */
-            posterId?: number;
-            posterName?: string;
-            regionCode?: string;
-            regionName?: string;
-            rejectReason?: string;
+            posterId: number;
+            posterName: string;
+            regionCode: string;
+            regionName: string;
+            rejectReason?: string | null;
             /** Format: int32 */
-            remainingHeadcount?: number;
+            remainingHeadcount: number;
             /** Format: time-local */
-            startTime?: string;
+            startTime: string;
             /** @enum {string} */
-            status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
             /** Format: int64 */
-            thumbnailFileId?: number;
-            title?: string;
-            workDates?: string[];
+            thumbnailFileId?: number | null;
+            title: string;
+            workDates: string[];
             /** Format: int32 */
-            workDayCount?: number;
-            workTypeCode?: string;
-            workTypeName?: string;
+            workDayCount: number;
+            workTypeCode: string;
+            workTypeName: string;
         };
         JobFileItem: {
-            contentType?: string;
+            contentType: string;
             /** Format: int64 */
-            id?: number;
-            originalName?: string;
+            id: number;
+            originalName: string;
             /** Format: int64 */
-            sizeBytes?: number;
+            sizeBytes: number;
         };
         JobPosterSummary: {
             /** Format: double */
-            avgRating?: number;
+            avgRating?: number | null;
             /** Format: int32 */
-            completedCount?: number;
-            gradeCode?: string;
+            completedCount: number;
+            gradeCode?: string | null;
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         JobQuestionAsker: {
             /** Format: int64 */
@@ -1330,40 +1330,40 @@ export interface components {
         };
         JobSummary: {
             /** Format: date-time */
-            createdAt?: string;
-            cropCode?: string;
-            cropName?: string;
+            createdAt: string;
+            cropCode: string;
+            cropName: string;
             /** Format: int32 */
-            dailyWage?: number;
-            deletable?: boolean;
-            editable?: boolean;
+            dailyWage: number;
+            deletable?: boolean | null;
+            editable?: boolean | null;
             /** Format: date */
-            firstWorkDate?: string;
+            firstWorkDate: string;
             /** Format: int32 */
-            headcount?: number;
+            headcount: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date */
-            lastWorkDate?: string;
+            lastWorkDate: string;
             /** Format: double */
-            posterAvgRating?: number;
-            posterGradeCode?: string;
+            posterAvgRating?: number | null;
+            posterGradeCode?: string | null;
             /** Format: int64 */
-            posterId?: number;
-            posterName?: string;
-            regionCode?: string;
-            regionName?: string;
+            posterId: number;
+            posterName: string;
+            regionCode: string;
+            regionName: string;
             /** Format: int32 */
-            remainingHeadcount?: number;
+            remainingHeadcount: number;
             /** @enum {string} */
-            status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
             /** Format: int64 */
-            thumbnailFileId?: number;
-            title?: string;
+            thumbnailFileId?: number | null;
+            title: string;
             /** Format: int32 */
-            workDayCount?: number;
-            workTypeCode?: string;
-            workTypeName?: string;
+            workDayCount: number;
+            workTypeCode: string;
+            workTypeName: string;
         };
         JobUpdateRequest: {
             address?: string | null;
@@ -1497,8 +1497,9 @@ export interface components {
         };
         MyApplicationRef: {
             /** Format: int64 */
-            id?: number;
-            status?: string;
+            id: number;
+            /** @enum {string} */
+            status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
         };
         NotificationItem: {
             /** Format: int64 */
