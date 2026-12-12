@@ -13,12 +13,33 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOGGED_STATUSES = new Set([405, 415]);
 const NO_LOGIN_REDIRECT = new Set(['POST /api/auth/login', 'GET /api/members/me']);
 
+let sessionGeneration = 0;
+let sessionEnding = false;
+
 let navigate: Navigate = (to) => {
   window.location.assign(to);
 };
 
 export function setNavigator(next: Navigate): void {
   navigate = next;
+}
+
+export function beginSessionEnd(): void {
+  sessionGeneration += 1;
+  sessionEnding = true;
+}
+
+export function finishSessionEnd(): void {
+  sessionGeneration += 1;
+  sessionEnding = false;
+}
+
+export function currentSessionGeneration(): number {
+  return sessionGeneration;
+}
+
+export function isSessionCurrent(startedIn: number): boolean {
+  return !sessionEnding && startedIn === sessionGeneration;
 }
 
 export function redirectToLogin(client?: QueryClient): void {
@@ -32,6 +53,7 @@ export function refreshCsrf(): Promise<CsrfTokenInfo> {
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const method = (init.method ?? 'GET').toUpperCase();
+  const generation = sessionGeneration;
   let result = await send(path, init, method);
   if (
     result instanceof ApiError &&
@@ -42,7 +64,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     result = await send(path, init, method);
   }
   if (result instanceof ApiError) {
-    if (result.status === 401 && !NO_LOGIN_REDIRECT.has(`${method} ${path}`)) {
+    if (
+      result.status === 401 &&
+      !NO_LOGIN_REDIRECT.has(`${method} ${path}`) &&
+      isSessionCurrent(generation)
+    ) {
       redirectToLogin();
     }
     throw result;
