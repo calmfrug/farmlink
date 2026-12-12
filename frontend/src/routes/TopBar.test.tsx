@@ -42,11 +42,15 @@ function csrfRequestsAfterLogout(requests: string[]): number {
     .filter((request) => request === 'GET /api/auth/csrf').length;
 }
 
-function BusyRow() {
-  const until = performance.now() + 1;
+function busyFor(ms: number): number {
+  const until = performance.now() + ms;
   let spins = 0;
   while (performance.now() < until) spins += 1;
-  return <li data-spins={spins} />;
+  return spins;
+}
+
+function BusyRow() {
+  return <li data-spins={busyFor(1)} />;
 }
 
 function SlowJobs() {
