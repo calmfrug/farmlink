@@ -1,4 +1,5 @@
 import type { ApplicationStatus } from '../../api/hooks/useJobs';
+import { addDays, formatDate, formatDateTime } from '../../lib/date';
 
 export type ScheduleTarget = {
   workDate: string;
@@ -13,11 +14,30 @@ export type AttendanceActions = {
   noShow: NoShowAction;
 };
 
+const DISPUTE_DAYS = 3;
+const HIDDEN: AttendanceActions = { attend: 'hidden', noShow: 'hidden' };
+
 export function attendanceActions(
-  _applicationStatus: ApplicationStatus,
-  _lastWorkDate: string,
-  _schedule: ScheduleTarget,
-  _now: Date,
+  applicationStatus: ApplicationStatus,
+  lastWorkDate: string,
+  schedule: ScheduleTarget,
+  now: Date,
 ): AttendanceActions {
-  return { attend: 'hidden', noShow: 'hidden' };
+  if (applicationStatus !== 'ACCEPTED' || schedule.attendance !== 'PENDING') {
+    return HIDDEN;
+  }
+  const today = formatDate(now.toISOString());
+  if (today < schedule.workDate) {
+    return { attend: 'beforeWorkDate', noShow: 'hidden' };
+  }
+  if (today > addDays(lastWorkDate, DISPUTE_DAYS)) {
+    return { attend: 'enabled', noShow: 'hidden' };
+  }
+  if (now.getTime() < Date.parse(schedule.noShowFrom)) {
+    return {
+      attend: 'enabled',
+      noShow: { waitsUntil: formatDateTime(schedule.noShowFrom).slice(-5) },
+    };
+  }
+  return { attend: 'enabled', noShow: 'enabled' };
 }
