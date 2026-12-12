@@ -33,6 +33,8 @@ public interface ApplicationMapper {
 
   boolean existsActiveOfJob(@Param("jobPostId") Long jobPostId);
 
+  Long findPosterIdOfJob(@Param("jobId") Long jobId);
+
   MyApplicationRef findLatestOf(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);
 

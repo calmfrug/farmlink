@@ -37,6 +37,10 @@
       WHERE job_post_id = #{jobPostId} AND status IN ('APPLIED', 'ACCEPTED'))
   </select>
 
+  <select id="findPosterIdOfJob" resultType="long">
+    SELECT poster_id FROM job_post WHERE id = #{jobId}
+  </select>
+
   <select id="findLatestOf" resultType="com.farmlink.job.dto.MyApplicationRef">
     SELECT id, status
     FROM job_application
