@@ -21,7 +21,7 @@ export function AdminLayout() {
     <>
       <TopBar />
       <div className="flex flex-col sm:flex-row">
-        <GlassPanel className="sticky top-2 m-2 h-[calc(100vh-1rem)] w-56">
+        <GlassPanel className="m-2 sm:sticky sm:top-2 sm:h-[calc(100vh-1rem)] sm:w-56">
           <nav aria-label="관리자 메뉴" className="flex flex-col gap-1">
             {ADMIN_MENU.map((item) => (
               <NavLink
