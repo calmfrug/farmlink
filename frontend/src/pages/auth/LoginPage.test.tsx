@@ -5,6 +5,7 @@ import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
+  flushQueryNotifications,
   json,
   memberOf,
   renderAt,
@@ -22,10 +23,28 @@ function loginAnswering(answer: () => Promise<Response>): ApiHandler {
     method === 'POST' && url === '/api/auth/login' ? answer() : undefined;
 }
 
-function loginAs(memberType: 'USER' | 'ADMIN') {
+function loginAs(memberType: 'USER' | 'ADMIN', { csrfAfterLogin = 200 } = {}) {
   const member = { ...memberOf(memberType), email: 'farmer@example.com' };
-  const handle = loginAnswering(() => Promise.resolve(json(200, member)));
+  let loggedIn = false;
+  const handle: ApiHandler = ({ method, url }) => {
+    if (method === 'POST' && url === '/api/auth/login') {
+      loggedIn = true;
+      return Promise.resolve(json(200, member));
+    }
+    if (loggedIn && url === '/api/members/me') {
+      return Promise.resolve(json(200, member));
+    }
+    if (loggedIn && url === '/api/auth/csrf' && csrfAfterLogin !== 200) {
+      return failure(csrfAfterLogin, 'INTERNAL_ERROR');
+    }
+    return undefined;
+  };
   return { member, handle };
+}
+
+function csrfRequestsAfter(requests: string[], request: string): number {
+  return requests.slice(requests.indexOf(request) + 1).filter((r) => r === 'GET /api/auth/csrf')
+    .length;
 }
 
 function enter(path: string, handle?: ApiHandler, session: Session = 'guest') {
@@ -58,6 +77,30 @@ describe('로그인 화면', () => {
     expect(fetchMock.mock.calls[login]?.[1]?.body).toBe(
       JSON.stringify({ email: 'farmer@example.com', password: 'farm1234' }),
     );
+  });
+
+  it('(ID 없음) Given 로그인 화면, When 로그인 성공 뒤 화면이 자리 잡음, Then GET /api/auth/csrf는 로그인 뒤 정확히 1번이다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { member, handle } = loginAs('USER');
+    const { client, fetchMock } = enter('/login', handle);
+
+    await submitLogin();
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+
+    expect(client.getQueryData(meQueryKey)).toEqual(member);
+    expect(csrfRequestsAfter(requestsOf(fetchMock), 'POST /api/auth/login')).toBe(1);
+  });
+
+  it('(ID 없음) Given 로그인 뒤 GET /api/auth/csrf가 500, When 올바른 email·password 제출, Then me가 응답 값으로 채워지고 이동하며 오류 박스·토스트가 없다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { member, handle } = loginAs('USER', { csrfAfterLogin: 500 });
+    const { client } = enter('/login?next=%2Fmy%2Fjobs', handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(client.getQueryData(meQueryKey)).toEqual(member));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+    await flushQueryNotifications();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('[MEM-02] Given ?next=/my/jobs, When USER 로그인 성공, Then /my/jobs로 이동한다', async () => {

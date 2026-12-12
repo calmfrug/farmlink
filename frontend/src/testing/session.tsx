@@ -1,6 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { createQueryClient } from '../api/queryClient';
@@ -83,11 +83,15 @@ export function stubSession(session: Session, handle?: ApiHandler) {
   return fetchMock;
 }
 
-function LocationProbe() {
+function LocationProbe({ visited }: { visited: string[] }) {
   const location = useLocation();
+  const current = location.pathname + location.search;
+  useEffect(() => {
+    visited.push(current);
+  }, [visited, current]);
   return (
     <output data-testid="location" hidden>
-      {location.pathname + location.search}
+      {current}
     </output>
   );
 }
@@ -109,19 +113,20 @@ export function renderAt({
 }) {
   const fetchMock = stubSession(session, handle);
   const client = createQueryClient();
+  const visited: string[] = [];
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
         <ToastProvider>
           <MemoryRouter initialEntries={[path]} useTransitions={false}>
             {routes}
-            <LocationProbe />
+            <LocationProbe visited={visited} />
           </MemoryRouter>
         </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>,
   );
-  return { client, fetchMock };
+  return { client, fetchMock, visited };
 }
 
 export function flushQueryNotifications(): Promise<void> {

@@ -14,7 +14,7 @@ import {
 } from '../testing/session';
 import { AppRoutes } from './AppRoutes';
 
-function loggingOut(): ApiHandler {
+function loggingOut({ csrfAfterLogout = 200 } = {}): ApiHandler {
   let loggedOut = false;
   return ({ method, url }) => {
     if (method === 'POST' && url === '/api/auth/logout') {
@@ -24,8 +24,19 @@ function loggingOut(): ApiHandler {
     if (loggedOut && url === '/api/members/me') {
       return Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }));
     }
+    if (loggedOut && url === '/api/auth/csrf' && csrfAfterLogout !== 200) {
+      return Promise.resolve(
+        json(csrfAfterLogout, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      );
+    }
     return undefined;
   };
+}
+
+function csrfRequestsAfterLogout(requests: string[]): number {
+  return requests
+    .slice(requests.indexOf('POST /api/auth/logout') + 1)
+    .filter((request) => request === 'GET /api/auth/csrf').length;
 }
 
 function enter(path: string, session: Session, handle: ApiHandler) {
@@ -60,10 +71,32 @@ describe('상단 바 로그아웃', () => {
     expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
   });
 
+  it('(ID 없음) Given 로그인 상태, When [로그아웃] 뒤 화면이 자리 잡음, Then GET /api/auth/csrf는 로그아웃 뒤 정확히 1번이다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { fetchMock } = enter('/my', 'USER', loggingOut());
+
+    await clickLogout();
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+
+    expect(csrfRequestsAfterLogout(requestsOf(fetchMock))).toBe(1);
+  });
+
+  it('(ID 없음) Given 로그아웃 뒤 GET /api/auth/csrf가 500, When [로그아웃] 클릭, Then /jobs에 비로그인 상태이고 오류 토스트가 없다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { client } = enter('/my', 'USER', loggingOut({ csrfAfterLogout: 500 }));
+
+    await clickLogout();
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
+    await flushQueryNotifications();
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('(ID 없음) Given 로그인 상태 ADMIN이 /admin에 있음, When [로그아웃] 뒤 me 재조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다', async () => {
     const navigate = vi.fn();
     setNavigator(navigate);
-    const { client } = enter('/admin', 'ADMIN', loggingOut());
+    const { client, visited } = enter('/admin', 'ADMIN', loggingOut());
 
     await clickLogout();
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
@@ -71,6 +104,7 @@ describe('상단 바 로그아웃', () => {
     await flushQueryNotifications();
 
     expect(currentLocation()).toBe('/jobs');
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
   });
