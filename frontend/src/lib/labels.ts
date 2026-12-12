@@ -1,16 +1,87 @@
 export type Tone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 export type BadgeLabel = { label: string; tone: Tone };
 
-export const JOB_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const APPLICATION_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const ATTENDANCE: Readonly<Record<string, BadgeLabel>> = {};
-export const REPORT_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const MEMBER_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const SETTLEMENT_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const BATCH_STATUS: Readonly<Record<string, BadgeLabel>> = {};
-export const GRADE: Readonly<Record<string, BadgeLabel>> = {};
-export const CANCELED_BY: Readonly<Record<string, string>> = {};
-export const REPORT_DIRECTION: Readonly<Record<string, string>> = {};
-export const GRADE_CHANGE_TYPE: Readonly<Record<string, string>> = {};
-export const ADMIN_ACTION: Readonly<Record<string, string>> = {};
-export const MEMBER_TYPE: Readonly<Record<string, string>> = {};
+export const JOB_STATUS = {
+  PENDING: { label: '승인 대기', tone: 'warning' },
+  OPEN: { label: '모집중', tone: 'success' },
+  CLOSED: { label: '마감', tone: 'neutral' },
+  COMPLETED: { label: '완료', tone: 'accent' },
+  REJECTED: { label: '반려', tone: 'danger' },
+  CANCELED: { label: '취소', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const APPLICATION_STATUS = {
+  APPLIED: { label: '신청', tone: 'warning' },
+  ACCEPTED: { label: '수락', tone: 'success' },
+  REJECTED: { label: '거절', tone: 'danger' },
+  CANCELED: { label: '취소', tone: 'neutral' },
+  COMPLETED: { label: '근무완료', tone: 'accent' },
+  NO_SHOW: { label: '노쇼', tone: 'danger' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const ATTENDANCE = {
+  ATTENDED: { label: '출근', tone: 'success' },
+  NO_SHOW: { label: '노쇼', tone: 'danger' },
+  PENDING: { label: '미처리', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const REPORT_STATUS = {
+  RECEIVED: { label: '접수', tone: 'warning' },
+  ACCEPTED: { label: '승인', tone: 'success' },
+  DISMISSED: { label: '기각', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const MEMBER_STATUS = {
+  ACTIVE: { label: '정상', tone: 'success' },
+  SUSPENDED: { label: '정지', tone: 'danger' },
+  WITHDRAWN: { label: '탈퇴', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const SETTLEMENT_STATUS = {
+  UNPAID: { label: '미지급', tone: 'warning' },
+  PAID: { label: '지급 완료', tone: 'success' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const BATCH_STATUS = {
+  STARTED: { label: '실행 중', tone: 'warning' },
+  COMPLETED: { label: '완료', tone: 'success' },
+  FAILED: { label: '실패', tone: 'danger' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const GRADE = {
+  SPROUT: { label: '새싹', tone: 'neutral' },
+  NORMAL: { label: '일반', tone: 'neutral' },
+  GOOD: { label: '우수', tone: 'success' },
+  BEST: { label: '최우수', tone: 'accent' },
+} as const satisfies Record<string, BadgeLabel>;
+
+export const CANCELED_BY = {
+  APPLICANT: '본인',
+  POSTER: '구인자',
+  SYSTEM: '자동',
+} as const;
+
+export const REPORT_DIRECTION = {
+  REPORTER_TO_TARGET: '신고자→피신고자',
+  TARGET_TO_REPORTER: '피신고자→신고자',
+} as const;
+
+export const GRADE_CHANGE_TYPE = {
+  AUTO: '자동',
+  MANUAL: '관리자 지정',
+} as const;
+
+export const ADMIN_ACTION = {
+  CREATE: '등록',
+  UPDATE: '수정',
+  SUSPEND: '정지',
+  RESUME: '해제',
+  WITHDRAW: '탈퇴 처리',
+  GRADE: '등급 지정',
+  PASSWORD_RESET: '임시 비밀번호 발급',
+} as const;
+
+export const MEMBER_TYPE = {
+  USER: '일반회원',
+  ADMIN: '관리자',
+} as const;
