@@ -16,6 +16,9 @@ public class ValidPeriodValidator implements ConstraintValidator<ValidPeriod, Da
 
   @Override
   public boolean isValid(DatePeriod value, ConstraintValidatorContext context) {
+    if (value == null) {
+      return true;
+    }
     if (outOfRange(value.from())) {
       return reject(context, "from", PeriodRules.DATE_RANGE_MESSAGE);
     }
