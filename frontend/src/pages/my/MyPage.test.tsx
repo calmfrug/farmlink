@@ -1,10 +1,12 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { setNavigator } from '../../api/client';
 import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
+  flushQueryNotifications,
   json,
   renderAt,
   requestsOf,
@@ -472,6 +474,31 @@ describe('마이페이지 탈퇴', () => {
     expect(requests.lastIndexOf('GET /api/auth/csrf')).toBeGreaterThan(
       requests.indexOf('DELETE /api/members/me'),
     );
+  });
+
+  it('[MEM-04] Given 등급 이력 조회가 진행 중, When 탈퇴가 끝난 뒤 그 조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    let answerHistory: (response: Response) => void = () => undefined;
+    const pendingHistory: Answer = () =>
+      new Promise<Response>((resolve) => {
+        answerHistory = resolve;
+      });
+    const { handle } = myPageApi({ history: pendingHistory });
+    const { fetchMock, visited, user, dialog } = await openWithdraw(handle);
+    await waitFor(() =>
+      expect(requestsOf(fetchMock)).toContain('GET /api/members/me/grade-history?page=0'),
+    );
+
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+    expect(await screen.findByText('탈퇴했습니다.')).toBeVisible();
+    answerHistory(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }));
+    await flushQueryNotifications();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
+    expect(currentLocation()).toBe('/jobs');
   });
 
   it('[MEM-04] Given 탈퇴가 400 INVALID_INPUT이고 fieldErrors에 password, When 확인, Then 모달 안 비밀번호 입력 아래 서버 문구가 보이고 모달이 열려 있다', async () => {

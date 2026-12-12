@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setNavigator } from '../api/client';
+import { api, setNavigator } from '../api/client';
 import { meQueryKey } from '../api/queryClient';
 import {
   currentLocation,
@@ -35,6 +35,16 @@ function loggingOut({ csrfAfterLogout = 200 } = {}): ApiHandler {
     return undefined;
   };
 }
+
+function deferred() {
+  let resolve: (response: Response) => void = () => undefined;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
+const UNAUTHORIZED = { code: 'UNAUTHORIZED', message: '', fieldErrors: [] };
 
 function csrfRequestsAfterLogout(requests: string[]): number {
   return requests
@@ -142,6 +152,90 @@ describe('상단 바 로그아웃', () => {
     expect(currentLocation()).toBe('/jobs');
     expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 다른 조회가 진행 중, When [로그아웃]이 끝난 뒤 그 조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const slow = deferred();
+    const logout = loggingOut();
+    const { client, visited } = enter('/my', 'USER', (request) =>
+      request.url === '/api/slow' ? slow.promise : logout(request),
+    );
+    await screen.findByRole('navigation', { name: '주 메뉴' });
+    const inFlight = client
+      .fetchQuery({ queryKey: ['slow'], queryFn: () => api('/api/slow') })
+      .catch(() => null);
+
+    await clickLogout();
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    slow.resolve(json(401, UNAUTHORIZED));
+    await act(() => inFlight);
+    await flushQueryNotifications();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
+    expect(currentLocation()).toBe('/jobs');
+    expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 다른 조회가 진행 중, When [로그아웃] 응답 전에 그 조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const slow = deferred();
+    const logoutAnswer = deferred();
+    const { client, visited } = enter('/my', 'USER', ({ method, url }) => {
+      if (url === '/api/slow') {
+        return slow.promise;
+      }
+      if (method === 'POST' && url === '/api/auth/logout') {
+        return logoutAnswer.promise;
+      }
+      return undefined;
+    });
+    await screen.findByRole('navigation', { name: '주 메뉴' });
+    const inFlight = client
+      .fetchQuery({ queryKey: ['slow'], queryFn: () => api('/api/slow') })
+      .catch(() => null);
+
+    await clickLogout();
+    slow.resolve(json(401, UNAUTHORIZED));
+    await act(() => inFlight);
+    logoutAnswer.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
+    expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given [로그아웃] 응답 전, When me 재조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const logoutAnswer = deferred();
+    let logoutSent = false;
+    const { client, visited } = enter('/my', 'USER', ({ method, url }) => {
+      if (method === 'POST' && url === '/api/auth/logout') {
+        logoutSent = true;
+        return logoutAnswer.promise;
+      }
+      if (logoutSent && url === '/api/members/me') {
+        return Promise.resolve(json(401, UNAUTHORIZED));
+      }
+      return undefined;
+    });
+
+    await clickLogout();
+    await waitFor(() => expect(logoutSent).toBe(true));
+    await act(() => client.refetchQueries({ queryKey: meQueryKey }));
+    logoutAnswer.resolve(new Response(null, { status: 204 }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
     expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
   });
 
