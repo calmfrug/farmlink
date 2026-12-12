@@ -1,0 +1,48 @@
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { ApiError } from '../api/client';
+import { createQueryClient } from '../api/queryClient';
+import { AreaError } from './AreaError';
+
+function JobList({ queryFn }: { queryFn: () => Promise<string[]> }) {
+  const query = useQuery({ queryKey: ['jobs', 'search', {}], queryFn });
+  if (query.isError) {
+    return <AreaError error={query.error} onRetry={() => void query.refetch()} />;
+  }
+  return <p>{query.isPending ? '불러오는 중' : query.data.join(',')}</p>;
+}
+
+describe('AreaError', () => {
+  it('(ID 없음) Given 조회 실패 영역, When [다시 시도] 클릭, Then 같은 쿼리를 다시 부른다', async () => {
+    const user = userEvent.setup();
+    const queryFn = vi
+      .fn<() => Promise<string[]>>()
+      .mockRejectedValueOnce(
+        new ApiError({ status: 400, code: 'INVALID_INPUT', message: '', fieldErrors: [] }),
+      )
+      .mockResolvedValueOnce(['사과 수확']);
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <JobList queryFn={queryFn} />
+      </QueryClientProvider>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByText('사과 수확')).toBeVisible();
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
+  it('(ID 없음) Given 5xx 조회 실패, When 영역 오류 렌더, Then 3절 5xx 문구를 보인다', () => {
+    render(
+      <AreaError
+        error={new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: 'x', fieldErrors: [] })}
+        onRetry={() => {}}
+      />,
+    );
+
+    expect(screen.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+  });
+});
