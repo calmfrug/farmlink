@@ -67,6 +67,8 @@ class DemoSeederTest {
           "SELECT created_at FROM member_block",
           "SELECT created_at FROM grade_history",
           "SELECT created_at FROM member_history",
+          "SELECT created_at FROM job_question",
+          "SELECT answered_at FROM job_question",
           "SELECT created_at FROM member WHERE email LIKE '%@demo.local'",
           "SELECT updated_at FROM member WHERE email LIKE '%@demo.local'");
 
@@ -212,6 +214,24 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[JOB-06] demo 프로필로 기동하면 OPEN 공고에 답변이 있는 문의와 답변이 없는 문의가 있다")
+  void demoQuestionsOnOpenJobs() {
+    String onOpen =
+        "SELECT COUNT(*) FROM job_question q JOIN job_post p ON p.id = q.job_post_id"
+            + " WHERE p.status = 'OPEN'";
+
+    assertThat(count(onOpen + " AND q.answer IS NOT NULL AND q.answered_at IS NOT NULL"))
+        .isPositive();
+    assertThat(count(onOpen + " AND q.answer IS NULL AND q.answered_at IS NULL")).isPositive();
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_question q JOIN job_post p ON p.id = q.job_post_id"
+                    + " WHERE q.asker_id = p.poster_id OR q.answered_at < q.created_at"
+                    + " OR q.created_at < p.created_at"))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("DB 세션 시간대가 KST가 아니어도 시연 데이터의 날짜와 시각은 주입한 Clock 기준이다")
   void demoTimesFollowInjectedClock() {
     Clock clock = context.getBean(Clock.class);
@@ -270,7 +290,8 @@ class DemoSeederTest {
 
   private static Map<String, Long> rowCounts() {
     Map<String, Long> counts = new LinkedHashMap<>();
-    for (String table : List.of("member", "job_post", "job_application", "settlement")) {
+    for (String table :
+        List.of("member", "job_post", "job_application", "settlement", "job_question")) {
       counts.put(table, count("SELECT COUNT(*) FROM " + table));
     }
     return counts;

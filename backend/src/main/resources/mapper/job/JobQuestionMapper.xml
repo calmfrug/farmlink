@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.job.mapper.JobQuestionMapper">
+
+  <sql id="rowColumns">
+    q.id, q.job_post_id, q.asker_id, m.name AS asker_name, m.status AS asker_status,
+    q.content, q.answer, q.answered_at, q.created_at
+  </sql>
+
+  <select id="findByJob" resultType="com.farmlink.job.domain.JobQuestionRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_question q
+    JOIN member m ON m.id = q.asker_id
+    WHERE q.job_post_id = #{jobPostId}
+    ORDER BY q.created_at DESC, q.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByJob" resultType="long">
+    SELECT COUNT(*) FROM job_question WHERE job_post_id = #{jobPostId}
+  </select>
+
+  <select id="countByAsker" resultType="int">
+    SELECT COUNT(*) FROM job_question WHERE asker_id = #{askerId} AND job_post_id = #{jobPostId}
+  </select>
+
+  <select id="findRowById" resultType="com.farmlink.job.domain.JobQuestionRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_question q
+    JOIN member m ON m.id = q.asker_id
+    WHERE q.id = #{id}
+  </select>
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO job_question (job_post_id, asker_id, content, created_at)
+    VALUES (#{jobPostId}, #{askerId}, #{content}, #{createdAt})
+  </insert>
+
+  <delete id="deleteUnanswered">
+    DELETE FROM job_question WHERE id = #{id} AND answer IS NULL
+  </delete>
+
+  <delete id="delete">
+    DELETE FROM job_question WHERE id = #{id}
+  </delete>
+</mapper>
