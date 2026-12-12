@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { addDays, todayKst } from './date';
 import {
   agreePrivacyRule,
   agreeTermsRule,
@@ -9,6 +10,7 @@ import {
   emailRule,
   endTimeRule,
   headcountRule,
+  lockedUntilRule,
   minWageRule,
   nameRule,
   passwordRule,
@@ -312,4 +314,25 @@ describe('사유 규칙', () => {
       expect(optionalReasonRule(value)).toBe(expected);
     },
   );
+});
+
+describe('관리자 회원 규칙', () => {
+  it.each([
+    ['1자', '가'],
+    ['501자', '가'.repeat(501)],
+  ])(
+    '[MEM-07] Given 등록 reason이 PRD 6절 처리 사유 길이 밖(%s), When blur, Then 5절 reason 문구다',
+    (_case, value) => {
+      expect(reasonRule(value)).toBe(REASON_MESSAGE);
+    },
+  );
+
+  it('[GRD-03] Given lockedUntil이 오늘 이하, When 검사, Then 5절 lockedUntil 문구이고 다음 날은 통과한다 (PRD 6절 날짜 규칙, 10절 D5)', () => {
+    const today = todayKst();
+    const message = '만료일은 오늘 다음 날 이후로 고르세요.';
+
+    expect(lockedUntilRule(today)).toBe(message);
+    expect(lockedUntilRule(addDays(today, -1))).toBe(message);
+    expect(lockedUntilRule(addDays(today, 1))).toBeNull();
+  });
 });

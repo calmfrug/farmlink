@@ -89,8 +89,13 @@ describe('AppRoutes', () => {
 
     const sidebar = await screen.findByRole('complementary');
 
-    expect(sidebar).toHaveClass('sm:sticky', 'sm:top-2', 'sm:h-[calc(100vh-1rem)]', 'sm:w-56');
-    const unprefixed = ['sticky', 'top-2', 'h-[calc(100vh-1rem)]', 'w-56'];
+    expect(sidebar).toHaveClass(
+      'sm:sticky',
+      'sm:top-[4.5rem]',
+      'sm:h-[calc(100vh-5rem)]',
+      'sm:w-56',
+    );
+    const unprefixed = ['sticky', 'top-[4.5rem]', 'h-[calc(100vh-5rem)]', 'w-56'];
     expect(sidebar.className.split(' ').filter((name) => unprefixed.includes(name))).toEqual([]);
   });
 

@@ -10,7 +10,7 @@ function refreshesData(error: unknown): boolean {
 
 type ActionTrigger = Exclude<ErrorTrigger, 'query'>;
 
-export function useActionResult(successMessage: string, trigger: ActionTrigger = 'action') {
+export function useActionResult(successMessage: string | null, trigger: ActionTrigger = 'action') {
   const client = useQueryClient();
   const toast = useToast();
   const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
@@ -18,14 +18,15 @@ export function useActionResult(successMessage: string, trigger: ActionTrigger =
   };
   return {
     succeeded: (keys: readonly QueryKey[]): Promise<void> => {
-      toast.show(successMessage);
+      if (successMessage !== null) {
+        toast.show(successMessage);
+      }
       return invalidate(keys);
     },
     failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
-      if (trigger === 'form' && showsInForm(error)) {
-        return;
+      if (!(trigger === 'form' && showsInForm(error))) {
+        toast.show(errorView(error, 'action').message, 'error');
       }
-      toast.show(errorView(error, 'action').message, 'error');
       if (refreshesData(error)) {
         await invalidate(keys);
       }

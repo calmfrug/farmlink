@@ -1,3 +1,4 @@
+import { todayKst } from './date';
 import { LIMITS, fill } from './limits';
 
 export type Rule<V> = (value: V) => string | null;
@@ -181,3 +182,6 @@ export const reasonRule: Rule<string> = (value) => {
 
 export const optionalReasonRule: Rule<string> = (value) =>
   value === '' ? null : reasonRule(value);
+
+export const lockedUntilRule: Rule<string> = (value) =>
+  value <= todayKst() ? '만료일은 오늘 다음 날 이후로 고르세요.' : null;
