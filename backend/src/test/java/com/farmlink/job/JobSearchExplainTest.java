@@ -28,6 +28,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 class JobSearchExplainTest extends IntegrationTestBase {
 
   private static final String REGION = "47";
+  private static final long VIEWER_ID = 1L;
 
   private static String perfUrl;
   private static LocalDate today;
@@ -62,15 +63,31 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("1만 건 시드에서 기본 목록 건수 쿼리는 작성자 인덱스로 먼저 읽고 공고는 (poster_id, status) 인덱스만 읽는다 (ADR-036)")
+  @DisplayName("1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountReadsIndexesOnly() throws SQLException {
-    List<Map<String, Object>> plan = explain("countSearch", params(null, null, null));
+    assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
+  }
 
-    assertThat(table(plan, "j").get("key"))
+  @Test
+  @DisplayName(
+      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
+  void defaultCountWithViewerReadsIndexesOnly() throws SQLException {
+    Map<String, Object> params = params(null, null, null);
+    params.put("viewerId", VIEWER_ID);
+
+    assertJobPostCoveringJoin(explain("countSearch", params));
+  }
+
+  private static void assertJobPostCoveringJoin(List<Map<String, Object>> plan) {
+    assertThat(table(plan, "j"))
         .as(plan.toString())
-        .isEqualTo("idx_job_post_poster_status");
-    assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
-    assertThat(table(plan, "m").get("key")).as(plan.toString()).isEqualTo("idx_member_type_status");
+        .containsEntry("type", "ref")
+        .containsEntry("key", "idx_job_post_status_poster")
+        .containsEntry("Extra", "Using index");
+    assertThat(table(plan, "m"))
+        .as(plan.toString())
+        .containsEntry("type", "eq_ref")
+        .containsEntry("key", "PRIMARY");
   }
 
   @Test
