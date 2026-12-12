@@ -115,7 +115,7 @@ describe('신고 모달', () => {
     expect(sent[0]?.body).toEqual({ targetId: 12, reasonType: 'NO_SHOW', content: CONTENT });
   });
 
-  it('[RPT-01] Given 제출 성공, When [신고하기], Then 모달이 닫히고 토스트 "신고를 접수했습니다." 뒤 [\'reports\', \'mine\']가 무효화된다', async () => {
+  it("[RPT-01] Given 제출 성공, When [신고하기], Then 모달이 닫히고 토스트 \"신고를 접수했습니다.\" 뒤 ['reports', 'mine']가 무효화된다", async () => {
     const user = userEvent.setup();
     const { client } = enter(reportApi());
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -196,19 +196,22 @@ describe('신고 모달', () => {
     expect(screen.queryByRole('heading', { name: '접근 권한이 없습니다.' })).toBeNull();
   });
 
-  it.each(['취소 클릭', 'Esc'])('[RPT-01] Given [취소], When %s, Then 요청 없이 모달이 닫힌다', async (how) => {
-    const user = userEvent.setup();
-    const sent: Sent[] = [];
-    enter(reportApi({ sent }));
-    const dialog = within(await screen.findByRole('dialog'));
+  it.each(['취소 클릭', 'Esc'])(
+    '[RPT-01] Given [취소], When %s, Then 요청 없이 모달이 닫힌다',
+    async (how) => {
+      const user = userEvent.setup();
+      const sent: Sent[] = [];
+      enter(reportApi({ sent }));
+      const dialog = within(await screen.findByRole('dialog'));
 
-    if (how === 'Esc') {
-      await user.keyboard('{Escape}');
-    } else {
-      await user.click(dialog.getByRole('button', { name: '취소' }));
-    }
+      if (how === 'Esc') {
+        await user.keyboard('{Escape}');
+      } else {
+        await user.click(dialog.getByRole('button', { name: '취소' }));
+      }
 
-    expect(screen.queryByRole('dialog')).toBeNull();
-    expect(sent).toHaveLength(0);
-  });
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(sent).toHaveLength(0);
+    },
+  );
 });
