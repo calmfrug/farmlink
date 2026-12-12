@@ -1,8 +1,9 @@
 import { Route, Routes } from 'react-router-dom';
 import { NotFound } from '../components/NotFound';
+import { LoginPage } from '../pages/auth/LoginPage';
 import { AdminLayout } from './AdminLayout';
 import { AppLayout } from './AppLayout';
-import { HomeRedirect, RequireAdmin } from './guards';
+import { GuestOnly, HomeRedirect, RequireAdmin } from './guards';
 
 export function AppRoutes() {
   return (
@@ -15,6 +16,9 @@ export function AppRoutes() {
         </Route>
       </Route>
       <Route element={<AppLayout />}>
+        <Route element={<GuestOnly />}>
+          <Route path="login" element={<LoginPage />} />
+        </Route>
         <Route path="*" element={<NotFound />} />
       </Route>
     </Routes>
