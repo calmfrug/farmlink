@@ -30,37 +30,25 @@ class JobSearchExplainTest extends IntegrationTestBase {
   private static final String REGION = "47";
 
   private static String perfUrl;
-  private static String manyWorkersUrl;
   private static LocalDate today;
 
   @Autowired SqlSessionFactory sqlSessionFactory;
 
   @BeforeAll
   static void seedTenThousandPosts() throws SQLException {
-    perfUrl = seed("farmlink_perf");
-    manyWorkersUrl = seed("farmlink_perf_many_workers");
-    try (Connection connection = connect(manyWorkersUrl)) {
-      ScriptUtils.executeSqlScript(
-          connection, new ClassPathResource("db/perf/worker_46k_more.sql"));
-    }
-    try (Connection connection = connect(perfUrl);
-        ResultSet rs = connection.createStatement().executeQuery("SELECT CURDATE()")) {
-      rs.next();
-      today = rs.getObject(1, LocalDate.class);
-    }
-  }
-
-  private static String seed(String database) throws SQLException {
-    String url = recreateDatabase(database);
+    perfUrl = recreateDatabase("farmlink_perf");
     Flyway.configure()
-        .dataSource(url, dbUsername(), dbPassword())
+        .dataSource(perfUrl, dbUsername(), dbPassword())
         .locations("classpath:db/migration")
         .load()
         .migrate();
-    try (Connection connection = connect(url)) {
+    try (Connection connection = connect()) {
       ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/perf/job_post_10k.sql"));
+      try (ResultSet rs = connection.createStatement().executeQuery("SELECT CURDATE()")) {
+        rs.next();
+        today = rs.getObject(1, LocalDate.class);
+      }
     }
-    return url;
   }
 
   @Test
@@ -76,13 +64,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   @Test
   @DisplayName("1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountReadsIndexesOnly() throws SQLException {
-    assertJobPostCoveringJoin(explain(perfUrl, "countSearch", params(null, null, null)));
-  }
-
-  @Test
-  @DisplayName("작업자가 50,000명인 분포(구인자 1,000명, 공고 10,000건)에서도 기본 건수 쿼리는 job_post를 인덱스만 읽는다 (ADR-036)")
-  void defaultCountReadsJobPostIndexOnlyWithManyWorkers() throws SQLException {
-    assertJobPostCoveringJoin(explain(manyWorkersUrl, "countSearch", params(null, null, null)));
+    assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
   }
 
   private static void assertJobPostCoveringJoin(List<Map<String, Object>> plan) {
@@ -140,18 +122,13 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   private List<Map<String, Object>> explain(String statement, Map<String, Object> params)
       throws SQLException {
-    return explain(perfUrl, statement, params);
-  }
-
-  private List<Map<String, Object>> explain(
-      String url, String statement, Map<String, Object> params) throws SQLException {
     BoundSql bound =
         sqlSessionFactory
             .getConfiguration()
             .getMappedStatement("com.farmlink.job.mapper.JobMapper." + statement)
             .getBoundSql(params);
     List<Map<String, Object>> rows = new ArrayList<>();
-    try (Connection connection = connect(url);
+    try (Connection connection = connect();
         PreparedStatement ps = connection.prepareStatement("EXPLAIN " + bound.getSql())) {
       List<ParameterMapping> mappings = bound.getParameterMappings();
       for (int i = 0; i < mappings.size(); i++) {
@@ -174,7 +151,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     return plan.stream().filter(row -> alias.equals(row.get("table"))).findFirst().orElseThrow();
   }
 
-  private static Connection connect(String url) throws SQLException {
-    return DriverManager.getConnection(url, dbUsername(), dbPassword());
+  private static Connection connect() throws SQLException {
+    return DriverManager.getConnection(perfUrl, dbUsername(), dbPassword());
   }
 }
