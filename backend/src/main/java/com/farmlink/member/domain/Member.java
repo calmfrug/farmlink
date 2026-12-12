@@ -22,6 +22,8 @@ public class Member {
   private int loginFailCount;
   private LocalDateTime loginLockedUntil;
   private LocalDateTime withdrawnAt;
+  private LocalDateTime termsAgreedAt;
+  private LocalDateTime privacyAgreedAt;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
@@ -47,6 +49,11 @@ public class Member {
     member.createdAt = now;
     member.updatedAt = now;
     return member;
+  }
+
+  public void agreeToTermsAndPrivacy(LocalDateTime agreedAt) {
+    termsAgreedAt = agreedAt;
+    privacyAgreedAt = agreedAt;
   }
 
   public static String withdrawnEmail(Long id) {
@@ -123,6 +130,14 @@ public class Member {
 
   public LocalDateTime getWithdrawnAt() {
     return withdrawnAt;
+  }
+
+  public LocalDateTime getTermsAgreedAt() {
+    return termsAgreedAt;
+  }
+
+  public LocalDateTime getPrivacyAgreedAt() {
+    return privacyAgreedAt;
   }
 
   public LocalDateTime getCreatedAt() {

@@ -18,16 +18,16 @@
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO member
       (email, password, name, phone, region_code, member_type, status, grade_code,
-       created_at, updated_at)
+       terms_agreed_at, privacy_agreed_at, created_at, updated_at)
     VALUES
       (#{email}, #{password}, #{name}, #{phone}, #{regionCode}, #{memberType}, #{status},
-       #{gradeCode}, #{createdAt}, #{updatedAt})
+       #{gradeCode}, #{termsAgreedAt}, #{privacyAgreedAt}, #{createdAt}, #{updatedAt})
   </insert>
 
   <sql id="memberRowColumns">
     m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status, m.grade_code,
-    m.grade_locked_until, m.login_fail_count, m.login_locked_until, m.withdrawn_at, m.created_at,
-    m.updated_at
+    m.grade_locked_until, m.login_fail_count, m.login_locked_until, m.withdrawn_at,
+    m.terms_agreed_at, m.privacy_agreed_at, m.created_at, m.updated_at
   </sql>
 
   <sql id="memberColumns">

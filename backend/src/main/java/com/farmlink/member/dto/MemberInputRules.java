@@ -23,6 +23,9 @@ public final class MemberInputRules {
       "(?!.*@deleted\\.local$)[\\x21-\\x7E]*";
   public static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
 
+  public static final String TERMS_MESSAGE = "이용약관에 동의해야 가입할 수 있습니다.";
+  public static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.";
+
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
 
   private MemberInputRules() {}

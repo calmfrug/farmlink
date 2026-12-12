@@ -149,7 +149,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
     long id =
         service
             .signup(
-                new SignupRequest("clock@farm.com", "farmpass1234", "김농부", "010-1234-5678", null))
+                new SignupRequest(
+                    "clock@farm.com", "farmpass1234", "김농부", "010-1234-5678", null, true, true))
             .id();
 
     assertThat(

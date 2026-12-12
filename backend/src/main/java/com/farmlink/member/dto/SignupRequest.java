@@ -3,8 +3,10 @@ package com.farmlink.member.dto;
 import static com.farmlink.member.dto.MemberInputRules.REQUIRED;
 
 import com.farmlink.member.domain.EmailNormalizer;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -30,7 +32,11 @@ public record SignupRequest(
     @NotBlank(message = REQUIRED)
         @Pattern(regexp = MemberInputRules.PHONE_REGEX, message = MemberInputRules.PHONE_MESSAGE)
         String phone,
-    String regionCode) {
+    String regionCode,
+    @NotNull(message = REQUIRED) @AssertTrue(message = MemberInputRules.TERMS_MESSAGE)
+        Boolean agreeTerms,
+    @NotNull(message = REQUIRED) @AssertTrue(message = MemberInputRules.PRIVACY_MESSAGE)
+        Boolean agreePrivacy) {
 
   public SignupRequest {
     email = EmailNormalizer.normalize(email);

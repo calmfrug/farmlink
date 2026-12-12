@@ -149,8 +149,7 @@ class AdminBootstrapTest extends IntegrationTestBase {
   @DisplayName("[MEM-10] 부트스트랩 관리자의 관리자 회원 상세는 termsAgreedAt·privacyAgreedAt이 null이다")
   void bootstrapAdminHasNoConsent() throws Exception {
     run("admin@farm.com", PASSWORD);
-    Long id =
-        jdbc.queryForObject("SELECT id FROM member WHERE member_type = 'ADMIN'", Long.class);
+    Long id = jdbc.queryForObject("SELECT id FROM member WHERE member_type = 'ADMIN'", Long.class);
     MockHttpSession session =
         (MockHttpSession)
             mockMvc

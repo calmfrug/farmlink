@@ -121,7 +121,8 @@ public class MemberAdminService {
             request.name(),
             request.phone(),
             request.regionCode(),
-            now);
+            now,
+            null);
     MemberHistoryChanges changes =
         new MemberHistoryChanges()
             .created("email", member.getEmail())
@@ -298,6 +299,8 @@ public class MemberAdminService {
     return MemberAdminDetail.of(
         memberService.toMemberMe(member),
         toOffset(member.getWithdrawnAt()),
+        toOffset(member.getTermsAgreedAt()),
+        toOffset(member.getPrivacyAgreedAt()),
         member.getLoginFailCount(),
         toOffset(member.getLoginLockedUntil()),
         activity);

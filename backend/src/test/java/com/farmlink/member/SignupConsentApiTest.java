@@ -149,12 +149,18 @@ class SignupConsentApiTest extends SpyBeansIntegrationTestBase {
         JsonMapper.shared()
             .writeValueAsString(
                 Map.of(
-                    "email", EMAIL,
-                    "password", SIGNUP_PASSWORD,
-                    "name", "김농부",
-                    "phone", "010-1234-5678",
-                    "agreeTerms", true,
-                    "agreePrivacy", true));
+                    "email",
+                    EMAIL,
+                    "password",
+                    SIGNUP_PASSWORD,
+                    "name",
+                    "김농부",
+                    "phone",
+                    "010-1234-5678",
+                    "agreeTerms",
+                    true,
+                    "agreePrivacy",
+                    true));
     String response =
         mockMvc
             .perform(

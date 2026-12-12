@@ -308,7 +308,10 @@ class SignupApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(
             jsonPath("$.fieldErrors[*].field")
-                .value(containsInAnyOrder("agreeTerms", "agreePrivacy")));
+                .value(containsInAnyOrder("agreeTerms", "agreePrivacy")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message")
+                .value(containsInAnyOrder(TERMS_MESSAGE, PRIVACY_MESSAGE)));
   }
 
   private static Map<String, Object> body() {

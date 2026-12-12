@@ -1264,10 +1264,14 @@ export interface components {
             memberType?: "USER" | "ADMIN";
             name?: string;
             phone?: string;
+            /** Format: date-time */
+            privacyAgreedAt?: string;
             regionCode?: string;
             regionName?: string;
             /** @enum {string} */
             status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
+            /** Format: date-time */
+            termsAgreedAt?: string;
             /** Format: date-time */
             withdrawnAt?: string;
         };
@@ -1602,6 +1606,8 @@ export interface components {
             name?: string;
         };
         SignupRequest: {
+            agreePrivacy: boolean;
+            agreeTerms: boolean;
             /** Format: email */
             email: string;
             name: string;
