@@ -1,0 +1,209 @@
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { errorView } from '../lib/errors';
+import { ApiError, api, setNavigator } from './client';
+import { queryClient } from './queryClient';
+
+const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+
+function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json', ...headers },
+  });
+}
+
+function errorResponse(status: number, code: string, headers: Record<string, string> = {}) {
+  return jsonResponse(status, { code, message: '서버 문구', fieldErrors: [] }, headers);
+}
+
+function requestAt(fetchMock: Mock<typeof fetch>, index: number) {
+  const call = fetchMock.mock.calls[index];
+  if (call === undefined) {
+    throw new Error(`fetch 호출 ${index}이 없다`);
+  }
+  const [url, options = {}] = call;
+  return { url, method: options.method ?? 'GET', options, headers: new Headers(options.headers) };
+}
+
+async function caught(promise: Promise<unknown>): Promise<ApiError> {
+  try {
+    await promise;
+  } catch (error) {
+    if (error instanceof ApiError) {
+      return error;
+    }
+    throw error;
+  }
+  throw new Error('ApiError가 나지 않았다');
+}
+
+describe('api', () => {
+  let fetchMock: Mock<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+    document.cookie = 'XSRF-TOKEN=token-1';
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+    document.cookie = 'XSRF-TOKEN=; expires=Thu, 01 Jan 1970 00:00:00 GMT';
+    window.history.pushState({}, '', '/');
+    queryClient.clear();
+  });
+
+  it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+    '(ID 없음) Given XSRF-TOKEN 쿠키가 있음, When %s 요청, Then X-XSRF-TOKEN 헤더가 쿠키 값이다',
+    async (method) => {
+      fetchMock.mockResolvedValue(new Response(null, { status: 204 }));
+
+      await api('/api/things', { method });
+
+      expect(requestAt(fetchMock, 0).headers.get('X-XSRF-TOKEN')).toBe('token-1');
+    },
+  );
+
+  it('(ID 없음) Given XSRF-TOKEN 쿠키가 있음, When GET 요청, Then X-XSRF-TOKEN 헤더가 없다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
+
+    await api('/api/things');
+
+    expect(requestAt(fetchMock, 0).headers.has('X-XSRF-TOKEN')).toBe(false);
+  });
+
+  it.each(['GET', 'POST'])(
+    '(ID 없음) Given 모든 요청, When api()로 %s 호출, Then fetch 옵션 credentials가 include다',
+    async (method) => {
+      fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));
+
+      await api('/api/things', { method });
+
+      expect(requestAt(fetchMock, 0).options.credentials).toBe('include');
+    },
+  );
+
+  it('(ID 없음) Given 변경 요청이 403 CSRF_INVALID, When api() 호출, Then GET /api/auth/csrf 1회 뒤 같은 요청을 1회 다시 보내고 두 번째 응답을 돌려준다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'))
+      .mockImplementationOnce(() => {
+        document.cookie = 'XSRF-TOKEN=token-2';
+        return Promise.resolve(jsonResponse(200, { token: 'token-2', headerName: 'X-XSRF-TOKEN' }));
+      })
+      .mockResolvedValueOnce(jsonResponse(200, { id: 7 }));
+
+    const result = await api<{ id: number }>('/api/jobs/1/applications', { method: 'POST' });
+
+    expect(result).toEqual({ id: 7 });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(requestAt(fetchMock, 1)).toMatchObject({ url: '/api/auth/csrf', method: 'GET' });
+    expect(requestAt(fetchMock, 2)).toMatchObject({
+      url: '/api/jobs/1/applications',
+      method: 'POST',
+    });
+    expect(requestAt(fetchMock, 2).headers.get('X-XSRF-TOKEN')).toBe('token-2');
+  });
+
+  it('(ID 없음) Given 다시 보낸 요청도 403 CSRF_INVALID, When api() 호출, Then 세 번째 요청은 없고 5xx와 같은 문구로 처리된다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'))
+      .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }))
+      .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'));
+
+    const error = await caught(api('/api/jobs/1/applications', { method: 'POST' }));
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
+  });
+
+  it('(ID 없음) Given 다시 보낸 요청이 409 INVALID_STATE, When api() 호출, Then INVALID_STATE ApiError를 던진다', async () => {
+    fetchMock
+      .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'))
+      .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }))
+      .mockResolvedValueOnce(errorResponse(409, 'INVALID_STATE'));
+
+    const error = await caught(api('/api/applications/3/accept', { method: 'POST' }));
+
+    expect(error).toMatchObject({ status: 409, code: 'INVALID_STATE' });
+  });
+
+  it('(ID 없음) Given 보호된 API가 401, When /my/jobs에서 호출, Then 캐시가 비고 /login?next=%2Fmy%2Fjobs로 이동한다', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    window.history.pushState({}, '', '/my/jobs');
+    queryClient.setQueryData(['jobs', 'mine', {}], { content: [] });
+    fetchMock.mockResolvedValue(errorResponse(401, 'UNAUTHORIZED'));
+
+    const error = await caught(api('/api/jobs/mine'));
+
+    expect(error.code).toBe('UNAUTHORIZED');
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fmy%2Fjobs');
+  });
+
+  it('(ID 없음) Given POST /api/auth/login이 401, When api() 호출, Then 이동하지 않고 UNAUTHORIZED ApiError를 던진다', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    fetchMock.mockResolvedValue(errorResponse(401, 'UNAUTHORIZED'));
+
+    const error = await caught(api('/api/auth/login', { method: 'POST' }));
+
+    expect(error).toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('(ID 없음) Given 오류 응답 {code, message, fieldErrors}, When ApiError 변환, Then 세 값이 그대로 담긴다', async () => {
+    const fieldErrors = [{ field: 'title', message: '제목은 2~100자로 입력하세요.' }];
+    fetchMock.mockResolvedValue(
+      jsonResponse(400, {
+        code: 'INVALID_INPUT',
+        message: '입력값이 올바르지 않습니다.',
+        fieldErrors,
+      }),
+    );
+
+    const error = await caught(api('/api/jobs', { method: 'POST' }));
+
+    expect(error).toMatchObject({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: '입력값이 올바르지 않습니다.',
+      fieldErrors,
+    });
+  });
+
+  it('(ID 없음) Given 오류 본문이 JSON이 아님, When ApiError 변환, Then status 0, code 없음이고 5xx 문구로 처리된다', async () => {
+    fetchMock.mockResolvedValue(new Response('<html>bad gateway</html>', { status: 502 }));
+
+    const error = await caught(api('/api/jobs'));
+
+    expect(error).toMatchObject({ status: 0, code: null });
+    expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
+  });
+
+  it('(ID 없음) Given fetch가 실패, When ApiError 변환, Then status 0, code 없음이고 5xx 문구로 처리된다', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const error = await caught(api('/api/jobs'));
+
+    expect(error).toMatchObject({ status: 0, code: null });
+    expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
+  });
+
+  it.each([
+    [405, 'METHOD_NOT_ALLOWED'],
+    [415, 'UNSUPPORTED_MEDIA_TYPE'],
+  ])(
+    '(ID 없음) Given %i 응답, When 처리, Then 5xx 문구이고 콘솔에 code와 X-Request-Id가 남는다',
+    async (status, code) => {
+      const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+      fetchMock.mockResolvedValue(errorResponse(status, code, { 'X-Request-Id': 'req-123' }));
+
+      const error = await caught(api('/api/jobs', { method: 'POST' }));
+
+      expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
+      expect(consoleError).toHaveBeenCalledWith(expect.stringContaining(code), 'req-123');
+    },
+  );
+});
