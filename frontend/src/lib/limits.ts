@@ -23,6 +23,9 @@ export const LIMITS = {
   REASON_MAX: 500,
   QUESTION_MIN: 2,
   QUESTION_MAX: 500,
+  CODE_MAX: 20,
+  CODE_NAME_MIN: 1,
+  CODE_NAME_MAX: 50,
 } as const;
 
 const PLACEHOLDER = /\{([A-Z_]+)\}/g;
