@@ -52,7 +52,7 @@ export function useJobSearch(params: JobSearchParams) {
   });
 }
 
-function isApplicationStatus(value: unknown): value is ApplicationStatus {
+export function isApplicationStatus(value: unknown): value is ApplicationStatus {
   return typeof value === 'string' && Object.hasOwn(APPLICATION_STATUS, value);
 }
 
