@@ -29,4 +29,11 @@ describe('Input', () => {
     expect(screen.queryByText('8~64자로 입력하세요.')).not.toBeInTheDocument();
     expect(screen.getByLabelText('비밀번호')).toHaveAccessibleDescription('형식이 맞지 않습니다.');
   });
+
+  it('(ID 없음) Given hint가 빈 문자열, When 렌더, Then 안내 문구 요소와 aria-describedby가 없다', () => {
+    render(<Input label="비밀번호" hint="" />);
+
+    expect(screen.getByLabelText('비밀번호')).not.toHaveAttribute('aria-describedby');
+    expect(document.querySelector('p')).toBeNull();
+  });
 });

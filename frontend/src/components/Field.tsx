@@ -27,7 +27,7 @@ export function Field({ label, error, hint, className, describedBy, children }: 
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
   const invalid = error !== undefined && error !== null && error !== '';
-  const hintShown = hint !== undefined && !invalid;
+  const hintShown = hint !== undefined && hint !== '' && !invalid;
   return (
     <div className={className}>
       <label htmlFor={id} className={LABEL}>
