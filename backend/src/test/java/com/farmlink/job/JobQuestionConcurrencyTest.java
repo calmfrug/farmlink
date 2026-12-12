@@ -5,10 +5,13 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.JobQuestionFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.LocalDate;
@@ -34,11 +37,13 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static final long TIMEOUT_SECONDS = 30;
   private static final String ADMIN_EMAIL = "qrace-admin@farm.com";
   private static final String POSTER_EMAIL = "qrace-poster@farm.com";
+  private static final String ASKER_EMAIL = "qrace-asker@farm.com";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
   private volatile CountDownLatch questionInService;
+  private volatile CountDownLatch answerInService;
 
   @AfterEach
   void cleanUp() {
@@ -81,6 +86,88 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
           jdbc.queryForObject(
               "SELECT COUNT(*) FROM job_question WHERE asker_id = ?", Integer.class, askerId);
       assertThat(rows).isEqualTo(results[0].equals("201") ? 1 : 0);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-07] 같은 문의에 구인자 답변과 질문자 삭제를 동시에 보내면 답변 200·삭제 409이거나 삭제 204·답변 404다")
+  void answerVersusAskerDelete() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, passwordEncoder, POSTER_EMAIL, "USER", "ACTIVE");
+    long askerId = MemberFixture.insert(jdbc, passwordEncoder, ASKER_EMAIL, "USER", "ACTIVE");
+    long jobId =
+        JobFixture.insert(
+            jdbc,
+            posterId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(LocalDate.now(clock).plusDays(3)));
+    MockHttpSession poster = login(POSTER_EMAIL);
+    MockHttpSession asker = login(ASKER_EMAIL);
+    signalWhenAnswerReachesService();
+
+    for (int round = 0; round < ROUNDS; round++) {
+      long questionId =
+          JobQuestionFixture.insert(
+              jdbc, jobId, askerId, "주차할 곳이 있나요?", LocalDateTime.of(2031, 3, 2, 9, 0));
+      answerInService = new CountDownLatch(1);
+
+      String[] results = raceAnswer(jobId, questionId, poster, asker);
+
+      int rows =
+          jdbc.queryForObject(
+              "SELECT COUNT(*) FROM job_question WHERE id = ?", Integer.class, questionId);
+      if (results[0].equals("200")) {
+        assertThat(results[1]).isEqualTo("409 INVALID_STATE");
+        assertThat(rows).isEqualTo(1);
+      } else {
+        assertThat(results[0]).isEqualTo("404 NOT_FOUND");
+        assertThat(results[1]).isEqualTo("204");
+        assertThat(rows).isZero();
+      }
+    }
+  }
+
+  private void signalWhenAnswerReachesService() {
+    doAnswer(
+            invocation -> {
+              CountDownLatch latch = answerInService;
+              if (latch != null) {
+                latch.countDown();
+              }
+              return Mockito.mockingDetails(invocation.getMock())
+                  .getMockCreationSettings()
+                  .getDefaultAnswer()
+                  .answer(invocation);
+            })
+        .when(jobMapper)
+        .findViewRow(any());
+  }
+
+  private String[] raceAnswer(
+      long jobId, long questionId, MockHttpSession poster, MockHttpSession asker)
+      throws Exception {
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<String> answer =
+          executor.submit(() ->
+              result(
+                  withToken(put("/api/jobs/{id}/questions/{questionId}/answer", jobId, questionId))
+                      .session(poster)
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content("{\"answer\":\"네, 창고 앞 공터에 세우시면 됩니다.\"}")));
+      Future<String> remove =
+          executor.submit(() -> {
+            assertThat(answerInService.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .as("답변 요청이 서비스에 들어오기 전에 삭제를 보내면 경쟁이 아니다")
+                .isTrue();
+            return result(
+                withToken(delete("/api/jobs/{id}/questions/{questionId}", jobId, questionId))
+                    .session(asker));
+          });
+      return new String[] {
+        answer.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),
+        remove.get(2 * TIMEOUT_SECONDS, TimeUnit.SECONDS)
+      };
     }
   }
 
@@ -137,7 +224,10 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
       return String.valueOf(code);
     }
     String body = response.getContentAsString();
-    return body.contains("\"INVALID_STATE\"") ? code + " INVALID_STATE" : code + " " + body;
+    if (body.contains("\"INVALID_STATE\"")) {
+      return code + " INVALID_STATE";
+    }
+    return body.contains("\"NOT_FOUND\"") ? code + " NOT_FOUND" : code + " " + body;
   }
 
   private MockHttpSession login(String email) throws Exception {

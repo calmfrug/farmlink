@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -45,6 +46,8 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   private static final String CONTENT = "주차할 곳이 있나요?";
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String LENGTH_MESSAGE = "문의 내용은 2~500자로 입력하세요.";
+  private static final String ANSWER = "네, 창고 앞 공터에 세우시면 됩니다.";
+  private static final String ANSWER_LENGTH_MESSAGE = "답변은 2~500자로 입력하세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -389,6 +392,212 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
         .isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 답변이 없는 문의에 구인자가 answer와 함께 답변하면 200이고 answer와 answeredAt이 채워지며 문의 목록에도 보인다")
+  void posterAnswersQuestion() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, poster, ANSWER)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.id").value(questionId))
+        .andExpect(jsonPath("$.jobPostId").value(jobId))
+        .andExpect(jsonPath("$.asker.id").value(askerId))
+        .andExpect(jsonPath("$.content").value(CONTENT))
+        .andExpect(jsonPath("$.answer").value(ANSWER))
+        .andExpect(jsonPath("$.answeredAt").value("2031-04-01T12:00:00+09:00"))
+        .andExpect(jsonPath("$.deletable").value(false));
+
+    mockMvc
+        .perform(get("/api/jobs/{id}/questions", jobId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(questionId))
+        .andExpect(jsonPath("$.content[0].answer").value(ANSWER))
+        .andExpect(jsonPath("$.content[0].answeredAt").value("2031-04-01T12:00:00+09:00"));
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 답변이 있는 문의에 구인자가 다시 답변하면 200이고 answer와 answeredAt이 새 값이다 (E-18)")
+  void posterOverwritesAnswer() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(3));
+    JobQuestionFixture.answer(jdbc, questionId, NOW_KST.minusDays(2));
+
+    answer(jobId, questionId, poster, ANSWER)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.answer").value(ANSWER))
+        .andExpect(jsonPath("$.answeredAt").value("2031-04-01T12:00:00+09:00"));
+
+    assertThat(answerOf(questionId)).isEqualTo(ANSWER);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT answered_at FROM job_question WHERE id = ?",
+                LocalDateTime.class,
+                questionId))
+        .isEqualTo(NOW_KST);
+  }
+
+  @Test
+  @DisplayName("[JOB-07] CLOSED, CANCELED 공고의 문의에 구인자가 답변하면 각각 200이다 (E-18)")
+  void posterAnswersOnClosedAndCanceledJobs() throws Exception {
+    for (String status : List.of("CLOSED", "CANCELED")) {
+      long jobId = job(status);
+      long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+      answer(jobId, questionId, poster, ANSWER)
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.answer").value(ANSWER));
+
+      assertThat(answerOf(questionId)).isEqualTo(ANSWER);
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 조회할 수 있는 다른 회원의 공고에 답변하면 403 FORBIDDEN이고 답변이 바뀌지 않는다")
+  void strangerCannotAnswer() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, other, ANSWER)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 질문자 본인이 자기 문의에 답변을 호출하면 403 FORBIDDEN이다")
+  void askerCannotAnswerOwnQuestion() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, asker, ANSWER)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 작성자가 SUSPENDED라 조회할 수 없는 공고에 다른 회원이 답변하면 404 NOT_FOUND다")
+  void strangerAnswerOnSuspendedPosterJobIsNotFound() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+    jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
+
+    answer(jobId, questionId, other, ANSWER)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 내 공고 경로에 다른 공고의 questionId나 없는 questionId로 답변하면 각각 404 NOT_FOUND다")
+  void questionOfOtherJobCannotBeAnswered() throws Exception {
+    long jobId = job("OPEN");
+    long otherJobId =
+        JobFixture.insert(
+            jdbc, otherId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today.plusDays(3)));
+    long questionId = question(otherJobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, poster, ANSWER)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    answer(jobId, 999_999L, poster, ANSWER)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] answer가 1자이면 400 INVALID_INPUT, field answer이고 길이 문구다")
+  void oneCharAnswerIsInvalid() throws Exception {
+    assertInvalidAnswer("가", ANSWER_LENGTH_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-07] answer가 501자이면 400 INVALID_INPUT, field answer이고 길이 문구다")
+  void tooLongAnswerIsInvalid() throws Exception {
+    assertInvalidAnswer("가".repeat(501), ANSWER_LENGTH_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[JOB-07] answer가 공백만 있으면 400 INVALID_INPUT, field answer이고 필수 문구다")
+  void blankAnswerIsRequired() throws Exception {
+    assertInvalidAnswer("   ", REQUIRED);
+  }
+
+  @Test
+  @DisplayName("[JOB-07] ADMIN이 답변하면 403 FORBIDDEN이다")
+  void adminCannotAnswer() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, admin, ANSWER)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 구인자가 답변한 뒤 질문자가 문의를 지우면 409 INVALID_STATE이고 문의가 남는다")
+  void askerCannotDeleteAfterAnswer() throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, poster, ANSWER).andExpect(status().isOk());
+    remove(jobId, questionId, asker)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(countOf(jobId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-07] answer IS NULL 조건 UPDATE는 답변이 없는 문의에서 1행, 답변이 있는 문의에서 0행을 바꾼다")
+  void conditionalAnswerUpdateTouchesOnlyUnanswered() {
+    long jobId = job("OPEN");
+    long unanswered = question(jobId, askerId, NOW_KST.minusDays(2));
+    long answered = question(jobId, otherId, NOW_KST.minusDays(1));
+    JobQuestionFixture.answer(jdbc, answered, NOW_KST.minusDays(1));
+
+    assertThat(questionMapper.answerIfUnanswered(unanswered, ANSWER, NOW_KST)).isEqualTo(1);
+    assertThat(questionMapper.answerIfUnanswered(answered, ANSWER, NOW_KST)).isZero();
+
+    assertThat(answerOf(unanswered)).isEqualTo(ANSWER);
+    assertThat(answerOf(answered)).isEqualTo("네, 공터에 주차할 수 있습니다.");
+  }
+
+  private void assertInvalidAnswer(String answer, String message) throws Exception {
+    long jobId = job("OPEN");
+    long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
+
+    answer(jobId, questionId, poster, answer)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("answer"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(message));
+
+    assertThat(answerOf(questionId)).isNull();
+  }
+
+  private String answerOf(long questionId) {
+    return jdbc.queryForObject(
+        "SELECT answer FROM job_question WHERE id = ?", String.class, questionId);
+  }
+
+  private ResultActions answer(
+      long jobId, long questionId, MockHttpSession session, String answer) throws Exception {
+    return mockMvc.perform(
+        withToken(put("/api/jobs/{id}/questions/{questionId}/answer", jobId, questionId))
+            .session(session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"answer\":\"%s\"}".formatted(answer)));
   }
 
   private void assertInvalidContent(String content, String message) throws Exception {
