@@ -74,24 +74,27 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("1만 건 시드에서 기본 목록 건수 쿼리는 작성자 인덱스로 먼저 읽고 공고는 (poster_id, status) 인덱스만 읽는다 (ADR-036)")
+  @DisplayName("1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountReadsIndexesOnly() throws SQLException {
-    List<Map<String, Object>> plan = explain("countSearch", params(null, null, null));
-
-    assertThat(table(plan, "j").get("key"))
-        .as(plan.toString())
-        .isEqualTo("idx_job_post_poster_status");
-    assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
-    assertThat(table(plan, "m").get("key")).as(plan.toString()).isEqualTo("idx_member_type_status");
+    assertJobPostCoveringJoin(explain(perfUrl, "countSearch", params(null, null, null)));
   }
 
   @Test
   @DisplayName("작업자가 50,000명인 분포(구인자 1,000명, 공고 10,000건)에서도 기본 건수 쿼리는 job_post를 인덱스만 읽는다 (ADR-036)")
   void defaultCountReadsJobPostIndexOnlyWithManyWorkers() throws SQLException {
-    List<Map<String, Object>> plan =
-        explain(manyWorkersUrl, "countSearch", params(null, null, null));
+    assertJobPostCoveringJoin(explain(manyWorkersUrl, "countSearch", params(null, null, null)));
+  }
 
-    assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
+  private static void assertJobPostCoveringJoin(List<Map<String, Object>> plan) {
+    assertThat(table(plan, "j"))
+        .as(plan.toString())
+        .containsEntry("type", "ref")
+        .containsEntry("key", "idx_job_post_status_poster")
+        .containsEntry("Extra", "Using index");
+    assertThat(table(plan, "m"))
+        .as(plan.toString())
+        .containsEntry("type", "eq_ref")
+        .containsEntry("key", "PRIMARY");
   }
 
   @Test
