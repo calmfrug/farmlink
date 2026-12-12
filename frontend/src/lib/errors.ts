@@ -21,6 +21,11 @@ export function errorView(error: unknown, trigger: ErrorTrigger): ErrorView {
   return byCode(error.code, error.fieldErrors, trigger);
 }
 
+export function showsInForm(error: unknown): boolean {
+  const { display } = errorView(error, 'form');
+  return display === 'field' || display === 'form';
+}
+
 function byCode(
   code: ErrorCode,
   fieldErrors: readonly FieldError[],

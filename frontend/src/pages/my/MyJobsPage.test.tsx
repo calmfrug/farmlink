@@ -1,0 +1,305 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const JOB = {
+  id: 101,
+  title: '사과 수확 일손 구합니다',
+  regionCode: '47',
+  regionName: '경북',
+  cropCode: 'APPLE',
+  cropName: '사과',
+  workTypeCode: 'HARVEST',
+  workTypeName: '수확',
+  firstWorkDate: '2099-12-10',
+  lastWorkDate: '2099-12-14',
+  workDayCount: 3,
+  dailyWage: 120000,
+  headcount: 5,
+  remainingHeadcount: 2,
+  status: 'OPEN',
+  posterId: 1,
+  posterName: '김농부',
+  posterGradeCode: 'GOOD',
+  posterAvgRating: 4.6,
+  thumbnailFileId: null,
+  createdAt: '2099-12-01T09:40:00+09:00',
+  editable: true,
+  deletable: false,
+};
+
+const JOB_DELETABLE = { ...JOB, deletable: true };
+const OTHER = { ...JOB, id: 102, title: '배 수확 일손' };
+
+const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
+const SERVER_REASON = '서버가 거절한 사유입니다.';
+const INVALID_INPUT = '입력값을 확인해 주세요.';
+
+type Answer = () => Response;
+type Sent = { method: string; url: string; body: unknown };
+
+function page(content: readonly unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+  return () => json(status, { code, message: '', fieldErrors });
+}
+
+function myJobsApi({
+  jobs = [JOB],
+  remove = () => new Response(null, { status: 204 }),
+  cancel = () => json(200, { ...JOB, status: 'CANCELED' }),
+  sent = [],
+}: {
+  jobs?: readonly unknown[];
+  remove?: Answer;
+  cancel?: Answer;
+  sent?: Sent[];
+} = {}): ApiHandler {
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
+      sent.push(request);
+      return Promise.resolve(json(200, page(jobs)));
+    }
+    if (method === 'DELETE' && url === '/api/jobs/101') {
+      sent.push(request);
+      return Promise.resolve(remove());
+    }
+    if (method === 'POST' && url === '/api/jobs/101/cancel') {
+      sent.push(request);
+      return Promise.resolve(cancel());
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/my/jobs') {
+  return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
+}
+
+function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): number {
+  return requestsOf(fetchMock).filter((request) => request.startsWith('GET /api/jobs/mine?'))
+    .length;
+}
+
+async function row(title = JOB.title): Promise<HTMLElement> {
+  const link = await screen.findByRole('link', { name: title });
+  const tableRow = link.closest('tr');
+  if (tableRow === null) {
+    throw new Error('공고 행이 없습니다.');
+  }
+  return tableRow;
+}
+
+describe('내 공고 /my/jobs 표시', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-01] Given JobSummary 목록, When 렌더, Then 행에 4.8 행 필드가 보이고 title은 /jobs/:id 링크다', async () => {
+    enter(myJobsApi());
+    const cells = within(await row());
+
+    expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(cells.getByText('모집중')).toBeVisible();
+    expect(cells.getByText('2099-12-10 ~ 2099-12-14')).toBeVisible();
+    expect(cells.getByText('2 / 5명')).toBeVisible();
+    expect(cells.getByText('120,000원')).toBeVisible();
+    expect(cells.getByText('2099-12-01')).toBeVisible();
+    expect(cells.getByRole('link', { name: '지원자 관리' })).toHaveAttribute(
+      'href',
+      '/my/jobs/101/applicants',
+    );
+  });
+
+  it('[JOB-01] Given editable true와 false, When 렌더, Then true만 [수정](/jobs/:id/edit)이 보인다', async () => {
+    enter(myJobsApi({ jobs: [JOB, { ...OTHER, editable: false }] }));
+    const cells = within(await row());
+    const other = within(await row(OTHER.title));
+
+    expect(cells.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+    expect(other.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
+  });
+
+  it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없습니다. 공고를 등록해 보세요."와 /jobs/new 링크다', async () => {
+    enter(myJobsApi({ jobs: [] }));
+
+    expect(await screen.findByText('등록한 공고가 없습니다. 공고를 등록해 보세요.')).toBeVisible();
+    expect(screen.getByRole('link', { name: '공고 등록하기' })).toHaveAttribute(
+      'href',
+      '/jobs/new',
+    );
+  });
+
+  it('[JOB-01] Given URL status=COMPLETED이고 0건, When 렌더, Then "조건에 맞는 공고가 없습니다."이고 /jobs/new 링크가 없다', async () => {
+    enter(myJobsApi({ jobs: [] }), '/my/jobs?status=COMPLETED');
+
+    expect(await screen.findByText('조건에 맞는 공고가 없습니다.')).toBeVisible();
+    expect(
+      screen.queryByText('등록한 공고가 없습니다. 공고를 등록해 보세요.'),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '공고 등록하기' })).not.toBeInTheDocument();
+  });
+
+  it('[JOB-01] Given URL status=OPEN&page=2, When 렌더, Then GET /api/jobs/mine에 status=OPEN, page=1이다', async () => {
+    const sent: Sent[] = [];
+    enter(myJobsApi({ sent }), '/my/jobs?status=OPEN&page=2');
+    await row();
+
+    const query = new URLSearchParams(sent[0]?.url.split('?')[1]);
+    expect(query.get('status')).toBe('OPEN');
+    expect(query.get('page')).toBe('1');
+  });
+});
+
+describe('내 공고 /my/jobs 삭제·취소', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-01] Given deletable true, When [삭제] 클릭과 단순 확인, Then DELETE /api/jobs/{id} 뒤 토스트와 목록 새로고침이다. false면 [삭제]가 없다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      myJobsApi({
+        jobs: [JOB_DELETABLE, { ...OTHER, deletable: false }],
+      }),
+    );
+    const cells = within(await row());
+    const other = within(await row(OTHER.title));
+    expect(other.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument();
+
+    await user.click(cells.getByRole('button', { name: '삭제' }));
+    const dialog = within(screen.getByRole('dialog', { name: '공고를 삭제할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '삭제' }));
+
+    expect(await screen.findByText('공고를 삭제했습니다.')).toBeVisible();
+    expect(requestsOf(fetchMock)).toContain('DELETE /api/jobs/101');
+    await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+  });
+
+  it('[JOB-05] Given [취소], When 사유 없이 확인, Then 요청하지 않고 필수 문구다. 사유가 PRD 6절 처리 사유 길이 밖이면 5절 reason 문구다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(myJobsApi());
+    const cells = within(await row());
+
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '공고 취소' }));
+
+    expect(dialog.getByText(REQUIRED)).toBeVisible();
+
+    await user.type(dialog.getByLabelText('취소 사유'), '가');
+    await user.click(dialog.getByRole('button', { name: '공고 취소' }));
+
+    expect(dialog.getByText(REASON_MESSAGE)).toBeVisible();
+    expect(requestsOf(fetchMock)).not.toContain('POST /api/jobs/101/cancel');
+  });
+
+  it('[JOB-05] Given [취소] 모달, When 렌더, Then 지원 건과 남은 근무가 함께 취소된다는 안내가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(myJobsApi());
+    const cells = within(await row());
+
+    await user.click(cells.getByRole('button', { name: '취소' }));
+
+    const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
+    expect(dialog).toHaveAccessibleDescription(
+      '공고를 취소하면 지원 건과 남은 근무가 함께 취소됩니다.',
+    );
+  });
+
+  it('[JOB-05] Given 사유를 넣고 확인, When 성공, Then POST /api/jobs/{id}/cancel 본문에 reason이 있고 토스트 뒤 목록 새로고침이다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(myJobsApi({ sent }));
+    const cells = within(await row());
+
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
+    await user.type(dialog.getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
+    await user.click(dialog.getByRole('button', { name: '공고 취소' }));
+
+    expect(await screen.findByText('공고를 취소했습니다.')).toBeVisible();
+    expect(sent.find((request) => request.method === 'POST')?.body).toEqual({
+      reason: '기상 악화로 취소합니다.',
+    });
+    await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+  });
+
+  it.each([
+    ['삭제', '공고를 삭제할까요?', '삭제'],
+    ['취소', '공고를 취소할까요?', '공고 취소'],
+  ])(
+    '[JOB-05] Given %s가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 [jobs, mine]이 무효화된다',
+    async (button, title, confirm) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter(
+        myJobsApi({
+          jobs: [JOB_DELETABLE],
+          remove: failure(409, 'INVALID_STATE'),
+          cancel: failure(409, 'INVALID_STATE'),
+        }),
+      );
+      const cells = within(await row());
+
+      await user.click(cells.getByRole('button', { name: button }));
+      const dialog = within(screen.getByRole('dialog', { name: title }));
+      if (button === '취소') {
+        await user.type(dialog.getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
+      }
+      await user.click(dialog.getByRole('button', { name: confirm }));
+
+      expect(await screen.findByText(INVALID_STATE)).toBeVisible();
+      await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+    },
+  );
+
+  async function submitCancel(answer: Answer): Promise<{
+    dialog: HTMLElement;
+    fetchMock: Parameters<typeof requestsOf>[0];
+  }> {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(myJobsApi({ cancel: answer }));
+    const cells = within(await row());
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
+    await user.type(within(dialog).getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
+    await user.click(within(dialog).getByRole('button', { name: '공고 취소' }));
+    return { dialog, fetchMock };
+  }
+
+  it('[JOB-05] Given [취소] 모달에서 확인, When 400 INVALID_INPUT(fieldErrors field reason), Then 모달이 열린 채 입력한 사유가 남고 사유 입력 아래에 서버 fieldErrors[].message가 보인다', async () => {
+    const { dialog, fetchMock } = await submitCancel(
+      failure(400, 'INVALID_INPUT', [{ field: 'reason', message: SERVER_REASON }]),
+    );
+
+    const reason = within(dialog).getByLabelText('취소 사유');
+    await waitFor(() => expect(reason).toHaveAccessibleDescription(SERVER_REASON));
+    expect(dialog).toBeInTheDocument();
+    expect(reason).toHaveValue('기상 악화로 취소합니다.');
+    expect(reason).toHaveFocus();
+    expect(screen.queryByText(INVALID_INPUT)).not.toBeInTheDocument();
+    expect(listRequests(fetchMock)).toBe(1);
+  });
+
+  it('[JOB-05] Given [취소] 모달에서 확인, When 400 INVALID_INPUT이고 fieldErrors가 비었음, Then 모달이 열린 채 상단 오류 박스에 "입력값을 확인해 주세요."가 보인다', async () => {
+    const { dialog } = await submitCancel(failure(400, 'INVALID_INPUT'));
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(INVALID_INPUT);
+    expect(dialog).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('취소 사유')).toHaveValue('기상 악화로 취소합니다.');
+    expect(screen.getAllByText(INVALID_INPUT)).toHaveLength(1);
+  });
+});

@@ -32,7 +32,7 @@ function isJobStatus(value: unknown): value is JobStatus {
   return typeof value === 'string' && Object.hasOwn(JOB_STATUS, value);
 }
 
-function isJobCard(item: JobSummaryResponse): item is JobCard {
+export function isJobCard(item: JobSummaryResponse): item is JobCard {
   return typeof item.id === 'number' && isJobStatus(item.status);
 }
 
@@ -52,7 +52,7 @@ export function useJobSearch(params: JobSearchParams) {
   });
 }
 
-function isApplicationStatus(value: unknown): value is ApplicationStatus {
+export function isApplicationStatus(value: unknown): value is ApplicationStatus {
   return typeof value === 'string' && Object.hasOwn(APPLICATION_STATUS, value);
 }
 

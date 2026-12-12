@@ -46,7 +46,7 @@ function CancelModal({ applicationId, onClose }: { applicationId: number; onClos
           variant="danger"
           className="flex-1"
           disabled={cancel.isPending}
-          onClick={() => cancel.mutate(applicationId, { onSettled: onClose })}
+          onClick={() => cancel.mutate({ applicationId }, { onSettled: onClose })}
         >
           {cancel.isPending ? '처리 중...' : '지원 취소'}
         </Button>

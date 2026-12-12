@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
-import { errorView } from '../../lib/errors';
+import { errorView, showsInForm, type ErrorTrigger } from '../../lib/errors';
 import { ApiError, api } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
@@ -8,7 +8,9 @@ function refreshesData(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 409 || error.status === 404);
 }
 
-function useActionResult(successMessage: string) {
+type ActionTrigger = Exclude<ErrorTrigger, 'query'>;
+
+export function useActionResult(successMessage: string, trigger: ActionTrigger = 'action') {
   const client = useQueryClient();
   const toast = useToast();
   const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
@@ -20,6 +22,9 @@ function useActionResult(successMessage: string) {
       return invalidate(keys);
     },
     failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
+      if (trigger === 'form' && showsInForm(error)) {
+        return;
+      }
       toast.show(errorView(error, 'action').message, 'error');
       if (refreshesData(error)) {
         await invalidate(keys);
@@ -42,12 +47,25 @@ function cancelKeys(applicationId: number): readonly QueryKey[] {
   return [['applications'], ['jobs'], ['schedules', applicationId], ['settlements']];
 }
 
-export function useCancelApplication() {
-  const result = useActionResult('지원을 취소했습니다.');
+export type CancelApplication = { applicationId: number; reason?: string };
+
+export function postReason(reason: string | undefined): RequestInit {
+  if (reason === undefined || reason === '') {
+    return { method: 'POST' };
+  }
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ reason }),
+  };
+}
+
+export function useCancelApplication(trigger: ActionTrigger = 'action') {
+  const result = useActionResult('지원을 취소했습니다.', trigger);
   return useMutation({
-    mutationFn: (applicationId: number) =>
-      api<unknown>(`/api/applications/${applicationId}/cancel`, { method: 'POST' }),
-    onSuccess: (_data, applicationId) => result.succeeded(cancelKeys(applicationId)),
-    onError: (error, applicationId) => result.failed(error, cancelKeys(applicationId)),
+    mutationFn: ({ applicationId, reason }: CancelApplication) =>
+      api<unknown>(`/api/applications/${applicationId}/cancel`, postReason(reason)),
+    onSuccess: (_data, { applicationId }) => result.succeeded(cancelKeys(applicationId)),
+    onError: (error, { applicationId }) => result.failed(error, cancelKeys(applicationId)),
   });
 }
