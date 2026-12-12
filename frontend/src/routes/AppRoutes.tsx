@@ -2,6 +2,7 @@ import { Route, Routes } from 'react-router-dom';
 import { NotFound } from '../components/NotFound';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { SignupPage } from '../pages/auth/SignupPage';
+import { JobDetailPage } from '../pages/jobs/JobDetailPage';
 import { JobSearchPage } from '../pages/jobs/JobSearchPage';
 import { MyPage } from '../pages/my/MyPage';
 import { AdminLayout } from './AdminLayout';
@@ -24,6 +25,7 @@ export function AppRoutes() {
           <Route path="signup" element={<SignupPage />} />
         </Route>
         <Route path="jobs" element={<JobSearchPage />} />
+        <Route path="jobs/:id" element={<JobDetailPage />} />
         <Route element={<RequireAuth />}>
           <Route path="my" element={<MyPage />} />
         </Route>
