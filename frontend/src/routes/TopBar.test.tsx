@@ -239,6 +239,39 @@ describe('상단 바 로그아웃', () => {
     expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
   });
 
+  it('(ID 없음) Given [로그아웃]이 끝남, When 그 뒤 새로 보낸 조회가 401, Then /login?next=로 이동한다 (3절 UNAUTHORIZED 행)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const logout = loggingOut();
+    enter('/my', 'USER', (request) =>
+      request.url === '/api/slow' ? Promise.resolve(json(401, UNAUTHORIZED)) : logout(request),
+    );
+
+    await clickLogout();
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+    await act(() => api('/api/slow').catch(() => null));
+
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
+  });
+
+  it('(ID 없음) Given [로그아웃]이 500으로 실패함, When 그 뒤 새로 보낸 조회가 401, Then /login?next=로 이동한다 (3절 UNAUTHORIZED 행)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    enter('/my', 'USER', ({ method, url }) => {
+      if (method === 'POST' && url === '/api/auth/logout') {
+        return Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }));
+      }
+      return url === '/api/slow' ? Promise.resolve(json(401, UNAUTHORIZED)) : undefined;
+    });
+
+    await clickLogout();
+    await screen.findByRole('alert');
+    await act(() => api('/api/slow').catch(() => null));
+
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
+  });
+
   it('(ID 없음) Given 로그인 상태로 /my에 있고 /jobs 렌더가 느림, When [로그아웃] 클릭, Then /login?next=를 거치지 않고 /jobs에 도착한다 (5절 성공 동작 로그아웃 행)', async () => {
     const { visited } = renderAt({
       path: '/my',
