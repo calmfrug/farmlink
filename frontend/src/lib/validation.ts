@@ -203,3 +203,7 @@ export const optionalReasonRule: Rule<string> = (value) =>
 
 export const lockedUntilRule: Rule<string> = (value) =>
   value <= todayKst() ? '만료일은 오늘 다음 날 이후로 고르세요.' : null;
+
+export const codeRule: Rule<string> = () => null;
+export const codeNameRule: Rule<string> = () => null;
+export const sortOrderRule: Rule<string> = () => null;
