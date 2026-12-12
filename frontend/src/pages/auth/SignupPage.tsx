@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSignup, type SignupRequest } from '../../api/hooks/useAuthMutations';
 import { useCodes } from '../../api/hooks/useCodes';
+import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -173,20 +174,25 @@ export function SignupPage() {
           onBlur={() => form.blur('phone')}
           error={form.errors.phone}
         />
-        <Select
-          label="지역 (선택)"
-          name="regionCode"
-          value={form.values.regionCode}
-          onChange={(event) => form.change('regionCode', event.target.value)}
-          error={form.errors.regionCode}
-        >
-          <option value="">선택하지 않음</option>
-          {regions.data?.map((region) => (
-            <option key={region.code} value={region.code}>
-              {region.codeName}
-            </option>
-          ))}
-        </Select>
+        <div className="flex flex-col gap-4">
+          <Select
+            label="지역 (선택)"
+            name="regionCode"
+            value={form.values.regionCode}
+            onChange={(event) => form.change('regionCode', event.target.value)}
+            error={form.errors.regionCode}
+          >
+            <option value="">선택하지 않음</option>
+            {regions.data?.map((region) => (
+              <option key={region.code} value={region.code}>
+                {region.codeName}
+              </option>
+            ))}
+          </Select>
+          {regions.isError && (
+            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+          )}
+        </div>
         <Agreement
           name="agreeTerms"
           label="이용약관에 동의합니다 (필수)"
