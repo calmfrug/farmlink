@@ -21,6 +21,8 @@ import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ApplicationNotifyRollbackTest extends SpyBeansIntegrationTestBase {
 
@@ -28,6 +30,7 @@ class ApplicationNotifyRollbackTest extends SpyBeansIntegrationTestBase {
 
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired PlatformTransactionManager transactionManager;
 
   @AfterEach
   void cleanUp() {
@@ -57,9 +60,11 @@ class ApplicationNotifyRollbackTest extends SpyBeansIntegrationTestBase {
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(LocalDate.now(clock).plusDays(3)));
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
-    doThrow(new IllegalStateException("notify failed"))
-        .when(notificationService)
-        .notify(any(), any(), any(), any(), any());
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(status ->
+            doThrow(new IllegalStateException("notify failed"))
+                .when(notificationService)
+                .notify(any(), any(), any(), any(), any()));
 
     assertThatThrownBy(() -> applicationService.accept(applicationId, posterId))
         .isInstanceOf(IllegalStateException.class);

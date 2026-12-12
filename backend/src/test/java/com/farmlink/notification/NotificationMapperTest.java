@@ -66,11 +66,11 @@ class NotificationMapperTest extends IntegrationTestBase {
             .max(java.util.Comparator.comparingInt(type -> type.message(title).length()))
             .orElseThrow();
 
-    service.notify(5L, longest, 9L, null, title);
+    service.notify(515_151L, longest, 9L, null, title);
 
     assertThat(
             jdbc.queryForObject(
-                "SELECT message FROM notification WHERE member_id = 5", String.class))
+                "SELECT message FROM notification WHERE member_id = 515151", String.class))
         .isEqualTo(longest.message(title))
         .contains(title);
   }

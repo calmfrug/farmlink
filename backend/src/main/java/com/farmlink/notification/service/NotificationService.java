@@ -16,6 +16,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -29,13 +30,13 @@ public class NotificationService {
     this.clock = clock;
   }
 
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public void notify(
       Long memberId, NotificationType type, Long jobPostId, Long applicationId, String jobTitle) {
     mapper.insert(List.of(memberId), type, type.message(jobTitle), jobPostId, applicationId, now());
   }
 
-  @Transactional
+  @Transactional(propagation = Propagation.MANDATORY)
   public void notifyAll(
       Collection<Long> memberIds, NotificationType type, Long jobPostId, String jobTitle) {
     if (memberIds.isEmpty()) {
