@@ -32,6 +32,9 @@ else skip backend "backend/gradlew 없음"; fi
 
 if [ -f frontend/package.json ]; then
   if [ -d frontend/node_modules ]; then
+    if (cd frontend && node -e 'process.exit(require("./package.json").scripts?.["gen:api"] ? 0 : 1)'); then
+      step "frontend: src/api가 openapi.json과 맞음(gen:api 뒤 git add 필요 여부)" frontend sh -c 'npm run -s gen:api && git diff --exit-code --stat -- src/api'
+    fi
     step "frontend: lint" frontend npm run -s lint
     step "frontend: typecheck" frontend npm run -s typecheck
     step "frontend: test" frontend npm test -- --run
