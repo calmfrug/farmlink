@@ -112,7 +112,9 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
                       .content("{\"content\":\"주차할 곳이 있나요?\"}")));
       Future<String> suspend =
           executor.submit(() -> {
-            questionInService.await(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+            assertThat(questionInService.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
+                .as("문의 요청이 서비스에 들어오기 전에 정지를 보내면 경쟁이 아니다")
+                .isTrue();
             return result(
                 withToken(post("/api/admin/members/{id}/suspend", askerId))
                     .session(admin)
@@ -121,7 +123,7 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
           });
       return new String[] {
         question.get(TIMEOUT_SECONDS, TimeUnit.SECONDS),
-        suspend.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        suspend.get(2 * TIMEOUT_SECONDS, TimeUnit.SECONDS)
       };
     }
   }
