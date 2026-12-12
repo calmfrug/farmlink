@@ -1,7 +1,7 @@
 import { useQuery, type QueryFunctionContext, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, type ReactNode } from 'react';
 import { ApiError, api, redirectToLogin, refreshCsrf } from '../api/client';
-import { meQueryKey } from '../api/queryClient';
+import { csrfQueryKey, meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
 
 type MemberMe = components['schemas']['MemberMe'];
@@ -14,11 +14,9 @@ export type Auth =
   | { status: 'guest' }
   | { status: 'member'; me: Me };
 
-const csrfQueryKey = ['csrf'] as const;
-
 export const AuthContext = createContext<Auth | null>(null);
 
-function isMe(value: unknown): value is Me {
+export function isMe(value: unknown): value is Me {
   return (
     typeof value === 'object' &&
     value !== null &&

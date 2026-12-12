@@ -2,6 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from './apiError';
 
 export const meQueryKey = ['me'] as const;
+export const csrfQueryKey = ['csrf'] as const;
+
+const KEPT_ON_SESSION_CHANGE = new Set<unknown>([meQueryKey[0], csrfQueryKey[0]]);
 
 function isRetryable(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
@@ -24,4 +27,9 @@ export const queryClient = createQueryClient();
 export function clearSession(client: QueryClient = queryClient): void {
   client.setQueryData(meQueryKey, null);
   client.clear();
+}
+
+export function clearCacheExceptMe(client: QueryClient): void {
+  client.removeQueries({ predicate: (query) => !KEPT_ON_SESSION_CHANGE.has(query.queryKey[0]) });
+  client.getMutationCache().clear();
 }

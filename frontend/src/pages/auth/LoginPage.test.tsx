@@ -1,0 +1,230 @@
+import { act, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { meQueryKey } from '../../api/queryClient';
+import { AppRoutes } from '../../routes/AppRoutes';
+import {
+  currentLocation,
+  flushQueryNotifications,
+  json,
+  memberOf,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  type Session,
+} from '../../testing/session';
+
+function failure(status: number, code: string) {
+  return Promise.resolve(json(status, { code, message: '', fieldErrors: [] }));
+}
+
+function loginAnswering(answer: () => Promise<Response>): ApiHandler {
+  return ({ method, url }) =>
+    method === 'POST' && url === '/api/auth/login' ? answer() : undefined;
+}
+
+function loginAs(memberType: 'USER' | 'ADMIN', { csrfAfterLogin = 200 } = {}) {
+  const member = { ...memberOf(memberType), email: 'farmer@example.com' };
+  let loggedIn = false;
+  const handle: ApiHandler = ({ method, url }) => {
+    if (method === 'POST' && url === '/api/auth/login') {
+      loggedIn = true;
+      return Promise.resolve(json(200, member));
+    }
+    if (loggedIn && url === '/api/members/me') {
+      return Promise.resolve(json(200, member));
+    }
+    if (loggedIn && url === '/api/auth/csrf' && csrfAfterLogin !== 200) {
+      return failure(csrfAfterLogin, 'INTERNAL_ERROR');
+    }
+    return undefined;
+  };
+  return { member, handle };
+}
+
+function csrfRequestsAfter(requests: string[], request: string): number {
+  return requests.slice(requests.indexOf(request) + 1).filter((r) => r === 'GET /api/auth/csrf')
+    .length;
+}
+
+function enter(path: string, handle?: ApiHandler, session: Session = 'guest') {
+  return renderAt({ path, session, routes: <AppRoutes />, handle });
+}
+
+async function submitLogin(user = userEvent.setup()) {
+  await user.type(await screen.findByLabelText('이메일'), 'farmer@example.com');
+  await user.type(screen.getByLabelText('비밀번호'), 'farm1234');
+  await user.click(screen.getByRole('button', { name: '로그인' }));
+}
+
+describe('로그인 화면', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-02] Given 로그인 화면, When 올바른 email·password 제출, Then POST /api/auth/login 뒤 GET /api/auth/csrf를 다시 부르고 me 캐시가 응답 값으로 채워진다', async () => {
+    const { member, handle } = loginAs('USER');
+    const { client, fetchMock } = enter('/login', handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(client.getQueryData(meQueryKey)).toEqual(member));
+    const requests = requestsOf(fetchMock);
+    const login = requests.indexOf('POST /api/auth/login');
+    expect(login).toBeGreaterThan(-1);
+    expect(requests.lastIndexOf('GET /api/auth/csrf')).toBeGreaterThan(login);
+    expect(fetchMock.mock.calls[login]?.[1]?.body).toBe(
+      JSON.stringify({ email: 'farmer@example.com', password: 'farm1234' }),
+    );
+  });
+
+  it('(ID 없음) Given 로그인 화면, When 로그인 성공 뒤 화면이 자리 잡음, Then GET /api/auth/csrf는 로그인 뒤 정확히 1번이다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { member, handle } = loginAs('USER');
+    const { client, fetchMock } = enter('/login', handle);
+
+    await submitLogin();
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    await flushQueryNotifications();
+
+    expect(client.getQueryData(meQueryKey)).toEqual(member);
+    expect(csrfRequestsAfter(requestsOf(fetchMock), 'POST /api/auth/login')).toBe(1);
+  });
+
+  it('(ID 없음) Given 로그인 뒤 GET /api/auth/csrf가 500, When 올바른 email·password 제출, Then me가 응답 값으로 채워지고 이동하며 오류 박스·토스트가 없다 (6절 CSRF 토큰 처리 3번)', async () => {
+    const { member, handle } = loginAs('USER', { csrfAfterLogin: 500 });
+    const { client } = enter('/login?next=%2Fmy%2Fjobs', handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(client.getQueryData(meQueryKey)).toEqual(member));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+    await flushQueryNotifications();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it('[MEM-02] Given ?next=/my/jobs, When USER 로그인 성공, Then /my/jobs로 이동한다', async () => {
+    enter('/login?next=%2Fmy%2Fjobs', loginAs('USER').handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+  });
+
+  it('[MEM-02] Given ?next=//evil.com, When USER 로그인 성공, Then /jobs로 이동한다 (6절 next 규칙)', async () => {
+    enter('/login?next=%2F%2Fevil.com', loginAs('USER').handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
+  it('[MEM-02] Given next 없음, When ADMIN 로그인 성공, Then /admin으로 이동한다', async () => {
+    enter('/login', loginAs('ADMIN').handle);
+
+    await submitLogin();
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin'));
+  });
+
+  it('[MEM-02] Given 로그인 API가 401, When 제출, Then 이동하지 않고 폼 상단 오류 박스에 "이메일 또는 비밀번호가 올바르지 않습니다."가 보인다', async () => {
+    enter(
+      '/login',
+      loginAnswering(() => failure(401, 'UNAUTHORIZED')),
+    );
+
+    await submitLogin();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '이메일 또는 비밀번호가 올바르지 않습니다.',
+    );
+    expect(currentLocation()).toBe('/login');
+  });
+
+  it('[MEM-02] Given 로그인 API가 403 ACCOUNT_SUSPENDED, When 제출, Then 폼 상단 오류 박스에 3절 ACCOUNT_SUSPENDED 문구가 보인다', async () => {
+    enter(
+      '/login',
+      loginAnswering(() => failure(403, 'ACCOUNT_SUSPENDED')),
+    );
+
+    await submitLogin();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '정지된 계정입니다. 관리자에게 문의해 주세요.',
+    );
+  });
+
+  it('(ID 없음) Given 로그인 API가 423 LOGIN_LOCKED, When 제출, Then 폼 상단 오류 박스에 3절 문구가 보이고 제출 버튼이 10초 동안 비활성이다', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    enter(
+      '/login',
+      loginAnswering(() => failure(423, 'LOGIN_LOCKED')),
+    );
+
+    await submitLogin(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '로그인 실패가 많아 잠겼습니다. 10분 뒤 다시 시도해 주세요.',
+    );
+    const submit = screen.getByRole('button', { name: '로그인' });
+    expect(submit).toBeDisabled();
+    act(() => {
+      vi.advanceTimersByTime(9_000);
+    });
+    expect(submit).toBeDisabled();
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(submit).toBeEnabled();
+  });
+
+  it('[MEM-02] Given 제출 중, When 응답 대기, Then [로그인] 버튼이 비활성이다 (4.2)', async () => {
+    enter(
+      '/login',
+      loginAnswering(() => new Promise<Response>(() => {})),
+    );
+    const submit = await screen.findByRole('button', { name: '로그인' });
+
+    await submitLogin();
+
+    expect(submit).toBeDisabled();
+    expect(submit).toHaveTextContent('처리 중...');
+  });
+
+  it('[MEM-02] Given ?signup=1, When 로그인 화면 렌더, Then 폼 위에 "가입했습니다. 로그인하세요."가 보인다', async () => {
+    enter('/login?signup=1');
+
+    const notice = await screen.findByText('가입했습니다. 로그인하세요.');
+    const form = screen.getByRole('form', { name: '로그인' });
+
+    expect(notice).toBeVisible();
+    expect(notice.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('[MEM-02] Given ?signup=1 없음, When 로그인 화면 렌더, Then 가입 안내가 보이지 않는다', async () => {
+    enter('/login');
+
+    await screen.findByRole('form', { name: '로그인' });
+
+    expect(screen.queryByText('가입했습니다. 로그인하세요.')).not.toBeInTheDocument();
+  });
+
+  it('[MEM-02] Given 로그인 화면, When 렌더, Then 폼 아래에 4.2의 임시 비밀번호 안내 문구가 보인다', async () => {
+    enter('/login');
+
+    const form = await screen.findByRole('form', { name: '로그인' });
+    const notice = screen.getByText(
+      '비밀번호를 잊으셨다면 관리자에게 임시 비밀번호 발급을 요청하세요.',
+    );
+
+    expect(notice).toBeVisible();
+    expect(notice.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  });
+
+  it('[MEM-02] Given 로그인 상태 USER, When /login 진입, Then /jobs로 이동한다 (GuestOnly)', async () => {
+    enter('/login', undefined, 'USER');
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.queryByRole('form', { name: '로그인' })).not.toBeInTheDocument();
+  });
+});

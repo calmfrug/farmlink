@@ -1,11 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
 import { createQueryClient } from '../api/queryClient';
 import type { components } from '../api/schema';
 import { AuthProvider } from '../auth/AuthContext';
+import { ToastProvider } from '../components/Toast';
 
 type MemberMe = components['schemas']['MemberMe'];
 
@@ -46,9 +47,30 @@ export function urlOf(input: RequestInfo | URL): string {
   return input instanceof URL ? input.href : input.url;
 }
 
-export function stubSession(session: Session) {
-  const fetchMock = vi.fn<typeof fetch>((input) => {
+export type ApiHandler = (request: {
+  method: string;
+  url: string;
+  body: unknown;
+}) => Promise<Response> | undefined;
+
+function bodyOf(init: RequestInit | undefined): unknown {
+  return typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+}
+
+export function requestsOf(fetchMock: ReturnType<typeof stubSession>): string[] {
+  return fetchMock.mock.calls.map(
+    ([input, init]) => `${(init?.method ?? 'GET').toUpperCase()} ${urlOf(input)}`,
+  );
+}
+
+export function stubSession(session: Session, handle?: ApiHandler) {
+  const fetchMock = vi.fn<typeof fetch>((input, init) => {
     const url = urlOf(input);
+    const method = (init?.method ?? 'GET').toUpperCase();
+    const handled = handle?.({ method, url, body: bodyOf(init) });
+    if (handled !== undefined) {
+      return handled;
+    }
     if (url === '/api/auth/csrf') {
       return Promise.resolve(json(200, { headerName: 'X-XSRF-TOKEN', token: 'csrf-token' }));
     }
@@ -61,11 +83,15 @@ export function stubSession(session: Session) {
   return fetchMock;
 }
 
-function LocationProbe() {
+function LocationProbe({ visited }: { visited: string[] }) {
   const location = useLocation();
+  const current = location.pathname + location.search;
+  useEffect(() => {
+    visited.push(current);
+  }, [visited, current]);
   return (
     <output data-testid="location" hidden>
-      {location.pathname + location.search}
+      {current}
     </output>
   );
 }
@@ -78,24 +104,29 @@ export function renderAt({
   path,
   session,
   routes,
+  handle,
 }: {
   path: string;
   session: Session;
   routes: ReactNode;
+  handle?: ApiHandler;
 }) {
-  const fetchMock = stubSession(session);
+  const fetchMock = stubSession(session, handle);
   const client = createQueryClient();
+  const visited: string[] = [];
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
-          {routes}
-          <LocationProbe />
-        </MemoryRouter>
+        <ToastProvider>
+          <MemoryRouter initialEntries={[path]} useTransitions={false}>
+            {routes}
+            <LocationProbe visited={visited} />
+          </MemoryRouter>
+        </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>,
   );
-  return { client, fetchMock };
+  return { client, fetchMock, visited };
 }
 
 export function flushQueryNotifications(): Promise<void> {
