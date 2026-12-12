@@ -94,6 +94,23 @@ class ApplicationPartyAccessServiceTest {
     verify(mapper, never()).findByJobRows(any(), any(), any(), anyInt(), anyLong());
   }
 
+  @Test
+  @DisplayName("[GRD-07] 구인자 본인의 지원 목록 조회는 공고 조회 가능 여부(requireViewable)를 보지 않는다")
+  void listByJobByPosterSkipsViewableCheck() {
+    when(jobService.requireViewable(JOB_ID, new Viewer(POSTER_ID, false)))
+        .thenReturn(
+            new JobView(
+                JOB_ID,
+                POSTER_ID,
+                JobStatus.OPEN,
+                LocalDate.of(2031, 4, 10),
+                LocalDate.of(2031, 4, 11)));
+
+    service.listByJob(JOB_ID, POSTER_ID, null, new PageRequest(0, 20));
+
+    verify(jobService, never()).requireViewable(any(), any());
+  }
+
   private void assertForbidden(Runnable call) {
     assertThatThrownBy(call::run)
         .isInstanceOfSatisfying(
