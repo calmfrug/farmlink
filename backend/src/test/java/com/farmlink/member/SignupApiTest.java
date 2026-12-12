@@ -310,6 +310,13 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-10] (ADR-042) agreeTerms가 빈 문자열이면 값 없음으로 받아 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
+  void termsEmptyString() throws Exception {
+    expectInvalid(body("agreeTerms", ""), "agreeTerms", REQUIRED);
+  }
+
+  @Test
   @DisplayName("[MEM-10] agreeTerms가 null이면 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
   void termsNull() throws Exception {
     expectInvalid(body("agreeTerms", null), "agreeTerms", REQUIRED);

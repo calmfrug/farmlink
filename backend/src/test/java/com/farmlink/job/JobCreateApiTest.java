@@ -24,6 +24,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -37,6 +38,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional
 class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
+  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
 
   @Autowired MockMvc mockMvc;
@@ -183,6 +185,19 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors").isEmpty());
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"headcount", "startTime"})
+  @DisplayName("[JOB-01] (ADR-042) 숫자·시간 필드가 빈 문자열이면 값 없음으로 받아 400 INVALID_INPUT이고 그 field의 필수 문구다")
+  void emptyStringScalar(String field) throws Exception {
+    create(body(field, ""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(REQUIRED)));
 
     assertThat(jobCount()).isZero();
   }
