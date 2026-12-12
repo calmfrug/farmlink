@@ -16,11 +16,13 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobQuestion;
 import com.farmlink.job.domain.JobQuestionRow;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobAnswerRequest;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
+import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.job.service.JobQuestionService;
 import com.farmlink.job.service.JobService;
@@ -55,12 +57,14 @@ class JobQuestionServiceTest {
   private static final String ANSWER = "네, 창고 앞 공터에 세우시면 됩니다.";
 
   private final JobQuestionMapper mapper = mock(JobQuestionMapper.class);
+  private final JobMapper jobMapper = mock(JobMapper.class);
   private final JobService jobService = mock(JobService.class);
   private final MemberService memberService = mock(MemberService.class);
   private final MemberBlockPolicy blockPolicy = mock(MemberBlockPolicy.class);
   private final JobQuestionService service =
       new JobQuestionService(
           mapper,
+          jobMapper,
           jobService,
           memberService,
           new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
@@ -196,6 +200,15 @@ class JobQuestionServiceTest {
   }
 
   private void givenViewableJob(long viewerId) {
+    when(jobMapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID,
+                POSTER_ID,
+                JobStatus.CLOSED,
+                FIRST_WORK_DATE,
+                FIRST_WORK_DATE,
+                MemberStatus.ACTIVE));
     when(jobService.requireViewable(JOB_ID, new Viewer(viewerId, false)))
         .thenReturn(
             new JobView(JOB_ID, POSTER_ID, JobStatus.CLOSED, FIRST_WORK_DATE, FIRST_WORK_DATE));

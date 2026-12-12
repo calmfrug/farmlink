@@ -11,13 +11,14 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobQuestion;
 import com.farmlink.job.domain.JobQuestionRow;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.JobAnswerRequest;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobQuestionAsker;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
-import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
+import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
@@ -37,6 +38,7 @@ public class JobQuestionService {
   private static final String QUESTION_BLOCKED = "차단 관계인 회원의 공고에는 문의할 수 없습니다.";
 
   private final JobQuestionMapper mapper;
+  private final JobMapper jobMapper;
   private final JobService jobService;
   private final MemberService memberService;
   private final MemberBlockPolicy blockPolicy;
@@ -44,11 +46,13 @@ public class JobQuestionService {
 
   public JobQuestionService(
       JobQuestionMapper mapper,
+      JobMapper jobMapper,
       JobService jobService,
       MemberService memberService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       Clock clock) {
     this.mapper = mapper;
+    this.jobMapper = jobMapper;
     this.jobService = jobService;
     this.memberService = memberService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
@@ -91,8 +95,12 @@ public class JobQuestionService {
   public JobQuestionItem answer(
       Long jobId, Long questionId, Long posterId, JobAnswerRequest request) {
     Viewer poster = new Viewer(posterId, false);
-    JobView job = jobService.requireViewable(jobId, poster);
+    JobViewRow job = jobMapper.findViewRow(jobId);
+    if (job == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
     if (!posterId.equals(job.posterId())) {
+      jobService.requireViewable(jobId, poster);
       throw new BusinessException(ErrorCode.FORBIDDEN);
     }
     requireOfJob(jobId, questionId);
