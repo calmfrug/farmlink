@@ -7,7 +7,7 @@ import java.time.temporal.ChronoUnit;
 
 public class ValidPeriodValidator implements ConstraintValidator<ValidPeriod, DatePeriod> {
 
-  private boolean limitDays;
+  private boolean limitDays = true;
 
   @Override
   public void initialize(ValidPeriod annotation) {
