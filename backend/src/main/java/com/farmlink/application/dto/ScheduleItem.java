@@ -2,6 +2,7 @@ package com.farmlink.application.dto;
 
 import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CheckedBy;
+import com.farmlink.application.domain.CheckinType;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 
@@ -12,4 +13,9 @@ public record ScheduleItem(
     Attendance attendance,
     OffsetDateTime checkedAt,
     CheckedBy checkedBy,
-    OffsetDateTime noShowFrom) {}
+    OffsetDateTime noShowFrom,
+    OffsetDateTime checkinAt,
+    CheckinType checkinType,
+    String checkinCode,
+    boolean checkinAvailable,
+    boolean codeInputAvailable) {}

@@ -14,6 +14,8 @@ import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.CheckInRequest;
+import com.farmlink.application.dto.CheckInResult;
 import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -490,6 +492,11 @@ public class ApplicationService {
         finish.settlementId());
   }
 
+  @Transactional
+  public CheckInResult checkIn(Long scheduleId, Long workerId, CheckInRequest request) {
+    throw new UnsupportedOperationException();
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public FinishResult finishIfAllChecked(Long applicationId, LocalDateTime now) {
     List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
@@ -524,7 +531,12 @@ public class ApplicationService {
             .workDate()
             .atTime(schedule.startTime())
             .atZone(ClockConfig.SERVICE_ZONE)
-            .toOffsetDateTime());
+            .toOffsetDateTime(),
+        null,
+        null,
+        null,
+        false,
+        false);
   }
 
   private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {

@@ -6,10 +6,14 @@ import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationRejectRequest;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.CheckInRequest;
+import com.farmlink.application.dto.CheckInResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.security.LoginMember;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -93,5 +97,17 @@ public class ApplicationController {
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody AttendanceRequest request) {
     return applicationService.checkAttendance(id, login.id(), request);
+  }
+
+  @PostMapping("/api/schedules/{id:\\d+}/check-in")
+  ScheduleItem checkIn(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @RequestBody CheckInRequest request) {
+    return switch (applicationService.checkIn(id, login.id(), request)) {
+      case CheckInResult.CheckedIn checkedIn -> checkedIn.schedule();
+      case CheckInResult.CodeMismatch mismatch ->
+          throw new BusinessException(ErrorCode.INVALID_INPUT);
+    };
   }
 }
