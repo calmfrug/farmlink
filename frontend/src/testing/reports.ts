@@ -9,14 +9,19 @@ export const REPORT_REASONS = [
 
 export const REPORT_CONTENT = '약속한 시간에 나타나지 않았습니다.';
 
-export function withReportApi(handle: ApiHandler, sent: SentReport[]): ApiHandler {
+export function withReportApi(
+  handle: ApiHandler,
+  sent: SentReport[],
+  create: () => Response = () => json(201, {}),
+  reasons: () => Response = () => json(200, REPORT_REASONS),
+): ApiHandler {
   return (request) => {
     if (request.method === 'GET' && request.url === '/api/codes/REPORT_REASON') {
-      return Promise.resolve(json(200, REPORT_REASONS));
+      return Promise.resolve(reasons());
     }
     if (request.method === 'POST' && request.url === '/api/reports') {
       sent.push(request);
-      return Promise.resolve(json(201, {}));
+      return Promise.resolve(create());
     }
     return handle(request);
   };

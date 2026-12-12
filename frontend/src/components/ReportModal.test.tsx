@@ -2,16 +2,10 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { REPORT_CONTENT, withReportApi, type SentReport } from '../testing/reports';
 import { json, renderAt, type ApiHandler } from '../testing/session';
 import { ReportModal } from './ReportModal';
 
-const REASONS = [
-  { code: 'NO_SHOW', codeName: '노쇼' },
-  { code: 'ABUSE', codeName: '폭언' },
-];
-const CONTENT = '약속한 시간에 나타나지 않았습니다.';
-
-type Sent = { method: string; url: string; body: unknown };
 type Answer = () => Response;
 
 function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
@@ -19,20 +13,11 @@ function failure(status: number, code: string, fieldErrors: readonly unknown[] =
 }
 
 function reportApi({
-  create = () => json(201, {}),
+  create,
+  reasons,
   sent = [],
-}: { create?: Answer; sent?: Sent[] } = {}): ApiHandler {
-  return (request) => {
-    const { method, url } = request;
-    if (method === 'GET' && url === '/api/codes/REPORT_REASON') {
-      return Promise.resolve(json(200, REASONS));
-    }
-    if (method === 'POST' && url === '/api/reports') {
-      sent.push(request);
-      return Promise.resolve(create());
-    }
-    return undefined;
-  };
+}: { create?: Answer; reasons?: Answer; sent?: SentReport[] } = {}): ApiHandler {
+  return withReportApi(() => undefined, sent, create, reasons);
 }
 
 type Ids = { targetId: number; jobPostId?: number; applicationId?: number };
@@ -46,7 +31,7 @@ function enter(handle: ApiHandler, ids: Ids = { targetId: 12 }) {
   return renderAt({ path: '/', session: 'USER', routes: <Host ids={ids} />, handle });
 }
 
-async function fill(user: ReturnType<typeof userEvent.setup>, content = CONTENT) {
+async function fill(user: ReturnType<typeof userEvent.setup>, content = REPORT_CONTENT) {
   const dialog = within(await screen.findByRole('dialog'));
   await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
   await user.type(dialog.getByLabelText('신고 내용'), content);
@@ -66,9 +51,22 @@ describe('신고 모달', () => {
     expect(dialog.getByRole('option', { name: '폭언' })).toBeVisible();
   });
 
+  it('[RPT-01] Given 사유 유형 코드 조회가 500, When 모달 열림, Then 오류와 [다시 시도]가 보이고 모달의 [신고하기]는 비활성이며 요청하지 않는다', async () => {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(reportApi({ sent, reasons: failure(500, 'INTERNAL') }));
+    const dialog = within(await screen.findByRole('dialog'));
+
+    expect(await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 })).toBeVisible();
+    const submit = dialog.getByRole('button', { name: '신고하기' });
+    expect(submit).toBeDisabled();
+    await user.click(submit);
+    expect(sent).toHaveLength(0);
+  });
+
   it('[RPT-01] Given reasonType이나 content가 비어 있음, When [신고하기], Then 요청하지 않고 그 필드 아래 필수 문구다', async () => {
     const user = userEvent.setup();
-    const sent: Sent[] = [];
+    const sent: SentReport[] = [];
     enter(reportApi({ sent }));
     const dialog = within(await screen.findByRole('dialog'));
     await dialog.findByRole('option', { name: '노쇼' });
@@ -88,7 +86,7 @@ describe('신고 모달', () => {
 
   it('[RPT-01] Given 공고 상세 진입(targetId, jobPostId), When 제출, Then 본문에 그 값과 reasonType, content가 있고 applicationId는 없다', async () => {
     const user = userEvent.setup();
-    const sent: Sent[] = [];
+    const sent: SentReport[] = [];
     enter(reportApi({ sent }), { targetId: 12, jobPostId: 101 });
     const dialog = await fill(user);
 
@@ -99,20 +97,20 @@ describe('신고 모달', () => {
       targetId: 12,
       jobPostId: 101,
       reasonType: 'NO_SHOW',
-      content: CONTENT,
+      content: REPORT_CONTENT,
     });
   });
 
   it('[RPT-01] Given targetId만 있음, When 제출, Then 본문에 jobPostId와 applicationId가 없다', async () => {
     const user = userEvent.setup();
-    const sent: Sent[] = [];
+    const sent: SentReport[] = [];
     enter(reportApi({ sent }), { targetId: 12 });
     const dialog = await fill(user);
 
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ targetId: 12, reasonType: 'NO_SHOW', content: CONTENT });
+    expect(sent[0]?.body).toEqual({ targetId: 12, reasonType: 'NO_SHOW', content: REPORT_CONTENT });
   });
 
   it("[RPT-01] Given 제출 성공, When [신고하기], Then 모달이 닫히고 토스트 \"신고를 접수했습니다.\" 뒤 ['reports', 'mine']가 무효화된다", async () => {
@@ -200,7 +198,7 @@ describe('신고 모달', () => {
     '[RPT-01] Given [취소], When %s, Then 요청 없이 모달이 닫힌다',
     async (how) => {
       const user = userEvent.setup();
-      const sent: Sent[] = [];
+      const sent: SentReport[] = [];
       enter(reportApi({ sent }));
       const dialog = within(await screen.findByRole('dialog'));
 
