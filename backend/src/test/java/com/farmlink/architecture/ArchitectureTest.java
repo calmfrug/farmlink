@@ -9,6 +9,7 @@ import com.farmlink.fakea.mapper.MapperUsingService;
 import com.farmlink.fakea.service.ServiceReadingSystemTime;
 import com.farmlink.fakea.service.ServiceUsingCommonMapper;
 import com.farmlink.fakea.service.ServiceUsingOtherDomainMapper;
+import com.farmlink.notification.fake.NotificationUsingJob;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -25,6 +26,7 @@ class ArchitectureTest {
           ArchitectureRules.serviceDoesNotDependOnOtherDomainMapper(),
           ArchitectureRules.lowerLayersDoNotDependOnUpperLayers(),
           ArchitectureRules.commonDoesNotDependOnDomains(),
+          ArchitectureRules.notificationDoesNotDependOnOtherDomains(),
           ArchitectureRules.timeIsReadFromInjectedClock());
 
   @Test
@@ -94,6 +96,16 @@ class ArchitectureTest {
     JavaClasses classes = new ClassFileImporter().importClasses(ServiceReadingSystemTime.class);
 
     assertThatThrownBy(() -> ArchitectureRules.timeIsReadFromInjectedClock().check(classes))
+        .isInstanceOf(AssertionError.class);
+  }
+
+  @Test
+  @DisplayName("notification이 다른 도메인 패키지를 의존하면 위반이다")
+  void notificationToOtherDomainFails() {
+    JavaClasses classes = new ClassFileImporter().importClasses(NotificationUsingJob.class);
+
+    assertThatThrownBy(
+            () -> ArchitectureRules.notificationDoesNotDependOnOtherDomains().check(classes))
         .isInstanceOf(AssertionError.class);
   }
 }
