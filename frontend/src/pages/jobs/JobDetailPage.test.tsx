@@ -187,7 +187,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(requestsOf(fetchMock)).not.toContain('POST /api/jobs/101/applications');
   });
 
-  it('[APP-01] Given ADMIN, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없다 (판정 2)', async () => {
+  it('[APP-01][RPT-01] Given ADMIN, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없다 (판정 2)', async () => {
     enter(detailApi(), 'ADMIN');
     await loaded();
 
@@ -196,7 +196,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
   });
 
-  it('[APP-01] Given poster.id가 내 id, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없고 작성자 안내가 보인다 (판정 3)', async () => {
+  it('[APP-01][RPT-02] Given poster.id가 내 id, When 렌더, Then 지원 버튼, [프로필], [신고하기]가 없고 작성자 안내가 보인다 (판정 3)', async () => {
     enter(detailApi({ detail: ok(200, OWN) }));
     await loaded();
 
@@ -482,19 +482,5 @@ describe('공고 상세 /jobs/:id 신고', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
-  });
-
-  it('[RPT-01] Given ADMIN이 공고 상세를 봄, When 렌더, Then [신고하기]가 없다', async () => {
-    enter(detailApi(), 'ADMIN');
-    await loaded();
-
-    expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
-  });
-
-  it('[RPT-02] Given 대상이 나 자신(본인 공고 상세), When 렌더, Then [신고하기]가 없다', async () => {
-    enter(detailApi({ detail: ok(200, OWN) }));
-    await loaded();
-
-    expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
   });
 });

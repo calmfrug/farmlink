@@ -14,6 +14,8 @@ import { GlassModal } from './ui/glass/GlassModal';
 
 type ReportValues = { reasonType: string; content: string };
 
+const INITIAL: ReportValues = { reasonType: '', content: '' };
+
 const RULES: Rules<ReportValues> = {
   reasonType: [required],
   content: [reportContentRule],
@@ -30,9 +32,7 @@ function serverMessageOutsideForm(error: unknown): string | null {
   if (!(error instanceof ApiError) || error.code !== 'INVALID_INPUT') {
     return null;
   }
-  const outside = error.fieldErrors.filter(
-    ({ field }) => field !== 'reasonType' && field !== 'content',
-  );
+  const outside = error.fieldErrors.filter(({ field }) => !Object.hasOwn(INITIAL, field));
   return outside.length === 0 ? null : outside.map(({ message }) => message).join(' ');
 }
 
@@ -40,7 +40,7 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
   const formId = useId();
   const reasons = useCodes('REPORT_REASON');
   const create = useCreateReport();
-  const form = useForm<ReportValues>({ reasonType: '', content: '' }, RULES);
+  const form = useForm<ReportValues>(INITIAL, RULES);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -84,7 +84,7 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
           form={formId}
           variant="danger"
           className="flex-1"
-          disabled={create.isPending}
+          disabled={create.isPending || reasons.isError}
         >
           {create.isPending ? '처리 중...' : '신고하기'}
         </Button>

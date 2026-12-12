@@ -57,7 +57,9 @@ describe('신고 모달', () => {
     enter(reportApi({ sent, reasons: failure(500, 'INTERNAL') }));
     const dialog = within(await screen.findByRole('dialog'));
 
-    expect(await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 })).toBeVisible();
+    expect(
+      await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
+    ).toBeVisible();
     const submit = dialog.getByRole('button', { name: '신고하기' });
     expect(submit).toBeDisabled();
     await user.click(submit);

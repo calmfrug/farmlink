@@ -1,5 +1,5 @@
 import { useSearchParams } from 'react-router-dom';
-import { useMyReports, type MyReportView } from '../../api/hooks/useReports';
+import { useMyReports, type MyReportsParams, type MyReportView } from '../../api/hooks/useReports';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
@@ -43,7 +43,7 @@ function ReportList({
   page,
   onPage,
 }: {
-  params: Readonly<Record<string, string>>;
+  params: MyReportsParams;
   page: number;
   onPage: (page: number) => void;
 }) {

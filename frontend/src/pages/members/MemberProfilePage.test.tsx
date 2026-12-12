@@ -157,7 +157,7 @@ describe('회원 프로필 /members/:id', () => {
     expect(await screen.findByRole('button', { name: '신고하기' })).toBeVisible();
   });
 
-  it('[REV-01] Given id가 내 id, When 렌더, Then [신고하기]가 없다', async () => {
+  it('[REV-01][RPT-02] Given id가 내 id, When 렌더, Then [신고하기]가 없다', async () => {
     enter(
       (request) =>
         request.url === '/api/members/1/profile'
@@ -194,20 +194,5 @@ describe('회원 프로필 /members/:id 신고', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
-  });
-
-  it('[RPT-02] Given 대상이 나 자신(내 프로필), When 렌더, Then [신고하기]가 없다', async () => {
-    enter(
-      (request) =>
-        request.url === '/api/members/1/profile'
-          ? Promise.resolve(json(200, { ...PROFILE, id: 1 }))
-          : request.url.startsWith('/api/members/1/reviews?')
-            ? Promise.resolve(json(200, page([])))
-            : undefined,
-      '/members/1',
-    );
-
-    await screen.findByRole('heading', { name: '김농부' });
-    expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
   });
 });
