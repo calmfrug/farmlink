@@ -60,6 +60,22 @@ describe('StarRating', () => {
     expect(checked()).toBe('1점');
   });
 
+  it.each([
+    ['ArrowRight', '2점'],
+    ['ArrowUp', '2점'],
+    ['ArrowLeft', '1점'],
+    ['ArrowDown', '1점'],
+  ])('[REV-01] Given 값 0에서 첫 별에 포커스, When %s, Then %s이다', async (key, expected) => {
+    const user = userEvent.setup();
+    render(<Harness />);
+    await user.tab();
+
+    await user.keyboard(`{${key}}`);
+
+    expect(checked()).toBe(expected);
+    expect(screen.getByRole('radio', { name: expected })).toHaveFocus();
+  });
+
   it('[REV-01] Given 선택 없음, When Tab, Then 첫 별이 포커스를 받는다', async () => {
     const user = userEvent.setup();
     render(<Harness />);

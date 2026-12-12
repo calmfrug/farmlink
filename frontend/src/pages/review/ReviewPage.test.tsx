@@ -215,6 +215,45 @@ describe('평가 /applications/:id/review 저장', () => {
     expect(sent.find((request) => request.method === 'POST')?.body).toEqual({ rating: 5 });
   });
 
+  it('[REV-01] Given comment가 공백만, When [저장], Then 본문에 rating만 있다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(reviewApi({ sent }));
+
+    await pickRating(user, 5);
+    await user.type(screen.getByLabelText(/평가 내용/), '   ');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(sent.some((request) => request.method === 'POST')).toBe(true));
+    expect(sent.find((request) => request.method === 'POST')?.body).toEqual({ rating: 5 });
+  });
+
+  it('[REV-01] Given comment 앞뒤에 공백, When [저장], Then 입력 그대로 보낸다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(reviewApi({ sent }));
+
+    await pickRating(user, 5);
+    await user.type(screen.getByLabelText(/평가 내용/), ' 좋아요 ');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(sent.some((request) => request.method === 'POST')).toBe(true));
+    expect(sent.find((request) => request.method === 'POST')?.body).toEqual({
+      rating: 5,
+      comment: ' 좋아요 ',
+    });
+  });
+
+  it('[REV-01] Given rating 미선택, When [저장], Then 첫 별에 포커스한다', async () => {
+    const user = userEvent.setup();
+    enter(reviewApi());
+
+    await user.click(await screen.findByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('별점을 고르세요.')).toBeVisible();
+    expect(screen.getByRole('radio', { name: '1점' })).toHaveFocus();
+  });
+
   it('[REV-01] Given rating 미선택, When [저장], Then 요청하지 않고 "별점을 고르세요."다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

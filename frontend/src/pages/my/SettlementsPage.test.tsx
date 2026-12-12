@@ -240,7 +240,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '취소' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
 
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
