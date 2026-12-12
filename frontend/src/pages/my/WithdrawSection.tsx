@@ -64,6 +64,7 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
     <GlassModal
       title={TITLE}
       description={NOTICE}
+      closeDisabled={withdraw.isPending}
       onClose={onClose}
       actions={
         <Button
