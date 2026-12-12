@@ -1,10 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { api, setNavigator } from '../../api/client';
 import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
+  flushQueryNotifications,
   json,
   renderAt,
   requestsOf,
@@ -257,6 +259,25 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(bodies.update).toEqual([{ name: '박농부' }, { name: '김농부' }]);
   });
 
+  it('[MEM-03] Given name을 바꾼 저장이 500으로 실패, When 같은 값으로 다시 [저장], Then 두 번째 PATCH /api/members/me 본문에도 name이 있다', async () => {
+    const answers = [failure(500, 'INTERNAL_ERROR'), ok(200, USER_ME)];
+    const { handle, bodies } = myPageApi({ update: () => (answers.shift() ?? ok(200, USER_ME))() });
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    const name = within(info).getByLabelText('이름');
+
+    await user.clear(name);
+    await user.type(name, '박농부');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(bodies.update).toHaveLength(1));
+    await waitFor(() => expect(within(info).getByRole('button', { name: '저장' })).toBeEnabled());
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(bodies.update).toEqual([{ name: '박농부' }, { name: '박농부' }]);
+  });
+
   it('[MEM-03] Given me.regionCode가 GET /api/codes/REGION 목록에 없음, When 렌더, Then 지역 선택에 me.regionName이 선택되어 보이고 그대로 [저장]하면 본문에 regionCode가 없다', async () => {
     const { handle, bodies } = myPageApi({
       me: { ...USER_ME, regionCode: '41', regionName: '경기' },
@@ -412,6 +433,29 @@ describe('마이페이지 등급', () => {
     expect(manual).toHaveTextContent('우수 활동 인정');
   });
 
+  it('[GRD-04] Given 이력이 한 쪽뿐인데 page=2(content 빈 배열, totalElements 2), When 렌더, Then 빈 상태 문구 대신 페이지 이동이 보인다 (5절 목록 URL)', async () => {
+    enter(
+      myPageApi({
+        history: ok(200, { content: [], page: 1, size: 20, totalElements: 2, totalPages: 1 }),
+      }).handle,
+      { path: '/my?page=2' },
+    );
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(within(grade).queryByText('등급 변경 이력이 없습니다.')).not.toBeInTheDocument();
+  });
+
+  it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 표가 보인다', async () => {
+    const withoutTotal = { content: HISTORY, page: 0, size: 20, totalPages: 1 };
+    enter(myPageApi({ history: ok(200, withoutTotal) }).handle);
+    const section = await region('등급');
+
+    expect(await within(section).findByText('우수 활동 인정')).toBeVisible();
+    expect(within(section).queryByText('등급 변경 이력이 없습니다.')).toBeNull();
+  });
+
   it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없습니다."가 보인다', async () => {
     enter(myPageApi().handle);
 
@@ -472,6 +516,69 @@ describe('마이페이지 탈퇴', () => {
     expect(requests.lastIndexOf('GET /api/auth/csrf')).toBeGreaterThan(
       requests.indexOf('DELETE /api/members/me'),
     );
+  });
+
+  it('[MEM-04] Given 등급 이력 조회가 진행 중, When 탈퇴가 끝난 뒤 그 조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    let answerHistory: (response: Response) => void = () => undefined;
+    const pendingHistory: Answer = () =>
+      new Promise<Response>((resolve) => {
+        answerHistory = resolve;
+      });
+    const { handle } = myPageApi({ history: pendingHistory });
+    const { fetchMock, visited, user, dialog } = await openWithdraw(handle);
+    await waitFor(() =>
+      expect(requestsOf(fetchMock)).toContain('GET /api/members/me/grade-history?page=0'),
+    );
+
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+    expect(await screen.findByText('탈퇴했습니다.')).toBeVisible();
+    answerHistory(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }));
+    await flushQueryNotifications();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
+    expect(currentLocation()).toBe('/jobs');
+  });
+
+  it('[MEM-04] Given 세션이 이미 끝남, When 탈퇴 요청 자신이 401, Then /login?next=로 이동한다 (3절 UNAUTHORIZED 행)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const { user, dialog } = await openWithdraw(
+      myPageApi({ withdraw: failure(401, 'UNAUTHORIZED') }).handle,
+    );
+
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/)),
+    );
+  });
+
+  it('[MEM-04] Given 탈퇴가 400 INVALID_INPUT으로 실패함, When 그 뒤 새로 보낸 조회가 401, Then /login?next=로 이동한다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const { handle } = myPageApi({
+      withdraw: failure(400, 'INVALID_INPUT', [
+        { field: 'password', message: '비밀번호가 맞지 않습니다.' },
+      ]),
+    });
+    const { user, dialog } = await openWithdraw((request) =>
+      request.url === '/api/slow'
+        ? Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }))
+        : handle(request),
+    );
+    const password = within(dialog).getByLabelText('비밀번호');
+
+    await user.type(password, 'wrong1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+    await waitFor(() => expect(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다.'));
+    await act(() => api('/api/slow').catch(() => null));
+
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });
 
   it('[MEM-04] Given 탈퇴가 400 INVALID_INPUT이고 fieldErrors에 password, When 확인, Then 모달 안 비밀번호 입력 아래 서버 문구가 보이고 모달이 열려 있다', async () => {

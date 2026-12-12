@@ -247,10 +247,12 @@ function JobResults({
   params,
   page,
   onPage,
+  onReset,
 }: {
   params: JobSearchParams;
   page: number;
   onPage: (page: number) => void;
+  onReset: () => void;
 }) {
   const jobs = useJobSearch(params);
   if (jobs.isPending) {
@@ -263,7 +265,7 @@ function JobResults({
     return (
       <EmptyState
         message="조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요."
-        link={{ to: '/jobs', label: '초기화' }}
+        link={{ to: '/jobs', label: '초기화', onClick: onReset }}
       />
     );
   }
@@ -290,6 +292,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
   const filters = filterValuesOf(query);
+  const [resetCount, setResetCount] = useState(0);
 
   function changePage(next: number): void {
     setSearch((current) => {
@@ -302,7 +305,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   return (
     <>
       <FilterBar
-        key={JSON.stringify(filters)}
+        key={`${resetCount} ${JSON.stringify(filters)}`}
         codes={codes}
         initial={filters}
         urlRangeError={request.kind === 'invalidRange' ? request.message : null}
@@ -328,6 +331,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
             params={Object.fromEntries(request.params)}
             page={query.page}
             onPage={changePage}
+            onReset={() => setResetCount((count) => count + 1)}
           />
         )}
       </section>

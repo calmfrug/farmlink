@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -280,6 +281,23 @@ class SignupApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-10] (ADR-042) agreeTerms가 문자열 \"true\"나 숫자 1이면 400 INVALID_INPUT이고 fieldErrors는 빈 배열이며 회원이 생기지 않는다")
+  void termsNotJsonBoolean() throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    for (Object value : List.of("true", 1)) {
+      signup(body("agreeTerms", value))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+          .andExpect(jsonPath("$.fieldErrors").isEmpty());
+    }
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
+  }
+
+  @Test
   @DisplayName("[MEM-10] agreePrivacy가 false면 400 INVALID_INPUT(agreePrivacy, 동의 문구)다")
   void privacyNotAgreed() throws Exception {
     expectInvalid(body("agreePrivacy", false), "agreePrivacy", PRIVACY_MESSAGE);
@@ -289,6 +307,13 @@ class SignupApiTest extends IntegrationTestBase {
   @DisplayName("[MEM-10] agreeTerms가 없으면 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
   void termsMissing() throws Exception {
     expectInvalid(bodyWithout("agreeTerms"), "agreeTerms", REQUIRED);
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-10] (ADR-042) agreeTerms가 빈 문자열이면 값 없음으로 받아 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
+  void termsEmptyString() throws Exception {
+    expectInvalid(body("agreeTerms", ""), "agreeTerms", REQUIRED);
   }
 
   @Test

@@ -1,6 +1,13 @@
 import { useQuery, type QueryFunctionContext, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, type ReactNode } from 'react';
-import { ApiError, api, redirectToLogin, refreshCsrf } from '../api/client';
+import {
+  ApiError,
+  api,
+  currentSessionGeneration,
+  isSessionCurrent,
+  redirectToLogin,
+  refreshCsrf,
+} from '../api/client';
 import { csrfQueryKey, meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
 
@@ -26,12 +33,17 @@ export function isMe(value: unknown): value is Me {
 }
 
 async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
+  const generation = currentSessionGeneration();
   let body: unknown;
   try {
     body = await api<unknown>('/api/members/me');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
-      if (isMe(client.getQueryData(meQueryKey))) {
+      const cached = client.getQueryData(meQueryKey);
+      if (isMe(cached)) {
+        if (!isSessionCurrent(generation)) {
+          return cached;
+        }
         redirectToLogin(client);
       }
       return null;

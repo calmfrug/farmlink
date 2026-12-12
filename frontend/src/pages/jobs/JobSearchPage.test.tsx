@@ -349,6 +349,48 @@ describe('공고 검색 /jobs', () => {
     expect(screen.getByLabelText('최소 일당')).toHaveValue('');
   });
 
+  it.each(['/jobs?sort=wageDesc', '/jobs'])(
+    '[JOB-03] Given %s에서 결과 0건이고 입력한 필터가 있음, When 빈 상태의 [초기화] 링크, Then 쿼리가 없고 입력도 지워진다',
+    async (path) => {
+      const user = userEvent.setup();
+      enter(
+        path,
+        searchApi(() => json(200, page([]))),
+      );
+      const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+      const link = await list.findByRole('link', { name: '초기화' });
+
+      await user.type(screen.getByLabelText('최소 일당'), '100000');
+      await user.click(link);
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+      expect(screen.getByLabelText('최소 일당')).toHaveValue('');
+    },
+  );
+
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['가운데 버튼', { button: 1 }],
+  ])(
+    '[JOB-03] Given 결과 0건이고 입력한 필터가 있음, When 빈 상태의 [초기화] 링크를 %s 클릭으로 새 탭에 염, Then 현재 탭 입력은 남는다',
+    async (_name, init) => {
+      const user = userEvent.setup();
+      enter(
+        '/jobs',
+        searchApi(() => json(200, page([]))),
+      );
+      const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+      const link = await list.findByRole('link', { name: '초기화' });
+
+      await user.type(screen.getByLabelText('최소 일당'), '100000');
+      fireEvent.click(link, init);
+
+      expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
+    },
+  );
+
   it('[JOB-03] Given [검색]으로 기간 문구가 보임, When 종료일을 시작일 뒤로 고침, Then 다음 제출 전에 문구가 사라진다', async () => {
     const user = userEvent.setup();
     enter('/jobs');
@@ -386,6 +428,25 @@ describe('공고 검색 /jobs', () => {
     expect(
       list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
     ).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given 결과가 한 쪽뿐인데 page=2(content 빈 배열, totalPages 1), When 렌더, Then 빈 상태 대신 페이지 이동이 보이고 1을 누르면 page=1이다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/jobs?page=2',
+      searchApi(() =>
+        json(200, { content: [], page: 1, size: 20, totalElements: 3, totalPages: 1 }),
+      ),
+    );
+
+    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+    const nav = await list.findByRole('navigation', { name: '페이지' });
+
+    expect(
+      list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+    ).not.toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: '1' }));
+    await waitFor(() => expect(searchParams().get('page')).toBe('1'));
   });
 
   it('[JOB-03] Given URL regionCode가 코드 목록에 없는 값, When 렌더, Then regionCode를 보내지 않고 오류를 보이지 않는다', async () => {
