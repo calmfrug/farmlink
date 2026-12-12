@@ -69,6 +69,8 @@ class DemoSeederTest {
           "SELECT created_at FROM member_history",
           "SELECT created_at FROM job_question",
           "SELECT answered_at FROM job_question",
+          "SELECT created_at FROM notification",
+          "SELECT read_at FROM notification",
           "SELECT created_at FROM member WHERE email LIKE '%@demo.local'",
           "SELECT updated_at FROM member WHERE email LIKE '%@demo.local'");
 
@@ -232,6 +234,14 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[NOT-01] demo 프로필로 기동하면 읽은 알림과 안 읽은 알림이 있고 읽은 시각은 만든 시각보다 앞서지 않는다")
+  void demoNotificationsHaveReadAndUnread() {
+    assertThat(count("SELECT COUNT(*) FROM notification WHERE read_at IS NOT NULL")).isPositive();
+    assertThat(count("SELECT COUNT(*) FROM notification WHERE read_at IS NULL")).isPositive();
+    assertThat(count("SELECT COUNT(*) FROM notification WHERE read_at < created_at")).isZero();
+  }
+
+  @Test
   @DisplayName("DB 세션 시간대가 KST가 아니어도 시연 데이터의 날짜와 시각은 주입한 Clock 기준이다")
   void demoTimesFollowInjectedClock() {
     Clock clock = context.getBean(Clock.class);
@@ -291,7 +301,13 @@ class DemoSeederTest {
   private static Map<String, Long> rowCounts() {
     Map<String, Long> counts = new LinkedHashMap<>();
     for (String table :
-        List.of("member", "job_post", "job_application", "settlement", "job_question")) {
+        List.of(
+            "member",
+            "job_post",
+            "job_application",
+            "settlement",
+            "job_question",
+            "notification")) {
       counts.put(table, count("SELECT COUNT(*) FROM " + table));
     }
     return counts;

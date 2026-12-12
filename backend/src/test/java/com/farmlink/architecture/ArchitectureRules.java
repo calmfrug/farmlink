@@ -72,6 +72,15 @@ public final class ArchitectureRules {
         .allowEmptyShould(true);
   }
 
+  public static ArchRule notificationDoesNotDependOnOtherDomains() {
+    return noClasses()
+        .that()
+        .resideInAPackage("com.farmlink.notification..")
+        .should()
+        .dependOnClassesThat(isOtherDomainOf("notification"))
+        .allowEmptyShould(true);
+  }
+
   public static ArchRule timeIsReadFromInjectedClock() {
     return noClasses()
         .should()
@@ -96,6 +105,16 @@ public final class ArchitectureRules {
         c -> {
           String d = domainOf(c.getPackageName());
           return d != null && !NON_DOMAIN.contains(d);
+        });
+  }
+
+  private static com.tngtech.archunit.base.DescribedPredicate<JavaClass> isOtherDomainOf(
+      String domain) {
+    return com.tngtech.archunit.base.DescribedPredicate.describe(
+        "reside in a domain package other than " + domain,
+        c -> {
+          String d = domainOf(c.getPackageName());
+          return d != null && !NON_DOMAIN.contains(d) && !d.equals(domain);
         });
   }
 

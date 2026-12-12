@@ -1,0 +1,30 @@
+package com.farmlink.notification.domain;
+
+public enum NotificationType {
+  APPLICATION_RECEIVED("\"{title}\" 공고에 새 지원이 들어왔습니다."),
+  APPLICATION_ACCEPTED("\"{title}\" 공고 지원이 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요."),
+  APPLICATION_REJECTED("\"{title}\" 공고 지원이 거절되었습니다."),
+  APPLICATION_CANCELED_BY_WORKER("\"{title}\" 공고의 지원을 작업자가 취소했습니다."),
+  APPLICATION_CANCELED_BY_POSTER("\"{title}\" 공고 지원을 구인자가 취소했습니다."),
+  JOB_CANCELED("\"{title}\" 공고가 취소되어 지원도 함께 취소되었습니다."),
+  JOB_APPROVED("\"{title}\" 공고가 승인되어 모집을 시작했습니다."),
+  JOB_REJECTED("\"{title}\" 공고가 반려되었습니다. 사유를 확인하고 수정해 주세요."),
+  QUESTION_RECEIVED("\"{title}\" 공고에 새 문의가 들어왔습니다."),
+  QUESTION_ANSWERED("\"{title}\" 공고 문의에 답변이 달렸습니다."),
+  SETTLEMENT_PAID("\"{title}\" 공고의 정산이 지급 완료로 표시되었습니다."),
+  ATTENDANCE_NO_SHOW("\"{title}\" 공고 {workDate} 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+  ATTENDANCE_DISPUTED("\"{title}\" 공고 {workDate} 근무의 노쇼 처리에 작업자가 이의를 제기했습니다. 관리자가 판정합니다."),
+  DISPUTE_RESULT_TO_POSTER("\"{title}\" 공고 {workDate} 근무의 이의를 관리자가 {인정했습니다|기각했습니다}."),
+  DISPUTE_RESULT_TO_WORKER("\"{title}\" 공고 {workDate} 근무의 이의를 관리자가 {인정했습니다|기각했습니다}."),
+  AUTO_ATTENDANCE_SOON("\"{title}\" 공고에 처리하지 않은 근무가 있습니다. 하루 뒤 자동으로 출근 처리되니 출근 체크에서 확인해 주세요.");
+
+  private final String template;
+
+  NotificationType(String template) {
+    this.template = template;
+  }
+
+  public String message(String jobTitle) {
+    return template.replace("{title}", jobTitle);
+  }
+}
