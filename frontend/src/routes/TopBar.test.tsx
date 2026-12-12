@@ -74,4 +74,20 @@ describe('상단 바 로그아웃', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(screen.getByRole('link', { name: '로그인' })).toBeVisible();
   });
+
+  it('(ID 없음) Given 로그아웃 API가 500, When [로그아웃] 클릭, Then 토스트에 5xx 문구가 보이고 로그인 상태로 머문다 (3절 5xx 행)', async () => {
+    enter('/my', 'USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
+        : undefined,
+    );
+
+    await clickLogout();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+    );
+    expect(currentLocation()).toBe('/my');
+    expect(screen.getByRole('button', { name: '로그아웃' })).toBeVisible();
+  });
 });
