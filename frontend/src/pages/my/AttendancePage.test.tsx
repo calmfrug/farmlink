@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -231,6 +231,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     await waitFor(() =>
       expect(within(rowOf(screen.getByText('2026-12-12'))).getByText('출근')).toBeVisible(),
     );
+    expect(await screen.findByText('출근 처리했습니다.')).toBeVisible();
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
     expect(patch?.body).toEqual({ attendance: 'ATTENDED' });
@@ -238,6 +239,42 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(
       within(await row('2026-12-12')).queryByRole('button', { name: '출근' }),
     ).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given 08:59에 연 화면, When 2분이 지나면, Then "09:00부터 노쇼 처리" 비활성이 [노쇼] 활성으로 바뀌고 다시 조회하지 않는다', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-11T23:59:00Z'));
+    const { fetchMock } = enter(attendanceApi({ schedules: [TODAY, schedule(604, '2026-12-13')] }));
+    const today = within(await row('2026-12-12'));
+
+    expect(today.getByRole('button', { name: '09:00부터 노쇼 처리' })).toBeDisabled();
+    expect(
+      within(await row('2026-12-13')).getByRole('button', { name: '작업일 전' }),
+    ).toBeDisabled();
+    const before = requestsOf(fetchMock);
+
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 1000);
+    });
+
+    expect(within(await row('2026-12-12')).getByRole('button', { name: '노쇼' })).toBeEnabled();
+    expect(requestsOf(fetchMock)).toEqual(before);
+  });
+
+  it('[APP-04] Given 자정 전에 연 화면, When KST 자정이 지나면, Then 내일 근무의 "작업일 전"이 [출근]으로 바뀐다', async () => {
+    vi.useRealTimers();
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(new Date('2026-12-12T14:59:00Z'));
+    enter(attendanceApi({ schedules: [schedule(604, '2026-12-13')] }));
+    const tomorrow = within(await row('2026-12-13'));
+    expect(tomorrow.getByRole('button', { name: '작업일 전' })).toBeDisabled();
+
+    act(() => {
+      vi.advanceTimersByTime(2 * 60 * 1000);
+    });
+
+    expect(within(await row('2026-12-13')).getByRole('button', { name: '출근' })).toBeEnabled();
   });
 
   it('[APP-04] Given [노쇼], When 클릭, Then 제목 "노쇼로 처리할까요?"와 기본 안내가 열리고 아직 요청하지 않는다', async () => {
@@ -275,6 +312,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     await waitFor(() => expect(sent.some((request) => request.method === 'PATCH')).toBe(true));
+    expect(await screen.findByText('노쇼 처리했습니다.')).toBeVisible();
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
     expect(patch?.body).toEqual({ attendance: 'NO_SHOW' });
