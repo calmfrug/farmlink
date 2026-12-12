@@ -2,7 +2,9 @@ import { useState } from 'react';
 import type { FieldError } from '../api/client';
 import { useToast } from '../components/Toast';
 import { errorView } from './errors';
-import { validate, type FieldErrors, type Rules } from './validation';
+import { required, validate, type FieldErrors, type Rules } from './validation';
+
+export type Dependents<T> = { [K in keyof T]?: readonly (keyof T)[] };
 
 export type Form<T> = {
   values: T;
@@ -37,7 +39,11 @@ function focusFirstInvalid<T>(element: HTMLFormElement, errors: FieldErrors<T>):
   }
 }
 
-export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> {
+export function useForm<T extends object>(
+  initial: T,
+  rules: Rules<T>,
+  dependents: Dependents<T> = {},
+): Form<T> {
   const toast = useToast();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors<T>>({});
@@ -54,12 +60,19 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
   }
 
   function change<K extends keyof T>(key: K, value: T[K]): void {
+    const next = { ...values, [key]: value };
     setValues((current) => ({ ...current, [key]: value }));
+    const rechecked: FieldErrors<T> = {};
     if (errors[key] !== undefined) {
-      setErrors((current) => ({
-        ...current,
-        [key]: check(key, value, { ...values, [key]: value }),
-      }));
+      rechecked[key] = check(key, value, next);
+    }
+    for (const dependent of dependents[key] ?? []) {
+      if (required(next[dependent]) === null) {
+        rechecked[dependent] = check(dependent, next[dependent], next);
+      }
+    }
+    if (Object.keys(rechecked).length > 0) {
+      setErrors((current) => ({ ...current, ...rechecked }));
     }
   }
 

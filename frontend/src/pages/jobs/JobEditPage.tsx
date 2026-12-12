@@ -23,6 +23,7 @@ import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
+  JOB_FORM_DEPENDENTS,
   JOB_FORM_RULES,
   JobFormFields,
   PhotoPicker,
@@ -133,7 +134,7 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const form = useForm(initial, JOB_FORM_RULES);
+  const form = useForm(initial, JOB_FORM_RULES, JOB_FORM_DEPENDENTS);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
   const remove = useDeleteJobFile(job.id);

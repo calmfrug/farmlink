@@ -7,7 +7,7 @@ import { JobCalendar } from '../../components/JobCalendar';
 import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { LIMITS } from '../../lib/limits';
-import type { Form } from '../../lib/useForm';
+import type { Dependents, Form } from '../../lib/useForm';
 import {
   addressRule,
   dailyWageRule,
@@ -64,6 +64,8 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
   dailyWage: [required, dailyWageRule],
   description: [descriptionRule],
 };
+
+export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = { startTime: ['endTime'] };
 
 export const PHOTO_ACCEPT = '.jpg,.jpeg,.png';
 
