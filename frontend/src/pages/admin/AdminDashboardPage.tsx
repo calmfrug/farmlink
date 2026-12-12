@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
+import { ApiError } from '../../api/client';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { DownloadButton } from '../../components/DownloadButton';
@@ -29,6 +30,21 @@ const COLUMNS = [
 ] as const;
 
 type Period = { from: string; to: string; regionCode: string };
+
+type PeriodErrors = { from: string | null; to: string | null };
+
+function periodErrorsOf(error: unknown): PeriodErrors {
+  const errors: PeriodErrors = { from: null, to: null };
+  if (!(error instanceof ApiError) || error.code !== 'INVALID_INPUT') {
+    return errors;
+  }
+  for (const { field, message } of error.fieldErrors) {
+    if ((field === 'from' || field === 'to') && errors[field] === null) {
+      errors[field] = message;
+    }
+  }
+  return errors;
+}
 
 function listSchema(regions: readonly CodeOption[]): ListSchema {
   return {
@@ -59,10 +75,11 @@ type FilterBarProps = {
   regions: readonly CodeOption[];
   initial: Period;
   highlighted: boolean;
+  serverErrors: PeriodErrors;
   onSearch: (values: Period) => void;
 };
 
-function FilterBar({ regions, initial, highlighted, onSearch }: FilterBarProps) {
+function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: FilterBarProps) {
   const [values, setValues] = useState(initial);
   const [rangeError, setRangeError] = useState(periodRule(initial.from, initial.to));
 
@@ -92,6 +109,7 @@ function FilterBar({ regions, initial, highlighted, onSearch }: FilterBarProps) 
         className="w-44"
         value={values.from}
         onChange={(event) => change('from', event.target.value)}
+        error={serverErrors.from}
       />
       <Input
         label="종료일"
@@ -100,7 +118,7 @@ function FilterBar({ regions, initial, highlighted, onSearch }: FilterBarProps) 
         className="w-44"
         value={values.to}
         onChange={(event) => change('to', event.target.value)}
-        error={rangeError}
+        error={rangeError ?? serverErrors.to}
       />
       <Select
         label="지역"
@@ -138,12 +156,15 @@ function StatsRowView({ row }: { row: StatsRow }) {
   );
 }
 
-function StatsTable({ params }: { params: Record<string, string> }) {
-  const stats = useStats(params);
+function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
   if (stats.isPending) {
     return <SkeletonRows rows={5} />;
   }
   if (stats.isError) {
+    const { from, to } = periodErrorsOf(stats.error);
+    if (from !== null || to !== null) {
+      return null;
+    }
     return showsInForm(stats.error) ? (
       <FormErrorBox message="입력값을 확인해 주세요." />
     ) : (
@@ -169,6 +190,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
   const statsParams = withRegion(period);
   const statsInvalid = periodRule(period.from, period.to) !== null;
   const settlementInvalid = dateRangeRule(period.from, period.to) !== null;
+  const stats = useStats(statsParams, !statsInvalid);
 
   return (
     <>
@@ -177,6 +199,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
         regions={regions}
         initial={period}
         highlighted={highlightedFor === search.toString()}
+        serverErrors={periodErrorsOf(stats.error)}
         onSearch={(values) => {
           setHighlightedFor(null);
           setSearch(changeFilters(search, values));
@@ -201,7 +224,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
           onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
         />
       </div>
-      {!statsInvalid && <StatsTable params={statsParams} />}
+      {!statsInvalid && <StatsTable stats={stats} />}
     </>
   );
 }

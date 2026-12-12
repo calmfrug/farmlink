@@ -86,7 +86,7 @@ export function stubSession(session: Session, handle?: ApiHandler) {
 export function GoBackButton({ to }: { to: string }) {
   const navigate = useNavigate();
   return (
-    <button type="button" onClick={() => navigate(to)}>
+    <button type="button" onClick={() => void navigate(to)}>
       주소 이동
     </button>
   );

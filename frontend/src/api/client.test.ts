@@ -264,12 +264,12 @@ describe('download', () => {
     ['UTF-8 아닌 charset', "attachment; filename*=ISO-8859-1''stats.xlsx", null],
     [
       'UTF-8 아닌 charset과 plain',
-      "attachment; filename*=ISO-8859-1''x.xlsx; filename=\"plain.xlsx\"",
+      'attachment; filename*=ISO-8859-1\'\'x.xlsx; filename="plain.xlsx"',
       'plain.xlsx',
     ],
     [
       '퍼센트 디코딩 실패와 plain',
-      "attachment; filename*=UTF-8''%E0%A4%A; filename=\"x.xlsx\"",
+      'attachment; filename*=UTF-8\'\'%E0%A4%A; filename="x.xlsx"',
       'x.xlsx',
     ],
     ['언어 태그', "attachment; filename*=UTF-8'ko'lang.xlsx", 'lang.xlsx'],

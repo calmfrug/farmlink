@@ -7,9 +7,10 @@ export type StatsRow = components['schemas']['StatsRow'];
 
 export const STATS_KEY = ['admin', 'stats'] as const;
 
-export function useStats(params: AdminListParams) {
+export function useStats(params: AdminListParams, enabled = true) {
   return useQuery({
     queryKey: [...STATS_KEY, params],
+    enabled,
     queryFn: () => api<StatsRow[]>(`/api/admin/stats?${new URLSearchParams(params).toString()}`),
   });
 }
