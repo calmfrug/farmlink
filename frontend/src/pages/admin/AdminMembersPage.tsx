@@ -183,7 +183,7 @@ export function AdminMembersPage() {
   const [search, setSearch] = useSearchParams();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const [highlighted, setHighlighted] = useState(false);
+  const [highlightedFor, setHighlightedFor] = useState<string | null>(null);
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const filters = filterValuesOf(query);
@@ -207,8 +207,8 @@ export function AdminMembersPage() {
               path: '/api/admin/members/excel',
               params: query.values,
             }}
-            onStart={() => setHighlighted(false)}
-            onError={(error) => setHighlighted(isTooManyRows(error))}
+            onStart={() => setHighlightedFor(null)}
+            onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
           />
           <Button onClick={() => setCreating(true)}>회원 등록</Button>
         </div>
@@ -216,9 +216,9 @@ export function AdminMembersPage() {
       <FilterForm
         key={JSON.stringify(filters)}
         initial={filters}
-        highlighted={highlighted}
+        highlighted={highlightedFor === search.toString()}
         onSearch={(values) => {
-          setHighlighted(false);
+          setHighlightedFor(null);
           setSearch(changeFilters(search, values));
         }}
       />

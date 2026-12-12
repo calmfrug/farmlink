@@ -164,7 +164,7 @@ function StatsTable({ params }: { params: Record<string, string> }) {
 
 function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
   const [search, setSearch] = useSearchParams();
-  const [highlighted, setHighlighted] = useState(false);
+  const [highlightedFor, setHighlightedFor] = useState<string | null>(null);
   const period = periodOf(search, regions);
   const statsParams = withRegion(period);
   const statsInvalid = periodRule(period.from, period.to) !== null;
@@ -176,9 +176,9 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
         key={JSON.stringify(period)}
         regions={regions}
         initial={period}
-        highlighted={highlighted}
+        highlighted={highlightedFor === search.toString()}
         onSearch={(values) => {
-          setHighlighted(false);
+          setHighlightedFor(null);
           setSearch(changeFilters(search, values));
         }}
       />
@@ -187,8 +187,8 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
           label="통계 엑셀"
           request={{ path: '/api/admin/stats/excel', params: statsParams }}
           disabled={statsInvalid}
-          onStart={() => setHighlighted(false)}
-          onError={(error) => setHighlighted(isTooManyRows(error))}
+          onStart={() => setHighlightedFor(null)}
+          onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
         />
         <DownloadButton
           label="정산 엑셀"
@@ -197,8 +197,8 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
             params: { from: period.from, to: period.to },
           }}
           disabled={settlementInvalid}
-          onStart={() => setHighlighted(false)}
-          onError={(error) => setHighlighted(isTooManyRows(error))}
+          onStart={() => setHighlightedFor(null)}
+          onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
         />
       </div>
       {!statsInvalid && <StatsTable params={statsParams} />}
