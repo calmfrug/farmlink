@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useMemberProfile, useMemberReviews } from '../../api/hooks/useReviews';
 import type { MemberProfileView } from '../../api/hooks/useReviews';
@@ -6,6 +7,7 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { ReportModal } from '../../components/ReportModal';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
@@ -32,12 +34,17 @@ function Stat({ label, value }: { label: string; value: string }) {
 }
 
 function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean }) {
+  const [reporting, setReporting] = useState(false);
   return (
     <section aria-label="회원 요약" className="flex flex-col gap-4 rounded-3xl bg-surface p-6">
       <div className="flex flex-wrap items-center gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-text">{profile.name}</h1>
         <Badge {...gradeBadge(profile.gradeCode)} />
-        {!mine && <Button variant="secondary">신고하기</Button>}
+        {!mine && (
+          <Button variant="secondary" onClick={() => setReporting(true)}>
+            신고하기
+          </Button>
+        )}
       </div>
       <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         <Stat label="평균 평점" value={formatRating(profile.avgRating)} />
@@ -45,6 +52,7 @@ function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean 
         <Stat label="완료한 근무" value={`${profile.completedCount}건`} />
         <Stat label="최근 90일 노쇼" value={`${profile.noShowCount90d}일`} />
       </dl>
+      {reporting && <ReportModal targetId={profile.id} onClose={() => setReporting(false)} />}
     </section>
   );
 }

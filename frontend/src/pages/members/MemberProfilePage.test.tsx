@@ -1,6 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import { json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
 
 const PROFILE = {
@@ -155,7 +157,7 @@ describe('회원 프로필 /members/:id', () => {
     expect(await screen.findByRole('button', { name: '신고하기' })).toBeVisible();
   });
 
-  it('[REV-01] Given id가 내 id, When 렌더, Then [신고하기]가 없다', async () => {
+  it('[REV-01][RPT-02] Given id가 내 id, When 렌더, Then [신고하기]가 없다', async () => {
     enter(
       (request) =>
         request.url === '/api/members/1/profile'
@@ -168,5 +170,29 @@ describe('회원 프로필 /members/:id', () => {
 
     await screen.findByRole('heading', { name: '김농부' });
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
+  });
+});
+
+describe('회원 프로필 /members/:id 신고', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-01] Given 회원 프로필, When 제출, Then 본문에 targetId=프로필 id만 있다', async () => {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(withReportApi(memberApi(), sent));
+    await user.click(await screen.findByRole('button', { name: '신고하기' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({
+      targetId: 7,
+      reasonType: 'NO_SHOW',
+      content: REPORT_CONTENT,
+    });
   });
 });

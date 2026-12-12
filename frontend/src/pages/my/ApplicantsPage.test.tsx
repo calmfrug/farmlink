@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const MY_ID = 1;
@@ -508,5 +509,33 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     expect(dialog).toBeInTheDocument();
     expect(reason).toHaveValue('작업자가 요청했습니다.');
     expect(screen.getAllByText(INVALID_INPUT)).toHaveLength(1);
+  });
+});
+
+describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-01] Given 지원자 관리 행 메뉴, When 제출, Then 본문에 targetId=applicant.id, applicationId=지원 id, jobPostId=job.id가 있다', async () => {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(withReportApi(applicantsApi(), sent));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '신고하기' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({
+      targetId: 21,
+      applicationId: 30,
+      jobPostId: 101,
+      reasonType: 'NO_SHOW',
+      content: REPORT_CONTENT,
+    });
   });
 });
