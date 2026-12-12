@@ -3,6 +3,7 @@ import { NotFound } from '../components/NotFound';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { SignupPage } from '../pages/auth/SignupPage';
 import { JobDetailPage } from '../pages/jobs/JobDetailPage';
+import { JobEditPage } from '../pages/jobs/JobEditPage';
 import { JobNewPage } from '../pages/jobs/JobNewPage';
 import { JobSearchPage } from '../pages/jobs/JobSearchPage';
 import { MyPage } from '../pages/my/MyPage';
@@ -29,6 +30,7 @@ export function AppRoutes() {
         <Route path="jobs/:id" element={<JobDetailPage />} />
         <Route element={<RequireUser />}>
           <Route path="jobs/new" element={<JobNewPage />} />
+          <Route path="jobs/:id/edit" element={<JobEditPage />} />
         </Route>
         <Route element={<RequireAuth />}>
           <Route path="my" element={<MyPage />} />

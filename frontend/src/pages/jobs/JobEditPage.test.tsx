@@ -78,7 +78,7 @@ function editApi({
   detail = ok(200, DETAIL),
   patch = ok(200, DETAIL),
   upload = ok(201, { id: 56 }),
-  remove = ok(204, null),
+  remove = () => new Response(null, { status: 204 }),
 }: { detail?: Answer; patch?: Answer; upload?: Answer; remove?: Answer } = {}): ApiHandler {
   return ({ method, url }) => {
     const codes = CODES[url];
@@ -369,6 +369,9 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
     await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     await waitFor(() => expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1));
 
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled(),
+    );
     await user.click(screen.getByRole('button', { name: 'orchard.jpg 삭제' }));
     expect(dialog()).toBeVisible();
     expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(0);
