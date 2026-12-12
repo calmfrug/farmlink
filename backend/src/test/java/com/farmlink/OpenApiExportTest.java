@@ -126,6 +126,50 @@ class OpenApiExportTest extends IntegrationTestBase {
                 .toList());
   }
 
+  @Test
+  @DisplayName("신고·차단 응답 스키마는 항상 오는 필드를 required로, 비어 있을 수 있는 필드를 null 허용으로 드러낸다")
+  void reportAndBlockResponseSchemasExposeRequiredAndNullable() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(required(schemas, "BlockItem"))
+        .contains("id", "memberA", "memberB", "reason", "blockedBy", "createdAt", "active")
+        .doesNotContain("reportId", "releasedAt", "releasedBy", "releaseReason");
+    assertThat(required(schemas, "ReportItem"))
+        .contains("id", "target", "reasonType", "reasonName", "content", "status", "createdAt")
+        .doesNotContain("jobPostId", "jobTitle", "applicationId", "adminComment", "processedAt");
+    assertThat(required(schemas, "ReportAdminDetail"))
+        .contains("reporter", "target", "status", "createdAt", "dealings", "pastReports")
+        .doesNotContain("jobPostId", "jobTitle", "applicationId", "adminComment", "admin")
+        .doesNotContain("blockId", "processedAt");
+    assertThat(required(schemas, "ReportPartySummary"))
+        .containsExactlyInAnyOrder("id", "name", "status")
+        .doesNotContain("gradeCode");
+    assertThat(required(schemas, "ReportDealing"))
+        .containsExactlyInAnyOrder(
+            "applicationId",
+            "jobPostId",
+            "jobTitle",
+            "reporterRole",
+            "status",
+            "appliedAt",
+            "noShowDays");
+    assertThat(required(schemas, "PastReport"))
+        .containsExactlyInAnyOrder(
+            "id", "direction", "reasonType", "reasonName", "status", "createdAt");
+    assertThat(required(schemas, "BlockMember")).containsExactlyInAnyOrder("id", "name");
+    assertThat(required(schemas, "ReportTarget")).containsExactlyInAnyOrder("id", "name");
+    assertThat(required(schemas, "ReportAdminSummary")).containsExactlyInAnyOrder("id", "name");
+
+    assertThat(property(schemas, "BlockItem", "releasedAt").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "BlockItem", "reportId").get("type").toString()).contains("null");
+    assertThat(property(schemas, "ReportAdminDetail", "jobPostId").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "ReportPartySummary", "gradeCode").get("type").toString())
+        .contains("null");
+  }
+
   private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
     Map<String, Object> doc =
         MAPPER.readValue(
