@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import {
   currentLocation,
   json,
@@ -437,4 +438,63 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     },
   );
+});
+
+describe('공고 상세 /jobs/:id 신고', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function submitReport(detail: unknown): Promise<SentReport[]> {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(withReportApi(detailApi({ detail: ok(200, detail) }), sent));
+    await loaded();
+    await user.click(
+      within(screen.getByRole('region', { name: '구인자' })).getByRole('button', {
+        name: '신고하기',
+      }),
+    );
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    return sent;
+  }
+
+  it('[RPT-01] Given 공고 상세에서 myApplication이 null이 아님, When [신고하기]로 제출, Then 본문에 targetId=poster.id, jobPostId=공고 id가 있고 applicationId는 없다', async () => {
+    const sent = await submitReport({ ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } });
+
+    expect(sent[0]?.body).toEqual({
+      targetId: 12,
+      jobPostId: 101,
+      reasonType: 'NO_SHOW',
+      content: REPORT_CONTENT,
+    });
+  });
+
+  it('[RPT-01] Given 공고 상세에서 myApplication이 null, When 제출, Then 본문에 targetId=poster.id만 있고 jobPostId가 없다', async () => {
+    const sent = await submitReport(DETAIL);
+
+    expect(sent[0]?.body).toEqual({
+      targetId: 12,
+      reasonType: 'NO_SHOW',
+      content: REPORT_CONTENT,
+    });
+  });
+
+  it('[RPT-01] Given ADMIN이 공고 상세를 봄, When 렌더, Then [신고하기]가 없다', async () => {
+    enter(detailApi(), 'ADMIN');
+    await loaded();
+
+    expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
+  });
+
+  it('[RPT-02] Given 대상이 나 자신(본인 공고 상세), When 렌더, Then [신고하기]가 없다', async () => {
+    enter(detailApi({ detail: ok(200, OWN) }));
+    await loaded();
+
+    expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
+  });
 });
