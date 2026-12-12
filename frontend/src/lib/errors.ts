@@ -1,0 +1,126 @@
+import { ApiError, type ErrorCode, type FieldError } from '../api/client';
+import { fill } from './limits';
+
+export type ErrorTrigger = 'query' | 'action' | 'form';
+
+export type ErrorDisplay =
+  'field' | 'form' | 'toast' | 'area' | 'forbidden' | 'notFound' | 'redirect';
+
+export type ErrorView = {
+  message: string;
+  display: ErrorDisplay;
+  fieldErrors: readonly FieldError[];
+};
+
+const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+
+export function errorView(error: unknown, trigger: ErrorTrigger): ErrorView {
+  if (!(error instanceof ApiError) || error.code === null) {
+    return generic(trigger);
+  }
+  return byCode(error.code, error.fieldErrors, trigger);
+}
+
+function byCode(
+  code: ErrorCode,
+  fieldErrors: readonly FieldError[],
+  trigger: ErrorTrigger,
+): ErrorView {
+  const view = (message: string, display: ErrorDisplay): ErrorView => ({
+    message,
+    display,
+    fieldErrors: [],
+  });
+  switch (code) {
+    case 'INVALID_INPUT':
+      return invalidInput(fieldErrors, trigger);
+    case 'UNAUTHORIZED':
+      return view('로그인이 필요하거나 시간이 지나 로그아웃되었습니다.', 'redirect');
+    case 'FORBIDDEN':
+      return view('접근 권한이 없습니다.', trigger === 'query' ? 'forbidden' : 'toast');
+    case 'ACCOUNT_SUSPENDED':
+      return view('정지된 계정입니다. 관리자에게 문의해 주세요.', 'form');
+    case 'NOT_FOUND':
+      return view('요청하신 내용을 찾을 수 없습니다.', trigger === 'query' ? 'notFound' : 'toast');
+    case 'INVALID_STATE':
+      return view('현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.', 'toast');
+    case 'HEADCOUNT_FULL':
+      return view('모집 인원이 마감되었습니다.', 'toast');
+    case 'SCHEDULE_CONFLICT':
+      return view('이미 수락된 다른 근무와 날짜가 겹칩니다.', 'toast');
+    case 'DUPLICATE':
+      return {
+        message: '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.',
+        display: fieldErrors.length > 0 ? 'field' : 'toast',
+        fieldErrors,
+      };
+    case 'BLOCKED':
+      return view(
+        '차단 관계인 회원의 공고에는 지원할 수 없습니다. 다른 공고를 찾아보세요.',
+        'toast',
+      );
+    case 'WITHDRAW_BLOCKED':
+      return view(
+        '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.',
+        'form',
+      );
+    case 'REVIEW_WINDOW_CLOSED':
+      return view('평가 가능 기간이 지났습니다.', 'form');
+    case 'TOO_MANY_ROWS':
+      return view('엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.', 'toast');
+    case 'CONFLICT_RETRY':
+      return view('다른 요청과 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'toast');
+    case 'PAYLOAD_TOO_LARGE':
+      return view(fill('파일이 너무 큽니다. {FILE_MAX_MB}MB 이하로 올려 주세요.'), 'field');
+    case 'FILE_INVALID':
+      return view(
+        fill(
+          '올리지 못한 사진입니다. jpg, jpeg, png 형식인지, 파일 이름이 {FILE_NAME_MAX}자 이하인지, 공고당 {FILE_MAX_COUNT}장을 넘지 않았는지 확인하세요.',
+        ),
+        'field',
+      );
+    case 'LOGIN_LOCKED':
+      return view(
+        fill('로그인 실패가 많아 잠겼습니다. {LOGIN_LOCK_MINUTES}분 뒤 다시 시도해 주세요.'),
+        'form',
+      );
+    case 'SERVICE_UNAVAILABLE':
+      return {
+        ...generic(trigger),
+        message: '서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+      };
+    case 'CSRF_INVALID':
+    case 'METHOD_NOT_ALLOWED':
+    case 'UNSUPPORTED_MEDIA_TYPE':
+    case 'INTERNAL_ERROR':
+      return generic(trigger);
+    default: {
+      const exhaustive: never = code;
+      return exhaustive;
+    }
+  }
+}
+
+function invalidInput(fieldErrors: readonly FieldError[], trigger: ErrorTrigger): ErrorView {
+  const message = '입력값을 확인해 주세요.';
+  switch (trigger) {
+    case 'form':
+      return { message, display: fieldErrors.length > 0 ? 'field' : 'form', fieldErrors };
+    case 'action':
+      return { message, display: 'toast', fieldErrors: [] };
+    case 'query':
+      return { message, display: 'area', fieldErrors: [] };
+    default: {
+      const exhaustive: never = trigger;
+      return exhaustive;
+    }
+  }
+}
+
+function generic(trigger: ErrorTrigger): ErrorView {
+  return {
+    message: GENERIC_MESSAGE,
+    display: trigger === 'query' ? 'area' : 'toast',
+    fieldErrors: [],
+  };
+}

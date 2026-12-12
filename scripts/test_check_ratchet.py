@@ -50,6 +50,11 @@ class RatchetTest(unittest.TestCase):
         self.assertEqual([], reasons(TEST, '  @DisplayName("공고에 대해 지원하면 201이다")'))
         self.assertEqual([], reasons("docs/README.md", "이것을 통해"))
 
+    def test_generated_api_types_are_not_code(self):
+        for text in ("    /** @description 공고 ID */", "     * Format: int64"):
+            with self.subTest(text=text):
+                self.assertEqual([], reasons("frontend/src/api/schema.d.ts", text))
+        self.assertTrue(reasons("frontend/src/api/client.d.ts", "    /** 설명 */"))
 
     def test_conditional_skips_are_flagged(self):
         for text in ('    assumeTrue(ready, "x");', "import org.junit.jupiter.api.Assumptions;",

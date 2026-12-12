@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 ALLOW = ROOT / "scripts" / "ratchet-allow.txt"
 
 CODE = re.compile(r"^(backend/src/.+\.java|frontend/src/.+\.(ts|tsx))$")
+GENERATED = {"frontend/src/api/schema.d.ts"}
 COMMENT = re.compile(r"^\s*(//|/\*|\{/\*|\*(?!\*)(\s|/|$))")
 TRAILING_COMMENT = re.compile(r"""^[^"'`]*;\s*//""")
 SUPPRESS = [
@@ -100,7 +101,7 @@ def violations(lines, allowed):
         for config, pattern, reason in CONFIG_SUPPRESS:
             if config.match(path) and pattern.search(text):
                 yield path, number, text, reason
-        if not CODE.match(path):
+        if not CODE.match(path) or path in GENERATED:
             continue
         if COMMENT.match(text) or TRAILING_COMMENT.match(text):
             yield path, number, text, "새 주석: 이름·타입·테스트로 옮긴다. 외부 동작 설명이면 scripts/ratchet-allow.txt"

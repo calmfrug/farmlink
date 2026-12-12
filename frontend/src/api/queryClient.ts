@@ -1,0 +1,27 @@
+import { QueryClient } from '@tanstack/react-query';
+import { ApiError } from './apiError';
+
+export const meQueryKey = ['me'] as const;
+
+function isRetryable(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
+}
+
+export function createQueryClient(): QueryClient {
+  return new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 0,
+        retry: (failureCount, error) => failureCount < 1 && isRetryable(error),
+      },
+      mutations: { retry: 0 },
+    },
+  });
+}
+
+export const queryClient = createQueryClient();
+
+export function clearSession(client: QueryClient = queryClient): void {
+  client.setQueryData(meQueryKey, null);
+  client.clear();
+}

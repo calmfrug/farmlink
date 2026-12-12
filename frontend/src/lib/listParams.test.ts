@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from './listParams';
+
+const SCHEMA: ListSchema = {
+  fields: {
+    sort: { kind: 'oneOf', values: ['latest', 'wageDesc', 'workDateAsc'] },
+    dateFrom: { kind: 'date' },
+    dateTo: { kind: 'date' },
+  },
+  ranges: [['dateFrom', 'dateTo']],
+};
+
+function parse(search: string) {
+  return parseListQuery(new URLSearchParams(search), SCHEMA);
+}
+
+describe('listParams', () => {
+  it.each([
+    ['page=abc', { page: 1, values: {} }],
+    ['page=0', { page: 1, values: {} }],
+    ['sort=priceAsc', { page: 1, values: {} }],
+    ['dateFrom=2026-13-01', { page: 1, values: {} }],
+    ['dateFrom=2026-02-30&page=2', { page: 2, values: {} }],
+    ['dateFrom=12/07', { page: 1, values: {} }],
+    [
+      'page=2&sort=wageDesc&dateFrom=2026-12-07',
+      {
+        page: 2,
+        values: { sort: 'wageDesc', dateFrom: '2026-12-07' },
+      },
+    ],
+  ])(
+    '(ID 없음) Given URL %s, When listParams 해석, Then 허용 밖 키는 무시하고 기본값이며 오류를 내지 않는다',
+    (search, expected) => {
+      expect(parse(search)).toEqual(expected);
+    },
+  );
+
+  it('(ID 없음) Given URL page=3, When API 파라미터로 변환, Then page=2이고 size는 보내지 않는다', () => {
+    const request = toApiRequest(parse('page=3&size=50&sort=latest'), SCHEMA);
+
+    expect(request.kind).toBe('ready');
+    expect(request.kind === 'ready' && Object.fromEntries(request.params)).toEqual({
+      page: '2',
+      sort: 'latest',
+    });
+  });
+
+  it.each([
+    ['정렬', { sort: 'wageDesc' }],
+    ['필터', { dateFrom: '2026-12-10' }],
+    ['필터 지움', { sort: null }],
+  ])('(ID 없음) Given page=3, When %s을 바꿈, Then page가 1이 된다', (_name, changes) => {
+    const next = changeFilters(new URLSearchParams('page=3&sort=latest'), changes);
+
+    expect(parseListQuery(next, SCHEMA).page).toBe(1);
+  });
+
+  it('(ID 없음) Given 시작일 > 종료일, When 기간 검사, Then 요청하지 않고 5절 기간 문구를 돌려준다', () => {
+    const request = toApiRequest(parse('dateFrom=2026-12-10&dateTo=2026-12-09'), SCHEMA);
+
+    expect(request).toEqual({
+      kind: 'invalidRange',
+      field: 'dateTo',
+      message: '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.',
+    });
+  });
+});

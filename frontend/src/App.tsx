@@ -1,7 +1,20 @@
+import { QueryClientProvider } from '@tanstack/react-query';
+import { BrowserRouter } from 'react-router-dom';
+import { queryClient } from './api/queryClient';
+import { AuthProvider } from './auth/AuthContext';
+import { ToastProvider } from './components/Toast';
+import { AppRoutes } from './routes/AppRoutes';
+
 export default function App() {
   return (
-    <main className="mx-auto max-w-5xl px-4">
-      <h1 className="text-xl font-semibold">farmlink</h1>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <ToastProvider>
+          <BrowserRouter>
+            <AppRoutes />
+          </BrowserRouter>
+        </ToastProvider>
+      </AuthProvider>
+    </QueryClientProvider>
   );
 }

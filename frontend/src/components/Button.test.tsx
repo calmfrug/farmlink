@@ -1,0 +1,20 @@
+import { render, screen } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
+import { Button } from './Button';
+
+describe('Button', () => {
+  it('(ID 없음) Given Button, When size="lg"와 기본으로 렌더, Then 큰 버튼은 h-14, 기본은 h-10이고 둘 다 누름 축소와 reduced-motion 해제가 있다', () => {
+    render(
+      <>
+        <Button size="lg">지원하기</Button>
+        <Button>저장</Button>
+      </>,
+    );
+    const large = screen.getByRole('button', { name: '지원하기' });
+    const normal = screen.getByRole('button', { name: '저장' });
+
+    expect(large).toHaveClass('h-14', 'active:scale-[0.98]', 'motion-reduce:active:scale-100');
+    expect(normal).toHaveClass('h-10', 'active:scale-[0.98]', 'motion-reduce:active:scale-100');
+    expect(large).not.toHaveClass('h-10');
+  });
+});
