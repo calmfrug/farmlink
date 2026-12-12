@@ -82,6 +82,7 @@ function attendanceApi({
   detailStatus = 200,
   result = { status: 'ACCEPTED' },
   failWith,
+  holdRefetch = false,
   sent = [],
 }: {
   application?: object;
@@ -89,10 +90,12 @@ function attendanceApi({
   detailStatus?: number;
   result?: Result;
   failWith?: Response;
+  holdRefetch?: boolean;
   sent?: Sent[];
 } = {}): ApiHandler {
   let current = [...schedules];
   let status: string | undefined;
+  let schedulesRequested = false;
   return (request) => {
     const { method, url, body } = request;
     if (method === 'GET' && url === '/api/applications/50') {
@@ -105,6 +108,10 @@ function attendanceApi({
     }
     if (method === 'GET' && url === '/api/applications/50/schedules') {
       sent.push(request);
+      if (holdRefetch && schedulesRequested) {
+        return new Promise<Response>(() => undefined);
+      }
+      schedulesRequested = true;
       return Promise.resolve(json(200, current));
     }
     const patch = /^\/api\/schedules\/(\d+)\/attendance$/.exec(url);
@@ -275,6 +282,22 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     });
 
     expect(within(await row('2026-12-13')).getByRole('button', { name: '출근' })).toBeEnabled();
+  });
+
+  it('[APP-04] Given 근무 재조회가 끝나지 않음, When [출근] 성공, Then PATCH 응답의 schedule로 그 행이 바뀐다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(attendanceApi({ holdRefetch: true, sent }));
+
+    await user.click(within(await row('2026-12-12')).getByRole('button', { name: '출근' }));
+
+    await waitFor(() =>
+      expect(
+        within(rowOf(screen.getByText('2026-12-12'))).queryByRole('button', { name: '출근' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(within(await row('2026-12-12')).getByText('출근')).toBeVisible();
+    expect(sent.filter((request) => request.url.endsWith('/schedules'))).toHaveLength(2);
   });
 
   it('[APP-04] Given [노쇼], When 클릭, Then 제목 "노쇼로 처리할까요?"와 기본 안내가 열리고 아직 요청하지 않는다', async () => {
