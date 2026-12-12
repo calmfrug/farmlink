@@ -15,6 +15,11 @@ spring:
     time-zone: Asia/Seoul
     deserialization:
       accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+    datatype:
+      enum:
+        fail-on-numbers-for-enums: true
   flyway:
     enabled: true
   batch:
