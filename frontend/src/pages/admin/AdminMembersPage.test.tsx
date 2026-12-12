@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
@@ -371,5 +371,78 @@ describe('회원 등록 모달 /admin/members', () => {
 
     await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+  });
+});
+
+describe('관리자 회원 엑셀', () => {
+  const saved: string[] = [];
+
+  function withExcel(excel: () => Response): ApiHandler {
+    const base = membersApi();
+    return (request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/admin/members/excel')) {
+        return Promise.resolve(excel());
+      }
+      return base(request);
+    };
+  }
+
+  function okExcel(): Response {
+    return new Response('xlsx-bytes', {
+      status: 200,
+      headers: { 'Content-Disposition': 'attachment; filename="farmlink-members-20261212.xlsx"' },
+    });
+  }
+
+  beforeEach(() => {
+    saved.length = 0;
+    vi.stubGlobal(
+      'URL',
+      Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }),
+    );
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('[ADM-03] Given /admin/members URL keyword=kim&status=ACTIVE, When [엑셀], Then 같은 조건으로 GET /api/admin/members/excel을 부르고 page는 보내지 않는다', async () => {
+    const { fetchMock } = enter(
+      withExcel(okExcel),
+      '/admin/members?keyword=kim&status=ACTIVE&page=3',
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '엑셀' }));
+
+    await waitFor(() => expect(saved).toEqual(['farmlink-members-20261212.xlsx']));
+    const line = requestsOf(fetchMock).find((request) => request.includes('/members/excel'));
+    expect(line?.startsWith('GET /api/admin/members/excel?')).toBe(true);
+    expect(Object.fromEntries(new URLSearchParams(line?.split('?')[1] ?? ''))).toEqual({
+      keyword: 'kim',
+      status: 'ACTIVE',
+    });
+  });
+
+  it('[ADM-03] Given 회원 엑셀이 409 TOO_MANY_ROWS, When [엑셀], Then TOO_MANY_ROWS 토스트와 필터 영역 강조다', async () => {
+    enter(
+      withExcel(() => json(409, { code: 'TOO_MANY_ROWS', message: '', fieldErrors: [] })),
+      '/admin/members?keyword=kim',
+    );
+    const user = userEvent.setup();
+    const filters = await screen.findByRole('form', { name: '회원 검색' });
+
+    await user.click(await screen.findByRole('button', { name: '엑셀' }));
+
+    expect(
+      await screen.findByText('엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.'),
+    ).toBeVisible();
+    expect(filters).toHaveAttribute('data-highlighted', 'true');
+    expect(saved).toEqual([]);
   });
 });
