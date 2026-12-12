@@ -289,6 +289,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     await waitFor(() => expect(reason).toHaveAccessibleDescription(SERVER_REASON));
     expect(dialog).toBeInTheDocument();
     expect(reason).toHaveValue('기상 악화로 취소합니다.');
+    expect(reason).toHaveFocus();
     expect(screen.queryByText(INVALID_INPUT)).not.toBeInTheDocument();
     expect(listRequests(fetchMock)).toBe(1);
   });

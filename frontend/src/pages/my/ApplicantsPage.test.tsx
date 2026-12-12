@@ -488,6 +488,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     await waitFor(() => expect(reason).toHaveAccessibleDescription(SERVER_REASON));
     expect(dialog).toBeInTheDocument();
     expect(reason).toHaveValue('일정이 맞지 않습니다.');
+    expect(reason).toHaveFocus();
     expect(screen.queryByText(INVALID_INPUT)).not.toBeInTheDocument();
     expect(listRequests(fetchMock)).toBe(1);
   });
