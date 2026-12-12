@@ -43,6 +43,9 @@ function page(content: readonly unknown[]) {
 }
 
 type Options = {
+  hangListAfterRead?: boolean;
+  hangRead?: boolean;
+  countStatus?: number;
   items?: readonly unknown[];
   count?: number;
   readStatus?: number;
@@ -54,19 +57,35 @@ function notificationsApi({
   count = 1,
   readStatus = 200,
   sent = [],
+  hangListAfterRead = false,
+  hangRead = false,
+  countStatus = 200,
 }: Options = {}): ApiHandler {
+  let readDone = false;
   return (request) => {
     const { method, url } = request;
     if (url.startsWith('/api/notifications')) {
       sent.push(request);
     }
     if (method === 'GET' && url.startsWith('/api/notifications?')) {
+      if (hangListAfterRead && readDone) {
+        return new Promise<Response>(() => undefined);
+      }
       return Promise.resolve(json(200, page(items)));
     }
     if (method === 'GET' && url === '/api/notifications/unread-count') {
+      if (countStatus !== 200) {
+        return Promise.resolve(
+          json(countStatus, { code: 'FORBIDDEN', message: '', fieldErrors: [] }),
+        );
+      }
       return Promise.resolve(json(200, { count }));
     }
     if (method === 'POST' && /^\/api\/notifications\/\d+\/read$/.test(url)) {
+      if (hangRead) {
+        return new Promise<Response>(() => undefined);
+      }
+      readDone = true;
       return Promise.resolve(
         readStatus === 200
           ? json(200, { ...UNREAD_ITEM, read: true })
@@ -188,6 +207,47 @@ describe('알림 /my/notifications', () => {
       expect(requestsOf(fetchMock)).toContain('GET /api/notifications/unread-count'),
     );
     expect(button).toBeDisabled();
+  });
+
+  it('[NOT-01] Given 읽음 요청 200 뒤 목록 재조회가 끝나지 않음, When 행 클릭, Then 재조회를 기다리지 않고 이동한다', async () => {
+    enter(notificationsApi({ hangListAfterRead: true }));
+
+    await userEvent.click(await rowOf(UNREAD_ITEM.message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
+  });
+
+  it('[NOT-01] Given 안 읽은 행의 읽음 요청이 진행 중, When 다른 행 클릭, Then 읽음 요청을 더 보내지 않고 이동하지 않는다', async () => {
+    const other = {
+      ...UNREAD_ITEM,
+      id: 3,
+      type: 'JOB_APPROVED',
+      jobPostId: 102,
+      message: '다른 알림',
+    };
+    const { fetchMock } = enter(notificationsApi({ items: [UNREAD_ITEM, other], hangRead: true }));
+    const first = await rowOf(UNREAD_ITEM.message);
+    const second = await rowOf(other.message);
+
+    await userEvent.click(first);
+    await waitFor(() => expect(requestsOf(fetchMock)).toContain('POST /api/notifications/1/read'));
+    await userEvent.click(second);
+
+    expect(second).toBeDisabled();
+    expect(requestsOf(fetchMock).filter((r) => r.startsWith('POST'))).toEqual([
+      'POST /api/notifications/1/read',
+    ]);
+    expect(currentLocation()).toBe('/my/notifications');
+  });
+
+  it('[NOT-01] Given 안 읽은 개수 조회 실패, When 렌더, Then [모두 읽음]이 활성이다', async () => {
+    const { fetchMock } = enter(notificationsApi({ countStatus: 403 }));
+    const button = await screen.findByRole('button', { name: '모두 읽음' });
+
+    await waitFor(() =>
+      expect(requestsOf(fetchMock)).toContain('GET /api/notifications/unread-count'),
+    );
+    await waitFor(() => expect(button).toBeEnabled());
   });
 
   it('[NOT-01] Given 0건, When 렌더, Then "알림이 없습니다."다', async () => {

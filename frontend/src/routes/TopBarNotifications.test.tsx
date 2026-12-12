@@ -120,4 +120,20 @@ describe('상단 바 알림 배지', () => {
 
     await waitFor(() => expect(unreadRequests(fetchMock)).toBe(2));
   });
+
+  it('[NOT-01] Given count 3, When 렌더, Then 링크 이름이 "알림 안 읽은 알림 3개"다', async () => {
+    enter('USER', unread(3));
+
+    expect(
+      await (await menu()).findByRole('link', { name: '알림 안 읽은 알림 3개' }),
+    ).toBeVisible();
+  });
+
+  it('[NOT-01] Given count 120, When 렌더, Then 링크 이름이 "알림 안 읽은 알림 99+개"다', async () => {
+    enter('USER', unread(120));
+
+    expect(
+      await (await menu()).findByRole('link', { name: '알림 안 읽은 알림 99+개' }),
+    ).toBeVisible();
+  });
 });
