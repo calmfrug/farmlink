@@ -1914,6 +1914,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "noShowFrom" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "workDate" : {
             "format" : "date",
             "type" : "string"

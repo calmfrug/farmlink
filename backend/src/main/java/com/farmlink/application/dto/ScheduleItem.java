@@ -11,4 +11,5 @@ public record ScheduleItem(
     LocalDate workDate,
     Attendance attendance,
     OffsetDateTime checkedAt,
-    CheckedBy checkedBy) {}
+    CheckedBy checkedBy,
+    OffsetDateTime noShowFrom) {}
