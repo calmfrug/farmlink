@@ -13,12 +13,16 @@ const ACTIVE = {
   blockedBy: { id: 1, name: '관리자' },
   createdAt: '2026-12-05T10:00:00+09:00',
   active: true,
+  releasedAt: null,
+  releasedBy: null,
+  releaseReason: null,
 };
 
 const RELEASED = {
   id: 8,
   memberA: { id: 2, name: '김농부' },
   memberB: { id: 3, name: '박일꾼' },
+  reportId: null,
   reason: '관리자 직접 차단',
   blockedBy: { id: 1, name: '관리자' },
   createdAt: '2026-11-20T09:00:00+09:00',
@@ -110,6 +114,15 @@ describe('관리자 차단 목록', () => {
     expect(withoutReport.queryByRole('link')).toBeNull();
   });
 
+  it('[RPT-07] Given 차단 중인 행의 releasedAt, releasedBy, releaseReason이 null, When 렌더, Then 해제일, 해제자, 해제 사유 칸이 모두 "-"다', async () => {
+    enter();
+    await screen.findByText('노쇼 신고 승인');
+
+    const cells = within(screen.getByRole('row', { name: /노쇼 신고 승인/ })).getAllByRole('cell');
+    expect(cells.slice(7, 10).map((cell) => cell.textContent)).toEqual(['-', '-', '-']);
+    expect(screen.queryByText('1970-01-01')).toBeNull();
+  });
+
   it('[RPT-07] Given active true와 false, When 렌더, Then true만 [해제]가 보인다', async () => {
     enter();
     await screen.findByText('노쇼 신고 승인');
@@ -133,6 +146,23 @@ describe('관리자 차단 목록', () => {
     expect(params.get('active')).toBe('true');
     expect(params.get('page')).toBe('1');
   });
+
+  it.each(['abc', '12a'])(
+    '[RPT-07] Given 회원 번호 %s, When [검색], Then 요청하지 않고 입력 아래에 "0 이상의 숫자만 입력하세요."를 보이며 입력을 비우지 않는다',
+    async (value) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter();
+      await screen.findByText('노쇼 신고 승인');
+      const before = listRequests(fetchMock).length;
+
+      await user.type(screen.getByLabelText('회원 번호'), value);
+      await user.click(screen.getByRole('button', { name: '검색' }));
+
+      expect(await screen.findByText('0 이상의 숫자만 입력하세요.')).toBeVisible();
+      expect(screen.getByLabelText('회원 번호')).toHaveValue(value);
+      expect(listRequests(fetchMock)).toHaveLength(before);
+    },
+  );
 
   it('[RPT-07] Given 0건, When 렌더, Then "조건에 맞는 차단이 없습니다."다', async () => {
     enter(blocksApi({ content: [] }));

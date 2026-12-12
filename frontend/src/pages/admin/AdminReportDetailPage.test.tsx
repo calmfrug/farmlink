@@ -16,8 +16,13 @@ const DETAIL = {
   content: '약속한 날 나오지 않았고 연락이 없었습니다.',
   jobPostId: 101,
   jobTitle: '사과 수확 일손 구합니다',
+  applicationId: null,
   status: 'RECEIVED',
+  adminComment: null,
+  admin: null,
+  blockId: null,
   createdAt: '2026-12-05T10:00:00+09:00',
+  processedAt: null,
   dealings: [
     {
       applicationId: 11,
@@ -69,7 +74,7 @@ function failure(status: number, code: string, fieldErrors: unknown[] = []): Ans
 function detailApi({
   detail = () => json(200, DETAIL),
   accept = () => json(200, PROCESSED),
-  dismiss = () => json(200, { ...PROCESSED, status: 'DISMISSED', blockId: undefined }),
+  dismiss = () => json(200, { ...PROCESSED, status: 'DISMISSED', blockId: null }),
   sent = [],
 }: { detail?: Answer; accept?: Answer; dismiss?: Answer; sent?: Sent[] } = {}): ApiHandler {
   return (request) => {
@@ -202,13 +207,28 @@ describe('관리자 신고 상세 표시', () => {
     },
   );
 
-  it('[RPT-04] (E-12) Given reporter 또는 target의 status가 WITHDRAWN, When 렌더, Then 버튼 위에 탈퇴 안내가 보인다. 둘 다 ACTIVE면 없다', async () => {
-    enter(
-      detailApi({
-        detail: () => json(200, { ...DETAIL, reporter: { ...REPORTER, status: 'WITHDRAWN' } }),
-      }),
-    );
-    expect(await screen.findByText(WITHDRAWN_NOTICE)).toBeVisible();
+  it.each([
+    ['reporter', REPORTER],
+    ['target', TARGET],
+  ] as const)(
+    '[RPT-04] (E-12) Given %s의 status가 WITHDRAWN, When 렌더, Then 버튼 위에 탈퇴 안내가 보인다',
+    async (side, party) => {
+      enter(
+        detailApi({
+          detail: () => json(200, { ...DETAIL, [side]: { ...party, status: 'WITHDRAWN' } }),
+        }),
+      );
+      expect(await screen.findByText(WITHDRAWN_NOTICE)).toBeVisible();
+    },
+  );
+
+  it('[RPT-04] Given jobPostId와 jobTitle이 null, When 렌더, Then 관련 공고는 "-"이고 /admin/jobs 링크가 없다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, jobPostId: null, jobTitle: null }) }));
+
+    const summary = within(await screen.findByRole('region', { name: '신고 내용' }));
+    expect(summary.queryByRole('link', { name: /사과 수확|null/ })).toBeNull();
+    expect(summary.getByText('관련 공고').nextElementSibling).toHaveTextContent('-');
+    expect(summary.queryByRole('link')).toBeNull();
   });
 
   it('[RPT-04] (E-12) Given reporter와 target이 모두 ACTIVE, When 렌더, Then 탈퇴 안내가 없다', async () => {
