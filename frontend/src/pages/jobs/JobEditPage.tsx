@@ -176,11 +176,11 @@ function JobEditForm({
       try {
         await upload.mutateAsync(file);
       } catch (error) {
-        if (isFileError(error)) {
-          addFailed(file.name, errorView(error, 'form').message);
-        } else {
+        if (!isFileError(error)) {
           showActionError(error);
+          break;
         }
+        addFailed(file.name, errorView(error, 'form').message);
       }
     }
     setUploading(false);
