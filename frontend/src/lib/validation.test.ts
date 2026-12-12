@@ -17,6 +17,7 @@ import {
   nameRule,
   passwordRule,
   optionalReasonRule,
+  periodRule,
   phoneRule,
   photoErrors,
   reasonRule,
@@ -154,6 +155,24 @@ describe('공고 검색 입력 규칙', () => {
     expect(dateRangeRule('2026-12-10', '2026-12-10')).toBeNull();
     expect(dateRangeRule('2026-12-10', '')).toBeNull();
     expect(dateRangeRule('', '2026-12-09')).toBeNull();
+  });
+});
+
+describe('기간 규칙', () => {
+  const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
+
+  it('[RPT-04] Given 양 끝 포함 366일과 367일, When 기간 검사, Then 366일은 통과하고 367일은 5절 최대 기간 문구다 (PRD 6절)', () => {
+    expect(periodRule('2026-01-01', '2027-01-01')).toBeNull();
+    expect(periodRule('2026-01-01', '2027-01-02')).toBe(MAX_MESSAGE);
+  });
+
+  it('[RPT-04] Given from > to, When 기간 검사, Then 시작일 문구가 최대 기간 문구보다 먼저다', () => {
+    expect(periodRule('2028-01-01', '2026-01-01')).toBe(RANGE_MESSAGE);
+  });
+
+  it('[RPT-04] Given 한쪽만 있음, When 기간 검사, Then 최대 기간 검사 없이 통과한다 (PRD 6절)', () => {
+    expect(periodRule('2020-01-01', '')).toBeNull();
+    expect(periodRule('', '2030-01-01')).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@ export type FieldRule =
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
   ranges?: readonly (readonly [from: string, to: string])[];
+  limitsPeriod?: boolean;
 };
 
 export type ListQuery = { page: number; values: Readonly<Record<string, string>> };

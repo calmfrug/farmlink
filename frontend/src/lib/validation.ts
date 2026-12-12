@@ -88,6 +88,10 @@ export function dateRangeRule(from: string, to: string): string | null {
   return from !== '' && to !== '' && from > to ? RANGE_MESSAGE : null;
 }
 
+export function periodRule(from: string, to: string): string | null {
+  return dateRangeRule(from, to);
+}
+
 const DIGITS = /^\d+$/;
 
 function intInRange(value: string, min: number, max: number): boolean {

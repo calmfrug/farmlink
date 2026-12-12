@@ -70,4 +70,20 @@ describe('listParams', () => {
       message: '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.',
     });
   });
+
+  it('[RPT-04] Given 최대 기간을 검사하는 스키마, When 366일과 367일, Then 366일은 ready이고 367일은 요청하지 않고 5절 최대 기간 문구다', () => {
+    const limited: ListSchema = { ...SCHEMA, limitsPeriod: true };
+
+    expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-01'), limited).kind).toBe(
+      'ready',
+    );
+    expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), limited)).toEqual({
+      kind: 'invalidRange',
+      field: 'dateTo',
+      message: '기간은 최대 366일까지 고를 수 있습니다.',
+    });
+    expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), SCHEMA).kind).toBe(
+      'ready',
+    );
+  });
 });
