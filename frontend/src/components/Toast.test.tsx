@@ -1,5 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider, useToast, type ToastApi } from './Toast';
 
@@ -54,12 +53,11 @@ describe('토스트', () => {
     expect(screen.queryByText('수락했습니다.')).not.toBeInTheDocument();
   });
 
-  it('(ID 없음) Given 토스트 하나, When [닫기] 클릭, Then 시간이 지나기 전에 닫힌다', async () => {
-    const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  it('(ID 없음) Given 토스트 하나, When [닫기] 클릭, Then 시간이 지나기 전에 닫힌다', () => {
     const show = renderToasts();
     show('저장했습니다.');
 
-    await user.click(screen.getByRole('button', { name: '닫기' }));
+    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
 
     expect(screen.queryByText('저장했습니다.')).not.toBeInTheDocument();
   });

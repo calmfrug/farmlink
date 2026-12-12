@@ -1,0 +1,48 @@
+.glass {
+  background-color: rgb(255 255 255 / 0.6);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.5),
+    0 0 0 1px rgb(0 0 0 / 0.05),
+    0 8px 32px rgb(0 0 0 / 0.08);
+}
+
+.glass-strong {
+  background-color: rgb(255 255 255 / 0.8);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.5),
+    0 0 0 1px rgb(0 0 0 / 0.05),
+    0 8px 32px rgb(0 0 0 / 0.08);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass,
+  .glass-strong {
+    background-color: #ffffff;
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    box-shadow: 0 0 0 1px #e5e8eb;
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass,
+  .glass-strong {
+    background-color: #ffffff;
+    box-shadow: 0 0 0 1px #e5e8eb;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass,
+  .glass *,
+  .glass-strong,
+  .glass-strong * {
+    transition: none;
+    animation: none;
+    transform: none;
+  }
+}
