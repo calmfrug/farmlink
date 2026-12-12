@@ -224,7 +224,7 @@ describe('관리자 신고 상세 표시', () => {
     expect(
       await screen.findByRole('heading', { name: '요청하신 내용을 찾을 수 없습니다.' }),
     ).toBeVisible();
-    expect(screen.getByRole('link', { name: '신고 목록' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute(
       'href',
       '/admin/reports',
     );
