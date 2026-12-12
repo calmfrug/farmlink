@@ -25,3 +25,10 @@ export function validate<T>(values: T, rules: Rules<T>): FieldErrors<T> {
   }
   return errors;
 }
+
+export const emailRule: Rule<string> = () => null;
+export const passwordRule: Rule<string> = () => null;
+export const nameRule: Rule<string> = () => null;
+export const phoneRule: Rule<string> = () => null;
+export const agreeTermsRule: Rule<boolean> = () => null;
+export const agreePrivacyRule: Rule<boolean> = () => null;
