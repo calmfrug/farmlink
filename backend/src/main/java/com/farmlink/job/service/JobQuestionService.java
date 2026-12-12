@@ -99,7 +99,9 @@ public class JobQuestionService {
   @Transactional
   public void deleteByAdmin(Long jobId, Long questionId) {
     requireOfJob(jobId, questionId);
-    mapper.delete(questionId);
+    if (mapper.delete(questionId) == 0) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
   }
 
   private JobQuestionRow requireOfJob(Long jobId, Long questionId) {
