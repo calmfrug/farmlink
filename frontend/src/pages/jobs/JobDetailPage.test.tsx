@@ -64,7 +64,7 @@ const MESSAGES = {
 
 const APPLY_BUTTON_NAMES = /^(지원하기|지원 취소|재지원 불가|마감됨)$/;
 
-type Answer = () => Response;
+type Answer = () => Response | Promise<Response>;
 
 const ok =
   (status: number, body: unknown): Answer =>
@@ -96,6 +96,18 @@ function detailApi({
 
 function enter(handle: ApiHandler, session: Session = 'USER') {
   return renderAt({ path: '/jobs/101', session, routes: <AppRoutes />, handle });
+}
+
+function heldRefetch(after: unknown) {
+  let release: () => void = () => {};
+  const held = new Promise<Response>((resolve) => {
+    release = () => resolve(json(200, after));
+  });
+  return { held, release: () => release() };
+}
+
+function postsTo(fetchMock: Parameters<typeof requestsOf>[0], request: string): number {
+  return requestsOf(fetchMock).filter((sent) => sent === request).length;
 }
 
 function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): number {
@@ -241,6 +253,26 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(applyButtons().map((button) => button.textContent)).toEqual(['지원 취소']);
   });
 
+  it('[APP-01] Given GET /api/members/me가 500, When 렌더, Then 비로그인 [지원하기] 대신 오류 문구와 [다시 시도]가 보인다', async () => {
+    const meFails: ApiHandler = (request) =>
+      request.method === 'GET' && request.url === '/api/members/me'
+        ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
+        : detailApi()(request);
+    enter(meFails, 'USER');
+
+    const main = within(screen.getByRole('main'));
+
+    expect(
+      await main.findByText(
+        '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    expect(main.getByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(applyButtons()).toEqual([]);
+  });
+
   it('[APP-01] Given USER이고 poster.id가 내 id가 아님, When 렌더, Then [프로필](/members/:id)과 [신고하기]가 보인다', async () => {
     enter(detailApi());
     await loaded();
@@ -336,4 +368,68 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['성공', ok(201, { id: 30, status: 'APPLIED' }), 'status', '지원했습니다.'],
+    ['409 DUPLICATE', failure(409, 'DUPLICATE'), 'alert', MESSAGES.DUPLICATE],
+  ] as const)(
+    '[APP-01] Given 지원 %s 뒤 상세 재조회 중, When [지원하기]를 다시 누름, Then 재조회가 끝날 때까지 버튼이 비활성이고 POST는 한 번만 나간다',
+    async (_name, apply, toastRole, message) => {
+      const user = userEvent.setup();
+      const refetch = heldRefetch({ ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } });
+      let detailCalls = 0;
+      const { fetchMock } = enter(
+        detailApi({
+          detail: () => (detailCalls++ === 0 ? json(200, DETAIL) : refetch.held),
+          apply,
+        }),
+      );
+      await loaded();
+
+      await user.click(screen.getByRole('button', { name: '지원하기' }));
+      expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
+      await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+      const pending = screen.getByRole('button', { name: /^(지원하기|처리 중\.\.\.)$/ });
+      await user.click(pending);
+
+      expect(pending).toBeDisabled();
+      expect(postsTo(fetchMock, 'POST /api/jobs/101/applications')).toBe(1);
+      refetch.release();
+      expect(await screen.findByRole('button', { name: '지원 취소' })).toBeEnabled();
+    },
+  );
+
+  it.each([
+    ['성공', ok(200, { id: 30, status: 'CANCELED' }), 'status', '지원을 취소했습니다.'],
+    ['409 INVALID_STATE', failure(409, 'INVALID_STATE'), 'alert', MESSAGES.INVALID_STATE],
+  ] as const)(
+    '[APP-01] Given 지원 취소 %s 뒤 상세 재조회 중, When 확인을 다시 누름, Then 재조회가 끝날 때까지 모달의 [지원 취소]가 비활성이고 POST는 한 번만 나간다',
+    async (_name, cancel, toastRole, message) => {
+      const user = userEvent.setup();
+      const applied = { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } };
+      const refetch = heldRefetch(DETAIL);
+      let detailCalls = 0;
+      const { fetchMock } = enter(
+        detailApi({
+          detail: () => (detailCalls++ === 0 ? json(200, applied) : refetch.held),
+          cancel,
+        }),
+      );
+      await loaded();
+
+      await user.click(screen.getByRole('button', { name: '지원 취소' }));
+      const dialog = within(await screen.findByRole('dialog'));
+      await user.click(dialog.getByRole('button', { name: '지원 취소' }));
+      expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
+      await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+      const pending = dialog.getByRole('button', { name: /^(지원 취소|처리 중\.\.\.)$/ });
+      await user.click(pending);
+
+      expect(pending).toBeDisabled();
+      expect(postsTo(fetchMock, 'POST /api/applications/30/cancel')).toBe(1);
+      refetch.release();
+      expect(await screen.findByRole('button', { name: '지원하기' })).toBeEnabled();
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    },
+  );
 });
