@@ -11,14 +11,25 @@ export type ApplicantActions = {
 
 export type Contact = { kind: 'tel'; phone: string } | { kind: 'text'; text: '미등록' | '-' };
 
+const ATTENDANCE_STATUSES: readonly ApplicationStatus[] = ['ACCEPTED', 'COMPLETED', 'NO_SHOW'];
+
 export function applicantActions(
-  _status: ApplicationStatus,
-  _job: ApplicantJob,
-  _today: string,
+  status: ApplicationStatus,
+  job: ApplicantJob,
+  today: string,
 ): ApplicantActions {
-  return { accept: 'hidden', reject: false, cancel: false, attendance: false };
+  const applied = status === 'APPLIED';
+  return {
+    accept: !applied ? 'hidden' : today >= job.firstWorkDate ? 'disabled' : 'enabled',
+    reject: applied,
+    cancel: status === 'ACCEPTED' && today <= job.lastWorkDate,
+    attendance: ATTENDANCE_STATUSES.includes(status),
+  };
 }
 
-export function contactOf(_status: ApplicationStatus, _phone: string | null | undefined): Contact {
-  return { kind: 'text', text: '-' };
+export function contactOf(status: ApplicationStatus, phone: string | null | undefined): Contact {
+  if (typeof phone === 'string' && phone !== '') {
+    return { kind: 'tel', phone };
+  }
+  return { kind: 'text', text: status === 'ACCEPTED' ? '미등록' : '-' };
 }
