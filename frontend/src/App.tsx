@@ -10,7 +10,7 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <ToastProvider>
-          <BrowserRouter useTransitions={false}>
+          <BrowserRouter>
             <AppRoutes />
           </BrowserRouter>
         </ToastProvider>

@@ -118,7 +118,7 @@ export function renderAt({
     <QueryClientProvider client={client}>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} useTransitions={false}>
+          <MemoryRouter initialEntries={[path]}>
             {routes}
             <LocationProbe visited={visited} />
           </MemoryRouter>

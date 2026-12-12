@@ -1,5 +1,4 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { isMe, type Me } from '../../auth/AuthContext';
 import { api, refreshCsrf } from '../client';
@@ -47,7 +46,7 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api<null>('/api/auth/logout', { method: 'POST' }),
     onSuccess: async () => {
-      flushSync(() => void navigate('/jobs'));
+      void navigate('/jobs');
       client.setQueryData(meQueryKey, null);
       clearCacheExceptMe(client);
       await refreshCsrfIgnoringFailure();
