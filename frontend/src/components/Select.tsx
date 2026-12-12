@@ -8,9 +8,15 @@ type SelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'id' | 'className'> 
   className?: string;
 };
 
-export function Select({ label, error, className, ...rest }: SelectProps) {
+export function Select({
+  label,
+  error,
+  className,
+  'aria-describedby': describedBy,
+  ...rest
+}: SelectProps) {
   return (
-    <Field label={label} error={error} className={className}>
+    <Field label={label} error={error} className={className} describedBy={describedBy}>
       {({ invalid, ...control }) => (
         <select {...rest} {...control} className={`${fieldClass(invalid)} h-12 pr-10`} />
       )}

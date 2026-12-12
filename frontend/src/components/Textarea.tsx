@@ -8,9 +8,15 @@ type TextareaProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'id' | 'classNam
   className?: string;
 };
 
-export function Textarea({ label, error, className, ...rest }: TextareaProps) {
+export function Textarea({
+  label,
+  error,
+  className,
+  'aria-describedby': describedBy,
+  ...rest
+}: TextareaProps) {
   return (
-    <Field label={label} error={error} className={className}>
+    <Field label={label} error={error} className={className} describedBy={describedBy}>
       {({ invalid, ...control }) => (
         <textarea
           {...rest}

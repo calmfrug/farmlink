@@ -8,9 +8,15 @@ type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'className'> & 
   className?: string;
 };
 
-export function Input({ label, error, className, ...rest }: InputProps) {
+export function Input({
+  label,
+  error,
+  className,
+  'aria-describedby': describedBy,
+  ...rest
+}: InputProps) {
   return (
-    <Field label={label} error={error} className={className}>
+    <Field label={label} error={error} className={className} describedBy={describedBy}>
       {({ invalid, ...control }) => (
         <input {...rest} {...control} className={`${fieldClass(invalid)} h-12`} />
       )}

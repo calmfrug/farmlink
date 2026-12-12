@@ -12,10 +12,16 @@ type FieldProps = {
   label: string;
   error?: string | null;
   className?: string;
+  describedBy?: string;
   children: (control: FieldControl) => ReactNode;
 };
 
-export function Field({ label, error, className, children }: FieldProps) {
+function joinIds(...ids: (string | undefined)[]): string | undefined {
+  const joined = ids.filter((id) => id !== undefined && id !== '').join(' ');
+  return joined === '' ? undefined : joined;
+}
+
+export function Field({ label, error, className, describedBy, children }: FieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
   const invalid = error !== undefined && error !== null && error !== '';
@@ -28,7 +34,7 @@ export function Field({ label, error, className, children }: FieldProps) {
         id,
         invalid,
         'aria-invalid': invalid ? true : undefined,
-        'aria-describedby': invalid ? errorId : undefined,
+        'aria-describedby': joinIds(describedBy, invalid ? errorId : undefined),
       })}
       {invalid && (
         <p id={errorId} className="mt-2 text-sm text-danger">
