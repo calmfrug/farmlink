@@ -243,7 +243,14 @@ function JobDetailContent({ id }: { id: number }) {
       <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
     );
   }
-  return <JobDetailView job={detail.data} me={auth.status === 'member' ? auth.me : null} />;
+  switch (auth.status) {
+    case 'error':
+      return <AreaError error={auth.error} onRetry={auth.retry} />;
+    case 'guest':
+      return <JobDetailView job={detail.data} me={null} />;
+    case 'member':
+      return <JobDetailView job={detail.data} me={auth.me} />;
+  }
 }
 
 export function JobDetailPage() {
