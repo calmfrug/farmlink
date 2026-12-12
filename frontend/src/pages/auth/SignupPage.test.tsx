@@ -138,6 +138,37 @@ describe('가입 화면', () => {
     expect(requestsOf(fetchMock)).toContain('GET /api/codes/REGION');
   });
 
+  it('(ID 없음) Given GET /api/codes/REGION이 500, When 가입 화면 렌더 뒤 [다시 시도] 클릭, Then 지역 선택 영역에 3절 5xx 문구가 보이고 다시 조회해 코드가 보인다 (3절 5xx 행, 5절 상태 표시 error)', async () => {
+    let regionRequests = 0;
+    const { handle } = signupAnswering();
+    const { fetchMock } = enter((request) => {
+      if (request.url === '/api/codes/REGION') {
+        regionRequests += 1;
+        if (regionRequests <= 2) {
+          return failure(500, 'INTERNAL_ERROR')();
+        }
+      }
+      return handle(request);
+    });
+    const user = userEvent.setup();
+
+    const retry = await screen.findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
+    expect(screen.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByLabelText('이메일')).toBeEnabled();
+    await user.click(retry);
+
+    const select = screen.getByLabelText('지역 (선택)');
+    await waitFor(() =>
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['선택하지 않음', '전남', '경북']),
+    );
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(requestsOf(fetchMock).filter((r) => r === 'GET /api/codes/REGION')).toHaveLength(3);
+  });
+
   it('[MEM-01] Given 필수 입력이 비어 있음, When 제출, Then 요청하지 않고 각 필드 아래 "필수 항목입니다. 값을 입력하거나 고르세요."가 보이고 첫 오류 필드에 포커스가 간다', async () => {
     const { handle, bodies } = signupAnswering();
     enter(handle);
