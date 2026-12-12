@@ -180,6 +180,24 @@ export const reasonRule: Rule<string> = (value) => {
     : null;
 };
 
+export const questionRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.QUESTION_MIN, LIMITS.QUESTION_MAX)
+    ? fill('문의 내용은 {QUESTION_MIN}~{QUESTION_MAX}자로 입력하세요.')
+    : null;
+};
+
+export const answerRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.QUESTION_MIN, LIMITS.QUESTION_MAX)
+    ? fill('답변은 {QUESTION_MIN}~{QUESTION_MAX}자로 입력하세요.')
+    : null;
+};
+
 export const optionalReasonRule: Rule<string> = (value) =>
   value === '' ? null : reasonRule(value);
 

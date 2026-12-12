@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
 import { errorView, showsInForm, type ErrorTrigger } from '../../lib/errors';
-import { ApiError, api } from '../client';
+import { ApiError, api, type ErrorCode } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
 function refreshesData(error: unknown): boolean {
@@ -10,7 +10,11 @@ function refreshesData(error: unknown): boolean {
 
 type ActionTrigger = Exclude<ErrorTrigger, 'query'>;
 
-export function useActionResult(successMessage: string | null, trigger: ActionTrigger = 'action') {
+export function useActionResult(
+  successMessage: string | null,
+  trigger: ActionTrigger = 'action',
+  messages: Readonly<Partial<Record<ErrorCode, string>>> = {},
+) {
   const client = useQueryClient();
   const toast = useToast();
   const invalidate = async (keys: readonly QueryKey[]): Promise<void> => {
@@ -25,7 +29,9 @@ export function useActionResult(successMessage: string | null, trigger: ActionTr
     },
     failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
       if (!(trigger === 'form' && showsInForm(error))) {
-        toast.show(errorView(error, 'action').message, 'error');
+        const override =
+          error instanceof ApiError && error.code !== null ? messages[error.code] : undefined;
+        toast.show(override ?? errorView(error, 'action').message, 'error');
       }
       if (refreshesData(error)) {
         await invalidate(keys);

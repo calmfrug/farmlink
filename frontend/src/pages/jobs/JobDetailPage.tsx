@@ -16,6 +16,7 @@ import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JOB_ID, JobNotFound } from './JobNotFound';
+import { JobQuestions } from './JobQuestions';
 
 const CARD = 'rounded-3xl bg-surface p-6';
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'REJECTED'];
@@ -221,6 +222,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
         </section>
       </div>
       <PosterRow job={job} showActions={viewer === 'user'} />
+      <JobQuestions job={job} me={me} />
     </>
   );
 }
