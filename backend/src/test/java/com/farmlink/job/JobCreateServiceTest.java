@@ -2,6 +2,7 @@ package com.farmlink.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
@@ -14,6 +15,7 @@ import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.time.Clock;
@@ -207,6 +209,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
         activityChecker,
         fileStorage,
         eventPublisher,
+        mock(NotificationService.class),
         clock);
   }
 }

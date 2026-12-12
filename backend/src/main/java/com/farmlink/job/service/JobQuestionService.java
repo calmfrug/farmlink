@@ -23,6 +23,8 @@ import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
@@ -42,6 +44,7 @@ public class JobQuestionService {
   private final JobService jobService;
   private final MemberService memberService;
   private final MemberBlockPolicy blockPolicy;
+  private final NotificationService notificationService;
   private final Clock clock;
 
   public JobQuestionService(
@@ -50,12 +53,14 @@ public class JobQuestionService {
       JobService jobService,
       MemberService memberService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
+      NotificationService notificationService,
       Clock clock) {
     this.mapper = mapper;
     this.jobMapper = jobMapper;
     this.jobService = jobService;
     this.memberService = memberService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -88,6 +93,8 @@ public class JobQuestionService {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     JobQuestion question = JobQuestion.ask(jobId, askerId, request.content(), now);
     mapper.insert(question);
+    notificationService.notify(
+        posterId, NotificationType.QUESTION_RECEIVED, jobId, null, job.getTitle());
     return toItem(mapper.findRowById(question.getId()), asker);
   }
 
@@ -103,10 +110,17 @@ public class JobQuestionService {
       jobService.requireViewable(jobId, poster);
       throw new BusinessException(ErrorCode.FORBIDDEN);
     }
-    requireOfJob(jobId, questionId);
+    JobQuestionRow question = requireOfJob(jobId, questionId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     boolean firstAnswer = mapper.answerIfUnanswered(questionId, request.answer(), now) == 1;
-    if (!firstAnswer && mapper.overwriteAnswer(questionId, request.answer(), now) == 0) {
+    if (firstAnswer) {
+      notificationService.notify(
+          question.askerId(),
+          NotificationType.QUESTION_ANSWERED,
+          jobId,
+          null,
+          jobMapper.findTitle(jobId));
+    } else if (mapper.overwriteAnswer(questionId, request.answer(), now) == 0) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     return toItem(mapper.findRowById(questionId), poster);

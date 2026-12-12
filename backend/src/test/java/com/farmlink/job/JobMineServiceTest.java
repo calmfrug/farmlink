@@ -14,6 +14,7 @@ import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -86,6 +87,7 @@ class JobMineServiceTest {
         provider,
         null,
         null,
+        mock(NotificationService.class),
         Clock.systemUTC());
   }
 

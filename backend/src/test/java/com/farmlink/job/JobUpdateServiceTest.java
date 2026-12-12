@@ -30,6 +30,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -81,6 +82,7 @@ class JobUpdateServiceTest {
             provider,
             mock(FileStorage.class),
             mock(ApplicationEventPublisher.class),
+            mock(NotificationService.class),
             CLOCK);
     when(memberService.lockForShare(List.of(POSTER_ID), POSTER_ID))
         .thenReturn(List.of(new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));

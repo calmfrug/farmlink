@@ -13,7 +13,7 @@
   </select>
 
   <select id="findByApplicationId" resultType="com.farmlink.settlement.domain.SettlementRow">
-    SELECT s.id, s.application_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
+    SELECT s.id, s.application_id, jp.id AS job_post_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
            s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
            s.paid_at, s.created_at
     FROM settlement s
@@ -25,7 +25,7 @@
   </select>
 
   <sql id="rowColumns">
-    s.id, s.application_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
+    s.id, s.application_id, jp.id AS job_post_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
     s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
     s.paid_at, s.created_at
   </sql>

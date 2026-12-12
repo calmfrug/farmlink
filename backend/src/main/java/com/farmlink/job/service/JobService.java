@@ -33,6 +33,8 @@ import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -70,6 +72,7 @@ public class JobService {
   private final ApplicationActivityChecker activityChecker;
   private final FileStorage fileStorage;
   private final ApplicationEventPublisher eventPublisher;
+  private final NotificationService notificationService;
   private final Clock clock;
 
   public JobService(
@@ -80,6 +83,7 @@ public class JobService {
       ObjectProvider<ApplicationActivityChecker> activityChecker,
       FileStorage fileStorage,
       ApplicationEventPublisher eventPublisher,
+      NotificationService notificationService,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
@@ -88,6 +92,7 @@ public class JobService {
     this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
     this.fileStorage = fileStorage;
     this.eventPublisher = eventPublisher;
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -207,14 +212,18 @@ public class JobService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     mapper.updateStatus(jobId, JobStatus.OPEN, null, now);
+    notificationService.notify(
+        job.posterId(), NotificationType.JOB_APPROVED, jobId, null, mapper.findTitle(jobId));
     return get(jobId, adminId, true);
   }
 
   @Transactional
   public JobDetail reject(Long jobId, ReasonRequest request, Long adminId) {
-    lockPending(jobId);
+    JobView job = lockPending(jobId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.updateStatus(jobId, JobStatus.REJECTED, request.reason(), now);
+    notificationService.notify(
+        job.posterId(), NotificationType.JOB_REJECTED, jobId, null, mapper.findTitle(jobId));
     return get(jobId, adminId, true);
   }
 

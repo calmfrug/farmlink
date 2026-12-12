@@ -29,6 +29,8 @@ public interface JobMapper {
 
   JobViewRow findViewRow(@Param("id") Long id);
 
+  String findTitle(@Param("id") Long id);
+
   List<JobFileItem> findFiles(@Param("jobPostId") Long jobPostId);
 
   List<JobSummaryRow> findMine(
