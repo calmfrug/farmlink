@@ -1,9 +1,7 @@
 import { dateRangeRule, isNonNegativeInt } from './validation';
 
 export type FieldRule =
-  | { kind: 'oneOf'; values: readonly string[] }
-  | { kind: 'date' }
-  | { kind: 'nonNegativeInt' };
+  { kind: 'oneOf'; values: readonly string[] } | { kind: 'date' } | { kind: 'nonNegativeInt' };
 
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
@@ -15,7 +13,6 @@ export type ListQuery = { page: number; values: Readonly<Record<string, string>>
 export type ApiRequest =
   | { kind: 'ready'; params: URLSearchParams }
   | { kind: 'invalidRange'; field: string; message: string };
-
 
 const PAGE = /^[1-9]\d*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

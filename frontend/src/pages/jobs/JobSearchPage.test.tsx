@@ -2,7 +2,13 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { currentLocation, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   REGION: [
@@ -124,7 +130,9 @@ describe('공고 검색 /jobs', () => {
       const item = within(await card(JOB.title));
 
       expect(item.getByText(expected)).toBeVisible();
-      expect(item.queryByText(/외 \d+일/)).toBe(workDayCount === 1 ? null : item.getByText(expected));
+      expect(item.queryByText(/외 \d+일/)).toBe(
+        workDayCount === 1 ? null : item.getByText(expected),
+      );
     },
   );
 
