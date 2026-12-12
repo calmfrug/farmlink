@@ -30,25 +30,37 @@ class JobSearchExplainTest extends IntegrationTestBase {
   private static final String REGION = "47";
 
   private static String perfUrl;
+  private static String manyWorkersUrl;
   private static LocalDate today;
 
   @Autowired SqlSessionFactory sqlSessionFactory;
 
   @BeforeAll
   static void seedTenThousandPosts() throws SQLException {
-    perfUrl = recreateDatabase("farmlink_perf");
+    perfUrl = seed("farmlink_perf");
+    manyWorkersUrl = seed("farmlink_perf_many_workers");
+    try (Connection connection = connect(manyWorkersUrl)) {
+      ScriptUtils.executeSqlScript(
+          connection, new ClassPathResource("db/perf/worker_46k_more.sql"));
+    }
+    try (Connection connection = connect(perfUrl);
+        ResultSet rs = connection.createStatement().executeQuery("SELECT CURDATE()")) {
+      rs.next();
+      today = rs.getObject(1, LocalDate.class);
+    }
+  }
+
+  private static String seed(String database) throws SQLException {
+    String url = recreateDatabase(database);
     Flyway.configure()
-        .dataSource(perfUrl, dbUsername(), dbPassword())
+        .dataSource(url, dbUsername(), dbPassword())
         .locations("classpath:db/migration")
         .load()
         .migrate();
-    try (Connection connection = connect()) {
+    try (Connection connection = connect(url)) {
       ScriptUtils.executeSqlScript(connection, new ClassPathResource("db/perf/job_post_10k.sql"));
-      try (ResultSet rs = connection.createStatement().executeQuery("SELECT CURDATE()")) {
-        rs.next();
-        today = rs.getObject(1, LocalDate.class);
-      }
     }
+    return url;
   }
 
   @Test
@@ -71,6 +83,15 @@ class JobSearchExplainTest extends IntegrationTestBase {
         .isEqualTo("idx_job_post_poster_status");
     assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
     assertThat(table(plan, "m").get("key")).as(plan.toString()).isEqualTo("idx_member_type_status");
+  }
+
+  @Test
+  @DisplayName("작업자가 50,000명인 분포(구인자 1,000명, 공고 10,000건)에서도 기본 건수 쿼리는 job_post를 인덱스만 읽는다 (ADR-036)")
+  void defaultCountReadsJobPostIndexOnlyWithManyWorkers() throws SQLException {
+    List<Map<String, Object>> plan =
+        explain(manyWorkersUrl, "countSearch", params(null, null, null));
+
+    assertThat(table(plan, "j").get("Extra")).as(plan.toString()).isEqualTo("Using index");
   }
 
   @Test
@@ -116,13 +137,18 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   private List<Map<String, Object>> explain(String statement, Map<String, Object> params)
       throws SQLException {
+    return explain(perfUrl, statement, params);
+  }
+
+  private List<Map<String, Object>> explain(
+      String url, String statement, Map<String, Object> params) throws SQLException {
     BoundSql bound =
         sqlSessionFactory
             .getConfiguration()
             .getMappedStatement("com.farmlink.job.mapper.JobMapper." + statement)
             .getBoundSql(params);
     List<Map<String, Object>> rows = new ArrayList<>();
-    try (Connection connection = connect();
+    try (Connection connection = connect(url);
         PreparedStatement ps = connection.prepareStatement("EXPLAIN " + bound.getSql())) {
       List<ParameterMapping> mappings = bound.getParameterMappings();
       for (int i = 0; i < mappings.size(); i++) {
@@ -145,7 +171,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     return plan.stream().filter(row -> alias.equals(row.get("table"))).findFirst().orElseThrow();
   }
 
-  private static Connection connect() throws SQLException {
-    return DriverManager.getConnection(perfUrl, dbUsername(), dbPassword());
+  private static Connection connect(String url) throws SQLException {
+    return DriverManager.getConnection(url, dbUsername(), dbPassword());
   }
 }
