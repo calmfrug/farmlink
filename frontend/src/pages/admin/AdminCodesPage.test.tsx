@@ -1,0 +1,250 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const SEOUL = { code: 'SEOUL', codeName: '서울', groupCode: 'REGION', sortOrder: 1, useYn: 'Y' };
+const BUSAN = { code: 'BUSAN', codeName: '부산', groupCode: 'REGION', sortOrder: 2, useYn: 'N' };
+
+const MESSAGES = {
+  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
+} as const;
+const CODE_MESSAGE = '코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.';
+const CODE_NAME_MESSAGE = '코드 이름은 1~50자로 입력하세요.';
+const SORT_ORDER_MESSAGE = '0 이상의 숫자만 입력하세요.';
+const DUPLICATE_MESSAGE = '이미 있는 코드입니다.';
+
+type Answer = () => Response;
+type Sent = { method: string; url: string; body: unknown };
+
+function codesApi({
+  items = [SEOUL, BUSAN],
+  create = () => json(201, SEOUL),
+  update = () => json(200, SEOUL),
+  sent = [],
+}: {
+  items?: readonly unknown[];
+  create?: Answer;
+  update?: Answer;
+  sent?: Sent[];
+} = {}): ApiHandler {
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url.startsWith('/api/admin/codes/')) {
+      return Promise.resolve(json(200, items));
+    }
+    if (method === 'POST' && url.startsWith('/api/admin/codes/')) {
+      sent.push(request);
+      return Promise.resolve(create());
+    }
+    if (method === 'PATCH' && url.startsWith('/api/admin/codes/')) {
+      sent.push(request);
+      return Promise.resolve(update());
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/admin/codes') {
+  return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle });
+}
+
+function addForm() {
+  return within(screen.getByRole('form', { name: '코드 추가' }));
+}
+
+function rowOf(code: string) {
+  return within(screen.getByText(code).closest('tr') as HTMLElement);
+}
+
+describe('관리자 공통코드', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[ADM-01] Given URL에 group 없음, When 렌더, Then REGION 그룹을 GET /api/admin/codes/REGION으로 조회한다', async () => {
+    const { fetchMock } = enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    expect(requestsOf(fetchMock)).toContain('GET /api/admin/codes/REGION');
+  });
+
+  it('[ADM-01] Given URL group=CROP, When 렌더, Then CROP 그룹을 조회한다', async () => {
+    const { fetchMock } = enter(codesApi(), '/admin/codes?group=CROP');
+    await screen.findByText('SEOUL');
+
+    expect(requestsOf(fetchMock)).toContain('GET /api/admin/codes/CROP');
+  });
+
+  it('[ADM-01] Given CodeItem 목록, When 렌더, Then 행에 code, codeName, sortOrder, useYn이 보이고 페이지 이동이 없다', async () => {
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    const seoul = rowOf('SEOUL');
+    expect(seoul.getByText('서울')).toBeVisible();
+    expect(seoul.getByText('1')).toBeVisible();
+    expect(seoul.getByText('사용')).toBeVisible();
+    expect(rowOf('BUSAN').getByText('사용 안 함')).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: /페이지/ })).toBeNull();
+  });
+
+  it('[ADM-01] Given 0건, When 렌더, Then "등록된 코드가 없습니다."다', async () => {
+    enter(codesApi({ items: [] }));
+
+    expect(await screen.findByText('등록된 코드가 없습니다.')).toBeVisible();
+  });
+
+  it('[ADM-01] Given group REGION, When 렌더, Then [추가] 입력 줄과 행 [수정]이 보인다', async () => {
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    expect(screen.getByRole('button', { name: '추가' })).toBeVisible();
+    expect(screen.getAllByRole('button', { name: '수정' })).toHaveLength(2);
+  });
+
+  it('[ADM-01] Given group REPORT_REASON, When 렌더, Then [추가]와 [수정]이 없다', async () => {
+    enter(codesApi(), '/admin/codes?group=REPORT_REASON');
+    await screen.findByText('SEOUL');
+
+    expect(screen.queryByRole('button', { name: '추가' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '수정' })).toBeNull();
+  });
+
+  it('[ADM-01] Given code가 소문자와 길이 초과, When blur, Then 5절 code 문구다', async () => {
+    const user = userEvent.setup();
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    const code = addForm().getByRole('textbox', { name: '코드' });
+    await user.type(code, 'seoul');
+    await user.tab();
+    expect(await addForm().findByText(CODE_MESSAGE)).toBeVisible();
+
+    await user.clear(code);
+    await user.type(code, 'A'.repeat(21));
+    await user.tab();
+    expect(await addForm().findByText(CODE_MESSAGE)).toBeVisible();
+  });
+
+  it('[ADM-01] Given codeName이 51자, When blur, Then 5절 codeName 문구다', async () => {
+    const user = userEvent.setup();
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '가'.repeat(51));
+    await user.tab();
+
+    expect(await addForm().findByText(CODE_NAME_MESSAGE)).toBeVisible();
+  });
+
+  it('[ADM-01] Given sortOrder가 음수, When blur, Then "0 이상의 숫자만 입력하세요."다', async () => {
+    const user = userEvent.setup();
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '-1');
+    await user.tab();
+
+    expect(await addForm().findByText(SORT_ORDER_MESSAGE)).toBeVisible();
+  });
+
+  it('[ADM-01] Given [추가] 입력 줄, When 유효한 값으로 추가, Then POST 뒤 [admin, codes, group]과 [codes, group]이 무효화된다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { client } = enter(codesApi({ sent }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드' }), 'DAEGU');
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '대구');
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '3');
+    await user.click(addForm().getByRole('button', { name: '추가' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        expect.objectContaining({
+          method: 'POST',
+          url: '/api/admin/codes/REGION',
+          body: { code: 'DAEGU', codeName: '대구', sortOrder: 3 },
+        }),
+      ]),
+    );
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'codes', 'REGION'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['codes', 'REGION'] });
+    });
+    expect(addForm().getByRole('textbox', { name: '코드' })).toHaveValue('');
+  });
+
+  it('[ADM-01] Given 추가가 409 DUPLICATE이고 fieldErrors에 code, When 추가, Then code 필드 아래 서버 문구다', async () => {
+    const user = userEvent.setup();
+    enter(
+      codesApi({
+        create: () =>
+          json(409, {
+            code: 'DUPLICATE',
+            message: '',
+            fieldErrors: [{ field: 'code', message: DUPLICATE_MESSAGE }],
+          }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드' }), 'SEOUL');
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '서울');
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '1');
+    await user.click(addForm().getByRole('button', { name: '추가' }));
+
+    expect(await addForm().findByText(DUPLICATE_MESSAGE)).toBeVisible();
+  });
+
+  it('[ADM-01] Given 행 [수정], When useYn을 N으로 바꿔 저장, Then PATCH 본문에 useYn만 있고 성공 뒤 같은 두 키가 무효화된다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { client } = enter(codesApi({ sent }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await screen.findByText('SEOUL');
+
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+    await user.click(edit.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(sent).toEqual([
+        expect.objectContaining({
+          method: 'PATCH',
+          url: '/api/admin/codes/REGION/SEOUL',
+          body: { useYn: 'N' },
+        }),
+      ]),
+    );
+    await waitFor(() => {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'codes', 'REGION'] });
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['codes', 'REGION'] });
+    });
+  });
+
+  it('[ADM-01] Given 수정이 409 INVALID_STATE, When 저장, Then 3절 토스트 뒤 목록 새로고침이다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      codesApi({
+        update: () => json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+    await user.click(edit.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
+    await waitFor(() =>
+      expect(
+        requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/codes/REGION'),
+      ).toHaveLength(2),
+    );
+  });
+});

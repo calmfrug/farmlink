@@ -1,0 +1,93 @@
+import { screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const PENDING = {
+  id: 101,
+  title: '사과 수확 일손 구합니다',
+  status: 'PENDING',
+  posterName: '김농부',
+  firstWorkDate: '2026-12-20',
+  createdAt: '2026-12-10T09:30:00+09:00',
+};
+
+const REJECTED = {
+  ...PENDING,
+  id: 102,
+  title: '배 포장 도우미',
+  status: 'REJECTED',
+  posterName: '이농부',
+};
+
+function page(content: readonly unknown[]) {
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+}
+
+function listApi(content: readonly unknown[] = [PENDING, REJECTED]): ApiHandler {
+  return ({ method, url }) =>
+    method === 'GET' && url.startsWith('/api/admin/jobs?')
+      ? Promise.resolve(json(200, page(content)))
+      : undefined;
+}
+
+function enter(path: string, content?: readonly unknown[]) {
+  return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle: listApi(content) });
+}
+
+function listRequest(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchParams {
+  const request = requestsOf(fetchMock).find((line) => line.startsWith('GET /api/admin/jobs?'));
+  return new URLSearchParams(request?.split('?')[1] ?? '');
+}
+
+describe('관리자 공고 목록', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-04] Given URL에 status 없음, When 렌더, Then GET /api/admin/jobs에 status=PENDING을 보낸다', async () => {
+    const { fetchMock } = enter('/admin/jobs');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    expect(listRequest(fetchMock).get('status')).toBe('PENDING');
+  });
+
+  it('[JOB-04] Given URL status=ALL, When 렌더, Then status를 보내지 않는다', async () => {
+    const { fetchMock } = enter('/admin/jobs?status=ALL');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    expect(listRequest(fetchMock).has('status')).toBe(false);
+  });
+
+  it('[JOB-04] Given URL keyword=사과&page=2, When 렌더, Then keyword=사과, page=1을 보낸다', async () => {
+    const { fetchMock } = enter('/admin/jobs?keyword=사과&page=2');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    const params = listRequest(fetchMock);
+    expect(params.get('keyword')).toBe('사과');
+    expect(params.get('page')).toBe('1');
+  });
+
+  it('[JOB-04] Given JobSummary 목록, When 렌더, Then 행에 title 링크, status 배지, posterName, firstWorkDate, createdAt이 보이고 버튼이 없다', async () => {
+    enter('/admin/jobs?status=ALL');
+    const link = await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
+
+    expect(link).toHaveAttribute('href', '/admin/jobs/101');
+    const row = within(link.closest('tr') as HTMLElement);
+    expect(row.getByText('승인 대기')).toBeVisible();
+    expect(row.getByText('김농부')).toBeVisible();
+    expect(row.getByText('2026-12-20')).toBeVisible();
+    expect(row.getByText('2026-12-10')).toBeVisible();
+    expect(within(screen.getByRole('table')).queryByRole('button')).toBeNull();
+    expect(screen.getByRole('link', { name: '배 포장 도우미' })).toHaveAttribute(
+      'href',
+      '/admin/jobs/102',
+    );
+  });
+
+  it('[JOB-04] Given 0건, When 렌더, Then "조건에 맞는 공고가 없습니다."다', async () => {
+    enter('/admin/jobs', []);
+
+    expect(await screen.findByText('조건에 맞는 공고가 없습니다.')).toBeVisible();
+  });
+});
