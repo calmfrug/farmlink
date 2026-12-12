@@ -12,8 +12,10 @@ import {
   minWageRule,
   nameRule,
   passwordRule,
+  optionalReasonRule,
   phoneRule,
   photoErrors,
+  reasonRule,
   required,
   titleRule,
   validate,
@@ -278,4 +280,36 @@ describe('사진 규칙', () => {
       PHOTO_MESSAGES.count,
     ]);
   });
+});
+
+const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
+
+describe('사유 규칙', () => {
+  it.each([
+    ['빈 문자열', '', REQUIRED],
+    ['공백만', '   ', REQUIRED],
+    ['1자', '가', REASON_MESSAGE],
+    ['501자', '가'.repeat(501), REASON_MESSAGE],
+    ['2자', '가나', null],
+    ['500자', '가'.repeat(500), null],
+    ['앞뒤 공백을 세어 2자', ' 가', null],
+  ])(
+    '[JOB-05] Given 필수 처리 사유가 %s, When 검사, Then 5절 처리 사유 문구다 (PRD 6절 처리 사유)',
+    (_case, value, expected) => {
+      expect(reasonRule(value)).toBe(expected);
+    },
+  );
+
+  it.each([
+    ['빈 문자열', '', null],
+    ['공백만', '   ', REQUIRED],
+    ['1자', '가', REASON_MESSAGE],
+    ['501자', '가'.repeat(501), REASON_MESSAGE],
+    ['2자', '가나', null],
+  ])(
+    '[APP-02] Given 선택 사유가 %s, When 검사, Then 입력했을 때만 처리 사유 규칙을 적용한다 (5절 지원 취소·거절 reason)',
+    (_case, value, expected) => {
+      expect(optionalReasonRule(value)).toBe(expected);
+    },
+  );
 });

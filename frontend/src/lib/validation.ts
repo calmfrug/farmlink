@@ -169,3 +169,7 @@ export function photoErrors(files: readonly File[], existingCount: number): (str
     return null;
   });
 }
+
+export const reasonRule: Rule<string> = () => null;
+
+export const optionalReasonRule: Rule<string> = () => null;
