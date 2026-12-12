@@ -259,6 +259,25 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(bodies.update).toEqual([{ name: '박농부' }, { name: '김농부' }]);
   });
 
+  it('[MEM-03] Given name을 바꾼 저장이 500으로 실패, When 같은 값으로 다시 [저장], Then 두 번째 PATCH /api/members/me 본문에도 name이 있다', async () => {
+    const answers = [failure(500, 'INTERNAL_ERROR'), ok(200, USER_ME)];
+    const { handle, bodies } = myPageApi({ update: () => (answers.shift() ?? ok(200, USER_ME))() });
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    const name = within(info).getByLabelText('이름');
+
+    await user.clear(name);
+    await user.type(name, '박농부');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(bodies.update).toHaveLength(1));
+    await waitFor(() => expect(within(info).getByRole('button', { name: '저장' })).toBeEnabled());
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(bodies.update).toEqual([{ name: '박농부' }, { name: '박농부' }]);
+  });
+
   it('[MEM-03] Given me.regionCode가 GET /api/codes/REGION 목록에 없음, When 렌더, Then 지역 선택에 me.regionName이 선택되어 보이고 그대로 [저장]하면 본문에 regionCode가 없다', async () => {
     const { handle, bodies } = myPageApi({
       me: { ...USER_ME, regionCode: '41', regionName: '경기' },
