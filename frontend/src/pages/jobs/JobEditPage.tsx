@@ -77,8 +77,18 @@ function currentCodes(job: JobDetail): CurrentCodes {
   };
 }
 
-function changedFields(values: JobFormValues, initial: JobFormValues): JobUpdateRequest {
+function changedFields(
+  values: JobFormValues,
+  initial: JobFormValues,
+  restricted: boolean,
+): JobUpdateRequest {
   const body: JobUpdateRequest = {};
+  if (values.description !== initial.description) {
+    body.description = values.description === '' ? null : values.description;
+  }
+  if (restricted) {
+    return body;
+  }
   for (const key of TEXT_FIELDS) {
     if (values[key] !== initial[key]) {
       body[key] = values[key];
@@ -92,9 +102,6 @@ function changedFields(values: JobFormValues, initial: JobFormValues): JobUpdate
   }
   if (values.workDates.join() !== initial.workDates.join()) {
     body.workDates = values.workDates;
-  }
-  if (values.description !== initial.description) {
-    body.description = values.description === '' ? null : values.description;
   }
   return body;
 }
@@ -112,7 +119,19 @@ function isFileError(error: unknown): boolean {
   );
 }
 
-function JobEditForm({ job, refreshing }: { job: JobDetail; refreshing: boolean }) {
+function isStale(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'INVALID_STATE';
+}
+
+function JobEditForm({
+  job,
+  refreshing,
+  onStale,
+}: {
+  job: JobDetail;
+  refreshing: boolean;
+  onStale: () => void;
+}) {
   const [initial] = useState(() => valuesOf(job));
   const form = useForm(initial, JOB_FORM_RULES);
   const update = useUpdateJob(job.id);
@@ -128,7 +147,7 @@ function JobEditForm({ job, refreshing }: { job: JobDetail; refreshing: boolean 
   const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
   const needsConfirm = job.status === 'OPEN' && job.hasActiveApplications !== true;
   const files = serverFiles(job);
-  const body = changedFields(form.values, initial);
+  const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
   const photoBusy = uploading || remove.isPending || refreshing;
 
@@ -145,6 +164,9 @@ function JobEditForm({ job, refreshing }: { job: JobDetail; refreshing: boolean 
       return;
     }
     toast.show(errorView(error, 'action').message, 'error');
+    if (isStale(error)) {
+      onStale();
+    }
   }
 
   async function uploadInOrder(picked: readonly File[]): Promise<void> {
@@ -174,6 +196,9 @@ function JobEditForm({ job, refreshing }: { job: JobDetail; refreshing: boolean 
           onError: (error) => {
             if (formRef.current !== null) {
               form.showError(error, formRef.current);
+            }
+            if (isStale(error)) {
+              onStale();
             }
           },
         });
@@ -284,6 +309,7 @@ function JobEditForm({ job, refreshing }: { job: JobDetail; refreshing: boolean 
 function JobEditContent({ id }: { id: number }) {
   const detail = useJobDetail(id);
   const auth = useAuth();
+  const [reloads, setReloads] = useState(0);
   if (detail.isPending || auth.status !== 'member') {
     return <SkeletonRows rows={5} />;
   }
@@ -306,7 +332,12 @@ function JobEditContent({ id }: { id: number }) {
   return (
     <>
       <h1 className="text-2xl font-bold tracking-tight text-text">공고 수정</h1>
-      <JobEditForm key={job.id} job={job} refreshing={detail.isFetching} />
+      <JobEditForm
+        key={`${job.id}-${reloads}`}
+        job={job}
+        refreshing={detail.isFetching}
+        onStale={() => setReloads((count) => count + 1)}
+      />
     </>
   );
 }
