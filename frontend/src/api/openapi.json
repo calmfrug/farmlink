@@ -90,6 +90,9 @@
           "noShowCount90d" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "phone" : {
+            "type" : "string"
           }
         },
         "type" : "object"
@@ -197,6 +200,9 @@
             "type" : "integer"
           },
           "name" : {
+            "type" : "string"
+          },
+          "phone" : {
             "type" : "string"
           }
         },

@@ -52,13 +52,20 @@
     <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="w.id"/></include> AS applicant_no_show_count90d
   </sql>
 
+  <sql id="contactDisclosed">
+    (a.status = 'ACCEPTED' OR st.status = 'UNPAID')
+  </sql>
+
   <sql id="rowColumns">
     a.id, a.status, a.canceled_by, a.applied_at, a.decided_at, a.accepted_at, a.canceled_at,
     a.finished_at, a.cancel_reason, a.reject_reason,
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.first_work_date,
     j.last_work_date, j.daily_wage,
     p.id AS poster_id, p.name AS poster_name,
-    w.id AS applicant_id, w.name AS applicant_name, w.grade_code AS applicant_grade_code,
+    CASE WHEN <include refid="contactDisclosed"/> THEN p.phone END AS poster_phone,
+    w.id AS applicant_id, w.name AS applicant_name,
+    CASE WHEN <include refid="contactDisclosed"/> THEN w.phone END AS applicant_phone,
+    w.grade_code AS applicant_grade_code,
     <include refid="applicantStatColumns"/>,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = w.id)
       AS applicant_review_written,
@@ -70,6 +77,7 @@
     JOIN job_post j ON j.id = a.job_post_id
     JOIN member p ON p.id = j.poster_id
     JOIN member w ON w.id = a.applicant_id
+    LEFT JOIN settlement st ON st.application_id = a.id
   </sql>
 
   <sql id="applicationColumns">
