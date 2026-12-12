@@ -249,6 +249,13 @@ export const sortOrderRule: Rule<string> = (value) => {
   return isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
 };
 
-export const ratingRule: Rule<number> = () => null;
+const RATING_MIN = 1;
+const RATING_MAX = 5;
 
-export const reviewCommentRule: Rule<string> = () => null;
+export const ratingRule: Rule<number> = (value) =>
+  Number.isInteger(value) && value >= RATING_MIN && value <= RATING_MAX ? null : '별점을 고르세요.';
+
+export const reviewCommentRule: Rule<string> = (value) =>
+  value.length > LIMITS.REVIEW_COMMENT_MAX
+    ? fill('평가 내용은 {REVIEW_COMMENT_MAX}자 이하로 입력하세요.')
+    : null;
