@@ -491,6 +491,36 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     expect(currentLocation()).toBe('/jobs/101/edit');
   });
 
+  it('[JOB-02] Given 입력을 고친 뒤 사진 추가 성공, When 상세 다시 조회가 500, Then 폼과 고친 입력이 그대로 남는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: inOrder(ok(200, DETAIL), failure(500, 'INTERNAL_ERROR')) }),
+    );
+    await loaded();
+    const before = count(fetchMock, 'GET /api/jobs/101');
+
+    await user.type(screen.getByLabelText('설명'), ' 추가');
+    await user.upload(screen.getByLabelText('사진'), [photo('road.png')]);
+    await waitFor(() => expect(count(fetchMock, 'GET /api/jobs/101')).toBe(before + 2), {
+      timeout: 4000,
+    });
+
+    await waitFor(() => expect(screen.getByLabelText('사진')).toBeEnabled());
+    expect(screen.getByLabelText('설명')).toHaveValue('점심 제공 추가');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+  });
+
+  it('[JOB-02] Given 사진 추가 성공, When 상세 다시 조회가 404, Then "공고를 찾을 수 없습니다." 화면으로 바뀐다', async () => {
+    const user = setupUser();
+    enter(editApi({ detail: inOrder(ok(200, DETAIL), failure(404, 'NOT_FOUND')) }));
+    await loaded();
+
+    await user.upload(screen.getByLabelText('사진'), [photo('road.png')]);
+
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(screen.queryByRole('form', { name: '공고 수정' })).not.toBeInTheDocument();
+  });
+
   it('[JOB-02] Given 사진 업로드가 400 FILE_INVALID, When 업로드, Then 그 파일 항목에 3절 FILE_INVALID 문구가 보이고 나머지 파일은 그대로다', async () => {
     const user = setupUser();
     enter(editApi({ upload: failure(400, 'FILE_INVALID') }));
