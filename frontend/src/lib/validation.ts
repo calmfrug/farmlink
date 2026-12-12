@@ -219,6 +219,9 @@ export const optionalReasonRule: Rule<string> = (value) =>
 export const lockedUntilRule: Rule<string> = (value) =>
   value <= todayKst() ? '만료일은 오늘 다음 날 이후로 고르세요.' : null;
 
+export const targetDateRule: Rule<string> = (value) =>
+  value >= todayKst() ? '기준일은 오늘보다 앞 날짜로 고르세요.' : null;
+
 const CODE_FORMAT = /^[A-Z0-9_]+$/;
 
 export const codeRule: Rule<string> = (value) => {

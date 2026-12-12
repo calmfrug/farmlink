@@ -180,7 +180,7 @@ describe('관리자 배치', () => {
     enter();
     await screen.findByText('41');
 
-    const done = within(screen.getByRole('row', { name: /2026-12-10/ }));
+    const done = within(screen.getByRole('row', { name: /^41 / }));
     expect(done.getByText('41')).toBeVisible();
     expect(done.getByText('완료', { selector: 'td > span' })).toBeVisible();
     expect(done.getByText('2026-12-11 00:05')).toBeVisible();
@@ -192,11 +192,11 @@ describe('관리자 배치', () => {
       'STATS 완료 읽기 17 쓰기 17',
     ]);
 
-    const running = within(screen.getByRole('row', { name: /2026-12-11/ }));
+    const running = within(screen.getByRole('row', { name: /^42 / }));
     expect(running.getByText('실행 중', { selector: 'td > span' })).toBeVisible();
     expect(running.getAllByRole('cell').at(4)).toHaveTextContent('-');
     expect(
-      within(screen.getByRole('row', { name: /2026-12-09/ })).getByText('실패', {
+      within(screen.getByRole('row', { name: /^40 / })).getByText('실패', {
         selector: 'td > span',
       }),
     ).toBeVisible();
