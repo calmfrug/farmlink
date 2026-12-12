@@ -76,22 +76,31 @@ export type ExcelPath = keyof typeof EXCEL_KIND;
 
 export type Download = { blob: Blob; filename: string };
 
-const FILENAME_STAR = /filename\*=UTF-8''([^;]+)/i;
-const FILENAME_PLAIN = /filename="?([^";]+)"?/i;
+const FILENAME_STAR = /filename\*\s*=\s*UTF-8'[^']*'([^;\s]+)/i;
+const FILENAME_PLAIN = /filename\s*=\s*(?:"([^"]*)"|([^;\s]*))/i;
+
+function decodedStar(disposition: string): string | null {
+  const encoded = FILENAME_STAR.exec(disposition)?.[1];
+  if (encoded === undefined) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
+function plainName(disposition: string): string | null {
+  const match = FILENAME_PLAIN.exec(disposition);
+  return (match?.[1] ?? match?.[2])?.trim() || null;
+}
 
 function filenameOf(disposition: string | null): string | null {
   if (disposition === null) {
     return null;
   }
-  const star = FILENAME_STAR.exec(disposition)?.[1];
-  if (star !== undefined) {
-    try {
-      return decodeURIComponent(star);
-    } catch {
-      return null;
-    }
-  }
-  return FILENAME_PLAIN.exec(disposition)?.[1]?.trim() || null;
+  return decodedStar(disposition) ?? plainName(disposition);
 }
 
 export async function download(
