@@ -1,6 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useAdminJob,
   useApproveJob,
@@ -8,11 +7,9 @@ import {
   useDeleteQuestionByAdmin,
   useRejectJob,
 } from '../../api/hooks/useAdminJobs';
-import { useJobQuestions } from '../../api/hooks/useJobQuestions';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
-import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
@@ -22,12 +19,10 @@ import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { CARD, JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
 import { JOB_ID } from '../jobs/JobNotFound';
-import { JobQuestionList } from '../jobs/JobQuestionList';
+import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { jobActions } from './jobActions';
 
 const LIST_PATH = '/admin/jobs';
-const PAGE_KEY = 'qpage';
-const PAGE = /^[1-9]\d*$/;
 const LATE_APPROVAL = '첫 작업일이 지나 승인할 수 없습니다. 반려하세요.';
 
 function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
@@ -123,91 +118,24 @@ function Reasons({ job }: { job: JobDetail }) {
   );
 }
 
-function DeleteModal({
-  jobId,
-  questionId,
-  onClose,
-}: {
-  jobId: number;
-  questionId: number;
-  onClose: () => void;
-}) {
-  const remove = useDeleteQuestionByAdmin(jobId);
-  return (
-    <GlassModal
-      title="문의를 삭제할까요?"
-      cancelLabel="닫기"
-      closeDisabled={remove.isPending}
-      onClose={onClose}
-      actions={
-        <Button
-          variant="danger"
-          className="flex-1"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(questionId, { onSettled: onClose })}
-        >
-          {remove.isPending ? '처리 중...' : '삭제'}
-        </Button>
-      }
-    />
-  );
-}
-
-function DeleteAction({ jobId, questionId }: { jobId: number; questionId: number }) {
-  const [deleting, setDeleting] = useState(false);
-  return (
-    <div className="flex gap-2">
-      <Button variant="secondary" onClick={() => setDeleting(true)}>
-        삭제
-      </Button>
-      {deleting && (
-        <DeleteModal jobId={jobId} questionId={questionId} onClose={() => setDeleting(false)} />
-      )}
-    </div>
-  );
-}
-
 function Questions({ jobId }: { jobId: number }) {
-  const [search, setSearch] = useSearchParams();
-  const value = search.get(PAGE_KEY) ?? '';
-  const page = PAGE.test(value) ? Number(value) : 1;
-  const client = useQueryClient();
-  const questions = useJobQuestions(jobId, { page: String(page - 1) });
-  const notFound = questions.isError && errorView(questions.error, 'query').display === 'notFound';
-
-  useEffect(() => {
-    if (notFound) {
-      void client.invalidateQueries({ queryKey: jobKey(jobId) });
-    }
-  }, [notFound, client, jobId]);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set(PAGE_KEY, String(next));
-      return params;
-    });
-  }
-
-  if (questions.isPending) {
-    return <SkeletonRows rows={3} />;
-  }
-  if (questions.isError) {
-    return <AreaError error={questions.error} onRetry={() => void questions.refetch()} />;
-  }
-  const pastLastPage = questions.data.content.length === 0 && questions.data.totalElements > 0;
+  const [page, changePage] = useQuestionPage();
   return (
-    <>
-      {!pastLastPage && (
-        <JobQuestionList
-          items={questions.data.content}
-          renderActions={(item) => <DeleteAction jobId={jobId} questionId={item.id} />}
-        />
+    <QuestionPage
+      jobId={jobId}
+      jobQueryKey={jobKey(jobId)}
+      page={page}
+      onPage={changePage}
+      renderActions={(item) => (
+        <div className="flex gap-2">
+          <DeleteQuestionAction
+            jobId={jobId}
+            questionId={item.id}
+            useDelete={useDeleteQuestionByAdmin}
+          />
+        </div>
       )}
-      <div className="flex justify-center">
-        <Pagination page={page} totalPages={questions.data.totalPages} onChange={changePage} />
-      </div>
-    </>
+    />
   );
 }
 
