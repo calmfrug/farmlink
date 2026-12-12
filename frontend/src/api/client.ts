@@ -1,5 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, isErrorCode, type FieldError } from './apiError';
+import { todayKst } from '../lib/date';
 import { clearSession } from './queryClient';
 import type { components } from './schema';
 
@@ -58,6 +59,63 @@ export function refreshCsrf(): Promise<CsrfTokenInfo> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const response = await request(path, init);
+  if (response.status === 204) {
+    return readJson<T>(new Response('null'));
+  }
+  return readJson<T>(response);
+}
+
+const EXCEL_KIND = {
+  '/api/admin/members/excel': 'members',
+  '/api/admin/stats/excel': 'stats',
+  '/api/admin/settlements/excel': 'settlements',
+} as const;
+
+export type ExcelPath = keyof typeof EXCEL_KIND;
+
+export type Download = { blob: Blob; filename: string };
+
+const FILENAME_STAR = /filename\*\s*=\s*UTF-8'[^']*'([^;\s]+)/i;
+const FILENAME_PLAIN = /filename\s*=\s*(?:"([^"]*)"|([^;\s]*))/i;
+
+function decodedStar(disposition: string): string | null {
+  const encoded = FILENAME_STAR.exec(disposition)?.[1];
+  if (encoded === undefined) {
+    return null;
+  }
+  try {
+    return decodeURIComponent(encoded);
+  } catch {
+    return null;
+  }
+}
+
+function plainName(disposition: string): string | null {
+  const match = FILENAME_PLAIN.exec(disposition);
+  return (match?.[1] ?? match?.[2])?.trim() || null;
+}
+
+function filenameOf(disposition: string | null): string | null {
+  if (disposition === null) {
+    return null;
+  }
+  return decodedStar(disposition) ?? plainName(disposition);
+}
+
+export async function download(
+  path: ExcelPath,
+  params: Readonly<Record<string, string>> = {},
+): Promise<Download> {
+  const query = new URLSearchParams(params).toString();
+  const response = await request(query === '' ? path : `${path}?${query}`, {});
+  const filename =
+    filenameOf(response.headers.get('Content-Disposition')) ??
+    `farmlink-${EXCEL_KIND[path]}-${todayKst().replaceAll('-', '')}.xlsx`;
+  return { blob: await response.blob(), filename };
+}
+
+async function request(path: string, init: RequestInit): Promise<Response> {
   const method = (init.method ?? 'GET').toUpperCase();
   const generation = sessionGeneration;
   let result = await send(path, init, method);
@@ -79,10 +137,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     }
     throw result;
   }
-  if (result.status === 204) {
-    return readJson<T>(new Response('null'));
-  }
-  return readJson<T>(result);
+  return result;
 }
 
 async function send(path: string, init: RequestInit, method: string): Promise<Response | ApiError> {

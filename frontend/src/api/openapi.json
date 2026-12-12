@@ -248,7 +248,7 @@
         "properties" : {
           "endedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -273,6 +273,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "startedAt", "status", "steps", "targetDate" ],
         "type" : "object"
       },
       "BatchRunRequest" : {
@@ -304,6 +305,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "name", "readCount", "status", "writeCount" ],
         "type" : "object"
       },
       "BlockItem" : {
@@ -2050,6 +2052,7 @@
             "type" : "integer"
           }
         },
+        "required" : [ "acceptedCount", "applicationCount", "headcountSum", "matchRate", "month", "postedCount", "regionCode", "regionName", "settlementAmount" ],
         "type" : "object"
       },
       "TemporaryPassword" : {

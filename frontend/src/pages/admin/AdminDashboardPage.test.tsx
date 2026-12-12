@@ -1,0 +1,346 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { GoBackButton, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const ROW = {
+  month: '2026-11',
+  regionCode: '47',
+  regionName: '경상북도',
+  postedCount: 12,
+  headcountSum: 40,
+  acceptedCount: 30,
+  matchRate: 75.0,
+  applicationCount: 55,
+  settlementAmount: 4500000,
+};
+
+const ZERO_ROW = {
+  month: '2026-12',
+  regionCode: '11',
+  regionName: '서울특별시',
+  postedCount: 1,
+  headcountSum: 0,
+  acceptedCount: 0,
+  matchRate: 0.0,
+  applicationCount: 0,
+  settlementAmount: 0,
+};
+
+const REGIONS = [
+  { groupCode: 'REGION', code: '11', codeName: '서울특별시', sortOrder: 1, useYn: 'Y' },
+  { groupCode: 'REGION', code: '47', codeName: '경상북도', sortOrder: 2, useYn: 'Y' },
+];
+
+const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
+const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
+const TOO_MANY_ROWS = '엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.';
+
+function failure(status: number, code: string) {
+  return json(status, { code, message: '', fieldErrors: [] });
+}
+
+function xlsx(name: string): Response {
+  return new Response('xlsx-bytes', {
+    status: 200,
+    headers: { 'Content-Disposition': `attachment; filename="${name}"` },
+  });
+}
+
+function dashboardApi({
+  rows = [ROW, ZERO_ROW],
+  stats = () => json(200, rows),
+  excel = (url: string) =>
+    Promise.resolve(
+      xlsx(`farmlink-${url.includes('stats') ? 'stats' : 'settlements'}-20261212.xlsx`),
+    ),
+}: {
+  rows?: readonly unknown[];
+  stats?: () => Response;
+  excel?: (url: string) => Promise<Response>;
+} = {}): ApiHandler {
+  return ({ method, url }) => {
+    if (method === 'GET' && url === '/api/codes/REGION') {
+      return Promise.resolve(json(200, REGIONS));
+    }
+    if (method === 'GET' && url.startsWith('/api/admin/stats?')) {
+      return Promise.resolve(stats());
+    }
+    if (method === 'GET' && url.includes('/excel')) {
+      return excel(url);
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler = dashboardApi(), path = '/admin') {
+  return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle });
+}
+
+function statsRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
+  return requestsOf(fetchMock).filter((line) => line.startsWith('GET /api/admin/stats?'));
+}
+
+function excelRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
+  return requestsOf(fetchMock).filter((line) => line.includes('/excel'));
+}
+
+function paramsOf(line: string | undefined): URLSearchParams {
+  return new URLSearchParams(line?.split('?')[1] ?? '');
+}
+
+describe('관리자 대시보드', () => {
+  const saved: string[] = [];
+
+  beforeEach(() => {
+    saved.length = 0;
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:x');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+      this: HTMLAnchorElement,
+    ) {
+      saved.push(this.download);
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('[ADM-02] Given URL에 기간 없음, When 렌더, Then GET /api/admin/stats에 from=이번 달 1일, to=todayKst()를 보낸다', async () => {
+    const { fetchMock } = enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const [line, ...rest] = statsRequests(fetchMock);
+    expect(rest).toEqual([]);
+    expect(paramsOf(line).get('from')).toBe('2026-12-01');
+    expect(paramsOf(line).get('to')).toBe('2026-12-12');
+    expect(paramsOf(line).has('regionCode')).toBe(false);
+  });
+
+  it('[ADM-02] Given URL from=2026-11-01&to=2026-11-30&regionCode=47, When 렌더, Then 같은 값으로 조회한다', async () => {
+    const { fetchMock } = enter(
+      dashboardApi(),
+      '/admin?from=2026-11-01&to=2026-11-30&regionCode=47',
+    );
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const params = paramsOf(statsRequests(fetchMock)[0]);
+    expect(params.get('from')).toBe('2026-11-01');
+    expect(params.get('to')).toBe('2026-11-30');
+    expect(params.get('regionCode')).toBe('47');
+  });
+
+  it('[ADM-02] Given StatsRow 목록, When 렌더, Then 행에 month, regionName, postedCount, headcountSum, acceptedCount, matchRate(%), applicationCount, settlementAmount가 보인다', async () => {
+    enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const cells = within(screen.getByRole('row', { name: /경상북도/ }))
+      .getAllByRole('cell')
+      .map((cell) => cell.textContent);
+    expect(cells).toEqual(['2026-11', '경상북도', '12', '40', '30', '75.0%', '55', '4,500,000원']);
+  });
+
+  it('[ADM-02] (E-09) Given matchRate 0.0, When 렌더, Then "0.0%"로 보인다', async () => {
+    enter();
+    await screen.findByRole('cell', { name: '서울특별시' });
+
+    expect(within(screen.getByRole('row', { name: /서울특별시/ })).getByText('0.0%')).toBeVisible();
+  });
+
+  it('[ADM-02] Given from > to, When 적용, Then 통계를 요청하지 않고 "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요."다', async () => {
+    const { fetchMock } = enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+    const before = statsRequests(fetchMock).length;
+
+    fireEvent.change(screen.getByLabelText('시작일'), { target: { value: '2026-12-20' } });
+    await userEvent
+      .setup({ advanceTimers: vi.advanceTimersByTime })
+      .click(screen.getByRole('button', { name: '검색' }));
+
+    expect(await screen.findByText(RANGE_MESSAGE)).toBeVisible();
+    expect(statsRequests(fetchMock)).toHaveLength(before);
+  });
+
+  it('[ADM-02] Given from~to가 통계 최대 기간과 같은 길이, When 적용, Then 조회한다. 하루 더 길면 통계 조회와 [통계 엑셀]을 요청하지 않고 기간 입력 아래 통계 기간 문구다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { fetchMock } = enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    fireEvent.change(screen.getByLabelText('시작일'), { target: { value: '2025-12-01' } });
+    fireEvent.change(screen.getByLabelText('종료일'), { target: { value: '2026-12-01' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(statsRequests(fetchMock)).toHaveLength(2));
+    expect(paramsOf(statsRequests(fetchMock)[1]).get('from')).toBe('2025-12-01');
+    expect(screen.queryByText(MAX_MESSAGE)).toBeNull();
+
+    fireEvent.change(screen.getByLabelText('시작일'), { target: { value: '2025-11-30' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    expect(await screen.findByText(MAX_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('button', { name: '통계 엑셀' })).toBeDisabled();
+    expect(statsRequests(fetchMock)).toHaveLength(2);
+    expect(excelRequests(fetchMock)).toEqual([]);
+  });
+
+  it('[ADM-02] Given 0건, When 렌더, Then "기간에 맞는 통계가 없습니다. 기간을 바꿔 보세요."다', async () => {
+    enter(dashboardApi({ rows: [] }));
+
+    expect(
+      await screen.findByText('기간에 맞는 통계가 없습니다. 기간을 바꿔 보세요.'),
+    ).toBeVisible();
+  });
+
+  it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT, When 렌더, Then INVALID_INPUT 폼 상단 문구다', async () => {
+    enter(dashboardApi({ stats: () => failure(400, 'INVALID_INPUT') }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+  });
+
+  it.each([
+    ['from', '시작일', '시작일 형식이 올바르지 않습니다.'],
+    ['to', '종료일', '종료일은 오늘 이후로 정할 수 없습니다.'],
+  ])(
+    '[ADM-02] Given 통계 조회가 400 INVALID_INPUT이고 fieldErrors에 %s, When 렌더, Then 서버 message를 그 입력 아래에 보이고 폼 상단 문구는 없다',
+    async (field, label, message) => {
+      enter(
+        dashboardApi({
+          stats: () =>
+            json(400, { code: 'INVALID_INPUT', message: '', fieldErrors: [{ field, message }] }),
+        }),
+      );
+
+      expect(await screen.findByText(message)).toBeVisible();
+      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(message);
+      expect(screen.queryByText('입력값을 확인해 주세요.')).toBeNull();
+    },
+  );
+
+  it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT이고 화면에 없는 field, When 렌더, Then 폼 상단 문구다', async () => {
+    enter(
+      dashboardApi({
+        stats: () =>
+          json(400, {
+            code: 'INVALID_INPUT',
+            message: '',
+            fieldErrors: [{ field: 'unknown', message: '서버 문구' }],
+          }),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+    expect(screen.queryByText('서버 문구')).toBeNull();
+  });
+
+  it('[ADM-03] Given [통계 엑셀], When 클릭, Then 같은 from, to, regionCode로 GET /api/admin/stats/excel을 부르고 응답 Content-Disposition의 파일명으로 저장한다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { fetchMock } = enter(
+      dashboardApi(),
+      '/admin?from=2026-11-01&to=2026-11-30&regionCode=47',
+    );
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
+
+    await waitFor(() => expect(saved).toEqual(['farmlink-stats-20261212.xlsx']));
+    const [line] = excelRequests(fetchMock);
+    expect(line?.startsWith('GET /api/admin/stats/excel?')).toBe(true);
+    const params = paramsOf(line);
+    expect(Object.fromEntries(params)).toEqual({
+      from: '2026-11-01',
+      to: '2026-11-30',
+      regionCode: '47',
+    });
+  });
+
+  it('[ADM-03] Given [정산 엑셀], When 클릭, Then from, to만 담아 GET /api/admin/settlements/excel을 부른다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const { fetchMock } = enter(
+      dashboardApi(),
+      '/admin?from=2026-11-01&to=2026-11-30&regionCode=47',
+    );
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    await user.click(screen.getByRole('button', { name: '정산 엑셀' }));
+
+    await waitFor(() => expect(saved).toEqual(['farmlink-settlements-20261212.xlsx']));
+    const [line] = excelRequests(fetchMock);
+    expect(line?.startsWith('GET /api/admin/settlements/excel?')).toBe(true);
+    expect(Object.fromEntries(paramsOf(line))).toEqual({ from: '2026-11-01', to: '2026-11-30' });
+  });
+
+  it('[ADM-03] Given 내려받는 중, When 응답 대기, Then 버튼이 "처리 중..."이고 비활성이다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    enter(dashboardApi({ excel: () => new Promise<Response>(() => {}) }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
+
+    const busy = await screen.findByRole('button', { name: '처리 중...' });
+    expect(busy).toBeDisabled();
+    expect(saved).toEqual([]);
+  });
+
+  it('[ADM-03] Given 엑셀 응답이 409 TOO_MANY_ROWS JSON, When 클릭, Then TOO_MANY_ROWS 토스트와 필터 영역 강조다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    enter(dashboardApi({ excel: () => Promise.resolve(failure(409, 'TOO_MANY_ROWS')) }));
+    await screen.findByRole('cell', { name: '경상북도' });
+    const filters = screen.getByRole('form', { name: '통계 검색' });
+    expect(filters).not.toHaveAttribute('data-highlighted');
+
+    await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
+
+    expect(await screen.findByText(TOO_MANY_ROWS)).toBeVisible();
+    expect(filters).toHaveAttribute('data-highlighted', 'true');
+    expect(saved).toEqual([]);
+  });
+
+  it('[ADM-03] Given TOO_MANY_ROWS 강조 중, When 검색 제출 없이 URL 검색 조건이 바뀜, Then 강조가 풀린다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt({
+      path: '/admin',
+      session: 'ADMIN',
+      routes: (
+        <>
+          <AppRoutes />
+          <GoBackButton to="/admin?from=2026-11-01&to=2026-11-30" />
+        </>
+      ),
+      handle: dashboardApi({ excel: () => Promise.resolve(failure(409, 'TOO_MANY_ROWS')) }),
+    });
+    await screen.findByRole('cell', { name: '경상북도' });
+    await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
+    await waitFor(() =>
+      expect(screen.getByRole('form', { name: '통계 검색' })).toHaveAttribute(
+        'data-highlighted',
+        'true',
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('form', { name: '통계 검색' })).not.toHaveAttribute(
+        'data-highlighted',
+      ),
+    );
+  });
+
+  it('[ADM-03] Given 엑셀 응답이 500, When 클릭, Then 5xx 토스트이고 파일을 저장하지 않는다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    enter(dashboardApi({ excel: () => Promise.resolve(failure(500, 'INTERNAL_ERROR')) }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    await user.click(screen.getByRole('button', { name: '정산 엑셀' }));
+
+    expect(
+      await screen.findByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.'),
+    ).toBeVisible();
+    expect(saved).toEqual([]);
+  });
+});

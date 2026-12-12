@@ -170,6 +170,31 @@ class OpenApiExportTest extends IntegrationTestBase {
         .contains("null");
   }
 
+  @Test
+  @DisplayName("통계·배치 응답 스키마는 항상 오는 필드를 required로, 비어 있을 수 있는 endedAt을 null 허용으로 드러낸다")
+  void statsAndBatchResponseSchemasExposeRequiredAndNullable() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(required(schemas, "StatsRow"))
+        .containsExactlyInAnyOrder(
+            "month",
+            "regionCode",
+            "regionName",
+            "postedCount",
+            "headcountSum",
+            "acceptedCount",
+            "matchRate",
+            "applicationCount",
+            "settlementAmount");
+    assertThat(required(schemas, "BatchExecutionItem"))
+        .containsExactlyInAnyOrder("id", "targetDate", "status", "startedAt", "steps");
+    assertThat(required(schemas, "BatchStepItem"))
+        .containsExactlyInAnyOrder("name", "status", "readCount", "writeCount");
+    assertThat(property(schemas, "BatchExecutionItem", "endedAt").get("type").toString())
+        .contains("null");
+  }
+
   private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
     Map<String, Object> doc =
         MAPPER.readValue(
