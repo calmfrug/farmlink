@@ -122,17 +122,17 @@ class ApplicationContactDisclosureApiTest extends SpyBeansIntegrationTestBase {
     long applicationId =
         ApplicationFixture.insertFinished(
             jdbc, job(), workerId, "COMPLETED", LocalDateTime.of(2031, 3, 31, 18, 0));
-    SettlementFixture.insert(jdbc, applicationId, posterId, workerId, 120000, 1, "UNPAID");
+    long settlementId =
+        SettlementFixture.insert(jdbc, applicationId, posterId, workerId, 120000, 1, "UNPAID");
 
     mine()
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].id").value(applicationId))
         .andExpect(jsonPath("$.content[0].poster.phone").value(POSTER_PHONE));
 
-    jdbc.update(
-        "UPDATE settlement SET status = 'PAID', paid_at = ? WHERE application_id = ?",
-        LocalDateTime.of(2031, 4, 1, 11, 0),
-        applicationId);
+    mockMvc
+        .perform(withToken(post("/api/settlements/{id}/paid", settlementId)).session(poster))
+        .andExpect(status().isOk());
 
     mine()
         .andExpect(status().isOk())
