@@ -47,7 +47,7 @@ function GradeHistory() {
     return <AreaError error={history.error} onRetry={() => void history.refetch()} />;
   }
   const items = history.data.content ?? [];
-  if ((history.data.totalElements ?? 0) === 0) {
+  if ((history.data.totalElements ?? items.length) === 0) {
     return <EmptyState message="등급 변경 이력이 없습니다." />;
   }
   return (
