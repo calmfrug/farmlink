@@ -64,7 +64,7 @@ function CancelModal({ jobId, onClose }: { jobId: number; onClose: () => void })
       mode="required"
       confirmLabel="공고 취소"
       pending={cancel.isPending}
-      onConfirm={(reason) => cancel.mutate({ jobId, reason }, { onSettled: onClose })}
+      onConfirm={(reason, options) => cancel.mutate({ jobId, reason }, options)}
       onClose={onClose}
     />
   );

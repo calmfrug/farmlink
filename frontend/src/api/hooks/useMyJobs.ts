@@ -54,7 +54,7 @@ export function useDeleteJob() {
 }
 
 export function useCancelJob() {
-  const result = useActionResult('공고를 취소했습니다.');
+  const result = useActionResult('공고를 취소했습니다.', 'form');
   return useMutation({
     mutationFn: ({ jobId, reason }: CancelJob) =>
       api<unknown>(`/api/jobs/${jobId}/cancel`, postReason(reason)),

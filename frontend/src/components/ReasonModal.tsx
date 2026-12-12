@@ -1,7 +1,9 @@
 import { useId, type FormEvent } from 'react';
+import { showsInForm } from '../lib/errors';
 import { useForm } from '../lib/useForm';
 import { optionalReasonRule, reasonRule, type Rules } from '../lib/validation';
 import { Button } from './Button';
+import { FormErrorBox } from './FormErrorBox';
 import { Textarea } from './Textarea';
 import { GlassModal } from './ui/glass/GlassModal';
 
@@ -12,6 +14,11 @@ const RULES: Record<'required' | 'optional', Rules<ReasonValues>> = {
   optional: { reason: [optionalReasonRule] },
 };
 
+type ConfirmOptions = {
+  onSuccess: () => void;
+  onError: (error: unknown) => void;
+};
+
 type ReasonModalProps = {
   title: string;
   description?: string;
@@ -19,7 +26,7 @@ type ReasonModalProps = {
   mode: 'required' | 'optional';
   confirmLabel: string;
   pending: boolean;
-  onConfirm: (reason: string) => void;
+  onConfirm: (reason: string, options: ConfirmOptions) => void;
   onClose: () => void;
 };
 
@@ -38,10 +45,20 @@ export function ReasonModal({
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (!form.validateForSubmit(event.currentTarget)) {
+    const element = event.currentTarget;
+    if (!form.validateForSubmit(element)) {
       return;
     }
-    onConfirm(form.values.reason);
+    onConfirm(form.values.reason, {
+      onSuccess: onClose,
+      onError: (error) => {
+        if (showsInForm(error)) {
+          form.showError(error, element);
+          return;
+        }
+        onClose();
+      },
+    });
   }
 
   return (
@@ -57,7 +74,8 @@ export function ReasonModal({
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4">
+      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Textarea
           label={mode === 'optional' ? `${label} (선택)` : label}
           name="reason"

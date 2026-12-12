@@ -98,16 +98,14 @@ function RejectModal({
       mode="optional"
       confirmLabel="거절"
       pending={reject.isPending}
-      onConfirm={(reason) =>
-        reject.mutate({ applicationId: item.id, reason }, { onSettled: onClose })
-      }
+      onConfirm={(reason, options) => reject.mutate({ applicationId: item.id, reason }, options)}
       onClose={onClose}
     />
   );
 }
 
 function CancelModal({ item, onClose }: { item: ApplicantItem; onClose: () => void }) {
-  const cancel = useCancelApplication();
+  const cancel = useCancelApplication('form');
   return (
     <ReasonModal
       title="수락을 취소할까요?"
@@ -115,9 +113,7 @@ function CancelModal({ item, onClose }: { item: ApplicantItem; onClose: () => vo
       mode="optional"
       confirmLabel="수락 취소"
       pending={cancel.isPending}
-      onConfirm={(reason) =>
-        cancel.mutate({ applicationId: item.id, reason }, { onSettled: onClose })
-      }
+      onConfirm={(reason, options) => cancel.mutate({ applicationId: item.id, reason }, options)}
       onClose={onClose}
     />
   );

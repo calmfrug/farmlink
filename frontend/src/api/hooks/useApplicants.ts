@@ -69,7 +69,7 @@ export function useAccept(jobId: number) {
 }
 
 export function useReject(jobId: number) {
-  const result = useActionResult('거절했습니다.');
+  const result = useActionResult('거절했습니다.', 'form');
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: ({ applicationId, reason }: RejectApplication) =>
