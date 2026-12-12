@@ -170,6 +170,14 @@ export function photoErrors(files: readonly File[], existingCount: number): (str
   });
 }
 
-export const reasonRule: Rule<string> = () => null;
+export const reasonRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.REASON_MIN, LIMITS.REASON_MAX)
+    ? fill('사유는 {REASON_MIN}~{REASON_MAX}자로 입력하세요.')
+    : null;
+};
 
-export const optionalReasonRule: Rule<string> = () => null;
+export const optionalReasonRule: Rule<string> = (value) =>
+  value === '' ? null : reasonRule(value);

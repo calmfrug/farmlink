@@ -19,6 +19,8 @@ export const LIMITS = {
   WAGE_UNIT: 1000,
   WORK_DATES_MAX: 14,
   WORK_DATE_RANGE_DAYS: 60,
+  REASON_MIN: 2,
+  REASON_MAX: 500,
 } as const;
 
 const PLACEHOLDER = /\{([A-Z_]+)\}/g;
