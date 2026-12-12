@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks/useMyApplications';
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
@@ -73,17 +73,28 @@ function Summary({
   );
 }
 
+const TICK_MS = 60_000;
+
+function useNow(): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), TICK_MS);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 function Attendance({ application }: { application: ApplicationView }) {
   const schedules = useSchedules(application.id, true);
   const mark = useMarkAttendance(application.id);
   const [confirming, setConfirming] = useState<ScheduleView | null>(null);
+  const now = useNow();
   if (schedules.isPending) {
     return <SkeletonRows rows={3} />;
   }
   if (schedules.isError) {
     return <AreaError error={schedules.error} onRetry={() => void schedules.refetch()} />;
   }
-  const now = new Date();
   return (
     <>
       <Table columns={COLUMNS}>

@@ -145,7 +145,8 @@ export function useSchedules(applicationId: number, enabled: boolean) {
 
 export function useMarkAttendance(applicationId: number) {
   const client = useQueryClient();
-  const result = useActionResult(null);
+  const attended = useActionResult('출근 처리했습니다.');
+  const noShow = useActionResult('노쇼 처리했습니다.');
   const keys: readonly QueryKey[] = [
     schedulesKey(applicationId),
     ['applications'],
@@ -160,12 +161,12 @@ export function useMarkAttendance(applicationId: number) {
           body: JSON.stringify({ attendance }),
         }),
       ),
-    onSuccess: ({ schedule }) => {
+    onSuccess: ({ schedule }, { attendance }) => {
       client.setQueryData<ScheduleView[]>(schedulesKey(applicationId), (rows) =>
         rows?.map((row) => (row.id === schedule.id ? schedule : row)),
       );
-      return result.succeeded(keys);
+      return (attendance === 'ATTENDED' ? attended : noShow).succeeded(keys);
     },
-    onError: (error) => result.failed(error, keys),
+    onError: (error) => attended.failed(error, keys),
   });
 }
