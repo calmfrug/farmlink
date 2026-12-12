@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { todayKst } from './date';
+import { formatDate, formatDateTime, todayKst } from './date';
 
 describe('todayKst', () => {
   afterEach(() => {
@@ -18,5 +18,12 @@ describe('todayKst', () => {
     vi.setSystemTime(new Date('2026-12-07T14:59:00Z'));
 
     expect(todayKst()).toBe('2026-12-07');
+  });
+});
+
+describe('날짜·일시 포맷', () => {
+  it('(ID 없음) Given UTC 2026-04-30T15:30:00Z, When 날짜·일시 포맷, Then 2026-05-01, 2026-05-01 00:30이다 (SCREENS 5절 "날짜 표시")', () => {
+    expect(formatDate('2026-04-30T15:30:00Z')).toBe('2026-05-01');
+    expect(formatDateTime('2026-04-30T15:30:00Z')).toBe('2026-05-01 00:30');
   });
 });
