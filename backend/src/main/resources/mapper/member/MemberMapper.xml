@@ -71,6 +71,13 @@
     UPDATE member SET password = #{password}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>
 
+  <update id="resetPassword">
+    UPDATE member
+    SET password = #{password}, login_fail_count = 0, login_locked_until = NULL,
+        updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
   <update id="updateStatus">
     UPDATE member SET status = #{status}, updated_at = #{updatedAt} WHERE id = #{id}
   </update>

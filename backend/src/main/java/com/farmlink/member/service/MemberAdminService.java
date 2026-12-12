@@ -13,10 +13,12 @@ import com.farmlink.member.domain.MemberHistoryAction;
 import com.farmlink.member.domain.MemberHistoryChanges;
 import com.farmlink.member.domain.MemberHistoryRow;
 import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberPasswordResetEvent;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberSuspendedEvent;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.domain.MemberWithdrawnEvent;
+import com.farmlink.member.domain.TemporaryPasswordGenerator;
 import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
@@ -205,7 +207,17 @@ public class MemberAdminService {
 
   @Transactional
   public TemporaryPassword resetPassword(Long memberId, ReasonRequest request, Long adminId) {
-    return new TemporaryPassword("");
+    MemberLock target = lockTarget(memberId, adminId);
+    if (target.memberType() == MemberType.ADMIN || target.status() == MemberStatus.WITHDRAWN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    String temporaryPassword = TemporaryPasswordGenerator.generate();
+    LocalDateTime now = now();
+    memberService.resetPassword(memberId, temporaryPassword, now);
+    historyMapper.insert(
+        memberId, adminId, MemberHistoryAction.PASSWORD_RESET, null, request.reason(), now);
+    events.publishEvent(new MemberPasswordResetEvent(memberId));
+    return new TemporaryPassword(temporaryPassword);
   }
 
   private MemberLock lockTarget(Long memberId, Long adminId) {
