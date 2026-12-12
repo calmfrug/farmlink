@@ -99,26 +99,40 @@ class ApplicationNoShowTimeApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[APP-04] (E-10) 마지막 작업일 + 3일이 오늘이면 NO_SHOW 200, 하루 뒤면 NO_SHOW 409 INVALID_STATE이고 ATTENDED는 200이다")
-  void noShowDeadlineBoundary() throws Exception {
-    LocalDate workDate = TODAY.minusDays(3);
-    long onDeadline = pendingSchedule(workDate);
+  @DisplayName("[APP-04] (E-10) 작업일 2일 공고에서 마지막 작업일 + 3일이 오늘이면 첫날 근무를 NO_SHOW로 체크해도 200이다")
+  void noShowOnDeadlineIsAccepted() throws Exception {
     doReturn(AT_0800_00).when(clock).instant();
+    long firstDay = firstDayOfTwoDayJob(TODAY.minusDays(4));
 
-    check(onDeadline, "NO_SHOW").andExpect(status().isOk());
+    check(firstDay, "NO_SHOW")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.schedule.attendance").value("NO_SHOW"));
+  }
 
-    long pastDeadlineNoShow = pendingSchedule(workDate);
-    long pastDeadlineAttended = pendingSchedule(workDate);
+  @Test
+  @DisplayName(
+      "[APP-04] (E-10) 작업일 2일 공고에서 마지막 작업일 + 3일의 하루 뒤에는 첫날 근무 NO_SHOW가 409 INVALID_STATE이고 PENDING 그대로다")
+  void noShowPastDeadlineIsInvalidState() throws Exception {
     doReturn(AT_0800_00.plusSeconds(24 * 3600)).when(clock).instant();
+    long firstDay = firstDayOfTwoDayJob(TODAY.minusDays(4));
 
-    check(pastDeadlineNoShow, "NO_SHOW")
+    check(firstDay, "NO_SHOW")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"))
         .andExpect(jsonPath("$.message").value(PAST_DEADLINE));
-    assertThat(attendanceOf(pastDeadlineNoShow)).isEqualTo("PENDING");
 
-    check(pastDeadlineAttended, "ATTENDED").andExpect(status().isOk());
+    assertThat(attendanceOf(firstDay)).isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[APP-04] (E-10) 작업일 2일 공고에서 마지막 작업일 + 3일의 하루 뒤에도 첫날 근무 ATTENDED는 200이다")
+  void attendedPastDeadlineIsAccepted() throws Exception {
+    doReturn(AT_0800_00.plusSeconds(24 * 3600)).when(clock).instant();
+    long firstDay = firstDayOfTwoDayJob(TODAY.minusDays(4));
+
+    check(firstDay, "ATTENDED")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.schedule.attendance").value("ATTENDED"));
   }
 
   @Test
@@ -151,6 +165,14 @@ class ApplicationNoShowTimeApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(withToken(get("/api/applications/{id}/schedules", applicationId)).session(poster))
         .andExpect(jsonPath("$[0].noShowFrom").value("2031-04-01T08:00:00+09:00"));
+  }
+
+  private long firstDayOfTwoDayJob(LocalDate firstWorkDate) {
+    long otherWorker =
+        MemberFixture.insert(jdbc, encoder, "w" + (++extraWorkers) + "@farm.com", "USER", "ACTIVE");
+    long applicationId =
+        acceptedApplication(List.of(firstWorkDate, firstWorkDate.plusDays(1)), otherWorker);
+    return WorkScheduleFixture.idOf(jdbc, applicationId, firstWorkDate);
   }
 
   private long pendingSchedule(LocalDate workDate) {
