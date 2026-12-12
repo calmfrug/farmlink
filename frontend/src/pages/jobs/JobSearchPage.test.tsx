@@ -349,6 +349,25 @@ describe('공고 검색 /jobs', () => {
     expect(screen.getByLabelText('최소 일당')).toHaveValue('');
   });
 
+  it.each(['/jobs?sort=wageDesc', '/jobs'])(
+    '[JOB-03] Given %s에서 결과 0건이고 입력한 필터가 있음, When 빈 상태의 [초기화] 링크, Then 쿼리가 없고 입력도 지워진다',
+    async (path) => {
+      const user = userEvent.setup();
+      enter(
+        path,
+        searchApi(() => json(200, page([]))),
+      );
+      const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+      const link = await list.findByRole('link', { name: '초기화' });
+
+      await user.type(screen.getByLabelText('최소 일당'), '100000');
+      await user.click(link);
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+      expect(screen.getByLabelText('최소 일당')).toHaveValue('');
+    },
+  );
+
   it('[JOB-03] Given [검색]으로 기간 문구가 보임, When 종료일을 시작일 뒤로 고침, Then 다음 제출 전에 문구가 사라진다', async () => {
     const user = userEvent.setup();
     enter('/jobs');
