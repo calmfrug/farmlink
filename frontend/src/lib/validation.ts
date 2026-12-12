@@ -203,3 +203,30 @@ export const optionalReasonRule: Rule<string> = (value) =>
 
 export const lockedUntilRule: Rule<string> = (value) =>
   value <= todayKst() ? '만료일은 오늘 다음 날 이후로 고르세요.' : null;
+
+const CODE_FORMAT = /^[A-Z0-9_]+$/;
+
+export const codeRule: Rule<string> = (value) => {
+  if (value === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return value.length > LIMITS.CODE_MAX || !CODE_FORMAT.test(value)
+    ? fill('코드는 영문 대문자, 숫자, _로 {CODE_MAX}자 이하로 입력하세요.')
+    : null;
+};
+
+export const codeNameRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.CODE_NAME_MIN, LIMITS.CODE_NAME_MAX)
+    ? fill('코드 이름은 {CODE_NAME_MIN}~{CODE_NAME_MAX}자로 입력하세요.')
+    : null;
+};
+
+export const sortOrderRule: Rule<string> = (value) => {
+  if (value === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
+};

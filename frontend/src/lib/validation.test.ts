@@ -4,6 +4,8 @@ import {
   agreePrivacyRule,
   agreeTermsRule,
   addressRule,
+  codeNameRule,
+  codeRule,
   dailyWageRule,
   dateRangeRule,
   descriptionRule,
@@ -19,6 +21,7 @@ import {
   photoErrors,
   reasonRule,
   required,
+  sortOrderRule,
   titleRule,
   validate,
   workDatesRule,
@@ -334,5 +337,54 @@ describe('관리자 회원 규칙', () => {
     expect(lockedUntilRule(today)).toBe(message);
     expect(lockedUntilRule(addDays(today, -1))).toBe(message);
     expect(lockedUntilRule(addDays(today, 1))).toBeNull();
+  });
+
+  it.each([
+    ['소문자', 'seoul'],
+    ['한글', '서울'],
+    ['21자', 'A'.repeat(21)],
+    ['공백 포함', 'A B'],
+  ])(
+    '[ADM-01] Given code가 5절 code 규칙 위반(%s), When blur, Then 5절 code 문구다',
+    (_case, value) => {
+      expect(codeRule(value)).toBe('코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.');
+    },
+  );
+
+  it.each(['A', 'REGION_11', 'A'.repeat(20)])(
+    '[ADM-01] Given code가 %s, When blur, Then 통과한다',
+    (value) => {
+      expect(codeRule(value)).toBeNull();
+    },
+  );
+
+  it('[ADM-01] Given code가 비어 있음, When blur, Then 필수 문구다', () => {
+    expect(codeRule('')).toBe(REQUIRED);
+  });
+
+  it.each([['51자', '가'.repeat(51)]])(
+    '[ADM-01] Given codeName이 PRD 6절 길이 밖(%s), When blur, Then 5절 codeName 문구다',
+    (_case, value) => {
+      expect(codeNameRule(value)).toBe('코드 이름은 1~50자로 입력하세요.');
+    },
+  );
+
+  it('[ADM-01] Given codeName이 공백만 또는 1자와 50자, When blur, Then 공백만 필수 문구이고 나머지는 통과한다', () => {
+    expect(codeNameRule('   ')).toBe(REQUIRED);
+    expect(codeNameRule('가')).toBeNull();
+    expect(codeNameRule('가'.repeat(50))).toBeNull();
+  });
+
+  it.each(['-1', '1.5', 'abc', '2147483648'])(
+    '[ADM-01] Given sortOrder가 %s, When blur, Then "0 이상의 숫자만 입력하세요."다',
+    (value) => {
+      expect(sortOrderRule(value)).toBe('0 이상의 숫자만 입력하세요.');
+    },
+  );
+
+  it('[ADM-01] Given sortOrder가 0, 10, 빈 값, When blur, Then 0과 10은 통과하고 빈 값은 필수 문구다', () => {
+    expect(sortOrderRule('0')).toBeNull();
+    expect(sortOrderRule('10')).toBeNull();
+    expect(sortOrderRule('')).toBe(REQUIRED);
   });
 });
