@@ -18,7 +18,7 @@ const csrfQueryKey = ['csrf'] as const;
 
 export const AuthContext = createContext<Auth | null>(null);
 
-function isMe(value: unknown): value is Me {
+export function isMe(value: unknown): value is Me {
   return (
     typeof value === 'object' &&
     value !== null &&

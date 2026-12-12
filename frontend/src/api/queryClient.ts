@@ -25,3 +25,8 @@ export function clearSession(client: QueryClient = queryClient): void {
   client.setQueryData(meQueryKey, null);
   client.clear();
 }
+
+export function clearCacheExceptMe(client: QueryClient): void {
+  client.removeQueries({ predicate: (query) => query.queryKey[0] !== meQueryKey[0] });
+  client.getMutationCache().clear();
+}

@@ -1,7 +1,9 @@
 import { Link, NavLink } from 'react-router-dom';
 import type { Auth } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
+import { errorView } from '../lib/errors';
 import { TRANSITION } from '../components/styles';
+import { useToast } from '../components/Toast';
 import { GlassBar } from '../components/ui/glass/GlassBar';
 
 type MenuLink = { to: string; label: string };
@@ -42,6 +44,14 @@ function menuOf(auth: Auth): readonly MenuLink[] {
 
 export function TopBar() {
   const auth = useAuth();
+  const toast = useToast();
+
+  function logout(): void {
+    auth.logout.mutate(undefined, {
+      onError: (error) => toast.show(errorView(error, 'action').message, 'error'),
+    });
+  }
+
   return (
     <GlassBar>
       <Link to="/" className="rounded-xl text-xl font-bold tracking-tight text-text">
@@ -61,7 +71,12 @@ export function TopBar() {
         {auth.status === 'member' && (
           <>
             <span className="px-3 text-sm text-text-sub">{auth.me.name}</span>
-            <button type="button" className={ITEM}>
+            <button
+              type="button"
+              className={ITEM}
+              disabled={auth.logout.isPending}
+              onClick={logout}
+            >
               로그아웃
             </button>
           </>

@@ -1,0 +1,57 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from 'react-router-dom';
+import { isMe, type Me } from '../../auth/AuthContext';
+import { api, refreshCsrf } from '../client';
+import { clearCacheExceptMe, meQueryKey } from '../queryClient';
+import type { components } from '../schema';
+
+export type LoginRequest = components['schemas']['LoginRequest'];
+export type SignupRequest = components['schemas']['SignupRequest'];
+
+function postJson(body: LoginRequest | SignupRequest): RequestInit {
+  return {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  };
+}
+
+async function postLogin(body: LoginRequest): Promise<Me> {
+  const me = await api<unknown>('/api/auth/login', postJson(body));
+  if (!isMe(me)) {
+    throw new Error('POST /api/auth/login 응답에 memberType이 없습니다.');
+  }
+  return me;
+}
+
+export function useLogin() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: postLogin,
+    onSuccess: async (me) => {
+      clearCacheExceptMe(client);
+      await refreshCsrf();
+      client.setQueryData(meQueryKey, me);
+    },
+  });
+}
+
+export function useLogout() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: () => api<null>('/api/auth/logout', { method: 'POST' }),
+    onSuccess: async () => {
+      void navigate('/jobs');
+      client.setQueryData(meQueryKey, null);
+      clearCacheExceptMe(client);
+      await refreshCsrf();
+    },
+  });
+}
+
+export function useSignup() {
+  return useMutation({
+    mutationFn: (body: SignupRequest) => api<unknown>('/api/auth/signup', postJson(body)),
+  });
+}
