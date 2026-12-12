@@ -2,14 +2,22 @@ import { describe, expect, it } from 'vitest';
 import {
   agreePrivacyRule,
   agreeTermsRule,
+  addressRule,
+  dailyWageRule,
   dateRangeRule,
+  descriptionRule,
   emailRule,
+  endTimeRule,
+  headcountRule,
   minWageRule,
   nameRule,
   passwordRule,
   phoneRule,
+  photoErrors,
   required,
+  titleRule,
   validate,
+  workDatesRule,
 } from './validation';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
@@ -139,5 +147,135 @@ describe('공고 검색 입력 규칙', () => {
     expect(dateRangeRule('2026-12-10', '2026-12-10')).toBeNull();
     expect(dateRangeRule('2026-12-10', '')).toBeNull();
     expect(dateRangeRule('', '2026-12-09')).toBeNull();
+  });
+});
+
+const TITLE_MESSAGE = '제목은 5~100자로 입력하세요.';
+const ADDRESS_MESSAGE = '주소는 200자 이하로 입력하세요.';
+const DESCRIPTION_MESSAGE = '설명은 2,000자 이하로 입력하세요.';
+const HEADCOUNT_MESSAGE = '모집 인원은 1~50명으로 입력하세요.';
+const WAGE_MESSAGE = '일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.';
+const END_TIME_MESSAGE = '종료 시간은 시작 시간보다 늦어야 합니다.';
+
+describe('공고 입력 규칙', () => {
+  it.each([
+    ['4자', '사과수확'],
+    ['101자', '가'.repeat(101)],
+  ])('[JOB-01] Given title이 %s, When blur, Then 5절 title 문구다 (PRD 6절)', (_name, value) => {
+    expect(titleRule(value)).toBe(TITLE_MESSAGE);
+  });
+
+  it.each([
+    ['최소 5자', '사과 수확'],
+    ['최대 100자', '가'.repeat(100)],
+  ])('[JOB-01] Given title이 %s, When blur, Then 통과한다 (PRD 6절)', (_name, value) => {
+    expect(titleRule(value)).toBeNull();
+  });
+
+  it('[JOB-01] Given title이 공백만, When blur, Then "모든 필수 입력"의 문구다 (PRD 6절)', () => {
+    expect(titleRule('      ')).toBe(REQUIRED);
+  });
+
+  it('[JOB-01] Given address가 201자, When blur, Then 5절 address 문구이고 200자는 통과한다 (PRD 6절)', () => {
+    expect(addressRule('가'.repeat(201))).toBe(ADDRESS_MESSAGE);
+    expect(addressRule('가'.repeat(200))).toBeNull();
+  });
+
+  it('[JOB-01] Given description이 2001자, When blur, Then 5절 description 문구이고 2000자와 빈 값은 통과한다 (PRD 6절)', () => {
+    expect(descriptionRule('가'.repeat(2001))).toBe(DESCRIPTION_MESSAGE);
+    expect(descriptionRule('가'.repeat(2000))).toBeNull();
+    expect(descriptionRule('')).toBeNull();
+  });
+
+  it.each([
+    ['0', '0'],
+    ['51', '51'],
+    ['소수', '1.5'],
+    ['숫자가 아님', '세명'],
+  ])(
+    '[JOB-01] Given headcount가 %s, When blur, Then 5절 headcount 문구다 (PRD 6절)',
+    (_name, value) => {
+      expect(headcountRule(value)).toBe(HEADCOUNT_MESSAGE);
+    },
+  );
+
+  it.each([
+    ['최소 1', '1'],
+    ['최대 50', '50'],
+  ])('[JOB-01] Given headcount가 %s, When blur, Then 통과한다 (PRD 6절)', (_name, value) => {
+    expect(headcountRule(value)).toBeNull();
+  });
+
+  it.each([
+    ['최소 미만', '9000'],
+    ['최대 초과', '1001000'],
+    ['1,000원 단위 아님', '120500'],
+    ['숫자가 아님', '십만원'],
+  ])(
+    '[JOB-01] Given dailyWage가 %s, When blur, Then 5절 dailyWage 문구다 (PRD 6절)',
+    (_name, value) => {
+      expect(dailyWageRule(value)).toBe(WAGE_MESSAGE);
+    },
+  );
+
+  it.each([
+    ['최소 10,000', '10000'],
+    ['최대 1,000,000', '1000000'],
+    ['1,000원 배수', '121000'],
+  ])('[JOB-01] Given dailyWage가 %s, When blur, Then 통과한다 (PRD 6절)', (_name, value) => {
+    expect(dailyWageRule(value)).toBeNull();
+  });
+
+  it('[JOB-01] Given endTime이 startTime과 같거나 빠름, When blur, Then 5절 endTime 문구이고 늦으면 통과한다 (PRD 6절 근무 시간)', () => {
+    expect(endTimeRule('08:00', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
+    expect(endTimeRule('07:30', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
+    expect(endTimeRule('17:00', { startTime: '08:00' })).toBeNull();
+  });
+
+  it('[JOB-01] (E-08) Given 작업일 0개와 15개, When 검사, Then 5절 workDates의 0개·최대 초과 문구이고 1개와 14개는 통과한다', () => {
+    const dates = (count: number) =>
+      Array.from({ length: count }, (_, index) => `2099-01-${String(index + 1).padStart(2, '0')}`);
+    expect(workDatesRule([])).toBe('작업일을 1일 이상 고르세요.');
+    expect(workDatesRule(dates(15))).toBe('작업일은 최대 14일까지 고르세요.');
+    expect(workDatesRule(dates(1))).toBeNull();
+    expect(workDatesRule(dates(14))).toBeNull();
+  });
+});
+
+const PHOTO_MESSAGES = {
+  format: 'jpg, jpeg, png 파일을 고르세요(확장자 대소문자 무관).',
+  size: '파일당 5MB 이하로 올려 주세요.',
+  count: '사진은 공고당 5장까지입니다.',
+  name: '파일 이름은 255자 이하로 바꿔 올려 주세요.',
+} as const;
+
+function photo(name: string, bytes = 10): File {
+  return new File([new Uint8Array(bytes)], name, { type: 'image/jpeg' });
+}
+
+describe('사진 규칙', () => {
+  it('[JOB-02] Given 형식·크기·이름이 맞지 않는 파일, When 고를 때 검사, Then 파일마다 5절 사진 문구이고 대문자 확장자와 5MB는 통과한다 (PRD 6절)', () => {
+    const files = [
+      photo('farm.gif'),
+      photo('big.jpg', 5 * 1024 * 1024 + 1),
+      photo(`${'a'.repeat(252)}.png`),
+      photo('ORCHARD.JPEG', 5 * 1024 * 1024),
+    ];
+    expect(photoErrors(files, 0)).toEqual([
+      PHOTO_MESSAGES.format,
+      PHOTO_MESSAGES.size,
+      PHOTO_MESSAGES.name,
+      null,
+    ]);
+  });
+
+  it('[JOB-02] Given 이미 3장이 있고 통과하는 파일 3장과 형식이 틀린 파일, When 고를 때 검사, Then 한도를 넘친 세 번째 통과 파일만 장수 문구다 (PRD 6절)', () => {
+    const files = [photo('a.jpg'), photo('b.txt'), photo('c.png'), photo('d.jpg')];
+    expect(photoErrors(files, 3)).toEqual([
+      null,
+      PHOTO_MESSAGES.format,
+      null,
+      PHOTO_MESSAGES.count,
+    ]);
   });
 });

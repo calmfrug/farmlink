@@ -1,7 +1,8 @@
 import { LIMITS, fill } from './limits';
 
 export type Rule<V> = (value: V) => string | null;
-export type Rules<T> = { [K in keyof T]?: readonly Rule<T[K]>[] };
+export type FormRule<V, T> = (value: V, values: T) => string | null;
+export type Rules<T> = { [K in keyof T]?: readonly FormRule<T[K], T>[] };
 export type FieldErrors<T> = Partial<Record<keyof T, string>>;
 
 export const REQUIRED_MESSAGE = '필수 항목입니다. 값을 입력하거나 고르세요.';
@@ -18,7 +19,7 @@ export function validate<T>(values: T, rules: Rules<T>): FieldErrors<T> {
   const errors: FieldErrors<T> = {};
   for (const key in rules) {
     for (const rule of rules[key] ?? []) {
-      const message = rule(values[key]);
+      const message = rule(values[key], values);
       if (message !== null) {
         errors[key] = message;
         break;
@@ -84,4 +85,87 @@ const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다�
 
 export function dateRangeRule(from: string, to: string): string | null {
   return from !== '' && to !== '' && from > to ? RANGE_MESSAGE : null;
+}
+
+const DIGITS = /^\d+$/;
+
+function intInRange(value: string, min: number, max: number): boolean {
+  return DIGITS.test(value) && Number(value) >= min && Number(value) <= max;
+}
+
+export const titleRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return outside(value.length, LIMITS.TITLE_MIN, LIMITS.TITLE_MAX)
+    ? fill('제목은 {TITLE_MIN}~{TITLE_MAX}자로 입력하세요.')
+    : null;
+};
+
+export const addressRule: Rule<string> = (value) => {
+  if (value.trim() === '') {
+    return REQUIRED_MESSAGE;
+  }
+  return value.length > LIMITS.ADDRESS_MAX
+    ? fill('주소는 {ADDRESS_MAX}자 이하로 입력하세요.')
+    : null;
+};
+
+export const descriptionRule: Rule<string> = (value) =>
+  value.length > LIMITS.DESCRIPTION_MAX
+    ? fill('설명은 {DESCRIPTION_MAX}자 이하로 입력하세요.')
+    : null;
+
+export const headcountRule: Rule<string> = (value) =>
+  intInRange(value, LIMITS.HEADCOUNT_MIN, LIMITS.HEADCOUNT_MAX)
+    ? null
+    : fill('모집 인원은 {HEADCOUNT_MIN}~{HEADCOUNT_MAX}명으로 입력하세요.');
+
+export const dailyWageRule: Rule<string> = (value) =>
+  intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
+    ? null
+    : fill('일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력하세요.');
+
+export const endTimeRule: FormRule<string, { startTime: string }> = (value, { startTime }) =>
+  startTime !== '' && value !== '' && value <= startTime
+    ? '종료 시간은 시작 시간보다 늦어야 합니다.'
+    : null;
+
+export const workDatesRule: Rule<readonly string[]> = (value) => {
+  if (value.length === 0) {
+    return '작업일을 1일 이상 고르세요.';
+  }
+  return value.length > LIMITS.WORK_DATES_MAX
+    ? fill('작업일은 최대 {WORK_DATES_MAX}일까지 고르세요.')
+    : null;
+};
+
+const PHOTO_EXTENSION = /\.(jpe?g|png)$/i;
+const BYTES_PER_MB = 1024 * 1024;
+
+function photoFormatError(file: File): string | null {
+  if (!PHOTO_EXTENSION.test(file.name)) {
+    return 'jpg, jpeg, png 파일을 고르세요(확장자 대소문자 무관).';
+  }
+  if (file.size > LIMITS.FILE_MAX_MB * BYTES_PER_MB) {
+    return fill('파일당 {FILE_MAX_MB}MB 이하로 올려 주세요.');
+  }
+  return file.name.length > LIMITS.FILE_NAME_MAX
+    ? fill('파일 이름은 {FILE_NAME_MAX}자 이하로 바꿔 올려 주세요.')
+    : null;
+}
+
+export function photoErrors(files: readonly File[], existingCount: number): (string | null)[] {
+  let accepted = existingCount;
+  return files.map((file) => {
+    const error = photoFormatError(file);
+    if (error !== null) {
+      return error;
+    }
+    if (accepted >= LIMITS.FILE_MAX_COUNT) {
+      return fill('사진은 공고당 {FILE_MAX_COUNT}장까지입니다.');
+    }
+    accepted += 1;
+    return null;
+  });
 }
