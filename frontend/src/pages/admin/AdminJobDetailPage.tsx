@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   useAdminJob,
   useApproveJob,
+  jobKey,
   useDeleteQuestionByAdmin,
   useRejectJob,
 } from '../../api/hooks/useAdminJobs';
@@ -169,7 +171,15 @@ function Questions({ jobId }: { jobId: number }) {
   const [search, setSearch] = useSearchParams();
   const value = search.get(PAGE_KEY) ?? '';
   const page = PAGE.test(value) ? Number(value) : 1;
+  const client = useQueryClient();
   const questions = useJobQuestions(jobId, { page: String(page - 1) });
+  const notFound = questions.isError && errorView(questions.error, 'query').display === 'notFound';
+
+  useEffect(() => {
+    if (notFound) {
+      void client.invalidateQueries({ queryKey: jobKey(jobId) });
+    }
+  }, [notFound, client, jobId]);
 
   function changePage(next: number): void {
     setSearch((current) => {

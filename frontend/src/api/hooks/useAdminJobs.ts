@@ -10,7 +10,7 @@ type JobPageResponse = components['schemas']['PageResponseJobSummary'];
 
 const JOBS_KEY = ['admin', 'jobs'] as const;
 
-function jobKey(id: number): QueryKey {
+export function jobKey(id: number): QueryKey {
   return ['admin', 'job', id];
 }
 

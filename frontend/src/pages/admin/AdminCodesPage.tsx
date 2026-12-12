@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import { ApiError } from '../../api/client';
 import {
   useAdminCodes,
   useCreateCode,
@@ -60,14 +61,22 @@ function groupOf(search: URLSearchParams): CodeGroup {
 function handleFailure<T extends object>(
   form: Form<T>,
   element: HTMLFormElement,
-  onClose?: () => void,
+  onClose?: (error: unknown) => void,
 ) {
   return (error: unknown) => {
     if (showsInForm(error)) {
       form.showError(error, element);
       return;
     }
-    onClose?.();
+    onClose?.(error);
+  };
+}
+
+function closeOnStale(onClose: () => void) {
+  return (error: unknown) => {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 409)) {
+      onClose();
+    }
   };
 }
 
@@ -179,7 +188,7 @@ function EditRow({
     }
     update.mutate(
       { code: item.code, changes },
-      { onSuccess: onClose, onError: handleFailure(form, element, onClose) },
+      { onSuccess: onClose, onError: handleFailure(form, element, closeOnStale(onClose)) },
     );
   }
 
@@ -318,7 +327,7 @@ export function AdminCodesPage() {
           </option>
         ))}
       </Select>
-      <CodeList group={group} />
+      <CodeList key={group} group={group} />
     </div>
   );
 }
