@@ -12,6 +12,7 @@ import {
 } from '../../testing/session';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const END_TIME = '종료 시간은 시작 시간보다 늦어야 합니다.';
 const PENDING_TOAST = '공고를 등록했습니다. 관리자 승인 후 검색에 보입니다.';
 const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했습니다. 수정 화면에서 다시 올리세요.';
 
@@ -293,6 +294,42 @@ describe('공고 등록 /jobs/new', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
     expect(screen.queryByText('서버 문구')).not.toBeInTheDocument();
+  });
+
+  it('[JOB-01] Given 종료 시간 오류가 보임, When 시작 시간을 종료 시간보다 이르게 바꿈, Then 종료 시간 오류가 사라진다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    const start = screen.getByLabelText('시작 시간');
+    const end = screen.getByLabelText('종료 시간');
+
+    await user.type(start, '09:00');
+    await user.type(end, '08:00');
+    await user.tab();
+    expect(end).toHaveAccessibleDescription(END_TIME);
+
+    await user.clear(start);
+    await user.type(start, '07:00');
+
+    expect(end).not.toHaveAccessibleDescription(END_TIME);
+  });
+
+  it('[JOB-01] Given 종료 시간이 입력되어 있고 오류 없음, When 시작 시간을 종료 시간보다 늦게 바꿈, Then 종료 시간 오류가 보인다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    const start = screen.getByLabelText('시작 시간');
+    const end = screen.getByLabelText('종료 시간');
+
+    await user.type(start, '07:00');
+    await user.type(end, '08:00');
+    await user.tab();
+    expect(end).not.toHaveAccessibleDescription(END_TIME);
+
+    await user.clear(start);
+    await user.type(start, '09:00');
+
+    expect(end).toHaveAccessibleDescription(END_TIME);
   });
 
   it('[JOB-01] Given [취소], When 클릭, Then /my/jobs로 이동한다', async () => {
