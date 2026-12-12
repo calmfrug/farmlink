@@ -1,0 +1,149 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const REPORT = {
+  id: 31,
+  target: { id: 9, name: '최민수' },
+  reasonType: 'R1',
+  reasonName: '노쇼',
+  content: '약속한 날 나오지 않았습니다.',
+  jobPostId: 101,
+  jobTitle: '사과 수확 일손 구합니다',
+  applicationId: null,
+  status: 'RECEIVED',
+  adminComment: null,
+  createdAt: '2026-12-05T10:00:00+09:00',
+  processedAt: null,
+};
+
+const DISMISSED = {
+  id: 30,
+  target: { id: 8, name: '박일꾼' },
+  reasonType: 'R2',
+  reasonName: '욕설',
+  content: '욕설을 했습니다.',
+  jobPostId: null,
+  jobTitle: null,
+  applicationId: null,
+  status: 'DISMISSED',
+  adminComment: null,
+  createdAt: '2026-12-01T09:00:00+09:00',
+  processedAt: null,
+};
+
+const CODES = [
+  { groupCode: 'REPORT_REASON', code: 'R1', codeName: '노쇼', sortOrder: 1, useYn: 'Y' },
+  { groupCode: 'REPORT_REASON', code: 'R2', codeName: '욕설', sortOrder: 2, useYn: 'Y' },
+];
+
+function page(content: readonly unknown[]) {
+  return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
+}
+
+function reportsApi(content: readonly unknown[] = [REPORT, DISMISSED]): ApiHandler {
+  return ({ method, url }) => {
+    if (method === 'GET' && url === '/api/codes/REPORT_REASON') {
+      return Promise.resolve(json(200, CODES));
+    }
+    if (method === 'GET' && url.startsWith('/api/admin/reports?')) {
+      return Promise.resolve(json(200, page(content)));
+    }
+    return undefined;
+  };
+}
+
+function enter(path = '/admin/reports', content?: readonly unknown[]) {
+  return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle: reportsApi(content) });
+}
+
+function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
+  return requestsOf(fetchMock).filter((line) => line.startsWith('GET /api/admin/reports?'));
+}
+
+function paramsOf(line: string | undefined): URLSearchParams {
+  return new URLSearchParams(line?.split('?')[1] ?? '');
+}
+
+const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
+const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
+
+describe('관리자 신고 목록', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-04] Given ReportItem 목록, When 렌더, Then 행에 id(/admin/reports/:id 링크), target.name, reasonName, jobTitle, status 배지, createdAt이 보인다', async () => {
+    enter();
+    const link = await screen.findByRole('link', { name: '31' });
+
+    expect(link).toHaveAttribute('href', '/admin/reports/31');
+    const row = within(screen.getByRole('row', { name: /사과 수확 일손 구합니다/ }));
+    expect(row.getByText('최민수')).toBeVisible();
+    expect(row.getByText('노쇼')).toBeVisible();
+    expect(row.getByText('접수')).toBeVisible();
+    expect(row.getByText('2026-12-05')).toBeVisible();
+    const other = within(screen.getByRole('row', { name: /박일꾼/ }));
+    expect(other.getByText('기각')).toBeVisible();
+    expect(other.getByRole('link', { name: '30' })).toHaveAttribute('href', '/admin/reports/30');
+  });
+
+  it('[RPT-04] Given URL status=RECEIVED&reasonType=R1&from=2026-12-01&to=2026-12-31&page=2, When 렌더, Then GET /api/admin/reports에 같은 키와 page=1이다', async () => {
+    const { fetchMock } = enter(
+      '/admin/reports?status=RECEIVED&reasonType=R1&from=2026-12-01&to=2026-12-31&page=2',
+    );
+    await screen.findByRole('link', { name: '31' });
+
+    const params = paramsOf(listRequests(fetchMock)[0]);
+    expect(Object.fromEntries(params)).toEqual({
+      status: 'RECEIVED',
+      reasonType: 'R1',
+      from: '2026-12-01',
+      to: '2026-12-31',
+      page: '1',
+    });
+  });
+
+  it('[RPT-04] Given from > to, When 적용, Then 요청하지 않고 기간 입력 아래 5절 기간 문구다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter();
+    await screen.findByRole('link', { name: '31' });
+    const before = listRequests(fetchMock).length;
+
+    fireEvent.change(screen.getByLabelText('접수일 시작'), { target: { value: '2026-12-20' } });
+    fireEvent.change(screen.getByLabelText('접수일 종료'), { target: { value: '2026-12-10' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    expect(await screen.findByText(RANGE_MESSAGE)).toBeVisible();
+    expect(listRequests(fetchMock)).toHaveLength(before);
+  });
+
+  it('[RPT-04] Given from~to의 양 끝 포함 일수가 PRD 6절 최대 기간과 같음, When 적용, Then 조회한다. 하루 더 길면 요청하지 않고 기간 입력 아래 5절 최대 기간 문구다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter();
+    await screen.findByRole('link', { name: '31' });
+
+    fireEvent.change(screen.getByLabelText('접수일 시작'), { target: { value: '2026-01-01' } });
+    fireEvent.change(screen.getByLabelText('접수일 종료'), { target: { value: '2027-01-02' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    expect(await screen.findByText(MAX_MESSAGE)).toBeVisible();
+    expect(listRequests(fetchMock)).toHaveLength(1);
+
+    fireEvent.change(screen.getByLabelText('접수일 종료'), { target: { value: '2027-01-01' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+    const params = paramsOf(listRequests(fetchMock)[1]);
+    expect(params.get('from')).toBe('2026-01-01');
+    expect(params.get('to')).toBe('2027-01-01');
+    expect(screen.queryByText(MAX_MESSAGE)).toBeNull();
+  });
+
+  it('[RPT-04] Given 0건, When 렌더, Then "조건에 맞는 신고가 없습니다."다', async () => {
+    enter('/admin/reports', []);
+
+    expect(await screen.findByText('조건에 맞는 신고가 없습니다.')).toBeVisible();
+  });
+});

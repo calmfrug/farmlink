@@ -26,6 +26,7 @@ export const LIMITS = {
   CODE_MAX: 20,
   CODE_NAME_MIN: 1,
   CODE_NAME_MAX: 50,
+  STATS_MAX_DAYS: 366,
 } as const;
 
 const PLACEHOLDER = /\{([A-Z_]+)\}/g;

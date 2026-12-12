@@ -1,5 +1,12 @@
 package com.farmlink.report.dto;
 
-import com.farmlink.member.domain.MemberStatus;
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-public record ReportPartySummary(Long id, String name, MemberStatus status, String gradeCode) {}
+import com.farmlink.member.domain.MemberStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record ReportPartySummary(
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) String name,
+    @Schema(requiredMode = REQUIRED) MemberStatus status,
+    @Schema(nullable = true) String gradeCode) {}

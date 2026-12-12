@@ -1,0 +1,213 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
+import { AreaError } from '../../components/AreaError';
+import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
+import { Input } from '../../components/Input';
+import { Pagination } from '../../components/Pagination';
+import { ReasonModal } from '../../components/ReasonModal';
+import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/Skeleton';
+import { LINK } from '../../components/styles';
+import { Table, Td } from '../../components/Table';
+import { formatDate } from '../../lib/date';
+import { BLOCK_ACTIVE } from '../../lib/labels';
+import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { useForm } from '../../lib/useForm';
+import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
+
+const SCHEMA: ListSchema = {
+  fields: {
+    memberId: { kind: 'nonNegativeInt' },
+    active: { kind: 'oneOf', values: ['true', 'false'] },
+  },
+};
+
+const COLUMNS = [
+  '회원 A',
+  '회원 B',
+  '사유',
+  '신고',
+  '차단자',
+  '차단일',
+  '상태',
+  '해제일',
+  '해제자',
+  '해제 사유',
+  '',
+] as const;
+
+type FilterValues = { memberId: string; active: string };
+
+const FILTER_RULES: Rules<FilterValues> = { memberId: [optionalNonNegativeIntRule] };
+
+function dateOrDash(value: string | null | undefined): string {
+  return value == null ? '-' : formatDate(value);
+}
+
+function FilterForm({
+  initial,
+  onSearch,
+}: {
+  initial: FilterValues;
+  onSearch: (values: FilterValues) => void;
+}) {
+  const form = useForm(initial, FILTER_RULES);
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    if (form.validateForSubmit(event.currentTarget)) {
+      onSearch(form.values);
+    }
+  }
+
+  return (
+    <form
+      aria-label="차단 검색"
+      noValidate
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+    >
+      <Input
+        label="회원 번호"
+        name="memberId"
+        inputMode="numeric"
+        className="w-40"
+        value={form.values.memberId}
+        onChange={(event) => form.change('memberId', event.target.value)}
+        onBlur={() => form.blur('memberId')}
+        error={form.errors.memberId}
+      />
+      <Select
+        label="상태"
+        name="active"
+        className="w-40"
+        value={form.values.active}
+        onChange={(event) => form.change('active', event.target.value)}
+      >
+        <option value="">전체</option>
+        <option value="true">{BLOCK_ACTIVE.true.label}</option>
+        <option value="false">{BLOCK_ACTIVE.false.label}</option>
+      </Select>
+      <Button type="submit">검색</Button>
+    </form>
+  );
+}
+
+function ReleaseModal({ block, onClose }: { block: Block; onClose: () => void }) {
+  const release = useReleaseBlock();
+  return (
+    <ReasonModal
+      title="차단을 해제할까요?"
+      label="해제 사유"
+      mode="required"
+      confirmLabel="해제"
+      pending={release.isPending}
+      onConfirm={(reason, options) =>
+        release.mutate(
+          { id: block.id, reason },
+          { onSuccess: options.onSuccess, onError: options.onError },
+        )
+      }
+      onClose={onClose}
+    />
+  );
+}
+
+function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void }) {
+  return (
+    <tr>
+      <Td>{block.memberA.name}</Td>
+      <Td>{block.memberB.name}</Td>
+      <Td>{block.reason}</Td>
+      <Td>
+        {block.reportId == null ? (
+          '-'
+        ) : (
+          <Link to={`/admin/reports/${block.reportId}`} className={LINK}>
+            {block.reportId}
+          </Link>
+        )}
+      </Td>
+      <Td>{block.blockedBy.name}</Td>
+      <Td>{formatDate(block.createdAt)}</Td>
+      <Td>
+        <Badge {...(block.active ? BLOCK_ACTIVE.true : BLOCK_ACTIVE.false)} />
+      </Td>
+      <Td>{dateOrDash(block.releasedAt)}</Td>
+      <Td>{block.releasedBy?.name ?? '-'}</Td>
+      <Td>{block.releaseReason ?? '-'}</Td>
+      <Td>
+        {block.active && (
+          <Button variant="danger" onClick={onRelease}>
+            해제
+          </Button>
+        )}
+      </Td>
+    </tr>
+  );
+}
+
+function BlockList({
+  params,
+  page,
+  onPage,
+}: {
+  params: Readonly<Record<string, string>>;
+  page: number;
+  onPage: (page: number) => void;
+}) {
+  const blocks = useAdminBlocks(params);
+  const [releasing, setReleasing] = useState<Block | null>(null);
+  if (blocks.isPending) {
+    return <SkeletonRows rows={5} />;
+  }
+  if (blocks.isError) {
+    return <AreaError error={blocks.error} onRetry={() => void blocks.refetch()} />;
+  }
+  if (blocks.data.totalElements === 0) {
+    return <EmptyState message="조건에 맞는 차단이 없습니다." />;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Table columns={COLUMNS}>
+        {blocks.data.content.map((block) => (
+          <BlockRow key={block.id} block={block} onRelease={() => setReleasing(block)} />
+        ))}
+      </Table>
+      <div className="flex justify-center">
+        <Pagination page={page} totalPages={blocks.data.totalPages} onChange={onPage} />
+      </div>
+      {releasing !== null && <ReleaseModal block={releasing} onClose={() => setReleasing(null)} />}
+    </div>
+  );
+}
+
+export function AdminBlocksPage() {
+  const [search, setSearch] = useSearchParams();
+  const query = parseListQuery(search, SCHEMA);
+  const request = toApiRequest(query, SCHEMA);
+  const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
+
+  function changePage(next: number): void {
+    setSearch((current) => {
+      const nextParams = new URLSearchParams(current);
+      nextParams.set('page', String(next));
+      return nextParams;
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-6 pb-10 pt-10">
+      <h1 className="text-2xl font-bold tracking-tight text-text">차단 목록</h1>
+      <FilterForm
+        key={`${query.values['memberId'] ?? ''}|${query.values['active'] ?? ''}`}
+        initial={{ memberId: query.values['memberId'] ?? '', active: query.values['active'] ?? '' }}
+        onSearch={(values) => setSearch(changeFilters(search, values))}
+      />
+      <BlockList params={params} page={query.page} onPage={changePage} />
+    </div>
+  );
+}

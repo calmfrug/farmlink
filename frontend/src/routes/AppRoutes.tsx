@@ -1,8 +1,11 @@
 import { Route, Routes } from 'react-router-dom';
 import { NotFound } from '../components/NotFound';
+import { AdminBlocksPage } from '../pages/admin/AdminBlocksPage';
 import { AdminCodesPage } from '../pages/admin/AdminCodesPage';
 import { AdminJobDetailPage } from '../pages/admin/AdminJobDetailPage';
 import { AdminJobsPage } from '../pages/admin/AdminJobsPage';
+import { AdminReportDetailPage } from '../pages/admin/AdminReportDetailPage';
+import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
 import { AdminMemberDetailPage } from '../pages/admin/AdminMemberDetailPage';
 import { AdminMembersPage } from '../pages/admin/AdminMembersPage';
 import { LoginPage } from '../pages/auth/LoginPage';
@@ -29,6 +32,9 @@ export function AppRoutes() {
           <Route path="members/:id" element={<AdminMemberDetailPage />} />
           <Route path="jobs" element={<AdminJobsPage />} />
           <Route path="jobs/:id" element={<AdminJobDetailPage />} />
+          <Route path="blocks" element={<AdminBlocksPage />} />
+          <Route path="reports" element={<AdminReportsPage />} />
+          <Route path="reports/:id" element={<AdminReportDetailPage />} />
           <Route path="codes" element={<AdminCodesPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

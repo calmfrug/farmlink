@@ -79,13 +79,28 @@ export function isNonNegativeInt(value: string): boolean {
   return NON_NEGATIVE_INT.test(value) && Number(value) <= INT_MAX;
 }
 
-export const minWageRule: Rule<string> = (value) =>
+export const optionalNonNegativeIntRule: Rule<string> = (value) =>
   value === '' || isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
+
+export const minWageRule: Rule<string> = optionalNonNegativeIntRule;
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
 export function dateRangeRule(from: string, to: string): string | null {
   return from !== '' && to !== '' && from > to ? RANGE_MESSAGE : null;
+}
+
+const MS_PER_DAY = 86_400_000;
+
+export function periodRule(from: string, to: string): string | null {
+  const range = dateRangeRule(from, to);
+  if (range !== null || from === '' || to === '') {
+    return range;
+  }
+  const days = (Date.parse(to) - Date.parse(from)) / MS_PER_DAY + 1;
+  return days > LIMITS.STATS_MAX_DAYS
+    ? fill('기간은 최대 {STATS_MAX_DAYS}일까지 고를 수 있습니다.')
+    : null;
 }
 
 const DIGITS = /^\d+$/;

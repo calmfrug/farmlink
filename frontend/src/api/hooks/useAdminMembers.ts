@@ -56,7 +56,7 @@ function parseHistory(item: HistoryResponse): MemberHistory {
   return { ...item, id, action };
 }
 
-function pageOf<R, T>(
+export function pageOf<R, T>(
   body: { content?: R[]; totalElements?: number; totalPages?: number },
   parse: (item: R) => T,
 ): Page<T> {

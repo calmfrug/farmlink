@@ -1,4 +1,4 @@
-import { dateRangeRule, isNonNegativeInt } from './validation';
+import { dateRangeRule, isNonNegativeInt, periodRule } from './validation';
 
 export type FieldRule =
   | { kind: 'oneOf'; values: readonly string[] }
@@ -9,6 +9,7 @@ export type FieldRule =
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
   ranges?: readonly (readonly [from: string, to: string])[];
+  limitsPeriod?: boolean;
 };
 
 export type ListQuery = { page: number; values: Readonly<Record<string, string>> };
@@ -61,7 +62,7 @@ export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {
   for (const [from, to] of schema.ranges ?? []) {
     const start = query.values[from];
     const end = query.values[to];
-    const message = dateRangeRule(start ?? '', end ?? '');
+    const message = (schema.limitsPeriod ? periodRule : dateRangeRule)(start ?? '', end ?? '');
     if (message !== null) {
       return { kind: 'invalidRange', field: to, message };
     }
