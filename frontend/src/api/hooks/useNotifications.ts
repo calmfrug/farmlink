@@ -1,4 +1,10 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type MutationKey,
+  type QueryKey,
+} from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
@@ -23,6 +29,7 @@ export type NotificationPage = {
 export type NotificationsParams = Readonly<Record<string, string>>;
 
 const NOTIFICATIONS_KEY: QueryKey = ['notifications'];
+export const markReadMutationKey: MutationKey = ['notifications', 'markRead'];
 export const unreadCountQueryKey: QueryKey = ['notifications', 'unreadCount'];
 
 function parseNotification(item: NotificationItemResponse): NotificationView {
@@ -74,8 +81,11 @@ export function useUnreadCount() {
 export function useMarkRead() {
   const client = useQueryClient();
   return useMutation({
+    mutationKey: markReadMutationKey,
     mutationFn: (id: number) => api<unknown>(`/api/notifications/${id}/read`, { method: 'POST' }),
-    onSuccess: () => client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY }),
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: NOTIFICATIONS_KEY });
+    },
   });
 }
 

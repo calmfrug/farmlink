@@ -54,12 +54,12 @@ function UnreadBadge() {
   useEffect(() => {
     if (shownPath.current !== pathname) {
       shownPath.current = pathname;
-      void refetch();
+      void refetch({ cancelRefetch: false });
     }
   }, [pathname, refetch]);
 
   useEffect(() => {
-    const onFocus = () => void refetch();
+    const onFocus = () => void refetch({ cancelRefetch: false });
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, [refetch]);
@@ -67,10 +67,18 @@ function UnreadBadge() {
   if (count === undefined || count <= 0) {
     return null;
   }
+  const shown = count > MAX_BADGE ? `${MAX_BADGE}+` : String(count);
   return (
-    <span className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums">
-      {count > MAX_BADGE ? `${MAX_BADGE}+` : count}
-    </span>
+    <>
+      {' '}
+      <span
+        aria-hidden="true"
+        className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums"
+      >
+        {shown}
+      </span>
+      <span className="sr-only">안 읽은 알림 {shown}개</span>
+    </>
   );
 }
 

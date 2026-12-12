@@ -1,5 +1,7 @@
+import { useIsMutating } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
+  markReadMutationKey,
   useMarkAllRead,
   useMarkRead,
   useNotifications,
@@ -23,6 +25,7 @@ const SCHEMA: ListSchema = { fields: {} };
 function NotificationRow({ item }: { item: NotificationView }) {
   const navigate = useNavigate();
   const markRead = useMarkRead();
+  const marking = useIsMutating({ mutationKey: markReadMutationKey }) > 0;
 
   async function open(): Promise<void> {
     if (!item.read) {
@@ -44,7 +47,7 @@ function NotificationRow({ item }: { item: NotificationView }) {
     <li>
       <button
         type="button"
-        disabled={markRead.isPending}
+        disabled={marking}
         onClick={() => void open()}
         className={`flex w-full items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 text-left hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION} ${item.read ? 'text-text-sub' : 'font-bold text-text'}`}
       >
@@ -101,7 +104,7 @@ function MarkAllReadButton() {
   return (
     <Button
       variant="secondary"
-      disabled={!((unread.data ?? 0) > 0) || markAll.isPending}
+      disabled={unread.data === 0 || markAll.isPending}
       onClick={() => markAll.mutate()}
     >
       모두 읽음
