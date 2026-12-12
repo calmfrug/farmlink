@@ -8,7 +8,6 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
-import { StatusPage } from '../../components/StatusPage';
 import { LINK } from '../../components/styles';
 import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { todayKst } from '../../lib/date';
@@ -16,14 +15,10 @@ import { errorView } from '../../lib/errors';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
+import { JOB_ID, JobNotFound } from './JobNotFound';
 
-const JOB_ID = /^[1-9]\d*$/;
 const CARD = 'rounded-3xl bg-surface p-6';
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'REJECTED'];
-
-function JobNotFound() {
-  return <StatusPage title="공고를 찾을 수 없습니다." link={{ to: '/jobs', label: '목록으로' }} />;
-}
 
 function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
