@@ -1,7 +1,7 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { setNavigator } from '../../api/client';
+import { api, setNavigator } from '../../api/client';
 import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
@@ -532,6 +532,44 @@ describe('마이페이지 탈퇴', () => {
     expect(navigate).not.toHaveBeenCalled();
     expect(visited.filter((location) => location.startsWith('/login'))).toEqual([]);
     expect(currentLocation()).toBe('/jobs');
+  });
+
+  it('[MEM-04] Given 세션이 이미 끝남, When 탈퇴 요청 자신이 401, Then /login?next=로 이동한다 (3절 UNAUTHORIZED 행)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const { user, dialog } = await openWithdraw(
+      myPageApi({ withdraw: failure(401, 'UNAUTHORIZED') }).handle,
+    );
+
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/)),
+    );
+  });
+
+  it('[MEM-04] Given 탈퇴가 400 INVALID_INPUT으로 실패함, When 그 뒤 새로 보낸 조회가 401, Then /login?next=로 이동한다 (6절 라우트 가드)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    const { handle } = myPageApi({
+      withdraw: failure(400, 'INVALID_INPUT', [
+        { field: 'password', message: '비밀번호가 맞지 않습니다.' },
+      ]),
+    });
+    const { user, dialog } = await openWithdraw((request) =>
+      request.url === '/api/slow'
+        ? Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }))
+        : handle(request),
+    );
+    const password = within(dialog).getByLabelText('비밀번호');
+
+    await user.type(password, 'wrong1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+    await waitFor(() => expect(password).toHaveAccessibleDescription('비밀번호가 맞지 않습니다.'));
+    await act(() => api('/api/slow').catch(() => null));
+
+    expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });
 
   it('[MEM-04] Given 탈퇴가 400 INVALID_INPUT이고 fieldErrors에 password, When 확인, Then 모달 안 비밀번호 입력 아래 서버 문구가 보이고 모달이 열려 있다', async () => {

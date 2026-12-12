@@ -272,6 +272,22 @@ describe('상단 바 로그아웃', () => {
     expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/));
   });
 
+  it('(ID 없음) Given 세션이 이미 끝남, When [로그아웃] 요청 자신이 401, Then /login?next=로 이동한다 (3절 UNAUTHORIZED 행)', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    enter('/my', 'USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(json(401, UNAUTHORIZED))
+        : undefined,
+    );
+
+    await clickLogout();
+
+    await waitFor(() =>
+      expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/)),
+    );
+  });
+
   it('(ID 없음) Given 로그인 상태로 /my에 있고 /jobs 렌더가 느림, When [로그아웃] 클릭, Then /login?next=를 거치지 않고 /jobs에 도착한다 (5절 성공 동작 로그아웃 행)', async () => {
     const { visited } = renderAt({
       path: '/my',
