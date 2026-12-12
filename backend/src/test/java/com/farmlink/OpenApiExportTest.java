@@ -90,6 +90,63 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(update.keySet()).containsExactlyInAnyOrderElementsOf(create.keySet());
   }
 
+  @Test
+  @DisplayName("공고 응답 스키마는 항상 오는 필드를 required로, 비어 있을 수 있는 필드를 null 허용으로 드러낸다")
+  void jobResponseSchemasExposeRequiredAndNullable() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(required(schemas, "JobSummary"))
+        .contains(
+            "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage", "createdAt")
+        .doesNotContain("thumbnailFileId", "posterAvgRating", "editable", "deletable");
+    assertThat(required(schemas, "JobDetail"))
+        .contains("id", "status", "firstWorkDate", "lastWorkDate", "poster", "files", "workDates")
+        .doesNotContain("myApplication", "rejectReason", "hasActiveApplications");
+    assertThat(required(schemas, "JobFileItem"))
+        .containsExactlyInAnyOrder("id", "originalName", "contentType", "sizeBytes");
+    assertThat(required(schemas, "JobPosterSummary")).contains("id", "name", "completedCount");
+    assertThat(required(schemas, "MyApplicationRef")).containsExactlyInAnyOrder("id", "status");
+
+    assertThat(property(schemas, "JobSummary", "thumbnailFileId").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "JobSummary", "id").get("type")).isEqualTo("integer");
+  }
+
+  @Test
+  @DisplayName("내 지원 참조의 status는 지원 상태 enum 값으로 제한된다")
+  void myApplicationRefStatusIsEnum() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(property(schemas, "MyApplicationRef", "status").get("enum"))
+        .isEqualTo(
+            java.util.Arrays.stream(com.farmlink.application.domain.ApplicationStatus.values())
+                .map(Enum::name)
+                .toList());
+  }
+
+  private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
+    Map<String, Object> doc =
+        MAPPER.readValue(
+            Files.readString(TARGET, StandardCharsets.UTF_8), new TypeReference<>() {});
+    Map<String, Map<String, Object>> components = cast(doc.get("components"));
+    return cast(components.get("schemas"));
+  }
+
+  private static List<String> required(
+      Map<String, Map<String, Map<String, Object>>> schemas, String name) {
+    Object required = ((Map<?, ?>) schemas.get(name)).get("required");
+    return required == null ? List.of() : cast(required);
+  }
+
+  private static Map<String, Object> property(
+      Map<String, Map<String, Map<String, Object>>> schemas, String name, String field) {
+    Map<String, Map<String, Object>> properties =
+        cast(((Map<?, ?>) schemas.get(name)).get("properties"));
+    return properties.get(field);
+  }
+
   @SuppressWarnings("unchecked")
   private static <T> T cast(Object value) {
     return (T) value;
