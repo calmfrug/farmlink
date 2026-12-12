@@ -21,6 +21,10 @@ export function Table({ columns, children }: TableProps) {
   );
 }
 
-export function Td({ children }: { children: ReactNode }) {
-  return <td className="border-t border-border px-4 py-4">{children}</td>;
+export function Td({ children, colSpan }: { children: ReactNode; colSpan?: number }) {
+  return (
+    <td colSpan={colSpan} className="border-t border-border px-4 py-4">
+      {children}
+    </td>
+  );
 }
