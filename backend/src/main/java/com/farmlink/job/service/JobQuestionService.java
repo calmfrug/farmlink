@@ -32,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class JobQuestionService {
 
+  private static final String QUESTION_BLOCKED = "차단 관계인 회원의 공고에는 문의할 수 없습니다.";
+
   private final JobQuestionMapper mapper;
   private final JobService jobService;
   private final MemberService memberService;
@@ -72,7 +74,7 @@ public class JobQuestionService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (blockPolicy.isBlocked(askerId, posterId)) {
-      throw new BusinessException(ErrorCode.BLOCKED, JobInputRules.QUESTION_BLOCKED_MESSAGE);
+      throw new BusinessException(ErrorCode.BLOCKED, QUESTION_BLOCKED);
     }
     if (mapper.countByAsker(jobId, askerId) >= JobInputRules.QUESTIONS_PER_ASKER_MAX) {
       throw new BusinessException(ErrorCode.INVALID_STATE);

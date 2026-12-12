@@ -21,7 +21,6 @@ public final class JobInputRules {
   public static final String SEARCH_DATE_OUT_OF_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
   public static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
   public static final String QUESTION_MESSAGE = "문의 내용은 2~500자로 입력하세요.";
-  public static final String QUESTION_BLOCKED_MESSAGE = "차단 관계인 회원의 공고에는 문의할 수 없습니다.";
 
   public static final int TITLE_MIN = 5;
   public static final int TITLE_MAX = 100;
