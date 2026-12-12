@@ -315,4 +315,86 @@ describe('공고 검색 /jobs', () => {
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs/101'));
   });
+
+  it('[JOB-03] Given 필터 입력 뒤 [검색] 전, When 정렬과 페이지를 바꿈, Then 입력한 필터 값이 남는다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/jobs',
+      searchApi(() =>
+        json(200, { content: [JOB], page: 0, size: 20, totalElements: 41, totalPages: 3 }),
+      ),
+    );
+    await card(JOB.title);
+
+    await user.selectOptions(screen.getByLabelText('지역'), '47');
+    await user.type(screen.getByLabelText('최소 일당'), '100000');
+    await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
+    await waitFor(() => expect(searchParams().get('sort')).toBe('wageDesc'));
+    await user.click(await screen.findByRole('button', { name: '2' }));
+    await waitFor(() => expect(searchParams().get('page')).toBe('2'));
+
+    expect(screen.getByLabelText('지역')).toHaveValue('47');
+    expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
+  });
+
+  it('[JOB-03] Given 쿼리에 필터가 없고 입력한 필터가 있음, When [초기화], Then 입력도 지워진다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?sort=wageDesc');
+    await card(JOB.title);
+
+    await user.type(screen.getByLabelText('최소 일당'), '100000');
+    await user.click(screen.getByRole('button', { name: '초기화' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.getByLabelText('최소 일당')).toHaveValue('');
+  });
+
+  it('[JOB-03] Given [검색]으로 기간 문구가 보임, When 종료일을 시작일 뒤로 고침, Then 다음 제출 전에 문구가 사라진다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-20' } });
+    fireEvent.change(screen.getByLabelText('작업일 종료'), { target: { value: '2026-12-10' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    await screen.findByText(RANGE_MESSAGE);
+
+    fireEvent.change(screen.getByLabelText('작업일 종료'), { target: { value: '2026-12-25' } });
+
+    expect(screen.queryByText(RANGE_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given URL 기간 오류로 문구가 보임, When 시작일을 종료일 앞으로 고침, Then 다음 제출 전에 문구가 사라진다', async () => {
+    enter('/jobs?dateFrom=2026-12-20&dateTo=2026-12-10');
+    await screen.findByText(RANGE_MESSAGE);
+
+    fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-01' } });
+
+    expect(screen.queryByText(RANGE_MESSAGE)).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given 마지막 페이지를 넘는 page(content 빈 배열, totalElements > 0), When 렌더, Then 빈 상태 문구 대신 페이지 이동이 보인다', async () => {
+    enter(
+      '/jobs?page=5',
+      searchApi(() =>
+        json(200, { content: [], page: 4, size: 20, totalElements: 41, totalPages: 3 }),
+      ),
+    );
+
+    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+
+    expect(await list.findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(
+      list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given URL regionCode가 코드 목록에 없는 값, When 렌더, Then regionCode를 보내지 않고 오류를 보이지 않는다', async () => {
+    const { fetchMock } = enter('/jobs?regionCode=99');
+
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => params.has('regionCode'))).toEqual([false]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/다시 시도/)).not.toBeInTheDocument();
+  });
 });
