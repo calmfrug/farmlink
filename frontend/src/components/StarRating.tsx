@@ -31,7 +31,7 @@ export function StarRating({ value, onChange, disabled = false, error }: StarRat
       return;
     }
     event.preventDefault();
-    const next = Math.min(Math.max(value + step, MIN), MAX);
+    const next = Math.min(Math.max(tabbable + step, MIN), MAX);
     onChange(next);
     stars.current[next]?.focus();
   }
@@ -52,6 +52,7 @@ export function StarRating({ value, onChange, disabled = false, error }: StarRat
               stars.current[star] = element;
             }}
             type="button"
+            name={star === tabbable ? 'rating' : undefined}
             role="radio"
             aria-checked={star === value}
             aria-label={`${star}점`}

@@ -43,6 +43,7 @@ function PaidModal({ item, onClose }: { item: SettlementView; onClose: () => voi
     <GlassModal
       title="지급 완료로 표시할까요?"
       description={PAID_NOTICE}
+      cancelLabel="닫기"
       closeDisabled={markPaid.isPending}
       onClose={onClose}
       actions={

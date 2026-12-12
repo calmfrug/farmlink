@@ -95,7 +95,7 @@ function ReviewForm({
       return;
     }
     const { rating, comment } = form.values;
-    create.mutate(comment === '' ? { rating } : { rating, comment }, {
+    create.mutate(comment.trim() === '' ? { rating } : { rating, comment }, {
       onSuccess: () => void navigate(backPath(role, application)),
       onError: (error) => {
         if (isWindowClosed(error)) {
