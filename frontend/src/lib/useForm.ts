@@ -43,9 +43,9 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
   const [errors, setErrors] = useState<FieldErrors<T>>({});
   const [formError, setFormError] = useState<string | null>(null);
 
-  function check<K extends keyof T>(key: K, value: T[K]): string | undefined {
+  function check<K extends keyof T>(key: K, value: T[K], all: T): string | undefined {
     for (const rule of rules[key] ?? []) {
-      const message = rule(value);
+      const message = rule(value, all);
       if (message !== null) {
         return message;
       }
@@ -56,12 +56,15 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
   function change<K extends keyof T>(key: K, value: T[K]): void {
     setValues((current) => ({ ...current, [key]: value }));
     if (errors[key] !== undefined) {
-      setErrors((current) => ({ ...current, [key]: check(key, value) }));
+      setErrors((current) => ({
+        ...current,
+        [key]: check(key, value, { ...values, [key]: value }),
+      }));
     }
   }
 
   function blur(key: keyof T): void {
-    setErrors((current) => ({ ...current, [key]: check(key, values[key]) }));
+    setErrors((current) => ({ ...current, [key]: check(key, values[key], values) }));
   }
 
   function validateForSubmit(element: HTMLFormElement): boolean {

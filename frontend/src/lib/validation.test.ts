@@ -192,9 +192,12 @@ describe('공고 입력 규칙', () => {
     ['51', '51'],
     ['소수', '1.5'],
     ['숫자가 아님', '세명'],
-  ])('[JOB-01] Given headcount가 %s, When blur, Then 5절 headcount 문구다 (PRD 6절)', (_name, value) => {
-    expect(headcountRule(value)).toBe(HEADCOUNT_MESSAGE);
-  });
+  ])(
+    '[JOB-01] Given headcount가 %s, When blur, Then 5절 headcount 문구다 (PRD 6절)',
+    (_name, value) => {
+      expect(headcountRule(value)).toBe(HEADCOUNT_MESSAGE);
+    },
+  );
 
   it.each([
     ['최소 1', '1'],
@@ -208,9 +211,12 @@ describe('공고 입력 규칙', () => {
     ['최대 초과', '1001000'],
     ['1,000원 단위 아님', '120500'],
     ['숫자가 아님', '십만원'],
-  ])('[JOB-01] Given dailyWage가 %s, When blur, Then 5절 dailyWage 문구다 (PRD 6절)', (_name, value) => {
-    expect(dailyWageRule(value)).toBe(WAGE_MESSAGE);
-  });
+  ])(
+    '[JOB-01] Given dailyWage가 %s, When blur, Then 5절 dailyWage 문구다 (PRD 6절)',
+    (_name, value) => {
+      expect(dailyWageRule(value)).toBe(WAGE_MESSAGE);
+    },
+  );
 
   it.each([
     ['최소 10,000', '10000'],
@@ -265,6 +271,11 @@ describe('사진 규칙', () => {
 
   it('[JOB-02] Given 이미 3장이 있고 통과하는 파일 3장과 형식이 틀린 파일, When 고를 때 검사, Then 한도를 넘친 세 번째 통과 파일만 장수 문구다 (PRD 6절)', () => {
     const files = [photo('a.jpg'), photo('b.txt'), photo('c.png'), photo('d.jpg')];
-    expect(photoErrors(files, 3)).toEqual([null, PHOTO_MESSAGES.format, null, PHOTO_MESSAGES.count]);
+    expect(photoErrors(files, 3)).toEqual([
+      null,
+      PHOTO_MESSAGES.format,
+      null,
+      PHOTO_MESSAGES.count,
+    ]);
   });
 });
