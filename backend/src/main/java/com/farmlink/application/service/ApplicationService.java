@@ -28,6 +28,8 @@ import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
@@ -35,6 +37,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
@@ -53,6 +56,7 @@ public class ApplicationService {
   private final JobService jobService;
   private final MemberService memberService;
   private final SettlementService settlementService;
+  private final NotificationService notificationService;
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
   private final Clock clock;
@@ -62,6 +66,7 @@ public class ApplicationService {
       JobService jobService,
       MemberService memberService,
       SettlementService settlementService,
+      NotificationService notificationService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       ApplicationItemConverter converter,
       Clock clock) {
@@ -69,6 +74,7 @@ public class ApplicationService {
     this.jobService = jobService;
     this.memberService = memberService;
     this.settlementService = settlementService;
+    this.notificationService = notificationService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
     this.converter = converter;
     this.clock = clock;
@@ -99,6 +105,12 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
+    notificationService.notify(
+        job.getPosterId(),
+        NotificationType.APPLICATION_RECEIVED,
+        jobId,
+        application.getId(),
+        job.getTitle());
     return converter.toWorkerItem(mapper.findRowById(application.getId(), today()), today());
   }
 
@@ -156,10 +168,23 @@ public class ApplicationService {
     } else {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
+    notifyCanceled(application, job, canceledBy);
     ApplicationRow row = mapper.findRowById(applicationId, today());
     return canceledBy == CanceledBy.APPLICANT
         ? converter.toWorkerItem(row, today())
         : converter.toPosterItem(row, today());
+  }
+
+  private void notifyCanceled(JobApplication application, JobPost job, CanceledBy canceledBy) {
+    boolean byWorker = canceledBy == CanceledBy.APPLICANT;
+    notificationService.notify(
+        byWorker ? job.getPosterId() : application.getApplicantId(),
+        byWorker
+            ? NotificationType.APPLICATION_CANCELED_BY_WORKER
+            : NotificationType.APPLICATION_CANCELED_BY_POSTER,
+        job.getId(),
+        application.getId(),
+        job.getTitle());
   }
 
   private void cancelAccepted(
@@ -190,7 +215,9 @@ public class ApplicationService {
         .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED)
         .forEach(a -> memberIds.add(a.getApplicantId()));
     memberService.lockForShare(memberIds);
+    List<Long> workerIds = new ArrayList<>();
     for (JobApplication application : mapper.findActiveByJobForUpdate(jobId)) {
+      workerIds.add(application.getApplicantId());
       if (application.getStatus() == ApplicationStatus.ACCEPTED) {
         cancelAccepted(
             application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
@@ -198,6 +225,7 @@ public class ApplicationService {
         mapper.cancel(application.getId(), CanceledBy.POSTER, canceledAt, reason);
       }
     }
+    notificationService.notifyAll(workerIds, NotificationType.JOB_CANCELED, jobId, job.getTitle());
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -287,13 +315,19 @@ public class ApplicationService {
     if (found == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
+    JobPost job = jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
     JobApplication application = mapper.findByIdForUpdate(applicationId);
     if (application.getStatus() != ApplicationStatus.APPLIED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     mapper.reject(applicationId, now, reason);
+    notificationService.notify(
+        application.getApplicantId(),
+        NotificationType.APPLICATION_REJECTED,
+        job.getId(),
+        applicationId,
+        job.getTitle());
     return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
   }
 
@@ -315,6 +349,12 @@ public class ApplicationService {
     insertSchedules(applicationId, application.getApplicantId(), job);
     mapper.accept(applicationId, now);
     jobService.increaseAccepted(job);
+    notificationService.notify(
+        application.getApplicantId(),
+        NotificationType.APPLICATION_ACCEPTED,
+        job.getId(),
+        applicationId,
+        job.getTitle());
     return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
   }
 
