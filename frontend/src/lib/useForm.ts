@@ -30,7 +30,10 @@ function focusFirstInvalid<T>(element: HTMLFormElement, errors: FieldErrors<T>):
   );
   for (const control of element.elements) {
     if (
-      (control instanceof HTMLInputElement || control instanceof HTMLSelectElement) &&
+      (control instanceof HTMLInputElement ||
+        control instanceof HTMLSelectElement ||
+        control instanceof HTMLTextAreaElement ||
+        control instanceof HTMLFieldSetElement) &&
       invalid.has(control.name)
     ) {
       control.focus();

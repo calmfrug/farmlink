@@ -6,6 +6,7 @@ import { LIMITS } from '../lib/limits';
 import { LABEL, TRANSITION } from './styles';
 
 type JobCalendarProps = {
+  name?: string;
   selected: readonly string[];
   onChange: (dates: string[]) => void;
   disabled?: boolean;
@@ -51,7 +52,13 @@ function CalendarDayButton({ day, modifiers, ...rest }: DayButtonProps) {
   );
 }
 
-export function JobCalendar({ selected, onChange, disabled = false, error }: JobCalendarProps) {
+export function JobCalendar({
+  name,
+  selected,
+  onChange,
+  disabled = false,
+  error,
+}: JobCalendarProps) {
   const id = useId();
   const today = todayKst();
   const last = addDays(today, LIMITS.WORK_DATE_RANGE_DAYS);
@@ -66,6 +73,8 @@ export function JobCalendar({ selected, onChange, disabled = false, error }: Job
 
   return (
     <fieldset
+      name={name}
+      tabIndex={-1}
       aria-describedby={invalid ? `${id}-error` : undefined}
       aria-invalid={invalid || undefined}
     >

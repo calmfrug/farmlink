@@ -166,6 +166,7 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
       </div>
       <Input label="주소" {...text('address')} />
       <JobCalendar
+        name="workDates"
         selected={form.values.workDates}
         onChange={(dates) => form.change('workDates', dates)}
         disabled={restricted}
