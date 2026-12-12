@@ -80,17 +80,22 @@ function page(content: readonly unknown[]) {
 function myApi({
   items = [APPLIED, ACCEPTED],
   cancel = () => json(200, { ...APPLIED, status: 'CANCELED' }),
+  listAfterCancel,
   sent = [],
 }: {
   items?: readonly unknown[];
   cancel?: () => Response;
+  listAfterCancel?: unknown;
   sent?: Sent[];
 } = {}): ApiHandler {
+  let canceled = false;
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url.startsWith('/api/applications/mine?')) {
       sent.push(request);
-      return Promise.resolve(json(200, page(items)));
+      return Promise.resolve(
+        json(200, canceled && listAfterCancel !== undefined ? listAfterCancel : page(items)),
+      );
     }
     if (method === 'GET' && url === '/api/applications/31/schedules') {
       sent.push(request);
@@ -98,6 +103,7 @@ function myApi({
     }
     if (method === 'POST' && url === '/api/applications/30/cancel') {
       sent.push(request);
+      canceled = true;
       return Promise.resolve(cancel());
     }
     return undefined;
@@ -200,6 +206,13 @@ describe('내 지원 /my/applications 표시', () => {
     expect(screen.getByRole('link', { name: '공고 찾기' })).toHaveAttribute('href', '/jobs');
   });
 
+  it('[APP-01] Given 상태 필터를 건 0건, When 렌더, Then "조건에 맞는 지원이 없습니다."이고 링크가 없다', async () => {
+    enter(myApi({ items: [] }), '/my/applications?status=ACCEPTED');
+
+    expect(await screen.findByText('조건에 맞는 지원이 없습니다.')).toBeVisible();
+    expect(screen.queryByRole('link', { name: '공고 찾기' })).not.toBeInTheDocument();
+  });
+
   it('[APP-01] Given URL status=ACCEPTED&page=2, When 렌더, Then GET /api/applications/mine에 status=ACCEPTED, page=1이다', async () => {
     const sent: Sent[] = [];
     enter(myApi({ sent }), '/my/applications?status=ACCEPTED&page=2');
@@ -279,6 +292,24 @@ describe('내 지원 /my/applications 취소', () => {
     expect(sent.find((request) => request.method === 'POST')?.url).toBe(
       '/api/applications/30/cancel',
     );
+  });
+
+  it('[APP-01] Given 마지막 페이지의 마지막 행, When 취소해 페이지가 비면(totalElements > 0), Then 표를 감추고 페이지 이동만 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      myApi({
+        items: [APPLIED],
+        listAfterCancel: { content: [], page: 1, size: 20, totalElements: 20, totalPages: 1 },
+      }),
+    );
+    const cells = within(await row(JOB.title));
+
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '지원 취소' }));
+
+    expect(await screen.findByText('지원을 취소했습니다.')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
+    expect(screen.getByRole('navigation')).toBeVisible();
   });
 
   it('[APP-01] Given status ACCEPTED 행의 [취소], When 클릭, Then 모달 안내에 "수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다."가 보인다', async () => {
