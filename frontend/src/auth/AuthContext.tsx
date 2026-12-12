@@ -1,6 +1,6 @@
-import { useQuery, type UseQueryResult } from '@tanstack/react-query';
+import { useQuery, type QueryFunctionContext, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, type ReactNode } from 'react';
-import { ApiError, api, refreshCsrf } from '../api/client';
+import { ApiError, api, redirectToLogin, refreshCsrf } from '../api/client';
 import { meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
 
@@ -27,12 +27,15 @@ function isMe(value: unknown): value is Me {
   );
 }
 
-async function fetchMe(): Promise<Me | null> {
+async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
   let body: unknown;
   try {
     body = await api<unknown>('/api/members/me');
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) {
+      if (isMe(client.getQueryData(meQueryKey))) {
+        redirectToLogin(client);
+      }
       return null;
     }
     throw error;
@@ -51,12 +54,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 }
 
 function toAuth(me: UseQueryResult<Me | null>): Auth {
+  if (me.data !== undefined) {
+    return me.data === null ? { status: 'guest' } : { status: 'member', me: me.data };
+  }
   switch (me.status) {
     case 'pending':
       return { status: 'loading' };
     case 'error':
       return { status: 'error', error: me.error, retry: () => void me.refetch() };
-    case 'success':
-      return me.data === null ? { status: 'guest' } : { status: 'member', me: me.data };
   }
 }

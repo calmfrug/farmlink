@@ -1,3 +1,4 @@
+import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, isErrorCode, type FieldError } from './apiError';
 import { clearSession } from './queryClient';
 import type { components } from './schema';
@@ -20,6 +21,11 @@ export function setNavigator(next: Navigate): void {
   navigate = next;
 }
 
+export function redirectToLogin(client?: QueryClient): void {
+  clearSession(client);
+  navigate(`/login?next=${encodeURIComponent(currentPath())}`);
+}
+
 export function refreshCsrf(): Promise<CsrfTokenInfo> {
   return api<CsrfTokenInfo>('/api/auth/csrf');
 }
@@ -37,8 +43,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
   if (result instanceof ApiError) {
     if (result.status === 401 && !NO_LOGIN_REDIRECT.has(`${method} ${path}`)) {
-      clearSession();
-      navigate(`/login?next=${encodeURIComponent(currentPath())}`);
+      redirectToLogin();
     }
     throw result;
   }
