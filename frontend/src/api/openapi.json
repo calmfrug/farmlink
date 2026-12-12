@@ -379,6 +379,15 @@
         "required" : [ "currentPassword", "newPassword" ],
         "type" : "object"
       },
+      "CheckInRequest" : {
+        "properties" : {
+          "code" : {
+            "pattern" : "[0-9]{6}",
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
       "CodeCreateRequest" : {
         "properties" : {
           "code" : {
@@ -1909,6 +1918,23 @@
           "checkedBy" : {
             "enum" : [ "POSTER", "SYSTEM" ],
             "type" : "string"
+          },
+          "checkinAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinAvailable" : {
+            "type" : "boolean"
+          },
+          "checkinCode" : {
+            "type" : "string"
+          },
+          "checkinType" : {
+            "enum" : [ "SELF", "CODE" ],
+            "type" : "string"
+          },
+          "codeInputAvailable" : {
+            "type" : "boolean"
           },
           "id" : {
             "format" : "int64",
@@ -4612,6 +4638,43 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/AttendanceResult"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "application-controller" ]
+      }
+    },
+    "/api/schedules/{id}/check-in" : {
+      "post" : {
+        "operationId" : "checkIn",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CheckInRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleItem"
                 }
               }
             },

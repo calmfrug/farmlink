@@ -5,7 +5,9 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
+import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
@@ -13,6 +15,8 @@ import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
+import com.farmlink.application.dto.CheckInRequest;
+import com.farmlink.application.dto.CheckInResult;
 import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -32,6 +36,7 @@ import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
+import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -52,8 +57,13 @@ public class ApplicationService {
   static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
   static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
   static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
+  static final String NOT_WORK_DATE_REASON = "근무 당일에만 출근을 신고할 수 있습니다.";
+  static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
+  static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
+  private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int DISPUTE_DEADLINE_DAYS = 3;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
+  private static final int CHECKIN_CODE_BOUND = 1_000_000;
 
   private final ApplicationMapper mapper;
   private final JobService jobService;
@@ -63,6 +73,7 @@ public class ApplicationService {
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
   private final Clock clock;
+  private final SecureRandom random = new SecureRandom();
 
   public ApplicationService(
       ApplicationMapper mapper,
@@ -363,10 +374,18 @@ public class ApplicationService {
 
   private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
     try {
-      mapper.insertSchedules(applicationId, workerId, jobService.workDates(job.getId()));
+      List<NewSchedule> schedules =
+          jobService.workDates(job.getId()).stream()
+              .map(workDate -> new NewSchedule(workDate, newCheckinCode()))
+              .toList();
+      mapper.insertSchedules(applicationId, workerId, schedules);
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.SCHEDULE_CONFLICT);
     }
+  }
+
+  private String newCheckinCode() {
+    return "%06d".formatted(random.nextInt(CHECKIN_CODE_BOUND));
   }
 
   private static void requireAcceptable(JobPost job, LocalDate today) {
@@ -415,15 +434,17 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<ScheduleItem> getSchedules(Long applicationId, Long actorId) {
-    ApplicationRow row = mapper.findRowById(applicationId, today());
+    LocalDate today = today();
+    ApplicationRow row = mapper.findRowById(applicationId, today);
     if (row == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (!actorId.equals(row.applicantId()) && !actorId.equals(row.posterId())) {
       throw notParty(row.jobId(), actorId);
     }
+    boolean viewerIsPoster = actorId.equals(row.posterId());
     return mapper.findSchedulesByApplication(applicationId).stream()
-        .map(ApplicationService::toScheduleItem)
+        .map(schedule -> toScheduleItem(schedule, viewerIsPoster, today))
         .toList();
   }
 
@@ -455,6 +476,9 @@ public class ApplicationService {
       if (now.toLocalDate().isAfter(job.getLastWorkDate().plusDays(DISPUTE_DEADLINE_DAYS))) {
         throw new BusinessException(ErrorCode.INVALID_STATE, PAST_DISPUTE_DEADLINE_REASON);
       }
+      if (schedule.checkinType() == CheckinType.CODE) {
+        throw new BusinessException(ErrorCode.INVALID_STATE, CODE_CHECKED_REASON);
+      }
     }
     mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
     FinishResult finish = finishIfAllChecked(application.getId(), now);
@@ -467,11 +491,66 @@ public class ApplicationService {
             request.attendance().attendance(),
             now,
             CheckedBy.POSTER,
-            job.getStartTime());
+            job.getStartTime(),
+            schedule.checkinAt(),
+            schedule.checkinType(),
+            schedule.checkinCode(),
+            schedule.checkinFailCount());
     return new AttendanceResult(
-        toScheduleItem(checked),
+        toScheduleItem(checked, true, now.toLocalDate()),
         AttendanceResult.AttendanceApplicationStatus.from(finish.status()),
         finish.settlementId());
+  }
+
+  @Transactional
+  public CheckInResult checkIn(Long scheduleId, Long workerId, CheckInRequest request) {
+    ScheduleOwner owner = mapper.findScheduleOwner(scheduleId);
+    if (owner == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockForUpdate(owner.jobPostId());
+    if (!workerId.equals(owner.applicantId())) {
+      throw notParty(job.getId(), workerId);
+    }
+    JobApplication application = mapper.findByIdForUpdate(owner.applicationId());
+    if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    WorkSchedule schedule = mapper.findScheduleByIdForUpdate(scheduleId);
+    if (schedule == null
+        || schedule.attendance() != Attendance.PENDING
+        || schedule.checkinAt() != null) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (!now.toLocalDate().equals(schedule.workDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE, NOT_WORK_DATE_REASON);
+    }
+    String code = request.code();
+    if (code != null && schedule.checkinFailCount() >= CHECKIN_FAIL_LIMIT) {
+      throw new BusinessException(ErrorCode.INVALID_STATE, CHECKIN_LIMIT_REASON);
+    }
+    if (code != null && !code.equals(schedule.checkinCode())) {
+      mapper.increaseCheckinFailCount(scheduleId);
+      return new CheckInResult.CodeMismatch();
+    }
+    CheckinType type = code == null ? CheckinType.SELF : CheckinType.CODE;
+    mapper.markCheckin(scheduleId, now, type);
+    WorkSchedule checkedIn =
+        new WorkSchedule(
+            schedule.id(),
+            schedule.applicationId(),
+            schedule.workerId(),
+            schedule.workDate(),
+            schedule.attendance(),
+            schedule.checkedAt(),
+            schedule.checkedBy(),
+            schedule.startTime(),
+            now,
+            type,
+            schedule.checkinCode(),
+            schedule.checkinFailCount());
+    return new CheckInResult.CheckedIn(toScheduleItem(checkedIn, false, now.toLocalDate()));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -493,8 +572,14 @@ public class ApplicationService {
     return LocalDate.now(clock);
   }
 
-  private static ScheduleItem toScheduleItem(WorkSchedule schedule) {
+  private static ScheduleItem toScheduleItem(
+      WorkSchedule schedule, boolean viewerIsPoster, LocalDate today) {
+    boolean pendingToday =
+        schedule.attendance() == Attendance.PENDING && schedule.workDate().equals(today);
+    boolean showCode = viewerIsPoster && pendingToday && schedule.checkinType() != CheckinType.CODE;
+    boolean checkinAvailable = !viewerIsPoster && pendingToday && schedule.checkinAt() == null;
     LocalDateTime checkedAt = schedule.checkedAt();
+    LocalDateTime checkinAt = schedule.checkinAt();
     OffsetDateTime offset =
         checkedAt == null ? null : checkedAt.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
     return new ScheduleItem(
@@ -508,7 +593,12 @@ public class ApplicationService {
             .workDate()
             .atTime(schedule.startTime())
             .atZone(ClockConfig.SERVICE_ZONE)
-            .toOffsetDateTime());
+            .toOffsetDateTime(),
+        checkinAt == null ? null : checkinAt.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
+        schedule.checkinType(),
+        showCode ? schedule.checkinCode() : null,
+        checkinAvailable,
+        checkinAvailable && schedule.checkinFailCount() < CHECKIN_FAIL_LIMIT);
   }
 
   private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {

@@ -12,6 +12,7 @@ import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -209,11 +210,7 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
   void scheduleConflict() throws Exception {
     long firstJob = job("OPEN", 3, 1, List.of(today.plusDays(5)));
     long firstApplication = ApplicationFixture.insert(jdbc, firstJob, workerId, "ACCEPTED");
-    jdbc.update(
-        "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
-        firstApplication,
-        workerId,
-        today.plusDays(5));
+    WorkScheduleFixture.pending(jdbc, firstApplication, workerId, today.plusDays(5));
     long jobId = job("OPEN", 3, 0, List.of(today.plusDays(4), today.plusDays(5)));
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
 
@@ -259,11 +256,7 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(today.plusDays(5)));
     long otherApplication = ApplicationFixture.insert(jdbc, otherJob, posterId, "ACCEPTED");
-    jdbc.update(
-        "INSERT INTO work_schedule (application_id, worker_id, work_date) VALUES (?, ?, ?)",
-        otherApplication,
-        posterId,
-        today.plusDays(5));
+    WorkScheduleFixture.pending(jdbc, otherApplication, posterId, today.plusDays(5));
     long ownJob = job("OPEN", 3, 0, List.of(today.plusDays(5)));
     long applicationId = ApplicationFixture.insert(jdbc, ownJob, workerId, "APPLIED");
 

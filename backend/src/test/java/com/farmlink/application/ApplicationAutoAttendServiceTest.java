@@ -143,6 +143,17 @@ class ApplicationAutoAttendServiceTest {
 
   private static WorkSchedule schedule(Attendance attendance) {
     return new WorkSchedule(
-        1L, APPLICATION_ID, WORKER_ID, LAST_WORK_DATE, attendance, NOW, null, LocalTime.of(8, 0));
+        1L,
+        APPLICATION_ID,
+        WORKER_ID,
+        LAST_WORK_DATE,
+        attendance,
+        NOW,
+        null,
+        LocalTime.of(8, 0),
+        null,
+        null,
+        "123456",
+        0);
   }
 }

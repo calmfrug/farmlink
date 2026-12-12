@@ -980,6 +980,22 @@ export interface paths {
         patch: operations["checkAttendance"];
         trace?: never;
     };
+    "/api/schedules/{id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["checkIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settlements": {
         parameters: {
             query?: never;
@@ -1162,6 +1178,9 @@ export interface components {
         ChangePasswordRequest: {
             currentPassword: string;
             newPassword: string;
+        };
+        CheckInRequest: {
+            code?: string;
         };
         CodeCreateRequest: {
             code: string;
@@ -1782,6 +1801,13 @@ export interface components {
             checkedAt?: string;
             /** @enum {string} */
             checkedBy?: "POSTER" | "SYSTEM";
+            /** Format: date-time */
+            checkinAt?: string;
+            checkinAvailable?: boolean;
+            checkinCode?: string;
+            /** @enum {string} */
+            checkinType?: "SELF" | "CODE";
+            codeInputAvailable?: boolean;
             /** Format: int64 */
             id?: number;
             /** Format: date-time */
@@ -3564,6 +3590,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["AttendanceResult"];
+                };
+            };
+        };
+    };
+    checkIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CheckInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleItem"];
                 };
             };
         };

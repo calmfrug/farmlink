@@ -147,10 +147,10 @@
   </update>
 
   <insert id="insertSchedules">
-    INSERT INTO work_schedule (application_id, worker_id, work_date, attendance)
+    INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checkin_code)
     VALUES
-    <foreach collection="workDates" item="d" separator=",">
-      (#{applicationId}, #{workerId}, #{d}, 'PENDING')
+    <foreach collection="schedules" item="s" separator=",">
+      (#{applicationId}, #{workerId}, #{s.workDate}, 'PENDING', #{s.checkinCode})
     </foreach>
   </insert>
 
@@ -219,7 +219,7 @@
 
   <sql id="scheduleColumns">
     s.id, s.application_id, s.worker_id, s.work_date, s.attendance, s.checked_at, s.checked_by,
-    j.start_time
+    j.start_time, s.checkin_at, s.checkin_type, s.checkin_code, s.checkin_fail_count
   </sql>
 
   <select id="findScheduleOwner" resultType="com.farmlink.application.domain.ScheduleOwner">
@@ -256,6 +256,16 @@
     UPDATE work_schedule
     SET attendance = #{attendance}, checked_at = #{checkedAt}, checked_by = #{checkedBy}
     WHERE id = #{scheduleId}
+  </update>
+
+  <update id="markCheckin">
+    UPDATE work_schedule
+    SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}
+    WHERE id = #{scheduleId}
+  </update>
+
+  <update id="increaseCheckinFailCount">
+    UPDATE work_schedule SET checkin_fail_count = checkin_fail_count + 1 WHERE id = #{scheduleId}
   </update>
 
   <update id="finish">
