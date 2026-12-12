@@ -1,11 +1,18 @@
 package com.farmlink.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.mapper.NotificationMapper;
 import com.farmlink.notification.service.NotificationService;
@@ -108,5 +115,57 @@ class NotificationServiceTest {
     service.notifyAll(List.of(), NotificationType.JOB_CANCELED, 11L, TITLE);
 
     verifyNoInteractions(mapper);
+  }
+
+  @Test
+  @DisplayName("[NOT-01] markRead는 안 읽은 본인 알림에 주입한 Clock의 시각을 읽은 시각으로 기록한다")
+  void markReadRecordsClockTime() {
+    when(mapper.findById(5L)).thenReturn(row(5L, 7L, null));
+
+    service.markRead(5L, 7L);
+
+    verify(mapper).markRead(5L, NOW);
+  }
+
+  @Test
+  @DisplayName("[NOT-01] markRead는 이미 읽은 알림의 읽은 시각을 다시 쓰지 않는다")
+  void markReadSkipsAlreadyRead() {
+    when(mapper.findById(5L)).thenReturn(row(5L, 7L, NOW.minusDays(1)));
+
+    assertThat(service.markRead(5L, 7L).read()).isTrue();
+
+    verify(mapper, never()).markRead(any(), any());
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 다른 회원의 알림을 markRead하면 FORBIDDEN이고 저장하지 않는다")
+  void markReadOfOthersIsForbidden() {
+    when(mapper.findById(5L)).thenReturn(row(5L, 8L, null));
+
+    assertThatThrownBy(() -> service.markRead(5L, 7L))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+    verify(mapper, never()).markRead(any(), any());
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 없는 알림을 markRead하면 NOT_FOUND다")
+  void markReadOfMissingIsNotFound() {
+    assertThatThrownBy(() -> service.markRead(5L, 7L))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  @Test
+  @DisplayName("[NOT-01] markAllRead는 본인 id와 주입한 Clock의 시각으로 기록한다")
+  void markAllReadRecordsClockTime() {
+    service.markAllRead(7L);
+
+    verify(mapper).markAllRead(7L, NOW);
+  }
+
+  private static NotificationRow row(long id, long memberId, LocalDateTime readAt) {
+    return new NotificationRow(
+        id, memberId, NotificationType.JOB_APPROVED, "문구", 11L, null, readAt, NOW.minusDays(2));
   }
 }
