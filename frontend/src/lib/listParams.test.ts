@@ -82,8 +82,6 @@ describe('listParams', () => {
       field: 'dateTo',
       message: '기간은 최대 366일까지 고를 수 있습니다.',
     });
-    expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), SCHEMA).kind).toBe(
-      'ready',
-    );
+    expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), SCHEMA).kind).toBe('ready');
   });
 });

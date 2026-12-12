@@ -88,8 +88,17 @@ export function dateRangeRule(from: string, to: string): string | null {
   return from !== '' && to !== '' && from > to ? RANGE_MESSAGE : null;
 }
 
+const MS_PER_DAY = 86_400_000;
+
 export function periodRule(from: string, to: string): string | null {
-  return dateRangeRule(from, to);
+  const range = dateRangeRule(from, to);
+  if (range !== null || from === '' || to === '') {
+    return range;
+  }
+  const days = (Date.parse(to) - Date.parse(from)) / MS_PER_DAY + 1;
+  return days > LIMITS.STATS_MAX_DAYS
+    ? fill('기간은 최대 {STATS_MAX_DAYS}일까지 고를 수 있습니다.')
+    : null;
 }
 
 const DIGITS = /^\d+$/;
