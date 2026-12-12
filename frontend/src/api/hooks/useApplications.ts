@@ -24,10 +24,9 @@ export function useActionResult(successMessage: string | null, trigger: ActionTr
       return invalidate(keys);
     },
     failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
-      if (trigger === 'form' && showsInForm(error)) {
-        return;
+      if (!(trigger === 'form' && showsInForm(error))) {
+        toast.show(errorView(error, 'action').message, 'error');
       }
-      toast.show(errorView(error, 'action').message, 'error');
       if (refreshesData(error)) {
         await invalidate(keys);
       }
