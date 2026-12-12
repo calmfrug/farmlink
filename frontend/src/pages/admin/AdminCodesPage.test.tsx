@@ -55,7 +55,7 @@ function addForm() {
 }
 
 function rowOf(code: string) {
-  return within(screen.getByText(code).closest('tr') as HTMLElement);
+  return within(screen.getByRole('row', { name: new RegExp(`^${code} `) }));
 }
 
 describe('관리자 공통코드', () => {

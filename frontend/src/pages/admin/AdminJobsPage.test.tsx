@@ -73,7 +73,7 @@ describe('관리자 공고 목록', () => {
     const link = await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
 
     expect(link).toHaveAttribute('href', '/admin/jobs/101');
-    const row = within(link.closest('tr') as HTMLElement);
+    const row = within(screen.getByRole('row', { name: /사과 수확 일손 구합니다/ }));
     expect(row.getByText('승인 대기')).toBeVisible();
     expect(row.getByText('김농부')).toBeVisible();
     expect(row.getByText('2026-12-20')).toBeVisible();

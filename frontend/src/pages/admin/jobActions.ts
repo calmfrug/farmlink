@@ -1,6 +1,9 @@
 export type JobActionTarget = { status: string; firstWorkDate: string };
 export type JobActions = { approve: 'hidden' | 'disabled' | 'enabled'; reject: boolean };
 
-export function jobActions(_job: JobActionTarget, _today: string): JobActions {
-  return { approve: 'hidden', reject: false };
+export function jobActions({ status, firstWorkDate }: JobActionTarget, today: string): JobActions {
+  if (status !== 'PENDING') {
+    return { approve: 'hidden', reject: false };
+  }
+  return { approve: today >= firstWorkDate ? 'disabled' : 'enabled', reject: true };
 }

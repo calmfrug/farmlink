@@ -288,7 +288,11 @@ describe('관리자 공고 상세 문의', () => {
     const { fetchMock } = enter(detailApi({ sent }));
     await screen.findByText('주차할 곳이 있나요?');
 
-    await user.click(screen.getAllByRole('button', { name: '삭제' })[0] as HTMLElement);
+    const [first] = screen.getAllByRole('button', { name: '삭제' });
+    if (first === undefined) {
+      throw new Error('삭제 버튼이 없습니다.');
+    }
+    await user.click(first);
     await user.click(dialog().getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText('문의를 삭제했습니다.')).toBeVisible();
