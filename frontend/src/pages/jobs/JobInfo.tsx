@@ -1,8 +1,9 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { ReportModal } from '../../components/ReportModal';
 import { LINK } from '../../components/styles';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
@@ -76,6 +77,7 @@ export function JobInfo({ job, children }: { job: JobDetail; children?: ReactNod
 
 export function PosterRow({ job, showActions }: { job: JobDetail; showActions: boolean }) {
   const { poster } = job;
+  const [reporting, setReporting] = useState(false);
   return (
     <section aria-label="구인자" className={`${CARD} flex flex-wrap items-center gap-3 text-sm`}>
       <span className="text-text-sub">구인자</span>
@@ -88,8 +90,17 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
           <Link to={`/members/${poster.id}`} className={LINK}>
             프로필
           </Link>
-          <Button variant="secondary">신고하기</Button>
+          <Button variant="secondary" onClick={() => setReporting(true)}>
+            신고하기
+          </Button>
         </div>
+      )}
+      {reporting && (
+        <ReportModal
+          targetId={poster.id}
+          {...(job.myApplication === null ? {} : { jobPostId: job.id })}
+          onClose={() => setReporting(false)}
+        />
       )}
     </section>
   );

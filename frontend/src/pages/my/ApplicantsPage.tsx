@@ -17,6 +17,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
+import { ReportModal } from '../../components/ReportModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
@@ -49,7 +50,7 @@ const COLUMNS = [
 
 const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보입니다.';
 
-type Pending = { kind: 'accept' | 'reject' | 'cancel'; item: ApplicantItem } | null;
+type Pending = { kind: 'accept' | 'reject' | 'cancel' | 'report'; item: ApplicantItem } | null;
 
 function AcceptModal({
   job,
@@ -204,7 +205,9 @@ function ApplicantRow({
             </Link>
           )}
           <Review item={item} />
-          <Button variant="secondary">신고하기</Button>
+          <Button variant="secondary" onClick={() => onAction({ kind: 'report', item })}>
+            신고하기
+          </Button>
         </div>
       </Td>
     </tr>
@@ -256,6 +259,14 @@ function ApplicantList({
         <RejectModal jobId={job.id} item={pending.item} onClose={close} />
       )}
       {pending?.kind === 'cancel' && <CancelModal item={pending.item} onClose={close} />}
+      {pending?.kind === 'report' && (
+        <ReportModal
+          targetId={pending.item.applicant.id}
+          applicationId={pending.item.id}
+          jobPostId={job.id}
+          onClose={close}
+        />
+      )}
     </div>
   );
 }
