@@ -1,7 +1,10 @@
 import { dateRangeRule, isNonNegativeInt } from './validation';
 
 export type FieldRule =
-  { kind: 'oneOf'; values: readonly string[] } | { kind: 'date' } | { kind: 'nonNegativeInt' };
+  | { kind: 'oneOf'; values: readonly string[] }
+  | { kind: 'date' }
+  | { kind: 'nonNegativeInt' }
+  | { kind: 'text' };
 
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
@@ -33,6 +36,8 @@ function allows(rule: FieldRule, value: string): boolean {
       return isDate(value);
     case 'nonNegativeInt':
       return isNonNegativeInt(value);
+    case 'text':
+      return value.trim() !== '';
     default: {
       const exhaustive: never = rule;
       return exhaustive;

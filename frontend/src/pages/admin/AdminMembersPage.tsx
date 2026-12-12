@@ -1,3 +1,222 @@
+import { useState, type FormEvent } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  useAdminMembers,
+  type AdminListParams,
+  type AdminMember,
+} from '../../api/hooks/useAdminMembers';
+import { AreaError } from '../../components/AreaError';
+import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
+import { Input } from '../../components/Input';
+import { Pagination } from '../../components/Pagination';
+import { Select } from '../../components/Select';
+import { SkeletonRows } from '../../components/Skeleton';
+import { LINK } from '../../components/styles';
+import { Table, Td } from '../../components/Table';
+import { formatDate } from '../../lib/date';
+import { GRADE, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
+import {
+  changeFilters,
+  parseListQuery,
+  toApiRequest,
+  type ListQuery,
+  type ListSchema,
+} from '../../lib/listParams';
+import { CreateMemberModal } from './CreateMemberModal';
+
+const SCHEMA: ListSchema = {
+  fields: {
+    keyword: { kind: 'text' },
+    status: { kind: 'oneOf', values: Object.keys(MEMBER_STATUS) },
+    gradeCode: { kind: 'oneOf', values: Object.keys(GRADE) },
+    memberType: { kind: 'oneOf', values: Object.keys(MEMBER_TYPE) },
+  },
+};
+
+const COLUMNS = ['ID', '이메일', '이름', '유형', '상태', '등급', '가입일'] as const;
+
+type Option = { value: string; label: string };
+
+function optionsOf(labels: Readonly<Record<string, { label: string } | string>>): Option[] {
+  return Object.entries(labels).map(([value, label]) => ({
+    value,
+    label: typeof label === 'string' ? label : label.label,
+  }));
+}
+
+const SELECT_FILTERS = [
+  { key: 'status', label: '상태', options: optionsOf(MEMBER_STATUS) },
+  { key: 'gradeCode', label: '등급', options: optionsOf(GRADE) },
+  { key: 'memberType', label: '회원 유형', options: optionsOf(MEMBER_TYPE) },
+] as const;
+
+type FilterValues = Record<'keyword' | 'status' | 'gradeCode' | 'memberType', string>;
+
+function filterValuesOf(query: ListQuery): FilterValues {
+  const value = (key: keyof FilterValues) => query.values[key] ?? '';
+  return {
+    keyword: value('keyword'),
+    status: value('status'),
+    gradeCode: value('gradeCode'),
+    memberType: value('memberType'),
+  };
+}
+
+function FilterForm({
+  initial,
+  onSearch,
+}: {
+  initial: FilterValues;
+  onSearch: (values: FilterValues) => void;
+}) {
+  const [values, setValues] = useState(initial);
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    onSearch(values);
+  }
+
+  return (
+    <form
+      aria-label="회원 검색"
+      noValidate
+      onSubmit={submit}
+      className="flex flex-wrap items-end gap-2"
+    >
+      <Input
+        label="검색어"
+        name="keyword"
+        className="w-56"
+        placeholder="이름 또는 이메일"
+        value={values.keyword}
+        onChange={(event) => setValues({ ...values, keyword: event.target.value })}
+      />
+      {SELECT_FILTERS.map((filter) => (
+        <Select
+          key={filter.key}
+          label={filter.label}
+          name={filter.key}
+          className="w-40"
+          value={values[filter.key]}
+          onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
+        >
+          <option value="">전체</option>
+          {filter.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      ))}
+      <Button type="submit">검색</Button>
+    </form>
+  );
+}
+
+function MemberRow({ member }: { member: AdminMember }) {
+  return (
+    <tr>
+      <Td>{member.id}</Td>
+      <Td>{member.email ?? '-'}</Td>
+      <Td>
+        <Link to={`/admin/members/${member.id}`} className={LINK}>
+          {member.name ?? '-'}
+        </Link>
+      </Td>
+      <Td>{MEMBER_TYPE[member.memberType]}</Td>
+      <Td>
+        <Badge {...MEMBER_STATUS[member.status]} />
+      </Td>
+      <Td>
+        {member.gradeCode === undefined || member.gradeCode === null ? (
+          '-'
+        ) : (
+          <Badge {...gradeBadge(member.gradeCode)} />
+        )}
+      </Td>
+      <Td>{member.createdAt === undefined ? '-' : formatDate(member.createdAt)}</Td>
+    </tr>
+  );
+}
+
+function MemberList({
+  params,
+  page,
+  onPage,
+}: {
+  params: AdminListParams;
+  page: number;
+  onPage: (page: number) => void;
+}) {
+  const members = useAdminMembers(params);
+  if (members.isPending) {
+    return <SkeletonRows rows={5} />;
+  }
+  if (members.isError) {
+    return <AreaError error={members.error} onRetry={() => void members.refetch()} />;
+  }
+  if (members.data.totalElements === 0) {
+    return <EmptyState message="조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요." />;
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Table columns={COLUMNS}>
+        {members.data.content.map((member) => (
+          <MemberRow key={member.id} member={member} />
+        ))}
+      </Table>
+      <div className="flex justify-center">
+        <Pagination page={page} totalPages={members.data.totalPages} onChange={onPage} />
+      </div>
+    </div>
+  );
+}
+
 export function AdminMembersPage() {
-  return null;
+  const [search, setSearch] = useSearchParams();
+  const navigate = useNavigate();
+  const [creating, setCreating] = useState(false);
+  const query = parseListQuery(search, SCHEMA);
+  const request = toApiRequest(query, SCHEMA);
+  const filters = filterValuesOf(query);
+
+  function changePage(next: number): void {
+    setSearch((current) => {
+      const params = new URLSearchParams(current);
+      params.set('page', String(next));
+      return params;
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-6 pb-10 pt-10">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-text">회원 목록</h1>
+        <Button onClick={() => setCreating(true)}>회원 등록</Button>
+      </div>
+      <FilterForm
+        key={JSON.stringify(filters)}
+        initial={filters}
+        onSearch={(values) => setSearch(changeFilters(search, values))}
+      />
+      {request.kind === 'ready' && (
+        <MemberList
+          params={Object.fromEntries(request.params)}
+          page={query.page}
+          onPage={changePage}
+        />
+      )}
+      {creating && (
+        <CreateMemberModal
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            void navigate(`/admin/members/${id}`);
+          }}
+        />
+      )}
+    </div>
+  );
 }

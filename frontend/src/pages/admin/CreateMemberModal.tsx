@@ -1,0 +1,184 @@
+import { useId, type FormEvent } from 'react';
+import {
+  useCreateMember,
+  type CreateMemberRequest,
+  type MemberType,
+} from '../../api/hooks/useAdminMembers';
+import { useCodes } from '../../api/hooks/useCodes';
+import { Button } from '../../components/Button';
+import { FormErrorBox } from '../../components/FormErrorBox';
+import { Input } from '../../components/Input';
+import { Select } from '../../components/Select';
+import { Textarea } from '../../components/Textarea';
+import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { MEMBER_TYPE } from '../../lib/labels';
+import { useForm } from '../../lib/useForm';
+import {
+  emailRule,
+  nameRule,
+  passwordRule,
+  phoneRule,
+  reasonRule,
+  required,
+  type Rules,
+} from '../../lib/validation';
+
+type CreateValues = Omit<Required<CreateMemberRequest>, 'memberType'> & {
+  memberType: MemberType | '';
+};
+
+const INITIAL: CreateValues = {
+  email: '',
+  password: '',
+  name: '',
+  phone: '',
+  regionCode: '',
+  memberType: '',
+  reason: '',
+};
+
+const RULES: Rules<CreateValues> = {
+  email: [required, emailRule],
+  password: [required, passwordRule],
+  name: [required, nameRule],
+  phone: [required, phoneRule],
+  memberType: [required],
+  reason: [reasonRule],
+};
+
+function isMemberType(value: string): value is MemberType {
+  return Object.hasOwn(MEMBER_TYPE, value);
+}
+
+function toRequest(values: CreateValues, memberType: MemberType): CreateMemberRequest {
+  const { regionCode, ...rest } = values;
+  const body = { ...rest, memberType };
+  return regionCode === '' ? body : { ...body, regionCode };
+}
+
+export function CreateMemberModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (id: number) => void;
+}) {
+  const formId = useId();
+  const create = useCreateMember();
+  const regions = useCodes('REGION');
+  const form = useForm(INITIAL, RULES);
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const element = event.currentTarget;
+    const { memberType } = form.values;
+    if (!form.validateForSubmit(element) || !isMemberType(memberType)) {
+      return;
+    }
+    create.mutate(toRequest(form.values, memberType), {
+      onSuccess: (member) => onCreated(member.id),
+      onError: (error) => form.showError(error, element),
+    });
+  }
+
+  return (
+    <GlassModal
+      title="회원 등록"
+      cancelLabel="닫기"
+      closeDisabled={create.isPending}
+      onClose={onClose}
+      actions={
+        <Button type="submit" form={formId} className="flex-1" disabled={create.isPending}>
+          {create.isPending ? '처리 중...' : '등록'}
+        </Button>
+      }
+    >
+      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <Input
+          label="이메일"
+          name="email"
+          type="email"
+          autoComplete="off"
+          value={form.values.email}
+          disabled={create.isPending}
+          onChange={(event) => form.change('email', event.target.value)}
+          onBlur={() => form.blur('email')}
+          error={form.errors.email}
+        />
+        <Input
+          label="비밀번호"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          value={form.values.password}
+          disabled={create.isPending}
+          onChange={(event) => form.change('password', event.target.value)}
+          onBlur={() => form.blur('password')}
+          error={form.errors.password}
+        />
+        <Input
+          label="이름"
+          name="name"
+          value={form.values.name}
+          disabled={create.isPending}
+          onChange={(event) => form.change('name', event.target.value)}
+          onBlur={() => form.blur('name')}
+          error={form.errors.name}
+        />
+        <Input
+          label="연락처"
+          name="phone"
+          type="tel"
+          value={form.values.phone}
+          disabled={create.isPending}
+          onChange={(event) => form.change('phone', event.target.value)}
+          onBlur={() => form.blur('phone')}
+          error={form.errors.phone}
+        />
+        <Select
+          label="지역"
+          name="regionCode"
+          value={form.values.regionCode}
+          disabled={create.isPending}
+          onChange={(event) => form.change('regionCode', event.target.value)}
+          error={form.errors.regionCode}
+        >
+          <option value="">선택하지 않음</option>
+          {regions.data?.map((region) => (
+            <option key={region.code} value={region.code}>
+              {region.codeName}
+            </option>
+          ))}
+        </Select>
+        <Select
+          label="회원 유형"
+          name="memberType"
+          value={form.values.memberType}
+          disabled={create.isPending}
+          onChange={(event) =>
+            form.change('memberType', isMemberType(event.target.value) ? event.target.value : '')
+          }
+          onBlur={() => form.blur('memberType')}
+          error={form.errors.memberType}
+        >
+          <option value="">선택하세요</option>
+          {Object.entries(MEMBER_TYPE).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+        <Textarea
+          label="등록 사유"
+          name="reason"
+          value={form.values.reason}
+          disabled={create.isPending}
+          onChange={(event) => form.change('reason', event.target.value)}
+          onBlur={() => form.blur('reason')}
+          error={form.errors.reason}
+        />
+      </form>
+    </GlassModal>
+  );
+}
