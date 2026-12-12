@@ -36,6 +36,16 @@
     VALUES (#{jobPostId}, #{askerId}, #{content}, #{createdAt})
   </insert>
 
+  <update id="answerIfUnanswered">
+    UPDATE job_question SET answer = #{answer}, answered_at = #{answeredAt}
+    WHERE id = #{id} AND answer IS NULL
+  </update>
+
+  <update id="overwriteAnswer">
+    UPDATE job_question SET answer = #{answer}, answered_at = #{answeredAt}
+    WHERE id = #{id}
+  </update>
+
   <delete id="deleteUnanswered">
     DELETE FROM job_question WHERE id = #{id} AND answer IS NULL
   </delete>

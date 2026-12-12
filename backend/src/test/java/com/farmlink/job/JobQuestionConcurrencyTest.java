@@ -90,8 +90,7 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[JOB-07] 같은 문의에 구인자 답변과 질문자 삭제를 동시에 보내면 답변 200·삭제 409이거나 삭제 204·답변 404다")
+  @DisplayName("[JOB-07] 같은 문의에 구인자 답변과 질문자 삭제를 동시에 보내면 답변 200·삭제 409이거나 삭제 204·답변 404다")
   void answerVersusAskerDelete() throws Exception {
     long posterId = MemberFixture.insert(jdbc, passwordEncoder, POSTER_EMAIL, "USER", "ACTIVE");
     long askerId = MemberFixture.insert(jdbc, passwordEncoder, ASKER_EMAIL, "USER", "ACTIVE");
@@ -145,8 +144,7 @@ class JobQuestionConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   private String[] raceAnswer(
-      long jobId, long questionId, MockHttpSession poster, MockHttpSession asker)
-      throws Exception {
+      long jobId, long questionId, MockHttpSession poster, MockHttpSession asker) throws Exception {
     try (var executor = Executors.newFixedThreadPool(2)) {
       Future<String> answer =
           executor.submit(() ->

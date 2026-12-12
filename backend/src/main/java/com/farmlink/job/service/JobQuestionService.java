@@ -11,10 +11,12 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobQuestion;
 import com.farmlink.job.domain.JobQuestionRow;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobAnswerRequest;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobQuestionAsker;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
+import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.member.domain.Member;
@@ -83,6 +85,23 @@ public class JobQuestionService {
     JobQuestion question = JobQuestion.ask(jobId, askerId, request.content(), now);
     mapper.insert(question);
     return toItem(mapper.findRowById(question.getId()), asker);
+  }
+
+  @Transactional
+  public JobQuestionItem answer(
+      Long jobId, Long questionId, Long posterId, JobAnswerRequest request) {
+    Viewer poster = new Viewer(posterId, false);
+    JobView job = jobService.requireViewable(jobId, poster);
+    if (!posterId.equals(job.posterId())) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    requireOfJob(jobId, questionId);
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    boolean firstAnswer = mapper.answerIfUnanswered(questionId, request.answer(), now) == 1;
+    if (!firstAnswer && mapper.overwriteAnswer(questionId, request.answer(), now) == 0) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return toItem(mapper.findRowById(questionId), poster);
   }
 
   @Transactional

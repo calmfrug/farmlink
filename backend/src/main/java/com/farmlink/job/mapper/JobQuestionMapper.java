@@ -26,6 +26,11 @@ public interface JobQuestionMapper {
       @Param("answer") String answer,
       @Param("answeredAt") LocalDateTime answeredAt);
 
+  int overwriteAnswer(
+      @Param("id") Long id,
+      @Param("answer") String answer,
+      @Param("answeredAt") LocalDateTime answeredAt);
+
   int deleteUnanswered(@Param("id") Long id);
 
   int delete(@Param("id") Long id);

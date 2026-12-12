@@ -395,7 +395,8 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-07] 답변이 없는 문의에 구인자가 answer와 함께 답변하면 200이고 answer와 answeredAt이 채워지며 문의 목록에도 보인다")
+  @DisplayName(
+      "[JOB-07] 답변이 없는 문의에 구인자가 answer와 함께 답변하면 200이고 answer와 answeredAt이 채워지며 문의 목록에도 보인다")
   void posterAnswersQuestion() throws Exception {
     long jobId = job("OPEN");
     long questionId = question(jobId, askerId, NOW_KST.minusDays(1));
@@ -591,8 +592,8 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
         "SELECT answer FROM job_question WHERE id = ?", String.class, questionId);
   }
 
-  private ResultActions answer(
-      long jobId, long questionId, MockHttpSession session, String answer) throws Exception {
+  private ResultActions answer(long jobId, long questionId, MockHttpSession session, String answer)
+      throws Exception {
     return mockMvc.perform(
         withToken(put("/api/jobs/{id}/questions/{questionId}/answer", jobId, questionId))
             .session(session)

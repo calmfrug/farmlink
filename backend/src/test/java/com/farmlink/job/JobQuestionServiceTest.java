@@ -16,6 +16,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobQuestion;
 import com.farmlink.job.domain.JobQuestionRow;
 import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobAnswerRequest;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
 import com.farmlink.job.dto.JobView;
@@ -51,6 +52,7 @@ class JobQuestionServiceTest {
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final LocalDate FIRST_WORK_DATE = LocalDate.of(2031, 4, 5);
+  private static final String ANSWER = "네, 창고 앞 공터에 세우시면 됩니다.";
 
   private final JobQuestionMapper mapper = mock(JobQuestionMapper.class);
   private final JobService jobService = mock(JobService.class);
@@ -134,6 +136,57 @@ class JobQuestionServiceTest {
     assertThatThrownBy(() -> service.deleteByAdmin(JOB_ID, QUESTION_ID))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-07] 첫 답변은 주입한 Clock의 초 단위 시각으로 answer IS NULL 조건 UPDATE만 하고 덮어쓰기 UPDATE는 하지 않는다")
+  void firstAnswerRecordsClockTime() {
+    givenViewableJob(POSTER_ID);
+    when(mapper.findRowById(QUESTION_ID)).thenReturn(row(null), row(ANSWER));
+    when(mapper.answerIfUnanswered(QUESTION_ID, ANSWER, NOW)).thenReturn(1);
+
+    JobQuestionItem item =
+        service.answer(JOB_ID, QUESTION_ID, POSTER_ID, new JobAnswerRequest(ANSWER));
+
+    verify(mapper).answerIfUnanswered(QUESTION_ID, ANSWER, NOW);
+    verify(mapper, never()).overwriteAnswer(any(), any(), any());
+    assertThat(item.answer()).isEqualTo(ANSWER);
+    assertThat(item.deletable()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 조회할 수 있는 공고의 구인자가 아닌 회원이 답변하면 403 FORBIDDEN이고 UPDATE하지 않는다")
+  void answerByNonPosterIsForbidden() {
+    givenViewableJob(ASKER_ID);
+
+    assertThatThrownBy(
+            () -> service.answer(JOB_ID, QUESTION_ID, ASKER_ID, new JobAnswerRequest(ANSWER)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).answerIfUnanswered(any(), any(), any());
+    verify(mapper, never()).overwriteAnswer(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[JOB-07] 읽은 문의라도 조건 UPDATE와 덮어쓰기 UPDATE가 모두 0행이면(경쟁한 삭제) 404 NOT_FOUND다")
+  void answerRacingDeleteIsNotFound() {
+    givenViewableJob(POSTER_ID);
+    when(mapper.findRowById(QUESTION_ID)).thenReturn(row(null));
+    when(mapper.answerIfUnanswered(QUESTION_ID, ANSWER, NOW)).thenReturn(0);
+    when(mapper.overwriteAnswer(QUESTION_ID, ANSWER, NOW)).thenReturn(0);
+
+    assertThatThrownBy(
+            () -> service.answer(JOB_ID, QUESTION_ID, POSTER_ID, new JobAnswerRequest(ANSWER)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  private void givenViewableJob(long viewerId) {
+    when(jobService.requireViewable(JOB_ID, new Viewer(viewerId, false)))
+        .thenReturn(
+            new JobView(JOB_ID, POSTER_ID, JobStatus.CLOSED, FIRST_WORK_DATE, FIRST_WORK_DATE));
   }
 
   private void givenOpenJob() {
