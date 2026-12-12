@@ -11,6 +11,7 @@ type FieldControl = {
 type FieldProps = {
   label: string;
   error?: string | null;
+  hint?: string;
   className?: string;
   describedBy?: string;
   children: (control: FieldControl) => ReactNode;
@@ -21,10 +22,12 @@ function joinIds(...ids: (string | undefined)[]): string | undefined {
   return joined === '' ? undefined : joined;
 }
 
-export function Field({ label, error, className, describedBy, children }: FieldProps) {
+export function Field({ label, error, hint, className, describedBy, children }: FieldProps) {
   const id = useId();
   const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
   const invalid = error !== undefined && error !== null && error !== '';
+  const hintShown = hint !== undefined && hint !== '' && !invalid;
   return (
     <div className={className}>
       <label htmlFor={id} className={LABEL}>
@@ -34,8 +37,17 @@ export function Field({ label, error, className, describedBy, children }: FieldP
         id,
         invalid,
         'aria-invalid': invalid ? true : undefined,
-        'aria-describedby': joinIds(describedBy, invalid ? errorId : undefined),
+        'aria-describedby': joinIds(
+          describedBy,
+          invalid ? errorId : undefined,
+          hintShown ? hintId : undefined,
+        ),
       })}
+      {hintShown && (
+        <p id={hintId} className="mt-2 text-sm text-text-sub">
+          {hint}
+        </p>
+      )}
       {invalid && (
         <p id={errorId} className="mt-2 text-sm text-danger">
           {error}

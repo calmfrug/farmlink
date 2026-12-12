@@ -8,23 +8,26 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { LINK } from '../../components/styles';
-import { useForm } from '../../lib/useForm';
+import { fill } from '../../lib/limits';
+import { useForm, type Dependents } from '../../lib/useForm';
 import {
   agreePrivacyRule,
   agreeTermsRule,
   emailRule,
   nameRule,
+  passwordConfirmRule,
   passwordRule,
   phoneRule,
   required,
   type Rules,
 } from '../../lib/validation';
 
-type SignupValues = Required<SignupRequest>;
+type SignupValues = Required<SignupRequest> & { passwordConfirm: string };
 
 const INITIAL: SignupValues = {
   email: '',
   password: '',
+  passwordConfirm: '',
   name: '',
   phone: '',
   regionCode: '',
@@ -35,19 +38,34 @@ const INITIAL: SignupValues = {
 const RULES: Rules<SignupValues> = {
   email: [required, emailRule],
   password: [required, passwordRule],
+  passwordConfirm: [required, passwordConfirmRule],
   name: [required, nameRule],
   phone: [required, phoneRule],
   agreeTerms: [agreeTermsRule],
   agreePrivacy: [agreePrivacyRule],
 };
 
+const DEPENDENTS: Dependents<SignupValues> = { password: ['passwordConfirm'] };
+
+const PASSWORD_HINT = fill(
+  '{PASSWORD_MIN}~{PASSWORD_MAX}자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.',
+);
+
 const TERMS_TEXT =
   'farmlink는 농가와 작업자를 연결하는 시연용 서비스입니다. 실제 임금 지급과 근로 계약은 당사자가 직접 합니다. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있습니다.';
 const PRIVACY_TEXT =
   '수집 항목은 이메일, 이름, 연락처, 지역입니다. 회원 식별과 구인·구직 연결에 씁니다. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보입니다. 탈퇴하면 이메일, 이름, 연락처를 지웁니다.';
 
-function toRequest({ regionCode, ...rest }: SignupValues): SignupRequest {
-  return regionCode === '' ? rest : { ...rest, regionCode };
+function toRequest(values: SignupValues): SignupRequest {
+  const request: SignupRequest = {
+    email: values.email,
+    password: values.password,
+    name: values.name,
+    phone: values.phone,
+    agreeTerms: values.agreeTerms,
+    agreePrivacy: values.agreePrivacy,
+  };
+  return values.regionCode === '' ? request : { ...request, regionCode: values.regionCode };
 }
 
 type AgreementProps = {
@@ -109,7 +127,7 @@ export function SignupPage() {
   const navigate = useNavigate();
   const signup = useSignup();
   const regions = useCodes('REGION');
-  const form = useForm(INITIAL, RULES);
+  const form = useForm(INITIAL, RULES, DEPENDENTS);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -154,6 +172,17 @@ export function SignupPage() {
           onChange={(event) => form.change('password', event.target.value)}
           onBlur={() => form.blur('password')}
           error={form.errors.password}
+          hint={PASSWORD_HINT}
+        />
+        <Input
+          label="비밀번호 확인"
+          name="passwordConfirm"
+          type="password"
+          autoComplete="new-password"
+          value={form.values.passwordConfirm}
+          onChange={(event) => form.change('passwordConfirm', event.target.value)}
+          onBlur={() => form.blur('passwordConfirm')}
+          error={form.errors.passwordConfirm}
         />
         <Input
           label="이름"
