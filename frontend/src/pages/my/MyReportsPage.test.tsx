@@ -5,7 +5,7 @@ import { json, renderAt, type ApiHandler } from '../../testing/session';
 
 const RECEIVED = {
   id: 1,
-  target: { id: 12, name: '김농부' },
+  target: { id: 12, name: '최농부' },
   reasonType: 'NO_SHOW',
   reasonName: '노쇼',
   content: '약속한 시간에 나타나지 않았습니다.',
@@ -74,7 +74,7 @@ describe('내 신고 /my/reports', () => {
   it('[RPT-03] Given ReportItem 목록, When 렌더, Then 행에 target.name, reasonName, jobTitle, status 배지(접수/승인/기각), createdAt, adminComment, processedAt이 보인다', async () => {
     enter(reportsApi([RECEIVED, ACCEPTED, DISMISSED]));
 
-    const received = within(await row('김농부'));
+    const received = within(await row('최농부'));
     expect(received.getByText('노쇼')).toBeVisible();
     expect(received.getByText('사과 수확 일손 구합니다')).toBeVisible();
     expect(received.getByText('접수')).toBeVisible();
@@ -98,7 +98,7 @@ describe('내 신고 /my/reports', () => {
 
   it('[RPT-03] Given 행, When 렌더, Then 버튼이 없다', async () => {
     enter(reportsApi([RECEIVED]));
-    const cells = within(await row('김농부'));
+    const cells = within(await row('최농부'));
 
     expect(cells.queryAllByRole('button')).toEqual([]);
   });
@@ -112,7 +112,7 @@ describe('내 신고 /my/reports', () => {
   it('[RPT-03] Given URL page=2, When 렌더, Then GET /api/reports/mine에 page=1이다', async () => {
     const sent: Sent[] = [];
     enter(reportsApi([RECEIVED], sent), '/my/reports?page=2');
-    await screen.findByText('김농부');
+    await screen.findByText('최농부');
 
     expect(new URLSearchParams(sent[0]?.url.split('?')[1]).get('page')).toBe('1');
   });
