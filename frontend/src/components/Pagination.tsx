@@ -6,7 +6,7 @@ const WINDOW = 2;
 const PAGE_BUTTON = `h-9 min-w-9 rounded-xl px-2 text-text-sub tabular-nums hover:bg-tint disabled:opacity-50 ${TRANSITION}`;
 
 export function Pagination({ page: requested, totalPages, onChange }: PaginationProps) {
-  if (totalPages <= 1) {
+  if (totalPages === 0 || (totalPages === 1 && requested <= 1)) {
     return null;
   }
   const page = Math.min(Math.max(requested, 1), totalPages);
