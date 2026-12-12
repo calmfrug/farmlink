@@ -5,6 +5,7 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
   flushQueryNotifications,
+  GoBackButton,
   json,
   renderAt,
   requestsOf,
@@ -441,5 +442,31 @@ describe('관리자 회원 엑셀', () => {
     ).toBeVisible();
     expect(filters).toHaveAttribute('data-highlighted', 'true');
     expect(saved).toEqual([]);
+  });
+
+  it('[ADM-03] Given TOO_MANY_ROWS 강조 중, When 검색 제출 없이 URL 검색 조건이 바뀜, Then 강조가 풀린다', async () => {
+    renderAt({
+      path: '/admin/members?keyword=kim',
+      session: 'ADMIN',
+      routes: (
+        <>
+          <AppRoutes />
+          <GoBackButton to="/admin/members?keyword=lee" />
+        </>
+      ),
+      handle: withExcel(() => json(409, { code: 'TOO_MANY_ROWS', message: '', fieldErrors: [] })),
+    });
+    const user = userEvent.setup();
+    const filters = await screen.findByRole('form', { name: '회원 검색' });
+    await user.click(await screen.findByRole('button', { name: '엑셀' }));
+    await waitFor(() => expect(filters).toHaveAttribute('data-highlighted', 'true'));
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('form', { name: '회원 검색' })).not.toHaveAttribute(
+        'data-highlighted',
+      ),
+    );
   });
 });

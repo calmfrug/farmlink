@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { vi } from 'vitest';
 import { createQueryClient } from '../api/queryClient';
 import type { components } from '../api/schema';
@@ -81,6 +81,15 @@ export function stubSession(session: Session, handle?: ApiHandler) {
   });
   vi.stubGlobal('fetch', fetchMock);
   return fetchMock;
+}
+
+export function GoBackButton({ to }: { to: string }) {
+  const navigate = useNavigate();
+  return (
+    <button type="button" onClick={() => navigate(to)}>
+      주소 이동
+    </button>
+  );
 }
 
 function LocationProbe({ visited }: { visited: string[] }) {

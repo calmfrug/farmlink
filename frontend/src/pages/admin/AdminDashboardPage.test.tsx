@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { GoBackButton, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const ROW = {
   month: '2026-11',
@@ -263,6 +263,37 @@ describe('관리자 대시보드', () => {
     expect(await screen.findByText(TOO_MANY_ROWS)).toBeVisible();
     expect(filters).toHaveAttribute('data-highlighted', 'true');
     expect(saved).toEqual([]);
+  });
+
+  it('[ADM-03] Given TOO_MANY_ROWS 강조 중, When 검색 제출 없이 URL 검색 조건이 바뀜, Then 강조가 풀린다', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    renderAt({
+      path: '/admin',
+      session: 'ADMIN',
+      routes: (
+        <>
+          <AppRoutes />
+          <GoBackButton to="/admin?from=2026-11-01&to=2026-11-30" />
+        </>
+      ),
+      handle: dashboardApi({ excel: () => Promise.resolve(failure(409, 'TOO_MANY_ROWS')) }),
+    });
+    await screen.findByRole('cell', { name: '경상북도' });
+    await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
+    await waitFor(() =>
+      expect(screen.getByRole('form', { name: '통계 검색' })).toHaveAttribute(
+        'data-highlighted',
+        'true',
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('form', { name: '통계 검색' })).not.toHaveAttribute(
+        'data-highlighted',
+      ),
+    );
   });
 
   it('[ADM-03] Given 엑셀 응답이 500, When 클릭, Then 5xx 토스트이고 파일을 저장하지 않는다', async () => {
