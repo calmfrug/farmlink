@@ -1112,16 +1112,16 @@ export interface components {
         };
         BatchExecutionItem: {
             /** Format: date-time */
-            endedAt?: string;
+            endedAt?: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
-            startedAt?: string;
+            startedAt: string;
             /** @enum {string} */
-            status?: "STARTED" | "COMPLETED" | "FAILED";
-            steps?: components["schemas"]["BatchStepItem"][];
+            status: "STARTED" | "COMPLETED" | "FAILED";
+            steps: components["schemas"]["BatchStepItem"][];
             /** Format: date */
-            targetDate?: string;
+            targetDate: string;
         };
         BatchRunRequest: {
             /** Format: date */
@@ -1129,13 +1129,13 @@ export interface components {
         };
         BatchStepItem: {
             /** @enum {string} */
-            name?: "CLOSE_RECRUITING" | "AUTO_ATTENDANCE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
+            name: "CLOSE_RECRUITING" | "AUTO_ATTENDANCE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
             /** Format: int64 */
-            readCount?: number;
+            readCount: number;
             /** @enum {string} */
-            status?: "STARTED" | "COMPLETED" | "FAILED";
+            status: "STARTED" | "COMPLETED" | "FAILED";
             /** Format: int64 */
-            writeCount?: number;
+            writeCount: number;
         };
         BlockItem: {
             active: boolean;
@@ -1825,20 +1825,20 @@ export interface components {
         };
         StatsRow: {
             /** Format: int32 */
-            acceptedCount?: number;
+            acceptedCount: number;
             /** Format: int32 */
-            applicationCount?: number;
+            applicationCount: number;
             /** Format: int32 */
-            headcountSum?: number;
+            headcountSum: number;
             /** Format: double */
-            matchRate?: number;
-            month?: string;
+            matchRate: number;
+            month: string;
             /** Format: int32 */
-            postedCount?: number;
-            regionCode?: string;
-            regionName?: string;
+            postedCount: number;
+            regionCode: string;
+            regionName: string;
             /** Format: int64 */
-            settlementAmount?: number;
+            settlementAmount: number;
         };
         TemporaryPassword: {
             temporaryPassword?: string;
