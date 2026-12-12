@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, type ApiHandler } from '../../testing/session';
+import { json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
 
 const PROFILE = {
   id: 7,
@@ -68,6 +68,14 @@ function memberApi({
   };
 }
 
+function reviewItem(name: string): HTMLElement {
+  const item = screen.getByText(name).closest('li');
+  if (item === null) {
+    throw new Error(`${name} 평가 항목이 없습니다.`);
+  }
+  return item;
+}
+
 function enter(handle: ApiHandler, path = '/members/7') {
   return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
 }
@@ -100,11 +108,12 @@ describe('회원 프로필 /members/:id', () => {
   it('[REV-01] Given 받은 평가 2건, When 렌더, Then 행마다 reviewerName, rating, comment, createdAt이 보인다', async () => {
     enter(memberApi());
 
-    const first = within((await screen.findByText('이일꾼')).closest('li') as HTMLElement);
+    await screen.findByText('이일꾼');
+    const first = within(reviewItem('이일꾼'));
     expect(first.getByText('★ 5')).toBeVisible();
     expect(first.getByText('시간을 잘 지킵니다.')).toBeVisible();
     expect(first.getByText('2099-12-15 09:30')).toBeVisible();
-    const second = within(screen.getByText('박과수').closest('li') as HTMLElement);
+    const second = within(reviewItem('박과수'));
     expect(second.getByText('★ 3')).toBeVisible();
     expect(second.getByText('2099-12-16 10:00')).toBeVisible();
   });
@@ -131,14 +140,14 @@ describe('회원 프로필 /members/:id', () => {
     );
 
     expect(await screen.findByText('회원을 찾을 수 없습니다.')).toBeVisible();
-    expect(screen.getByRole('link', { name: '공고 검색' })).toHaveAttribute('href', '/jobs');
+    expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/jobs');
   });
 
   it('[REV-01] Given 숫자가 아닌 id, When 렌더, Then 요청 없이 "회원을 찾을 수 없습니다."다', async () => {
     const { fetchMock } = enter(memberApi(), '/members/abc');
 
     expect(await screen.findByText('회원을 찾을 수 없습니다.')).toBeVisible();
-    expect(fetchMock.mock.calls.some(([input]) => String(input).includes('/profile'))).toBe(false);
+    expect(fetchMock.mock.calls.some(([input]) => urlOf(input).includes('/profile'))).toBe(false);
   });
 
   it('[REV-01] Given id가 내 id가 아님, When 렌더, Then [신고하기]가 보인다. 내 id면 없다', async () => {

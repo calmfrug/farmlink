@@ -27,7 +27,7 @@ const AS_WORKER = {
   appliedAt: '2099-12-02T10:15:00+09:00',
   finishedAt: '2099-12-14T18:20:00+09:00',
   job: JOB,
-  poster: { id: 7, name: '김농부', phone: '010-0000-0007' },
+  poster: { id: 7, name: '박과수', phone: '010-0000-0007' },
   applicant: null,
   reviewable: true,
   myReviewWritten: false,
@@ -106,7 +106,7 @@ describe('평가 /applications/:id/review 표시', () => {
     enter(reviewApi());
 
     expect(await screen.findByText(JOB.title)).toBeVisible();
-    expect(screen.getByText('김농부')).toBeVisible();
+    expect(screen.getByText('박과수')).toBeVisible();
     expect(screen.getByText('근무완료')).toBeVisible();
     expect(screen.getByText('2099-12-14 18:20')).toBeVisible();
   });
@@ -115,7 +115,7 @@ describe('평가 /applications/:id/review 표시', () => {
     enter(reviewApi({ application: AS_POSTER }));
 
     expect(await screen.findByText('이일꾼')).toBeVisible();
-    expect(screen.queryByText('김농부')).not.toBeInTheDocument();
+    expect(screen.queryByText('박과수')).not.toBeInTheDocument();
   });
 
   it('[REV-01] Given myReviewWritten true, When 렌더, Then "평가 완료"가 보이고 폼이 없다', async () => {
