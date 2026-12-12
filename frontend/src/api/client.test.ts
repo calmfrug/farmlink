@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { errorView } from '../lib/errors';
-import { ApiError, api, setNavigator } from './client';
+import { ApiError, api, download, setNavigator } from './client';
 import { queryClient } from './queryClient';
 
 const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
@@ -206,4 +206,77 @@ describe('api', () => {
       expect(consoleError).toHaveBeenCalledWith(expect.stringContaining(code), 'req-123');
     },
   );
+});
+
+describe('download', () => {
+  let fetchMock: Mock<typeof fetch>;
+
+  beforeEach(() => {
+    fetchMock = vi.fn<typeof fetch>();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function xlsx(headers: Record<string, string> = {}) {
+    return new Response('xlsx-bytes', { status: 200, headers });
+  }
+
+  it('[ADM-03] Given 응답 헤더 Content-Disposition에 파일명이 있음, When download(), Then 그 이름과 blob을 돌려준다', async () => {
+    fetchMock.mockResolvedValue(
+      xlsx({ 'Content-Disposition': 'attachment; filename="farmlink-stats-20261101.xlsx"' }),
+    );
+
+    const result = await download('/api/admin/stats/excel', {
+      from: '2026-11-01',
+      to: '2026-11-30',
+    });
+
+    expect(result.filename).toBe('farmlink-stats-20261101.xlsx');
+    expect(await result.blob.text()).toBe('xlsx-bytes');
+    expect(requestAt(fetchMock, 0).url).toBe(
+      '/api/admin/stats/excel?from=2026-11-01&to=2026-11-30',
+    );
+  });
+
+  it.each([
+    ['/api/admin/stats/excel', 'farmlink-stats-20261212.xlsx'],
+    ['/api/admin/settlements/excel', 'farmlink-settlements-20261212.xlsx'],
+    ['/api/admin/members/excel', 'farmlink-members-20261212.xlsx'],
+  ] as const)(
+    '[ADM-03] Given Content-Disposition을 읽을 수 없는 응답과 가짜 시계, When %s를 download(), Then 기본 파일 이름은 %s다',
+    async (path, expected) => {
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+      fetchMock.mockResolvedValue(xlsx());
+
+      const result = await download(path);
+
+      expect(result.filename).toBe(expected);
+    },
+  );
+
+  it('[ADM-03] Given 409 TOO_MANY_ROWS JSON 응답, When download(), Then 그 오류의 ApiError를 던진다', async () => {
+    fetchMock.mockResolvedValue(errorResponse(409, 'TOO_MANY_ROWS'));
+
+    const error = await caught(download('/api/admin/members/excel'));
+
+    expect(error).toMatchObject({ status: 409, code: 'TOO_MANY_ROWS' });
+  });
+
+  it('[ADM-03] Given 401 응답, When download(), Then api()처럼 로그인 화면으로 보낸다', async () => {
+    const navigate = vi.fn();
+    setNavigator(navigate);
+    window.history.pushState({}, '', '/admin');
+    fetchMock.mockResolvedValue(errorResponse(401, 'UNAUTHORIZED'));
+
+    await caught(download('/api/admin/stats/excel'));
+
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fadmin');
+    window.history.pushState({}, '', '/');
+    queryClient.clear();
+  });
 });
