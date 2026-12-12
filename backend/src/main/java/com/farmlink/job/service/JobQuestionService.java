@@ -2,16 +2,32 @@ package com.farmlink.job.service;
 
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.common.block.NoMemberBlockPolicy;
+import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobQuestion;
+import com.farmlink.job.domain.JobQuestionRow;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.dto.JobQuestionAsker;
 import com.farmlink.job.dto.JobQuestionItem;
 import com.farmlink.job.dto.JobQuestionRequest;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobQuestionMapper;
+import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class JobQuestionService {
@@ -35,19 +51,79 @@ public class JobQuestionService {
     this.clock = clock;
   }
 
+  @Transactional(readOnly = true)
   public PageResponse<JobQuestionItem> list(Long jobId, Viewer viewer, PageRequest page) {
-    throw new UnsupportedOperationException();
+    jobService.requireViewable(jobId, viewer);
+    List<JobQuestionItem> content =
+        mapper.findByJob(jobId, page.size(), page.offset()).stream()
+            .map(row -> toItem(row, viewer))
+            .toList();
+    return PageResponse.of(content, page, mapper.countByJob(jobId));
   }
 
+  @Transactional
   public JobQuestionItem create(Long jobId, Long askerId, JobQuestionRequest request) {
-    throw new UnsupportedOperationException();
+    Viewer asker = new Viewer(askerId, false);
+    JobPost job = jobService.lockForShare(jobId);
+    jobService.requireViewable(jobId, asker);
+    Long posterId = job.getPosterId();
+    memberService.lockForShare(List.of(askerId, posterId), askerId);
+    if (askerId.equals(posterId) || job.getStatus() != JobStatus.OPEN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (blockPolicy.isBlocked(askerId, posterId)) {
+      throw new BusinessException(ErrorCode.BLOCKED, JobInputRules.QUESTION_BLOCKED_MESSAGE);
+    }
+    if (mapper.countByAsker(jobId, askerId) >= JobInputRules.QUESTIONS_PER_ASKER_MAX) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    JobQuestion question = JobQuestion.ask(jobId, askerId, request.content(), now);
+    mapper.insert(question);
+    return toItem(mapper.findRowById(question.getId()), asker);
   }
 
+  @Transactional
   public void delete(Long jobId, Long questionId, Long askerId) {
-    throw new UnsupportedOperationException();
+    JobQuestionRow row = requireOfJob(jobId, questionId);
+    if (!askerId.equals(row.askerId())) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    if (row.answer() != null || mapper.deleteUnanswered(questionId) == 0) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
   }
 
+  @Transactional
   public void deleteByAdmin(Long jobId, Long questionId) {
-    throw new UnsupportedOperationException();
+    requireOfJob(jobId, questionId);
+    mapper.delete(questionId);
+  }
+
+  private JobQuestionRow requireOfJob(Long jobId, Long questionId) {
+    JobQuestionRow row = mapper.findRowById(questionId);
+    if (row == null || !row.jobPostId().equals(jobId)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return row;
+  }
+
+  private static JobQuestionItem toItem(JobQuestionRow row, Viewer viewer) {
+    String askerName =
+        row.askerStatus() == MemberStatus.WITHDRAWN ? Member.WITHDRAWN_NAME : row.askerName();
+    boolean deletable = !viewer.admin() && viewer.isMember(row.askerId()) && row.answer() == null;
+    return new JobQuestionItem(
+        row.id(),
+        row.jobPostId(),
+        new JobQuestionAsker(row.askerId(), askerName),
+        row.content(),
+        row.answer(),
+        toOffset(row.answeredAt()),
+        toOffset(row.createdAt()),
+        deletable);
+  }
+
+  private static OffsetDateTime toOffset(LocalDateTime time) {
+    return time == null ? null : time.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
   }
 }
