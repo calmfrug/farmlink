@@ -74,11 +74,11 @@ const ok =
 const failure = (status: number, code: string): Answer =>
   ok(status, { code, message: '', fieldErrors: [] });
 
-const page = (content: unknown[], totalPages = 1) => ({
+const page = (content: unknown[], totalPages = 1, totalElements = content.length) => ({
   content,
   page: 0,
   size: 10,
-  totalElements: content.length,
+  totalElements,
   totalPages,
 });
 
@@ -272,6 +272,33 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
 
     expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
     expect(detailCalls).toBe(2);
+  });
+
+  it('[JOB-06] Given qpage가 마지막 쪽보다 크고 전체 문의가 1건 이상, When 렌더, Then 빈 상태 대신 페이지 이동만 보인다', async () => {
+    enter(questionsApi({ list: ok(200, page([], 1, 3)) }), 'USER', '/jobs/101?qpage=5');
+
+    expect(await screen.findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(screen.queryByText('아직 문의가 없습니다.')).not.toBeInTheDocument();
+  });
+
+  it('[JOB-06] Given 전체 문의가 0건, When 렌더, Then "아직 문의가 없습니다."가 보인다', async () => {
+    enter(questionsApi({ list: ok(200, page([], 0, 0)) }));
+
+    expect(await screen.findByText('아직 문의가 없습니다.')).toBeVisible();
+  });
+
+  it('[JOB-06] Given 문의 목록이 404이고 상세 재조회는 200, When 렌더, Then 오류와 [다시 시도]가 보이고 누르면 목록이 다시 조회된다', async () => {
+    const user = userEvent.setup();
+    let listCalls = 0;
+    const list: Answer = () => {
+      listCalls += 1;
+      return listCalls === 1 ? failure(404, 'NOT_FOUND')() : json(200, page([WAITING]));
+    };
+    enter(questionsApi({ list }));
+
+    await user.click(await screen.findByRole('button', { name: '다시 시도' }));
+
+    expect(await screen.findByText(WAITING.content)).toBeVisible();
   });
 
   it('[JOB-06] Given deletable true와 false, When 렌더, Then true인 행만 [삭제]가 보인다. 단순 확인 뒤 DELETE와 토스트 "문의를 삭제했습니다."다', async () => {
