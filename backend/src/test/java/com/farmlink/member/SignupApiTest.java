@@ -52,6 +52,8 @@ class SignupApiTest extends IntegrationTestBase {
   private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
   private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String TERMS_MESSAGE = "이용약관에 동의해야 가입할 수 있습니다.";
+  private static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.";
 
   private static String emailOfLength(int length) {
     String local = "a".repeat(64);
@@ -209,7 +211,7 @@ class SignupApiTest extends IntegrationTestBase {
   @Test
   @DisplayName("[MEM-01] 여러 필드가 틀리면 fieldErrors에 모두 담는다")
   void allInvalidFieldsAreReported() throws Exception {
-    Map<String, String> body = body("email", "x");
+    Map<String, Object> body = body("email", "x");
     body.put("password", "x");
     body.put("name", "x");
     body.put("phone", "x");
@@ -266,29 +268,80 @@ class SignupApiTest extends IntegrationTestBase {
     assertThat(column("grade_locked_until", java.sql.Date.class)).isNull();
   }
 
-  private static Map<String, String> body() {
-    Map<String, String> body = new LinkedHashMap<>();
+  @Test
+  @DisplayName("[MEM-10] agreeTerms가 false면 400 INVALID_INPUT(agreeTerms, 동의 문구)이고 회원이 생기지 않는다")
+  void termsNotAgreed() throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    expectInvalid(body("agreeTerms", false), "agreeTerms", TERMS_MESSAGE);
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
+  }
+
+  @Test
+  @DisplayName("[MEM-10] agreePrivacy가 false면 400 INVALID_INPUT(agreePrivacy, 동의 문구)다")
+  void privacyNotAgreed() throws Exception {
+    expectInvalid(body("agreePrivacy", false), "agreePrivacy", PRIVACY_MESSAGE);
+  }
+
+  @Test
+  @DisplayName("[MEM-10] agreeTerms가 없으면 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
+  void termsMissing() throws Exception {
+    expectInvalid(bodyWithout("agreeTerms"), "agreeTerms", REQUIRED);
+  }
+
+  @Test
+  @DisplayName("[MEM-10] agreeTerms가 null이면 400 INVALID_INPUT(agreeTerms, 필수 문구)다")
+  void termsNull() throws Exception {
+    expectInvalid(body("agreeTerms", null), "agreeTerms", REQUIRED);
+  }
+
+  @Test
+  @DisplayName("[MEM-10] 두 동의가 모두 false면 fieldErrors에 agreeTerms와 agreePrivacy가 한 번씩 있다")
+  void bothNotAgreed() throws Exception {
+    Map<String, Object> body = body("agreeTerms", false);
+    body.put("agreePrivacy", false);
+
+    signup(body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].field")
+                .value(containsInAnyOrder("agreeTerms", "agreePrivacy")));
+  }
+
+  private static Map<String, Object> body() {
+    Map<String, Object> body = new LinkedHashMap<>();
     body.put("email", EMAIL);
     body.put("password", PASSWORD);
     body.put("name", "김농부");
     body.put("phone", "010-1234-5678");
+    body.put("agreeTerms", true);
+    body.put("agreePrivacy", true);
     return body;
   }
 
-  private static Map<String, String> body(String field, String value) {
-    Map<String, String> body = body();
+  private static Map<String, Object> body(String field, Object value) {
+    Map<String, Object> body = body();
     body.put(field, value);
     return body;
   }
 
-  private ResultActions signup(Map<String, String> body) throws Exception {
+  private static Map<String, Object> bodyWithout(String field) {
+    Map<String, Object> body = body();
+    body.remove(field);
+    return body;
+  }
+
+  private ResultActions signup(Map<String, Object> body) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/auth/signup"))
             .contentType(MediaType.APPLICATION_JSON)
             .content(JsonMapper.shared().writeValueAsString(body)));
   }
 
-  private void expectInvalid(Map<String, String> body, String field, String message)
+  private void expectInvalid(Map<String, Object> body, String field, String message)
       throws Exception {
     signup(body)
         .andExpect(status().isBadRequest())

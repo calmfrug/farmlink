@@ -2,6 +2,8 @@ package com.farmlink.member;
 
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.nullValue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
@@ -140,6 +143,33 @@ class AdminBootstrapTest extends IntegrationTestBase {
         jdbc.queryForMap("SELECT member_type, password FROM member WHERE email = 'admin@farm.com'");
     assertThat(row.get("member_type")).isEqualTo("USER");
     assertThat(row.get("password")).isEqualTo(passwordBefore);
+  }
+
+  @Test
+  @DisplayName("[MEM-10] 부트스트랩 관리자의 관리자 회원 상세는 termsAgreedAt·privacyAgreedAt이 null이다")
+  void bootstrapAdminHasNoConsent() throws Exception {
+    run("admin@farm.com", PASSWORD);
+    Long id =
+        jdbc.queryForObject("SELECT id FROM member WHERE member_type = 'ADMIN'", Long.class);
+    MockHttpSession session =
+        (MockHttpSession)
+            mockMvc
+                .perform(
+                    withToken(post("/api/auth/login"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            jsonMapper.writeValueAsString(
+                                Map.of("email", "admin@farm.com", "password", PASSWORD))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getRequest()
+                .getSession(false);
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", id).session(session))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.termsAgreedAt").value(nullValue()))
+        .andExpect(jsonPath("$.privacyAgreedAt").value(nullValue()));
   }
 
   private void run(String email, String password) {
