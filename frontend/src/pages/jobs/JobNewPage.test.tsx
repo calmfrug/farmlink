@@ -258,6 +258,36 @@ describe('공고 등록 /jobs/new', () => {
     expect(createBodies(fetchMock)).toHaveLength(0);
   });
 
+  it('[JOB-01] (E-08) Given 작업일만 비어 있음, When [등록 요청], Then 달력 묶음에 포커스가 간다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+
+    await fillAllButDates(user);
+    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+
+    expect(calendar()).toHaveAccessibleDescription('작업일을 1일 이상 고르세요.');
+    expect(calendar()).toHaveFocus();
+  });
+
+  it('[JOB-01] Given 설명만 길이 한도를 넘음, When [등록 요청], Then 설명에 포커스가 간다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await fillAll(user);
+    await user.clear(screen.getByLabelText('설명'));
+    await user.click(screen.getByLabelText('설명'));
+    await user.paste('가'.repeat(2001));
+    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+
+    expect(screen.getByLabelText('설명')).toHaveAccessibleDescription(
+      '설명은 2,000자 이하로 입력하세요.',
+    );
+    expect(createBodies(fetchMock)).toHaveLength(0);
+    expect(screen.getByLabelText('설명')).toHaveFocus();
+  });
+
   it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 fieldErrors에 workDates, When [등록 요청], Then 달력 아래 서버 문구가 보이고 입력값이 유지된다', async () => {
     const user = setupUser();
     const serverMessage = '작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.';
