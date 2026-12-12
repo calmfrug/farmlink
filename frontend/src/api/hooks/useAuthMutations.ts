@@ -25,13 +25,17 @@ async function postLogin(body: LoginRequest): Promise<Me> {
   return me;
 }
 
+function refreshCsrfIgnoringFailure(): Promise<unknown> {
+  return refreshCsrf().catch(() => null);
+}
+
 export function useLogin() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: postLogin,
     onSuccess: async (me) => {
       clearCacheExceptMe(client);
-      await refreshCsrf();
+      await refreshCsrfIgnoringFailure();
       client.setQueryData(meQueryKey, me);
     },
   });
@@ -46,7 +50,7 @@ export function useLogout() {
       flushSync(() => void navigate('/jobs'));
       client.setQueryData(meQueryKey, null);
       clearCacheExceptMe(client);
-      await refreshCsrf();
+      await refreshCsrfIgnoringFailure();
     },
   });
 }
