@@ -1,6 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
-import { ApiError, api, beginSessionEnd, finishSessionEnd } from '../client';
+import {
+  ApiError,
+  api,
+  beginSessionEnd,
+  finishSessionEnd,
+  redirectIfUnauthorized,
+} from '../client';
 import { meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 import { useEndSession } from './useAuthMutations';
@@ -57,6 +63,7 @@ export function useWithdraw() {
       await endSession();
       toast.show('탈퇴했습니다.');
     },
+    onError: redirectIfUnauthorized,
     onSettled: finishSessionEnd,
   });
 }

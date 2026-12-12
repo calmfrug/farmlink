@@ -1,7 +1,13 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { isMe, type Me } from '../../auth/AuthContext';
-import { api, beginSessionEnd, finishSessionEnd, refreshCsrf } from '../client';
+import {
+  api,
+  beginSessionEnd,
+  finishSessionEnd,
+  redirectIfUnauthorized,
+  refreshCsrf,
+} from '../client';
 import { clearCacheExceptMe, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 
@@ -59,6 +65,7 @@ export function useLogout() {
       return api<null>('/api/auth/logout', { method: 'POST' });
     },
     onSuccess: endSession,
+    onError: redirectIfUnauthorized,
     onSettled: finishSessionEnd,
   });
 }

@@ -47,6 +47,12 @@ export function redirectToLogin(client?: QueryClient): void {
   navigate(`/login?next=${encodeURIComponent(currentPath())}`);
 }
 
+export function redirectIfUnauthorized(error: unknown): void {
+  if (error instanceof ApiError && error.status === 401) {
+    redirectToLogin();
+  }
+}
+
 export function refreshCsrf(): Promise<CsrfTokenInfo> {
   return api<CsrfTokenInfo>('/api/auth/csrf');
 }
