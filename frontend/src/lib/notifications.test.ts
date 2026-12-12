@@ -1,0 +1,41 @@
+import { describe, expect, it } from 'vitest';
+import { notificationPath } from './notifications';
+
+const JOB = 101;
+
+const TABLE: readonly (readonly [string, string])[] = [
+  ['APPLICATION_RECEIVED', `/my/jobs/${JOB}/applicants`],
+  ['APPLICATION_ACCEPTED', '/my/applications'],
+  ['APPLICATION_REJECTED', '/my/applications'],
+  ['APPLICATION_CANCELED_BY_WORKER', `/my/jobs/${JOB}/applicants`],
+  ['APPLICATION_CANCELED_BY_POSTER', '/my/applications'],
+  ['JOB_CANCELED', '/my/applications'],
+  ['JOB_APPROVED', `/jobs/${JOB}`],
+  ['JOB_REJECTED', `/jobs/${JOB}`],
+  ['QUESTION_RECEIVED', `/jobs/${JOB}`],
+  ['QUESTION_ANSWERED', `/jobs/${JOB}`],
+  ['SETTLEMENT_PAID', '/my/settlements?as=WORKER'],
+];
+
+describe('알림 이동 경로', () => {
+  it.each(TABLE)('[NOT-01] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
+    expect(notificationPath(type, JOB)).toBe(path);
+  });
+
+  it.each(['SOMETHING_NEW', ''])(
+    '[NOT-01] Given 표에 없는 type "%s", When 경로 함수 호출, Then null이다',
+    (type) => {
+      expect(notificationPath(type, JOB)).toBeNull();
+    },
+  );
+
+  it.each([
+    'ATTENDANCE_NO_SHOW',
+    'ATTENDANCE_DISPUTED',
+    'DISPUTE_RESULT_TO_POSTER',
+    'DISPUTE_RESULT_TO_WORKER',
+    'AUTO_ATTENDANCE_SOON',
+  ])('[NOT-01] Given 출근 관련 type %s, When 경로 함수 호출, Then S85 전까지 null이다', (type) => {
+    expect(notificationPath(type, JOB)).toBeNull();
+  });
+});
