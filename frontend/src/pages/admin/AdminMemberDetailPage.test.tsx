@@ -1,0 +1,611 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { addDays, todayKst } from '../../lib/date';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const ACTIVITY = {
+  postedCount: 3,
+  openPostCount: 1,
+  completedAsPoster: 2,
+  unpaidSettlementAsPosterCount: 1,
+  unpaidSettlementAsPosterAmount: 120000,
+  appliedCount: 9,
+  acceptedWorkCount: 4,
+  completedAsWorker: 5,
+  noShowDays90d: 1,
+  avgRating: 4.5,
+  reviewCount: 6,
+  reportsReceivedCount: 0,
+  reportsFiledCount: 7,
+  activeBlockCount: 0,
+};
+
+const KIM = {
+  id: 12,
+  email: 'kim@example.com',
+  name: '김농부',
+  phone: '010-1234-5678',
+  regionCode: '47',
+  regionName: '경북',
+  memberType: 'USER',
+  status: 'ACTIVE',
+  gradeCode: 'GOOD',
+  gradeName: '우수',
+  gradeLockedUntil: null,
+  createdAt: '2026-11-03T09:00:00+09:00',
+  withdrawnAt: null,
+  termsAgreedAt: '2026-11-03T09:05:00+09:00',
+  privacyAgreedAt: '2026-11-03T09:06:00+09:00',
+  loginFailCount: 2,
+  loginLockedUntil: null,
+  activity: ACTIVITY,
+};
+
+const HISTORY = [
+  {
+    id: 6,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'GRADE',
+    changes: {
+      gradeCode: { before: 'NORMAL', after: 'GOOD' },
+      lockedUntil: { before: null, after: '2027-01-31' },
+    },
+    reason: '우수 활동 확인',
+    createdAt: '2026-12-06T15:00:00+09:00',
+  },
+  {
+    id: 5,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'WITHDRAW',
+    changes: { status: { before: 'ACTIVE', after: 'WITHDRAWN' } },
+    reason: '본인 요청 탈퇴',
+    createdAt: '2026-12-05T14:00:00+09:00',
+  },
+  {
+    id: 4,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'RESUME',
+    changes: { status: { before: 'SUSPENDED', after: 'ACTIVE' }, reason: '소명 확인' },
+    reason: '소명 확인',
+    createdAt: '2026-12-04T13:00:00+09:00',
+  },
+  {
+    id: 3,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'SUSPEND',
+    changes: { status: { before: 'ACTIVE', after: 'SUSPENDED' }, reason: '신고 누적' },
+    reason: '신고 누적',
+    createdAt: '2026-12-03T12:00:00+09:00',
+  },
+  {
+    id: 2,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'UPDATE',
+    changes: { name: { before: '김농', after: '김농부' } },
+    reason: '이름 정정',
+    createdAt: '2026-12-02T11:00:00+09:00',
+  },
+  {
+    id: 1,
+    adminId: 1,
+    adminName: '운영자',
+    action: 'CREATE',
+    changes: { email: { after: 'kim@example.com' }, regionCode: { after: null } },
+    reason: '현장 등록',
+    createdAt: '2026-12-01T10:00:00+09:00',
+  },
+];
+
+const MESSAGES = {
+  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
+  CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  WITHDRAW_BLOCKED:
+    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.',
+} as const;
+
+const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const LOCKED_UNTIL_MESSAGE = '만료일은 오늘 다음 날 이후로 고르세요.';
+const TEMPORARY_NOTICE =
+  '이 창을 닫으면 다시 볼 수 없습니다. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내하세요.';
+const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
+
+type Answer = () => Response;
+type Sent = { method: string; url: string; body: unknown };
+type ActionPath = 'suspend' | 'resume' | 'withdraw' | 'reset-password';
+
+function page(content: readonly unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 2,
+  };
+}
+
+function failure(status: number, code: string, fieldErrors: readonly unknown[] = []): Answer {
+  return () => json(status, { code, message: '', fieldErrors });
+}
+
+function detailApi({
+  detail = () => json(200, KIM),
+  history = HISTORY,
+  actions = {},
+  update = () => json(200, KIM),
+  grade = () => json(200, KIM),
+  sent = [],
+}: {
+  detail?: Answer;
+  history?: readonly unknown[];
+  actions?: Partial<Record<ActionPath, Answer>>;
+  update?: Answer;
+  grade?: Answer;
+  sent?: Sent[];
+} = {}): ApiHandler {
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url === '/api/admin/members/12') {
+      return Promise.resolve(detail());
+    }
+    if (method === 'GET' && url.startsWith('/api/admin/members/12/history?')) {
+      sent.push(request);
+      return Promise.resolve(json(200, page(history)));
+    }
+    if (method === 'GET' && url === '/api/codes/REGION') {
+      return Promise.resolve(json(200, [{ code: '47', codeName: '경북' }]));
+    }
+    if (method === 'PATCH' && url === '/api/admin/members/12') {
+      sent.push(request);
+      return Promise.resolve(update());
+    }
+    if (method === 'PUT' && url === '/api/admin/members/12/grade') {
+      sent.push(request);
+      return Promise.resolve(grade());
+    }
+    const action = /^\/api\/admin\/members\/12\/(suspend|resume|withdraw|reset-password)$/.exec(
+      url,
+    );
+    if (method === 'POST' && action !== null) {
+      sent.push(request);
+      const path = action[1];
+      if (
+        path === 'suspend' ||
+        path === 'resume' ||
+        path === 'withdraw' ||
+        path === 'reset-password'
+      ) {
+        const answer = actions[path];
+        if (answer !== undefined) {
+          return Promise.resolve(answer());
+        }
+        if (path === 'reset-password') {
+          return Promise.resolve(json(200, { temporaryPassword: TEMPORARY_PASSWORD }));
+        }
+        return Promise.resolve(json(200, KIM));
+      }
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/admin/members/12') {
+  return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle });
+}
+
+type FetchMock = Parameters<typeof requestsOf>[0];
+
+function count(fetchMock: FetchMock, matches: (request: string) => boolean): number {
+  return requestsOf(fetchMock).filter(matches).length;
+}
+
+function detailRequests(fetchMock: FetchMock): number {
+  return count(fetchMock, (request) => request === 'GET /api/admin/members/12');
+}
+
+function historyRequests(fetchMock: FetchMock): number {
+  return count(fetchMock, (request) => request.startsWith('GET /api/admin/members/12/history?'));
+}
+
+function posts(sent: readonly Sent[], method = 'POST'): Sent[] {
+  return sent.filter((request) => request.method === method);
+}
+
+async function loaded(): Promise<void> {
+  await screen.findByRole('heading', { name: '김농부' });
+}
+
+function fieldValue(label: string): string | null {
+  const term = screen.getByText(label, { selector: 'dt' });
+  return term.nextElementSibling?.textContent ?? null;
+}
+
+async function openModal(button: string) {
+  const user = userEvent.setup();
+  await loaded();
+  await user.click(screen.getByRole('button', { name: button }));
+  const dialog = within(await screen.findByRole('dialog'));
+  return { user, dialog };
+}
+
+async function confirmReason(button: string, label: string, confirm: string, reason = '신고 누적') {
+  const { user, dialog } = await openModal(button);
+  await user.type(dialog.getByLabelText(label), reason);
+  await user.click(dialog.getByRole('button', { name: confirm }));
+  return { user, dialog };
+}
+
+describe('회원 상세 /admin/members/:id 표시', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-06] Given MemberAdminDetail(activity 포함), When 렌더, Then 기본 필드와 activity 값이 보이고 비밀번호 칸은 없다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    expect(fieldValue('ID')).toBe('12');
+    expect(fieldValue('이메일')).toBe('kim@example.com');
+    expect(fieldValue('연락처')).toBe('010-1234-5678');
+    expect(fieldValue('지역')).toBe('경북');
+    expect(fieldValue('회원 유형')).toBe('일반회원');
+    expect(fieldValue('상태')).toBe('정상');
+    expect(fieldValue('등급')).toBe('우수');
+    expect(fieldValue('가입일')).toBe('2026-11-03 09:00');
+    expect(fieldValue('로그인 실패 횟수')).toBe('2');
+    expect(fieldValue('등록 공고')).toBe('3');
+    expect(fieldValue('미지급 정산 금액')).toBe('120,000원');
+    expect(fieldValue('지원')).toBe('9');
+    expect(fieldValue('진행 중 근무')).toBe('4');
+    expect(fieldValue('평균 평점')).toBe('4.5');
+    expect(fieldValue('낸 신고')).toBe('7');
+    expect(screen.queryByText(/비밀번호/, { selector: 'dt' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['동의 시각이 있음', KIM, '2026-11-03 09:05', '2026-11-03 09:06'],
+    ['동의 시각이 null', { ...KIM, termsAgreedAt: null, privacyAgreedAt: null }, '-', '-'],
+  ])(
+    '[MEM-06] Given termsAgreedAt·privacyAgreedAt(%s), When 상세 렌더, Then 동의 시각이 보이고 null이면 "-"다',
+    async (_case, detail, terms, privacy) => {
+      enter(detailApi({ detail: () => json(200, detail) }));
+      await loaded();
+
+      expect(fieldValue('이용약관 동의')).toBe(terms);
+      expect(fieldValue('개인정보 동의')).toBe(privacy);
+    },
+  );
+
+  it('[MEM-06] Given 상세 404, When 렌더, Then 3절 NOT_FOUND 빈 상태와 /admin/members 링크다', async () => {
+    enter(detailApi({ detail: failure(404, 'NOT_FOUND') }));
+
+    expect(
+      await screen.findByRole('heading', { name: '요청하신 내용을 찾을 수 없습니다.' }),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: '회원 목록' }),
+    ).toHaveAttribute('href', '/admin/members');
+  });
+
+  it.each([
+    ['현장 등록', '2026-12-01 10:00', '등록', ['email: kim@example.com', 'regionCode: -']],
+    ['이름 정정', '2026-12-02 11:00', '수정', ['name: 김농 → 김농부']],
+    ['신고 누적', '2026-12-03 12:00', '정지', ['status: ACTIVE → SUSPENDED', 'reason: 신고 누적']],
+    ['소명 확인', '2026-12-04 13:00', '해제', ['status: SUSPENDED → ACTIVE']],
+    ['본인 요청 탈퇴', '2026-12-05 14:00', '탈퇴 처리', ['status: ACTIVE → WITHDRAWN']],
+    [
+      '우수 활동 확인',
+      '2026-12-06 15:00',
+      '등급 지정',
+      ['gradeCode: NORMAL → GOOD', 'lockedUntil: - → 2027-01-31'],
+    ],
+  ])(
+    '[MEM-06] Given 변경 이력(사유 %s), When 렌더, Then createdAt, adminName, 5절 "관리자 처리" 라벨, changes, reason이 보인다',
+    async (reason, createdAt, label, changes) => {
+      enter(detailApi());
+      const history = within(await screen.findByRole('region', { name: '변경 이력' }));
+      const reasonCell = await history.findByText(reason, { selector: 'td' });
+      const tableRow = reasonCell.closest('tr');
+      if (tableRow === null) {
+        throw new Error(`${reason} 행이 없습니다.`);
+      }
+      const cells = within(tableRow);
+
+      expect(cells.getByText(createdAt)).toBeVisible();
+      expect(cells.getByText('운영자')).toBeVisible();
+      expect(cells.getByText(label)).toBeVisible();
+      for (const change of changes) {
+        expect(cells.getByText(change)).toBeVisible();
+      }
+    },
+  );
+
+  it('[MEM-06] Given 변경 이력 0건, When 렌더, Then "변경 이력이 없습니다."다', async () => {
+    enter(detailApi({ history: [] }));
+
+    expect(await screen.findByText('변경 이력이 없습니다.')).toBeVisible();
+  });
+
+  it('[MEM-06] Given URL page=2, When 렌더, Then GET /api/admin/members/{id}/history에 page=1이다', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }), '/admin/members/12?page=2');
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(new URL(sent[0]?.url ?? '', 'http://localhost').searchParams.get('page')).toBe('1');
+  });
+});
+
+describe('회원 상세 /admin/members/:id 처리', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-06] Given [수정], When name만 바꾸고 reason을 넣어 저장, Then PATCH /api/admin/members/{id} 본문에 name과 reason만 있다. reason이 없으면 요청하지 않는다', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }));
+    const { user, dialog } = await openModal('수정');
+    await user.clear(dialog.getByLabelText('이름'));
+    await user.type(dialog.getByLabelText('이름'), '김농장');
+
+    await user.click(dialog.getByRole('button', { name: '저장' }));
+
+    expect(dialog.getByLabelText('수정 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(posts(sent, 'PATCH')).toHaveLength(0);
+
+    await user.type(dialog.getByLabelText('수정 사유'), '이름 정정');
+    await user.click(dialog.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(posts(sent, 'PATCH')).toHaveLength(1));
+    expect(posts(sent, 'PATCH')[0]?.body).toEqual({ name: '김농장', reason: '이름 정정' });
+  });
+
+  it('[MEM-06] Given [정지], When 사유 모달에서 사유 없이 확인, Then 요청하지 않는다. 사유를 넣으면 POST /api/admin/members/{id}/suspend 본문에 reason이 있다', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }));
+    const { user, dialog } = await openModal('정지');
+
+    await user.click(dialog.getByRole('button', { name: '정지' }));
+
+    expect(dialog.getByLabelText('정지 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(posts(sent)).toHaveLength(0);
+
+    await user.type(dialog.getByLabelText('정지 사유'), '신고 누적');
+    await user.click(dialog.getByRole('button', { name: '정지' }));
+
+    await waitFor(() => expect(posts(sent)).toHaveLength(1));
+    expect(posts(sent)[0]).toMatchObject({
+      url: '/api/admin/members/12/suspend',
+      body: { reason: '신고 누적' },
+    });
+  });
+
+  it.each<[string, Record<string, unknown>, () => Promise<void>]>([
+    [
+      '정지',
+      KIM,
+      async () => {
+        await confirmReason('정지', '정지 사유', '정지');
+      },
+    ],
+    [
+      '해제',
+      { ...KIM, status: 'SUSPENDED' },
+      async () => {
+        await confirmReason('해제', '해제 사유', '해제', '소명 확인');
+      },
+    ],
+    [
+      '탈퇴 처리',
+      KIM,
+      async () => {
+        await confirmReason('탈퇴 처리', '탈퇴 처리 사유', '탈퇴 처리', '본인 요청');
+      },
+    ],
+    [
+      '수정',
+      KIM,
+      async () => {
+        const { user, dialog } = await openModal('수정');
+        await user.type(dialog.getByLabelText('수정 사유'), '연락처 확인');
+        await user.click(dialog.getByRole('button', { name: '저장' }));
+      },
+    ],
+  ])(
+    '[MEM-06] Given %s 성공, When 확인, Then 토스트 "처리했습니다." 뒤 상세와 이력이 새로고침된다',
+    async (_action, detail, act) => {
+      const { fetchMock } = enter(detailApi({ detail: () => json(200, detail) }));
+
+      await act();
+
+      expect(await screen.findByRole('status')).toHaveTextContent('처리했습니다.');
+      await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+      await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    },
+  );
+
+  it('[MEM-06] Given 탈퇴 처리가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 문구가 보이고 /my/... 링크는 없다', async () => {
+    enter(detailApi({ actions: { withdraw: failure(409, 'WITHDRAW_BLOCKED') } }));
+
+    const { dialog } = await confirmReason('탈퇴 처리', '탈퇴 처리 사유', '탈퇴 처리', '본인 요청');
+
+    expect(await dialog.findByText(MESSAGES.WITHDRAW_BLOCKED)).toBeVisible();
+    expect(dialog.queryAllByRole('link')).toEqual([]);
+  });
+
+  it('[MEM-06] Given 처리 요청이 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 상세가 새로고침된다', async () => {
+    const { fetchMock } = enter(detailApi({ actions: { suspend: failure(409, 'INVALID_STATE') } }));
+
+    await confirmReason('정지', '정지 사유', '정지');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+  });
+
+  it('[MEM-06] Given 처리 요청이 409 CONFLICT_RETRY, When 확인, Then 3절 토스트 뒤 새로고침되고 요청은 1회다', async () => {
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(
+      detailApi({ sent, actions: { suspend: failure(409, 'CONFLICT_RETRY') } }),
+    );
+
+    await confirmReason('정지', '정지 사유', '정지');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.CONFLICT_RETRY);
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    expect(posts(sent)).toHaveLength(1);
+  });
+});
+
+describe('회원 상세 /admin/members/:id 등급 지정', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function fillGrade(lockedUntil: string) {
+    const { user, dialog } = await openModal('등급 지정');
+    await user.selectOptions(dialog.getByLabelText('등급'), 'BEST');
+    fireEvent.change(dialog.getByLabelText('만료일'), { target: { value: lockedUntil } });
+    await user.type(dialog.getByLabelText('지정 사유'), '우수 활동 확인');
+    return { user, dialog };
+  }
+
+  it('[GRD-03] Given USER ACTIVE, When [등급 지정] 모달 열기, Then gradeCode, lockedUntil, reason 입력이 있다', async () => {
+    enter(detailApi());
+    const { dialog } = await openModal('등급 지정');
+
+    expect(dialog.getByLabelText('등급')).toHaveProperty('name', 'gradeCode');
+    expect(dialog.getByLabelText('만료일')).toHaveProperty('name', 'lockedUntil');
+    expect(dialog.getByLabelText('지정 사유')).toHaveProperty('name', 'reason');
+  });
+
+  it('[GRD-03] Given lockedUntil이 todayKst()와 같음, When 제출, Then 요청하지 않고 "만료일은 오늘 다음 날 이후로 고르세요."다. 다음 날이면 통과한다 (PRD 10절 D5)', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }));
+    const { user, dialog } = await fillGrade(todayKst());
+
+    await user.click(dialog.getByRole('button', { name: '지정' }));
+
+    expect(dialog.getByLabelText('만료일')).toHaveAccessibleDescription(LOCKED_UNTIL_MESSAGE);
+    expect(posts(sent, 'PUT')).toHaveLength(0);
+
+    fireEvent.change(dialog.getByLabelText('만료일'), {
+      target: { value: addDays(todayKst(), 1) },
+    });
+    await user.click(dialog.getByRole('button', { name: '지정' }));
+
+    await waitFor(() => expect(posts(sent, 'PUT')).toHaveLength(1));
+  });
+
+  it("[GRD-03] Given 유효한 입력, When 제출, Then PUT /api/admin/members/{id}/grade 본문에 gradeCode, lockedUntil, reason이 있고 성공 뒤 토스트와 함께 ['admin', 'member', id]와 ['admin', 'memberHistory', id]가 무효화된다", async () => {
+    const sent: Sent[] = [];
+    const { client } = enter(detailApi({ sent }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const lockedUntil = addDays(todayKst(), 30);
+    const { user, dialog } = await fillGrade(lockedUntil);
+
+    await user.click(dialog.getByRole('button', { name: '지정' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('처리했습니다.');
+    expect(posts(sent, 'PUT')[0]?.body).toEqual({
+      gradeCode: 'BEST',
+      lockedUntil,
+      reason: '우수 활동 확인',
+    });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+  });
+
+  it.each([
+    ['gradeCode', '등급', '선택할 수 없는 값입니다. 목록에서 다시 고르세요.'],
+    ['lockedUntil', '만료일', '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.'],
+  ])(
+    '[GRD-03] Given 등급 지정이 400 INVALID_INPUT이고 fieldErrors에 %s, When 제출, Then 모달 안 그 입력 아래 서버 문구다',
+    async (field, label, message) => {
+      enter(detailApi({ grade: failure(400, 'INVALID_INPUT', [{ field, message }]) }));
+      const { user, dialog } = await fillGrade(addDays(todayKst(), 30));
+
+      await user.click(dialog.getByRole('button', { name: '지정' }));
+
+      await waitFor(() =>
+        expect(dialog.getByLabelText(label)).toHaveAccessibleDescription(message),
+      );
+    },
+  );
+});
+
+describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-11] Given [임시 비밀번호 발급], When 사유 없이 확인, Then 요청하지 않고 필수 문구다', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }));
+    const { user, dialog } = await openModal('임시 비밀번호 발급');
+
+    await user.click(dialog.getByRole('button', { name: '발급' }));
+
+    expect(dialog.getByLabelText('발급 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(posts(sent)).toHaveLength(0);
+  });
+
+  it('[MEM-11] Given 사유를 넣고 확인, When 성공, Then POST /api/admin/members/{id}/reset-password 본문에 reason이 있고 모달에 temporaryPassword, [복사], 4.21의 안내 문구가 보인다', async () => {
+    const sent: Sent[] = [];
+    enter(detailApi({ sent }));
+
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+
+    expect(await screen.findByText(TEMPORARY_PASSWORD)).toBeVisible();
+    const result = within(screen.getByRole('dialog'));
+    expect(result.getByRole('button', { name: '복사' })).toBeVisible();
+    expect(result.getByText(TEMPORARY_NOTICE)).toBeVisible();
+    expect(posts(sent)[0]).toMatchObject({
+      url: '/api/admin/members/12/reset-password',
+      body: { reason: '비밀번호 분실 문의' },
+    });
+  });
+
+  it('[MEM-11] Given 결과 모달, When 닫고 다시 엶, Then 임시 비밀번호가 보이지 않고 사유 입력부터다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi());
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+    await screen.findByText(TEMPORARY_PASSWORD);
+
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
+    await user.click(screen.getByRole('button', { name: '임시 비밀번호 발급' }));
+
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByLabelText('발급 사유')).toHaveValue('');
+    expect(screen.queryByText(TEMPORARY_PASSWORD)).not.toBeInTheDocument();
+  });
+
+  it('[MEM-11] Given 발급이 409 INVALID_STATE, When 응답, Then 3절 문구 토스트 뒤 상세가 새로고침된다', async () => {
+    const { fetchMock } = enter(
+      detailApi({ actions: { 'reset-password': failure(409, 'INVALID_STATE') } }),
+    );
+
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+  });
+
+  it("[MEM-11] Given 발급 성공, When 응답, Then 토스트가 뜨지 않고 ['admin', 'member', id]와 ['admin', 'memberHistory', id]가 무효화된다", async () => {
+    const { client, fetchMock } = enter(detailApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+
+    await screen.findByText(TEMPORARY_PASSWORD);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+});

@@ -1,0 +1,332 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import {
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  type Session,
+} from '../../testing/session';
+
+const KIM = {
+  id: 12,
+  email: 'kim@example.com',
+  name: '김농부',
+  phone: '010-1234-5678',
+  regionCode: '47',
+  regionName: '경북',
+  memberType: 'USER',
+  status: 'SUSPENDED',
+  gradeCode: 'GOOD',
+  gradeName: '우수',
+  gradeLockedUntil: null,
+  createdAt: '2026-11-03T09:00:00+09:00',
+  withdrawnAt: null,
+  termsAgreedAt: '2026-11-03T09:00:00+09:00',
+  privacyAgreedAt: '2026-11-03T09:00:00+09:00',
+  loginFailCount: 0,
+  loginLockedUntil: null,
+  activity: null,
+};
+
+const OPERATOR = {
+  ...KIM,
+  id: 2,
+  email: 'operator@example.com',
+  name: '운영자',
+  phone: null,
+  regionCode: null,
+  regionName: null,
+  memberType: 'ADMIN',
+  status: 'ACTIVE',
+  gradeCode: null,
+  gradeName: null,
+  createdAt: '2026-10-01T10:00:00+09:00',
+  termsAgreedAt: null,
+  privacyAgreedAt: null,
+};
+
+const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
+const EMPTY_MESSAGE = '조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요.';
+const DUPLICATE_EMAIL = '이미 가입된 이메일입니다.';
+
+type Answer = () => Response;
+type Sent = { method: string; url: string; body: unknown };
+
+function page(content: readonly unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+function membersApi({
+  members = [KIM, OPERATOR],
+  create = () => json(201, { ...KIM, id: 7, status: 'ACTIVE', gradeCode: 'SPROUT' }),
+  sent = [],
+}: {
+  members?: readonly unknown[];
+  create?: Answer;
+  sent?: Sent[];
+} = {}): ApiHandler {
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url.startsWith('/api/admin/members?')) {
+      sent.push(request);
+      return Promise.resolve(json(200, page(members)));
+    }
+    if (method === 'POST' && url === '/api/admin/members') {
+      sent.push(request);
+      return Promise.resolve(create());
+    }
+    if (method === 'GET' && url === '/api/admin/members/7') {
+      return Promise.resolve(json(200, { ...KIM, id: 7 }));
+    }
+    if (method === 'GET' && url.startsWith('/api/admin/members/7/history?')) {
+      return Promise.resolve(json(200, page([])));
+    }
+    if (method === 'GET' && url === '/api/codes/REGION') {
+      return Promise.resolve(json(200, [{ code: '47', codeName: '경북' }]));
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/admin/members', session: Session = 'ADMIN') {
+  return renderAt({ path, session, routes: <AppRoutes />, handle });
+}
+
+function listParams(sent: readonly Sent[]): Record<string, string>[] {
+  return sent
+    .filter((request) => request.method === 'GET')
+    .map((request) => Object.fromEntries(new URL(request.url, 'http://localhost').searchParams));
+}
+
+async function row(name: string): Promise<HTMLElement> {
+  const link = await screen.findByRole('link', { name });
+  const tableRow = link.closest('tr');
+  if (tableRow === null) {
+    throw new Error(`${name} 행이 없습니다.`);
+  }
+  return tableRow;
+}
+
+async function openCreate() {
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole('button', { name: '회원 등록' }));
+  const dialog = within(await screen.findByRole('dialog'));
+  return { user, dialog };
+}
+
+type CreateInput = { region?: string };
+
+async function fillCreate({ region }: CreateInput = {}) {
+  const { user, dialog } = await openCreate();
+  await user.type(dialog.getByLabelText('이메일'), 'new@example.com');
+  await user.type(dialog.getByLabelText('비밀번호'), 'farm1234!');
+  await user.type(dialog.getByLabelText('이름'), '박새싹');
+  await user.type(dialog.getByLabelText('연락처'), '010-2222-3333');
+  await user.selectOptions(dialog.getByLabelText('회원 유형'), 'USER');
+  await user.type(dialog.getByLabelText('등록 사유'), '현장 등록 요청');
+  if (region !== undefined) {
+    await within(dialog.getByLabelText('지역')).findByRole('option', { name: region });
+    await user.selectOptions(dialog.getByLabelText('지역'), region);
+  }
+  return { user, dialog };
+}
+
+describe('회원 목록 /admin/members', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-06] Given MemberAdminDetail 목록, When 렌더, Then 행에 id, email, name(/admin/members/:id 링크), memberType 라벨, status 배지, gradeCode 배지, createdAt이 보인다', async () => {
+    enter(membersApi());
+    const cells = within(await row('김농부'));
+
+    expect(cells.getByText('12')).toBeVisible();
+    expect(cells.getByText('kim@example.com')).toBeVisible();
+    expect(cells.getByRole('link', { name: '김농부' })).toHaveAttribute(
+      'href',
+      '/admin/members/12',
+    );
+    expect(cells.getByText('일반회원')).toBeVisible();
+    expect(cells.getByText('정지')).toBeVisible();
+    expect(cells.getByText('우수')).toBeVisible();
+    expect(cells.getByText('2026-11-03')).toBeVisible();
+  });
+
+  it('[MEM-06] Given gradeCode null(관리자), When 렌더, Then 등급 칸이 "-"다', async () => {
+    enter(membersApi());
+    const cells = within(await row('운영자'));
+    const header = screen.getAllByRole('columnheader').map((cell) => cell.textContent);
+
+    expect(cells.getByText('관리자')).toBeVisible();
+    expect(cells.getAllByRole('cell')[header.indexOf('등급')]).toHaveTextContent(/^-$/);
+  });
+
+  it('[MEM-06] Given URL keyword=kim&status=SUSPENDED&gradeCode=GOOD&memberType=USER&page=2, When 렌더, Then GET /api/admin/members에 같은 키와 page=1이다', async () => {
+    const sent: Sent[] = [];
+    enter(
+      membersApi({ sent }),
+      '/admin/members?keyword=kim&status=SUSPENDED&gradeCode=GOOD&memberType=USER&page=2',
+    );
+
+    await row('김농부');
+
+    expect(listParams(sent)).toEqual([
+      { keyword: 'kim', status: 'SUSPENDED', gradeCode: 'GOOD', memberType: 'USER', page: '1' },
+    ]);
+  });
+
+  it('[MEM-06] Given 필터 변경, When 적용, Then page가 1이 된다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(membersApi({ sent }), '/admin/members?page=3');
+    await row('김농부');
+    const filters = within(screen.getByRole('form', { name: '회원 검색' }));
+
+    await user.selectOptions(filters.getByLabelText('상태'), 'ACTIVE');
+    await user.type(filters.getByLabelText('검색어'), 'kim');
+    await user.click(filters.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin/members?keyword=kim&status=ACTIVE'));
+    await waitFor(() =>
+      expect(listParams(sent).at(-1)).toEqual({ keyword: 'kim', status: 'ACTIVE', page: '0' }),
+    );
+    expect(listParams(sent)[0]).toEqual({ page: '2' });
+  });
+
+  it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요."다', async () => {
+    enter(membersApi({ members: [] }));
+
+    expect(await screen.findByText(EMPTY_MESSAGE)).toBeVisible();
+  });
+
+  it('[MEM-06] Given USER, When /admin/members 진입, Then 권한 없음 화면이다', async () => {
+    const { fetchMock } = enter(membersApi(), '/admin/members', 'USER');
+
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(requestsOf(fetchMock).some((request) => request.includes('/api/admin/'))).toBe(false);
+  });
+});
+
+describe('관리자 사이드바 /admin/members', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 사이드바에 sm:sticky sm:top-[4.5rem] sm:h-[calc(100vh-5rem)] 클래스가 있다 (UI_GUIDE 사이드바 행)', async () => {
+    enter(membersApi());
+
+    const sidebar = await screen.findByRole('complementary');
+
+    expect(sidebar).toHaveClass('sm:sticky', 'sm:top-[4.5rem]', 'sm:h-[calc(100vh-5rem)]');
+    expect(within(sidebar).getByRole('link', { name: '회원 목록' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+});
+
+describe('회원 등록 모달 /admin/members', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each<[string, CreateInput, Record<string, string>]>([
+    ['지역을 고르지 않음', {}, {}],
+    ['지역을 고름', { region: '경북' }, { regionCode: '47' }],
+  ])(
+    '[MEM-07] Given [회원 등록] 모달(%s), When email, password, name, phone, memberType, reason을 채워 제출, Then POST /api/admin/members 본문에 그 값이 있고 regionCode는 고른 경우에만 있다',
+    async (_case, input, region) => {
+      const sent: Sent[] = [];
+      enter(membersApi({ sent }));
+      const { user, dialog } = await fillCreate(input);
+
+      await user.click(dialog.getByRole('button', { name: '등록' }));
+
+      await waitFor(() =>
+        expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1),
+      );
+      expect(sent.find((request) => request.method === 'POST')?.body).toEqual({
+        email: 'new@example.com',
+        password: 'farm1234!',
+        name: '박새싹',
+        phone: '010-2222-3333',
+        memberType: 'USER',
+        reason: '현장 등록 요청',
+        ...region,
+      });
+    },
+  );
+
+  it('[MEM-07] Given memberType이나 reason이 비어 있음, When 제출, Then 요청하지 않고 필수 문구다', async () => {
+    const sent: Sent[] = [];
+    enter(membersApi({ sent }));
+    const { user, dialog } = await openCreate();
+    await user.type(dialog.getByLabelText('이메일'), 'new@example.com');
+    await user.type(dialog.getByLabelText('비밀번호'), 'farm1234!');
+    await user.type(dialog.getByLabelText('이름'), '박새싹');
+    await user.type(dialog.getByLabelText('연락처'), '010-2222-3333');
+
+    await user.click(dialog.getByRole('button', { name: '등록' }));
+
+    expect(dialog.getByLabelText('회원 유형')).toHaveAccessibleDescription(REQUIRED);
+    expect(dialog.getByLabelText('등록 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(sent.some((request) => request.method === 'POST')).toBe(false);
+  });
+
+  it('[MEM-07] Given email 형식 위반, When blur, Then 5절 email 문구다', async () => {
+    enter(membersApi());
+    const { user, dialog } = await openCreate();
+
+    await user.type(dialog.getByLabelText('이메일'), 'kim@');
+    await user.tab();
+
+    expect(dialog.getByLabelText('이메일')).toHaveAccessibleDescription(EMAIL_MESSAGE);
+  });
+
+  it("[MEM-07] Given 등록 성공(응답 id 7), When 제출, Then 모달이 닫히고 토스트 \"회원을 등록했습니다.\" 뒤 /admin/members/7로 이동하고 ['admin', 'members']가 무효화된다", async () => {
+    const { client } = enter(membersApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { user, dialog } = await fillCreate();
+
+    await user.click(dialog.getByRole('button', { name: '등록' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('회원을 등록했습니다.');
+    await waitFor(() => expect(currentLocation()).toBe('/admin/members/7'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
+  });
+
+  it('[MEM-07] Given 등록이 409 DUPLICATE이고 fieldErrors에 email, When 제출, Then 모달 안 email 아래 서버 문구이고 입력값이 유지된다', async () => {
+    enter(
+      membersApi({
+        create: () =>
+          json(409, {
+            code: 'DUPLICATE',
+            message: '',
+            fieldErrors: [{ field: 'email', message: DUPLICATE_EMAIL }],
+          }),
+      }),
+    );
+    const { user, dialog } = await fillCreate();
+
+    await user.click(dialog.getByRole('button', { name: '등록' }));
+
+    await waitFor(() =>
+      expect(dialog.getByLabelText('이메일')).toHaveAccessibleDescription(DUPLICATE_EMAIL),
+    );
+    expect(dialog.getByLabelText('이메일')).toHaveValue('new@example.com');
+    expect(dialog.getByLabelText('등록 사유')).toHaveValue('현장 등록 요청');
+    expect(currentLocation()).toBe('/admin/members');
+  });
+});
