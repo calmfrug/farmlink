@@ -21,10 +21,10 @@ describe('App', () => {
 
     expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
     expect(navigate).not.toHaveBeenCalled();
-    expect(fetchMock.mock.calls.map(([input]) => urlOf(input))).toEqual([
-      '/api/auth/csrf',
-      '/api/members/me',
-    ]);
+    const sessionRequests = fetchMock.mock.calls
+      .map(([input]) => urlOf(input))
+      .filter((url) => url.startsWith('/api/auth/') || url.startsWith('/api/members/'));
+    expect(sessionRequests).toEqual(['/api/auth/csrf', '/api/members/me']);
   });
 
   it('(ID 없음) Given 로그인한 USER가 /my에 있음, When me 재조회가 401, Then 캐시가 비고 /login?next=%2Fmy로 이동한다', async () => {

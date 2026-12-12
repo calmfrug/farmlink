@@ -69,3 +69,19 @@ export const agreeTermsRule: Rule<boolean> = (value) =>
 
 export const agreePrivacyRule: Rule<boolean> = (value) =>
   value ? null : '개인정보 수집·이용에 동의해야 가입할 수 있습니다.';
+
+const NON_NEGATIVE_INT = /^\d+$/;
+const INT_MAX = 2_147_483_647;
+
+export function isNonNegativeInt(value: string): boolean {
+  return NON_NEGATIVE_INT.test(value) && Number(value) <= INT_MAX;
+}
+
+export const minWageRule: Rule<string> = (value) =>
+  value === '' || isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
+
+const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
+
+export function dateRangeRule(from: string, to: string): string | null {
+  return from !== '' && to !== '' && from > to ? RANGE_MESSAGE : null;
+}

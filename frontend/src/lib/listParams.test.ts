@@ -6,6 +6,7 @@ const SCHEMA: ListSchema = {
     sort: { kind: 'oneOf', values: ['latest', 'wageDesc', 'workDateAsc'] },
     dateFrom: { kind: 'date' },
     dateTo: { kind: 'date' },
+    minWage: { kind: 'nonNegativeInt' },
   },
   ranges: [['dateFrom', 'dateTo']],
 };
@@ -22,6 +23,10 @@ describe('listParams', () => {
     ['dateFrom=2026-13-01', { page: 1, values: {} }],
     ['dateFrom=2026-02-30&page=2', { page: 2, values: {} }],
     ['dateFrom=12/07', { page: 1, values: {} }],
+    ['minWage=-1', { page: 1, values: {} }],
+    ['minWage=1.5', { page: 1, values: {} }],
+    ['minWage=99999999999', { page: 1, values: {} }],
+    ['minWage=100000', { page: 1, values: { minWage: '100000' } }],
     [
       'page=2&sort=wageDesc&dateFrom=2026-12-07',
       {

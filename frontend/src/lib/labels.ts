@@ -55,6 +55,17 @@ export const GRADE = {
   BEST: { label: '최우수', tone: 'accent' },
 } as const satisfies Record<string, BadgeLabel>;
 
+function isGradeCode(code: string): code is keyof typeof GRADE {
+  return Object.hasOwn(GRADE, code);
+}
+
+export function gradeBadge(code: string | null | undefined): BadgeLabel {
+  if (code === undefined || code === null) {
+    return { label: '-', tone: 'neutral' };
+  }
+  return isGradeCode(code) ? GRADE[code] : { label: code, tone: 'neutral' };
+}
+
 export const CANCELED_BY = {
   APPLICANT: '본인',
   POSTER: '구인자',

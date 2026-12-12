@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   agreePrivacyRule,
   agreeTermsRule,
+  dateRangeRule,
   emailRule,
+  minWageRule,
   nameRule,
   passwordRule,
   phoneRule,
@@ -109,5 +111,33 @@ describe('회원 입력 규칙', () => {
     expect(agreePrivacyRule(false)).toBe('개인정보 수집·이용에 동의해야 가입할 수 있습니다.');
     expect(agreeTermsRule(true)).toBeNull();
     expect(agreePrivacyRule(true)).toBeNull();
+  });
+});
+
+const MIN_WAGE_MESSAGE = '0 이상의 숫자만 입력하세요.';
+const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
+
+describe('공고 검색 입력 규칙', () => {
+  it.each([
+    ['음수', '-1'],
+    ['소수', '1.5'],
+    ['숫자가 아님', '만원'],
+  ])('[JOB-03] Given minWage가 %s, When blur, Then 5절 minWage 문구다', (_name, value) => {
+    expect(minWageRule(value)).toBe(MIN_WAGE_MESSAGE);
+  });
+
+  it.each([
+    ['비어 있음(선택 입력)', ''],
+    ['0', '0'],
+    ['양의 정수', '120000'],
+  ])('[JOB-03] Given minWage가 %s, When blur, Then 통과한다', (_name, value) => {
+    expect(minWageRule(value)).toBeNull();
+  });
+
+  it('[JOB-03] Given dateFrom > dateTo, When 기간 검사, Then 5절 기간 문구이고 같거나 한쪽이 비면 통과한다', () => {
+    expect(dateRangeRule('2026-12-10', '2026-12-09')).toBe(RANGE_MESSAGE);
+    expect(dateRangeRule('2026-12-10', '2026-12-10')).toBeNull();
+    expect(dateRangeRule('2026-12-10', '')).toBeNull();
+    expect(dateRangeRule('', '2026-12-09')).toBeNull();
   });
 });
