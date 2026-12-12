@@ -12,6 +12,8 @@ import {
 } from '../../testing/session';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.';
+const MISMATCH = '비밀번호가 일치하지 않습니다.';
 const TERMS = '이용약관에 동의합니다 (필수)';
 const PRIVACY = '개인정보 수집·이용에 동의합니다 (필수)';
 const TERMS_TEXT =
@@ -64,6 +66,7 @@ function enter(handle: ApiHandler) {
 async function fillValid(user: UserEvent, { agree = true } = {}) {
   await user.type(await screen.findByLabelText('이메일'), 'farmer@example.com');
   await user.type(screen.getByLabelText('비밀번호'), 'farm1234');
+  await user.type(screen.getByLabelText('비밀번호 확인'), 'farm1234');
   await user.type(screen.getByLabelText('이름'), '김농부');
   await user.type(screen.getByLabelText('연락처'), '010-1234-5678');
   if (agree) {
@@ -93,6 +96,95 @@ describe('가입 화면', () => {
     expect(bodies).toHaveLength(1);
     expect(client.getQueryData(meQueryKey)).toBeNull();
     expect(screen.getByText('가입했습니다. 로그인하세요.')).toBeVisible();
+  });
+
+  it('[MEM-01] Given 가입 화면, When 렌더, Then "비밀번호 확인" 입력칸이 비밀번호 바로 다음에 있다', async () => {
+    enter(signupAnswering().handle);
+    const password = await screen.findByLabelText('비밀번호');
+    const confirm = screen.getByLabelText('비밀번호 확인');
+    const inputs = within(screen.getByRole('form', { name: '가입' })).getAllByLabelText(/./, {
+      selector: 'input',
+    });
+
+    expect(confirm).toHaveAttribute('type', 'password');
+    expect(confirm).toHaveAttribute('autocomplete', 'new-password');
+    expect(inputs.indexOf(confirm)).toBe(inputs.indexOf(password) + 1);
+  });
+
+  it('[MEM-01] Given 가입 화면, When 렌더, Then 비밀번호 안내 문구가 보이고 비밀번호 입력의 aria-describedby가 그 문구를 가리킨다', async () => {
+    enter(signupAnswering().handle);
+
+    const password = await screen.findByLabelText('비밀번호');
+
+    expect(screen.getByText(PASSWORD_HINT)).toBeVisible();
+    expect(password).toHaveAccessibleDescription(PASSWORD_HINT);
+  });
+
+  it('[MEM-01] Given 비밀번호 규칙 위반, When blur, Then 오류 문구가 보이고 안내 문구는 보이지 않는다', async () => {
+    enter(signupAnswering().handle);
+    const user = userEvent.setup();
+    const password = await screen.findByLabelText('비밀번호');
+
+    await user.type(password, 'short');
+    await user.tab();
+
+    expect(password).toHaveAccessibleDescription(
+      '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.',
+    );
+    expect(screen.queryByText(PASSWORD_HINT)).not.toBeInTheDocument();
+  });
+
+  it('[MEM-01] Given 비밀번호 확인이 비어 있음, When 제출, Then 확인 칸 아래 필수 문구가 보이고 요청하지 않는다', async () => {
+    const { handle, bodies } = signupAnswering();
+    enter(handle);
+    const user = userEvent.setup();
+    await fillValid(user);
+    await user.clear(screen.getByLabelText('비밀번호 확인'));
+
+    await user.click(submitButton());
+
+    expect(screen.getByLabelText('비밀번호 확인')).toHaveAccessibleDescription(REQUIRED);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('[MEM-01] Given 확인이 비밀번호와 다름, When 제출, Then "비밀번호가 일치하지 않습니다."가 보이고 요청하지 않는다', async () => {
+    const { handle, bodies } = signupAnswering();
+    enter(handle);
+    const user = userEvent.setup();
+    await fillValid(user);
+    await user.type(screen.getByLabelText('비밀번호 확인'), 'x');
+
+    await user.click(submitButton());
+
+    expect(screen.getByLabelText('비밀번호 확인')).toHaveAccessibleDescription(MISMATCH);
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('[MEM-01] Given 확인 불일치 오류가 보이는 상태, When 비밀번호를 확인 값과 같게 고침, Then 확인 칸 오류가 사라진다', async () => {
+    enter(signupAnswering().handle);
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('비밀번호'), 'farm1234');
+    const confirm = screen.getByLabelText('비밀번호 확인');
+    await user.type(confirm, 'farm12345');
+    await user.tab();
+    expect(confirm).toHaveAccessibleDescription(MISMATCH);
+
+    await user.type(screen.getByLabelText('비밀번호'), '5');
+
+    expect(confirm).not.toHaveAccessibleDescription();
+    expect(confirm).not.toHaveAttribute('aria-invalid');
+  });
+
+  it('[MEM-01] Given 비밀번호와 확인이 같은 유효한 입력, When 제출, Then POST /api/auth/signup 본문에 passwordConfirm이 없다', async () => {
+    const { handle, bodies } = signupAnswering();
+    enter(handle);
+    const user = userEvent.setup();
+    await fillValid(user);
+
+    await user.click(submitButton());
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).not.toHaveProperty('passwordConfirm');
   });
 
   it('[MEM-01] Given 가입 화면에서 동의 체크박스 두 개를 체크, When regionCode를 고르지 않고 제출, Then 요청 본문에 regionCode가 없고 가입된다 (선택 입력)', async () => {
@@ -177,7 +269,7 @@ describe('가입 화면', () => {
 
     await user.click(submitButton());
 
-    for (const label of ['이메일', '비밀번호', '이름', '연락처']) {
+    for (const label of ['이메일', '비밀번호', '비밀번호 확인', '이름', '연락처']) {
       expect(screen.getByLabelText(label)).toHaveAccessibleDescription(REQUIRED);
     }
     expect(screen.getByLabelText('이메일')).toHaveFocus();

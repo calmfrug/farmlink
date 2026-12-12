@@ -15,6 +15,7 @@ import {
   lockedUntilRule,
   minWageRule,
   nameRule,
+  passwordConfirmRule,
   passwordRule,
   optionalReasonRule,
   periodRule,
@@ -129,6 +130,13 @@ describe('회원 입력 규칙', () => {
     expect(agreePrivacyRule(false)).toBe('개인정보 수집·이용에 동의해야 가입할 수 있습니다.');
     expect(agreeTermsRule(true)).toBeNull();
     expect(agreePrivacyRule(true)).toBeNull();
+  });
+
+  it('[MEM-01] Given 비밀번호 확인, When 비밀번호와 같음·다름, Then 같으면 null이고 다르면 5절 passwordConfirm 문구다', () => {
+    expect(passwordConfirmRule('farm1234', { password: 'farm1234' })).toBeNull();
+    expect(passwordConfirmRule('farm1235', { password: 'farm1234' })).toBe(
+      '비밀번호가 일치하지 않습니다.',
+    );
   });
 });
 

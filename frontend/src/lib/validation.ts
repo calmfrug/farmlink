@@ -52,6 +52,9 @@ export const passwordRule: Rule<string> = (value) =>
       )
     : null;
 
+export const passwordConfirmRule: FormRule<string, { password: string }> = (value, { password }) =>
+  value === password ? null : '비밀번호가 일치하지 않습니다.';
+
 export const newPasswordRule: Rule<string> = passwordRule;
 
 export const nameRule: Rule<string> = (value) => {
