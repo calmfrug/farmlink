@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import type { FieldError } from '../api/client';
+import { useToast } from '../components/Toast';
+import { errorView } from './errors';
 import { validate, type FieldErrors, type Rules } from './validation';
 
 export type Form<T> = {
   values: T;
   errors: FieldErrors<T>;
+  formError: string | null;
   change: <K extends keyof T>(key: K, value: T[K]) => void;
   blur: (key: keyof T) => void;
-  validateAll: (element: HTMLFormElement) => boolean;
-  showServerErrors: (fieldErrors: readonly FieldError[], element: HTMLFormElement) => boolean;
+  validateForSubmit: (element: HTMLFormElement) => boolean;
+  showError: (error: unknown, element: HTMLFormElement) => void;
+  showFormError: (message: string) => void;
 };
 
 function isFieldOf<T extends object>(values: T, field: string): field is Extract<keyof T, string> {
@@ -33,8 +37,10 @@ function focusFirstInvalid<T>(element: HTMLFormElement, errors: FieldErrors<T>):
 }
 
 export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> {
+  const toast = useToast();
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors<T>>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   function check<K extends keyof T>(key: K, value: T[K]): string | undefined {
     for (const rule of rules[key] ?? []) {
@@ -57,14 +63,15 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
     setErrors((current) => ({ ...current, [key]: check(key, values[key]) }));
   }
 
-  function validateAll(element: HTMLFormElement): boolean {
+  function validateForSubmit(element: HTMLFormElement): boolean {
     const next = validate(values, rules);
     setErrors(next);
+    setFormError(null);
     focusFirstInvalid(element, next);
     return Object.keys(next).length === 0;
   }
 
-  function showServerErrors(fieldErrors: readonly FieldError[], element: HTMLFormElement): boolean {
+  function showFieldErrors(fieldErrors: readonly FieldError[], element: HTMLFormElement): boolean {
     const next: FieldErrors<T> = {};
     let allShown = fieldErrors.length > 0;
     for (const fieldError of fieldErrors) {
@@ -79,5 +86,34 @@ export function useForm<T extends object>(initial: T, rules: Rules<T>): Form<T> 
     return allShown;
   }
 
-  return { values, errors, change, blur, validateAll, showServerErrors };
+  function showError(error: unknown, element: HTMLFormElement): void {
+    const view = errorView(error, 'form');
+    switch (view.display) {
+      case 'field':
+        if (!showFieldErrors(view.fieldErrors, element)) {
+          setFormError(view.message);
+        }
+        return;
+      case 'form':
+        setFormError(view.message);
+        return;
+      case 'toast':
+      case 'area':
+      case 'forbidden':
+      case 'notFound':
+      case 'redirect':
+        toast.show(view.message, 'error');
+    }
+  }
+
+  return {
+    values,
+    errors,
+    formError,
+    change,
+    blur,
+    validateForSubmit,
+    showError,
+    showFormError: setFormError,
+  };
 }

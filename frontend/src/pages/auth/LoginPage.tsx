@@ -6,8 +6,6 @@ import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { useToast } from '../../components/Toast';
-import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
 
@@ -19,9 +17,7 @@ export function LoginPage() {
   const titleId = useId();
   const [params] = useSearchParams();
   const { login } = useAuth();
-  const toast = useToast();
   const form = useForm<LoginRequest>({ email: '', password: '' }, RULES);
-  const [formError, setFormError] = useState<string | null>(null);
   const [locked, setLocked] = useState(false);
 
   useEffect(() => {
@@ -34,34 +30,17 @@ export function LoginPage() {
 
   function showError(error: unknown, element: HTMLFormElement): void {
     if (error instanceof ApiError && error.status === 401) {
-      setFormError(WRONG_CREDENTIALS);
+      form.showFormError(WRONG_CREDENTIALS);
       return;
     }
-    const view = errorView(error, 'form');
-    switch (view.display) {
-      case 'form':
-        setFormError(view.message);
-        setLocked(error instanceof ApiError && error.code === 'LOGIN_LOCKED');
-        return;
-      case 'field':
-        if (!form.showServerErrors(view.fieldErrors, element)) {
-          setFormError(view.message);
-        }
-        return;
-      case 'toast':
-      case 'area':
-      case 'forbidden':
-      case 'notFound':
-      case 'redirect':
-        toast.show(view.message, 'error');
-    }
+    setLocked(error instanceof ApiError && error.code === 'LOGIN_LOCKED');
+    form.showError(error, element);
   }
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const element = event.currentTarget;
-    setFormError(null);
-    if (!form.validateAll(element)) {
+    if (!form.validateForSubmit(element)) {
       return;
     }
     login.mutate(form.values, { onError: (error) => showError(error, element) });
@@ -83,7 +62,7 @@ export function LoginPage() {
         onSubmit={submit}
         className="mt-6 flex flex-col gap-6 rounded-3xl bg-surface p-6"
       >
-        {formError !== null && <FormErrorBox message={formError} />}
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
           label="이메일"
           name="email"
