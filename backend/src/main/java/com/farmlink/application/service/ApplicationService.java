@@ -434,14 +434,14 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<ScheduleItem> getSchedules(Long applicationId, Long actorId) {
-    ApplicationRow row = mapper.findRowById(applicationId, today());
+    LocalDate today = today();
+    ApplicationRow row = mapper.findRowById(applicationId, today);
     if (row == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (!actorId.equals(row.applicantId()) && !actorId.equals(row.posterId())) {
       throw notParty(row.jobId(), actorId);
     }
-    LocalDate today = today();
     boolean viewerIsPoster = actorId.equals(row.posterId());
     return mapper.findSchedulesByApplication(applicationId).stream()
         .map(schedule -> toScheduleItem(schedule, viewerIsPoster, today))
