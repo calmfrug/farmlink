@@ -107,6 +107,12 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
   const form = useForm(initial, FILTER_RULES);
   const [rangeError, setRangeError] = useState<string | null>(null);
 
+  function reset(): void {
+    form.reset();
+    setRangeError(null);
+    onReset();
+  }
+
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (!form.validateForSubmit(event.currentTarget)) {
@@ -168,7 +174,7 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
         />
         <div className="flex gap-2 self-end">
           <Button type="submit">검색</Button>
-          <Button variant="secondary" onClick={onReset}>
+          <Button variant="secondary" onClick={reset}>
             초기화
           </Button>
         </div>
@@ -278,6 +284,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   const schema = listSchema(codes);
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
+  const filters = filterValuesOf(query);
 
   function changePage(next: number): void {
     setSearch((current) => {
@@ -290,9 +297,9 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   return (
     <>
       <FilterBar
-        key={search.toString()}
+        key={JSON.stringify(filters)}
         codes={codes}
-        initial={filterValuesOf(query)}
+        initial={filters}
         urlRangeError={request.kind === 'invalidRange' ? request.message : null}
         onSearch={(values) => setSearch(changeFilters(search, values))}
         onReset={() => setSearch(new URLSearchParams())}
