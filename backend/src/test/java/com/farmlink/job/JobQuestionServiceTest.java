@@ -156,6 +156,18 @@ class JobQuestionServiceTest {
   }
 
   @Test
+  @DisplayName("[JOB-07] 구인자 본인의 답변은 공고 조회 가능 여부(requireViewable)를 보지 않는다")
+  void posterAnswerSkipsViewableCheck() {
+    givenViewableJob(POSTER_ID);
+    when(mapper.findRowById(QUESTION_ID)).thenReturn(row(null), row(ANSWER));
+    when(mapper.answerIfUnanswered(QUESTION_ID, ANSWER, NOW)).thenReturn(1);
+
+    service.answer(JOB_ID, QUESTION_ID, POSTER_ID, new JobAnswerRequest(ANSWER));
+
+    verify(jobService, never()).requireViewable(any(), any());
+  }
+
+  @Test
   @DisplayName("[JOB-07] 조회할 수 있는 공고의 구인자가 아닌 회원이 답변하면 403 FORBIDDEN이고 UPDATE하지 않는다")
   void answerByNonPosterIsForbidden() {
     givenViewableJob(ASKER_ID);
