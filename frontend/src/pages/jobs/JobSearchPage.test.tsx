@@ -1,0 +1,310 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { currentLocation, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const CODES: Record<string, { code: string; codeName: string }[]> = {
+  REGION: [
+    { code: '46', codeName: '전남' },
+    { code: '47', codeName: '경북' },
+  ],
+  CROP: [{ code: 'APPLE', codeName: '사과' }],
+  WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
+};
+
+const JOB = {
+  id: 101,
+  title: '사과 수확 일손 구합니다',
+  regionCode: '47',
+  regionName: '경북',
+  cropCode: 'APPLE',
+  cropName: '사과',
+  workTypeCode: 'HARVEST',
+  workTypeName: '수확',
+  firstWorkDate: '2026-12-10',
+  lastWorkDate: '2026-12-14',
+  workDayCount: 3,
+  dailyWage: 120000,
+  headcount: 5,
+  remainingHeadcount: 2,
+  status: 'OPEN',
+  posterId: 12,
+  posterName: '김농부',
+  posterGradeCode: 'GOOD',
+  posterAvgRating: 4.6,
+  thumbnailFileId: 55,
+  createdAt: '2026-12-07T09:40:00+09:00',
+  editable: null,
+  deletable: null,
+};
+
+const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
+
+function page(content: unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+function searchApi(search: () => Response = () => json(200, page([JOB]))): ApiHandler {
+  return ({ method, url }) => {
+    const code = /^\/api\/codes\/(\w+)$/.exec(url)?.[1];
+    if (method === 'GET' && code !== undefined && code in CODES) {
+      return Promise.resolve(json(200, CODES[code]));
+    }
+    if (method === 'GET' && url.startsWith('/api/jobs?')) {
+      return Promise.resolve(search());
+    }
+    return undefined;
+  };
+}
+
+function enter(path: string, handle: ApiHandler = searchApi()) {
+  return renderAt({ path, session: 'guest', routes: <AppRoutes />, handle });
+}
+
+function searchRequests(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchParams[] {
+  return requestsOf(fetchMock)
+    .filter((request) => request.startsWith('GET /api/jobs?'))
+    .map((request) => new URLSearchParams(request.slice('GET /api/jobs?'.length)));
+}
+
+async function card(title: string): Promise<HTMLElement> {
+  const link = await screen.findByRole('link', { name: title });
+  const item = link.closest('li');
+  if (item === null) {
+    throw new Error('카드가 목록 항목 안에 없습니다.');
+  }
+  return item;
+}
+
+function searchParams(): URLSearchParams {
+  const location = currentLocation() ?? '';
+  return new URLSearchParams(location.slice(location.indexOf('?') + 1));
+}
+
+describe('공고 검색 /jobs', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-03] Given 공고 목록 응답, When 렌더, Then 카드에 4.4 카드 필드가 보인다', async () => {
+    enter('/jobs');
+
+    const item = within(await card(JOB.title));
+
+    expect(item.getByText('모집중')).toBeVisible();
+    expect(item.getByText('경북')).toBeVisible();
+    expect(item.getByText('사과')).toBeVisible();
+    expect(item.getByText('수확')).toBeVisible();
+    expect(item.getByText('2026-12-10 외 2일')).toBeVisible();
+    expect(item.getByText('일당 120,000원')).toBeVisible();
+    expect(item.getByText('남은 2 / 5명')).toBeVisible();
+    expect(item.getByText('구인자 김농부')).toBeVisible();
+    expect(item.getByText('우수')).toBeVisible();
+    expect(item.getByText('★4.6')).toBeVisible();
+  });
+
+  it.each([
+    [3, '2026-12-10 외 2일'],
+    [1, '2026-12-10'],
+  ])(
+    '[JOB-03] Given workDayCount %i인 공고, When 렌더, Then 작업일이 "%s"다',
+    async (workDayCount, expected) => {
+      enter(
+        '/jobs',
+        searchApi(() => json(200, page([{ ...JOB, workDayCount }]))),
+      );
+
+      const item = within(await card(JOB.title));
+
+      expect(item.getByText(expected)).toBeVisible();
+      expect(item.queryByText(/외 \d+일/)).toBe(workDayCount === 1 ? null : item.getByText(expected));
+    },
+  );
+
+  it('[JOB-03] Given posterAvgRating null, When 렌더, Then "-"다', async () => {
+    enter(
+      '/jobs',
+      searchApi(() => json(200, page([{ ...JOB, posterAvgRating: null }]))),
+    );
+
+    const item = within(await card(JOB.title));
+
+    expect(item.getByText('★-')).toBeVisible();
+  });
+
+  it('[JOB-03] Given thumbnailFileId 있음과 없음, When 렌더, Then 있으면 /api/files/{id} 이미지가 있고 없으면 이미지가 없다', async () => {
+    const other = { ...JOB, id: 102, title: '배 적과 일손', thumbnailFileId: null };
+    enter(
+      '/jobs',
+      searchApi(() => json(200, page([JOB, other]))),
+    );
+
+    const withThumbnail = within(await card(JOB.title));
+    const withoutThumbnail = within(await card(other.title));
+
+    expect(withThumbnail.getByRole('img')).toHaveAttribute('src', '/api/files/55');
+    expect(withoutThumbnail.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given URL regionCode=47&sort=wageDesc&page=2, When 렌더, Then GET /api/jobs에 같은 키와 page=1을 보내고 size는 보내지 않는다', async () => {
+    const { fetchMock } = enter('/jobs?regionCode=47&sort=wageDesc&page=2');
+
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
+      { page: '1', regionCode: '47', sort: 'wageDesc' },
+    ]);
+  });
+
+  it('[JOB-03] Given 필터 값을 바꾸고, When [검색], Then 값이 URL에 쓰이고 page가 1이 된다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?sort=wageDesc&page=3');
+    await card(JOB.title);
+
+    await user.selectOptions(screen.getByLabelText('지역'), '47');
+    await user.selectOptions(screen.getByLabelText('작물'), 'APPLE');
+    fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-10' } });
+    await user.type(screen.getByLabelText('최소 일당'), '100000');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() =>
+      expect(Object.fromEntries(searchParams())).toEqual({
+        sort: 'wageDesc',
+        regionCode: '47',
+        cropCode: 'APPLE',
+        dateFrom: '2026-12-10',
+        minWage: '100000',
+      }),
+    );
+  });
+
+  it('[JOB-03] Given 쿼리가 있는 URL, When [초기화], Then 쿼리가 모두 지워진다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?regionCode=47&minWage=100000&sort=wageDesc&page=2');
+    await card(JOB.title);
+
+    await user.click(screen.getByRole('button', { name: '초기화' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.getByLabelText('최소 일당')).toHaveValue('');
+  });
+
+  it('[JOB-03] Given 정렬 선택, When 열기, Then 라벨이 최신순, 일당 높은순, 작업일 빠른순이고 기본은 최신순이다', async () => {
+    enter('/jobs');
+    await card(JOB.title);
+
+    const sort = screen.getByLabelText('정렬');
+    const labels = within(sort)
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+
+    expect(labels).toEqual(['최신순', '일당 높은순', '작업일 빠른순']);
+    expect(sort).toHaveDisplayValue('최신순');
+  });
+
+  it('[JOB-03] Given 정렬을 일당 높은순으로 바꿈, When 선택, Then URL sort가 wageDesc이고 page가 1이 된다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?page=3');
+    await card(JOB.title);
+
+    await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
+
+    await waitFor(() => expect(Object.fromEntries(searchParams())).toEqual({ sort: 'wageDesc' }));
+  });
+
+  it('[JOB-03] Given URL sort=price, When 렌더, Then sort를 보내지 않고 오류를 보이지 않는다', async () => {
+    const { fetchMock } = enter('/jobs?sort=price');
+
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => params.has('sort'))).toEqual([false]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText(/다시 시도/)).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given dateFrom > dateTo, When [검색], Then 요청하지 않고 작업일 입력 아래 5절 기간 문구가 보인다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/jobs');
+    await card(JOB.title);
+
+    fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-20' } });
+    fireEvent.change(screen.getByLabelText('작업일 종료'), { target: { value: '2026-12-10' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    expect(await screen.findByText(RANGE_MESSAGE)).toBeVisible();
+    expect(screen.getByLabelText('작업일 종료')).toHaveAccessibleDescription(RANGE_MESSAGE);
+    expect(currentLocation()).toBe('/jobs');
+    expect(searchRequests(fetchMock)).toHaveLength(1);
+  });
+
+  it('[JOB-03] Given URL의 dateFrom > dateTo, When 렌더, Then 요청하지 않고 작업일 입력 아래 5절 기간 문구가 보인다', async () => {
+    const { fetchMock } = enter('/jobs?dateFrom=2026-12-20&dateTo=2026-12-10');
+
+    expect(await screen.findByText(RANGE_MESSAGE)).toBeVisible();
+    expect(searchRequests(fetchMock)).toHaveLength(0);
+  });
+
+  it.each(['-1', '1.5'])(
+    '[JOB-03] Given minWage에 %s, When blur, Then "0 이상의 숫자만 입력하세요."다',
+    async (value) => {
+      const user = userEvent.setup();
+      enter('/jobs');
+      await card(JOB.title);
+
+      await user.type(screen.getByLabelText('최소 일당'), value);
+      await user.tab();
+
+      expect(screen.getByLabelText('최소 일당')).toHaveAccessibleDescription(
+        '0 이상의 숫자만 입력하세요.',
+      );
+    },
+  );
+
+  it('[JOB-03] Given 결과 0건, When 렌더, Then 빈 상태 문구와 [초기화] 링크가 보인다', async () => {
+    enter(
+      '/jobs?regionCode=46',
+      searchApi(() => json(200, page([]))),
+    );
+
+    const list = await screen.findByRole('region', { name: '공고 목록' });
+
+    expect(
+      await within(list).findByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+    ).toBeVisible();
+    expect(within(list).getByRole('link', { name: '초기화' })).toHaveAttribute('href', '/jobs');
+  });
+
+  it('[JOB-03] Given 조회가 500, When 렌더, Then 목록 영역 안에 오류 문구와 [다시 시도]가 보인다', async () => {
+    enter(
+      '/jobs',
+      searchApi(() => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })),
+    );
+
+    const list = await screen.findByRole('region', { name: '공고 목록' });
+
+    expect(
+      await within(list).findByText(
+        '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+        {},
+        { timeout: 3000 },
+      ),
+    ).toBeVisible();
+    expect(within(list).getByRole('button', { name: '다시 시도' })).toBeVisible();
+  });
+
+  it('[JOB-03] Given 카드, When 클릭, Then /jobs/:id로 이동한다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+
+    await user.click(await screen.findByRole('link', { name: JOB.title }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs/101'));
+  });
+});
