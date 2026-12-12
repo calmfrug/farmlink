@@ -5,6 +5,7 @@ describe('safeNext', () => {
   it.each([
     ['/my', '/my'],
     ['//evil.com', '/jobs'],
+    ['/\\evil.com', '/jobs'],
     ['https://evil.com', '/jobs'],
     ['my', '/jobs'],
     [null, '/jobs'],
