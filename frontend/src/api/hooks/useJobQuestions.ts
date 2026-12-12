@@ -6,7 +6,10 @@ import { useActionResult } from './useApplications';
 type JobQuestionResponse = components['schemas']['JobQuestionItem'];
 type JobQuestionPageResponse = components['schemas']['PageResponseJobQuestionItem'];
 
-export type JobQuestion = {
+export type JobQuestion = Omit<
+  JobQuestionResponse,
+  'id' | 'asker' | 'content' | 'createdAt' | 'answer' | 'answeredAt' | 'deletable'
+> & {
   id: number;
   asker: { id: number; name: string };
   content: string;
@@ -15,7 +18,11 @@ export type JobQuestion = {
   answeredAt: string | null;
   deletable: boolean;
 };
-export type JobQuestionPage = { content: JobQuestion[]; totalPages: number };
+export type JobQuestionPage = {
+  content: JobQuestion[];
+  totalElements: number;
+  totalPages: number;
+};
 export type JobQuestionParams = Readonly<Record<string, string>>;
 
 const BLOCKED_MESSAGE = '차단 관계인 회원의 공고에는 문의할 수 없습니다.';
@@ -36,6 +43,7 @@ function parseQuestion(item: JobQuestionResponse): JobQuestion {
     );
   }
   return {
+    ...item,
     id,
     asker: { id: askerId, name: askerName },
     content,
@@ -57,7 +65,11 @@ export function useJobQuestions(jobId: number, params: JobQuestionParams) {
       const body = await api<JobQuestionPageResponse>(
         `/api/jobs/${jobId}/questions?${new URLSearchParams(params).toString()}`,
       );
-      return { content: (body.content ?? []).map(parseQuestion), totalPages: body.totalPages ?? 0 };
+      return {
+        content: (body.content ?? []).map(parseQuestion),
+        totalElements: body.totalElements ?? 0,
+        totalPages: body.totalPages ?? 0,
+      };
     },
   });
 }

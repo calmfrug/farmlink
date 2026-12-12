@@ -214,16 +214,17 @@ function QuestionList({
     return <SkeletonRows rows={3} />;
   }
   if (questions.isError) {
-    return notFound ? null : (
-      <AreaError error={questions.error} onRetry={() => void questions.refetch()} />
-    );
+    return <AreaError error={questions.error} onRetry={() => void questions.refetch()} />;
   }
+  const pastLastPage = questions.data.content.length === 0 && questions.data.totalElements > 0;
   return (
     <>
-      <JobQuestionList
-        items={questions.data.content}
-        renderActions={(item) => <RowActions job={job} me={me} item={item} />}
-      />
+      {!pastLastPage && (
+        <JobQuestionList
+          items={questions.data.content}
+          renderActions={(item) => <RowActions job={job} me={me} item={item} />}
+        />
+      )}
       <div className="flex justify-center">
         <Pagination page={page} totalPages={questions.data.totalPages} onChange={onPage} />
       </div>
