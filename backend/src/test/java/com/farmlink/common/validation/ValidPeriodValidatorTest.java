@@ -2,7 +2,10 @@ package com.farmlink.common.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.Answers.RETURNS_DEEP_STUBS;
+import static org.mockito.Mockito.mock;
 
+import jakarta.validation.ConstraintValidatorContext;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -44,6 +47,18 @@ class ValidPeriodValidatorTest {
   @DisplayName("from·to가 둘 다 범위 안이고 순서가 맞으면 통과한다")
   void validPeriodPasses() {
     assertThat(validator.validate(new Limited(date(2031, 1, 1), date(2031, 1, 31)))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("initialize 없이 만든 검사기도 애너테이션 기본값처럼 367일 기간을 거절한다")
+  void uninitializedValidatorLimitsDays() {
+    ConstraintValidatorContext context = mock(ConstraintValidatorContext.class, RETURNS_DEEP_STUBS);
+
+    boolean valid =
+        new ValidPeriodValidator()
+            .isValid(new Limited(date(2031, 1, 1), date(2032, 1, 2)), context);
+
+    assertThat(valid).isFalse();
   }
 
   @Test
