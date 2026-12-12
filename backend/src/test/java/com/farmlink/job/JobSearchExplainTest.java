@@ -28,6 +28,7 @@ import org.springframework.jdbc.datasource.init.ScriptUtils;
 class JobSearchExplainTest extends IntegrationTestBase {
 
   private static final String REGION = "47";
+  private static final long VIEWER_ID = 1L;
 
   private static String perfUrl;
   private static LocalDate today;
@@ -65,6 +66,16 @@ class JobSearchExplainTest extends IntegrationTestBase {
   @DisplayName("1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountReadsIndexesOnly() throws SQLException {
     assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
+  }
+
+  @Test
+  @DisplayName(
+      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
+  void defaultCountWithViewerReadsIndexesOnly() throws SQLException {
+    Map<String, Object> params = params(null, null, null);
+    params.put("viewerId", VIEWER_ID);
+
+    assertJobPostCoveringJoin(explain("countSearch", params));
   }
 
   private static void assertJobPostCoveringJoin(List<Map<String, Object>> plan) {
