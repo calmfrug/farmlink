@@ -20,8 +20,10 @@ import {
   periodRule,
   phoneRule,
   photoErrors,
+  ratingRule,
   reasonRule,
   required,
+  reviewCommentRule,
   sortOrderRule,
   titleRule,
   validate,
@@ -405,5 +407,24 @@ describe('관리자 회원 규칙', () => {
     expect(sortOrderRule('0')).toBeNull();
     expect(sortOrderRule('10')).toBeNull();
     expect(sortOrderRule('')).toBe(REQUIRED);
+  });
+});
+
+describe('평가 입력 규칙', () => {
+  it.each([0, 6, 2.5, Number.NaN])(
+    '[REV-01] Given rating이 %s, When ratingRule, Then "별점을 고르세요."다',
+    (value) => {
+      expect(ratingRule(value)).toBe('별점을 고르세요.');
+    },
+  );
+
+  it.each([1, 3, 5])('[REV-01] Given rating이 %s, When ratingRule, Then 통과한다', (value) => {
+    expect(ratingRule(value)).toBeNull();
+  });
+
+  it('[REV-01] Given comment가 PRD 6절 최대 길이(500자) 초과, When reviewCommentRule, Then 5절 평가 comment 문구다. 최대 길이는 통과한다', () => {
+    expect(reviewCommentRule('가'.repeat(501))).toBe('평가 내용은 500자 이하로 입력하세요.');
+    expect(reviewCommentRule('가'.repeat(500))).toBeNull();
+    expect(reviewCommentRule('')).toBeNull();
   });
 });

@@ -248,3 +248,7 @@ export const sortOrderRule: Rule<string> = (value) => {
   }
   return isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
 };
+
+export const ratingRule: Rule<number> = () => null;
+
+export const reviewCommentRule: Rule<string> = () => null;
