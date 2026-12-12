@@ -1,3 +1,5 @@
+import { dateRangeRule, isNonNegativeInt } from './validation';
+
 export type FieldRule =
   | { kind: 'oneOf'; values: readonly string[] }
   | { kind: 'date' }
@@ -14,7 +16,6 @@ export type ApiRequest =
   | { kind: 'ready'; params: URLSearchParams }
   | { kind: 'invalidRange'; field: string; message: string };
 
-export const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
 const PAGE = /^[1-9]\d*$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -34,7 +35,7 @@ function allows(rule: FieldRule, value: string): boolean {
     case 'date':
       return isDate(value);
     case 'nonNegativeInt':
-      return false;
+      return isNonNegativeInt(value);
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -58,8 +59,9 @@ export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {
   for (const [from, to] of schema.ranges ?? []) {
     const start = query.values[from];
     const end = query.values[to];
-    if (start !== undefined && end !== undefined && start > end) {
-      return { kind: 'invalidRange', field: to, message: RANGE_MESSAGE };
+    const message = dateRangeRule(start ?? '', end ?? '');
+    if (message !== null) {
+      return { kind: 'invalidRange', field: to, message };
     }
   }
   const params = new URLSearchParams({ page: String(query.page - 1) });
