@@ -177,6 +177,17 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] (ADR-042) headcount가 문자열 \"5\"이면 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
+  void stringHeadcount() throws Exception {
+    create(body("headcount", "5"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors").isEmpty());
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-01] startTime이 endTime 이상이면 400 INVALID_INPUT, field endTime이다")
   void endTimeNotAfterStart() throws Exception {
     Map<String, Object> fields = fields();

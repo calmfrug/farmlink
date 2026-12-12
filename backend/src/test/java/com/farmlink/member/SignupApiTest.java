@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.DisplayName;
@@ -274,6 +275,23 @@ class SignupApiTest extends IntegrationTestBase {
     Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
 
     expectInvalid(body("agreeTerms", false), "agreeTerms", TERMS_MESSAGE);
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-10] (ADR-042) agreeTerms가 문자열 \"true\"나 숫자 1이면 400 INVALID_INPUT이고 fieldErrors는 빈 배열이며 회원이 생기지 않는다")
+  void termsNotJsonBoolean() throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    for (Object value : List.of("true", 1)) {
+      signup(body("agreeTerms", value))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+          .andExpect(jsonPath("$.fieldErrors").isEmpty());
+    }
 
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
         .isEqualTo(membersBefore);

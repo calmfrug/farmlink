@@ -211,6 +211,17 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
     assertThat(memberCountByEmail()).isZero();
   }
 
+  @Test
+  @DisplayName("[MEM-07] (ADR-042) memberType이 숫자 0이면 400 INVALID_INPUT이고 fieldErrors가 빈 배열이다")
+  void memberTypeNumber() throws Exception {
+    create(body("memberType", "USER").replace("\"memberType\":\"USER\"", "\"memberType\":0"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors").isEmpty());
+
+    assertThat(memberCountByEmail()).isZero();
+  }
+
   @ParameterizedTest
   @CsvSource(
       delimiter = '|',
