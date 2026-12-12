@@ -522,6 +522,19 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     expect(screen.queryByRole('form', { name: '공고 수정' })).not.toBeInTheDocument();
   });
 
+  it('[JOB-02] Given 입력을 바꿔 [저장]이 활성, When 사진을 올리는 중, Then [저장]이 비활성이다', async () => {
+    const user = setupUser();
+    enter(editApi({ upload: () => new Promise<Response>(() => {}) }));
+    await loaded();
+    await changeTitle(user, '배 수확 일손 구합니다');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+
+    await user.upload(screen.getByLabelText('사진'), [photo('road.png')]);
+
+    await waitFor(() => expect(screen.getByLabelText('사진')).toBeDisabled());
+    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+  });
+
   it('[JOB-02] Given 사진 2장 중 첫 업로드가 500, When 업로드, Then 토스트가 한 번 보이고 남은 파일은 올리지 않는다', async () => {
     const user = setupUser();
     const { fetchMock } = enter(editApi({ upload: failure(500, 'INTERNAL_ERROR') }));

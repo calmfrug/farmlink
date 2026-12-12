@@ -332,6 +332,18 @@ describe('공고 등록 /jobs/new', () => {
     expect(end).toHaveAccessibleDescription(END_TIME);
   });
 
+  it('[JOB-01] Given 입력을 모두 채움, When [등록 요청]이 진행 중, Then [등록 요청]과 [취소]가 비활성이다', async () => {
+    const user = setupUser();
+    enter(newJobApi({ create: () => new Promise<Response>(() => {}) }));
+    await loaded();
+
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: '처리 중...' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
+  });
+
   it('[JOB-01] Given [취소], When 클릭, Then /my/jobs로 이동한다', async () => {
     const user = setupUser();
     enter();
