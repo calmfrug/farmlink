@@ -368,6 +368,29 @@ describe('공고 검색 /jobs', () => {
     },
   );
 
+  it.each([
+    ['Ctrl', { ctrlKey: true }],
+    ['Cmd', { metaKey: true }],
+    ['Shift', { shiftKey: true }],
+    ['가운데 버튼', { button: 1 }],
+  ])(
+    '[JOB-03] Given 결과 0건이고 입력한 필터가 있음, When 빈 상태의 [초기화] 링크를 %s 클릭으로 새 탭에 염, Then 현재 탭 입력은 남는다',
+    async (_name, init) => {
+      const user = userEvent.setup();
+      enter(
+        '/jobs',
+        searchApi(() => json(200, page([]))),
+      );
+      const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+      const link = await list.findByRole('link', { name: '초기화' });
+
+      await user.type(screen.getByLabelText('최소 일당'), '100000');
+      fireEvent.click(link, init);
+
+      expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
+    },
+  );
+
   it('[JOB-03] Given [검색]으로 기간 문구가 보임, When 종료일을 시작일 뒤로 고침, Then 다음 제출 전에 문구가 사라진다', async () => {
     const user = userEvent.setup();
     enter('/jobs');

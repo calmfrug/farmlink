@@ -447,6 +447,15 @@ describe('마이페이지 등급', () => {
     expect(within(grade).queryByText('등급 변경 이력이 없습니다.')).not.toBeInTheDocument();
   });
 
+  it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 표가 보인다', async () => {
+    const withoutTotal = { content: HISTORY, page: 0, size: 20, totalPages: 1 };
+    enter(myPageApi({ history: ok(200, withoutTotal) }).handle);
+    const section = await region('등급');
+
+    expect(await within(section).findByText('우수 활동 인정')).toBeVisible();
+    expect(within(section).queryByText('등급 변경 이력이 없습니다.')).toBeNull();
+  });
+
   it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없습니다."가 보인다', async () => {
     enter(myPageApi().handle);
 
