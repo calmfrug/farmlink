@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { JOB_STATUS } from '../../lib/labels';
+import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
 import { api } from '../client';
 import type { components } from '../schema';
 
@@ -49,5 +49,57 @@ export function useJobSearch(params: JobSearchParams) {
   return useQuery({
     queryKey: ['jobs', 'search', params],
     queryFn: () => fetchJobSearch(params),
+  });
+}
+
+function isApplicationStatus(value: unknown): value is ApplicationStatus {
+  return typeof value === 'string' && Object.hasOwn(APPLICATION_STATUS, value);
+}
+
+function parseMyApplication(ref: JobDetailResponse['myApplication']): MyApplication | null {
+  const id = ref?.id;
+  const status = ref?.status;
+  if (id === undefined && status === undefined) {
+    return null;
+  }
+  if (typeof id !== 'number' || !isApplicationStatus(status)) {
+    throw new Error('GET /api/jobs/{id} 응답의 myApplication 형식이 맞지 않습니다.');
+  }
+  return { id, status };
+}
+
+function parseJobDetail(body: JobDetailResponse): JobDetail {
+  const { id, status, firstWorkDate, lastWorkDate, poster } = body;
+  const posterId = poster?.id;
+  if (
+    typeof id !== 'number' ||
+    !isJobStatus(status) ||
+    typeof firstWorkDate !== 'string' ||
+    typeof lastWorkDate !== 'string' ||
+    typeof posterId !== 'number'
+  ) {
+    throw new Error(
+      'GET /api/jobs/{id} 응답에 id, status, 작업일, poster.id 중 빠진 값이 있습니다.',
+    );
+  }
+  return {
+    ...body,
+    id,
+    status,
+    firstWorkDate,
+    lastWorkDate,
+    poster: { ...poster, id: posterId },
+    myApplication: parseMyApplication(body.myApplication),
+  };
+}
+
+export function jobDetailQueryKey(id: number) {
+  return ['jobs', 'detail', id] as const;
+}
+
+export function useJobDetail(id: number) {
+  return useQuery({
+    queryKey: jobDetailQueryKey(id),
+    queryFn: async () => parseJobDetail(await api<JobDetailResponse>(`/api/jobs/${id}`)),
   });
 }
