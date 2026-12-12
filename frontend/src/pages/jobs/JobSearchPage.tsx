@@ -259,7 +259,7 @@ function JobResults({
   if (jobs.isError) {
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
   }
-  if (jobs.data.content.length === 0) {
+  if (jobs.data.totalElements === 0) {
     return (
       <EmptyState
         message="조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요."
