@@ -223,6 +223,7 @@ class ApplicationCheckInServiceTest {
     List<ScheduleItem> forWorker = service.getSchedules(APPLICATION_ID, WORKER_ID);
     List<ScheduleItem> forPoster = service.getSchedules(APPLICATION_ID, POSTER_ID);
 
+    verify(mapper, org.mockito.Mockito.times(2)).findRowById(APPLICATION_ID, TODAY);
     assertThat(forWorker)
         .extracting(ScheduleItem::checkinAvailable)
         .containsExactly(true, true, true, false);

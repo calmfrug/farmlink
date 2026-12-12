@@ -258,6 +258,16 @@
     WHERE id = #{scheduleId}
   </update>
 
+  <update id="markCheckin">
+    UPDATE work_schedule
+    SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}
+    WHERE id = #{scheduleId}
+  </update>
+
+  <update id="increaseCheckinFailCount">
+    UPDATE work_schedule SET checkin_fail_count = checkin_fail_count + 1 WHERE id = #{scheduleId}
+  </update>
+
   <update id="finish">
     UPDATE job_application SET status = #{status}, finished_at = #{finishedAt} WHERE id = #{id}
   </update>
