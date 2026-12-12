@@ -54,7 +54,7 @@ public class NotificationService {
   }
 
   @Transactional(readOnly = true)
-  public UnreadCount unreadCount(Long memberId) {
+  public UnreadCount countUnread(Long memberId) {
     return new UnreadCount(mapper.countUnread(memberId));
   }
 

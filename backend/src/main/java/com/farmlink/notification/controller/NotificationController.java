@@ -31,8 +31,8 @@ public class NotificationController {
   }
 
   @GetMapping("/api/notifications/unread-count")
-  UnreadCount unreadCount(@AuthenticationPrincipal LoginMember login) {
-    return notificationService.unreadCount(login.id());
+  UnreadCount countUnread(@AuthenticationPrincipal LoginMember login) {
+    return notificationService.countUnread(login.id());
   }
 
   @PostMapping("/api/notifications/{id:\\d+}/read")
