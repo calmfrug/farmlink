@@ -11,6 +11,7 @@ import {
   type UpdateMemberRequest,
 } from '../../api/hooks/useAdminMembers';
 import { useCodes } from '../../api/hooks/useCodes';
+import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -192,24 +193,29 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
           onBlur={() => form.blur('phone')}
           error={form.errors.phone}
         />
-        <Select
-          label="지역"
-          name="regionCode"
-          value={form.values.regionCode}
-          disabled={update.isPending}
-          onChange={(event) => form.change('regionCode', event.target.value)}
-          error={form.errors.regionCode}
-        >
-          <option value="">선택하지 않음</option>
-          {regions.data?.map((region) => (
-            <option key={region.code} value={region.code}>
-              {region.codeName}
-            </option>
-          ))}
-          {inactiveRegion !== null && (
-            <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+        <div className="flex flex-col gap-4">
+          <Select
+            label="지역"
+            name="regionCode"
+            value={form.values.regionCode}
+            disabled={update.isPending}
+            onChange={(event) => form.change('regionCode', event.target.value)}
+            error={form.errors.regionCode}
+          >
+            <option value="">선택하지 않음</option>
+            {regions.data?.map((region) => (
+              <option key={region.code} value={region.code}>
+                {region.codeName}
+              </option>
+            ))}
+            {inactiveRegion !== null && (
+              <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+            )}
+          </Select>
+          {regions.isError && (
+            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
           )}
-        </Select>
+        </div>
         <Textarea
           label="수정 사유"
           name="reason"

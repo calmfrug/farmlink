@@ -438,7 +438,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       if (request.method === 'GET' && request.url === '/api/codes/REGION') {
         regionRequests += 1;
         if (regionRequests <= 2) {
-          return failure(500, 'INTERNAL_ERROR')();
+          return Promise.resolve(failure(500, 'INTERNAL_ERROR')());
         }
       }
       return base(request);

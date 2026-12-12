@@ -5,6 +5,7 @@ import {
   type MemberType,
 } from '../../api/hooks/useAdminMembers';
 import { useCodes } from '../../api/hooks/useCodes';
+import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -141,21 +142,26 @@ export function CreateMemberModal({
           onBlur={() => form.blur('phone')}
           error={form.errors.phone}
         />
-        <Select
-          label="지역"
-          name="regionCode"
-          value={form.values.regionCode}
-          disabled={create.isPending}
-          onChange={(event) => form.change('regionCode', event.target.value)}
-          error={form.errors.regionCode}
-        >
-          <option value="">선택하지 않음</option>
-          {regions.data?.map((region) => (
-            <option key={region.code} value={region.code}>
-              {region.codeName}
-            </option>
-          ))}
-        </Select>
+        <div className="flex flex-col gap-4">
+          <Select
+            label="지역"
+            name="regionCode"
+            value={form.values.regionCode}
+            disabled={create.isPending}
+            onChange={(event) => form.change('regionCode', event.target.value)}
+            error={form.errors.regionCode}
+          >
+            <option value="">선택하지 않음</option>
+            {regions.data?.map((region) => (
+              <option key={region.code} value={region.code}>
+                {region.codeName}
+              </option>
+            ))}
+          </Select>
+          {regions.isError && (
+            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+          )}
+        </div>
         <Select
           label="회원 유형"
           name="memberType"
