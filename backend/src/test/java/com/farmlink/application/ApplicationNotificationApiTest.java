@@ -277,10 +277,11 @@ class ApplicationNotificationApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private int count(String type) {
-    return type == null
-        ? jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class)
-        : jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notification WHERE type = ?", Integer.class, type);
+    String sql =
+        "SELECT COUNT(*) FROM notification WHERE member_id IN (?, ?, ?, ?, ?)"
+            + (type == null ? "" : " AND type = '" + type + "'");
+    return jdbc.queryForObject(
+        sql, Integer.class, posterId, workerId, worker2Id, worker3Id, worker4Id);
   }
 
   private MockHttpSession login(String email) throws Exception {
