@@ -25,6 +25,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
 import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
@@ -61,6 +62,7 @@ class ApplicationAcceptServiceTest {
           jobService,
           memberService,
           mock(SettlementService.class),
+          mock(NotificationService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),

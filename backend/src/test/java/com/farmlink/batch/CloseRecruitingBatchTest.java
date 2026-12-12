@@ -156,6 +156,24 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-02] (E-19) 첫 작업일이 지난 공고의 APPLIED 지원을 모집 마감 배치가 SYSTEM 취소해도 알림이 생기지 않는다")
+  void systemCancelCreatesNoNotification() {
+    long job = job("OPEN", TARGET);
+    ApplicationFixture.insert(jdbc, job, worker, "APPLIED");
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id IN (?, ?)",
+                Integer.class,
+                poster,
+                worker))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("[BAT-01] (E-14) 정원이 차서 이미 CLOSED이고 첫 작업일이 지난 공고의 APPLIED 지원도 배치 실행 뒤 SYSTEM 취소된다")
   void appliedOfStartedClosedJobIsCanceledBySystem() {
     long job = job("CLOSED", TARGET.minusDays(1));

@@ -20,6 +20,7 @@ import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.Instant;
@@ -48,6 +49,7 @@ class ApplicationReviewableServiceTest {
           jobService,
           mock(MemberService.class),
           mock(SettlementService.class),
+          mock(NotificationService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),

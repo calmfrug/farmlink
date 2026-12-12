@@ -23,6 +23,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
 import java.time.Instant;
@@ -60,6 +61,7 @@ class ApplicationAutoAttendServiceTest {
           jobService,
           memberService,
           settlementService,
+          mock(NotificationService.class),
           new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
           CLOCK);

@@ -1,6 +1,7 @@
 package com.farmlink.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
@@ -13,6 +14,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -63,13 +66,33 @@ class NotificationMapperTest extends IntegrationTestBase {
             .max(java.util.Comparator.comparingInt(type -> type.message(title).length()))
             .orElseThrow();
 
-    service.notify(5L, longest, 9L, null, title);
+    service.notify(515_151L, longest, 9L, null, title);
 
     assertThat(
             jdbc.queryForObject(
-                "SELECT message FROM notification WHERE member_id = 5", String.class))
+                "SELECT message FROM notification WHERE member_id = 515151", String.class))
         .isEqualTo(longest.message(title))
         .contains(title);
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("[NOT-02] 트랜잭션 없이 notify와 notifyAll을 부르면 예외가 나고 알림 행이 생기지 않는다")
+  void notifyWithoutTransactionIsRejected() {
+    try {
+      assertThatThrownBy(
+              () -> service.notify(424_242L, NotificationType.JOB_CANCELED, 9L, null, "제목"))
+          .isInstanceOf(IllegalTransactionStateException.class);
+      assertThatThrownBy(
+              () -> service.notifyAll(List.of(424_242L), NotificationType.JOB_CANCELED, 9L, "제목"))
+          .isInstanceOf(IllegalTransactionStateException.class);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification WHERE member_id = 424242", Long.class))
+          .isZero();
+    } finally {
+      jdbc.update("DELETE FROM notification WHERE member_id = 424242");
+    }
   }
 
   @Test
