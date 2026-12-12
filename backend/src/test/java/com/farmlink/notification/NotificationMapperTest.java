@@ -71,4 +71,17 @@ class NotificationMapperTest extends IntegrationTestBase {
         .isEqualTo(longest.message(title))
         .contains(title);
   }
+
+  @Test
+  @DisplayName("[NOT-01] 읽은 알림에 markRead를 다른 시각으로 다시 부르면 0을 돌려주고 read_at이 그대로다")
+  void markReadKeepsFirstReadAt() {
+    mapper.insert(List.of(201L), NotificationType.JOB_CANCELED, "문구", 7L, null, AT);
+    Long id = jdbc.queryForObject("SELECT id FROM notification WHERE member_id = 201", Long.class);
+    LocalDateTime first = AT.plusHours(1);
+
+    assertThat(mapper.markRead(id, first)).isEqualTo(1);
+    assertThat(mapper.markRead(id, AT.plusHours(2))).isZero();
+
+    assertThat(mapper.findById(id).readAt()).isEqualTo(first);
+  }
 }
