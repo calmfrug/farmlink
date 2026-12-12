@@ -1,3 +1,22 @@
+import { Route, Routes } from 'react-router-dom';
+import { NotFound } from '../components/NotFound';
+import { AdminLayout } from './AdminLayout';
+import { AppLayout } from './AppLayout';
+import { HomeRedirect, RequireAdmin } from './guards';
+
 export function AppRoutes() {
-  return null;
+  return (
+    <Routes>
+      <Route index element={<HomeRedirect />} />
+      <Route path="admin" element={<RequireAdmin />}>
+        <Route element={<AdminLayout />}>
+          <Route index element={<NotFound />} />
+          <Route path="*" element={<NotFound />} />
+        </Route>
+      </Route>
+      <Route element={<AppLayout />}>
+        <Route path="*" element={<NotFound />} />
+      </Route>
+    </Routes>
+  );
 }
