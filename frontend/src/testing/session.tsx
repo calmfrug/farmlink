@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import { vi } from 'vitest';
@@ -20,7 +20,7 @@ export function memberOf(memberType: 'USER' | 'ADMIN'): MemberMe {
   };
 }
 
-function json(status: number, body: unknown): Response {
+export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'Content-Type': 'application/json' },
@@ -82,10 +82,11 @@ export function renderAt({
   path: string;
   session: Session;
   routes: ReactNode;
-}): void {
-  stubSession(session);
+}) {
+  const fetchMock = stubSession(session);
+  const client = createQueryClient();
   render(
-    <QueryClientProvider client={createQueryClient()}>
+    <QueryClientProvider client={client}>
       <AuthProvider>
         <MemoryRouter initialEntries={[path]}>
           {routes}
@@ -94,4 +95,9 @@ export function renderAt({
       </AuthProvider>
     </QueryClientProvider>,
   );
+  return { client, fetchMock };
+}
+
+export function flushQueryNotifications(): Promise<void> {
+  return act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
 }

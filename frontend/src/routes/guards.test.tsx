@@ -1,7 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { currentLocation, renderAt, type Session } from '../testing/session';
+import { meQueryKey } from '../api/queryClient';
+import {
+  currentLocation,
+  flushQueryNotifications,
+  json,
+  renderAt,
+  type Session,
+} from '../testing/session';
 import { GuestOnly, RequireAdmin, RequireAuth, RequireUser } from './guards';
 
 const routes = (
@@ -11,6 +19,7 @@ const routes = (
     </Route>
     <Route element={<RequireUser />}>
       <Route path="/my/jobs" element={<p>내 공고 화면</p>} />
+      <Route path="/jobs/new" element={<input aria-label="제목" />} />
     </Route>
     <Route element={<RequireAuth />}>
       <Route path="/my" element={<p>마이페이지 화면</p>} />
@@ -99,5 +108,19 @@ describe('라우트 가드', () => {
 
     expect(await screen.findByText('로그인 화면')).toBeVisible();
     expect(within(document.body).queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given USER가 RequireUser 화면에서 입력 중, When me 재조회가 500, Then 직전 me로 화면과 입력값이 그대로다', async () => {
+    const { client, fetchMock } = renderAt({ path: '/jobs/new', session: 'USER', routes });
+    await userEvent.type(await screen.findByLabelText('제목'), '사과 수확');
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })),
+    );
+
+    await act(() => client.invalidateQueries({ queryKey: meQueryKey }));
+    await flushQueryNotifications();
+
+    expect(screen.getByLabelText('제목')).toHaveValue('사과 수확');
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 });
