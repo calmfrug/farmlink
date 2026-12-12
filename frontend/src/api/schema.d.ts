@@ -1138,26 +1138,26 @@ export interface components {
             writeCount?: number;
         };
         BlockItem: {
-            active?: boolean;
-            blockedBy?: components["schemas"]["BlockMember"];
+            active: boolean;
+            blockedBy: components["schemas"]["BlockMember"];
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
-            memberA?: components["schemas"]["BlockMember"];
-            memberB?: components["schemas"]["BlockMember"];
-            reason?: string;
-            releaseReason?: string;
+            id: number;
+            memberA: components["schemas"]["BlockMember"];
+            memberB: components["schemas"]["BlockMember"];
+            reason: string;
+            releaseReason?: string | null;
             /** Format: date-time */
-            releasedAt?: string;
+            releasedAt?: string | null;
             releasedBy?: components["schemas"]["BlockMember"];
             /** Format: int64 */
-            reportId?: number;
+            reportId?: number | null;
         };
         BlockMember: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         ChangePasswordRequest: {
             currentPassword: string;
@@ -1649,15 +1649,15 @@ export interface components {
         };
         PastReport: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** @enum {string} */
-            direction?: "REPORTER_TO_TARGET" | "TARGET_TO_REPORTER";
+            direction: "REPORTER_TO_TARGET" | "TARGET_TO_REPORTER";
             /** Format: int64 */
-            id?: number;
-            reasonName?: string;
-            reasonType?: string;
+            id: number;
+            reasonName: string;
+            reasonType: string;
             /** @enum {string} */
-            status?: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
         };
         ProcessRequest: {
             comment: string;
@@ -1667,34 +1667,34 @@ export interface components {
         };
         ReportAdminDetail: {
             admin?: components["schemas"]["ReportAdminSummary"];
-            adminComment?: string;
+            adminComment?: string | null;
             /** Format: int64 */
-            applicationId?: number;
+            applicationId?: number | null;
             /** Format: int64 */
-            blockId?: number;
-            content?: string;
+            blockId?: number | null;
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
-            dealings?: components["schemas"]["ReportDealing"][];
+            createdAt: string;
+            dealings: components["schemas"]["ReportDealing"][];
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            jobPostId?: number;
-            jobTitle?: string;
-            pastReports?: components["schemas"]["PastReport"][];
+            jobPostId?: number | null;
+            jobTitle?: string | null;
+            pastReports: components["schemas"]["PastReport"][];
             /** Format: date-time */
-            processedAt?: string;
-            reasonName?: string;
-            reasonType?: string;
-            reporter?: components["schemas"]["ReportPartySummary"];
+            processedAt?: string | null;
+            reasonName: string;
+            reasonType: string;
+            reporter: components["schemas"]["ReportPartySummary"];
             /** @enum {string} */
-            status?: "RECEIVED" | "ACCEPTED" | "DISMISSED";
-            target?: components["schemas"]["ReportPartySummary"];
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+            target: components["schemas"]["ReportPartySummary"];
         };
         ReportAdminSummary: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         ReportCreateRequest: {
             /** Format: int64 */
@@ -1708,51 +1708,51 @@ export interface components {
         };
         ReportDealing: {
             /** Format: int64 */
-            applicationId?: number;
+            applicationId: number;
             /** Format: date-time */
-            appliedAt?: string;
+            appliedAt: string;
             /** Format: int64 */
-            jobPostId?: number;
-            jobTitle?: string;
+            jobPostId: number;
+            jobTitle: string;
             /** Format: int32 */
-            noShowDays?: number;
+            noShowDays: number;
             /** @enum {string} */
-            reporterRole?: "POSTER" | "WORKER";
+            reporterRole: "POSTER" | "WORKER";
             /** @enum {string} */
-            status?: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+            status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
         };
         ReportItem: {
-            adminComment?: string;
+            adminComment?: string | null;
             /** Format: int64 */
-            applicationId?: number;
-            content?: string;
+            applicationId?: number | null;
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            jobPostId?: number;
-            jobTitle?: string;
+            jobPostId?: number | null;
+            jobTitle?: string | null;
             /** Format: date-time */
-            processedAt?: string;
-            reasonName?: string;
-            reasonType?: string;
+            processedAt?: string | null;
+            reasonName: string;
+            reasonType: string;
             /** @enum {string} */
-            status?: "RECEIVED" | "ACCEPTED" | "DISMISSED";
-            target?: components["schemas"]["ReportTarget"];
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+            target: components["schemas"]["ReportTarget"];
         };
         ReportPartySummary: {
-            gradeCode?: string;
+            gradeCode?: string | null;
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
             /** @enum {string} */
-            status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
+            status: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
         };
         ReportTarget: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         ReviewItem: {
             /** Format: int64 */

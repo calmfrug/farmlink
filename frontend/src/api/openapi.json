@@ -332,20 +332,21 @@
             "type" : "string"
           },
           "releaseReason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "releasedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "releasedBy" : {
             "$ref" : "#/components/schemas/BlockMember"
           },
           "reportId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           }
         },
+        "required" : [ "active", "blockedBy", "createdAt", "id", "memberA", "memberB", "reason" ],
         "type" : "object"
       },
       "BlockMember" : {
@@ -358,6 +359,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "ChangePasswordRequest" : {
@@ -1591,6 +1593,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "createdAt", "direction", "id", "reasonName", "reasonType", "status" ],
         "type" : "object"
       },
       "ProcessRequest" : {
@@ -1621,15 +1624,15 @@
             "$ref" : "#/components/schemas/ReportAdminSummary"
           },
           "adminComment" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "applicationId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "blockId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "content" : {
             "type" : "string"
@@ -1650,10 +1653,10 @@
           },
           "jobPostId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "jobTitle" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "pastReports" : {
             "items" : {
@@ -1663,7 +1666,7 @@
           },
           "processedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "reasonName" : {
             "type" : "string"
@@ -1682,6 +1685,7 @@
             "$ref" : "#/components/schemas/ReportPartySummary"
           }
         },
+        "required" : [ "content", "createdAt", "dealings", "id", "pastReports", "reasonName", "reasonType", "reporter", "status", "target" ],
         "type" : "object"
       },
       "ReportAdminSummary" : {
@@ -1694,6 +1698,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "ReportCreateRequest" : {
@@ -1753,16 +1758,17 @@
             "type" : "string"
           }
         },
+        "required" : [ "applicationId", "appliedAt", "jobPostId", "jobTitle", "noShowDays", "reporterRole", "status" ],
         "type" : "object"
       },
       "ReportItem" : {
         "properties" : {
           "adminComment" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "applicationId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "content" : {
             "type" : "string"
@@ -1777,14 +1783,14 @@
           },
           "jobPostId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "jobTitle" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "processedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "reasonName" : {
             "type" : "string"
@@ -1800,12 +1806,13 @@
             "$ref" : "#/components/schemas/ReportTarget"
           }
         },
+        "required" : [ "content", "createdAt", "id", "reasonName", "reasonType", "status", "target" ],
         "type" : "object"
       },
       "ReportPartySummary" : {
         "properties" : {
           "gradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1819,6 +1826,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name", "status" ],
         "type" : "object"
       },
       "ReportTarget" : {
@@ -1831,6 +1839,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "ReviewItem" : {
