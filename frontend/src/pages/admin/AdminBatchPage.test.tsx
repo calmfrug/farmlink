@@ -182,6 +182,7 @@ describe('관리자 배치', () => {
 
     const done = within(screen.getByRole('row', { name: /^41 / }));
     expect(done.getByText('41')).toBeVisible();
+    expect(done.getByText('2026-12-10')).toBeVisible();
     expect(done.getByText('완료', { selector: 'td > span' })).toBeVisible();
     expect(done.getByText('2026-12-11 00:05')).toBeVisible();
     expect(done.getByText('2026-12-11 00:06')).toBeVisible();
