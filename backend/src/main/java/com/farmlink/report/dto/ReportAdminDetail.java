@@ -19,7 +19,7 @@ public record ReportAdminDetail(
     @Schema(nullable = true) Long applicationId,
     @Schema(requiredMode = REQUIRED) ReportStatus status,
     @Schema(nullable = true) String adminComment,
-    ReportAdminSummary admin,
+    @Schema(nullable = true) ReportAdminSummary admin,
     @Schema(nullable = true) Long blockId,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(nullable = true) OffsetDateTime processedAt,

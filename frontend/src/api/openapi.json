@@ -225,7 +225,8 @@
       "AttendanceDisputeAdminDetail" : {
         "properties" : {
           "admin" : {
-            "$ref" : "#/components/schemas/DisputeMemberRef"
+            "$ref" : "#/components/schemas/DisputeMemberRef",
+            "type" : "null"
           },
           "adminComment" : {
             "type" : [ "string", "null" ]
@@ -1829,7 +1830,8 @@
       "ReportAdminDetail" : {
         "properties" : {
           "admin" : {
-            "$ref" : "#/components/schemas/ReportAdminSummary"
+            "$ref" : "#/components/schemas/ReportAdminSummary",
+            "type" : "null"
           },
           "adminComment" : {
             "type" : [ "string", "null" ]
