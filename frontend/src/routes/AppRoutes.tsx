@@ -35,7 +35,6 @@ import { GuestOnly, HomeRedirect, RequireAdmin, RequireAuth, RequireUser } from 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route index element={<HomeRedirect />} />
       <Route path="admin" element={<RequireAdmin />}>
         <Route element={<AdminLayout />}>
           <Route index element={<AdminDashboardPage />} />
@@ -54,6 +53,7 @@ export function AppRoutes() {
         </Route>
       </Route>
       <Route element={<AppLayout />}>
+        <Route index element={<HomeRedirect />} />
         <Route element={<GuestOnly />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />

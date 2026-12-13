@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setNavigator } from './api/client';
 import { meQueryKey, queryClient } from './api/queryClient';
@@ -19,7 +19,8 @@ describe('App', () => {
 
     render(<App />);
 
-    expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
+    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+    expect(await within(nav).findByRole('link', { name: '로그인' })).toBeVisible();
     expect(navigate).not.toHaveBeenCalled();
     const sessionRequests = fetchMock.mock.calls
       .map(([input]) => urlOf(input))
