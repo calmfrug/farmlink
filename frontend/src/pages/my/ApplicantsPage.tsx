@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
@@ -150,47 +151,90 @@ function Review({ item }: { item: ApplicantItem }) {
 }
 
 function RowMenu({ onReport }: { onReport: () => void }) {
-  const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const open = position !== null;
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    function close() {
+      setPosition(null);
+    }
+    function closeOnOutsidePointer(event: PointerEvent) {
+      const target = event.target as Node;
+      if (!trigger.current?.contains(target) && !menu.current?.contains(target)) {
+        close();
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        close();
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  function toggle() {
+    if (open || trigger.current === null) {
+      setPosition(null);
+      return;
+    }
+    const rect = trigger.current.getBoundingClientRect();
+    setPosition({ top: rect.bottom + 8, right: window.innerWidth - rect.right });
+  }
+
   return (
-    <div
-      className="relative"
-      onKeyDown={(event) => {
-        if (open && event.key === 'Escape') {
-          setOpen(false);
-          trigger.current?.focus();
-        }
-      }}
-    >
+    <>
       <button
         ref={trigger}
         type="button"
         className={buttonClass('secondary')}
         aria-haspopup="menu"
         aria-expanded={open}
-        onClick={() => setOpen(!open)}
+        aria-controls={menuId}
+        onClick={toggle}
       >
         더보기
       </button>
-      {open && (
-        <div
-          role="menu"
-          className="absolute right-0 z-10 mt-2 min-w-36 rounded-xl bg-surface p-1 shadow-[0_8px_32px_rgb(0_0_0/0.08)]"
-        >
-          <button
-            type="button"
-            role="menuitem"
-            className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-tint focus-visible:bg-tint"
-            onClick={() => {
-              setOpen(false);
-              onReport();
-            }}
+      {position !== null &&
+        createPortal(
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            style={position}
+            className="fixed z-10 min-w-36 rounded-xl bg-surface p-1 shadow-[0_8px_32px_rgb(0_0_0/0.08)]"
           >
-            신고하기
-          </button>
-        </div>
-      )}
-    </div>
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-tint focus-visible:bg-tint"
+              onClick={() => {
+                setPosition(null);
+                onReport();
+              }}
+            >
+              신고하기
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 }
 
