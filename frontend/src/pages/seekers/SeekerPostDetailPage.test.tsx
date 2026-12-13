@@ -230,7 +230,7 @@ describe('구직 글 상세 /seekers/:id', () => {
       detailApi({
         sent: [],
         offer: failure(409, 'INVALID_STATE', message),
-        afterOffer: { ...POST, status: 'CLOSED', offerable: false },
+        afterOffer: { ...POST, inProgress: false, offerable: false },
       }),
     );
     const dialog = within(await openModal(user));
@@ -239,7 +239,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     expect(await dialog.findByText(message)).toBeVisible();
-    await screen.findByText('마감');
+    await screen.findByText('날짜가 모두 지난 구직 글이에요.');
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(within(screen.getByRole('dialog')).getByText(message)).toBeVisible();
   });
