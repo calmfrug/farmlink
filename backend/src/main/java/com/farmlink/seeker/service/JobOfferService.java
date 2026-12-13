@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.List;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
@@ -83,10 +84,10 @@ public class JobOfferService {
 
   @Transactional
   public JobOfferItem offer(Long seekerPostId, Long posterId, JobOfferRequest request) {
-    LocalDateTime now = now();
-    LocalDate today = now.toLocalDate();
     Long workerId = requireViewablePost(seekerPostId, posterId).getMemberId();
     JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
+    LocalDateTime now = now();
+    LocalDate today = now.toLocalDate();
     List<MemberLock> locks = memberService.lockForShare(List.of(posterId, workerId), posterId);
     SeekerPost post = seekerPostMapper.findByIdForShare(seekerPostId);
     if (workerId.equals(posterId)) {
@@ -222,7 +223,7 @@ public class JobOfferService {
             row.regionName(),
             row.firstWorkDate(),
             row.lastWorkDate(),
-            jobService.workDates(row.jobId()),
+            workDates(row.workDates()),
             row.dailyWage(),
             row.headcount() - row.acceptedCount());
     JobOfferPoster poster =
@@ -263,6 +264,10 @@ public class JobOfferService {
         poster,
         worker,
         acceptable);
+  }
+
+  private static List<LocalDate> workDates(String joined) {
+    return Arrays.stream(joined.split(",")).map(LocalDate::parse).toList();
   }
 
   private static OffsetDateTime toOffset(LocalDateTime time) {

@@ -64,7 +64,8 @@
     o.id, o.status, o.canceled_by, o.message, o.offered_at, o.responded_at, o.canceled_at,
     o.seeker_post_id, o.application_id,
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.region_code,
-    r.code_name AS region_name, j.first_work_date, j.last_work_date, j.daily_wage, j.headcount,
+    r.code_name AS region_name, j.first_work_date, j.last_work_date,
+    GROUP_CONCAT(d.work_date ORDER BY d.work_date) AS work_dates, j.daily_wage, j.headcount,
     j.accepted_count,
     m.id AS party_id, m.name AS party_name, m.grade_code AS party_grade_code,
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS party_rating_sum,
@@ -77,12 +78,14 @@
     JOIN job_post j ON j.id = o.job_post_id
     JOIN member m ON m.id = o.worker_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    JOIN job_post_date d ON d.job_post_id = j.id
   </sql>
 
   <sql id="posterRowJoins">
     JOIN job_post j ON j.id = o.job_post_id
     JOIN member m ON m.id = o.poster_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    JOIN job_post_date d ON d.job_post_id = j.id
   </sql>
 
   <select id="findRowById" resultType="com.farmlink.seeker.domain.JobOfferRow">
@@ -90,6 +93,7 @@
     FROM job_offer o
     <include refid="workerRowJoins"/>
     WHERE o.id = #{id}
+    GROUP BY o.id
   </select>
 
   <sql id="byJobWhere">
@@ -102,6 +106,7 @@
     FROM job_offer o
     <include refid="workerRowJoins"/>
     <include refid="byJobWhere"/>
+    GROUP BY o.id
     ORDER BY o.offered_at DESC, o.id DESC
     LIMIT #{limit} OFFSET #{offset}
   </select>
@@ -121,6 +126,7 @@
     FROM job_offer o
     <include refid="posterRowJoins"/>
     <include refid="receivedWhere"/>
+    GROUP BY o.id
     ORDER BY o.offered_at DESC, o.id DESC
     LIMIT #{limit} OFFSET #{offset}
   </select>

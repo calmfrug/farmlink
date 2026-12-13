@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -45,6 +46,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -106,6 +108,50 @@ class JobOfferServiceTest {
     ArgumentCaptor<JobOffer> inserted = ArgumentCaptor.forClass(JobOffer.class);
     verify(mapper).insert(inserted.capture());
     assertThat(inserted.getValue().getOfferedAt()).isEqualTo(LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 공고 잠금을 기다리는 사이 자정이 지나 오늘이 첫 작업일이 되면 409 INVALID_STATE이고 제안을 넣지 않는다")
+  void midnightCrossedWhileWaitingForLockIsInvalidState() {
+    AtomicReference<Instant> instant = new AtomicReference<>(CLOCK.instant());
+    JobOfferService crossing = serviceWith(movableClock(instant));
+    givenOfferableState();
+    JobPost job = jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID);
+    when(job.getFirstWorkDate()).thenReturn(TODAY.plusDays(1));
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .thenAnswer(call -> {
+          instant.set(Instant.parse("2031-03-10T15:00:05Z"));
+          return job;
+        });
+
+    assertThatThrownBy(() -> crossing.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 2단계 뒤 작성자가 ACTIVE가 아니게 되면 409 INVALID_STATE이고 판정 6의 message이며 제안을 넣지 않는다")
+  void posterNotActiveIsNotAccepting() {
+    givenOfferableState();
+    doAnswer(
+            MemberLockAnswer.lockedAs(
+                new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(WORKER_ID, MemberType.USER, MemberStatus.SUSPENDED)))
+        .when(memberService)
+        .lockForShare(any(), any());
+
+    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> {
+              assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE);
+              assertThat(e.getMessage()).isEqualTo("지금은 제안을 받지 않는 구직 글이에요.");
+            });
+
+    verify(mapper, never()).insert(any());
   }
 
   @Test
@@ -221,6 +267,38 @@ class JobOfferServiceTest {
     verify(mapper).findByJobRows(JOB_ID, null, TODAY, 20, 0);
   }
 
+  private JobOfferService serviceWith(Clock clock) {
+    return new JobOfferService(
+        mapper,
+        seekerPostMapper,
+        jobService,
+        memberService,
+        applicationService,
+        new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
+            .getBeanProvider(MemberBlockPolicy.class),
+        mock(NotificationService.class),
+        clock);
+  }
+
+  private static Clock movableClock(AtomicReference<Instant> instant) {
+    return new Clock() {
+      @Override
+      public ZoneId getZone() {
+        return CLOCK.getZone();
+      }
+
+      @Override
+      public Clock withZone(ZoneId zone) {
+        return this;
+      }
+
+      @Override
+      public Instant instant() {
+        return instant.get();
+      }
+    };
+  }
+
   private void givenCancelableOffer() {
     JobOffer offer =
         JobOffer.offer(
@@ -290,6 +368,7 @@ class JobOfferServiceTest {
         "경북",
         firstWorkDate,
         firstWorkDate,
+        firstWorkDate.toString(),
         120000,
         3,
         acceptedCount,

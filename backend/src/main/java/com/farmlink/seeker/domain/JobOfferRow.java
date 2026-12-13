@@ -21,6 +21,7 @@ public record JobOfferRow(
     String regionName,
     LocalDate firstWorkDate,
     LocalDate lastWorkDate,
+    String workDates,
     int dailyWage,
     int headcount,
     int acceptedCount,

@@ -187,6 +187,18 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-03] 정원이 차지 않았는데 CLOSED이고 첫 작업일 전인 공고로 제안하면 409 INVALID_STATE다")
+  void notFullClosedJobBeforeFirstWorkDateIsInvalidState() throws Exception {
+    jdbc.update("UPDATE job_post SET status = 'CLOSED' WHERE id = ?", jobId);
+
+    mockMvc
+        .perform(offerRequest(postId, jobId))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
   @DisplayName("[SEK-03] 같은 공고에 그 구직자의 APPLIED 지원이 있으면 409 DUPLICATE이고 지원자 관리 안내 message다")
   void appliedApplicationIsDuplicate() throws Exception {
     ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
