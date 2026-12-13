@@ -18,6 +18,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.OfferCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -207,6 +208,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
         commonCodeService,
         converter,
         activityChecker,
+        OfferCheckers.none(),
         fileStorage,
         eventPublisher,
         mock(NotificationService.class),

@@ -19,9 +19,13 @@ import org.springframework.stereotype.Component;
 public class JobDetailConverter {
 
   private final ApplicationActivityChecker activityChecker;
+  private final OfferActivityChecker offerChecker;
 
-  public JobDetailConverter(ObjectProvider<ApplicationActivityChecker> activityChecker) {
+  public JobDetailConverter(
+      ObjectProvider<ApplicationActivityChecker> activityChecker,
+      ObjectProvider<OfferActivityChecker> offerChecker) {
     this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
+    this.offerChecker = offerChecker.getIfAvailable(NoOfferActivityChecker::new);
   }
 
   JobDetail toPosterView(JobDetailRow row, List<LocalDate> workDates) {
@@ -78,7 +82,10 @@ public class JobDetailConverter {
         ownerOrAdmin ? row.rejectReason() : null,
         ownerOrAdmin ? row.cancelReason() : null,
         myApplication,
-        ownerOrAdmin ? activityChecker.hasActiveApplication(row.id()) : null);
+        ownerOrAdmin
+            ? activityChecker.hasActiveApplication(row.id())
+                || offerChecker.hasOfferedOffer(row.id())
+            : null);
   }
 
   JobSummary toSearchSummary(JobSummaryRow row) {

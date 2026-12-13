@@ -64,12 +64,15 @@ import org.springframework.web.multipart.MultipartFile;
 public class JobService {
 
   private static final Logger log = LoggerFactory.getLogger(JobService.class);
+  private static final String OFFERED_EDIT_MESSAGE = "응답을 기다리는 제안이 있어서 설명과 사진만 고칠 수 있어요.";
+  private static final String OFFERED_DELETE_MESSAGE = "응답을 기다리는 제안이 있어서 삭제할 수 없어요. 제안을 철회해 주세요.";
 
   private final JobMapper mapper;
   private final MemberService memberService;
   private final CommonCodeService commonCodeService;
   private final JobDetailConverter converter;
   private final ApplicationActivityChecker activityChecker;
+  private final OfferActivityChecker offerChecker;
   private final FileStorage fileStorage;
   private final ApplicationEventPublisher eventPublisher;
   private final NotificationService notificationService;
@@ -81,6 +84,7 @@ public class JobService {
       CommonCodeService commonCodeService,
       JobDetailConverter converter,
       ObjectProvider<ApplicationActivityChecker> activityChecker,
+      ObjectProvider<OfferActivityChecker> offerChecker,
       FileStorage fileStorage,
       ApplicationEventPublisher eventPublisher,
       NotificationService notificationService,
@@ -90,6 +94,7 @@ public class JobService {
     this.commonCodeService = commonCodeService;
     this.converter = converter;
     this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
+    this.offerChecker = offerChecker.getIfAvailable(NoOfferActivityChecker::new);
     this.fileStorage = fileStorage;
     this.eventPublisher = eventPublisher;
     this.notificationService = notificationService;
@@ -154,8 +159,10 @@ public class JobService {
   public PageResponse<JobSummary> listMine(Long posterId, JobStatus status, PageRequest page) {
     List<JobSummaryRow> rows =
         mapper.findMine(posterId, status, today(), page.size(), page.offset());
+    List<Long> jobIds = rows.stream().map(JobSummaryRow::id).toList();
     Set<Long> jobIdsWithApplication =
-        activityChecker.jobIdsWithAnyApplication(rows.stream().map(JobSummaryRow::id).toList());
+        new HashSet<>(activityChecker.jobIdsWithAnyApplication(jobIds));
+    jobIdsWithApplication.addAll(offerChecker.jobIdsWithOfferedOffer(jobIds));
     List<JobSummary> content =
         rows.stream().map(row -> converter.toMineSummary(row, jobIdsWithApplication)).toList();
     return PageResponse.of(content, page, mapper.countMine(posterId, status));
@@ -467,6 +474,9 @@ public class JobService {
     if (!post.getStatus().isEditable() || activityChecker.hasAnyApplication(jobId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
+    if (offerChecker.hasOfferedOffer(jobId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE, OFFERED_DELETE_MESSAGE);
+    }
     List<String> storedNames = mapper.findStoredNames(jobId);
     mapper.deletePost(jobId);
     eventPublisher.publishEvent(new JobFilesDeletedEvent(storedNames));
@@ -496,11 +506,16 @@ public class JobService {
     if (!current.isEditable()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    if (current == JobStatus.OPEN && activityChecker.hasActiveApplication(jobId)) {
-      if (restrictedItemChanged) {
-        throw new BusinessException(ErrorCode.INVALID_STATE);
+    if (current == JobStatus.OPEN) {
+      boolean activeApplication = activityChecker.hasActiveApplication(jobId);
+      if (activeApplication || offerChecker.hasOfferedOffer(jobId)) {
+        if (restrictedItemChanged) {
+          throw activeApplication
+              ? new BusinessException(ErrorCode.INVALID_STATE)
+              : new BusinessException(ErrorCode.INVALID_STATE, OFFERED_EDIT_MESSAGE);
+        }
+        return JobStatus.OPEN;
       }
-      return JobStatus.OPEN;
     }
     return JobStatus.PENDING;
   }

@@ -28,6 +28,19 @@
     first_available_date, last_available_date, status, created_at, updated_at
   </sql>
 
+  <select id="findById" resultType="com.farmlink.seeker.domain.SeekerPost">
+    SELECT <include refid="postColumns"/>
+    FROM seeker_post
+    WHERE id = #{id}
+  </select>
+
+  <select id="findByIdForShare" resultType="com.farmlink.seeker.domain.SeekerPost">
+    SELECT <include refid="postColumns"/>
+    FROM seeker_post
+    WHERE id = #{id}
+    FOR SHARE
+  </select>
+
   <select id="findByIdForUpdate" resultType="com.farmlink.seeker.domain.SeekerPost">
     SELECT <include refid="postColumns"/>
     FROM seeker_post

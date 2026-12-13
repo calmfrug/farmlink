@@ -557,7 +557,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_1"];
+        post: operations["cancel_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,7 +765,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel"];
+        post: operations["cancel_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -799,6 +799,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteFile"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/jobs/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listByJob_1"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -923,7 +939,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listReceived"];
+        get: operations["listReceived_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -990,6 +1006,38 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["markRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offers/received": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listReceived"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/offers/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1134,6 +1182,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["close"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seeker-posts/{id}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["offer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1525,6 +1589,62 @@ export interface components {
             /** Format: int64 */
             sizeBytes: number;
         };
+        JobOfferItem: {
+            acceptable: boolean;
+            /** Format: int64 */
+            applicationId?: number | null;
+            /** Format: date-time */
+            canceledAt?: string | null;
+            /** @enum {string|null} */
+            canceledBy?: "POSTER" | "SYSTEM" | null;
+            /** Format: int64 */
+            id: number;
+            job: components["schemas"]["JobOfferJob"];
+            message?: string | null;
+            /** Format: date-time */
+            offeredAt: string;
+            poster?: components["schemas"]["JobOfferPoster"] | null;
+            /** Format: date-time */
+            respondedAt?: string | null;
+            /** Format: int64 */
+            seekerPostId: number;
+            /** @enum {string} */
+            status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELED";
+            worker?: components["schemas"]["SeekerSummary"] | null;
+        };
+        JobOfferJob: {
+            /** Format: int32 */
+            dailyWage: number;
+            /** Format: date */
+            firstWorkDate: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date */
+            lastWorkDate: string;
+            regionCode: string;
+            regionName: string;
+            /** Format: int32 */
+            remainingHeadcount: number;
+            /** @enum {string} */
+            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            title: string;
+            workDates: string[];
+        };
+        JobOfferPoster: {
+            /** Format: double */
+            avgRating?: number | null;
+            /** Format: int32 */
+            completedCount: number;
+            gradeCode?: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
+        JobOfferRequest: {
+            /** Format: int64 */
+            jobPostId: number;
+            message?: string;
+        };
         JobPosterSummary: {
             /** Format: double */
             avgRating?: number | null;
@@ -1742,7 +1862,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "JOB_CANCELED" | "JOB_APPROVED" | "JOB_REJECTED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "JOB_CANCELED" | "JOB_APPROVED" | "JOB_REJECTED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
@@ -1790,6 +1910,17 @@ export interface components {
         };
         PageResponseGradeHistoryItem: {
             content?: components["schemas"]["GradeHistoryItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PageResponseJobOfferItem: {
+            content?: components["schemas"]["JobOfferItem"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -3126,7 +3257,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    cancel_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3534,7 +3665,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
+    cancel_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3607,6 +3738,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listByJob_1: {
+        parameters: {
+            query?: {
+                status?: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseJobOfferItem"];
+                };
             };
         };
     };
@@ -3842,7 +3999,7 @@ export interface operations {
             };
         };
     };
-    listReceived: {
+    listReceived_1: {
         parameters: {
             query?: {
                 page?: number;
@@ -3946,6 +4103,52 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["NotificationItem"];
+                };
+            };
+        };
+    };
+    listReceived: {
+        parameters: {
+            query?: {
+                status?: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseJobOfferItem"];
+                };
+            };
+        };
+    };
+    cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobOfferItem"];
                 };
             };
         };
@@ -4216,6 +4419,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["SeekerPostDetail"];
+                };
+            };
+        };
+    };
+    offer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobOfferRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobOfferItem"];
                 };
             };
         };

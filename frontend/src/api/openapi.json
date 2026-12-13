@@ -924,6 +924,152 @@
         "required" : [ "contentType", "id", "originalName", "sizeBytes" ],
         "type" : "object"
       },
+      "JobOfferItem" : {
+        "properties" : {
+          "acceptable" : {
+            "type" : "boolean"
+          },
+          "applicationId" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "canceledAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "canceledBy" : {
+            "enum" : [ "POSTER", "SYSTEM" ],
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "job" : {
+            "$ref" : "#/components/schemas/JobOfferJob"
+          },
+          "message" : {
+            "type" : [ "string", "null" ]
+          },
+          "offeredAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "poster" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/JobOfferPoster"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "respondedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "seekerPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "OFFERED", "ACCEPTED", "DECLINED", "CANCELED" ],
+            "type" : "string"
+          },
+          "worker" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SeekerSummary"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "acceptable", "id", "job", "offeredAt", "seekerPostId", "status" ],
+        "type" : "object"
+      },
+      "JobOfferJob" : {
+        "properties" : {
+          "dailyWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastWorkDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "remainingHeadcount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "regionCode", "regionName", "remainingHeadcount", "status", "title", "workDates" ],
+        "type" : "object"
+      },
+      "JobOfferPoster" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gradeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "completedCount", "id", "name" ],
+        "type" : "object"
+      },
+      "JobOfferRequest" : {
+        "properties" : {
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "message" : {
+            "maxLength" : 200,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "jobPostId" ],
+        "type" : "object"
+      },
       "JobPosterSummary" : {
         "properties" : {
           "avgRating" : {
@@ -1431,7 +1577,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "JOB_CANCELED", "JOB_APPROVED", "JOB_REJECTED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "JOB_CANCELED", "JOB_APPROVED", "JOB_REJECTED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON" ],
             "type" : "string"
           }
         },
@@ -1550,6 +1696,33 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/GradeHistoryItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseJobOfferItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/JobOfferItem"
             },
             "type" : "array"
           },
@@ -4053,7 +4226,7 @@
     },
     "/api/applications/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel_1",
+        "operationId" : "cancel_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4663,7 +4836,7 @@
     },
     "/api/jobs/{id}/cancel" : {
       "post" : {
-        "operationId" : "cancel",
+        "operationId" : "cancel_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4767,6 +4940,60 @@
           }
         },
         "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/{id}/offers" : {
+      "get" : {
+        "operationId" : "listByJob_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OFFERED", "ACCEPTED", "DECLINED", "CANCELED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobOfferItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
       }
     },
     "/api/jobs/{id}/questions" : {
@@ -5074,7 +5301,7 @@
     },
     "/api/members/{id}/reviews" : {
       "get" : {
-        "operationId" : "listReceived",
+        "operationId" : "listReceived_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5210,6 +5437,79 @@
           }
         },
         "tags" : [ "notification-controller" ]
+      }
+    },
+    "/api/offers/received" : {
+      "get" : {
+        "operationId" : "listReceived",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OFFERED", "ACCEPTED", "DECLINED", "CANCELED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseJobOfferItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
+      }
+    },
+    "/api/offers/{id}/cancel" : {
+      "post" : {
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobOfferItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
       }
     },
     "/api/reports" : {
@@ -5617,6 +5917,43 @@
           }
         },
         "tags" : [ "seeker-post-controller" ]
+      }
+    },
+    "/api/seeker-posts/{id}/offers" : {
+      "post" : {
+        "operationId" : "offer",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobOfferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobOfferItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
       }
     },
     "/api/settlements" : {

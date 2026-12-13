@@ -15,6 +15,7 @@ import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.notification.service.NotificationService;
+import com.farmlink.support.OfferCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,6 +44,7 @@ class JobCloseExpiredServiceTest {
           null,
           mock(JobDetailConverter.class),
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
+          OfferCheckers.none(),
           null,
           null,
           mock(NotificationService.class),

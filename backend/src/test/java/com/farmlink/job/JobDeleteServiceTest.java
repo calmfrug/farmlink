@@ -24,6 +24,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
+import com.farmlink.support.OfferCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -65,6 +66,7 @@ class JobDeleteServiceTest {
             mock(CommonCodeService.class),
             mock(JobDetailConverter.class),
             provider,
+            OfferCheckers.none(),
             mock(FileStorage.class),
             publisher,
             mock(NotificationService.class),

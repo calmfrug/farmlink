@@ -18,6 +18,10 @@ public interface SeekerPostMapper {
 
   int deleteDates(@Param("seekerPostId") Long seekerPostId);
 
+  SeekerPost findById(@Param("id") Long id);
+
+  SeekerPost findByIdForShare(@Param("id") Long id);
+
   SeekerPost findByIdForUpdate(@Param("id") Long id);
 
   SeekerPost findOpenByMemberForUpdate(@Param("memberId") Long memberId);

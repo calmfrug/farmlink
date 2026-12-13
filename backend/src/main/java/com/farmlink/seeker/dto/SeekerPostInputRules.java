@@ -11,7 +11,11 @@ public final class SeekerPostInputRules {
   public static final String AVAILABLE_DATES_RANGE_MESSAGE = "고를 수 있는 날짜 범위를 벗어났어요. 날짜를 다시 골라 주세요.";
   public static final String AVAILABLE_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있어요. 중복을 지워 주세요.";
 
+  public static final String OFFER_MESSAGE_MESSAGE = "남길 말은 200자 이하로 입력해 주세요.";
+
   public static final int INTRO_MAX = 1000;
+  public static final int OFFER_MESSAGE_MAX = 200;
+  public static final int OFFERS_PER_JOB_MAX = 20;
 
   private SeekerPostInputRules() {}
 }

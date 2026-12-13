@@ -14,6 +14,8 @@ public enum NotificationType {
   QUESTION_RECEIVED("\"{title}\" 공고에 새 문의가 들어왔습니다."),
   QUESTION_ANSWERED("\"{title}\" 공고 문의에 답변이 달렸습니다."),
   SETTLEMENT_PAID("\"{title}\" 공고의 정산이 지급 완료로 표시되었습니다."),
+  OFFER_RECEIVED("\"{title}\" 공고로 일 제안이 왔어요."),
+  OFFER_CANCELED("\"{title}\" 공고의 일 제안을 구인자가 철회했어요."),
   ATTENDANCE_NO_SHOW("\"{title}\" 공고 {workDate} 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
   ATTENDANCE_DISPUTED("\"{title}\" 공고 {workDate} 근무의 노쇼 처리에 작업자가 이의를 제기했습니다. 관리자가 판정합니다."),
   DISPUTE_RESULT_TO_POSTER("\"{title}\" 공고 {workDate} 근무의 이의를 관리자가 {result}."),

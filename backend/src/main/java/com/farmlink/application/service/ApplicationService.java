@@ -16,6 +16,7 @@ import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
+import com.farmlink.application.dto.ApplicantHistory;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceChoice;
@@ -144,6 +145,12 @@ public class ApplicationService {
         application.getId(),
         job.getTitle());
     return converter.toWorkerItem(mapper.findRowById(application.getId(), today()), today());
+  }
+
+  @Transactional(readOnly = true)
+  public ApplicantHistory findHistory(Long jobId, Long workerId) {
+    return new ApplicantHistory(
+        mapper.existsActive(jobId, workerId), mapper.existsRejected(jobId, workerId));
   }
 
   @Transactional(readOnly = true)
