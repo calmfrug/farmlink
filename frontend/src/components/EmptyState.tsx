@@ -22,7 +22,7 @@ function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
 export function EmptyState({ message, link, children }: EmptyStateProps) {
   const onClick = link?.onClick;
   return (
-    <div className="rounded-2xl bg-layer-default py-6">
+    <div className="rounded-2xl bg-bg-layer-default py-6">
       <ResultSection
         size="medium"
         title={message}

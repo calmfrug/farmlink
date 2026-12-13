@@ -5,7 +5,7 @@ type AreaErrorProps = { error: unknown; onRetry: () => void };
 
 export function AreaError({ error, onRetry }: AreaErrorProps) {
   return (
-    <div className="rounded-2xl bg-layer-default py-6">
+    <div className="rounded-2xl bg-bg-layer-default py-6">
       <ResultSection
         size="medium"
         title={errorView(error, 'query').message}
