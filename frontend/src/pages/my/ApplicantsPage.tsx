@@ -166,8 +166,12 @@ function RowMenu({ onReport }: { onReport: () => void }) {
       setPosition(null);
     }
     function closeOnOutsidePointer(event: PointerEvent) {
-      const target = event.target as Node;
-      if (!trigger.current?.contains(target) && !menu.current?.contains(target)) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !trigger.current?.contains(target) &&
+        !menu.current?.contains(target)
+      ) {
         close();
       }
     }

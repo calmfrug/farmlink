@@ -581,7 +581,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const cells = within(await row('이영희'));
 
     await user.click(cells.getByRole('button', { name: '더보기' }));
-    (document.activeElement as HTMLElement).blur();
+    screen.getByRole('menuitem', { name: '신고하기' }).blur();
     expect(document.body).toHaveFocus();
     await user.keyboard('{Escape}');
 
