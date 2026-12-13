@@ -200,6 +200,28 @@ describe('관리자 공통코드', () => {
     expect(await addForm().findByText(DUPLICATE_MESSAGE)).toBeVisible();
   });
 
+  it('[ADM-01] Given 추가가 409 DUPLICATE이고 fieldErrors에 code, When 추가, Then 요청이 끝난 뒤 code 입력에 포커스가 있다', async () => {
+    const user = userEvent.setup();
+    enter(
+      codesApi({
+        create: () =>
+          json(409, {
+            code: 'DUPLICATE',
+            message: '',
+            fieldErrors: [{ field: 'code', message: DUPLICATE_MESSAGE }],
+          }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드' }), 'SEOUL');
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '서울');
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '1');
+    await user.click(addForm().getByRole('button', { name: '추가' }));
+
+    await waitFor(() => expect(addForm().getByRole('textbox', { name: '코드' })).toHaveFocus());
+  });
+
   it('[ADM-01] Given 행 [수정], When useYn을 N으로 바꿔 저장, Then PATCH 본문에 useYn만 있고 성공 뒤 같은 두 키가 무효화된다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

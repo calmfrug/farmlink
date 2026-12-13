@@ -333,6 +333,24 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(currentLocation()).toBe('/admin/members');
   });
 
+  it('[MEM-07] Given 등록이 409 DUPLICATE이고 fieldErrors에 email, When 제출, Then 요청이 끝난 뒤 email 입력에 포커스가 있다', async () => {
+    enter(
+      membersApi({
+        create: () =>
+          json(409, {
+            code: 'DUPLICATE',
+            message: '',
+            fieldErrors: [{ field: 'email', message: DUPLICATE_EMAIL }],
+          }),
+      }),
+    );
+    const { user, dialog } = await fillCreate();
+
+    await user.click(dialog.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(dialog.getByLabelText('이메일')).toHaveFocus());
+  });
+
   it('[MEM-07] Given 등록이 500, When 제출, Then 3절 오류 토스트가 1개만 뜬다', async () => {
     enter(
       membersApi({
