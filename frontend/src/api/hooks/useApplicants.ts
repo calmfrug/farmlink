@@ -16,7 +16,7 @@ export type RejectApplication = { applicationId: number; reason: string };
 
 function parseApplicant(item: ApplicationItemResponse): ApplicantItem {
   const { applicant } = item;
-  if (applicant === undefined) {
+  if (applicant == null) {
     throw new Error('GET /api/jobs/{id}/applications 응답 항목에 applicant가 없습니다.');
   }
   return { ...item, applicant };
