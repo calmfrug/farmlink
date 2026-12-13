@@ -10,6 +10,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.seeker.domain.SeekerPost;
 import com.farmlink.seeker.domain.SeekerPostRow;
@@ -17,6 +18,7 @@ import com.farmlink.seeker.domain.SeekerPostStatus;
 import com.farmlink.seeker.dto.SeekerPostDetail;
 import com.farmlink.seeker.dto.SeekerPostInputRules;
 import com.farmlink.seeker.dto.SeekerPostRequest;
+import com.farmlink.seeker.dto.SeekerPostSearchRequest;
 import com.farmlink.seeker.dto.SeekerPostSummary;
 import com.farmlink.seeker.dto.SeekerPostUpdateRequest;
 import com.farmlink.seeker.dto.SeekerSummary;
@@ -148,6 +150,50 @@ public class SeekerPostService {
     return PageResponse.of(content, page, mapper.countMine(memberId, status));
   }
 
+  @Transactional(readOnly = true)
+  public SeekerPostDetail get(Long postId, Viewer viewer) {
+    LocalDate today = LocalDate.now(clock);
+    SeekerPostRow row = mapper.findDetailRow(postId, today);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    boolean mine = viewer.isMember(row.memberId());
+    if (!mine && !viewer.admin() && !mapper.isVisibleTo(postId, viewer.memberId())) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return toDetail(row, today, mine, mine || viewer.admin(), !mine && !viewer.admin());
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<SeekerPostSummary> search(
+      SeekerPostSearchRequest request, Viewer viewer, PageRequest page) {
+    LocalDate today = LocalDate.now(clock);
+    Long blockViewerId = viewer.admin() ? null : viewer.memberId();
+    List<SeekerPostSummary> content =
+        mapper
+            .search(
+                blockViewerId,
+                request.regionCode(),
+                request.workTypeCode(),
+                request.date(),
+                request.maxWage(),
+                today,
+                page.size(),
+                page.offset())
+            .stream()
+            .map(row -> toSummary(row, today))
+            .toList();
+    long total =
+        mapper.countSearch(
+            blockViewerId,
+            request.regionCode(),
+            request.workTypeCode(),
+            request.date(),
+            request.maxWage(),
+            today);
+    return PageResponse.of(content, page, total);
+  }
+
   private SeekerPost lockOwnedForUpdate(Long postId, Long memberId) {
     SeekerPost post = mapper.findByIdForUpdate(postId);
     if (post == null) {
@@ -167,7 +213,11 @@ public class SeekerPostService {
   }
 
   private SeekerPostDetail detailForAuthor(Long postId, LocalDate today) {
-    SeekerPostRow row = mapper.findDetailRow(postId, today);
+    return toDetail(mapper.findDetailRow(postId, today), today, true, true, false);
+  }
+
+  private SeekerPostDetail toDetail(
+      SeekerPostRow row, LocalDate today, boolean mine, boolean showHidden, boolean viewerIsUser) {
     SeekerPostSummary summary = toSummary(row, today);
     return new SeekerPostDetail(
         summary.id(),
@@ -185,11 +235,11 @@ public class SeekerPostService {
         summary.seeker(),
         summary.createdAt(),
         row.intro(),
-        mapper.findDates(postId),
-        row.hiddenReason(),
-        toOffset(row.hiddenAt()),
-        true,
-        false);
+        mapper.findDates(row.id()),
+        showHidden ? row.hiddenReason() : null,
+        showHidden ? toOffset(row.hiddenAt()) : null,
+        mine,
+        viewerIsUser && summary.inProgress());
   }
 
   private static SeekerPostSummary toSummary(SeekerPostRow row, LocalDate today) {

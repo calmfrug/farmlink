@@ -2692,7 +2692,7 @@
     },
     "/api/admin/attendance-disputes/{id}" : {
       "get" : {
-        "operationId" : "get_6",
+        "operationId" : "get_7",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2859,7 +2859,7 @@
     },
     "/api/admin/blocks" : {
       "get" : {
-        "operationId" : "search_3",
+        "operationId" : "search_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "memberId",
@@ -3108,7 +3108,7 @@
     },
     "/api/admin/jobs/{id}" : {
       "get" : {
-        "operationId" : "get_5",
+        "operationId" : "get_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3227,7 +3227,7 @@
     },
     "/api/admin/members" : {
       "get" : {
-        "operationId" : "search_1",
+        "operationId" : "search_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "keyword",
@@ -3382,7 +3382,7 @@
     },
     "/api/admin/members/{id}" : {
       "get" : {
-        "operationId" : "get_1",
+        "operationId" : "get_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3675,7 +3675,7 @@
     },
     "/api/admin/reports" : {
       "get" : {
-        "operationId" : "search_2",
+        "operationId" : "search_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -3744,7 +3744,7 @@
     },
     "/api/admin/reports/{id}" : {
       "get" : {
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3999,7 +3999,7 @@
     },
     "/api/applications/{id}" : {
       "get" : {
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4295,7 +4295,7 @@
     },
     "/api/files/{fileId}" : {
       "get" : {
-        "operationId" : "get_2",
+        "operationId" : "get_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "fileId",
@@ -4323,7 +4323,7 @@
     },
     "/api/jobs" : {
       "get" : {
-        "operationId" : "search",
+        "operationId" : "search_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "keyword",
@@ -4522,7 +4522,7 @@
         "tags" : [ "job-controller" ]
       },
       "get" : {
-        "operationId" : "get",
+        "operationId" : "get_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5390,6 +5390,73 @@
       }
     },
     "/api/seeker-posts" : {
+      "get" : {
+        "operationId" : "search",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "regionCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "workTypeCode",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "date",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "maxWage",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseSeekerPostSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
+      },
       "post" : {
         "operationId" : "create",
         "requestBody" : {
@@ -5464,6 +5531,31 @@
       }
     },
     "/api/seeker-posts/{id}" : {
+      "get" : {
+        "operationId" : "get",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeekerPostDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
+      },
       "patch" : {
         "operationId" : "update",
         "parameters" : [ {
