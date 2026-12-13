@@ -14,7 +14,7 @@ test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
     await page.getByRole('link', { name: JOB_TITLE }).click();
     await page.getByRole('button', { name: '승인', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '공고를 승인할까요?' })
+      .getByRole('alertdialog', { name: '공고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
     await expect(page.getByText('승인했습니다.')).toBeVisible();
@@ -31,7 +31,7 @@ test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
     await page.getByLabel('처리 사유').fill('E2E 승인 사유');
     await page.getByRole('button', { name: '승인', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '신고를 승인할까요?' })
+      .getByRole('alertdialog', { name: '신고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
     await expect(page.getByText('승인했습니다.')).toBeVisible();

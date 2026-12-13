@@ -53,7 +53,10 @@ describe('토스트', () => {
 
     fireEvent.pointerEnter(screen.getByText('수락했습니다.'));
     act(() => {
-      vi.advanceTimersByTime(10_000);
+      vi.advanceTimersByTime(4_500);
+    });
+    act(() => {
+      vi.advanceTimersByTime(1_000);
     });
 
     expect(screen.getByText('수락했습니다.')).toBeVisible();

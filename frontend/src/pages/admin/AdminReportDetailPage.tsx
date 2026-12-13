@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { flushSync } from 'react-dom';
 import { Link, useParams } from 'react-router-dom';
 import {
   useAcceptReport,
@@ -249,11 +248,8 @@ function ProcessForm({ report }: { report: ReportDetail }) {
           pending={accept.isPending}
           onConfirm={() =>
             accept.mutate(form.values.comment, {
-              onError: (error) => {
-                flushSync(() => setConfirming(false));
-                setTimeout(() => showFailure(error));
-              },
-              onSuccess: () => setConfirming(false),
+              onError: showFailure,
+              onSettled: () => setConfirming(false),
             })
           }
           onClose={() => setConfirming(false)}

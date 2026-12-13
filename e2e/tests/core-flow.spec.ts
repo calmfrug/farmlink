@@ -51,7 +51,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('link', { name: title }).click();
     await page.getByRole('button', { name: '승인', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '공고를 승인할까요?' })
+      .getByRole('alertdialog', { name: '공고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
     await expect(page).toHaveURL(/\/admin\/jobs(\?|$)/);
@@ -76,7 +76,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('row').filter({ hasText: title }).getByRole('link', { name: '지원자 관리' }).click();
     await page.getByRole('button', { name: '수락', exact: true }).click();
     await page
-      .getByRole('dialog', { name: '지원을 수락할까요?' })
+      .getByRole('alertdialog', { name: '지원을 수락할까요?' })
       .getByRole('button', { name: '수락' })
       .click();
     await expect(page.getByText('수락했습니다.')).toBeVisible();
@@ -96,7 +96,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     const row = page.getByRole('row').filter({ hasText: '시드 완료 공고' });
     await row.getByRole('button', { name: '지급 완료' }).click();
     await page
-      .getByRole('dialog', { name: '지급 완료로 표시할까요?' })
+      .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
       .getByRole('button', { name: '확인' })
       .click();
     await expect(page.getByText('지급 완료로 표시했습니다.')).toBeVisible();

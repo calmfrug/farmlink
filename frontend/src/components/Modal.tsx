@@ -12,7 +12,7 @@ import { Button } from './Button';
 
 type ModalProps = {
   title: string;
-  description?: string;
+  description?: ReactNode;
   children?: ReactNode;
   actions?: ReactNode;
   cancelLabel?: string;
