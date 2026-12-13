@@ -13,4 +13,8 @@ public final class PeriodRules {
   public static final String PERIOD_MAX_MESSAGE = "기간은 최대 " + PERIOD_MAX_DAYS + "일까지 고를 수 있습니다.";
 
   private PeriodRules() {}
+
+  public static boolean outOfRange(LocalDate date) {
+    return date != null && (date.isBefore(DATE_MIN) || date.isAfter(DATE_MAX));
+  }
 }

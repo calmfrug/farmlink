@@ -21,6 +21,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -92,6 +94,29 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) match)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"+10000-01-01", "0999-12-31", "-0001-01-01"})
+  @DisplayName(
+      "[SEK-02] date가 1000-01-01~9999-12-31 밖이면 400 INVALID_INPUT(field date)이고 문구는 날짜 범위 문구다")
+  void dateOutOfRangeIsRejected(String date) throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("date", date).session(viewer))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("date"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 날짜입니다. 날짜를 다시 고르세요."));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1000-01-01", "9999-12-31"})
+  @DisplayName("[SEK-02] date가 1000-01-01, 9999-12-31이면 범위 안이라 200이다")
+  void dateBoundsAreAccepted(String date) throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("date", date).session(viewer))
+        .andExpect(status().isOk());
   }
 
   @Test

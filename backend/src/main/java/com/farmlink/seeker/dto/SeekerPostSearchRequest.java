@@ -1,12 +1,13 @@
 package com.farmlink.seeker.dto;
 
+import com.farmlink.common.validation.InDateRange;
 import jakarta.validation.constraints.Min;
 import java.time.LocalDate;
 
 public record SeekerPostSearchRequest(
     String regionCode,
     String workTypeCode,
-    LocalDate date,
+    @InDateRange LocalDate date,
     @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage) {
 
   public SeekerPostSearchRequest {

@@ -95,6 +95,35 @@ class SeekerPostDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-02] 조회자 id가 작성자 id보다 큰 활성 차단도 검색에서 빼고 상세는 404이다")
+  void blockHidesPostWhenViewerIdIsHigher() throws Exception {
+    long id = inProgressPost(viewerId);
+    BlockFixture.active(jdbc, viewerId, ownerId, adminId);
+
+    mockMvc
+        .perform(get("/api/seeker-posts").session(owner))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    mockMvc
+        .perform(get("/api/seeker-posts/{id}", id).session(owner))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 정지 회원의 진행 중 글은 다른 USER의 상세가 404 NOT_FOUND다")
+  void suspendedAuthorPostIsNotFound() throws Exception {
+    long suspendedOwner =
+        MemberFixture.insert(jdbc, passwordEncoder, "susp2@farm.com", "USER", "SUSPENDED");
+    long id = inProgressPost(suspendedOwner);
+
+    mockMvc
+        .perform(get("/api/seeker-posts/{id}", id).session(viewer))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
   @DisplayName("[SEK-02] 검색과 상세의 seeker 등급·평점·완료·노쇼 수는 회원 프로필과 같다")
   void seekerStatsMatchProfile() throws Exception {
     StatsFixture.reviewOfWorker(jdbc, viewerId, ownerId, 4, CREATED_AT);
