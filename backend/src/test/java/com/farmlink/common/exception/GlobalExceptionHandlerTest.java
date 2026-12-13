@@ -1,6 +1,7 @@
 package com.farmlink.common.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.ProbeSecurityConfig;
 import jakarta.validation.Valid;
@@ -24,6 +26,7 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
 import org.apache.catalina.connector.ClientAbortException;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -56,6 +59,19 @@ import org.springframework.web.multipart.MultipartFile;
 class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
+
+  @AfterEach
+  void clearExpectedConflictRetry() {
+    DeadlockWatch.clear();
+  }
+
+  @Test
+  @DisplayName("교착 응답은 MockMvc를 지나며 DeadlockWatch에 기록되어 failIfAny가 실패한다")
+  void deadlockResponseIsWatched() throws Exception {
+    mockMvc.perform(get("/__probe__/deadlock")).andExpect(status().isConflict());
+
+    assertThatThrownBy(DeadlockWatch::failIfAny).isInstanceOf(AssertionError.class);
+  }
 
   @Test
   @DisplayName("문구 없는 BusinessException(NOT_FOUND)의 message는 표의 기본 message다")

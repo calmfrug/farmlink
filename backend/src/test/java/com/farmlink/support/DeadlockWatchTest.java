@@ -42,10 +42,9 @@ class DeadlockWatchTest {
   @DisplayName("교착 예외(DeadlockLoserDataAccessException)를 삼킨 outcome도 failIfAny가 실패한다")
   void deadlockExceptionFails() {
     String outcome =
-        DeadlockWatch.outcome(
-            () -> {
-              throw new DeadlockLoserDataAccessException("deadlock", null);
-            });
+        DeadlockWatch.outcome(() -> {
+          throw new DeadlockLoserDataAccessException("deadlock", null);
+        });
 
     assertThat(outcome).startsWith("DeadlockLoserDataAccessException");
     assertThatThrownBy(DeadlockWatch::failIfAny)
@@ -56,10 +55,9 @@ class DeadlockWatchTest {
   @Test
   @DisplayName("잠금 대기 초과(CannotAcquireLockException)를 삼킨 outcome도 failIfAny가 실패한다")
   void lockTimeoutExceptionFails() {
-    DeadlockWatch.outcome(
-        () -> {
-          throw new CannotAcquireLockException("timeout");
-        });
+    DeadlockWatch.outcome(() -> {
+      throw new CannotAcquireLockException("timeout");
+    });
 
     assertThatThrownBy(DeadlockWatch::failIfAny).isInstanceOf(AssertionError.class);
   }
@@ -68,10 +66,9 @@ class DeadlockWatchTest {
   @DisplayName("업무 예외를 삼킨 outcome은 failIfAny를 통과한다")
   void businessExceptionPasses() {
     String outcome =
-        DeadlockWatch.outcome(
-            () -> {
-              throw new BusinessException(ErrorCode.INVALID_STATE);
-            });
+        DeadlockWatch.outcome(() -> {
+          throw new BusinessException(ErrorCode.INVALID_STATE);
+        });
 
     assertThat(outcome).startsWith("BusinessException");
     assertThatCode(DeadlockWatch::failIfAny).doesNotThrowAnyException();
