@@ -197,19 +197,19 @@ describe('내 지원 /my/applications 표시', () => {
     expect(written.queryByRole('link', { name: '평가' })).not.toBeInTheDocument();
   });
 
-  it('[APP-01] Given 0건, When 렌더, Then "지원한 공고가 없습니다. 공고를 찾아 지원해 보세요."와 /jobs 링크다', async () => {
+  it('[APP-01] Given 0건, When 렌더, Then "지원한 공고가 없어요. 공고를 찾아 지원해 보세요."와 /jobs 링크다', async () => {
     enter(myApi({ items: [] }));
 
     expect(
-      await screen.findByText('지원한 공고가 없습니다. 공고를 찾아 지원해 보세요.'),
+      await screen.findByText('지원한 공고가 없어요. 공고를 찾아 지원해 보세요.'),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: '공고 찾기' })).toHaveAttribute('href', '/jobs');
   });
 
-  it('[APP-01] Given 상태 필터를 건 0건, When 렌더, Then "조건에 맞는 지원이 없습니다."이고 링크가 없다', async () => {
+  it('[APP-01] Given 상태 필터를 건 0건, When 렌더, Then "조건에 맞는 지원이 없어요."이고 링크가 없다', async () => {
     enter(myApi({ items: [] }), '/my/applications?status=ACCEPTED');
 
-    expect(await screen.findByText('조건에 맞는 지원이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 지원이 없어요.')).toBeVisible();
     expect(screen.queryByRole('link', { name: '공고 찾기' })).not.toBeInTheDocument();
   });
 
@@ -314,7 +314,7 @@ describe('내 지원 /my/applications 취소', () => {
     expect(screen.getByRole('navigation')).toBeVisible();
   });
 
-  it('[APP-01] Given status ACCEPTED 행의 [취소], When 클릭, Then 모달 안내에 "수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다."가 보인다', async () => {
+  it('[APP-01] Given status ACCEPTED 행의 [취소], When 클릭, Then 모달 안내에 "수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요."가 보인다', async () => {
     const user = userEvent.setup();
     enter(myApi());
     const cells = within(await row('배 수확 일손'));
@@ -323,7 +323,7 @@ describe('내 지원 /my/applications 취소', () => {
 
     expect(
       within(screen.getByRole('alertdialog')).getByText(
-        /수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다\./,
+        /수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요\./,
       ),
     ).toBeVisible();
   });
@@ -482,12 +482,12 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(dialog.getByRole('heading', { name: '출근을 신고할까요?' })).toBeVisible();
     expect(
       dialog.getByText(
-        '구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있습니다.',
+        '구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있어요.',
       ),
     ).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '출근 신고' }));
 
-    expect(await screen.findByText('출근을 신고했습니다.')).toBeVisible();
+    expect(await screen.findByText('출근을 신고했어요')).toBeVisible();
     expect(posts(sent)).toHaveLength(1);
     expect(posts(sent)[0]?.url).toBe('/api/schedules/701/check-in');
     expect(posts(sent)[0]?.body).toBeUndefined();
@@ -533,7 +533,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
-  it('[APP-04] (E-20) Given codeInputAvailable false, When 모달 열기, Then 코드 입력이 없고 "코드 입력 횟수를 넘어 코드 없이 신고합니다."가 보인다', async () => {
+  it('[APP-04] (E-20) Given codeInputAvailable false, When 모달 열기, Then 코드 입력이 없고 "코드 입력 횟수를 넘어 코드 없이 신고해요."가 보인다', async () => {
     const user = userEvent.setup();
     enter(
       workApi({
@@ -546,7 +546,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
 
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.queryByLabelText('현장 확인 코드 (선택)')).not.toBeInTheDocument();
-    expect(dialog.getByText('코드 입력 횟수를 넘어 코드 없이 신고합니다.')).toBeVisible();
+    expect(dialog.getByText('코드 입력 횟수를 넘어 코드 없이 신고해요.')).toBeVisible();
   });
 
   it('[APP-04] (E-20) Given [출근 신고] 모달, When 숫자 5자리 코드를 넣고 확인, Then 요청하지 않고 code 문구가 보인다', async () => {
@@ -591,7 +591,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(dialog.getByRole('heading', { name: '노쇼 처리에 이의를 제기할까요?' })).toBeVisible();
     expect(
       dialog.getByText(
-        '관리자가 출근 신고 기록과 이의 사유를 보고 판정합니다. 이의가 기각되면 작업자 감점이 하나 더 붙습니다.',
+        '관리자가 출근 신고 기록과 이의 사유를 보고 판정해요. 이의가 기각되면 작업자 감점이 하나 더 붙어요.',
       ),
     ).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '이의 제기' }));
@@ -601,7 +601,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await user.type(dialog.getByLabelText('이의 사유'), '현장에서 출근했습니다.');
     await user.click(dialog.getByRole('button', { name: '이의 제기' }));
 
-    expect(await screen.findByText('이의를 제기했습니다.')).toBeVisible();
+    expect(await screen.findByText('이의를 제기했어요')).toBeVisible();
     expect(posts(sent)[0]?.url).toBe('/api/schedules/701/dispute');
     expect(posts(sent)[0]?.body).toEqual({ reason: '현장에서 출근했습니다.' });
   });
@@ -646,13 +646,24 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(item.queryByText('접수')).not.toBeInTheDocument();
   });
 
+  it('(ID 없음) Given 내 지원의 [취소] 확인 창, When 렌더, Then 설명 "취소한 지원은 되돌릴 수 없어요."가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(myApi());
+
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '취소' }));
+
+    expect(
+      screen.getByRole('alertdialog', { name: '지원을 취소할까요?' }),
+    ).toHaveAccessibleDescription('취소한 지원은 되돌릴 수 없어요.');
+  });
+
   it('[APP-04] Given status ACCEPTED 지원, When [취소], Then 모달에 수락 취소 안내가 보인다. APPLIED면 없다', async () => {
     const user = userEvent.setup();
     enter(myApi());
     await user.click(within(await row('배 수확 일손')).getByRole('button', { name: '취소' }));
     expect(
       within(screen.getByRole('alertdialog')).getByText(
-        '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다.',
+        '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.',
       ),
     ).toBeVisible();
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '닫기' }));
@@ -669,9 +680,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await expand();
 
     expect(
-      screen.getByText(
-        '근무 당일 출근을 신고해 두면 노쇼로 처리되었을 때 이의를 제기할 수 있습니다.',
-      ),
+      screen.getByText('근무 당일 출근을 신고해 두면 노쇼로 처리됐을 때 이의를 제기할 수 있어요.'),
     ).toBeVisible();
   });
 

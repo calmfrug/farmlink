@@ -34,7 +34,7 @@ const PAID = {
 };
 
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
-const NOTICE = '지급 완료로 표시합니다. 실제 송금은 하지 않습니다.';
+const NOTICE = '지급 완료로 표시해요. 실제 송금은 하지 않아요.';
 
 type Sent = { method: string; url: string; body: unknown };
 
@@ -186,10 +186,10 @@ describe('정산 /my/settlements 조회', () => {
     expect(queryOf(sent, 1).get('page')).toBe('0');
   });
 
-  it('[PAY-02] Given 0건, When 렌더, Then "정산 내역이 없습니다."다', async () => {
+  it('[PAY-02] Given 0건, When 렌더, Then "정산 내역이 없어요."다', async () => {
     enter(settlementApi({ items: [] }));
 
-    expect(await screen.findByText('정산 내역이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('정산 내역이 없어요.')).toBeVisible();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
@@ -255,7 +255,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '확인' }));
 
-    expect(await screen.findByText('지급 완료로 표시했습니다.')).toBeVisible();
+    expect(await screen.findByText('지급 완료로 표시했어요')).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
   });

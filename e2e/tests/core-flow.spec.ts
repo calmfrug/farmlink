@@ -79,7 +79,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
       .getByRole('alertdialog', { name: '지원을 수락할까요?' })
       .getByRole('button', { name: '수락' })
       .click();
-    await expect(page.getByText('수락했습니다.')).toBeVisible();
+    await expect(page.getByText('수락했어요')).toBeVisible();
     await logout(page);
   });
 
@@ -99,7 +99,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
       .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
       .getByRole('button', { name: '확인' })
       .click();
-    await expect(page.getByText('지급 완료로 표시했습니다.')).toBeVisible();
+    await expect(page.getByText('지급 완료로 표시했어요')).toBeVisible();
     await expect(row.getByRole('button', { name: '지급 완료' })).toHaveCount(0);
     await expect(row.getByText('지급 완료', { exact: true })).toBeVisible();
   });

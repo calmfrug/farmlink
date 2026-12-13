@@ -90,7 +90,7 @@ export function useMarkRead() {
 }
 
 export function useMarkAllRead() {
-  const result = useActionResult('모두 읽음으로 표시했습니다.');
+  const result = useActionResult('모두 읽음으로 표시했어요');
   return useMutation({
     mutationFn: () => api<unknown>('/api/notifications/read-all', { method: 'POST' }),
     onSuccess: () => result.succeeded([NOTIFICATIONS_KEY]),

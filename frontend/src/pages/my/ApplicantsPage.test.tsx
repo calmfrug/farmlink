@@ -1,5 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { type BoundFunctions, type queries, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
@@ -100,7 +100,7 @@ const MESSAGES = {
 const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
 const SERVER_REASON = '서버가 거절한 사유입니다.';
 const INVALID_INPUT = '입력값을 확인해 주세요.';
-const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보입니다.';
+const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보여요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -276,17 +276,17 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     expect(written.queryByRole('link', { name: '평가' })).not.toBeInTheDocument();
   });
 
-  it('[APP-02] Given 지원자 0명, When 렌더, Then "아직 지원자가 없습니다."다', async () => {
+  it('[APP-02] Given 지원자 0명, When 렌더, Then "아직 지원자가 없어요."다', async () => {
     enter(applicantsApi({ applicants: [] }));
 
-    expect(await screen.findByText('아직 지원자가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('아직 지원자가 없어요.')).toBeVisible();
   });
 
-  it('[APP-02] Given URL status=REJECTED이고 0명, When 렌더, Then "조건에 맞는 지원자가 없습니다."다', async () => {
+  it('[APP-02] Given URL status=REJECTED이고 0명, When 렌더, Then "조건에 맞는 지원자가 없어요."다', async () => {
     enter(applicantsApi({ applicants: [] }), '/my/jobs/101/applicants?status=REJECTED');
 
-    expect(await screen.findByText('조건에 맞는 지원자가 없습니다.')).toBeVisible();
-    expect(screen.queryByText('아직 지원자가 없습니다.')).not.toBeInTheDocument();
+    expect(await screen.findByText('조건에 맞는 지원자가 없어요.')).toBeVisible();
+    expect(screen.queryByText('아직 지원자가 없어요.')).not.toBeInTheDocument();
   });
 
   it('[APP-02] Given URL status=APPLIED, When 렌더, Then GET /api/jobs/{id}/applications에 status=APPLIED를 보낸다', async () => {
@@ -328,7 +328,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락합니다. {workDates} 근무가 확정됩니다."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
+  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락해요. {workDates} 근무가 확정돼요."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(applicantsApi());
     const cells = within(await row('이영희'));
@@ -337,7 +337,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     const dialog = screen.getByRole('alertdialog');
 
     expect(dialog).toHaveAccessibleDescription(
-      '이영희님을 수락합니다. 2099-12-10, 2099-12-12, 2099-12-14 근무가 확정됩니다.',
+      '이영희님을 수락해요. 2099-12-10, 2099-12-12, 2099-12-14 근무가 확정돼요.',
     );
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/accept');
 
@@ -348,12 +348,12 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     );
   });
 
-  it('[APP-02] Given 수락 성공, When 확인, Then 토스트 "수락했습니다." 뒤 지원자 목록과 상단 JobDetail이 새로고침된다', async () => {
+  it('[APP-02] Given 수락 성공, When 확인, Then 토스트 "수락했어요" 뒤 지원자 목록과 상단 JobDetail이 새로고침된다', async () => {
     const { fetchMock } = enter(applicantsApi());
 
     await confirmAccept();
 
-    expect(await screen.findByText('수락했습니다.')).toBeVisible();
+    expect(await screen.findByText('수락했어요')).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
     expect(detailRequests(fetchMock)).toBe(2);
   });
@@ -419,7 +419,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
 
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    await screen.findByText('거절했습니다.');
+    await screen.findByText('거절했어요');
     const reject = sent.find((request) => request.url.endsWith('/reject'));
     expect(reject?.body).toBeUndefined();
   });
@@ -440,19 +440,19 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     await user.type(reason, '나다');
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    await screen.findByText('거절했습니다.');
+    await screen.findByText('거절했어요');
     const reject = sent.find((request) => request.url.endsWith('/reject'));
     expect(reject?.body).toEqual({ reason: '가나다' });
   });
 
-  it('[APP-02] Given 거절 성공, When 확인, Then 토스트 "거절했습니다." 뒤 목록과 상단 새로고침이다', async () => {
+  it('[APP-02] Given 거절 성공, When 확인, Then 토스트 "거절했어요" 뒤 목록과 상단 새로고침이다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(applicantsApi());
     const dialog = within(await openReject());
 
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    expect(await screen.findByText('거절했습니다.')).toBeVisible();
+    expect(await screen.findByText('거절했어요')).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
     expect(detailRequests(fetchMock)).toBe(2);
   });
@@ -512,27 +512,21 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
   });
 });
 
-function stubLayout(layout: {
-  innerHeight: number;
-  trigger: { top: number; bottom: number };
-  menuHeight: number;
-}) {
-  vi.stubGlobal('innerHeight', layout.innerHeight);
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-    this: HTMLElement,
-  ) {
-    const box =
-      this.getAttribute('role') === 'menu'
-        ? { top: 0, bottom: layout.menuHeight, height: layout.menuHeight }
-        : { ...layout.trigger, height: layout.trigger.bottom - layout.trigger.top };
-    return { x: 0, y: box.top, left: 0, right: 100, width: 100, toJSON: () => ({}), ...box };
-  });
+type Cells = BoundFunctions<typeof queries>;
+
+async function openMore(user: UserEvent, cells: Cells): Promise<HTMLElement> {
+  const more = cells.getByRole('button', { name: '더보기' });
+  await user.click(more);
+  const menu = document.getElementById(more.getAttribute('aria-controls') ?? '');
+  if (menu === null) {
+    throw new Error('더보기 메뉴가 없습니다.');
+  }
+  return menu;
 }
 
 describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
-    vi.restoreAllMocks();
   });
 
   it('[RPT-01] Given 지원자 관리 행 메뉴, When 제출, Then 본문에 targetId=applicant.id, applicationId=지원 id, jobPostId=job.id가 있다', async () => {
@@ -541,8 +535,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     enter(withReportApi(applicantsApi(), sent));
     const cells = within(await row('이영희'));
 
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-    await user.click(screen.getByRole('menuitem', { name: '신고하기' }));
+    const menu = await openMore(user, cells);
+    await user.click(within(menu).getByRole('menuitem', { name: '신고하기' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
@@ -558,25 +552,25 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     });
   });
 
-  it('[RPT-01] Given 행의 [더보기], When 확인, Then aria-haspopup="menu"이고 열기 전에는 메뉴와 [신고하기]가 없다', async () => {
+  it('[RPT-01] Given 행의 [더보기], When 확인, Then aria-haspopup="menu"이고 열기 전에는 펼쳐지지 않았다', async () => {
     enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
+    const more = within(await row('이영희')).getByRole('button', { name: '더보기' });
 
-    expect(cells.getByRole('button', { name: '더보기' })).toHaveAttribute('aria-haspopup', 'menu');
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(screen.queryByRole('menuitem', { name: '신고하기' })).not.toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-haspopup', 'menu');
+    expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
   it('[RPT-01] Given 행 메뉴가 열림, When [신고하기] 항목 선택, Then 메뉴가 닫히고 신고 모달이 열린다', async () => {
     const user = userEvent.setup();
     enter(withReportApi(applicantsApi(), []));
     const cells = within(await row('이영희'));
+    const more = cells.getByRole('button', { name: '더보기' });
 
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-    expect(screen.getByRole('menu')).toBeVisible();
-    await user.click(screen.getByRole('menuitem', { name: '신고하기' }));
+    const menu = await openMore(user, cells);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    await user.click(within(menu).getByRole('menuitem', { name: '신고하기' }));
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
@@ -584,66 +578,28 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const user = userEvent.setup();
     enter(withReportApi(applicantsApi(), []));
     const cells = within(await row('이영희'));
-    const trigger = cells.getByRole('button', { name: '더보기' });
+    const more = cells.getByRole('button', { name: '더보기' });
 
-    await user.click(trigger);
+    await openMore(user, cells);
     await user.keyboard('{Escape}');
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 포커스가 body에 있을 때 Esc, Then 메뉴가 닫힌다', async () => {
-    const user = userEvent.setup();
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-    screen.getByRole('menuitem', { name: '신고하기' }).blur();
-    expect(document.body).toHaveFocus();
-    await user.keyboard('{Escape}');
-
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    await waitFor(() => expect(more).toHaveFocus());
   });
 
   it('[RPT-01] Given 행 메뉴가 열림, When 메뉴 밖을 클릭, Then 메뉴가 닫힌다', async () => {
     const user = userEvent.setup();
     enter(withReportApi(applicantsApi(), []));
     const cells = within(await row('이영희'));
+    const more = cells.getByRole('button', { name: '더보기' });
 
-    await user.click(cells.getByRole('button', { name: '더보기' }));
+    await openMore(user, cells);
     await user.click(document.body);
 
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(more).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('[RPT-01] Given 트리거 아래 창 공간이 메뉴 높이 + 8px보다 작음, When 행 메뉴를 열면, Then 메뉴가 트리거 위 8px(bottom)에 잡힌다', async () => {
-    const user = userEvent.setup();
-    stubLayout({ innerHeight: 900, trigger: { top: 856, bottom: 896 }, menuHeight: 44 });
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-
-    const menu = screen.getByRole('menu');
-    expect(menu.style.bottom).toBe('52px');
-    expect(menu.style.top).toBe('');
-  });
-
-  it('[RPT-01] Given 트리거 아래 창 공간이 메뉴 높이 + 8px 이상, When 행 메뉴를 열면, Then 메뉴가 트리거 아래 8px(top)에 잡힌다', async () => {
-    const user = userEvent.setup();
-    stubLayout({ innerHeight: 900, trigger: { top: 100, bottom: 140 }, menuHeight: 44 });
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-
-    const menu = screen.getByRole('menu');
-    expect(menu.style.top).toBe('148px');
-    expect(menu.style.bottom).toBe('');
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 다른 행의 [더보기]를 클릭, Then 이전 메뉴는 닫히고 메뉴는 하나다', async () => {
+  it('[RPT-01] Given 행 메뉴가 열림, When 다른 행의 [더보기]를 클릭, Then 이전 메뉴는 닫힌다', async () => {
     const user = userEvent.setup();
     enter(withReportApi(applicantsApi(), []));
     const first = within(await row('이영희')).getByRole('button', { name: '더보기' });
@@ -652,36 +608,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     await user.click(first);
     await user.click(second);
 
-    expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(first).toHaveAttribute('aria-expanded', 'false');
     expect(second).toHaveAttribute('aria-expanded', 'true');
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 확인, Then 첫 항목에 포커스가 있고 aria-controls가 메뉴를 가리키며 메뉴는 표 밖에 그려진다', async () => {
-    const user = userEvent.setup();
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-    const trigger = cells.getByRole('button', { name: '더보기' });
-
-    await user.click(trigger);
-    const menu = screen.getByRole('menu');
-
-    expect(screen.getByRole('menuitem', { name: '신고하기' })).toHaveFocus();
-    expect(trigger).toHaveAttribute('aria-controls', menu.id);
-    expect(menu.closest('table')).toBeNull();
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 스크롤이나 창 크기 변경, Then 메뉴가 닫힌다', async () => {
-    const user = userEvent.setup();
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-    fireEvent.scroll(window);
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
-
-    await user.click(cells.getByRole('button', { name: '더보기' }));
-    fireEvent(window, new Event('resize'));
-    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });

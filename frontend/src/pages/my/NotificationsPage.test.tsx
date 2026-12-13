@@ -186,7 +186,7 @@ describe('알림 /my/notifications', () => {
 
     await userEvent.click(button);
 
-    expect(await screen.findByText('모두 읽음으로 표시했습니다.')).toBeVisible();
+    expect(await screen.findByText('모두 읽음으로 표시했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('POST /api/notifications/read-all');
     await waitFor(() => {
       const requests = requestsOf(fetchMock);
@@ -250,10 +250,10 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(button).toBeEnabled());
   });
 
-  it('[NOT-01] Given 0건, When 렌더, Then "알림이 없습니다."다', async () => {
+  it('[NOT-01] Given 0건, When 렌더, Then "알림이 없어요."다', async () => {
     enter(notificationsApi({ items: [], count: 0 }));
 
-    expect(await screen.findByText('알림이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('알림이 없어요.')).toBeVisible();
   });
 
   it('[NOT-01] Given URL page=2, When 렌더, Then GET /api/notifications에 page=1을 보낸다', async () => {

@@ -1,9 +1,10 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
+  GoBackButton,
   currentLocation,
   json,
   renderAt,
@@ -79,11 +80,14 @@ function enter(handle: ApiHandler, path = '/applications/30/review') {
     path,
     session: 'USER',
     routes: (
-      <Routes>
-        <Route path="/my/applications" element={<p>내 지원 화면</p>} />
-        <Route path="/my/jobs/:id/applicants" element={<p>지원자 관리 화면</p>} />
-        <Route path="*" element={<AppRoutes />} />
-      </Routes>
+      <>
+        <GoBackButton to="/my/applications" />
+        <Routes>
+          <Route path="/my/applications" element={<p>내 지원 화면</p>} />
+          <Route path="/my/jobs/:id/applicants" element={<p>지원자 관리 화면</p>} />
+          <Route path="*" element={<AppRoutes />} />
+        </Routes>
+      </>
     ),
     handle,
   });
@@ -143,32 +147,32 @@ describe('평가 /applications/:id/review 표시', () => {
     expect(screen.getByText('2099-12-14 18:20')).toBeVisible();
   });
 
-  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status NO_SHOW, 내가 작업자, When 렌더, Then "평가할 수 없는 지원입니다."다', async () => {
+  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status NO_SHOW, 내가 작업자, When 렌더, Then "평가할 수 없는 지원이에요."다', async () => {
     enter(reviewApi({ application: { ...AS_WORKER, status: 'NO_SHOW', reviewable: false } }));
 
-    expect(await screen.findByText('평가할 수 없는 지원입니다.')).toBeVisible();
+    expect(await screen.findByText('평가할 수 없는 지원이에요.')).toBeVisible();
     expect(screen.queryByText(FORM_ERROR_CLOSED)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
   });
 
-  it('[REV-01] Given reviewable false, myReviewWritten false, status ACCEPTED, When 렌더, Then "평가할 수 없는 지원입니다."다', async () => {
+  it('[REV-01] Given reviewable false, myReviewWritten false, status ACCEPTED, When 렌더, Then "평가할 수 없는 지원이에요."다', async () => {
     enter(
       reviewApi({
         application: { ...AS_WORKER, status: 'ACCEPTED', reviewable: false, finishedAt: null },
       }),
     );
 
-    expect(await screen.findByText('평가할 수 없는 지원입니다.')).toBeVisible();
+    expect(await screen.findByText('평가할 수 없는 지원이에요.')).toBeVisible();
   });
 
-  it('[REV-01] Given 지원 조회가 404, When 렌더, Then "지원을 찾을 수 없습니다."다', async () => {
+  it('[REV-01] Given 지원 조회가 404, When 렌더, Then "지원을 찾을 수 없어요."다', async () => {
     enter((request) =>
       request.url === '/api/applications/30'
         ? Promise.resolve(json(404, { code: 'NOT_FOUND', message: '', fieldErrors: [] }))
         : undefined,
     );
 
-    expect(await screen.findByText('지원을 찾을 수 없습니다.')).toBeVisible();
+    expect(await screen.findByText('지원을 찾을 수 없어요.')).toBeVisible();
   });
 
   it('[REV-01] Given 지원 조회가 403, When 렌더, Then 권한 없음 화면이다', async () => {
@@ -285,6 +289,36 @@ describe('평가 /applications/:id/review 저장', () => {
     await user.keyboard('{ArrowRight}');
 
     expect(screen.getByRole('radio', { name: '3점' })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('(ID 없음) Given 별점을 고른 작성 중, When 다른 화면으로 나가려 함, Then "작성을 그만할까요?" 창이 뜨고 계속 쓰기는 머물고 나가기는 이동한다', async () => {
+    const user = userEvent.setup();
+    enter(reviewApi());
+    await pickRating(user, 4);
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    const dialog = within(await screen.findByRole('alertdialog', { name: '작성을 그만할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '계속 쓰기' }));
+    expect(currentLocation()).toBe('/applications/30/review');
+    expect(screen.getByRole('radio', { name: '4점' })).toHaveAttribute('aria-checked', 'true');
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '나가기' }),
+    );
+    expect(currentLocation()).toBe('/my/applications');
+  });
+
+  it('(ID 없음) Given 아무것도 입력하지 않음, When 다른 화면으로 나감, Then 묻지 않고 이동한다', async () => {
+    const user = userEvent.setup();
+    enter(reviewApi());
+    await screen.findByRole('radio', { name: '1점' });
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    expect(currentLocation()).toBe('/my/applications');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('[REV-01] Given 작업자가 평가 성공, When [저장], Then 토스트 "평가를 저장했어요" 뒤 /my/applications로 이동한다', async () => {

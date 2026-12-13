@@ -47,7 +47,7 @@ export function CheckInModal({
   return (
     <Modal
       title="출근을 신고할까요?"
-      description="구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있습니다."
+      description="구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있어요."
       cancelLabel="닫기"
       closeDisabled={checkIn.isPending}
       onClose={onClose}
@@ -78,7 +78,7 @@ export function CheckInModal({
             error={form.errors.code}
           />
         ) : (
-          <p className="text-text-sub">코드 입력 횟수를 넘어 코드 없이 신고합니다.</p>
+          <p className="text-text-sub">코드 입력 횟수를 넘어 코드 없이 신고해요.</p>
         )}
       </form>
     </Modal>

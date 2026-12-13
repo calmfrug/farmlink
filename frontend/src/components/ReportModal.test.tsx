@@ -115,7 +115,7 @@ describe('신고 모달', () => {
     expect(sent[0]?.body).toEqual({ targetId: 12, reasonType: 'NO_SHOW', content: REPORT_CONTENT });
   });
 
-  it("[RPT-01] Given 제출 성공, When [신고하기], Then 모달이 닫히고 토스트 \"신고를 접수했습니다.\" 뒤 ['reports', 'mine']가 무효화된다", async () => {
+  it("[RPT-01] Given 제출 성공, When [신고하기], Then 모달이 닫히고 토스트 \"신고를 접수했어요\" 뒤 ['reports', 'mine']가 무효화된다", async () => {
     const user = userEvent.setup();
     const { client } = enter(reportApi());
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -123,7 +123,7 @@ describe('신고 모달', () => {
 
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
-    expect(await screen.findByText('신고를 접수했습니다.')).toBeVisible();
+    expect(await screen.findByText('신고를 접수했어요')).toBeVisible();
     expect(queryAnyDialog()).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reports', 'mine'] });
   });

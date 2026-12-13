@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useCreateReview } from '../../api/hooks/useReviews';
@@ -9,6 +10,8 @@ import { Button } from '../../components/Button';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
+import { PageHeader } from '../../components/PageHeader';
+import { FORM_PAGE } from '../../components/styles';
 import { StarRating } from '../../components/StarRating';
 import { StatusPage } from '../../components/StatusPage';
 import { Textarea } from '../../components/Textarea';
@@ -16,6 +19,7 @@ import { formatDateTime } from '../../lib/date';
 import { errorView, showsInForm } from '../../lib/errors';
 import { APPLICATION_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
+import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { ratingRule, reviewCommentRule, type Rules } from '../../lib/validation';
 import { reviewStateOf, type ReviewRole, type ReviewState } from './reviewActions';
 import { isEntityId } from '../../lib/ids';
@@ -26,13 +30,13 @@ const RULES: Rules<ReviewValues> = { rating: [ratingRule], comment: [reviewComme
 
 const NOTICE: Record<Exclude<ReviewState, 'form' | 'written'>, string> = {
   closed: '평가 가능 기간이 지났어요.',
-  unavailable: '평가할 수 없는 지원입니다.',
+  unavailable: '평가할 수 없는 지원이에요.',
 };
 
 function ApplicationNotFound() {
   return (
     <StatusPage
-      title="지원을 찾을 수 없습니다."
+      title="지원을 찾을 수 없어요."
       link={{ to: '/my/applications', label: '내 지원으로' }}
     />
   );
@@ -87,6 +91,10 @@ function ReviewForm({
   const [windowClosed, setWindowClosed] = useState(false);
   const effective = windowClosed ? 'closed' : state;
   const locked = effective !== 'form' || create.isPending;
+  const [leaving, setLeaving] = useState(false);
+  const leaveGuard = useLeaveGuard(
+    (form.values.rating !== 0 || form.values.comment !== '') && !leaving,
+  );
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -96,7 +104,10 @@ function ReviewForm({
     }
     const { rating, comment } = form.values;
     create.mutate(comment.trim() === '' ? { rating } : { rating, comment }, {
-      onSuccess: () => void navigate(backPath(role, application)),
+      onSuccess: () => {
+        flushSync(() => setLeaving(true));
+        void navigate(backPath(role, application));
+      },
       onError: (error) => {
         if (isWindowClosed(error)) {
           setWindowClosed(true);
@@ -131,6 +142,7 @@ function ReviewForm({
           저장
         </Button>
       </div>
+      {leaveGuard}
     </form>
   );
 }
@@ -176,8 +188,8 @@ function ReviewContent({ id }: { id: number }) {
 export function ReviewPage() {
   const { id } = useParams();
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">평가 작성</h1>
+    <div className={FORM_PAGE}>
+      <PageHeader title="평가 작성" />
       {id !== undefined && isEntityId(id) ? (
         <ReviewContent id={Number(id)} />
       ) : (

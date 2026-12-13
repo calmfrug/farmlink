@@ -63,7 +63,7 @@ export function useMyReports(params: MyReportsParams) {
 }
 
 export function useCreateReport() {
-  const result = useActionResult('신고를 접수했습니다.', 'form');
+  const result = useActionResult('신고를 접수했어요', 'form');
   return useMutation({
     mutationFn: (body: ReportCreateRequest) =>
       api<unknown>('/api/reports', {

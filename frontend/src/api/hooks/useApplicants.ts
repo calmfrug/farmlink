@@ -45,7 +45,7 @@ function decisionKeys(jobId: number): readonly QueryKey[] {
 }
 
 export function useAccept(jobId: number) {
-  const result = useActionResult('수락했습니다.');
+  const result = useActionResult('수락했어요');
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: (applicationId: number) =>
@@ -56,7 +56,7 @@ export function useAccept(jobId: number) {
 }
 
 export function useReject(jobId: number) {
-  const result = useActionResult('거절했습니다.', 'form');
+  const result = useActionResult('거절했어요', 'form');
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: ({ applicationId, reason }: RejectApplication) =>

@@ -16,7 +16,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { PageHeader } from '../../components/PageHeader';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, todayKst } from '../../lib/date';
@@ -34,17 +35,23 @@ const SCHEMA: ListSchema = {
 
 const COLUMNS = ['공고', '구인자', '작업 기간', '일당', '상태', '지원 시각', '처리'] as const;
 
-const SCHEDULE_NOTICE =
-  '근무 당일 출근을 신고해 두면 노쇼로 처리되었을 때 이의를 제기할 수 있습니다.';
+const SCHEDULE_NOTICE = '근무 당일 출근을 신고해 두면 노쇼로 처리됐을 때 이의를 제기할 수 있어요.';
 
-const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다.';
+const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.';
 
 function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => void }) {
   const cancel = useCancelApplication();
   return (
     <Modal
       title="지원을 취소할까요?"
-      description={item.status === 'ACCEPTED' ? ACCEPTED_CANCEL_NOTICE : undefined}
+      description={
+        <>
+          <span className="block">취소한 지원은 되돌릴 수 없어요.</span>
+          {item.status === 'ACCEPTED' && (
+            <span className="mt-2 block">{ACCEPTED_CANCEL_NOTICE}</span>
+          )}
+        </>
+      }
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
@@ -115,7 +122,7 @@ function DisputeModal({
   return (
     <ReasonModal
       title="노쇼 처리에 이의를 제기할까요?"
-      description="관리자가 출근 신고 기록과 이의 사유를 보고 판정합니다. 이의가 기각되면 작업자 감점이 하나 더 붙습니다."
+      description="관리자가 출근 신고 기록과 이의 사유를 보고 판정해요. 이의가 기각되면 작업자 감점이 하나 더 붙어요."
       label="이의 사유"
       mode="required"
       confirmLabel="이의 제기"
@@ -251,10 +258,10 @@ function ApplicationList({
   }
   if (applications.data.totalElements === 0) {
     return filtered ? (
-      <EmptyState message="조건에 맞는 지원이 없습니다." />
+      <EmptyState message="조건에 맞는 지원이 없어요." />
     ) : (
       <EmptyState
-        message="지원한 공고가 없습니다. 공고를 찾아 지원해 보세요."
+        message="지원한 공고가 없어요. 공고를 찾아 지원해 보세요."
         link={{ to: '/jobs', label: '공고 찾기' }}
       />
     );
@@ -291,8 +298,8 @@ export function MyApplicationsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">내 지원</h1>
+    <div className={PAGE}>
+      <PageHeader title="내 지원" />
       <Select
         label="상태"
         name="status"

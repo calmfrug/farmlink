@@ -8,6 +8,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
+import { PageHeader } from '../../components/PageHeader';
+import { PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { Segmented } from '../../components/Segmented';
@@ -31,7 +33,7 @@ const TABS = [
   { value: 'POSTER', label: '구인자' },
 ] as const;
 
-const PAID_NOTICE = '지급 완료로 표시합니다. 실제 송금은 하지 않습니다.';
+const PAID_NOTICE = '지급 완료로 표시해요. 실제 송금은 하지 않아요.';
 
 function isRole(value: string | undefined): value is SettlementRole {
   return ROLES.some((role) => role === value);
@@ -114,7 +116,7 @@ function SettlementList({
     return <AreaError error={settlements.error} onRetry={() => void settlements.refetch()} />;
   }
   if (settlements.data.totalElements === 0) {
-    return <EmptyState message="정산 내역이 없습니다." />;
+    return <EmptyState message="정산 내역이 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -160,8 +162,8 @@ export function SettlementsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">정산</h1>
+    <div className={PAGE}>
+      <PageHeader title="정산" />
       <div className="flex flex-wrap items-end gap-4">
         <Segmented
           label="정산 구분"

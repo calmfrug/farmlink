@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useCancelJob,
   useDeleteJob,
@@ -9,13 +9,15 @@ import {
 } from '../../api/hooks/useMyJobs';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
-import { Select } from '../../components/Select';
+import { FilterChips } from '../../components/FilterChips';
+import { PageHeader } from '../../components/PageHeader';
+import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDate, todayKst } from '../../lib/date';
@@ -28,6 +30,11 @@ const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(JOB_STATUS) } },
 };
 
+const STATUS_OPTIONS = [
+  { value: '', label: '전체' },
+  ...Object.entries(JOB_STATUS).map(([value, { label }]) => ({ value, label })),
+];
+
 const COLUMNS = ['제목', '상태', '작업 기간', '남은 인원', '일당', '등록일', '관리'] as const;
 
 type Pending = { kind: 'delete' | 'cancel'; jobId: number } | null;
@@ -37,6 +44,7 @@ function DeleteModal({ jobId, onClose }: { jobId: number; onClose: () => void })
   return (
     <Modal
       title="공고를 삭제할까요?"
+      description="삭제한 공고는 되돌릴 수 없어요."
       cancelLabel="닫기"
       closeDisabled={remove.isPending}
       onClose={onClose}
@@ -60,7 +68,7 @@ function CancelModal({ jobId, onClose }: { jobId: number; onClose: () => void })
   return (
     <ReasonModal
       title="공고를 취소할까요?"
-      description="공고를 취소하면 지원 건과 남은 근무가 함께 취소됩니다."
+      description="공고를 취소하면 지원 건과 남은 근무가 함께 취소돼요."
       label="취소 사유"
       mode="required"
       confirmLabel="공고 취소"
@@ -73,6 +81,25 @@ function CancelModal({ jobId, onClose }: { jobId: number; onClose: () => void })
 
 function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
   const actions = myJobActions(job, todayKst());
+  const navigate = useNavigate();
+  const menuItems: RowMenuItem[] = [];
+  if (actions.edit) {
+    menuItems.push({ label: '수정', onSelect: () => void navigate(`/jobs/${job.id}/edit`) });
+  }
+  if (actions.delete) {
+    menuItems.push({
+      label: '삭제',
+      critical: true,
+      onSelect: () => onAction({ kind: 'delete', jobId: job.id }),
+    });
+  }
+  if (actions.cancel) {
+    menuItems.push({
+      label: '취소',
+      critical: true,
+      onSelect: () => onAction({ kind: 'cancel', jobId: job.id }),
+    });
+  }
   return (
     <tr>
       <Td>
@@ -90,25 +117,11 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
       <Td>
         <div className="flex flex-wrap items-center gap-2">
           {actions.applicants && (
-            <Link to={`/my/jobs/${job.id}/applicants`} className={LINK}>
+            <LinkButton variant="secondary" to={`/my/jobs/${job.id}/applicants`}>
               지원자 관리
-            </Link>
+            </LinkButton>
           )}
-          {actions.edit && (
-            <Link to={`/jobs/${job.id}/edit`} className={LINK}>
-              수정
-            </Link>
-          )}
-          {actions.delete && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'delete', jobId: job.id })}>
-              삭제
-            </Button>
-          )}
-          {actions.cancel && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'cancel', jobId: job.id })}>
-              취소
-            </Button>
-          )}
+          <RowMenu items={menuItems} />
         </div>
       </Td>
     </tr>
@@ -135,12 +148,12 @@ function MyJobList({
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
   }
   if (jobs.data.totalElements === 0 && filtered) {
-    return <EmptyState message="조건에 맞는 공고가 없습니다." />;
+    return <EmptyState message="조건에 맞는 공고가 없어요." />;
   }
   if (jobs.data.totalElements === 0) {
     return (
       <EmptyState
-        message="등록한 공고가 없습니다. 공고를 등록해 보세요."
+        message="등록한 공고가 없어요. 공고를 등록해 보세요."
         link={{ to: '/jobs/new', label: '공고 등록하기' }}
       />
     );
@@ -176,22 +189,14 @@ export function MyJobsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">내 공고</h1>
-      <Select
+    <div className={PAGE}>
+      <PageHeader title="내 공고" />
+      <FilterChips
         label="상태"
-        name="status"
-        className="w-48"
+        options={STATUS_OPTIONS}
         value={query.values.status ?? ''}
-        onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-      >
-        <option value="">전체</option>
-        {Object.entries(JOB_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+        onChange={(status) => setSearch(changeFilters(search, { status }))}
+      />
       {request.kind === 'ready' && (
         <MyJobList
           params={Object.fromEntries(request.params)}
