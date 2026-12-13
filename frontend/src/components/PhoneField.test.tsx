@@ -51,6 +51,51 @@ describe('PhoneField', () => {
     expect(input).toHaveValue('010');
   });
 
+  it('(ID 없음) Given 값 010-1234-5678과 하이픈 바로 앞 커서, When Delete, Then 하이픈 뒤 숫자가 지워지고 커서는 그 자리에 있다', async () => {
+    render(<Harness initial="010-1234-5678" />);
+    const input = screen.getByLabelText<HTMLInputElement>('연락처');
+    input.focus();
+    input.setSelectionRange(8, 8);
+    await userEvent.keyboard('{Delete}');
+
+    expect(input).toHaveValue('010-1234-678');
+    expect(input.selectionStart).toBe(8);
+  });
+
+  it('(ID 없음) Given 숫자 11자리 값, When 가운데에 숫자를 침, Then 값과 커서가 그대로다', async () => {
+    render(<Harness initial="010-1234-5678" />);
+    const input = screen.getByLabelText<HTMLInputElement>('연락처');
+    input.focus();
+    input.setSelectionRange(5, 5);
+    await userEvent.keyboard('9');
+
+    expect(input).toHaveValue('010-1234-5678');
+    expect(input.selectionStart).toBe(5);
+  });
+
+  it('(ID 없음) Given 값 010-1234-5678, When 가운데에 문자를 침, Then 값과 커서가 그대로다', async () => {
+    render(<Harness initial="010-1234-5678" />);
+    const input = screen.getByLabelText<HTMLInputElement>('연락처');
+    input.focus();
+    input.setSelectionRange(5, 5);
+    await userEvent.keyboard('a');
+
+    expect(input).toHaveValue('010-1234-5678');
+    expect(input.selectionStart).toBe(5);
+  });
+
+  it('(ID 없음) Given 하이픈만 고른 값, When Backspace, Then 값이 그대로고 커서는 입력 전 자리에 있다', async () => {
+    render(<Harness initial="010-1234-5678" />);
+    const input = screen.getByLabelText<HTMLInputElement>('연락처');
+    input.focus();
+    input.setSelectionRange(8, 9);
+    await userEvent.keyboard('{Backspace}');
+
+    expect(input).toHaveValue('010-1234-5678');
+    expect(input.selectionStart).toBe(8);
+    expect(input.selectionEnd).toBe(8);
+  });
+
   it('(ID 없음) Given 연락처 입력, When 렌더, Then 전화 입력 속성이 붙는다', () => {
     render(<Harness />);
     const input = screen.getByLabelText('연락처');

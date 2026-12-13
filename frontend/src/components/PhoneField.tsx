@@ -4,8 +4,17 @@ import {
   type ChangeEvent,
   type ComponentPropsWithoutRef,
   type KeyboardEvent,
+  type SyntheticEvent,
 } from 'react';
-import { caretAfterDigits, digitsBefore, eraseDigitBefore, formatPhone } from '../lib/phone';
+import {
+  caretAfterDigits,
+  digitCount,
+  digitsBefore,
+  eraseDigitAfter,
+  eraseDigitBefore,
+  formatPhone,
+  MAX_DIGITS,
+} from '../lib/phone';
 import { Input } from './Input';
 
 type PhoneFieldProps = Omit<
@@ -19,6 +28,7 @@ type PhoneFieldProps = Omit<
 export function PhoneField({ value, onValueChange, onKeyDown, ...rest }: PhoneFieldProps) {
   const input = useRef<HTMLInputElement | null>(null);
   const pending = useRef<number | null>(null);
+  const before = useRef({ start: 0 });
 
   useLayoutEffect(() => {
     if (pending.current !== null && input.current !== null) {
@@ -29,11 +39,18 @@ export function PhoneField({ value, onValueChange, onKeyDown, ...rest }: PhoneFi
   });
 
   function change(event: ChangeEvent<HTMLInputElement>) {
-    input.current = event.target;
-    const raw = event.target.value;
-    const formatted = formatPhone(raw);
-    pending.current =
-      formatted === value ? null : digitsBefore(raw, event.target.selectionStart ?? raw.length);
+    const target = event.target;
+    input.current = target;
+    const raw = target.value;
+    const overflow = digitCount(value) === MAX_DIGITS && digitCount(raw) > MAX_DIGITS;
+    const formatted = overflow ? value : formatPhone(raw);
+    if (formatted === value) {
+      pending.current = null;
+      target.value = value;
+      target.setSelectionRange(before.current.start, before.current.start);
+      return;
+    }
+    pending.current = digitsBefore(raw, target.selectionStart ?? raw.length);
     onValueChange(formatted);
   }
 
@@ -41,13 +58,27 @@ export function PhoneField({ value, onValueChange, onKeyDown, ...rest }: PhoneFi
     onKeyDown?.(event);
     const target = event.currentTarget;
     const caret = target.selectionStart ?? 0;
-    if (event.key === 'Backspace' && caret === target.selectionEnd && value[caret - 1] === '-') {
+    if (caret !== target.selectionEnd) {
+      return;
+    }
+    const erased =
+      event.key === 'Backspace' && value[caret - 1] === '-'
+        ? eraseDigitBefore(value, caret)
+        : event.key === 'Delete' && value[caret] === '-'
+          ? eraseDigitAfter(value, caret)
+          : null;
+    if (erased !== null) {
       event.preventDefault();
       input.current = target;
-      const erased = eraseDigitBefore(value, caret);
       pending.current = erased.digits;
       onValueChange(erased.value);
     }
+  }
+
+  function select(event: SyntheticEvent<HTMLInputElement>) {
+    before.current = {
+      start: event.currentTarget.selectionStart ?? 0,
+    };
   }
 
   return (
@@ -60,6 +91,7 @@ export function PhoneField({ value, onValueChange, onKeyDown, ...rest }: PhoneFi
       value={value}
       onChange={change}
       onKeyDown={keyDown}
+      onSelect={select}
     />
   );
 }
