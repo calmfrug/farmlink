@@ -204,7 +204,8 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0, regions)))
+        .andExpect(
+            jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0, regions)))
         .andExpect(
             jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, 0, regions)));
   }
