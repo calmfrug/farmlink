@@ -9,9 +9,11 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.seeker.dto.SeekerPostDetail;
 import com.farmlink.seeker.dto.SeekerPostRequest;
+import com.farmlink.seeker.dto.SeekerPostSearchRequest;
 import com.farmlink.seeker.dto.SeekerPostSummary;
 import com.farmlink.seeker.dto.SeekerPostUpdateRequest;
 import com.farmlink.seeker.mapper.SeekerPostMapper;
@@ -140,6 +142,39 @@ class SeekerPostServiceTest extends IntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT status FROM seeker_post WHERE id = ?", String.class, id))
         .isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[SEK-02] Clock 고정, 검색은 마지막 날짜가 고정 오늘인 글을 포함하고 어제인 글을 뺀다")
+  void searchJudgesInProgressByFixedToday() {
+    long endsToday = openPost(otherId, List.of(TODAY));
+    long thirdId = MemberFixture.insert(jdbc, passwordEncoder, "third@farm.com", "USER", "ACTIVE");
+    openPost(thirdId, List.of(TODAY.minusDays(1)));
+
+    PageResponse<SeekerPostSummary> page =
+        service.search(
+            new SeekerPostSearchRequest(null, null, null, null),
+            new Viewer(memberId, false),
+            new PageRequest(0, 20));
+
+    assertThat(page.content())
+        .singleElement()
+        .satisfies(s -> {
+          assertThat(s.id()).isEqualTo(endsToday);
+          assertThat(s.lastAvailableDate()).isEqualTo(TODAY);
+          assertThat(s.inProgress()).isTrue();
+        });
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 진행 중 글의 offerable은 다른 USER에게 true, 작성자와 관리자에게 false다")
+  void offerableDependsOnViewer() {
+    long id = openPost(memberId, List.of(TODAY.plusDays(2)));
+    long adminId = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+
+    assertThat(service.get(id, new Viewer(otherId, false)).offerable()).isTrue();
+    assertThat(service.get(id, new Viewer(memberId, false)).offerable()).isFalse();
+    assertThat(service.get(id, new Viewer(adminId, true)).offerable()).isFalse();
   }
 
   private long openPost(long ownerId, List<LocalDate> dates) {

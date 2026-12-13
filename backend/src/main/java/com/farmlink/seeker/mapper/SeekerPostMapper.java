@@ -32,6 +32,24 @@ public interface SeekerPostMapper {
 
   List<LocalDate> findDates(@Param("seekerPostId") Long seekerPostId);
 
+  List<SeekerPostRow> search(
+      @Param("viewerId") Long viewerId,
+      @Param("regionCode") String regionCode,
+      @Param("workTypeCode") String workTypeCode,
+      @Param("date") LocalDate date,
+      @Param("maxWage") Integer maxWage,
+      @Param("today") LocalDate today,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countSearch(
+      @Param("viewerId") Long viewerId,
+      @Param("regionCode") String regionCode,
+      @Param("workTypeCode") String workTypeCode,
+      @Param("date") LocalDate date,
+      @Param("maxWage") Integer maxWage,
+      @Param("today") LocalDate today);
+
   List<SeekerPostRow> findMine(
       @Param("memberId") Long memberId,
       @Param("status") SeekerPostStatus status,

@@ -92,6 +92,8 @@ public class SecurityConfig {
                 .hasAnyRole(USER, ADMIN)
                 .requestMatchers(HttpMethod.PATCH, "/api/members/me/password")
                 .hasAnyRole(USER, ADMIN)
+                .requestMatchers(HttpMethod.GET, "/api/seeker-posts", "/api/seeker-posts/{id:\\d+}")
+                .hasAnyRole(USER, ADMIN)
                 .requestMatchers("/api/**")
                 .hasRole(USER)
                 .requestMatchers(

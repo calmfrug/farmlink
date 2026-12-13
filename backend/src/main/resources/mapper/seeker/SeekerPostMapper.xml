@@ -102,6 +102,40 @@
     ORDER BY available_date
   </select>
 
+  <sql id="searchWhere">
+    WHERE p.status = 'OPEN' AND p.last_available_date &gt;= #{today} AND m.status = 'ACTIVE'
+    <if test="viewerId != null">
+      AND NOT EXISTS (
+        SELECT 1 FROM member_block b
+        WHERE b.released_at IS NULL
+          AND b.member_low_id = LEAST(p.member_id, #{viewerId})
+          AND b.member_high_id = GREATEST(p.member_id, #{viewerId}))
+    </if>
+    <if test="regionCode != null">AND p.region_code = #{regionCode}</if>
+    <if test="workTypeCode != null">AND (p.work_type_code = #{workTypeCode} OR p.work_type_code IS NULL)</if>
+    <if test="date != null">
+      AND EXISTS (
+        SELECT 1 FROM seeker_post_date d
+        WHERE d.seeker_post_id = p.id AND d.available_date = #{date})
+    </if>
+    <if test="maxWage != null">AND p.desired_wage &lt;= #{maxWage}</if>
+  </sql>
+
+  <select id="search" resultType="com.farmlink.seeker.domain.SeekerPostRow">
+    SELECT <include refid="rowColumns"/>
+    FROM seeker_post p
+    <include refid="rowJoins"/>
+    <include refid="searchWhere"/>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countSearch" resultType="long">
+    SELECT COUNT(*) FROM seeker_post p
+    JOIN member m ON m.id = p.member_id
+    <include refid="searchWhere"/>
+  </select>
+
   <sql id="mineWhere">
     WHERE p.member_id = #{memberId}
     <if test="status != null">AND p.status = #{status}</if>
