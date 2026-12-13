@@ -1275,7 +1275,7 @@ export interface components {
         };
         BatchStepItem: {
             /** @enum {string} */
-            name: "CLOSE_RECRUITING" | "AUTO_ATTENDANCE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
+            name: "CLOSE_RECRUITING" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
             /** Format: int64 */
             readCount: number;
             /** @enum {string} */

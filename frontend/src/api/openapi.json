@@ -411,7 +411,7 @@
       "BatchStepItem" : {
         "properties" : {
           "name" : {
-            "enum" : [ "CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE", "STATS" ],
+            "enum" : [ "CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS" ],
             "type" : "string"
           },
           "readCount" : {

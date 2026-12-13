@@ -3,6 +3,7 @@ package com.farmlink.application.mapper;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
+import com.farmlink.application.domain.AttendanceNoticeTarget;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
@@ -165,6 +166,9 @@ public interface ApplicationMapper {
   List<Long> findAppliedIdsOfApplicant(@Param("applicantId") Long applicantId);
 
   List<Long> findAutoAttendTargetIds(@Param("lastWorkDate") LocalDate lastWorkDate);
+
+  List<AttendanceNoticeTarget> findAttendanceNoticeTargets(
+      @Param("lastWorkDate") LocalDate lastWorkDate);
 
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
 

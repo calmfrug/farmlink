@@ -48,7 +48,13 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 7, 1, 9, 0);
   private static final LocalDateTime IN_TARGET = LocalDateTime.of(2031, 7, 31, 10, 0);
   private static final List<String> STEP_ORDER =
-      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS");
+      List.of(
+          "CLOSE_RECRUITING",
+          "AUTO_ATTENDANCE",
+          "ATTENDANCE_NOTICE",
+          "COMPLETE_POSTS",
+          "GRADE",
+          "STATS");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -107,7 +113,14 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].steps[*].name").value(contains(STEP_ORDER.toArray())))
         .andExpect(
             jsonPath("$.content[0].steps[*].status")
-                .value(contains("COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED")));
+                .value(
+                    contains(
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED")));
     assertThat(jobStatus(targets.expiredJob())).isEqualTo("CLOSED");
     assertThat(application(targets.appliedApplication()))
         .containsEntry("status", "CANCELED")

@@ -27,6 +27,10 @@ public class DailyBatchTasks {
         + applicationService.cancelAppliedOfStartedJobs(targetDate);
   }
 
+  public long noticeAttendance(LocalDate targetDate) {
+    return applicationService.noticeAutoAttendance(targetDate);
+  }
+
   public long completePosts(LocalDate targetDate) {
     return jobService.completeFinished(targetDate);
   }

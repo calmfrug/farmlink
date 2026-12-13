@@ -39,7 +39,13 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 고르세요.";
   private static final List<String> STEP_ORDER =
-      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS");
+      List.of(
+          "CLOSE_RECRUITING",
+          "AUTO_ATTENDANCE",
+          "ATTENDANCE_NOTICE",
+          "COMPLETE_POSTS",
+          "GRADE",
+          "STATS");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -160,7 +166,14 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].steps[*].name").value(contains(STEP_ORDER.toArray())))
         .andExpect(
             jsonPath("$.content[0].steps[*].status")
-                .value(contains("COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED")));
+                .value(
+                    contains(
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED")));
   }
 
   @Test
@@ -180,7 +193,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 앞 네 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
+      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 앞 다섯 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
   void runWithoutTargetsCountsZero() throws Exception {
     jdbc.update("DELETE FROM member WHERE email = 'batch-user@farm.com'");
     int regions =
@@ -191,9 +204,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, regions)))
+        .andExpect(jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0, regions)))
         .andExpect(
-            jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, regions)));
+            jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, 0, regions)));
   }
 
   @Test
@@ -206,9 +219,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[4].name").value("STATS"))
-        .andExpect(jsonPath("$.content[0].steps[4].readCount").value(3))
-        .andExpect(jsonPath("$.content[0].steps[4].writeCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[5].name").value("STATS"))
+        .andExpect(jsonPath("$.content[0].steps[5].readCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[5].writeCount").value(3))
         .andExpect(jsonPath("$.content[0].steps[0].readCount").value(0));
   }
 

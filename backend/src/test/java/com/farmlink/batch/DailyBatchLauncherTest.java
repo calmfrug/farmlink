@@ -53,7 +53,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   private static final LocalDate OTHER = LocalDate.of(2031, 3, 30);
   private static final int CONCURRENT_RUNS = 8;
   private static final List<String> ALL_STEPS =
-      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS");
+      List.of(
+          "CLOSE_RECRUITING",
+          "AUTO_ATTENDANCE",
+          "ATTENDANCE_NOTICE",
+          "COMPLETE_POSTS",
+          "GRADE",
+          "STATS");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -251,20 +257,22 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
-    assertThat(stepStatuses(execution.getId())).containsExactly("COMPLETED", "COMPLETED", "COMPLETED", "FAILED");
+        .containsExactly(
+            "CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+    assertThat(stepStatuses(execution.getId()))
+        .containsExactly("COMPLETED", "COMPLETED", "COMPLETED", "FAILED");
     verify(gradeService, times(0)).findRecalculateTargets(any(), anyLong(), anyInt());
   }
 
   @Test
   @DisplayName(
-      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 5행이 있다(JobRepository가 JDBC)")
+      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 6행이 있다(JobRepository가 JDBC)")
   void jobRepositoryWritesToMysql() {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(5);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(6);
   }
 
   private void assertNewInstanceFromFirstStep(JobExecution first, JobExecution second) {

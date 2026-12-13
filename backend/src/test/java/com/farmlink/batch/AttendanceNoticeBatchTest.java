@@ -108,8 +108,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[NOT-02] (E-19) 근무가 모두 ATTENDED·NO_SHOW이고 이의 기한을 기다리는 지원은 배치 실행 뒤 알림이 없다")
+  @DisplayName("[NOT-02] (E-19) 근무가 모두 ATTENDED·NO_SHOW이고 이의 기한을 기다리는 지원은 배치 실행 뒤 알림이 없다")
   void noPendingScheduleDoesNotNotify() {
     long worker = worker();
     long job = job(List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
