@@ -44,10 +44,14 @@ class JobStatsClockServiceTest {
   @Test
   @DisplayName("[GRD-07] 공고 검색은 고정 시계의 오늘을 평점 집계 기준일로 매퍼에 넘긴다")
   void searchPassesTodayFromClock() {
-    service().search(new JobSearchRequest(null, null, null, null, null, null, null), null, PAGE);
+    service()
+        .search(
+            new JobSearchRequest(null, null, null, null, null, null, null, null, null), null, PAGE);
 
     verify(mapper)
         .search(
+            any(),
+            any(),
             any(),
             any(),
             any(),

@@ -115,6 +115,18 @@
 
   <sql id="searchWhere">
     WHERE <include refid="searchVisible"/>
+    <if test="keyword != null">
+      <choose>
+        <when test="searchType == 'title'">AND j.title LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'content'">AND j.description LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'poster'">AND m.name LIKE CONCAT('%', #{keyword}, '%')</when>
+        <otherwise>
+          AND (j.title LIKE CONCAT('%', #{keyword}, '%')
+            OR j.description LIKE CONCAT('%', #{keyword}, '%')
+            OR m.name LIKE CONCAT('%', #{keyword}, '%'))
+        </otherwise>
+      </choose>
+    </if>
     <if test="regionCode != null">AND j.region_code = #{regionCode}</if>
     <if test="cropCode != null">AND j.crop_code = #{cropCode}</if>
     <if test="workTypeCode != null">AND j.work_type_code = #{workTypeCode}</if>
@@ -124,7 +136,8 @@
   </sql>
 
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>
+    SELECT <if test="keyword != null">/*+ JOIN_ORDER(j, m) */</if>
+    <include refid="summaryColumns"/>
     FROM job_post j
     <include refid="summaryJoins"/>
     <include refid="searchWhere"/>

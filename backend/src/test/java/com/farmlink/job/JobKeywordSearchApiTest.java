@@ -64,7 +64,8 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.totalElements").value(3))
         .andExpect(
             jsonPath("$.content[*].id")
-                .value(containsInAnyOrder((int) seed.title, (int) seed.content, (int) seed.poster)));
+                .value(
+                    containsInAnyOrder((int) seed.title, (int) seed.content, (int) seed.poster)));
   }
 
   @Test

@@ -112,6 +112,33 @@ class JobSearchExplainTest extends IntegrationTestBase {
         .isEqualTo("idx_job_post_region_status_first_work_date");
   }
 
+  @Test
+  @DisplayName("1만 건 시드에서 검색어 목록·건수 쿼리의 j 행은 상태 인덱스로 OPEN을 읽고 Using where로 거른다 (ADR-047)")
+  void keywordQueriesReadStatusIndex() throws SQLException {
+    for (String searchType : List.of("all", "title", "content", "poster")) {
+      Map<String, Object> list = listParams(null, null, null);
+      list.put("keyword", "사과");
+      list.put("searchType", searchType);
+      List<Map<String, Object>> listPlan = explain("search", list);
+      assertThat(table(listPlan, "j").get("key"))
+          .as(listPlan.toString())
+          .isEqualTo("idx_job_post_status_created");
+
+      Map<String, Object> count = params(null, null, null);
+      count.put("keyword", "사과");
+      count.put("searchType", searchType);
+      List<Map<String, Object>> countPlan = explain("countSearch", count);
+      assertThat((String) table(countPlan, "j").get("key"))
+          .as(countPlan.toString())
+          .startsWith("idx_job_post_status_");
+      assertThat(
+              String.valueOf(table(countPlan, "j").get("Extra"))
+                  + table(countPlan, "m").get("Extra"))
+          .as(countPlan.toString())
+          .contains("Using where");
+    }
+  }
+
   private static Map<String, Object> params(
       String regionCode, LocalDate dateFrom, LocalDate dateTo) {
     Map<String, Object> params = new HashMap<>();

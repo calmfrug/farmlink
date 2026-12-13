@@ -1,11 +1,15 @@
 package com.farmlink.job.dto;
 
+import com.farmlink.job.domain.JobSearchType;
 import com.farmlink.job.domain.JobSort;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 
 @JobSearchPeriod
 public record JobSearchRequest(
+    @Size(max = JobInputRules.KEYWORD_MAX, message = JobInputRules.KEYWORD_MESSAGE) String keyword,
+    JobSearchType searchType,
     String regionCode,
     String cropCode,
     String workTypeCode,
@@ -15,6 +19,8 @@ public record JobSearchRequest(
     JobSort sort) {
 
   public JobSearchRequest {
+    keyword = blankToNull(keyword == null ? null : keyword.strip());
+    if (searchType == null) searchType = JobSearchType.all;
     regionCode = blankToNull(regionCode);
     cropCode = blankToNull(cropCode);
     workTypeCode = blankToNull(workTypeCode);
