@@ -64,13 +64,10 @@ function RejectModal({ jobId, onClose }: { jobId: number; onClose: () => void })
       confirmLabel="반려"
       pending={reject.isPending}
       onConfirm={(reason, options) =>
-        void reject
-          .mutateAsync(reason)
-          .then(() => {
-            options.onSuccess();
-            return navigate(LIST_PATH);
-          })
-          .catch(options.onError)
+        void reject.mutateAsync(reason).then(() => {
+          options.onSuccess();
+          return navigate(LIST_PATH);
+        }, options.onError)
       }
       onClose={onClose}
     />
