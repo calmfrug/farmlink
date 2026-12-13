@@ -2,6 +2,7 @@ package com.farmlink.application.service;
 
 import com.farmlink.member.domain.MemberSuspendedEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -14,6 +15,7 @@ public class MemberSuspendedListener {
   }
 
   @EventListener
+  @Order(1)
   public void onSuspended(MemberSuspendedEvent event) {
     applicationService.cancelAppliedByMember(event.memberId());
   }

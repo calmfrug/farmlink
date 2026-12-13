@@ -76,7 +76,7 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @RepeatedTest(5)
   @DisplayName(
-      "[SEK-01] 등록과 작성자 탈퇴를 동시에 보내면 교착이 없고 등록이 201이면 탈퇴는 204, 탈퇴가 먼저면 등록은 409 INVALID_STATE다")
+      "[SEK-01] 등록과 작성자 탈퇴를 동시에 보내면 교착이 없고 탈퇴는 204이고 등록은 201이거나(탈퇴가 그 글을 CLOSED로 마감) 탈퇴가 먼저면 409 INVALID_STATE다")
   void createVersusWithdraw() throws Exception {
     long memberId = MemberFixture.insert(jdbc, passwordEncoder, EMAIL, "USER", "ACTIVE");
     MockHttpSession createSession = login();
@@ -127,12 +127,9 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     assertThat(withdraw).isEqualTo("204");
     assertThat(memberStatus(memberId)).isEqualTo("WITHDRAWN");
-    if (create.equals("201")) {
-      assertThat(openCount(memberId)).isEqualTo(1);
-    } else {
-      assertThat(create).isEqualTo("409 INVALID_STATE");
-      assertThat(openCount(memberId)).isZero();
-    }
+    assertThat(create).isIn("201", "409 INVALID_STATE");
+    assertThat(openCount(memberId)).isZero();
+    assertThat(closedCount(memberId)).isEqualTo(create.equals("201") ? 1 : 0);
   }
 
   private MockHttpServletRequestBuilder createRequest(MockHttpSession session) {
@@ -160,6 +157,13 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
       }
     }
     return status + " " + body;
+  }
+
+  private int closedCount(long memberId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM seeker_post WHERE member_id = ? AND status = 'CLOSED'",
+        Integer.class,
+        memberId);
   }
 
   private int openCount(long memberId) {

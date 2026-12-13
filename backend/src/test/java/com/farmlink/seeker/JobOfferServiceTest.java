@@ -52,6 +52,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class JobOfferServiceTest {
 
@@ -297,6 +298,102 @@ class JobOfferServiceTest {
         return instant.get();
       }
     };
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) 정지의 일괄 취소는 구직자·구인자 제안 id를 오름차순으로 한 행씩 잠그고 고정 시계 시각으로 SYSTEM 취소한다")
+  void cancelOfferedByMemberLocksInIdOrderAtFixedTime() {
+    when(mapper.findOfferedIdsOfWorker(WORKER_ID)).thenReturn(List.of(30L, 10L));
+    when(mapper.findOfferedIdsOfPoster(WORKER_ID)).thenReturn(List.of(20L));
+    givenOfferedRows(10L, 20L, 30L);
+
+    int canceled = service.cancelOfferedByMember(WORKER_ID);
+
+    assertThat(canceled).isEqualTo(3);
+    InOrder order = inOrder(mapper);
+    for (long id : List.of(10L, 20L, 30L)) {
+      order.verify(mapper).findByIdForUpdate(id);
+      order.verify(mapper).cancelBySystem(id, LocalDateTime.of(2031, 3, 10, 12, 0));
+    }
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) 잠근 사이 OFFERED가 아니게 된 제안은 취소하지 않고 건수에서 뺀다")
+  void cancelOfferedSkipsRowsNoLongerOffered() {
+    when(mapper.findOfferedIdsOfWorker(WORKER_ID)).thenReturn(List.of(10L, 20L));
+    givenOfferedRows(10L);
+    JobOffer accepted =
+        JobOffer.offer(
+            JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0));
+    ReflectionTestUtils.setField(accepted, "status", OfferStatus.ACCEPTED);
+    when(mapper.findByIdForUpdate(20L)).thenReturn(accepted);
+
+    int canceled = service.cancelOfferedOfWorker(WORKER_ID);
+
+    assertThat(canceled).isEqualTo(1);
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper, never()).cancelBySystem(eq(20L), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) 차단의 일괄 취소는 양방향 제안 id를 오름차순으로 취소한다")
+  void cancelOfferedBetweenCoversBothDirections() {
+    when(mapper.findOfferedIdsBetween(POSTER_ID, WORKER_ID)).thenReturn(List.of(20L));
+    when(mapper.findOfferedIdsBetween(WORKER_ID, POSTER_ID)).thenReturn(List.of(10L));
+    givenOfferedRows(10L, 20L);
+
+    int canceled = service.cancelOfferedBetween(POSTER_ID, WORKER_ID);
+
+    assertThat(canceled).isEqualTo(2);
+    InOrder order = inOrder(mapper);
+    order.verify(mapper).findByIdForUpdate(10L);
+    order.verify(mapper).findByIdForUpdate(20L);
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystem(20L, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) 공고 취소의 일괄 취소는 그 공고의 OFFERED 제안을 고정 시계 시각으로 취소한다")
+  void cancelOfferedByJobRecordsFixedTime() {
+    when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L));
+    givenOfferedRows(10L);
+
+    int canceled = service.cancelOfferedByJob(JOB_ID);
+
+    assertThat(canceled).isEqualTo(1);
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고가 없으면 제안 취소는 0건이고 제안을 조회하지 않는다")
+  void cancelOfferedOfStartedJobsWithoutJobsDoesNothing() {
+    when(jobService.idsOfStartedRecruiting(TODAY)).thenReturn(List.of());
+
+    assertThat(service.cancelOfferedOfStartedJobs(TODAY)).isZero();
+
+    verify(mapper, never()).findOfferedIdsOfJobs(any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고들의 OFFERED 제안을 고정 시계 시각으로 취소한다")
+  void cancelOfferedOfStartedJobsRecordsFixedTime() {
+    when(jobService.idsOfStartedRecruiting(TODAY)).thenReturn(List.of(JOB_ID));
+    when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L));
+    givenOfferedRows(10L);
+
+    int canceled = service.cancelOfferedOfStartedJobs(TODAY);
+
+    assertThat(canceled).isEqualTo(1);
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  private void givenOfferedRows(long... ids) {
+    for (long id : ids) {
+      when(mapper.findByIdForUpdate(id))
+          .thenReturn(
+              JobOffer.offer(
+                  JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0)));
+    }
   }
 
   private void givenCancelableOffer() {

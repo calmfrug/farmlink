@@ -39,8 +39,11 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -165,6 +168,51 @@ public class JobOfferService {
     notificationService.notify(
         found.getPosterId(), NotificationType.OFFER_DECLINED, job.getId(), null, job.getTitle());
     return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), true);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelOfferedByMember(Long memberId) {
+    Set<Long> targetIds = new TreeSet<>(mapper.findOfferedIdsOfWorker(memberId));
+    targetIds.addAll(mapper.findOfferedIdsOfPoster(memberId));
+    return cancelOfferedInIdOrder(targetIds);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelOfferedOfWorker(Long memberId) {
+    return cancelOfferedInIdOrder(new TreeSet<>(mapper.findOfferedIdsOfWorker(memberId)));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelOfferedBetween(Long memberLowId, Long memberHighId) {
+    Set<Long> targetIds = new TreeSet<>(mapper.findOfferedIdsBetween(memberLowId, memberHighId));
+    targetIds.addAll(mapper.findOfferedIdsBetween(memberHighId, memberLowId));
+    return cancelOfferedInIdOrder(targetIds);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelOfferedByJob(Long jobId) {
+    return cancelOfferedInIdOrder(new TreeSet<>(mapper.findOfferedIdsOfJobs(List.of(jobId))));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int cancelOfferedOfStartedJobs(LocalDate targetDate) {
+    List<Long> jobIds = jobService.idsOfStartedRecruiting(targetDate);
+    if (jobIds.isEmpty()) {
+      return 0;
+    }
+    return cancelOfferedInIdOrder(new TreeSet<>(mapper.findOfferedIdsOfJobs(jobIds)));
+  }
+
+  private int cancelOfferedInIdOrder(Set<Long> targetIds) {
+    LocalDateTime now = now();
+    int canceled = 0;
+    for (Long offerId : targetIds) {
+      if (mapper.findByIdForUpdate(offerId).getStatus() == OfferStatus.OFFERED) {
+        mapper.cancelBySystem(offerId, now);
+        canceled++;
+      }
+    }
+    return canceled;
   }
 
   private JobOffer findOwnOffer(Long offerId, Long workerId) {

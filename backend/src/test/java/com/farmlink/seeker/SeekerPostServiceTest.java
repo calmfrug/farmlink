@@ -81,6 +81,38 @@ class SeekerPostServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-03] (E-26) Clock 고정, 회원의 OPEN 구직 글을 마감하면 status가 CLOSED이고 closed_at·updated_at이 고정 시각이다")
+  void closeOpenOfMemberRecordsFixedTime() {
+    long id = openPost(memberId, List.of(TODAY.plusDays(2)));
+    long otherPost = openPost(otherId, List.of(TODAY.plusDays(2)));
+
+    service.closeOpenOfMember(memberId);
+
+    Map<String, Object> row =
+        jdbc.queryForMap("SELECT status, closed_at, updated_at FROM seeker_post WHERE id = ?", id);
+    assertThat(row)
+        .containsEntry("status", "CLOSED")
+        .containsEntry("closed_at", NOW_KST)
+        .containsEntry("updated_at", NOW_KST);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM seeker_post WHERE id = ?", String.class, otherPost))
+        .isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) OPEN 구직 글이 없는 회원의 마감은 오류 없이 지나간다")
+  void closeOpenOfMemberWithoutPostDoesNothing() {
+    service.closeOpenOfMember(memberId);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM seeker_post WHERE member_id = ?", Integer.class, memberId))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("[SEK-01] Clock 고정, 작성자가 수정하면 updated_at이 고정 시각이다")
   void updateRecordsFixedTime() {
     long id = openPost(memberId, List.of(TODAY.plusDays(2)));

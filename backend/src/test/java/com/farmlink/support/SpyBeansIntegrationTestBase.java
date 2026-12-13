@@ -11,6 +11,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.mapper.SeekerPostMapper;
+import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.settlement.mapper.SettlementMapper;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -42,6 +43,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected AdminStatsService adminStatsService;
   @MockitoSpyBean protected NotificationService notificationService;
   @MockitoSpyBean protected SeekerPostMapper seekerPostMapper;
+  @MockitoSpyBean protected JobOfferService jobOfferService;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {

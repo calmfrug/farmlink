@@ -32,6 +32,7 @@ import java.util.HashSet;
 import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -137,6 +138,14 @@ public class SeekerPostService {
     LocalDateTime now = now();
     mapper.close(postId, now);
     return detailForAuthor(postId, now.toLocalDate());
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void closeOpenOfMember(Long memberId) {
+    SeekerPost open = mapper.findOpenByMemberForUpdate(memberId);
+    if (open != null) {
+      mapper.close(open.getId(), now());
+    }
   }
 
   @Transactional(readOnly = true)
