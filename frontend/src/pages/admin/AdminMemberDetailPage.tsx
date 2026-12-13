@@ -216,7 +216,7 @@ function MemberDetail({ member }: { member: AdminMember }) {
       {member.status === 'SUSPENDED' && (
         <PageBanner
           tone="critical"
-          description="정지된 계정이에요. 공고 등록과 지원을 할 수 없어요."
+          description="정지된 회원이에요. 로그인할 수 없고, 모집 중인 공고는 검색에 보이지 않아요."
         />
       )}
       <div className="flex flex-wrap items-center justify-between gap-4">
