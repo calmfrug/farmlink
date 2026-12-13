@@ -71,14 +71,14 @@
         "properties" : {
           "avgRating" : {
             "format" : "double",
-            "type" : "number"
+            "type" : [ "number", "null" ]
           },
           "completedCount" : {
             "format" : "int32",
             "type" : "integer"
           },
           "gradeCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -92,9 +92,10 @@
             "type" : "integer"
           },
           "phone" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "completedCount", "id", "name", "noShowCount90d" ],
         "type" : "object"
       },
       "ApplicationCancelRequest" : {
@@ -111,7 +112,7 @@
         "properties" : {
           "acceptedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "applicant" : {
             "$ref" : "#/components/schemas/ApplicationApplicantSummary"
@@ -121,23 +122,23 @@
             "type" : "string"
           },
           "cancelReason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "canceledAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "canceledBy" : {
             "enum" : [ "APPLICANT", "POSTER", "SYSTEM" ],
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "decidedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "finishedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -153,7 +154,7 @@
             "$ref" : "#/components/schemas/ApplicationPosterSummary"
           },
           "rejectReason" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "reviewable" : {
             "type" : "boolean"
@@ -163,6 +164,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "appliedAt", "id", "job", "myReviewWritten", "reviewable", "status" ],
         "type" : "object"
       },
       "ApplicationJobSummary" : {
@@ -191,6 +193,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "dailyWage", "firstWorkDate", "id", "lastWorkDate", "status", "title" ],
         "type" : "object"
       },
       "ApplicationPosterSummary" : {
@@ -203,9 +206,10 @@
             "type" : "string"
           },
           "phone" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "ApplicationRejectRequest" : {
@@ -239,9 +243,10 @@
           },
           "settlementId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           }
         },
+        "required" : [ "applicationStatus", "schedule" ],
         "type" : "object"
       },
       "BatchExecutionItem" : {
@@ -1913,25 +1918,25 @@
           },
           "checkedAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "checkedBy" : {
             "enum" : [ "POSTER", "SYSTEM" ],
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "checkinAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "checkinAvailable" : {
             "type" : "boolean"
           },
           "checkinCode" : {
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "checkinType" : {
             "enum" : [ "SELF", "CODE" ],
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "codeInputAvailable" : {
             "type" : "boolean"
@@ -1949,6 +1954,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "applicationId", "attendance", "checkinAvailable", "codeInputAvailable", "id", "noShowFrom", "workDate" ],
         "type" : "object"
       },
       "SettlementItem" : {
@@ -1978,7 +1984,7 @@
           },
           "paidAt" : {
             "format" : "date-time",
-            "type" : "string"
+            "type" : [ "string", "null" ]
           },
           "poster" : {
             "$ref" : "#/components/schemas/SettlementParty"
@@ -1995,6 +2001,7 @@
             "$ref" : "#/components/schemas/SettlementParty"
           }
         },
+        "required" : [ "amount", "applicationId", "createdAt", "dailyWage", "id", "jobTitle", "poster", "status", "workDays", "worker" ],
         "type" : "object"
       },
       "SettlementParty" : {
@@ -2007,6 +2014,7 @@
             "type" : "string"
           }
         },
+        "required" : [ "id", "name" ],
         "type" : "object"
       },
       "SignupRequest" : {

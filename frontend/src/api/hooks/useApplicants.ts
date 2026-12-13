@@ -2,37 +2,24 @@ import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
-import { isApplicationStatus, jobDetailQueryKey, type ApplicationStatus } from './useJobs';
+import { jobDetailQueryKey } from './useJobs';
 
 type ApplicationItemResponse = components['schemas']['ApplicationItem'];
 type ApplicantResponse = components['schemas']['ApplicationApplicantSummary'];
 type ApplicationPageResponse = components['schemas']['PageResponseApplicationItem'];
 
-export type Applicant = ApplicantResponse & { id: number; name: string };
-export type ApplicantItem = Omit<ApplicationItemResponse, 'id' | 'status' | 'applicant'> & {
-  id: number;
-  status: ApplicationStatus;
-  applicant: Applicant;
-};
+export type Applicant = ApplicantResponse;
+export type ApplicantItem = ApplicationItemResponse & { applicant: Applicant };
 export type ApplicantPage = { content: ApplicantItem[]; totalElements: number; totalPages: number };
 export type ApplicantsParams = Readonly<Record<string, string>>;
 export type RejectApplication = { applicationId: number; reason: string };
 
 function parseApplicant(item: ApplicationItemResponse): ApplicantItem {
-  const { id, status, applicant } = item;
-  const applicantId = applicant?.id;
-  const name = applicant?.name;
-  if (
-    typeof id !== 'number' ||
-    !isApplicationStatus(status) ||
-    typeof applicantId !== 'number' ||
-    typeof name !== 'string'
-  ) {
-    throw new Error(
-      'GET /api/jobs/{id}/applications 응답 항목에 id, status, applicant.id, applicant.name 중 빠진 값이 있습니다.',
-    );
+  const { applicant } = item;
+  if (applicant === undefined) {
+    throw new Error('GET /api/jobs/{id}/applications 응답 항목에 applicant가 없습니다.');
   }
-  return { ...item, id, status, applicant: { ...applicant, id: applicantId, name } };
+  return { ...item, applicant };
 }
 
 async function fetchApplicants(jobId: number, params: ApplicantsParams): Promise<ApplicantPage> {

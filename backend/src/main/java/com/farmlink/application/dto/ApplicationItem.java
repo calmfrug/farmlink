@@ -1,22 +1,25 @@
 package com.farmlink.application.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
 public record ApplicationItem(
-    Long id,
-    ApplicationStatus status,
-    CanceledBy canceledBy,
-    OffsetDateTime appliedAt,
-    OffsetDateTime decidedAt,
-    OffsetDateTime acceptedAt,
-    OffsetDateTime canceledAt,
-    OffsetDateTime finishedAt,
-    String cancelReason,
-    String rejectReason,
-    ApplicationJobSummary job,
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) ApplicationStatus status,
+    @Schema(nullable = true) CanceledBy canceledBy,
+    @Schema(requiredMode = REQUIRED) OffsetDateTime appliedAt,
+    @Schema(nullable = true) OffsetDateTime decidedAt,
+    @Schema(nullable = true) OffsetDateTime acceptedAt,
+    @Schema(nullable = true) OffsetDateTime canceledAt,
+    @Schema(nullable = true) OffsetDateTime finishedAt,
+    @Schema(nullable = true) String cancelReason,
+    @Schema(nullable = true) String rejectReason,
+    @Schema(requiredMode = REQUIRED) ApplicationJobSummary job,
     ApplicationPosterSummary poster,
     ApplicationApplicantSummary applicant,
-    boolean reviewable,
-    boolean myReviewWritten) {}
+    @Schema(requiredMode = REQUIRED) boolean reviewable,
+    @Schema(requiredMode = REQUIRED) boolean myReviewWritten) {}
