@@ -255,6 +255,28 @@ class OpenApiExportTest extends IntegrationTestBase {
         .contains("null");
   }
 
+  @Test
+  @DisplayName("처리 전이면 null인 중첩 DTO 프로퍼티는 $ref와 null의 oneOf로 드러난다")
+  void nullableNestedDtoPropertiesAreOneOfRefAndNull() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(property(schemas, "ReportAdminDetail", "admin"))
+        .isEqualTo(
+            Map.of(
+                "oneOf",
+                List.of(
+                    Map.of("$ref", "#/components/schemas/ReportAdminSummary"),
+                    Map.of("type", "null"))));
+    assertThat(property(schemas, "AttendanceDisputeAdminDetail", "admin"))
+        .isEqualTo(
+            Map.of(
+                "oneOf",
+                List.of(
+                    Map.of("$ref", "#/components/schemas/DisputeMemberRef"),
+                    Map.of("type", "null"))));
+  }
+
   private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
     Map<String, Object> doc =
         MAPPER.readValue(
