@@ -12,7 +12,7 @@ import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { errorView } from '../../lib/errors';
-import { formatDateTime } from '../../lib/date';
+import { formatTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, gradeBadge } from '../../lib/labels';
 import { JOB_ID } from '../jobs/JobNotFound';
@@ -27,7 +27,6 @@ const DISPUTE_NOTICE =
 const CODE_NOTICE = '작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.';
 const AFTER_NO_SHOW_NOTICE =
   '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어집니다.';
-const TIME_LENGTH = 5;
 
 type Applicant = NonNullable<ApplicationView['applicant']>;
 
@@ -62,7 +61,7 @@ function NoShowModal({
     >
       {schedule.checkinAt != null && (
         <p className="mt-2 text-base text-text-sub">
-          {`작업자가 ${formatDateTime(schedule.checkinAt).slice(-TIME_LENGTH)}에 출근을 신고했습니다. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙습니다.`}
+          {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했습니다. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙습니다.`}
         </p>
       )}
     </GlassModal>
@@ -128,7 +127,7 @@ function Attendance({ application }: { application: ApplicationView }) {
                 </Td>
                 <Td>
                   <div className="flex flex-wrap items-center gap-2">
-                    <ScheduleNotes schedule={schedule} />
+                    <ScheduleNotes schedule={schedule} hideReceived />
                     {schedule.attendance === 'DISPUTED' && (
                       <span className="text-text-sub">관리자 확인 중</span>
                     )}
@@ -183,7 +182,7 @@ function Attendance({ application }: { application: ApplicationView }) {
         <p>{DISPUTE_NOTICE}</p>
       </div>
       {mark.data?.applicationStatus === 'ACCEPTED' &&
-        mark.data.schedule.workDate === application.job.lastWorkDate && (
+        schedules.data.every((schedule) => schedule.attendance !== 'PENDING') && (
           <p className="text-sm text-text-sub">{AFTER_NO_SHOW_NOTICE}</p>
         )}
       {mark.data?.settlementId != null && (

@@ -1,6 +1,6 @@
 import type { Attendance } from '../../api/hooks/useMyApplications';
 import type { ApplicationStatus } from '../../api/hooks/useJobs';
-import { addDays, formatDate, formatDateTime } from '../../lib/date';
+import { addDays, formatDate, formatTime } from '../../lib/date';
 
 export type ScheduleTarget = {
   workDate: string;
@@ -38,7 +38,7 @@ export function attendanceActions(
   if (now.getTime() < Date.parse(schedule.noShowFrom)) {
     return {
       attend: 'enabled',
-      noShow: { waitsUntil: formatDateTime(schedule.noShowFrom).slice(-5) },
+      noShow: { waitsUntil: formatTime(schedule.noShowFrom) },
     };
   }
   return { attend: 'enabled', noShow: 'enabled' };
