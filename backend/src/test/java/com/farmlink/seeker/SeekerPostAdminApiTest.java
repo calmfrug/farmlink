@@ -68,7 +68,12 @@ class SeekerPostAdminApiTest extends JobOfferApiBase {
         .perform(get("/api/seeker-posts/mine").param("status", "HIDDEN").session(worker))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[*].id").value(contains((int) postId)))
-        .andExpect(jsonPath("$.content[0].status").value("HIDDEN"));
+        .andExpect(jsonPath("$.content[0].status").value("HIDDEN"))
+        .andExpect(jsonPath("$.content[0].hiddenReason").value(REASON));
+    mockMvc
+        .perform(get("/api/admin/seeker-posts").param("status", "HIDDEN").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].hiddenReason").value(REASON));
     mockMvc
         .perform(get("/api/seeker-posts/{id}", postId).session(worker))
         .andExpect(status().isOk())

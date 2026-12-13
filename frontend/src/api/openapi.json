@@ -2533,6 +2533,9 @@
             "format" : "date",
             "type" : "string"
           },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
+          },
           "id" : {
             "format" : "int64",
             "type" : "integer"
