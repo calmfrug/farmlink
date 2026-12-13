@@ -43,27 +43,10 @@ describe('AppRoutes', () => {
 
   it.each<[Session, string, string[]]>([
     ['guest', '/jobs', ['공고 검색', '로그인', '가입']],
-    [
-      'USER',
-      '/jobs',
-      [
-        '공고 검색',
-        '구직자 찾기',
-        '공고 등록',
-        '내 공고',
-        '내 지원',
-        '내 구직 글',
-        '받은 제안',
-        '정산',
-        '내 신고',
-        '알림',
-        '마이페이지',
-        '로그아웃',
-      ],
-    ],
-    ['ADMIN', '/admin', ['마이페이지', '로그아웃']],
+    ['USER', '/jobs', ['공고 검색', '구직자 찾기', '공고 등록', '알림', '김농부', '메뉴']],
+    ['ADMIN', '/admin', ['관리자']],
   ])(
-    '(ID 없음) Given %s, When 레이아웃 렌더, Then 상단 바 메뉴가 6절 "라우트 가드" 아래 메뉴 목록과 같다',
+    '(ID 없음) Given %s, When 레이아웃 렌더, Then 상단 바 항목이 6절 "라우트 가드"의 상단 바 메뉴와 같다',
     async (_session, path, expected) => {
       enter(path, _session);
 

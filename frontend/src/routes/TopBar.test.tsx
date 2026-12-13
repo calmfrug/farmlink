@@ -91,7 +91,8 @@ function enter(path: string, session: Session, handle: ApiHandler) {
 
 async function clickLogout() {
   const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
-  await userEvent.click(await within(nav).findByRole('button', { name: '로그아웃' }));
+  await userEvent.click(await within(nav).findByRole('button', { name: /^(김농부|관리자)$/ }));
+  await userEvent.click(await screen.findByRole('menuitem', { name: '로그아웃' }));
 }
 
 describe('상단 바 로그아웃', () => {
@@ -317,6 +318,6 @@ describe('상단 바 로그아웃', () => {
       '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
     );
     expect(currentLocation()).toBe('/my');
-    expect(screen.getByRole('button', { name: '로그아웃' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '김농부' })).toBeVisible();
   });
 });

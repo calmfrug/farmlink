@@ -80,7 +80,7 @@ describe('상단 바 알림 배지', () => {
 
       const nav = await menu();
       await nav.findByRole(session === 'guest' ? 'link' : 'button', {
-        name: session === 'guest' ? '로그인' : '로그아웃',
+        name: session === 'guest' ? '로그인' : '관리자',
       });
       expect(nav.queryByRole('link', { name: /알림/ })).not.toBeInTheDocument();
       expect(unreadRequests(fetchMock)).toBe(0);
