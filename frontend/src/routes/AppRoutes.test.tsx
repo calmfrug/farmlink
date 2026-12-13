@@ -32,10 +32,10 @@ describe('AppRoutes', () => {
     expect(currentLocation()).toBe('/');
   });
 
-  it('(ID 없음) Given 없는 경로, When 진입, Then "페이지를 찾을 수 없습니다."와 /jobs 링크다', async () => {
+  it('(ID 없음) Given 없는 경로, When 진입, Then "페이지를 찾을 수 없어요."와 /jobs 링크다', async () => {
     enter('/no-such-page', 'guest');
 
-    const heading = await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다.' });
+    const heading = await screen.findByRole('heading', { name: '페이지를 찾을 수 없어요.' });
 
     expect(heading).toBeVisible();
     expect(within(screen.getByRole('main')).getByRole('link')).toHaveAttribute('href', '/jobs');

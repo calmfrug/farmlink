@@ -29,6 +29,6 @@ test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
     await modal.getByRole('button', { name: '탈퇴하기' }).click();
 
     await expect(page).toHaveURL(/\/jobs$/);
-    await expect(page.getByText('탈퇴했습니다.')).toBeVisible();
+    await expect(page.getByText('탈퇴했어요')).toBeVisible();
   });
 });

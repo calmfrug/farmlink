@@ -45,7 +45,7 @@ export function PasswordForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean
     changePassword.mutate(toRequest(form.values), {
       onSuccess: () => {
         form.reset();
-        toast.show('비밀번호를 바꿨습니다.');
+        toast.show('비밀번호를 바꿨어요');
       },
       onError: (error) => form.showError(error, element),
     });

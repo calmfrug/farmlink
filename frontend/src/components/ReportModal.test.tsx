@@ -136,7 +136,7 @@ describe('신고 모달', () => {
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
     expect(
-      await screen.findByText('이미 처리된 요청입니다. 화면을 새로 불러왔습니다.'),
+      await screen.findByText('이미 처리된 요청이에요. 화면을 새로 불러왔어요.'),
     ).toBeVisible();
     expect(queryAnyDialog()).toBeNull();
   });
@@ -182,7 +182,7 @@ describe('신고 모달', () => {
 
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
-    expect(await screen.findByText('요청하신 내용을 찾을 수 없습니다.')).toBeVisible();
+    expect(await screen.findByText('요청한 내용을 찾을 수 없어요')).toBeVisible();
   });
 
   it('[RPT-01] Given 제출이 403 FORBIDDEN(두 회원 사이의 거래가 아님), When [신고하기], Then 3절 FORBIDDEN 문구 토스트다. 권한 없음 화면으로 바뀌지 않는다', async () => {
@@ -192,8 +192,8 @@ describe('신고 모달', () => {
 
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
-    expect(await screen.findByText('접근 권한이 없습니다.')).toBeVisible();
-    expect(screen.queryByRole('heading', { name: '접근 권한이 없습니다.' })).toBeNull();
+    expect(await screen.findByText('접근 권한이 없어요')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: '접근 권한이 없어요.' })).toBeNull();
   });
 
   it.each(['취소 클릭', 'Esc'])(

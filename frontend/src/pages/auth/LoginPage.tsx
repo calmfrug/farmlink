@@ -13,7 +13,7 @@ import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
 
 const RULES: Rules<LoginRequest> = { email: [required], password: [required] };
-const WRONG_CREDENTIALS = '이메일 또는 비밀번호가 올바르지 않습니다.';
+const WRONG_CREDENTIALS = '이메일 또는 비밀번호가 올바르지 않아요.';
 const LOCKED_SUBMIT_MS = 10_000;
 
 export function LoginPage() {
@@ -53,7 +53,7 @@ export function LoginPage() {
     <section className={FORM_PAGE}>
       <PageHeader title="로그인" titleId={titleId} />
       {params.get('signup') === '1' && (
-        <Callout tone="positive" description="가입했습니다. 로그인하세요." />
+        <Callout tone="positive" description="가입했어요. 로그인해 주세요." />
       )}
       <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
@@ -88,7 +88,7 @@ export function LoginPage() {
         </Button>
       </form>
       <p className="text-sm text-fg-neutral-muted">
-        비밀번호를 잊으셨다면 관리자에게 임시 비밀번호 발급을 요청하세요.
+        비밀번호를 잊었다면 관리자에게 임시 비밀번호 발급을 요청해 주세요.
       </p>
     </section>
   );

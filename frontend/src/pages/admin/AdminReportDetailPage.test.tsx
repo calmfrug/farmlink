@@ -242,7 +242,7 @@ describe('관리자 신고 상세 표시', () => {
     enter(detailApi({ detail: failure(404, 'NOT_FOUND') }));
 
     expect(
-      await screen.findByRole('heading', { name: '요청하신 내용을 찾을 수 없습니다.' }),
+      await screen.findByRole('heading', { name: '요청한 내용을 찾을 수 없어요' }),
     ).toBeVisible();
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute(
       'href',
@@ -397,7 +397,7 @@ describe('관리자 신고 처리', () => {
     await user.click(screen.getByRole('button', { name: '기각' }));
 
     expect(
-      await screen.findByText('현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.'),
+      await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.'),
     ).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });

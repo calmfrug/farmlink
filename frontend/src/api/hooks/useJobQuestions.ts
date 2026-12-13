@@ -105,7 +105,7 @@ export function useDeleteQuestion(jobId: number) {
 export type AnswerQuestion = { questionId: number; answer: string };
 
 export function useAnswerQuestion(jobId: number) {
-  const result = useActionResult('답변을 저장했습니다.');
+  const result = useActionResult('답변을 저장했어요');
   return useMutation({
     mutationFn: ({ questionId, answer }: AnswerQuestion) =>
       api<unknown>(`/api/jobs/${jobId}/questions/${questionId}/answer`, json('PUT', { answer })),

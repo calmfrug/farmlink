@@ -33,7 +33,7 @@ const ACCEPTED = {
   poster: { id: 8, name: '박과수', phone: '010-0000-0008' },
 };
 
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
 

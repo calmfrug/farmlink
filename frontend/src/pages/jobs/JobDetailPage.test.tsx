@@ -58,10 +58,10 @@ const DETAIL = {
 const OWN = { ...DETAIL, posterId: MY_ID, poster: { ...DETAIL.poster, id: MY_ID } };
 
 const MESSAGES = {
-  BLOCKED: '차단 관계인 회원의 공고에는 지원할 수 없습니다. 다른 공고를 찾아보세요.',
-  DUPLICATE: '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.',
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
+  BLOCKED: '차단 관계인 회원의 공고에는 지원할 수 없어요. 다른 공고를 찾아보세요.',
+  DUPLICATE: '이미 처리된 요청이에요. 화면을 새로 불러왔어요.',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  NOT_FOUND: '요청한 내용을 찾을 수 없어요',
 } as const;
 
 const APPLY_BUTTON_NAMES = /^(지원하기|지원 취소|재지원 불가|마감됨)$/;
@@ -270,11 +270,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     const main = within(screen.getByRole('main'));
 
     expect(
-      await main.findByText(
-        '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
-        {},
-        { timeout: 3000 },
-      ),
+      await main.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.', {}, { timeout: 3000 }),
     ).toBeVisible();
     expect(main.getByRole('button', { name: '다시 시도' })).toBeVisible();
     expect(applyButtons()).toEqual([]);

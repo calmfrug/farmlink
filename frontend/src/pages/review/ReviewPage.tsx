@@ -25,7 +25,7 @@ type ReviewValues = { rating: number; comment: string };
 const RULES: Rules<ReviewValues> = { rating: [ratingRule], comment: [reviewCommentRule] };
 
 const NOTICE: Record<Exclude<ReviewState, 'form' | 'written'>, string> = {
-  closed: '평가 가능 기간이 지났습니다.',
+  closed: '평가 가능 기간이 지났어요.',
   unavailable: '평가할 수 없는 지원입니다.',
 };
 

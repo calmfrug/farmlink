@@ -64,13 +64,13 @@ describe('토스트', () => {
 
   it('(ID 없음) Given 토스트 하나, When [닫기] 클릭, Then 시간이 지나기 전에 닫힌다', () => {
     const show = renderToasts();
-    show('저장했습니다.');
+    show('저장했어요');
 
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
     act(() => {
       vi.advanceTimersByTime(200);
     });
 
-    expect(screen.queryByText('저장했습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('저장했어요')).not.toBeInTheDocument();
   });
 });

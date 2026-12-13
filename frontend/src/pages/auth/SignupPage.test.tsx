@@ -12,14 +12,14 @@ import {
 } from '../../testing/session';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
-const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.';
+const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.';
 const MISMATCH = '비밀번호가 일치하지 않습니다.';
 const TERMS = '이용약관에 동의합니다 (필수)';
 const PRIVACY = '개인정보 수집·이용에 동의합니다 (필수)';
 const TERMS_TEXT =
-  'farmlink는 농가와 작업자를 연결하는 시연용 서비스입니다. 실제 임금 지급과 근로 계약은 당사자가 직접 합니다. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있습니다.';
+  'farmlink는 농가와 작업자를 연결하는 시연용 서비스예요. 실제 임금 지급과 근로 계약은 당사자가 직접 해요. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있어요.';
 const PRIVACY_TEXT =
-  '수집 항목은 이메일, 이름, 연락처, 지역입니다. 회원 식별과 구인·구직 연결에 씁니다. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보입니다. 탈퇴하면 이메일, 이름, 연락처를 지웁니다.';
+  '수집 항목은 이메일, 이름, 연락처, 지역이에요. 회원 식별과 구인·구직 연결에 써요. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보여요. 탈퇴하면 이메일, 이름, 연락처를 지워요.';
 
 const REGIONS = [
   { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
@@ -95,7 +95,7 @@ describe('가입 화면', () => {
     await waitFor(() => expect(currentLocation()).toBe('/login?signup=1'));
     expect(bodies).toHaveLength(1);
     expect(client.getQueryData(meQueryKey)).toBeNull();
-    expect(screen.getByText('가입했습니다. 로그인하세요.')).toBeVisible();
+    expect(screen.getByText('가입했어요. 로그인해 주세요.')).toBeVisible();
   });
 
   it('(ID 없음) Given 가입 폼에 숫자만 쳐서 낸 연락처, When 제출, Then 요청 본문 phone이 010-1234-5678이다', async () => {
@@ -260,7 +260,7 @@ describe('가입 화면', () => {
     const user = userEvent.setup();
 
     const retry = await screen.findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
-    expect(screen.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(screen.getByLabelText('이메일')).toBeEnabled();
     await user.click(retry);
 
@@ -374,7 +374,7 @@ describe('가입 화면', () => {
     await user.click(submitButton());
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+      '잠시 문제가 생겼어요. 다시 시도해 주세요.',
     );
     expect(screen.getByLabelText('이메일')).toHaveValue('farmer@example.com');
     expect(screen.getByRole('checkbox', { name: TERMS })).toBeChecked();

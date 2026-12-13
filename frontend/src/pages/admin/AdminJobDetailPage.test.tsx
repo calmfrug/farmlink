@@ -55,8 +55,8 @@ const ANSWERED = {
 };
 
 const MESSAGES = {
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  NOT_FOUND: '요청한 내용을 찾을 수 없어요',
 } as const;
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';

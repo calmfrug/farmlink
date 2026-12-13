@@ -90,11 +90,11 @@ const ACCEPTED = {
 };
 
 const MESSAGES = {
-  HEADCOUNT_FULL: '모집 인원이 마감되었습니다.',
-  SCHEDULE_CONFLICT: '이미 수락된 다른 근무와 날짜가 겹칩니다.',
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
-  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
+  HEADCOUNT_FULL: '모집 인원이 마감됐어요',
+  SCHEDULE_CONFLICT: '이미 수락된 다른 근무와 날짜가 겹쳐요',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+  NOT_FOUND: '요청한 내용을 찾을 수 없어요',
 } as const;
 
 const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
@@ -215,7 +215,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
       applicantsApi({ detail: { ...DETAIL, posterId: 12, poster: { ...DETAIL.poster, id: 12 } } }),
     );
 
-    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
     expect(listRequests(fetchMock)).toBe(0);
   });
 

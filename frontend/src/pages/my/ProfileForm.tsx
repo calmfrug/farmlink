@@ -68,7 +68,7 @@ export function ProfileForm({
     update.mutate(changedFields(sent, saved), {
       onSuccess: () => {
         setSaved(sent);
-        toast.show('저장했습니다.');
+        toast.show('저장했어요');
       },
       onError: (error) => form.showError(error, element),
     });

@@ -248,7 +248,7 @@ function MemberDetail({ member }: { member: AdminMember }) {
 function MemberNotFound() {
   return (
     <StatusPage
-      title="요청하신 내용을 찾을 수 없습니다."
+      title="요청한 내용을 찾을 수 없어요"
       link={{ to: '/admin/members', label: '회원 목록' }}
     />
   );

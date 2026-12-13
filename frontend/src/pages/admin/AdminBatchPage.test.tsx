@@ -36,7 +36,7 @@ const FAILED = {
 };
 
 const TARGET_MESSAGE = '기준일은 오늘보다 앞 날짜로 고르세요.';
-const INVALID_STATE_MESSAGE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE_MESSAGE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
 

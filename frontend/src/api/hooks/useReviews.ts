@@ -92,7 +92,7 @@ export function useMemberReviews(id: number, params: MemberReviewsParams) {
 const REVIEW_KEYS: readonly QueryKey[] = [['applications'], ['members']];
 
 export function useCreateReview(applicationId: number) {
-  const result = useActionResult('평가를 저장했습니다.', 'form');
+  const result = useActionResult('평가를 저장했어요', 'form');
   return useMutation({
     mutationFn: (body: ReviewRequest) =>
       api<unknown>(`/api/applications/${applicationId}/reviews`, {

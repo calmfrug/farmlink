@@ -61,7 +61,7 @@ export function useWithdraw() {
     },
     onSuccess: async () => {
       await endSession();
-      toast.show('탈퇴했습니다.');
+      toast.show('탈퇴했어요');
     },
     onError: redirectIfUnauthorized,
     onSettled: finishSessionEnd,

@@ -138,9 +138,7 @@ describe('구직 글 상세 /seekers/:id', () => {
   it('[SEK-02] Given 서버 404, When 상세 진입, Then 없는 페이지 화면이다', async () => {
     enter(detailApi({ post: failure(404, 'NOT_FOUND', '없는 글입니다.')() }));
 
-    expect(
-      await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다.' }),
-    ).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '페이지를 찾을 수 없어요.' })).toBeVisible();
   });
 
   it('[SEK-02] Given mine true인 OPEN 글, When 상세, Then [수정]·[마감]이 보이고 [일 제안 보내기]는 없다', async () => {

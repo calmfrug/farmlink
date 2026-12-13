@@ -315,7 +315,7 @@ describe('상단 바 로그아웃', () => {
     await clickLogout();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.',
+      '잠시 문제가 생겼어요. 다시 시도해 주세요.',
     );
     expect(currentLocation()).toBe('/my');
     expect(screen.getByRole('button', { name: '김농부' })).toBeVisible();

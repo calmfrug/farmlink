@@ -35,7 +35,7 @@ const REGIONS = [
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 const MAX_MESSAGE = '기간은 최대 366일까지 고를 수 있습니다.';
-const TOO_MANY_ROWS = '엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.';
+const TOO_MANY_ROWS = '엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.';
 
 function failure(status: number, code: string) {
   return json(status, { code, message: '', fieldErrors: [] });
@@ -339,9 +339,7 @@ describe('관리자 대시보드', () => {
 
     await user.click(screen.getByRole('button', { name: '정산 엑셀' }));
 
-    expect(
-      await screen.findByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.'),
-    ).toBeVisible();
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(saved).toEqual([]);
   });
 });

@@ -50,9 +50,9 @@ const RULES: Rules<SignupValues> = {
 const DEPENDENTS: Dependents<SignupValues> = { password: ['passwordConfirm'] };
 
 const TERMS_TEXT =
-  'farmlink는 농가와 작업자를 연결하는 시연용 서비스입니다. 실제 임금 지급과 근로 계약은 당사자가 직접 합니다. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있습니다.';
+  'farmlink는 농가와 작업자를 연결하는 시연용 서비스예요. 실제 임금 지급과 근로 계약은 당사자가 직접 해요. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있어요.';
 const PRIVACY_TEXT =
-  '수집 항목은 이메일, 이름, 연락처, 지역입니다. 회원 식별과 구인·구직 연결에 씁니다. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보입니다. 탈퇴하면 이메일, 이름, 연락처를 지웁니다.';
+  '수집 항목은 이메일, 이름, 연락처, 지역이에요. 회원 식별과 구인·구직 연결에 써요. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보여요. 탈퇴하면 이메일, 이름, 연락처를 지워요.';
 
 function toRequest(values: SignupValues): SignupRequest {
   const request: SignupRequest = {

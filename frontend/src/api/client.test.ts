@@ -3,7 +3,7 @@ import { errorView } from '../lib/errors';
 import { ApiError, api, download, setNavigator } from './client';
 import { queryClient } from './queryClient';
 
-const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
 function jsonResponse(status: number, body: unknown, headers: Record<string, string> = {}) {
   return new Response(JSON.stringify(body), {

@@ -56,7 +56,7 @@ const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
 const EMPTY_MESSAGE = '조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요.';
 const DUPLICATE_EMAIL = '이미 가입된 이메일입니다.';
-const GENERIC_MESSAGE = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -217,7 +217,7 @@ describe('회원 목록 /admin/members', () => {
   it('[MEM-06] Given USER, When /admin/members 진입, Then 권한 없음 화면이다', async () => {
     const { fetchMock } = enter(membersApi(), '/admin/members', 'USER');
 
-    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
     expect(requestsOf(fetchMock).some((request) => request.includes('/api/admin/'))).toBe(false);
   });
 });
@@ -457,7 +457,7 @@ describe('관리자 회원 엑셀', () => {
     await user.click(await screen.findByRole('button', { name: '엑셀' }));
 
     expect(
-      await screen.findByText('엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.'),
+      await screen.findByText('엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.'),
     ).toBeVisible();
     expect(filters).toHaveAttribute('data-highlighted', 'true');
     expect(saved).toEqual([]);

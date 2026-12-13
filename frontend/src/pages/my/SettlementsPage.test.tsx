@@ -33,7 +33,7 @@ const PAID = {
   paidAt: '2099-12-16T11:45:00+09:00',
 };
 
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const NOTICE = '지급 완료로 표시합니다. 실제 송금은 하지 않습니다.';
 
 type Sent = { method: string; url: string; body: unknown };
