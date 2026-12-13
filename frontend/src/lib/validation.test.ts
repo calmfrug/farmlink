@@ -4,6 +4,7 @@ import {
   agreePrivacyRule,
   agreeTermsRule,
   addressRule,
+  checkinCodeRule,
   codeNameRule,
   codeRule,
   dailyWageRule,
@@ -452,6 +453,23 @@ describe('신고 입력 규칙', () => {
     '[RPT-01] Given 신고 content가 %s, When 검사, Then 5절 신고 content 문구다 (PRD 6절 신고 content)',
     (_case, value, expected) => {
       expect(reportContentRule(value)).toBe(expected);
+    },
+  );
+});
+
+describe('현장 확인 코드 규칙', () => {
+  const MESSAGE = '현장 확인 코드는 숫자 6자리로 입력하세요.';
+
+  it.each([
+    ['빈 문자열(선택)', '', null],
+    ['숫자 6자리', '482913', null],
+    ['숫자 5자리', '48291', MESSAGE],
+    ['숫자 7자리', '4829131', MESSAGE],
+    ['숫자가 아닌 문자', '48291a', MESSAGE],
+  ])(
+    '[APP-04] (E-20) Given code가 %s, When 검사, Then 5절 code 문구다',
+    (_case, value, expected) => {
+      expect(checkinCodeRule(value)).toBe(expected);
     },
   );
 });
