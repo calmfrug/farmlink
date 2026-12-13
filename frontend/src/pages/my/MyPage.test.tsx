@@ -16,6 +16,9 @@ import {
 
 const PASSWORD_MESSAGE =
   '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.';
+const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
+const MISMATCH = '비밀번호가 일치하지 않습니다.';
+const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.';
 const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
 const WITHDRAW_BLOCKED =
   '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.';
@@ -314,13 +317,97 @@ describe('마이페이지 정보·비밀번호', () => {
 
     await user.type(current, 'farm1234');
     await user.type(next, 'farm5678');
+    await user.type(within(section).getByLabelText('새 비밀번호 확인'), 'farm5678');
     await user.click(within(section).getByRole('button', { name: '변경' }));
 
     expect(await screen.findByText('비밀번호를 바꿨습니다.')).toBeVisible();
     expect(bodies.password).toEqual([{ currentPassword: 'farm1234', newPassword: 'farm5678' }]);
     expect(current).toHaveValue('');
     expect(next).toHaveValue('');
+    expect(within(section).getByLabelText('새 비밀번호 확인')).toHaveValue('');
     expect(currentLocation()).toBe('/my');
+  });
+
+  it('[MEM-03] Given 비밀번호 영역, When 렌더, Then "새 비밀번호 확인" 입력칸이 새 비밀번호 바로 다음에 있다', async () => {
+    enter(myPageApi().handle);
+    const section = await region('비밀번호 변경');
+    const next = within(section).getByLabelText('새 비밀번호');
+    const confirm = within(section).getByLabelText('새 비밀번호 확인');
+    const inputs = within(section).getAllByLabelText(/./, { selector: 'input' });
+
+    expect(confirm).toHaveAttribute('type', 'password');
+    expect(confirm).toHaveAttribute('autocomplete', 'new-password');
+    expect(inputs.indexOf(confirm)).toBe(inputs.indexOf(next) + 1);
+  });
+
+  it('[MEM-03] Given 비밀번호 영역, When 렌더, Then 비밀번호 안내 문구가 보이고 새 비밀번호 입력의 aria-describedby가 그 문구를 가리킨다', async () => {
+    enter(myPageApi().handle);
+    const section = await region('비밀번호 변경');
+
+    expect(within(section).getByText(PASSWORD_HINT)).toBeVisible();
+    expect(within(section).getByLabelText('새 비밀번호')).toHaveAccessibleDescription(
+      PASSWORD_HINT,
+    );
+  });
+
+  it('[MEM-03] Given 새 비밀번호가 규칙 위반, When blur, Then 오류 문구가 보이고 안내 문구는 보이지 않는다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+
+    await user.type(within(section).getByLabelText('새 비밀번호'), 'farmonly');
+    await user.tab();
+
+    expect(within(section).queryByText(PASSWORD_HINT)).not.toBeInTheDocument();
+  });
+
+  it('[MEM-03] Given 새 비밀번호 확인이 비어 있음, When [변경], Then 확인 칸 아래 필수 문구가 보이고 요청하지 않는다', async () => {
+    const { handle, bodies } = myPageApi();
+    enter(handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+
+    await user.type(within(section).getByLabelText('현재 비밀번호'), 'farm1234');
+    await user.type(within(section).getByLabelText('새 비밀번호'), 'farm5678');
+    await user.click(within(section).getByRole('button', { name: '변경' }));
+
+    expect(within(section).getByLabelText('새 비밀번호 확인')).toHaveAccessibleDescription(
+      REQUIRED,
+    );
+    expect(bodies.password).toHaveLength(0);
+  });
+
+  it('[MEM-03] Given 확인이 새 비밀번호와 다름, When [변경], Then "비밀번호가 일치하지 않습니다."가 보이고 요청하지 않는다', async () => {
+    const { handle, bodies } = myPageApi();
+    enter(handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+
+    await user.type(within(section).getByLabelText('현재 비밀번호'), 'farm1234');
+    await user.type(within(section).getByLabelText('새 비밀번호'), 'farm5678');
+    await user.type(within(section).getByLabelText('새 비밀번호 확인'), 'farm5679');
+    await user.click(within(section).getByRole('button', { name: '변경' }));
+
+    expect(within(section).getByLabelText('새 비밀번호 확인')).toHaveAccessibleDescription(
+      MISMATCH,
+    );
+    expect(bodies.password).toHaveLength(0);
+  });
+
+  it('[MEM-03] Given 확인 불일치 오류가 보이는 상태, When 새 비밀번호를 확인 값과 같게 고침, Then 확인 칸 오류가 사라진다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+    await user.type(within(section).getByLabelText('새 비밀번호'), 'farm1234');
+    const confirm = within(section).getByLabelText('새 비밀번호 확인');
+    await user.type(confirm, 'farm12345');
+    await user.tab();
+    expect(confirm).toHaveAccessibleDescription(MISMATCH);
+
+    await user.type(within(section).getByLabelText('새 비밀번호'), '5');
+
+    expect(confirm).not.toHaveAccessibleDescription();
+    expect(confirm).not.toHaveAttribute('aria-invalid');
   });
 
   it('[MEM-03] Given 비밀번호 변경이 400 INVALID_INPUT이고 fieldErrors에 currentPassword, When [변경], Then currentPassword 아래 서버 문구가 보인다', async () => {
@@ -337,6 +424,7 @@ describe('마이페이지 정보·비밀번호', () => {
 
     await user.type(current, 'wrong1234');
     await user.type(within(section).getByLabelText('새 비밀번호'), 'farm5678');
+    await user.type(within(section).getByLabelText('새 비밀번호 확인'), 'farm5678');
     await user.click(within(section).getByRole('button', { name: '변경' }));
 
     await waitFor(() =>
