@@ -34,7 +34,7 @@ describe('App', () => {
     window.history.pushState({}, '', '/my');
     const fetchMock = stubSession('USER');
     render(<App />);
-    await screen.findByRole('link', { name: '마이페이지' });
+    await screen.findByRole('button', { name: '김농부' });
     queryClient.setQueryData(['jobs', 'mine', {}], { content: [] });
     fetchMock.mockImplementation(() =>
       Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] })),

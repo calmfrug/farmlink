@@ -37,6 +37,10 @@ export async function login(page: Page, email: string, password: string): Promis
 }
 
 export async function logout(page: Page): Promise<void> {
-  await page.getByRole('button', { name: '로그아웃' }).click();
+  await page
+    .getByRole('navigation', { name: '주 메뉴' })
+    .locator('button[aria-haspopup="menu"]')
+    .click();
+  await page.getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인' }).first()).toBeVisible();
 }
