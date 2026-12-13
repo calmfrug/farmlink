@@ -5,7 +5,10 @@ import type { LoginRequest } from '../../api/hooks/useAuthMutations';
 import { useAuth } from '../../auth/useAuth';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
+import { Callout } from '../../../seed-design/ui/callout';
 import { Input } from '../../components/Input';
+import { PageHeader } from '../../components/PageHeader';
+import { CARD, FORM_PAGE } from '../../components/styles';
 import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
 
@@ -47,21 +50,12 @@ export function LoginPage() {
   }
 
   return (
-    <section className="mx-auto max-w-xl pb-6 pt-10">
-      <h1 id={titleId} className="text-2xl font-bold tracking-tight text-text">
-        로그인
-      </h1>
+    <section className={FORM_PAGE}>
+      <PageHeader title="로그인" titleId={titleId} />
       {params.get('signup') === '1' && (
-        <p className="mt-6 rounded-xl bg-bg px-4 py-3 text-sm text-text">
-          가입했습니다. 로그인하세요.
-        </p>
+        <Callout tone="positive" description="가입했습니다. 로그인하세요." />
       )}
-      <form
-        aria-labelledby={titleId}
-        noValidate
-        onSubmit={submit}
-        className="mt-6 flex flex-col gap-6 rounded-3xl bg-surface p-6"
-      >
+      <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
           label="이메일"
@@ -93,7 +87,7 @@ export function LoginPage() {
           로그인
         </Button>
       </form>
-      <p className="mt-4 text-sm text-text-sub">
+      <p className="text-sm text-fg-neutral-muted">
         비밀번호를 잊으셨다면 관리자에게 임시 비밀번호 발급을 요청하세요.
       </p>
     </section>

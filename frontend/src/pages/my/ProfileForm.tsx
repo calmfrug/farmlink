@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useCodes } from '../../api/hooks/useCodes';
 import { useUpdateMe, type UpdateMemberRequest } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
@@ -36,12 +36,20 @@ function changedFields(values: ProfileValues, initial: ProfileValues): UpdateMem
   return body;
 }
 
-export function ProfileForm({ me }: { me: Me }) {
+export function ProfileForm({
+  me,
+  onDirtyChange,
+}: {
+  me: Me;
+  onDirtyChange: (dirty: boolean) => void;
+}) {
   const [saved, setSaved] = useState(() => valuesOf(me));
   const form = useForm(saved, RULES);
   const update = useUpdateMe();
   const regions = useCodes('REGION');
   const toast = useToast();
+  const dirty = Object.keys(changedFields(form.values, saved)).length > 0;
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
   const myRegion = me.regionCode ?? '';
   const inactiveRegion =
     myRegion !== '' &&
@@ -112,7 +120,8 @@ export function ProfileForm({ me }: { me: Me }) {
       <Button
         pending={update.isPending}
         type="submit"
-        className="self-end"
+        size="sm"
+        className="self-start"
         disabled={update.isPending}
       >
         저장

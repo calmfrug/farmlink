@@ -8,7 +8,9 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ReportModal } from '../../components/ReportModal';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
+import { CARD, PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime } from '../../lib/date';
@@ -26,9 +28,9 @@ function MemberNotFound() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div>
-      <dt className="text-sm text-text-sub">{label}</dt>
-      <dd className="text-lg font-semibold text-text">{value}</dd>
+    <div className="flex flex-col gap-1">
+      <dt className="text-[13px] font-medium leading-[18px] text-fg-neutral-subtle">{label}</dt>
+      <dd className="text-2xl font-bold tabular-nums text-fg-neutral">{value}</dd>
     </div>
   );
 }
@@ -36,22 +38,26 @@ function Stat({ label, value }: { label: string; value: string }) {
 function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean }) {
   const [reporting, setReporting] = useState(false);
   return (
-    <section aria-label="회원 요약" className="flex flex-col gap-4 rounded-3xl bg-surface p-6">
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">{profile.name}</h1>
-        <Badge {...gradeBadge(profile.gradeCode)} />
-        {!mine && (
-          <Button variant="secondary" onClick={() => setReporting(true)}>
-            신고하기
-          </Button>
-        )}
+    <section aria-label="회원 요약" className="flex flex-col gap-6">
+      <PageHeader
+        title={profile.name}
+        badge={<Badge {...gradeBadge(profile.gradeCode)} />}
+        action={
+          !mine && (
+            <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+              신고하기
+            </Button>
+          )
+        }
+      />
+      <div className={CARD}>
+        <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <Stat label="평균 평점" value={formatRating(profile.avgRating)} />
+          <Stat label="받은 평가" value={`${profile.reviewCount}건`} />
+          <Stat label="완료한 근무" value={`${profile.completedCount}건`} />
+          <Stat label="최근 90일 노쇼" value={`${profile.noShowCount90d}일`} />
+        </dl>
       </div>
-      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-        <Stat label="평균 평점" value={formatRating(profile.avgRating)} />
-        <Stat label="받은 평가" value={`${profile.reviewCount}건`} />
-        <Stat label="완료한 근무" value={`${profile.completedCount}건`} />
-        <Stat label="최근 90일 노쇼" value={`${profile.noShowCount90d}일`} />
-      </dl>
       {reporting && <ReportModal targetId={profile.id} onClose={() => setReporting(false)} />}
     </section>
   );
@@ -74,15 +80,17 @@ function Reviews({ id }: { id: number }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="받은 평가" className="flex flex-col gap-4">
+      <ul aria-label="받은 평가" className="flex flex-col gap-3">
         {reviews.data.content.map((review) => (
-          <li key={review.id} className="flex flex-col gap-2 rounded-3xl bg-surface p-6">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="font-semibold text-text">{review.reviewerName}</span>
-              <span className="text-warning">{`★ ${review.rating}`}</span>
-              <span className="text-sm text-text-sub">{formatDateTime(review.createdAt)}</span>
+          <li key={review.id} className="flex flex-col gap-2 rounded-2xl bg-bg-layer-default p-4">
+            <div className="flex flex-wrap items-center gap-3 text-sm">
+              <span className="font-bold text-fg-neutral">{review.reviewerName}</span>
+              <span className="text-fg-warning">{`★ ${review.rating}`}</span>
+              <span className="text-[13px] text-fg-neutral-subtle">
+                {formatDateTime(review.createdAt)}
+              </span>
             </div>
-            {review.comment !== null && <p className="text-text">{review.comment}</p>}
+            {review.comment !== null && <p className="text-sm text-fg-neutral">{review.comment}</p>}
           </li>
         ))}
       </ul>
@@ -118,7 +126,7 @@ function MemberContent({ id }: { id: number }) {
   return (
     <>
       <Summary profile={profile.data} mine={profile.data.id === auth.me.id} />
-      <h2 className="text-xl font-bold tracking-tight text-text">받은 평가</h2>
+      <h2 className="text-xl font-bold text-fg-neutral">받은 평가</h2>
       <Reviews id={id} />
     </>
   );
@@ -127,7 +135,7 @@ function MemberContent({ id }: { id: number }) {
 export function MemberProfilePage() {
   const { id } = useParams();
   return (
-    <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
     </div>
   );

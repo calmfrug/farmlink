@@ -8,7 +8,8 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { PhoneField } from '../../components/PhoneField';
 import { Select } from '../../components/Select';
-import { LINK } from '../../components/styles';
+import { PageHeader } from '../../components/PageHeader';
+import { CARD, FORM_PAGE } from '../../components/styles';
 import { useForm, type Dependents } from '../../lib/useForm';
 import {
   agreePrivacyRule,
@@ -82,7 +83,7 @@ function Agreement({ name, label, text, checked, error, onChange }: AgreementPro
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <label htmlFor={id} className="flex items-center gap-2 text-sm text-text">
+        <label htmlFor={id} className="flex items-center gap-2 text-sm text-fg-neutral">
           <input
             id={id}
             name={name}
@@ -91,27 +92,30 @@ function Agreement({ name, label, text, checked, error, onChange }: AgreementPro
             onChange={(event) => onChange(event.target.checked)}
             aria-invalid={error !== undefined ? true : undefined}
             aria-describedby={error !== undefined ? errorId : undefined}
-            className="h-5 w-5 accent-accent"
+            className="h-5 w-5 accent-[var(--seed-color-bg-brand-solid)]"
           />
           {label}
         </label>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-expanded={open}
           aria-controls={open ? textId : undefined}
           onClick={() => setOpen((current) => !current)}
-          className={`${LINK} text-sm`}
         >
           내용 보기
-        </button>
+        </Button>
       </div>
       {open && (
-        <p id={textId} className="mt-2 rounded-xl bg-bg px-4 py-3 text-sm text-text">
+        <p
+          id={textId}
+          className="mt-2 rounded-[10px] bg-bg-neutral-weak p-3.5 text-sm text-fg-neutral"
+        >
           {text}
         </p>
       )}
       {error !== undefined && (
-        <p id={errorId} className="mt-2 text-sm text-danger">
+        <p id={errorId} className="mt-2 text-sm text-fg-critical">
           {error}
         </p>
       )}
@@ -139,16 +143,9 @@ export function SignupPage() {
   }
 
   return (
-    <section className="mx-auto max-w-xl pb-6 pt-10">
-      <h1 id={titleId} className="text-2xl font-bold tracking-tight text-text">
-        가입
-      </h1>
-      <form
-        aria-labelledby={titleId}
-        noValidate
-        onSubmit={submit}
-        className="mt-6 flex flex-col gap-6 rounded-3xl bg-surface p-6"
-      >
+    <section className={FORM_PAGE}>
+      <PageHeader title="가입" titleId={titleId} />
+      <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
           label="이메일"

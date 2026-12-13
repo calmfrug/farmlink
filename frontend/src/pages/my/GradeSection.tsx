@@ -69,7 +69,7 @@ export function GradeSection({ me }: { me: Me }) {
       <div className="flex items-center gap-3">
         <Badge {...gradeBadge(me.gradeCode)} />
         {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
-          <span className="text-sm text-text-sub">{lockedUntil}까지 관리자 지정</span>
+          <span className="text-sm text-fg-neutral-muted">{lockedUntil}까지 관리자 지정</span>
         )}
       </div>
       <GradeHistory />

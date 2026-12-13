@@ -5,7 +5,6 @@ import { useWithdraw, type WithdrawRequest } from '../../api/hooks/useMe';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { LINK } from '../../components/styles';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
@@ -50,7 +49,7 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
         <ul className="mt-4 flex flex-col gap-2">
           {CLEANUP_LINKS.map((link) => (
             <li key={link.to}>
-              <Link to={link.to} className={LINK}>
+              <Link to={link.to} className="font-medium text-fg-brand underline underline-offset-2">
                 {link.label}
               </Link>
             </li>
@@ -100,7 +99,7 @@ export function WithdrawSection() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="danger" onClick={() => setOpen(true)}>
+      <Button variant="danger" size="sm" className="self-start" onClick={() => setOpen(true)}>
         탈퇴
       </Button>
       {open && <WithdrawModal onClose={() => setOpen(false)} />}

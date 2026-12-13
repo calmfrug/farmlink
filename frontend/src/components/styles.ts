@@ -11,3 +11,7 @@ export function fieldClass(invalid: boolean): string {
     TRANSITION,
   ].join(' ');
 }
+
+export const CARD = 'flex flex-col gap-3 rounded-2xl bg-bg-layer-default p-5';
+export const PAGE = 'mx-auto flex w-full flex-col gap-6 pb-12 pt-6 md:pb-16 md:pt-10';
+export const FORM_PAGE = `${PAGE} max-w-[560px]`;

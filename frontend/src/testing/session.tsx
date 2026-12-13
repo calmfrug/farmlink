@@ -1,7 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
-import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom';
+import { RouterProvider, createMemoryRouter, useLocation, useNavigate } from 'react-router-dom';
 import { vi } from 'vitest';
 import { createQueryClient } from '../api/queryClient';
 import type { components } from '../api/schema';
@@ -127,14 +127,25 @@ export function renderAt({
   const fetchMock = stubSession(session, handle);
   const client = createQueryClient();
   const visited: string[] = [];
+  const router = createMemoryRouter(
+    [
+      {
+        path: '*',
+        element: (
+          <>
+            {routes}
+            <LocationProbe visited={visited} />
+          </>
+        ),
+      },
+    ],
+    { initialEntries: [path] },
+  );
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
         <ToastProvider>
-          <MemoryRouter initialEntries={[path]} useTransitions={false}>
-            {routes}
-            <LocationProbe visited={visited} />
-          </MemoryRouter>
+          <RouterProvider router={router} useTransitions={false} />
         </ToastProvider>
       </AuthProvider>
     </QueryClientProvider>,

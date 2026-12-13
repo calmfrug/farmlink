@@ -193,6 +193,57 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: meQueryKey });
   });
 
+  it('(ID 없음) Given 마이페이지에서 이름을 바꾼 상태, When 다른 메뉴로 이동, Then "수정을 그만할까요?" 창이 뜬다', async () => {
+    const { handle } = myPageApi();
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await user.type(within(info).getByLabelText('이름'), '2');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    const dialog = await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' });
+    expect(currentLocation()).toBe('/my');
+    await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
+  it('(ID 없음) Given 새 비밀번호를 쓰는 중, When 다른 메뉴로 이동, Then "수정을 그만할까요?" 창이 뜬다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+    await user.type(within(section).getByLabelText('현재 비밀번호'), 'abc12345');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    expect(await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 이름을 바꿔 저장함, When 다른 메뉴로 이동, Then 묻지 않고 이동한다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await within(info).findByRole('option', { name: '전남' });
+    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+    await screen.findByText('저장했습니다.');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('(ID 없음) Given 값을 바꾸지 않음, When 다른 메뉴로 이동, Then 묻지 않고 이동한다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    await region('내 정보');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
   it('[MEM-03] Given name을 PRD 6절 길이 밖으로 바꿈, When [저장], Then 요청하지 않고 name 아래 5절 name 문구다', async () => {
     const { handle, bodies } = myPageApi();
     enter(handle);
@@ -587,6 +638,18 @@ describe('마이페이지 탈퇴', () => {
     expect(within(dialog).getByLabelText('비밀번호')).toBeVisible();
     expect(within(dialog).getByText(WITHDRAW_NOTICE)).toBeVisible();
     expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus();
+  });
+
+  it('(ID 없음) Given 탈퇴 창, When 바깥을 누름, Then 창이 그대로다', async () => {
+    const { user, dialog } = await openWithdraw(myPageApi().handle);
+
+    const backdrop = dialog.parentElement?.querySelector('.seed-dialog__backdrop');
+    if (backdrop === null || backdrop === undefined) {
+      throw new Error('바깥 면을 찾지 못했다');
+    }
+    await user.click(backdrop);
+
+    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
   });
 
   it('[MEM-04] Given 탈퇴 모달, When 비밀번호를 넣고 확인, Then DELETE /api/members/me 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동하며 토스트 "탈퇴했습니다."가 보인다', async () => {
