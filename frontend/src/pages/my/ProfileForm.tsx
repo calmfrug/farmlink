@@ -6,6 +6,7 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
+import { PhoneField } from '../../components/PhoneField';
 import { Select } from '../../components/Select';
 import { useToast } from '../../components/Toast';
 import { useForm } from '../../lib/useForm';
@@ -78,13 +79,11 @@ export function ProfileForm({ me }: { me: Me }) {
         onBlur={() => form.blur('name')}
         error={form.errors.name}
       />
-      <Input
+      <PhoneField
         label="연락처"
         name="phone"
-        type="tel"
-        autoComplete="tel"
         value={form.values.phone}
-        onChange={(event) => form.change('phone', event.target.value)}
+        onValueChange={(phone) => form.change('phone', phone)}
         onBlur={() => form.blur('phone')}
         error={form.errors.phone}
       />

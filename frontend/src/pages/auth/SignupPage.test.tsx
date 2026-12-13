@@ -98,6 +98,21 @@ describe('가입 화면', () => {
     expect(screen.getByText('가입했습니다. 로그인하세요.')).toBeVisible();
   });
 
+  it('(ID 없음) Given 가입 폼에 숫자만 쳐서 낸 연락처, When 제출, Then 요청 본문 phone이 010-1234-5678이다', async () => {
+    const { handle, bodies } = signupAnswering();
+    enter(handle);
+    const user = userEvent.setup();
+    await fillValid(user);
+    const phone = screen.getByLabelText('연락처');
+    await user.clear(phone);
+    await user.type(phone, '01012345678');
+
+    await user.click(submitButton());
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ phone: '010-1234-5678' });
+  });
+
   it('[MEM-01] Given 가입 화면, When 렌더, Then "비밀번호 확인" 입력칸이 비밀번호 바로 다음에 있다', async () => {
     enter(signupAnswering().handle);
     const password = await screen.findByLabelText('비밀번호');
@@ -293,7 +308,7 @@ describe('가입 화면', () => {
     enter(signupAnswering().handle);
     const user = userEvent.setup();
     const phone = await screen.findByLabelText('연락처');
-    await user.type(phone, '01012345678');
+    await user.type(phone, '0101234');
     await user.tab();
     expect(phone).toHaveAccessibleDescription(
       '연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.',
