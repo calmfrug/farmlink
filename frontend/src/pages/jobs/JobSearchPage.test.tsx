@@ -94,6 +94,10 @@ function searchParams(): URLSearchParams {
   return new URLSearchParams(location.slice(location.indexOf('?') + 1));
 }
 
+async function openConditions(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(screen.getByRole('button', { name: /^조건 검색/ }));
+}
+
 describe('공고 검색 /jobs', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -176,6 +180,7 @@ describe('공고 검색 /jobs', () => {
     enter('/jobs?sort=wageDesc&page=3');
     await card(JOB.title);
 
+    await openConditions(user);
     await user.selectOptions(screen.getByLabelText('지역'), '47');
     await user.selectOptions(screen.getByLabelText('작물'), 'APPLE');
     fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-10' } });
@@ -266,6 +271,7 @@ describe('공고 검색 /jobs', () => {
       enter('/jobs');
       await card(JOB.title);
 
+      await openConditions(user);
       await user.type(screen.getByLabelText('최소 일당'), value);
       await user.tab();
 
@@ -326,6 +332,7 @@ describe('공고 검색 /jobs', () => {
     );
     await card(JOB.title);
 
+    await openConditions(user);
     await user.selectOptions(screen.getByLabelText('지역'), '47');
     await user.type(screen.getByLabelText('최소 일당'), '100000');
     await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
@@ -342,6 +349,7 @@ describe('공고 검색 /jobs', () => {
     enter('/jobs?sort=wageDesc');
     await card(JOB.title);
 
+    await openConditions(user);
     await user.type(screen.getByLabelText('최소 일당'), '100000');
     await user.click(screen.getByRole('button', { name: '초기화' }));
 
@@ -360,6 +368,7 @@ describe('공고 검색 /jobs', () => {
       const list = within(await screen.findByRole('region', { name: '공고 목록' }));
       const link = await list.findByRole('link', { name: '초기화' });
 
+      await openConditions(user);
       await user.type(screen.getByLabelText('최소 일당'), '100000');
       await user.click(link);
 
@@ -384,6 +393,7 @@ describe('공고 검색 /jobs', () => {
       const list = within(await screen.findByRole('region', { name: '공고 목록' }));
       const link = await list.findByRole('link', { name: '초기화' });
 
+      await openConditions(user);
       await user.type(screen.getByLabelText('최소 일당'), '100000');
       fireEvent.click(link, init);
 
@@ -475,9 +485,12 @@ describe('공고 검색 /jobs', () => {
       }),
     );
     await waitFor(() =>
-      expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual(
-        { page: '0', sort: 'wageDesc', keyword: '샤인농장', searchType: 'poster' },
-      ),
+      expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
+        page: '0',
+        sort: 'wageDesc',
+        keyword: '샤인농장',
+        searchType: 'poster',
+      }),
     );
   });
 
@@ -495,7 +508,9 @@ describe('공고 검색 /jobs', () => {
     expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveDisplayValue('전체');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(toggle).toHaveAttribute('aria-controls', screen.getByLabelText('지역').closest('[id]')?.id);
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toContainElement(
+      screen.getByLabelText('지역'),
+    );
     expect(screen.getByLabelText('지역')).toBeVisible();
   });
 
