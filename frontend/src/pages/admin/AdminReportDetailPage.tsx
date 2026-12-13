@@ -31,8 +31,8 @@ import {
 } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
+import { isEntityId } from '../../lib/ids';
 
-const REPORT_ID = /^[1-9]\d*$/;
 const LIST_PATH = '/admin/reports';
 const CARD = 'rounded-3xl bg-surface p-6';
 const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소됩니다.';
@@ -303,11 +303,7 @@ export function AdminReportDetailPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && REPORT_ID.test(id) ? (
-        <ReportContent id={Number(id)} />
-      ) : (
-        <ReportNotFound />
-      )}
+      {id !== undefined && isEntityId(id) ? <ReportContent id={Number(id)} /> : <ReportNotFound />}
     </div>
   );
 }

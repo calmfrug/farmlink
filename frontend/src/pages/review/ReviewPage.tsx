@@ -17,8 +17,8 @@ import { errorView, showsInForm } from '../../lib/errors';
 import { APPLICATION_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { ratingRule, reviewCommentRule, type Rules } from '../../lib/validation';
-import { JOB_ID } from '../jobs/JobNotFound';
 import { reviewStateOf, type ReviewRole, type ReviewState } from './reviewActions';
+import { isEntityId } from '../../lib/ids';
 
 type ReviewValues = { rating: number; comment: string };
 
@@ -178,7 +178,7 @@ export function ReviewPage() {
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-10 pt-10">
       <h1 className="text-2xl font-bold tracking-tight text-text">평가 작성</h1>
-      {id !== undefined && JOB_ID.test(id) ? (
+      {id !== undefined && isEntityId(id) ? (
         <ReviewContent id={Number(id)} />
       ) : (
         <ApplicationNotFound />

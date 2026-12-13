@@ -18,9 +18,9 @@ import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { CARD, JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
-import { JOB_ID } from '../jobs/JobNotFound';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { jobActions } from './jobActions';
+import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/jobs';
 const LATE_APPROVAL = '첫 작업일이 지나 승인할 수 없습니다. 반려하세요.';
@@ -184,7 +184,7 @@ export function AdminJobDetailPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? <JobDetailContent id={Number(id)} /> : <NotFoundJob />}
+      {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <NotFoundJob />}
     </div>
   );
 }

@@ -6,6 +6,8 @@ import { AdminCodesPage } from '../pages/admin/AdminCodesPage';
 import { AdminDashboardPage } from '../pages/admin/AdminDashboardPage';
 import { AdminJobDetailPage } from '../pages/admin/AdminJobDetailPage';
 import { AdminJobsPage } from '../pages/admin/AdminJobsPage';
+import { DisputeDetailPage } from '../pages/admin/DisputeDetailPage';
+import { DisputesPage } from '../pages/admin/DisputesPage';
 import { AdminReportDetailPage } from '../pages/admin/AdminReportDetailPage';
 import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
 import { AdminMemberDetailPage } from '../pages/admin/AdminMemberDetailPage';
@@ -45,6 +47,8 @@ export function AppRoutes() {
           <Route path="blocks" element={<AdminBlocksPage />} />
           <Route path="reports" element={<AdminReportsPage />} />
           <Route path="reports/:id" element={<AdminReportDetailPage />} />
+          <Route path="disputes" element={<DisputesPage />} />
+          <Route path="disputes/:id" element={<DisputeDetailPage />} />
           <Route path="codes" element={<AdminCodesPage />} />
           <Route path="*" element={<NotFound />} />
         </Route>

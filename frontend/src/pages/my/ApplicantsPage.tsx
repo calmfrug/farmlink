@@ -29,8 +29,9 @@ import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, JOB_STATUS, gradeBadge } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { viewerOf } from '../jobs/applyButton';
-import { JOB_ID, JobNotFound } from '../jobs/JobNotFound';
+import { JobNotFound } from '../jobs/JobNotFound';
 import { applicantActions, contactOf } from './applicantActions';
+import { isEntityId } from '../../lib/ids';
 
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
@@ -344,11 +345,7 @@ export function ApplicantsPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? (
-        <ApplicantsContent id={Number(id)} />
-      ) : (
-        <JobNotFound />
-      )}
+      {id !== undefined && isEntityId(id) ? <ApplicantsContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );
 }
