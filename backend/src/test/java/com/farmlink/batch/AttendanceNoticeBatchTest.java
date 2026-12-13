@@ -87,7 +87,9 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
         .satisfies(n ->
             assertThat(n)
                 .containsEntry("member_id", poster)
-                .containsEntry("application_id", application));
+                .containsEntry("application_id", application)
+                .containsEntry("job_post_id", job)
+                .satisfies(row -> assertThat((String) row.get("message")).contains("사과 수확 일손")));
     assertThat(noticeStep(execution.getId()))
         .containsEntry("READ_COUNT", 1L)
         .containsEntry("WRITE_COUNT", 1L);
@@ -97,14 +99,19 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[NOT-02] (E-19) 마지막 작업일 + 1일 = targetDate와 + 3일 = targetDate인 지원은 각각 배치 실행 뒤 AUTO_ATTENDANCE_SOON이 생기지 않는다")
   void boundaryDatesDoNotNotify() {
-    accepted(List.of(TARGET.minusDays(1)));
-    accepted(List.of(TARGET.minusDays(3)));
+    long plusOne = accepted(List.of(TARGET.minusDays(1)));
+    long plusThree = accepted(List.of(TARGET.minusDays(3)));
+    doReturn(List.of()).when(spiedApplicationService()).findAutoAttendTargets(any());
 
     JobExecution execution = runAndWait();
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(pendingScheduleCount(plusOne)).isEqualTo(1);
+    assertThat(pendingScheduleCount(plusThree)).isEqualTo(1);
     assertThat(soonNotifications()).isEmpty();
-    assertThat(noticeStep(execution.getId())).containsEntry("WRITE_COUNT", 0L);
+    assertThat(noticeStep(execution.getId()))
+        .containsEntry("READ_COUNT", 0L)
+        .containsEntry("WRITE_COUNT", 0L);
   }
 
   @Test
@@ -217,7 +224,14 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
 
   private List<Map<String, Object>> soonNotifications() {
     return jdbc.queryForList(
-        "SELECT member_id, application_id FROM notification WHERE type = 'AUTO_ATTENDANCE_SOON'");
+        "SELECT member_id, application_id, job_post_id, message FROM notification WHERE type = 'AUTO_ATTENDANCE_SOON'");
+  }
+
+  private int pendingScheduleCount(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM work_schedule WHERE application_id = ? AND attendance = 'PENDING'",
+        Integer.class,
+        applicationId);
   }
 
   private Map<String, Object> noticeStep(long executionId) {
