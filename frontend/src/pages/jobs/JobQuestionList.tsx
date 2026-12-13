@@ -25,7 +25,7 @@ function Answer({ item }: { item: JobQuestion }) {
 
 export function JobQuestionList({ items, renderActions }: JobQuestionListProps) {
   if (items.length === 0) {
-    return <EmptyState message="아직 문의가 없습니다." />;
+    return <EmptyState message="아직 문의가 없어요." />;
   }
   return (
     <ul className="flex flex-col gap-4">

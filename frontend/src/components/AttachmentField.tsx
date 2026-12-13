@@ -75,6 +75,7 @@ export function AttachmentField({
                     </AttachmentInputItemThumbnail>
                     <AttachmentInputItemRemoveButton
                       aria-label={`${item.name} 삭제`}
+                      disabled={disabled}
                       onClick={() => onRemove(item.key)}
                     />
                     <span className="break-all text-xs text-fg-neutral">{item.name}</span>

@@ -537,6 +537,7 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeDisabled());
     expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeDisabled();
   });
 
   it('[JOB-02] Given 사진 2장 중 첫 업로드가 500, When 업로드, Then 토스트가 한 번 보이고 남은 파일은 올리지 않는다', async () => {

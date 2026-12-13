@@ -204,7 +204,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(applyButtons()).toEqual([]);
     expect(screen.queryByRole('link', { name: '프로필' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '작성자 안내' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
 
   it('[APP-01] Given 본인 공고 REJECTED, When 렌더, Then rejectReason 안내 박스와 [수정] 링크가 보인다', async () => {
@@ -222,7 +222,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
 
     expect(guide.getByText('반려 사유: 작업 내용을 구체적으로 적어 주세요.')).toBeVisible();
-    expect(guide.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+    expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
   });
 
   it('[APP-01] Given 본인 공고 CANCELED, When 렌더, Then cancelReason 안내 박스가 보이고 [수정]이 없다', async () => {
@@ -236,7 +236,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
 
     expect(guide.getByText('취소 사유: 기상 악화로 취소합니다.')).toBeVisible();
-    expect(guide.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
   });
 
   it.each(['PENDING', 'OPEN'])(
@@ -245,9 +245,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
       enter(detailApi({ detail: ok(200, { ...OWN, status }) }));
       await loaded();
 
-      const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
-
-      expect(guide.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+      expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
     },
   );
 

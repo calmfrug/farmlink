@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { Callout } from '../../../seed-design/ui/callout';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
-import { Button } from '../../components/Button';
+import { Button, LinkButton } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
+import { PAGE } from '../../components/styles';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
@@ -25,6 +25,7 @@ function CancelModal({ applicationId, onClose }: { applicationId: number; onClos
   return (
     <Modal
       title="지원을 취소할까요?"
+      description="취소한 지원은 되돌릴 수 없어요."
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
@@ -119,20 +120,12 @@ function OwnerGuide({ job }: { job: JobDetail }) {
       : job.status === 'CANCELED'
         ? { tone: 'neutral' as const, text: `취소 사유: ${job.cancelReason ?? '-'}` }
         : null;
-  const editable = EDITABLE_STATUSES.includes(job.status);
-  if (reason === null && !editable) {
+  if (reason === null) {
     return null;
   }
   return (
     <section aria-label="작성자 안내" className={`${CARD} flex flex-col items-start gap-3`}>
-      {reason !== null && (
-        <Callout tone={reason.tone} description={reason.text} className="self-stretch" />
-      )}
-      {editable && (
-        <Link to={`/jobs/${job.id}/edit`} className={LINK}>
-          수정
-        </Link>
-      )}
+      <Callout tone={reason.tone} description={reason.text} className="self-stretch" />
     </section>
   );
 }
@@ -141,10 +134,19 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
   const viewer = viewerOf(job, me);
   return (
     <>
-      <Link to="/jobs" className={`self-start ${LINK}`}>
-        목록으로
-      </Link>
-      <JobHeading job={job} />
+      <LinkButton to="/jobs" variant="ghost" size="sm" className="self-start">
+        ← 목록으로
+      </LinkButton>
+      <JobHeading
+        job={job}
+        action={
+          viewer === 'owner' && EDITABLE_STATUSES.includes(job.status) ? (
+            <LinkButton to={`/jobs/${job.id}/edit`} variant="outline" size="sm">
+              수정
+            </LinkButton>
+          ) : undefined
+        }
+      />
       {viewer === 'owner' && <OwnerGuide job={job} />}
       <JobInfo job={job}>
         <p className="text-sm text-fg-neutral-subtle">전체 작업일에 지원해요.</p>

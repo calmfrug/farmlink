@@ -25,7 +25,7 @@ export type JobQuestionPage = {
 };
 export type JobQuestionParams = Readonly<Record<string, string>>;
 
-const BLOCKED_MESSAGE = '차단 관계인 회원의 공고에는 문의할 수 없습니다.';
+const BLOCKED_MESSAGE = '차단 관계인 회원의 공고에는 문의할 수 없어요';
 
 function parseQuestion(item: JobQuestionResponse): JobQuestion {
   const { id, asker, content, createdAt } = item;

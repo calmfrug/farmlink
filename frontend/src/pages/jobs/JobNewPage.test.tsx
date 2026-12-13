@@ -210,7 +210,7 @@ describe('공고 등록 /jobs/new', () => {
     expect(currentLocation()).toBe('/my/jobs');
   });
 
-  it('[JOB-01] Given 응답 status OPEN, When 등록 성공, Then 토스트 "공고를 등록했어요."다', async () => {
+  it('[JOB-01] Given 응답 status OPEN, When 등록 성공, Then 토스트 "공고를 등록했어요"다', async () => {
     const user = setupUser();
     enter(newJobApi({ create: ok(201, { ...CREATED, status: 'OPEN' }) }));
     await loaded();
@@ -218,7 +218,7 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
-    expect(await screen.findByText('공고를 등록했어요.')).toBeVisible();
+    expect(await screen.findByText('공고를 등록했어요')).toBeVisible();
     expect(screen.queryByText(PENDING_TOAST)).not.toBeInTheDocument();
     expect(currentLocation()).toBe('/my/jobs');
   });

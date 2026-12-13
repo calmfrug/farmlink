@@ -23,8 +23,14 @@ function Facts({ rows }: { rows: readonly (readonly [label: string, value: React
   );
 }
 
-export function JobHeading({ job }: { job: JobDetail }) {
-  return <PageHeader title={job.title ?? ''} badge={<Badge {...JOB_STATUS[job.status]} />} />;
+export function JobHeading({ job, action }: { job: JobDetail; action?: ReactNode }) {
+  return (
+    <PageHeader
+      title={job.title ?? ''}
+      badge={<Badge {...JOB_STATUS[job.status]} />}
+      action={action}
+    />
+  );
 }
 
 export function JobInfo({ job, children }: { job: JobDetail; children?: ReactNode }) {

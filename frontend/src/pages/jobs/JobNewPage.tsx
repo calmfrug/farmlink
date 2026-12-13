@@ -27,7 +27,7 @@ const MY_JOBS = '/my/jobs';
 
 function createdMessage(job: JobDetail): string {
   return job.status === 'OPEN'
-    ? '공고를 등록했어요.'
+    ? '공고를 등록했어요'
     : '공고를 등록했어요. 관리자 승인 후 검색에 보여요.';
 }
 

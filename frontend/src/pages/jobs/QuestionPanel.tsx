@@ -34,7 +34,7 @@ export function useQuestionPage(): [number, (next: number) => void] {
   return [page, changePage];
 }
 
-function DeleteModal({
+export function DeleteModal({
   questionId,
   remove,
   onClose,
