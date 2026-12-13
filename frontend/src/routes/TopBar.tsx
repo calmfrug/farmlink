@@ -1,4 +1,4 @@
-import { IconBellLine } from '@karrotmarket/react-monochrome-icon';
+import { IconBellLine, IconChevronDownLine } from '@karrotmarket/react-monochrome-icon';
 import { useEffect, useRef, useState } from 'react';
 import { Link, matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
@@ -12,7 +12,6 @@ import {
 import { useUnreadCount } from '../api/hooks/useNotifications';
 import type { Auth } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
-import { Button, LinkButton } from '../components/Button';
 import { TRANSITION } from '../components/styles';
 import { useToast } from '../components/Toast';
 import { errorView } from '../lib/errors';
@@ -54,10 +53,15 @@ const USER_NAME_MENU: readonly MenuGroupOf[] = [
 
 const ADMIN_NAME_MENU: readonly MenuGroupOf[] = [{ items: [{ to: '/my', label: '마이페이지' }] }];
 
-const ITEM = `inline-flex h-10 items-center rounded-xl px-3 text-base font-medium text-text-sub hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION}`;
-const CURRENT = 'font-semibold text-text';
-const DESKTOP = 'hidden md:flex';
-const MOBILE_ROW = `flex h-12 w-full items-center rounded-xl px-3 text-base font-medium text-text-sub hover:bg-tint ${TRANSITION}`;
+const ITEM = `inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-fg-on-brand-solid hover:bg-[rgb(244_237_230/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4de72] ${TRANSITION}`;
+const CURRENT = 'bg-[rgb(244_237_230/0.16)] font-bold';
+const POST = `mr-2 hidden h-9 items-center rounded-lg bg-fg-on-brand-solid px-3 text-sm font-bold text-bg-brand-solid hover:bg-[#e8dfd4] md:inline-flex ${TRANSITION}`;
+const ICON_ITEM = 'relative size-11 justify-center px-0';
+const MOBILE_ROW = `flex h-12 w-full items-center rounded-lg px-3 text-[15px] font-medium text-text hover:bg-tint ${TRANSITION}`;
+
+function itemClass(isActive: boolean, extra = ''): string {
+  return `${ITEM} ${extra} ${isActive ? CURRENT : ''}`;
+}
 
 function nameMenuOf(auth: Auth): readonly MenuGroupOf[] {
   return auth.status === 'member' && auth.me.memberType === 'ADMIN'
@@ -98,7 +102,7 @@ function UnreadBadge() {
       {' '}
       <span
         aria-hidden="true"
-        className="ml-1.5 rounded-full bg-accent px-1.5 text-xs font-semibold text-white tabular-nums"
+        className="absolute right-[3px] top-[5px] h-[18px] min-w-[18px] rounded-full bg-[#d4de72] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#313d1a] tabular-nums"
       >
         {shown}
       </span>
@@ -112,7 +116,7 @@ function Bell() {
     <NavLink
       to="/my/notifications"
       end
-      className={({ isActive }) => (isActive ? `${ITEM} ${CURRENT}` : ITEM)}
+      className={({ isActive }) => itemClass(isActive, ICON_ITEM)}
     >
       <IconBellLine aria-hidden="true" width={24} height={24} />
       <span className="sr-only">알림</span>
@@ -129,9 +133,14 @@ function NameMenu({ name, groups, onLogout, pending }: NameMenuProps) {
   return (
     <MenuRoot open={open} onOpenChange={setOpen}>
       <MenuTrigger asChild>
-        <Button variant="ghost" size="sm" aria-current={current ? 'true' : undefined}>
+        <button
+          type="button"
+          aria-current={current ? 'true' : undefined}
+          className={`${itemClass(current)} aria-expanded:bg-[rgb(244_237_230/0.16)]`}
+        >
           {name}
-        </Button>
+          <IconChevronDownLine aria-hidden="true" width={16} height={16} />
+        </button>
       </MenuTrigger>
       {open && (
         <MenuContent>
@@ -162,32 +171,31 @@ function MobileList({
   groups,
   onLogout,
   pending,
-  onClose,
 }: {
   links: readonly MenuLink[];
   groups: readonly MenuGroupOf[];
   onLogout: () => void;
   pending: boolean;
-  onClose: () => void;
 }) {
   return (
-    <ul aria-label="전체 메뉴" className="flex flex-col border-t px-4 py-2 md:hidden">
+    <ul aria-label="전체 메뉴" className="flex flex-col border-t bg-surface px-4 py-2 md:hidden">
       {[...links, ...groups.flatMap((group) => group.items)].map((item) => (
         <li key={item.to}>
-          <Link to={item.to} className={MOBILE_ROW} onClick={onClose}>
+          <NavLink
+            to={item.to}
+            end
+            className={({ isActive }) => `${MOBILE_ROW} ${isActive ? 'bg-tint font-bold' : ''}`}
+          >
             {item.label}
-          </Link>
+          </NavLink>
         </li>
       ))}
       <li>
         <button
           type="button"
-          className={`${MOBILE_ROW} text-critical`}
+          className={`${MOBILE_ROW} text-fg-critical`}
           disabled={pending}
-          onClick={() => {
-            onClose();
-            onLogout();
-          }}
+          onClick={onLogout}
         >
           로그아웃
         </button>
@@ -199,7 +207,9 @@ function MobileList({
 export function TopBar() {
   const auth = useAuth();
   const toast = useToast();
-  const [expanded, setExpanded] = useState(false);
+  const { pathname } = useLocation();
+  const [expandedAt, setExpandedAt] = useState<string | null>(null);
+  const expanded = expandedAt === pathname;
 
   function logout(): void {
     auth.logout.mutate(undefined, {
@@ -212,9 +222,9 @@ export function TopBar() {
   const groups = nameMenuOf(auth);
 
   return (
-    <header className="sticky top-0 z-30 border-b bg-surface">
+    <header className="sticky top-0 z-30 bg-bg-brand-solid text-fg-on-brand-solid">
       <div className="flex h-14 items-center justify-between px-4 md:h-16 md:px-6">
-        <Link to="/" className="rounded-xl text-xl font-bold tracking-tight text-text">
+        <Link to="/" className="rounded-lg text-xl font-bold text-fg-on-brand-solid">
           farmlink
         </Link>
         <nav aria-label="주 메뉴" className="flex items-center gap-1">
@@ -224,7 +234,7 @@ export function TopBar() {
                 key={item.to}
                 to={item.to}
                 end
-                className={({ isActive }) => (isActive ? `${ITEM} ${CURRENT}` : ITEM)}
+                className={({ isActive }) => itemClass(isActive)}
               >
                 {item.label}
               </NavLink>
@@ -235,21 +245,23 @@ export function TopBar() {
                 key={item.to}
                 to={item.to}
                 end
-                className={({ isActive }) => `${DESKTOP} ${isActive ? `${ITEM} ${CURRENT}` : ITEM}`}
+                className={({ isActive }) => itemClass(isActive, 'max-md:hidden')}
               >
                 {item.label}
               </NavLink>
             ))}
           {isUser && (
-            <div className={DESKTOP}>
-              <LinkButton to={POST_JOB.to} variant="secondary" size="sm">
-                {POST_JOB.label}
-              </LinkButton>
-            </div>
+            <NavLink
+              to={POST_JOB.to}
+              end
+              className={({ isActive }) => `${POST} ${isActive ? 'bg-[#e8dfd4]' : ''}`}
+            >
+              {POST_JOB.label}
+            </NavLink>
           )}
           {isUser && <Bell />}
           {member !== null && (
-            <div className={isUser ? DESKTOP : 'flex'}>
+            <div className={isUser ? 'hidden md:flex' : 'flex'}>
               <NameMenu
                 name={member.name ?? '내 계정'}
                 groups={groups}
@@ -259,15 +271,14 @@ export function TopBar() {
             </div>
           )}
           {isUser && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="md:hidden"
+            <button
+              type="button"
+              className={`${itemClass(false, ICON_ITEM)} md:hidden`}
               aria-expanded={expanded}
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => setExpandedAt(expanded ? null : pathname)}
             >
               메뉴
-            </Button>
+            </button>
           )}
         </nav>
       </div>
@@ -277,7 +288,6 @@ export function TopBar() {
           groups={groups}
           onLogout={logout}
           pending={auth.logout.isPending}
-          onClose={() => setExpanded(false)}
         />
       )}
     </header>

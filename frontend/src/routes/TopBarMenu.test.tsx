@@ -128,4 +128,25 @@ describe('상단 바 이름 메뉴', () => {
       ...NAME_MENU,
     ]);
   });
+
+  it('(ID 없음) Given [메뉴]가 열린 USER가 /my/jobs, When 렌더, Then 세로 목록의 내 공고 행만 aria-current="page"다', async () => {
+    enter('/my/jobs', 'USER');
+
+    await userEvent.click(await (await bar()).findByRole('button', { name: '메뉴' }));
+
+    const list = within(screen.getByRole('list', { name: '전체 메뉴' }));
+    expect(list.getByRole('link', { name: '내 공고' })).toHaveAttribute('aria-current', 'page');
+    expect(list.getByRole('link', { name: '내 지원' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('(ID 없음) Given [메뉴]가 열린 USER, When 바의 알림 링크를 눌러 이동, Then 세로 목록이 닫히고 [메뉴]는 aria-expanded="false"다', async () => {
+    enter('/jobs', 'USER');
+    const toggle = await (await bar()).findByRole('button', { name: '메뉴' });
+    await userEvent.click(toggle);
+
+    await userEvent.click((await bar()).getByRole('link', { name: /^알림/ }));
+
+    expect(screen.queryByRole('list', { name: '전체 메뉴' })).not.toBeInTheDocument();
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
 });
