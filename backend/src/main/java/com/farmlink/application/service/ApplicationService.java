@@ -76,7 +76,6 @@ public class ApplicationService {
   static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
-  private static final String DISPUTE_RESULT_PLACEHOLDER = "인정했습니다|기각했습니다";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int CHECKIN_CODE_BOUND = 1_000_000;
@@ -699,7 +698,7 @@ public class ApplicationService {
         Map.of(
             "workDate",
             WORK_DATE_FORMAT.format(mapper.findDisputeRow(disputeId).workDate()),
-            DISPUTE_RESULT_PLACEHOLDER,
+            "result",
             accept ? "인정했습니다" : "기각했습니다");
     for (Map.Entry<Long, NotificationType> target :
         List.of(
