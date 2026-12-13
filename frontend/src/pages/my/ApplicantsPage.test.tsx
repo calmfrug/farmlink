@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -524,7 +524,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const cells = within(await row('이영희'));
 
     await user.click(cells.getByRole('button', { name: '더보기' }));
-    await user.click(cells.getByRole('menuitem', { name: '신고하기' }));
+    await user.click(screen.getByRole('menuitem', { name: '신고하기' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
@@ -545,8 +545,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const cells = within(await row('이영희'));
 
     expect(cells.getByRole('button', { name: '더보기' })).toHaveAttribute('aria-haspopup', 'menu');
-    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
-    expect(cells.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: '신고하기' })).not.toBeInTheDocument();
   });
 
   it('[RPT-01] Given 행 메뉴가 열림, When [신고하기] 항목 선택, Then 메뉴가 닫히고 신고 모달이 열린다', async () => {
@@ -555,10 +555,10 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const cells = within(await row('이영희'));
 
     await user.click(cells.getByRole('button', { name: '더보기' }));
-    expect(cells.getByRole('menu')).toBeVisible();
-    await user.click(cells.getByRole('menuitem', { name: '신고하기' }));
+    expect(screen.getByRole('menu')).toBeVisible();
+    await user.click(screen.getByRole('menuitem', { name: '신고하기' }));
 
-    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
@@ -571,7 +571,73 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     await user.click(trigger);
     await user.keyboard('{Escape}');
 
-    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When 포커스가 body에 있을 때 Esc, Then 메뉴가 닫힌다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    (document.activeElement as HTMLElement).blur();
+    expect(document.body).toHaveFocus();
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When 메뉴 밖을 클릭, Then 메뉴가 닫힌다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    await user.click(document.body);
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When 다른 행의 [더보기]를 클릭, Then 이전 메뉴는 닫히고 메뉴는 하나다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const first = within(await row('이영희')).getByRole('button', { name: '더보기' });
+    const second = within(await row('최민수')).getByRole('button', { name: '더보기' });
+
+    await user.click(first);
+    await user.click(second);
+
+    expect(screen.getAllByRole('menu')).toHaveLength(1);
+    expect(first).toHaveAttribute('aria-expanded', 'false');
+    expect(second).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When 확인, Then 첫 항목에 포커스가 있고 aria-controls가 메뉴를 가리키며 메뉴는 표 밖에 그려진다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+    const trigger = cells.getByRole('button', { name: '더보기' });
+
+    await user.click(trigger);
+    const menu = screen.getByRole('menu');
+
+    expect(screen.getByRole('menuitem', { name: '신고하기' })).toHaveFocus();
+    expect(trigger).toHaveAttribute('aria-controls', menu.id);
+    expect(menu.closest('table')).toBeNull();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When 스크롤이나 창 크기 변경, Then 메뉴가 닫힌다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    fireEvent.scroll(window);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    fireEvent(window, new Event('resize'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 });
