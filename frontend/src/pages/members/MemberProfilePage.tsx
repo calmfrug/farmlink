@@ -80,15 +80,20 @@ function Reviews({ id }: { id: number }) {
   }
   return (
     <div className="flex flex-col gap-4">
-      <ul aria-label="받은 평가" className="flex flex-col gap-3">
+      <ul
+        aria-label="받은 평가"
+        className="flex flex-col divide-y divide-[var(--seed-color-stroke-neutral-muted)] overflow-hidden rounded-2xl bg-bg-layer-default"
+      >
         {reviews.data.content.map((review) => (
-          <li key={review.id} className="flex flex-col gap-2 rounded-2xl bg-bg-layer-default p-4">
-            <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className="font-bold text-fg-neutral">{review.reviewerName}</span>
-              <span className="text-fg-warning">{`★ ${review.rating}`}</span>
-              <span className="text-[13px] text-fg-neutral-subtle">
-                {formatDateTime(review.createdAt)}
+          <li key={review.id} className="flex flex-col gap-1 p-4">
+            <div className="flex items-start justify-between gap-3 text-sm">
+              <span className="flex flex-wrap items-baseline gap-2">
+                <span className="font-bold text-fg-neutral">{review.reviewerName}</span>
+                <span className="text-[13px] text-fg-neutral-subtle">
+                  {formatDateTime(review.createdAt)}
+                </span>
               </span>
+              <span className="text-fg-neutral">{`★ ${review.rating}`}</span>
             </div>
             {review.comment !== null && <p className="text-sm text-fg-neutral">{review.comment}</p>}
           </li>
