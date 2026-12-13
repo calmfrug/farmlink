@@ -318,7 +318,8 @@ class JobOfferServiceTest {
   void acceptLocksInOrder() {
     givenCancelableOffer();
     LocalDateTime acceptedAt = LocalDateTime.of(2031, 3, 10, 12, 0);
-    JobPost job = jobService.lockForUpdate(JOB_ID);
+    JobPost job = mock(JobPost.class);
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
     when(applicationService.acceptOffered(job, WORKER_ID, acceptedAt)).thenReturn(88L);
     when(mapper.acceptByWorker(OFFER_ID, 88L, acceptedAt)).thenReturn(1);
 

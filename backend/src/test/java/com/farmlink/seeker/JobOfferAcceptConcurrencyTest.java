@@ -65,7 +65,7 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[SEK-04] 같은 날짜에 다른 공고 근무가 수락된 구직자가 제안을 수락하면 409 SCHEDULE_CONFLICT이고 지원·근무·accepted_count가 변하지 않고 제안은 OFFERED다")
+      "[SEK-04][NOT-02] 같은 날짜에 다른 공고 근무가 수락된 구직자가 제안을 수락하면 409 SCHEDULE_CONFLICT이고 지원·근무·accepted_count가 변하지 않고 제안은 OFFERED다")
   void scheduleConflictChangesNothing() throws Exception {
     long posterId = member("oacc-poster@farm.com");
     long workerId = member("oacc-worker@farm.com");

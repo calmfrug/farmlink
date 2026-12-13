@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -88,27 +89,28 @@ class JobOfferAcceptApiTest extends JobOfferApiBase {
   }
 
   @Test
-  @DisplayName("[SEK-04] (D210) 정원이 차서 CLOSED인 공고의 제안은 409 HEADCOUNT_FULL이고 OFFERED로 남는다")
-  void fullJobKeepsOffer() throws Exception {
+  @DisplayName(
+      "[SEK-04] (D210, E-02) 정원이 차서 CLOSED인 공고의 제안은 409 HEADCOUNT_FULL이고 OFFERED로 남으며, 수락 하나가 취소돼 공고가 OPEN으로 돌아오면 수락이 200이다")
+  void fullJobKeepsOfferUntilAcceptedApplicationIsCanceled() throws Exception {
     long job = jobWith(3, 3, List.of(TODAY.plusDays(5)));
     jdbc.update("UPDATE job_post SET status = 'CLOSED' WHERE id = ?", job);
+    long accepted = ApplicationFixture.insert(jdbc, job, otherId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, accepted, otherId, TODAY.plusDays(5));
     long offerId = JobOfferFixture.insert(jdbc, job, postId, posterId, workerId, "OFFERED");
 
     mockMvc
         .perform(acceptRequest(worker, offerId))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
-
     assertThat(offerCount(job, "OFFERED")).isEqualTo(1);
-  }
 
-  @Test
-  @DisplayName("[SEK-04] (D210, E-02) 수락 하나가 취소돼 공고가 OPEN으로 돌아오면 제안 수락이 200이다")
-  void reopenedJobAcceptsOffer() throws Exception {
-    long job = jobWith(3, 2, List.of(TODAY.plusDays(5)));
-    long offerId = JobOfferFixture.insert(jdbc, job, postId, posterId, workerId, "OFFERED");
+    mockMvc
+        .perform(withToken(post("/api/applications/{id}/cancel", accepted)).session(other))
+        .andExpect(status().isOk());
+    assertThat(jobStatus(job)).isEqualTo("OPEN");
 
     mockMvc.perform(acceptRequest(worker, offerId)).andExpect(status().isOk());
+    assertThat(offerCount(job, "ACCEPTED")).isEqualTo(1);
   }
 
   @Test
@@ -116,7 +118,7 @@ class JobOfferAcceptApiTest extends JobOfferApiBase {
       "[SEK-04] 오늘이 첫 작업일인 공고, 날짜로 CLOSED인 공고, CANCELED 공고의 OFFERED 제안을 수락하면 409 INVALID_STATE다")
   void unacceptableJobIsInvalidState() throws Exception {
     long firstDayToday = jobWith(3, 0, List.of(TODAY));
-    long closed = jobWith(3, 1, List.of(TODAY.plusDays(5)));
+    long closed = jobWith(3, 1, List.of(TODAY.minusDays(1)));
     jdbc.update("UPDATE job_post SET status = 'CLOSED' WHERE id = ?", closed);
     long canceled = jobWith(3, 0, List.of(TODAY.plusDays(5)));
     jdbc.update("UPDATE job_post SET status = 'CANCELED' WHERE id = ?", canceled);
