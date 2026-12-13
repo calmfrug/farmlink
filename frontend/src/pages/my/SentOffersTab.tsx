@@ -32,6 +32,7 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
   return (
     <Modal
       title="제안을 철회할까요?"
+      description="철회한 제안은 되돌릴 수 없어요."
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
@@ -74,12 +75,12 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
       <Td>
         <Badge {...OFFER_STATUS[item.status]} />
         {item.status === 'CANCELED' && item.canceledBy != null && (
-          <p className="text-text-sub">{CANCELED_BY[item.canceledBy]}</p>
+          <p className="text-fg-neutral-muted">{CANCELED_BY[item.canceledBy]}</p>
         )}
       </Td>
       <Td>
         {item.status === 'OFFERED' && (
-          <Button variant="secondary" onClick={() => onCancel(item)}>
+          <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
             철회
           </Button>
         )}

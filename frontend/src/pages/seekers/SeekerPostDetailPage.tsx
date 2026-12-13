@@ -4,11 +4,13 @@ import { useSeekerPostDetail, type SeekerPostDetail } from '../../api/hooks/useS
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
+import { PageHeader } from '../../components/PageHeader';
 import { NotFound } from '../../components/NotFound';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { OfferModal } from '../../components/seeker/OfferModal';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { SkeletonRows } from '../../components/Skeleton';
+import { CARD, LINK, PAGE } from '../../components/styles';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
@@ -23,33 +25,30 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
   const ownerActions = post.mine && post.status === 'OPEN';
   return (
     <>
-      <Link to="/seekers" className="self-start text-sm text-accent hover:underline">
+      <Link to="/seekers" className={`self-start text-sm ${LINK}`}>
         목록으로
       </Link>
-      <div className="flex items-start justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">{post.title}</h1>
-        <Badge {...SEEKER_POST_STATUS[post.status]} />
-      </div>
+      <PageHeader title={post.title} badge={<Badge {...SEEKER_POST_STATUS[post.status]} />} />
       {post.status === 'OPEN' && !post.inProgress && (
-        <p className="rounded-xl bg-bg px-4 py-3 text-sm text-text">
+        <p className="rounded-xl bg-bg-neutral-weak px-4 py-3 text-sm text-fg-neutral">
           날짜가 모두 지난 구직 글이에요.
         </p>
       )}
-      <section aria-label="구직 글 내용" className="flex flex-col gap-4 rounded-3xl bg-surface p-6">
-        <p className="text-sm text-text-sub">
+      <section aria-label="구직 글 내용" className={`${CARD} gap-4`}>
+        <p className="text-sm text-fg-neutral-muted">
           {`${post.regionName} · ${post.workTypeName ?? '작업 무관'} · 희망 ${formatWon(post.desiredWage)}`}
         </p>
         <ul aria-label="일할 수 있는 날" className="flex flex-wrap gap-2">
           {post.availableDates.map((date) => (
             <li
               key={date}
-              className={`rounded-xl bg-tint px-3 py-1 text-sm tabular-nums ${date < today ? 'text-text-muted' : 'text-text'}`}
+              className={`rounded-xl bg-bg-neutral-weak px-3 py-1 text-sm tabular-nums ${date < today ? 'text-fg-neutral-subtle' : 'text-fg-neutral'}`}
             >
               {date}
             </li>
           ))}
         </ul>
-        <p className="whitespace-pre-line text-sm text-text">{post.intro ?? '-'}</p>
+        <p className="whitespace-pre-line text-sm text-fg-neutral">{post.intro ?? '-'}</p>
         <SeekerStats seeker={post.seeker} linkName />
       </section>
       <div className="flex flex-wrap gap-2">
@@ -91,7 +90,7 @@ function SeekerPostContent({ id }: { id: number }) {
 export function SeekerPostDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <SeekerPostContent id={Number(id)} /> : <NotFound />}
     </div>
   );

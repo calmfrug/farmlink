@@ -46,7 +46,7 @@ function JobOption({
   const overlap = workDates.filter((date) => availableDates.includes(date)).length;
   return (
     <li>
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-bg p-3 text-sm text-text">
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-bg-neutral-weak p-3 text-sm text-fg-neutral">
         <input
           type="radio"
           name="jobPostId"
@@ -56,11 +56,11 @@ function JobOption({
         />
         <span className="flex flex-col gap-1">
           <span className="font-semibold">{job.title}</span>
-          <span className="text-text-sub">
+          <span className="text-fg-neutral-muted">
             {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
           </span>
           {detail.isSuccess && (
-            <span className="text-text-sub">
+            <span className="text-fg-neutral-muted">
               {`겹치는 날 ${overlap}일 / 작업일 ${workDates.length}일`}
             </span>
           )}
@@ -125,7 +125,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
         {jobs.isPending && <SkeletonRows rows={2} />}
         {jobs.isError && <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />}
         {empty && (
-          <p className="text-sm text-text-sub">
+          <p className="text-sm text-fg-neutral-muted">
             제안하려면 모집중인 공고가 있어야 해요.{' '}
             <Link to="/jobs/new" className={LINK}>
               공고 등록
@@ -134,7 +134,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
         )}
         {jobs.isSuccess && !empty && (
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium text-text-sub">제안할 공고</legend>
+            <legend className="mb-2 text-sm font-medium text-fg-neutral-muted">제안할 공고</legend>
             <ul className="flex flex-col gap-2">
               {jobs.data.content.map((job) => (
                 <JobOption

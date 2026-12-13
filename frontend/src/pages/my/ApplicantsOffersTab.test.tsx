@@ -116,11 +116,11 @@ describe('지원자 관리 보낸 제안 탭', () => {
     enter(offersApi({ sent }));
     const cells = within(await row('이영희'));
 
-    expect(screen.getByRole('button', { name: '보낸 제안' })).toHaveAttribute(
-      'aria-pressed',
+    expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: '지원자' })).not.toHaveAttribute(
+      'aria-selected',
       'true',
     );
-    expect(screen.getByRole('button', { name: '지원자' })).toHaveAttribute('aria-pressed', 'false');
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('4.7')).toBeVisible();
     expect(cells.getByText('15')).toBeVisible();
@@ -145,11 +145,9 @@ describe('지원자 관리 보낸 제안 탭', () => {
     enter(offersApi({ sent }));
     const user = userEvent.setup();
     await user.click(within(await row('이영희')).getByRole('button', { name: '철회' }));
-    await user.click(
-      within(screen.getByRole('alertdialog', { name: '제안을 철회할까요?' })).getByRole('button', {
-        name: '철회',
-      }),
-    );
+    const dialog = within(screen.getByRole('alertdialog', { name: '제안을 철회할까요?' }));
+    expect(dialog.getByText('철회한 제안은 되돌릴 수 없어요.')).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '철회' }));
 
     expect(await screen.findByText('제안을 철회했어요.')).toBeVisible();
     await waitFor(() => expect(within(screen.getByRole('table')).getByText('취소')).toBeVisible());
@@ -162,9 +160,10 @@ describe('지원자 관리 보낸 제안 탭', () => {
   it('[SEK-03] Given 지원자 탭, When [보낸 제안] 선택, Then tab=offers로 바뀐다', async () => {
     enter(offersApi(), '/my/jobs/101/applicants');
     const user = userEvent.setup();
-    await user.click(await screen.findByRole('button', { name: '보낸 제안' }));
+    await user.click(await screen.findByRole('tab', { name: '보낸 제안' }));
 
     expect(await screen.findByRole('link', { name: '이영희' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('location')).toHaveTextContent('tab=offers');
   });
 });

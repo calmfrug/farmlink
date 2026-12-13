@@ -19,6 +19,7 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
 import { PageHeader } from '../../components/PageHeader';
+import { TabsList, TabsRoot, TabsTrigger } from '../../../seed-design/ui/tabs';
 import { RowMenu } from '../../components/RowMenu';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -301,22 +302,15 @@ function Applicants({ job }: { job: JobDetail }) {
           description={`수락 ${accepted} / 모집 ${headcount}명`}
         />
       </section>
-      <div role="group" aria-label="보기" className="flex gap-2">
-        <Button
-          variant={offersTab ? 'secondary' : 'primary'}
-          aria-pressed={!offersTab}
-          onClick={() => setSearch({})}
-        >
-          지원자
-        </Button>
-        <Button
-          variant={offersTab ? 'primary' : 'secondary'}
-          aria-pressed={offersTab}
-          onClick={() => setSearch({ tab: 'offers' })}
-        >
-          보낸 제안
-        </Button>
-      </div>
+      <TabsRoot
+        value={offersTab ? 'offers' : 'applicants'}
+        onValueChange={(value) => setSearch(value === 'offers' ? { tab: 'offers' } : {})}
+      >
+        <TabsList aria-label="보기">
+          <TabsTrigger value="applicants">지원자</TabsTrigger>
+          <TabsTrigger value="offers">보낸 제안</TabsTrigger>
+        </TabsList>
+      </TabsRoot>
       {offersTab && <SentOffersTab jobId={job.id} />}
       {!offersTab && (
         <Select

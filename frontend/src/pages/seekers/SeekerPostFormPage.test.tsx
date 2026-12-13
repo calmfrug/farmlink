@@ -127,6 +127,19 @@ describe('구직 글 쓰기 /seekers/new', () => {
     });
   });
 
+  it('(ID 없음) Given 값을 넣은 쓰기 화면, When [취소], Then "작성을 그만할까요?"가 뜨고 [나가기]는 /my/seeker-posts로 간다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await loaded();
+
+    await user.type(screen.getByLabelText('제목'), '사과');
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.getByRole('alertdialog', { name: '작성을 그만할까요?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '나가기' }));
+
+    expect(currentLocation()).toBe('/my/seeker-posts');
+  });
+
   it('[SEK-01] Given 작업 종류 "작업 무관", When 올리기, Then workTypeCode를 보내지 않는다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
@@ -193,6 +206,32 @@ describe('구직 글 쓰기 /seekers/new', () => {
 describe('구직 글 수정 /seekers/:id/edit', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.type(screen.getByLabelText('제목'), '!');
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.getByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '계속 쓰기' }));
+
+    expect(currentLocation()).toBe('/seekers/7/edit');
+  });
+
+  it('(ID 없음) Given 값을 바꾸지 않은 수정 화면, When [취소], Then 묻지 않고 /my/seeker-posts로 간다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(currentLocation()).toBe('/my/seeker-posts');
   });
 
   it('[SEK-01] Given 수정 화면(workTypeCode 있음), When 작업 종류를 "작업 무관"으로 바꾸고 제목만 그대로 저장, Then PATCH 본문이 { "workTypeCode": null }이다', async () => {

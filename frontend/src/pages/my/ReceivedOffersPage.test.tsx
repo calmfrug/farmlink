@@ -214,4 +214,18 @@ describe('받은 제안 /my/offers', () => {
     expect(cells.getByText('응답 대기')).toBeVisible();
     expect(cells.getByText('120,000원')).toBeVisible();
   });
+
+  it('(ID 없음) Given 받은 제안, When "응답 대기" 칩을 누름, Then URL이 status=OFFERED이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
+    const user = userEvent.setup();
+    const { visited } = enter(offersApi(), '/my/offers?page=2');
+    await row(JOB.title);
+    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
+    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
+
+    await user.click(filter.getByRole('radio', { name: '응답 대기' }));
+
+    await waitFor(() => expect(visited.at(-1)).toBe('/my/offers?status=OFFERED'));
+    expect(filter.getByRole('radio', { name: '응답 대기' })).toBeChecked();
+    expect(filter.getByText('응답 대기')).toHaveAttribute('data-checked');
+  });
 });

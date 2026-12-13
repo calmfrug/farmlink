@@ -7,12 +7,14 @@ import {
 } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
+import { RowMenu } from '../../components/RowMenu';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
@@ -47,12 +49,10 @@ function SeekerPostRow({
         <Td>
           {post.status === 'OPEN' && (
             <div className="flex flex-wrap items-center gap-2">
-              <Link to={`/seekers/${post.id}/edit`} className={LINK}>
+              <LinkButton variant="secondary" size="sm" to={`/seekers/${post.id}/edit`}>
                 수정
-              </Link>
-              <Button variant="secondary" onClick={() => onClose(post.id)}>
-                마감
-              </Button>
+              </LinkButton>
+              <RowMenu items={[{ label: '마감', onSelect: () => onClose(post.id) }]} />
             </div>
           )}
         </Td>
@@ -60,7 +60,7 @@ function SeekerPostRow({
       {post.status === 'HIDDEN' && (
         <tr>
           <Td colSpan={COLUMNS.length}>
-            <p className="text-sm text-danger">{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</p>
+            <p className="text-sm text-fg-critical">{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</p>
           </Td>
         </tr>
       )}
@@ -124,8 +124,8 @@ export function MySeekerPostsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">내 구직 글</h1>
+    <div className={PAGE}>
+      <PageHeader title="내 구직 글" />
       {request.kind === 'ready' && (
         <SeekerPostList
           params={Object.fromEntries(request.params)}
