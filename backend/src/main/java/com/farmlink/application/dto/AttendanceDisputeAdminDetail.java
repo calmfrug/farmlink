@@ -27,5 +27,5 @@ public record AttendanceDisputeAdminDetail(
     @Schema(requiredMode = REQUIRED) CheckinType checkinType,
     @Schema(requiredMode = REQUIRED) OffsetDateTime noShowAt,
     @Schema(requiredMode = REQUIRED) List<ScheduleItem> schedules,
-    DisputeMemberRef admin,
+    @Schema(nullable = true) DisputeMemberRef admin,
     @Schema(nullable = true) String adminComment) {}

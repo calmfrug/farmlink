@@ -1196,7 +1196,7 @@ export interface components {
             reason?: string;
         };
         AttendanceDisputeAdminDetail: {
-            admin?: components["schemas"]["DisputeMemberRef"];
+            admin?: components["schemas"]["DisputeMemberRef"] | null;
             adminComment?: string | null;
             /** Format: int64 */
             applicationId: number;
@@ -1842,7 +1842,7 @@ export interface components {
             reason: string;
         };
         ReportAdminDetail: {
-            admin?: components["schemas"]["ReportAdminSummary"];
+            admin?: components["schemas"]["ReportAdminSummary"] | null;
             adminComment?: string | null;
             /** Format: int64 */
             applicationId?: number | null;
