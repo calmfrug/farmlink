@@ -7,6 +7,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.member.domain.EmailNormalizer;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberHistoryAction;
@@ -100,7 +101,8 @@ public class MemberAdminService {
       if (keyword.isEmpty()) {
         return new Keywords(null, null);
       }
-      return new Keywords(escapeLike(keyword), escapeLike(EmailNormalizer.normalize(keyword)));
+      return new Keywords(
+          LikeEscaper.escape(keyword), LikeEscaper.escape(EmailNormalizer.normalize(keyword)));
     }
   }
 
@@ -326,9 +328,5 @@ public class MemberAdminService {
 
   private static OffsetDateTime toOffset(LocalDateTime value) {
     return value == null ? null : value.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
-  }
-
-  private static String escapeLike(String value) {
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 }

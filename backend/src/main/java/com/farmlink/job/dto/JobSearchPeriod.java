@@ -1,5 +1,6 @@
 package com.farmlink.job.dto;
 
+import com.farmlink.common.validation.PeriodRules;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -9,7 +10,6 @@ import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
-import java.time.LocalDate;
 
 @Documented
 @Constraint(validatedBy = JobSearchPeriod.Validator.class)
@@ -29,10 +29,10 @@ public @interface JobSearchPeriod {
       if (value == null) {
         return true;
       }
-      if (outOfRange(value.dateFrom())) {
+      if (PeriodRules.outOfRange(value.dateFrom())) {
         return reject(context, "dateFrom", JobInputRules.SEARCH_DATE_OUT_OF_RANGE_MESSAGE);
       }
-      if (outOfRange(value.dateTo())) {
+      if (PeriodRules.outOfRange(value.dateTo())) {
         return reject(context, "dateTo", JobInputRules.SEARCH_DATE_OUT_OF_RANGE_MESSAGE);
       }
       if (value.dateFrom() == null
@@ -41,12 +41,6 @@ public @interface JobSearchPeriod {
         return true;
       }
       return reject(context, "dateTo", JobInputRules.SEARCH_DATE_RANGE_MESSAGE);
-    }
-
-    private static boolean outOfRange(LocalDate date) {
-      return date != null
-          && (date.isBefore(JobInputRules.SEARCH_DATE_MIN)
-              || date.isAfter(JobInputRules.SEARCH_DATE_MAX));
     }
 
     private static boolean reject(

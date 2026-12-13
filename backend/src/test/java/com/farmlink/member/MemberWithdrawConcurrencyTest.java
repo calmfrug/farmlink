@@ -252,10 +252,22 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
             })
         .when(memberMapper)
         .lockRowForShare(any());
+    CountDownLatch withdrawHoldsLock = new CountDownLatch(1);
+    doAnswer(
+            invocation -> {
+              Object result = realCall(invocation);
+              if (invocation.getArgument(0).equals(workerId)) {
+                withdrawHoldsLock.countDown();
+              }
+              return result;
+            })
+        .when(memberMapper)
+        .findByIdForUpdate(any());
 
     try (var executor = Executors.newFixedThreadPool(2)) {
       Future<String> withdraw =
           executor.submit(() -> perform(withdrawRequest(worker).call(), new CountDownLatch(0)));
+      assertThat(withdrawHoldsLock.await(GATE_SECONDS * 5, TimeUnit.SECONDS)).isTrue();
       Future<String> accept =
           executor.submit(() ->
               perform(
