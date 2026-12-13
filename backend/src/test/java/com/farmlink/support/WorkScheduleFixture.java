@@ -50,4 +50,57 @@ public final class WorkScheduleFixture {
         applicationId,
         workDate);
   }
+
+  public static void reportedNoShow(
+      JdbcTemplate jdbc,
+      long applicationId,
+      long workerId,
+      LocalDate workDate,
+      String checkinType) {
+    jdbc.update(
+        "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
+            + " checked_by, checkin_at, checkin_type, checkin_code) VALUES (?, ?, ?, 'NO_SHOW',"
+            + " '2031-04-01 10:00:00', 'POSTER', '2031-04-01 08:30:00', ?, ?)",
+        applicationId,
+        workerId,
+        workDate,
+        checkinType,
+        CODE);
+  }
+
+  public static void reportedPending(
+      JdbcTemplate jdbc,
+      long applicationId,
+      long workerId,
+      LocalDate workDate,
+      String checkinType) {
+    jdbc.update(
+        "INSERT INTO work_schedule (application_id, worker_id, work_date, checkin_at,"
+            + " checkin_type, checkin_code) VALUES (?, ?, ?, '2031-04-01 08:30:00', ?, ?)",
+        applicationId,
+        workerId,
+        workDate,
+        checkinType,
+        CODE);
+  }
+
+  public static void disputed(
+      JdbcTemplate jdbc, long applicationId, long workerId, long posterId, LocalDate workDate) {
+    jdbc.update(
+        "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
+            + " checked_by, checkin_at, checkin_type, checkin_code) VALUES (?, ?, ?, 'DISPUTED',"
+            + " '2031-04-01 10:00:00', 'POSTER', '2031-04-01 08:30:00', 'SELF', ?)",
+        applicationId,
+        workerId,
+        workDate,
+        CODE);
+    jdbc.update(
+        "INSERT INTO attendance_dispute (schedule_id, application_id, worker_id, poster_id,"
+            + " reason, no_show_at, created_at) VALUES (?, ?, ?, ?, '출근했습니다.',"
+            + " '2031-04-01 10:00:00', '2031-04-01 11:00:00')",
+        idOf(jdbc, applicationId, workDate),
+        applicationId,
+        workerId,
+        posterId);
+  }
 }

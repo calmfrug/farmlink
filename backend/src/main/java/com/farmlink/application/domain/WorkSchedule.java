@@ -16,4 +16,14 @@ public record WorkSchedule(
     LocalDateTime checkinAt,
     CheckinType checkinType,
     String checkinCode,
-    int checkinFailCount) {}
+    int checkinFailCount) {
+
+  private static final int DISPUTE_DEADLINE_DAYS = 3;
+
+  public boolean disputable(LocalDate lastWorkDate, LocalDate today) {
+    return attendance == Attendance.NO_SHOW
+        && checkedBy == CheckedBy.POSTER
+        && checkinAt != null
+        && !today.isAfter(lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS));
+  }
+}

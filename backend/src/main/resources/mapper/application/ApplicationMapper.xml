@@ -258,6 +258,25 @@
     WHERE id = #{scheduleId}
   </update>
 
+  <update id="markDisputed">
+    UPDATE work_schedule SET attendance = 'DISPUTED' WHERE id = #{scheduleId}
+  </update>
+
+  <insert id="insertDispute">
+    INSERT INTO attendance_dispute
+      (schedule_id, application_id, worker_id, poster_id, reason, no_show_at, status, created_at)
+    VALUES
+      (#{scheduleId}, #{applicationId}, #{workerId}, #{posterId}, #{reason}, #{noShowAt},
+       'RECEIVED', #{createdAt})
+  </insert>
+
+  <select id="findDisputesByApplication"
+          resultType="com.farmlink.application.domain.ScheduleDisputeRow">
+    SELECT id, schedule_id, status, reason, admin_comment, created_at, processed_at
+    FROM attendance_dispute
+    WHERE application_id = #{applicationId}
+  </select>
+
   <update id="markCheckin">
     UPDATE work_schedule
     SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}

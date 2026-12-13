@@ -17,6 +17,7 @@ import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.CheckInRequest;
 import com.farmlink.application.dto.CheckInResult;
+import com.farmlink.application.dto.DisputeRequest;
 import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -553,6 +554,12 @@ public class ApplicationService {
     return new CheckInResult.CheckedIn(toScheduleItem(checkedIn, false, now.toLocalDate()));
   }
 
+  @Transactional
+  public ScheduleItem dispute(Long scheduleId, Long workerId, DisputeRequest request) {
+    memberService.lockForShare(List.of(workerId));
+    throw new BusinessException(ErrorCode.INVALID_STATE);
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public FinishResult finishIfAllChecked(Long applicationId, LocalDateTime now) {
     List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
@@ -598,7 +605,9 @@ public class ApplicationService {
         schedule.checkinType(),
         showCode ? schedule.checkinCode() : null,
         checkinAvailable,
-        checkinAvailable && schedule.checkinFailCount() < CHECKIN_FAIL_LIMIT);
+        checkinAvailable && schedule.checkinFailCount() < CHECKIN_FAIL_LIMIT,
+        false,
+        null);
   }
 
   private CanceledBy canceledBy(JobApplication application, JobPost job, Long actorId) {

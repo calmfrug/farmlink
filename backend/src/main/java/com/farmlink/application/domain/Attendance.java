@@ -3,5 +3,6 @@ package com.farmlink.application.domain;
 public enum Attendance {
   PENDING,
   ATTENDED,
-  NO_SHOW
+  NO_SHOW,
+  DISPUTED
 }

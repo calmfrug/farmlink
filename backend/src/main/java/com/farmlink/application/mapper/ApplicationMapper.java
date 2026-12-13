@@ -7,7 +7,9 @@ import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
+import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationParties;
@@ -114,6 +116,12 @@ public interface ApplicationMapper {
       @Param("attendance") Attendance attendance,
       @Param("checkedAt") LocalDateTime checkedAt,
       @Param("checkedBy") CheckedBy checkedBy);
+
+  void markDisputed(@Param("scheduleId") Long scheduleId);
+
+  void insertDispute(NewDispute dispute);
+
+  List<ScheduleDisputeRow> findDisputesByApplication(@Param("applicationId") Long applicationId);
 
   void markCheckin(
       @Param("scheduleId") Long scheduleId,
