@@ -84,4 +84,13 @@ describe('listParams', () => {
     });
     expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), SCHEMA).kind).toBe('ready');
   });
+
+  it('(ID 없음) Given text 규칙에 max 2, When 공백을 지우고 3자인 값, Then 그 키를 무시한다', () => {
+    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 2 } } };
+
+    expect(parseListQuery(new URLSearchParams('keyword=%20ab%20'), schema).values).toEqual({
+      keyword: ' ab ',
+    });
+    expect(parseListQuery(new URLSearchParams('keyword=abc'), schema).values).toEqual({});
+  });
 });
