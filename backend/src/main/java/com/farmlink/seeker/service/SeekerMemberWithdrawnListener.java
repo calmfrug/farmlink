@@ -20,7 +20,7 @@ public class SeekerMemberWithdrawnListener {
   @EventListener
   @Order(2)
   public void onWithdrawn(MemberWithdrawnEvent event) {
-    jobOfferService.cancelOfferedOfWorker(event.memberId());
     seekerPostService.closeOpenOfMember(event.memberId());
+    jobOfferService.cancelOfferedOfWorker(event.memberId());
   }
 }
