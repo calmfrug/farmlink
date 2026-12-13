@@ -4,6 +4,70 @@
  */
 
 export interface paths {
+    "/api/admin/attendance-disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/attendance-disputes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_6"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/attendance-disputes/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["accept_2"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/attendance-disputes/{id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dismiss_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batch/daily": {
         parameters: {
             query?: never;
@@ -1131,6 +1195,56 @@ export interface components {
         ApplicationRejectRequest: {
             reason?: string;
         };
+        AttendanceDisputeAdminDetail: {
+            admin?: components["schemas"]["DisputeMemberRef"];
+            adminComment?: string | null;
+            /** Format: int64 */
+            applicationId: number;
+            /** Format: date-time */
+            checkinAt: string;
+            /** @enum {string} */
+            checkinType: "SELF" | "CODE";
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            job: components["schemas"]["DisputeJobRef"];
+            /** Format: date-time */
+            noShowAt: string;
+            poster: components["schemas"]["DisputeMemberRef"];
+            /** Format: date-time */
+            processedAt?: string | null;
+            reason: string;
+            /** Format: int64 */
+            scheduleId: number;
+            schedules: components["schemas"]["ScheduleItem"][];
+            /** Format: time-local */
+            startTime: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+            /** Format: date */
+            workDate: string;
+            worker: components["schemas"]["DisputeMemberRef"];
+        };
+        AttendanceDisputeItem: {
+            /** Format: int64 */
+            applicationId: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            job: components["schemas"]["DisputeJobRef"];
+            poster: components["schemas"]["DisputeMemberRef"];
+            /** Format: date-time */
+            processedAt?: string | null;
+            /** Format: int64 */
+            scheduleId: number;
+            /** @enum {string} */
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+            /** Format: date */
+            workDate: string;
+            worker: components["schemas"]["DisputeMemberRef"];
+        };
         AttendanceRequest: {
             /** @enum {string} */
             attendance: "ATTENDED" | "NO_SHOW";
@@ -1231,8 +1345,21 @@ export interface components {
             headerName?: string;
             token?: string;
         };
+        DisputeJobRef: {
+            /** Format: int64 */
+            id: number;
+            title: string;
+        };
+        DisputeMemberRef: {
+            /** Format: int64 */
+            id: number;
+            name: string;
+        };
         DisputeRequest: {
             reason: string;
+        };
+        DisputeResolveRequest: {
+            comment: string;
         };
         GradeAssignRequest: {
             gradeCode: string;
@@ -1564,6 +1691,17 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PageResponseAttendanceDisputeItem: {
+            content?: components["schemas"]["AttendanceDisputeItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PageResponseBatchExecutionItem: {
             content?: components["schemas"]["BatchExecutionItem"][];
             /** Format: int32 */
@@ -1831,7 +1969,7 @@ export interface components {
             /** Format: date-time */
             checkedAt?: string | null;
             /** @enum {string|null} */
-            checkedBy?: "POSTER" | "SYSTEM" | null;
+            checkedBy?: "POSTER" | "SYSTEM" | "ADMIN" | null;
             /** Format: date-time */
             checkinAt?: string | null;
             checkinAvailable: boolean;
@@ -1928,6 +2066,104 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    list_4: {
+        parameters: {
+            query?: {
+                status?: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseAttendanceDisputeItem"];
+                };
+            };
+        };
+    };
+    get_6: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDisputeAdminDetail"];
+                };
+            };
+        };
+    };
+    accept_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDisputeAdminDetail"];
+                };
+            };
+        };
+    };
+    dismiss_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeResolveRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AttendanceDisputeAdminDetail"];
+                };
+            };
+        };
+    };
     runDaily: {
         parameters: {
             query?: never;

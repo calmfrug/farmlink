@@ -145,11 +145,14 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
                 .content("{}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"));
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
     resolve(dispute.id(), "dismiss", "가")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
 
     assertThat(statusOf(dispute.id())).isEqualTo("RECEIVED");
   }
