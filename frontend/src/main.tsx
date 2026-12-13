@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+import '@seed-design/css/base.css';
+import './styles/seed-theme.css';
 import App from './App';
 import './index.css';
 import './styles/glass.css';
