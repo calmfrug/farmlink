@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useCreateSeekerPost,
@@ -135,7 +135,6 @@ function SeekerPostForm({
 }) {
   const form = useForm(initial, RULES);
   const navigate = useNavigate();
-  const formRef = useRef<HTMLFormElement>(null);
   const [duplicate, setDuplicate] = useState<string | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -162,7 +161,6 @@ function SeekerPostForm({
 
   return (
     <form
-      ref={formRef}
       aria-label={label}
       noValidate
       onSubmit={submit}
