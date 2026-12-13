@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class JobQuestionService {
 
-  private static final String QUESTION_BLOCKED = "차단 관계인 회원의 공고에는 문의할 수 없습니다.";
+  private static final String QUESTION_BLOCKED = "차단 관계인 회원의 공고에는 문의할 수 없어요.";
 
   private final JobQuestionMapper mapper;
   private final JobMapper jobMapper;

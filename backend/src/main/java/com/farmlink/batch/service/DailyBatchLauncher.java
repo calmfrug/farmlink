@@ -38,7 +38,7 @@ public class DailyBatchLauncher {
   public static final String TARGET_DATE = "targetDate";
   public static final String RERUN = "rerun";
 
-  private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 고르세요.";
+  private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 골라 주세요.";
 
   private final JobOperator jobOperator;
   private final JobRepository jobRepository;

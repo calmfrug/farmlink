@@ -5,23 +5,23 @@ import java.time.LocalDate;
 
 public final class JobInputRules {
 
-  public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  public static final String TITLE_MESSAGE = "제목은 5~100자로 입력하세요.";
-  public static final String ADDRESS_MESSAGE = "주소는 200자 이하로 입력하세요.";
-  public static final String DESCRIPTION_MESSAGE = "설명은 2,000자 이하로 입력하세요.";
-  public static final String HEADCOUNT_MESSAGE = "모집 인원은 1~50명으로 입력하세요.";
-  public static final String DAILY_WAGE_MESSAGE = "일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.";
-  public static final String END_TIME_MESSAGE = "종료 시간은 시작 시간보다 늦어야 합니다.";
-  public static final String WORK_DATES_EMPTY_MESSAGE = "작업일을 1일 이상 고르세요.";
-  public static final String WORK_DATES_TOO_MANY_MESSAGE = "작업일은 최대 14일까지 고르세요.";
-  public static final String WORK_DATES_RANGE_MESSAGE = "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.";
-  public static final String WORK_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.";
+  public static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  public static final String TITLE_MESSAGE = "제목은 5~100자로 입력해 주세요.";
+  public static final String ADDRESS_MESSAGE = "주소는 200자 이하로 입력해 주세요.";
+  public static final String DESCRIPTION_MESSAGE = "설명은 2,000자 이하로 입력해 주세요.";
+  public static final String HEADCOUNT_MESSAGE = "모집 인원은 1~50명으로 입력해 주세요.";
+  public static final String DAILY_WAGE_MESSAGE = "일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.";
+  public static final String END_TIME_MESSAGE = "종료 시간은 시작 시간보다 늦어야 해요.";
+  public static final String WORK_DATES_EMPTY_MESSAGE = "작업일을 1일 이상 골라 주세요.";
+  public static final String WORK_DATES_TOO_MANY_MESSAGE = "작업일은 최대 14일까지 골라 주세요.";
+  public static final String WORK_DATES_RANGE_MESSAGE = "작업일 범위를 벗어났어요. 등록 가능한 날짜를 다시 골라 주세요.";
+  public static final String WORK_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있어요. 중복을 지워 주세요.";
 
   public static final String SEARCH_DATE_RANGE_MESSAGE = PeriodRules.PERIOD_ORDER_MESSAGE;
   public static final String SEARCH_DATE_OUT_OF_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
-  public static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
-  public static final String QUESTION_MESSAGE = "문의 내용은 2~500자로 입력하세요.";
-  public static final String ANSWER_MESSAGE = "답변은 2~500자로 입력하세요.";
+  public static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력해 주세요.";
+  public static final String QUESTION_MESSAGE = "문의 내용은 2~500자로 입력해 주세요.";
+  public static final String ANSWER_MESSAGE = "답변은 2~500자로 입력해 주세요.";
 
   public static final int TITLE_MIN = 5;
   public static final int TITLE_MAX = 100;

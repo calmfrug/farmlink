@@ -33,7 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class ApplicationController {
 
-  private static final String CODE_MISMATCH_MESSAGE = "현장 확인 코드가 맞지 않습니다.";
+  private static final String CODE_MISMATCH_MESSAGE = "현장 확인 코드가 맞지 않아요.";
 
   private final ApplicationService applicationService;
 

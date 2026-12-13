@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class MemberService {
 
   private static final String REGION = "REGION";
-  private static final String DUPLICATE_EMAIL = "이미 가입된 이메일입니다.";
+  private static final String DUPLICATE_EMAIL = "이미 가입된 이메일이에요.";
 
   private final MemberMapper mapper;
   private final MemberHistoryMapper historyMapper;
@@ -166,7 +166,7 @@ public class MemberService {
   public void changePassword(Long memberId, ChangePasswordRequest request) {
     Member member = lockActive(memberId);
     if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
-      String message = "현재 비밀번호가 맞지 않습니다.";
+      String message = "현재 비밀번호가 맞지 않아요.";
       throw new BusinessException(
           ErrorCode.INVALID_INPUT, message, List.of(new FieldError("currentPassword", message)));
     }

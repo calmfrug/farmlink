@@ -42,8 +42,8 @@ import org.springframework.web.servlet.resource.NoResourceFoundException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-  private static final String TYPE_MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String TYPE_MISMATCH = "형식이 맞지 않아요. 값을 확인해 주세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
 
   private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 

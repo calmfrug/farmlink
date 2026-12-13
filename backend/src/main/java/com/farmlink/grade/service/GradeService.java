@@ -33,10 +33,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GradeService {
 
-  private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
+  private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 골라 주세요.";
   private static final LocalDate DATE_MAX = PeriodRules.DATE_MAX;
   private static final String DATE_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
-  private static final String UNSELECTABLE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String UNSELECTABLE_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   private final GradeMapper mapper;
   private final MemberService memberService;

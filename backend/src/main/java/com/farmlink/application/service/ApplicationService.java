@@ -70,13 +70,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ApplicationService {
-  static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
-  static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
-  static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
-  static final String NOT_WORK_DATE_REASON = "근무 당일에만 출근을 신고할 수 있습니다.";
-  static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
-  static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
-  static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
+  static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있어요.";
+  static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있어요.";
+  static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없어요.";
+  static final String NOT_WORK_DATE_REASON = "근무 당일에만 출근을 신고할 수 있어요.";
+  static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었어요. 코드 없이 출근을 신고해 주세요.";
+  static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무예요.";
+  static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났어요.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int NOTICE_BEFORE_DAYS = 2;
@@ -716,7 +716,7 @@ public class ApplicationService {
             "workDate",
             WORK_DATE_FORMAT.format(mapper.findDisputeRow(disputeId).workDate()),
             "result",
-            accept ? "인정했습니다" : "기각했습니다");
+            accept ? "인정했어요" : "기각했어요");
     for (Map.Entry<Long, NotificationType> target :
         List.of(
             Map.entry(owner.posterId(), NotificationType.DISPUTE_RESULT_TO_POSTER),

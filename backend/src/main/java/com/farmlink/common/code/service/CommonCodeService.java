@@ -16,10 +16,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 public class CommonCodeService {
 
-  private static final String INVALID_CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String INVALID_CODE_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   private static final String REPORT_REASON = "REPORT_REASON";
-  private static final String DUPLICATE_CODE = "이미 있는 코드입니다. 다른 코드를 입력하세요.";
+  private static final String DUPLICATE_CODE = "이미 있는 코드예요. 다른 코드를 입력해 주세요.";
 
   private final CommonCodeMapper mapper;
 
