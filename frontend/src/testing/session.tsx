@@ -105,6 +105,10 @@ function LocationProbe({ visited }: { visited: string[] }) {
   );
 }
 
+export function queryAnyDialog(): HTMLElement | null {
+  return screen.queryByRole('dialog') ?? screen.queryByRole('alertdialog');
+}
+
 export function currentLocation(): string | null {
   return screen.getByTestId('location').textContent;
 }

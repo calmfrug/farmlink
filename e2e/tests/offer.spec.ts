@@ -20,7 +20,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ page }) => {
     const row = page.getByRole('row').filter({ hasText: '제안용 모집 공고' });
     await row.getByRole('button', { name: '수락' }).click();
     await page
-      .getByRole('dialog', { name: '이 제안을 수락할까요?' })
+      .getByRole('alertdialog', { name: '이 제안을 수락할까요?' })
       .getByRole('button', { name: '수락' })
       .click();
     await expect(page.getByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();

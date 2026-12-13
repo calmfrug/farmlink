@@ -1,6 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import { TRANSITION } from '../components/styles';
-import { GlassPanel } from '../components/ui/glass/GlassPanel';
 import { TopBar } from './TopBar';
 
 const ADMIN_MENU = [
@@ -23,7 +22,7 @@ export function AdminLayout() {
     <>
       <TopBar />
       <div className="flex flex-col sm:flex-row">
-        <GlassPanel className="m-2 sm:sticky sm:top-[4.5rem] sm:h-[calc(100vh-5rem)] sm:w-56">
+        <aside className="m-2 rounded-3xl bg-surface p-4 sm:sticky sm:top-[4.5rem] sm:h-[calc(100vh-5rem)] sm:w-56">
           <nav aria-label="관리자 메뉴" className="flex flex-col gap-1">
             {ADMIN_MENU.map((item) => (
               <NavLink
@@ -36,7 +35,7 @@ export function AdminLayout() {
               </NavLink>
             ))}
           </nav>
-        </GlassPanel>
+        </aside>
         <main className="mx-auto w-full max-w-6xl px-4 sm:px-6">
           <Outlet />
         </main>

@@ -3,7 +3,7 @@ import { useCheckIn, type ScheduleView } from '../../api/hooks/useMyApplications
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { showsInForm } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { checkinCodeRule } from '../../lib/validation';
@@ -45,7 +45,7 @@ export function CheckInModal({
   }
 
   return (
-    <GlassModal
+    <Modal
       title="출근을 신고할까요?"
       description="구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있습니다."
       cancelLabel="닫기"
@@ -81,6 +81,6 @@ export function CheckInModal({
           <p className="text-text-sub">코드 입력 횟수를 넘어 코드 없이 신고합니다.</p>
         )}
       </form>
-    </GlassModal>
+    </Modal>
   );
 }

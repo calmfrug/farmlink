@@ -10,7 +10,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { formatTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
@@ -48,9 +48,18 @@ function NoShowModal({
   onClose: () => void;
 }) {
   return (
-    <GlassModal
+    <Modal
       title="노쇼로 처리할까요?"
-      description={`${schedule.workDate} 근무를 노쇼로 처리합니다. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어갑니다.`}
+      description={
+        <>
+          <span className="block">{`${schedule.workDate} 근무를 노쇼로 처리합니다. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어갑니다.`}</span>
+          {schedule.checkinAt != null && (
+            <span className="mt-2 block">
+              {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했습니다. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙습니다.`}
+            </span>
+          )}
+        </>
+      }
       closeDisabled={pending}
       onClose={onClose}
       actions={
@@ -64,13 +73,7 @@ function NoShowModal({
           노쇼로 처리
         </Button>
       }
-    >
-      {schedule.checkinAt != null && (
-        <p className="mt-2 text-base text-text-sub">
-          {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했습니다. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙습니다.`}
-        </p>
-      )}
-    </GlassModal>
+    />
   );
 }
 

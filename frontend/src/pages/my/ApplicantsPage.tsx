@@ -23,7 +23,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
@@ -66,7 +66,7 @@ function AcceptModal({
 }) {
   const accept = useAccept(job.id);
   return (
-    <GlassModal
+    <Modal
       title="지원을 수락할까요?"
       description={`${item.applicant.name}님을 수락합니다. ${(job.workDates ?? []).join(', ')} 근무가 확정됩니다.`}
       cancelLabel="닫기"

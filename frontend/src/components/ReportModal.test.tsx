@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../testing/reports';
-import { json, renderAt, type ApiHandler } from '../testing/session';
+import { json, renderAt, type ApiHandler, queryAnyDialog } from '../testing/session';
 import { ReportModal } from './ReportModal';
 
 type Answer = () => Response;
@@ -124,7 +124,7 @@ describe('신고 모달', () => {
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
     expect(await screen.findByText('신고를 접수했습니다.')).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['reports', 'mine'] });
   });
 
@@ -138,7 +138,7 @@ describe('신고 모달', () => {
     expect(
       await screen.findByText('이미 처리된 요청입니다. 화면을 새로 불러왔습니다.'),
     ).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
   });
 
   it('[RPT-01] Given 제출이 400 INVALID_INPUT이고 fieldErrors에 content, When [신고하기], Then 모달 안 content 아래 서버 문구다', async () => {
@@ -210,7 +210,7 @@ describe('신고 모달', () => {
         await user.click(dialog.getByRole('button', { name: '취소' }));
       }
 
-      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(queryAnyDialog()).toBeNull();
       expect(sent).toHaveLength(0);
     },
   );

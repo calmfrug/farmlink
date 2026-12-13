@@ -15,7 +15,7 @@ import { SkeletonRows } from '../Skeleton';
 import { LINK } from '../styles';
 import { Textarea } from '../Textarea';
 import { useToast } from '../Toast';
-import { GlassModal } from '../ui/glass/GlassModal';
+import { Modal } from '../Modal';
 
 type OfferValues = { message: string };
 
@@ -103,7 +103,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
   }
 
   return (
-    <GlassModal
+    <Modal
       title="일 제안 보내기"
       cancelLabel="닫기"
       closeDisabled={send.isPending}
@@ -158,6 +158,6 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
           error={form.errors.message}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }

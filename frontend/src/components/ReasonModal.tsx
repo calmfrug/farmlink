@@ -6,7 +6,7 @@ import { optionalReasonRule, reasonRule, type Rules } from '../lib/validation';
 import { Button } from './Button';
 import { FormErrorBox } from './FormErrorBox';
 import { Textarea } from './Textarea';
-import { GlassModal } from './ui/glass/GlassModal';
+import { Modal } from './Modal';
 
 type ReasonValues = { reason: string };
 
@@ -73,7 +73,7 @@ export function ReasonModal({
   }
 
   return (
-    <GlassModal
+    <Modal
       title={title}
       {...(description === undefined ? {} : { description })}
       cancelLabel="닫기"
@@ -104,6 +104,6 @@ export function ReasonModal({
           error={form.errors.reason}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }

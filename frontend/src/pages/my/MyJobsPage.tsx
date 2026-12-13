@@ -17,7 +17,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDate, todayKst } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
@@ -35,7 +35,7 @@ type Pending = { kind: 'delete' | 'cancel'; jobId: number } | null;
 function DeleteModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
   const remove = useDeleteJob();
   return (
-    <GlassModal
+    <Modal
       title="공고를 삭제할까요?"
       cancelLabel="닫기"
       closeDisabled={remove.isPending}

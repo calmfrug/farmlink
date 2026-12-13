@@ -98,7 +98,7 @@ describe('내 구직 글 /my/seeker-posts', () => {
     const cells = within(await row(OPEN.title));
 
     await user.click(cells.getByRole('button', { name: '마감' }));
-    const dialog = within(screen.getByRole('dialog', { name: '구직 글을 마감할까요?' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '구직 글을 마감할까요?' }));
     expect(dialog.getByText('마감해도 이미 받은 제안에는 응답할 수 있어요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '마감' }));
 

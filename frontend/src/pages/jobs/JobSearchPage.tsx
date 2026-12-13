@@ -12,7 +12,6 @@ import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, TRANSITION, fieldClass } from '../../components/styles';
-import { GlassBar } from '../../components/ui/glass/GlassBar';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import {
@@ -167,7 +166,7 @@ function FilterBar({
   }
 
   return (
-    <GlassBar variant="filter">
+    <div className="sticky top-20 z-20 flex flex-wrap items-center gap-2 rounded-3xl bg-surface px-5 py-4">
       <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <select
@@ -278,7 +277,7 @@ function FilterBar({
           </div>
         </div>
       </form>
-    </GlassBar>
+    </div>
   );
 }
 

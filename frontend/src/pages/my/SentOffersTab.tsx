@@ -9,7 +9,7 @@ import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDateTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { CANCELED_BY, OFFER_STATUS, gradeBadge } from '../../lib/labels';
@@ -30,7 +30,7 @@ const COLUMNS = [
 function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void }) {
   const cancel = useCancelOffer();
   return (
-    <GlassModal
+    <Modal
       title="제안을 철회할까요?"
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}

@@ -181,7 +181,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     expect(other.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument();
 
     await user.click(cells.getByRole('button', { name: '삭제' }));
-    const dialog = within(screen.getByRole('dialog', { name: '공고를 삭제할까요?' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '공고를 삭제할까요?' }));
     await user.click(dialog.getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText('공고를 삭제했습니다.')).toBeVisible();
@@ -255,7 +255,9 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
       const cells = within(await row());
 
       await user.click(cells.getByRole('button', { name: button }));
-      const dialog = within(screen.getByRole('dialog', { name: title }));
+      const dialog = within(
+        screen.getByRole(button === '취소' ? 'dialog' : 'alertdialog', { name: title }),
+      );
       if (button === '취소') {
         await user.type(dialog.getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
       }

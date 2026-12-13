@@ -309,7 +309,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
 
     expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: '삭제' }));
-    const dialog = within(screen.getByRole('dialog'));
+    const dialog = within(screen.getByRole('alertdialog'));
     expect(requestsOf(fetchMock)).not.toContain('DELETE /api/jobs/101/questions/9');
     await user.click(dialog.getByRole('button', { name: '삭제' }));
 
@@ -327,7 +327,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     const before = listRequests(fetchMock).length;
 
     await user.click(screen.getByRole('button', { name: '삭제' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '삭제' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText(MESSAGES.NOT_FOUND)).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThan(before));

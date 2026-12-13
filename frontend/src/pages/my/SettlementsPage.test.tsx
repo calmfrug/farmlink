@@ -8,6 +8,7 @@ import {
   renderAt,
   requestsOf,
   type ApiHandler,
+  queryAnyDialog,
 } from '../../testing/session';
 
 const UNPAID = {
@@ -101,8 +102,8 @@ describe('정산 /my/settlements 조회', () => {
     enter(settlementApi({ sent }));
     await row(UNPAID.jobTitle);
 
-    expect(screen.getByRole('button', { name: '작업자' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: '구인자' })).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByRole('radio', { name: '작업자' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '구인자' })).not.toBeChecked();
     expect(queryOf(sent).get('as')).toBe('WORKER');
     expect(queryOf(sent).get('page')).toBe('0');
   });
@@ -113,13 +114,13 @@ describe('정산 /my/settlements 조회', () => {
     enter(settlementApi({ sent }), '/my/settlements?page=3');
     await row(UNPAID.jobTitle);
 
-    await user.click(screen.getByRole('button', { name: '구인자' }));
+    await user.click(screen.getByRole('radio', { name: '구인자' }));
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(currentLocation()).toBe('/my/settlements?as=POSTER');
     expect(queryOf(sent, 1).get('as')).toBe('POSTER');
     expect(queryOf(sent, 1).get('page')).toBe('0');
-    expect(screen.getByRole('button', { name: '구인자' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: '구인자' })).toBeChecked();
   });
 
   it('[PAY-02] Given URL as=OTHER, When 렌더, Then as=WORKER로 조회한다', async () => {
@@ -128,7 +129,7 @@ describe('정산 /my/settlements 조회', () => {
     await row(UNPAID.jobTitle);
 
     expect(queryOf(sent).get('as')).toBe('WORKER');
-    expect(screen.getByRole('button', { name: '작업자' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('radio', { name: '작업자' })).toBeChecked();
   });
 
   it('[PAY-02] Given as=WORKER SettlementItem, When 렌더, Then 행에 jobTitle, poster.name, dailyWage, workDays, amount, status 배지, paidAt, createdAt이 보인다', async () => {
@@ -221,7 +222,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    const dialog = within(screen.getByRole('dialog'));
+    const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByText(NOTICE)).toBeVisible();
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
 
@@ -240,9 +241,9 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '닫기' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
   });
 
@@ -252,11 +253,11 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '확인' }));
 
     expect(await screen.findByText('지급 완료로 표시했습니다.')).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
-    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
   });
 
   it('[PAY-02] Given 지급 완료가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 목록을 다시 불러온다', async () => {
@@ -270,7 +271,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '확인' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '확인' }));
 
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));

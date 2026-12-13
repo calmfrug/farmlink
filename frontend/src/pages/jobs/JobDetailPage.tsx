@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { Callout } from '../../../seed-design/ui/callout';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
@@ -8,7 +9,7 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { decideApplyButton, viewerOf } from './applyButton';
@@ -22,7 +23,7 @@ const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'R
 function CancelModal({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
   const cancel = useCancelApplication();
   return (
-    <GlassModal
+    <Modal
       title="지원을 취소할까요?"
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
@@ -114,9 +115,9 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
 function OwnerGuide({ job }: { job: JobDetail }) {
   const reason =
     job.status === 'REJECTED'
-      ? `반려 사유: ${job.rejectReason ?? '-'}`
+      ? { tone: 'critical' as const, text: `반려 사유: ${job.rejectReason ?? '-'}` }
       : job.status === 'CANCELED'
-        ? `취소 사유: ${job.cancelReason ?? '-'}`
+        ? { tone: 'neutral' as const, text: `취소 사유: ${job.cancelReason ?? '-'}` }
         : null;
   const editable = EDITABLE_STATUSES.includes(job.status);
   if (reason === null && !editable) {
@@ -125,7 +126,7 @@ function OwnerGuide({ job }: { job: JobDetail }) {
   return (
     <section aria-label="작성자 안내" className={`${CARD} flex flex-col items-start gap-3`}>
       {reason !== null && (
-        <p className="self-stretch rounded-xl bg-bg px-4 py-3 text-sm text-text">{reason}</p>
+        <Callout tone={reason.tone} description={reason.text} className="self-stretch" />
       )}
       {editable && (
         <Link to={`/jobs/${job.id}/edit`} className={LINK}>

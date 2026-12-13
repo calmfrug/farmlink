@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Callout } from '../../../seed-design/ui/callout';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useAdminJob,
@@ -14,7 +15,7 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { CARD, JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
@@ -29,7 +30,7 @@ function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }
   const navigate = useNavigate();
   const approve = useApproveJob(jobId);
   return (
-    <GlassModal
+    <Modal
       title="공고를 승인할까요?"
       cancelLabel="닫기"
       closeDisabled={approve.isPending}
@@ -100,8 +101,8 @@ function Decision({ job }: { job: JobDetail }) {
 
 function Reasons({ job }: { job: JobDetail }) {
   const lines = [
-    job.rejectReason ? `반려 사유: ${job.rejectReason}` : null,
-    job.cancelReason ? `취소 사유: ${job.cancelReason}` : null,
+    job.rejectReason ? { tone: 'critical' as const, text: `반려 사유: ${job.rejectReason}` } : null,
+    job.cancelReason ? { tone: 'neutral' as const, text: `취소 사유: ${job.cancelReason}` } : null,
   ].filter((line) => line !== null);
   if (lines.length === 0) {
     return null;
@@ -109,9 +110,7 @@ function Reasons({ job }: { job: JobDetail }) {
   return (
     <section aria-label="처리 사유" className={`${CARD} flex flex-col gap-2`}>
       {lines.map((line) => (
-        <p key={line} className="rounded-xl bg-bg px-4 py-3 text-sm text-text">
-          {line}
-        </p>
+        <Callout key={line.text} tone={line.tone} description={line.text} />
       ))}
     </section>
   );

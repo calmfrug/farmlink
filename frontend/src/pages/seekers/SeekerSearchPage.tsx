@@ -16,7 +16,6 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { TRANSITION } from '../../components/styles';
-import { GlassBar } from '../../components/ui/glass/GlassBar';
 import { formatWon } from '../../lib/format';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
@@ -105,7 +104,7 @@ function FilterBar({
   }
 
   return (
-    <GlassBar variant="filter">
+    <div className="sticky top-20 z-20 flex flex-wrap items-center gap-2 rounded-3xl bg-surface px-5 py-4">
       <form noValidate onSubmit={submit} className="flex w-full flex-wrap items-start gap-2">
         <CodeFilter
           options={codes.regionCode}
@@ -144,7 +143,7 @@ function FilterBar({
           검색
         </Button>
       </form>
-    </GlassBar>
+    </div>
   );
 }
 

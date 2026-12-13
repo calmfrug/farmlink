@@ -1,3 +1,4 @@
+import { PageBanner } from '../../../seed-design/ui/page-banner';
 import { useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -212,6 +213,12 @@ function MemberDetail({ member }: { member: AdminMember }) {
   const actions = memberActions(member);
   return (
     <>
+      {member.status === 'SUSPENDED' && (
+        <PageBanner
+          tone="critical"
+          description="정지된 회원이에요. 로그인할 수 없고, 모집 중인 공고는 검색에 보이지 않아요."
+        />
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-text">{textOrDash(member.name)}</h1>
         <div className="flex flex-wrap gap-2">

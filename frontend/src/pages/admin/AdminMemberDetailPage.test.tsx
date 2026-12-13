@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayKst } from '../../lib/date';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const ACTIVITY = {
   postedCount: 3,
@@ -427,7 +427,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       expect(await screen.findByRole('status')).toHaveTextContent('처리했습니다.');
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
       await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
-      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
     },
   );
 

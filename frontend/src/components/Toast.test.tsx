@@ -27,30 +27,39 @@ describe('토스트', () => {
     vi.useRealTimers();
   });
 
-  it('(ID 없음) Given 토스트를 한도보다 하나 더 띄움, When 렌더, Then 가장 오래된 것이 닫힌다', () => {
+  it('(ID 없음) Given 결과 알림 두 개를 연달아 띄움, When 첫 알림이 4초 뒤 닫힘, Then 두 번째 알림이 그 뒤에 보인다', () => {
     const show = renderToasts();
+    show('첫째');
+    show('둘째');
 
-    ['첫째', '둘째', '셋째', '넷째'].forEach(show);
+    expect(screen.getByText('첫째')).toBeVisible();
+    expect(screen.queryByText('둘째')).not.toBeInTheDocument();
 
+    act(() => {
+      vi.advanceTimersByTime(4_000);
+    });
+    expect(screen.queryByText('둘째')).not.toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
     expect(screen.queryByText('첫째')).not.toBeInTheDocument();
     expect(screen.getByText('둘째')).toBeVisible();
-    expect(screen.getByText('넷째')).toBeVisible();
-    expect(screen.getAllByRole('button', { name: '닫기' })).toHaveLength(3);
   });
 
-  it('(ID 없음) Given 토스트 하나, When 자동 닫힘 시간(5초)이 지나면, Then 닫힌다', () => {
+  it('(ID 없음) Given 결과 알림, When 포인터를 올리고 4초가 지남, Then 닫히지 않는다', () => {
     const show = renderToasts();
     show('수락했습니다.');
 
+    fireEvent.pointerEnter(screen.getByText('수락했습니다.'));
     act(() => {
-      vi.advanceTimersByTime(4_999);
+      vi.advanceTimersByTime(4_500);
     });
-    expect(screen.getByText('수락했습니다.')).toBeVisible();
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
 
-    act(() => {
-      vi.advanceTimersByTime(1);
-    });
-    expect(screen.queryByText('수락했습니다.')).not.toBeInTheDocument();
+    expect(screen.getByText('수락했습니다.')).toBeVisible();
   });
 
   it('(ID 없음) Given 토스트 하나, When [닫기] 클릭, Then 시간이 지나기 전에 닫힌다', () => {
@@ -58,6 +67,9 @@ describe('토스트', () => {
     show('저장했습니다.');
 
     fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
 
     expect(screen.queryByText('저장했습니다.')).not.toBeInTheDocument();
   });

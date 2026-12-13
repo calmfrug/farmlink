@@ -112,9 +112,12 @@ describe('받은 제안 /my/offers', () => {
     const user = userEvent.setup();
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
     await user.click(
-      within(screen.getByRole('dialog', { name: '이 제안을 수락할까요?' })).getByRole('button', {
-        name: '수락',
-      }),
+      within(screen.getByRole('alertdialog', { name: '이 제안을 수락할까요?' })).getByRole(
+        'button',
+        {
+          name: '수락',
+        },
+      ),
     );
 
     expect(await screen.findByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
@@ -151,7 +154,9 @@ describe('받은 제안 /my/offers', () => {
       ).fetchMock;
       const user = userEvent.setup();
       await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
-      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '수락' }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: '수락' }),
+      );
 
       expect(await screen.findByText(message)).toBeVisible();
       await waitFor(() =>
@@ -167,7 +172,7 @@ describe('받은 제안 /my/offers', () => {
     enter(offersApi({ sent }));
     const user = userEvent.setup();
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '거절' }));
-    const dialog = within(screen.getByRole('dialog', { name: '이 제안을 거절할까요?' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '이 제안을 거절할까요?' }));
     expect(dialog.getByText('거절하면 이 공고로는 다시 제안을 받지 않아요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
@@ -183,7 +188,7 @@ describe('받은 제안 /my/offers', () => {
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
 
     expect(
-      within(screen.getByRole('dialog')).getByText(
+      within(screen.getByRole('alertdialog')).getByText(
         /2099-12-10, 2099-12-12 근무가 바로 확정돼요\. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요\./,
       ),
     ).toBeVisible();

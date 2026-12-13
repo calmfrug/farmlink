@@ -5,7 +5,6 @@ import '@seed-design/css/base.css';
 import './styles/seed-theme.css';
 import App from './App';
 import './index.css';
-import './styles/glass.css';
 
 const container = document.getElementById('root');
 

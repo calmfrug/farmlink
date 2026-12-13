@@ -146,7 +146,7 @@ describe('지원자 관리 보낸 제안 탭', () => {
     const user = userEvent.setup();
     await user.click(within(await row('이영희')).getByRole('button', { name: '철회' }));
     await user.click(
-      within(screen.getByRole('dialog', { name: '제안을 철회할까요?' })).getByRole('button', {
+      within(screen.getByRole('alertdialog', { name: '제안을 철회할까요?' })).getByRole('button', {
         name: '철회',
       }),
     );

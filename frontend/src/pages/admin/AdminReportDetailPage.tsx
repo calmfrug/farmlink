@@ -18,7 +18,7 @@ import { LINK } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDate } from '../../lib/date';
 import { errorView, showsInForm } from '../../lib/errors';
 import {
@@ -167,7 +167,7 @@ function AcceptModal({
   onClose: () => void;
 }) {
   return (
-    <GlassModal
+    <Modal
       title="신고를 승인할까요?"
       description={ACCEPT_NOTICE}
       closeDisabled={pending}

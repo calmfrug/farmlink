@@ -10,7 +10,7 @@ import { Button } from './Button';
 import { FormErrorBox } from './FormErrorBox';
 import { Select } from './Select';
 import { Textarea } from './Textarea';
-import { GlassModal } from './ui/glass/GlassModal';
+import { Modal } from './Modal';
 
 type ReportValues = { reasonType: string; content: string };
 
@@ -74,7 +74,7 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
   }
 
   return (
-    <GlassModal
+    <Modal
       title="신고하기"
       closeDisabled={create.isPending}
       onClose={onClose}
@@ -123,6 +123,6 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
           error={form.errors.content}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }
