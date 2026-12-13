@@ -26,7 +26,6 @@ import jakarta.validation.constraints.Size;
 import java.io.IOException;
 import java.util.List;
 import org.apache.catalina.connector.ClientAbortException;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -59,11 +58,6 @@ import org.springframework.web.multipart.MultipartFile;
 class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
-
-  @AfterEach
-  void clearExpectedConflictRetry() {
-    DeadlockWatch.clear();
-  }
 
   @Test
   @DisplayName("교착 응답은 MockMvc를 지나며 DeadlockWatch에 기록되어 failIfAny가 실패한다")
@@ -211,6 +205,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"))
         .andExpect(jsonPath("$.message").value("잠시 후 다시 시도하세요."));
+    DeadlockWatch.clear();
   }
 
   @Test
@@ -220,6 +215,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/lock-timeout"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
+    DeadlockWatch.clear();
   }
 
   private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
@@ -367,6 +363,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/pessimistic"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
+    DeadlockWatch.clear();
   }
 
   @Test
