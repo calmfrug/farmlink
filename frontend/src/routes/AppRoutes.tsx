@@ -23,6 +23,7 @@ import { AttendancePage } from '../pages/my/AttendancePage';
 import { MyApplicationsPage } from '../pages/my/MyApplicationsPage';
 import { MyJobsPage } from '../pages/my/MyJobsPage';
 import { MyPage } from '../pages/my/MyPage';
+import { ReceivedOffersPage } from '../pages/my/ReceivedOffersPage';
 import { MySeekerPostsPage } from '../pages/my/MySeekerPostsPage';
 import { NotificationsPage } from '../pages/my/NotificationsPage';
 import { MyReportsPage } from '../pages/my/MyReportsPage';
@@ -72,6 +73,7 @@ export function AppRoutes() {
           <Route path="seekers/new" element={<SeekerPostFormPage />} />
           <Route path="seekers/:id/edit" element={<SeekerPostFormPage />} />
           <Route path="my/seeker-posts" element={<MySeekerPostsPage />} />
+          <Route path="my/offers" element={<ReceivedOffersPage />} />
           <Route path="my/applications" element={<MyApplicationsPage />} />
           <Route path="my/applications/:id/attendance" element={<AttendancePage />} />
           <Route path="my/notifications" element={<NotificationsPage />} />

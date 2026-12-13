@@ -1,0 +1,133 @@
+import { useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
+import { AreaError } from '../../components/AreaError';
+import { Badge } from '../../components/Badge';
+import { Button } from '../../components/Button';
+import { EmptyState } from '../../components/EmptyState';
+import { Pagination } from '../../components/Pagination';
+import { SkeletonRows } from '../../components/Skeleton';
+import { LINK } from '../../components/styles';
+import { Table, Td } from '../../components/Table';
+import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { formatDateTime } from '../../lib/date';
+import { formatRating } from '../../lib/format';
+import { CANCELED_BY, OFFER_STATUS, gradeBadge } from '../../lib/labels';
+import { parseListQuery, toApiRequest } from '../../lib/listParams';
+
+const COLUMNS = [
+  '이름',
+  '등급',
+  '평점',
+  '완료',
+  '노쇼',
+  '남긴 말',
+  '제안 시각',
+  '상태',
+  '처리',
+] as const;
+
+function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void }) {
+  const cancel = useCancelOffer();
+  return (
+    <GlassModal
+      title="제안을 철회할까요?"
+      cancelLabel="닫기"
+      closeDisabled={cancel.isPending}
+      onClose={onClose}
+      actions={
+        <Button
+          variant="danger"
+          className="flex-1"
+          disabled={cancel.isPending}
+          onClick={() => cancel.mutate(item.id, { onSettled: onClose })}
+        >
+          {cancel.isPending ? '처리 중...' : '철회'}
+        </Button>
+      }
+    />
+  );
+}
+
+function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
+  const { worker } = item;
+  return (
+    <tr>
+      <Td>
+        {worker === null || worker === undefined ? (
+          '-'
+        ) : (
+          <Link to={`/members/${worker.id}`} className={LINK}>
+            {worker.name}
+          </Link>
+        )}
+      </Td>
+      <Td>
+        <Badge {...gradeBadge(worker?.gradeCode)} />
+      </Td>
+      <Td>{formatRating(worker?.avgRating)}</Td>
+      <Td>{worker?.completedCount ?? 0}</Td>
+      <Td>{worker?.noShowCount90d ?? 0}</Td>
+      <Td>{item.message ?? '-'}</Td>
+      <Td>{formatDateTime(item.offeredAt)}</Td>
+      <Td>
+        <Badge {...OFFER_STATUS[item.status]} />
+        {item.status === 'CANCELED' && item.canceledBy != null && (
+          <p className="text-text-sub">{CANCELED_BY[item.canceledBy]}</p>
+        )}
+      </Td>
+      <Td>
+        {item.status === 'OFFERED' && (
+          <Button variant="secondary" onClick={() => onCancel(item)}>
+            철회
+          </Button>
+        )}
+      </Td>
+    </tr>
+  );
+}
+
+export function SentOffersTab({ jobId }: { jobId: number }) {
+  const [search, setSearch] = useSearchParams();
+  const query = parseListQuery(search, { fields: {} });
+  const request = toApiRequest(query, { fields: {} });
+  const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
+  const offers = useJobOffers(jobId, params);
+  const [canceling, setCanceling] = useState<JobOffer | null>(null);
+
+  function changePage(next: number): void {
+    setSearch((current) => {
+      const updated = new URLSearchParams(current);
+      updated.set('page', String(next));
+      return updated;
+    });
+  }
+
+  if (offers.isPending) {
+    return <SkeletonRows rows={4} />;
+  }
+  if (offers.isError) {
+    return <AreaError error={offers.error} onRetry={() => void offers.refetch()} />;
+  }
+  if (offers.data.totalElements === 0) {
+    return (
+      <EmptyState
+        message="보낸 제안이 없어요. 구직자 찾기에서 일을 제안할 수 있어요."
+        link={{ to: '/seekers', label: '구직자 찾기' }}
+      />
+    );
+  }
+  return (
+    <div className="flex flex-col gap-4">
+      <Table columns={COLUMNS}>
+        {offers.data.content.map((item) => (
+          <OfferRow key={item.id} item={item} onCancel={setCanceling} />
+        ))}
+      </Table>
+      <div className="flex justify-center">
+        <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
+      </div>
+      {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
+    </div>
+  );
+}

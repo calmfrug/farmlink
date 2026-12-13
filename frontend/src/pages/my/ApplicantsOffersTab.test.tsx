@@ -1,0 +1,170 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, type ApiHandler } from '../../testing/session';
+
+const MY_ID = 1;
+
+const DETAIL = {
+  id: 101,
+  title: '사과 수확 일손 구합니다',
+  regionCode: '47',
+  regionName: '경북',
+  firstWorkDate: '2099-12-10',
+  lastWorkDate: '2099-12-14',
+  workDayCount: 3,
+  dailyWage: 120000,
+  headcount: 5,
+  remainingHeadcount: 2,
+  status: 'OPEN',
+  posterId: MY_ID,
+  posterName: '김농부',
+  createdAt: '2099-12-01T09:40:00+09:00',
+  workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
+  files: [],
+  poster: { id: MY_ID, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
+  hasActiveApplications: false,
+};
+
+const JOB = {
+  id: 101,
+  title: DETAIL.title,
+  status: 'OPEN',
+  regionCode: '47',
+  regionName: '경북',
+  firstWorkDate: DETAIL.firstWorkDate,
+  lastWorkDate: DETAIL.lastWorkDate,
+  workDates: DETAIL.workDates,
+  dailyWage: DETAIL.dailyWage,
+  remainingHeadcount: 2,
+};
+
+const OFFERED = {
+  id: 61,
+  seekerPostId: 5,
+  status: 'OFFERED',
+  acceptable: true,
+  message: '와 주세요.',
+  offeredAt: '2099-12-02T10:15:00+09:00',
+  job: JOB,
+  poster: null,
+  worker: {
+    id: 21,
+    name: '이영희',
+    gradeCode: 'GOOD',
+    avgRating: 4.7,
+    completedCount: 15,
+    noShowCount90d: 2,
+  },
+};
+
+type Sent = { method: string; url: string };
+
+function offersApi({
+  items = [OFFERED],
+  sent = [],
+}: { items?: readonly unknown[]; sent?: Sent[] } = {}): ApiHandler {
+  let canceled = false;
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url === '/api/jobs/101') {
+      return Promise.resolve(json(200, DETAIL));
+    }
+    if (method === 'GET' && url.startsWith('/api/jobs/101/offers?')) {
+      sent.push(request);
+      const content = canceled ? [{ ...OFFERED, status: 'CANCELED', canceledBy: 'POSTER' }] : items;
+      return Promise.resolve(
+        json(200, {
+          content,
+          page: 0,
+          size: 20,
+          totalElements: content.length,
+          totalPages: content.length === 0 ? 0 : 1,
+        }),
+      );
+    }
+    if (method === 'POST' && url === '/api/offers/61/cancel') {
+      sent.push(request);
+      canceled = true;
+      return Promise.resolve(json(200, { ...OFFERED, status: 'CANCELED' }));
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/my/jobs/101/applicants?tab=offers') {
+  return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
+}
+
+async function row(name: string): Promise<HTMLElement> {
+  const link = await screen.findByRole('link', { name });
+  const tableRow = link.closest('tr');
+  if (tableRow === null) {
+    throw new Error(`${name} 행이 없습니다.`);
+  }
+  return tableRow;
+}
+
+describe('지원자 관리 보낸 제안 탭', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-03] Given 지원자 관리 ?tab=offers, When 진입, Then [보낸 제안]이 선택되고 구직자 정보와 상태 배지가 보인다', async () => {
+    const sent: Sent[] = [];
+    enter(offersApi({ sent }));
+    const cells = within(await row('이영희'));
+
+    expect(screen.getByRole('button', { name: '보낸 제안' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '지원자' })).toHaveAttribute('aria-pressed', 'false');
+    expect(cells.getByText('우수')).toBeVisible();
+    expect(cells.getByText('4.7')).toBeVisible();
+    expect(cells.getByText('15')).toBeVisible();
+    expect(cells.getByText('2')).toBeVisible();
+    expect(cells.getByText('응답 대기')).toBeVisible();
+    expect(sent.map((request) => request.url)).toContain('/api/jobs/101/offers?page=0');
+  });
+
+  it('[SEK-03] Given 보낸 제안 0건, When 탭 진입, Then 빈 상태 문구와 [구직자 찾기] 링크가 보인다', async () => {
+    enter(offersApi({ items: [] }));
+
+    expect(
+      await screen.findByText('보낸 제안이 없어요. 구직자 찾기에서 일을 제안할 수 있어요.'),
+    ).toBeVisible();
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: '구직자 찾기' }),
+    ).toHaveAttribute('href', '/seekers');
+  });
+
+  it('[SEK-03] Given OFFERED 행, When [철회] 모달 확인, Then 철회 요청 후 토스트 "제안을 철회했어요."이고 행이 CANCELED다', async () => {
+    const sent: Sent[] = [];
+    enter(offersApi({ sent }));
+    const user = userEvent.setup();
+    await user.click(within(await row('이영희')).getByRole('button', { name: '철회' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: '제안을 철회할까요?' })).getByRole('button', {
+        name: '철회',
+      }),
+    );
+
+    expect(await screen.findByText('제안을 철회했어요.')).toBeVisible();
+    await waitFor(() => expect(within(screen.getByRole('table')).getByText('취소')).toBeVisible());
+    expect(within(screen.getByRole('table')).queryByRole('button', { name: '철회' })).toBeNull();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/offers/61/cancel',
+    ]);
+  });
+
+  it('[SEK-03] Given 지원자 탭, When [보낸 제안] 선택, Then tab=offers로 바뀐다', async () => {
+    enter(offersApi(), '/my/jobs/101/applicants');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: '보낸 제안' }));
+
+    expect(await screen.findByRole('link', { name: '이영희' })).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent('tab=offers');
+  });
+});

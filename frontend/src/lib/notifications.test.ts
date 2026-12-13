@@ -25,7 +25,18 @@ const ATTENDANCE_TABLE: readonly (readonly [string, string])[] = [
   ['AUTO_ATTENDANCE_SOON', `/my/jobs/${JOB}/applicants`],
 ];
 
+const OFFER_TABLE: readonly (readonly [string, string])[] = [
+  ['OFFER_RECEIVED', '/my/offers'],
+  ['OFFER_CANCELED', '/my/offers'],
+  ['OFFER_ACCEPTED', `/my/jobs/${JOB}/applicants`],
+  ['OFFER_DECLINED', `/my/jobs/${JOB}/applicants?tab=offers`],
+];
+
 describe('알림 이동 경로', () => {
+  it.each(OFFER_TABLE)('[SEK-03] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
+    expect(notificationPath(type, JOB)).toBe(path);
+  });
+
   it.each(TABLE)('[NOT-01] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
     expect(notificationPath(type, JOB)).toBe(path);
   });
