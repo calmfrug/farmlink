@@ -57,7 +57,7 @@ const ITEM = `inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] fo
 const CURRENT = 'bg-[rgb(244_237_230/0.16)] font-bold';
 const POST = `mr-2 hidden h-9 items-center rounded-lg bg-fg-on-brand-solid px-3 text-sm font-bold text-bg-brand-solid hover:bg-[#e8dfd4] md:inline-flex ${TRANSITION}`;
 const ICON_ITEM = 'relative size-11 justify-center px-0';
-const MOBILE_ROW = `flex h-12 w-full items-center rounded-lg px-3 text-[15px] font-medium text-text hover:bg-tint ${TRANSITION}`;
+const MOBILE_ROW = `flex h-12 w-full items-center rounded-lg px-3 text-[15px] font-medium hover:bg-tint ${TRANSITION}`;
 
 function itemClass(isActive: boolean, extra = ''): string {
   return `${ITEM} ${extra} ${isActive ? CURRENT : ''}`;
@@ -184,7 +184,9 @@ function MobileList({
           <NavLink
             to={item.to}
             end
-            className={({ isActive }) => `${MOBILE_ROW} ${isActive ? 'bg-tint font-bold' : ''}`}
+            className={({ isActive }) =>
+              `${MOBILE_ROW} text-text ${isActive ? 'bg-tint font-bold' : ''}`
+            }
           >
             {item.label}
           </NavLink>
