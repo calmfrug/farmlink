@@ -36,7 +36,7 @@ function cancelKeys(jobId: number): readonly QueryKey[] {
 }
 
 export function useDeleteJob() {
-  const result = useActionResult('공고를 삭제했습니다.');
+  const result = useActionResult('공고를 삭제했어요');
   return useMutation({
     mutationFn: (jobId: number) => api<null>(`/api/jobs/${jobId}`, { method: 'DELETE' }),
     onSuccess: () => result.succeeded(DELETE_KEYS),
@@ -45,7 +45,7 @@ export function useDeleteJob() {
 }
 
 export function useCancelJob() {
-  const result = useActionResult('공고를 취소했습니다.', 'form');
+  const result = useActionResult('공고를 취소했어요', 'form');
   return useMutation({
     mutationFn: ({ jobId, reason }: CancelJob) =>
       api<unknown>(`/api/jobs/${jobId}/cancel`, postReason(reason)),

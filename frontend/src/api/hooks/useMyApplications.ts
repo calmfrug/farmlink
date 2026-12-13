@@ -80,8 +80,8 @@ export function useSchedules(applicationId: number, enabled: boolean) {
 
 export function useMarkAttendance(applicationId: number) {
   const client = useQueryClient();
-  const attended = useActionResult('출근 처리했습니다.');
-  const noShow = useActionResult('노쇼 처리했습니다.');
+  const attended = useActionResult('출근 처리했어요');
+  const noShow = useActionResult('노쇼 처리했어요');
   const keys: readonly QueryKey[] = [
     schedulesKey(applicationId),
     ['applications'],
@@ -120,7 +120,7 @@ function postJson(body: object | undefined): RequestInit {
 }
 
 export function useCheckIn(applicationId: number) {
-  const result = useActionResult('출근을 신고했습니다.', 'form');
+  const result = useActionResult('출근을 신고했어요', 'form');
   const keys = [schedulesKey(applicationId)];
   return useMutation({
     mutationFn: ({ scheduleId, code }: CheckIn) =>
@@ -134,7 +134,7 @@ export function useCheckIn(applicationId: number) {
 }
 
 export function useDispute(applicationId: number) {
-  const result = useActionResult('이의를 제기했습니다.', 'form');
+  const result = useActionResult('이의를 제기했어요', 'form');
   const keys = [schedulesKey(applicationId)];
   return useMutation({
     mutationFn: ({ scheduleId, reason }: Dispute) =>

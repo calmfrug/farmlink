@@ -1,5 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { type BoundFunctions, type queries, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
@@ -94,6 +94,23 @@ function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): number {
     .length;
 }
 
+type Cells = BoundFunctions<typeof queries>;
+
+async function openMore(user: UserEvent, cells: Cells): Promise<HTMLElement> {
+  const more = cells.getByRole('button', { name: '더보기' });
+  await user.click(more);
+  const menu = document.getElementById(more.getAttribute('aria-controls') ?? '');
+  if (menu === null) {
+    throw new Error('더보기 메뉴가 없습니다.');
+  }
+  return menu;
+}
+
+async function choose(user: UserEvent, cells: Cells, name: string) {
+  const menu = await openMore(user, cells);
+  await user.click(within(menu).getByRole('menuitem', { name }));
+}
+
 async function row(title = JOB.title): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name: title });
   const tableRow = link.closest('tr');
@@ -124,31 +141,77 @@ describe('내 공고 /my/jobs 표시', () => {
     );
   });
 
-  it('[JOB-01] Given editable true와 false, When 렌더, Then true만 [수정](/jobs/:id/edit)이 보인다', async () => {
-    enter(myJobsApi({ jobs: [JOB, { ...OTHER, editable: false }] }));
+  it('[JOB-01] Given editable true와 false, When 렌더, Then true만 "더보기"에 [수정]이 있고 고르면 /jobs/:id/edit로 간다', async () => {
+    const user = userEvent.setup();
+    const { visited } = enter(myJobsApi({ jobs: [JOB, { ...OTHER, editable: false }] }));
     const cells = within(await row());
     const other = within(await row(OTHER.title));
 
-    expect(cells.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
-    expect(other.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
+    const otherMenu = await openMore(user, other);
+    expect(within(otherMenu).queryByRole('menuitem', { name: '수정' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await choose(user, cells, '수정');
+
+    await waitFor(() => expect(visited).toContain('/jobs/101/edit'));
   });
 
-  it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없습니다. 공고를 등록해 보세요."와 /jobs/new 링크다', async () => {
+  it('(ID 없음) Given editable·deletable이 true인 OPEN 공고 행, When "더보기"를 누름, Then 수정, 삭제, 취소가 이 순서로 있고 [지원자 관리]는 행의 버튼이다', async () => {
+    const user = userEvent.setup();
+    enter(myJobsApi({ jobs: [JOB_DELETABLE] }));
+    const cells = within(await row());
+
+    const menu = await openMore(user, cells);
+
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['수정', '삭제', '취소']);
+    expect(cells.getByRole('link', { name: '지원자 관리' })).toBeVisible();
+    expect(within(menu).queryByRole('menuitem', { name: '지원자 관리' })).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 수정·삭제·취소가 모두 안 되는 공고 행, When 렌더, Then "더보기"가 없다', async () => {
+    enter(
+      myJobsApi({ jobs: [{ ...JOB, status: 'COMPLETED', editable: false, deletable: false }] }),
+    );
+    const cells = within(await row());
+
+    expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 내 공고, When "승인 대기" 칩을 누름, Then URL이 status=PENDING이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
+    const user = userEvent.setup();
+    const { visited } = enter(myJobsApi(), '/my/jobs?page=2');
+    await row();
+    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
+    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
+
+    await user.click(filter.getByRole('radio', { name: '승인 대기' }));
+
+    await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=PENDING'));
+    expect(filter.getByRole('radio', { name: '승인 대기' })).toBeChecked();
+    expect(filter.getByRole('radio', { name: '전체' })).not.toBeChecked();
+    expect(filter.getByText('승인 대기')).toHaveAttribute('data-checked');
+    expect(filter.getByText('전체')).not.toHaveAttribute('data-checked');
+  });
+
+  it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요. 공고를 등록해 보세요."와 /jobs/new 링크다', async () => {
     enter(myJobsApi({ jobs: [] }));
 
-    expect(await screen.findByText('등록한 공고가 없습니다. 공고를 등록해 보세요.')).toBeVisible();
+    expect(await screen.findByText('등록한 공고가 없어요. 공고를 등록해 보세요.')).toBeVisible();
     expect(screen.getByRole('link', { name: '공고 등록하기' })).toHaveAttribute(
       'href',
       '/jobs/new',
     );
   });
 
-  it('[JOB-01] Given URL status=COMPLETED이고 0건, When 렌더, Then "조건에 맞는 공고가 없습니다."이고 /jobs/new 링크가 없다', async () => {
+  it('[JOB-01] Given URL status=COMPLETED이고 0건, When 렌더, Then "조건에 맞는 공고가 없어요."이고 /jobs/new 링크가 없다', async () => {
     enter(myJobsApi({ jobs: [] }), '/my/jobs?status=COMPLETED');
 
-    expect(await screen.findByText('조건에 맞는 공고가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
     expect(
-      screen.queryByText('등록한 공고가 없습니다. 공고를 등록해 보세요.'),
+      screen.queryByText('등록한 공고가 없어요. 공고를 등록해 보세요.'),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '공고 등록하기' })).not.toBeInTheDocument();
   });
@@ -178,15 +241,28 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     );
     const cells = within(await row());
     const other = within(await row(OTHER.title));
-    expect(other.queryByRole('button', { name: '삭제' })).not.toBeInTheDocument();
+    const otherMenu = await openMore(user, other);
+    expect(within(otherMenu).queryByRole('menuitem', { name: '삭제' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
 
-    await user.click(cells.getByRole('button', { name: '삭제' }));
+    await choose(user, cells, '삭제');
     const dialog = within(screen.getByRole('alertdialog', { name: '공고를 삭제할까요?' }));
     await user.click(dialog.getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('공고를 삭제했습니다.')).toBeVisible();
+    expect(await screen.findByText('공고를 삭제했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('DELETE /api/jobs/101');
     await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+  });
+
+  it('(ID 없음) Given 삭제 확인 창, When 렌더, Then 설명 "삭제한 공고는 되돌릴 수 없어요."가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(myJobsApi({ jobs: [JOB_DELETABLE] }));
+
+    await choose(user, within(await row()), '삭제');
+
+    expect(
+      screen.getByRole('alertdialog', { name: '공고를 삭제할까요?' }),
+    ).toHaveAccessibleDescription('삭제한 공고는 되돌릴 수 없어요.');
   });
 
   it('[JOB-05] Given [취소], When 사유 없이 확인, Then 요청하지 않고 필수 문구다. 사유가 PRD 6절 처리 사유 길이 밖이면 5절 reason 문구다', async () => {
@@ -194,7 +270,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     const { fetchMock } = enter(myJobsApi());
     const cells = within(await row());
 
-    await user.click(cells.getByRole('button', { name: '취소' }));
+    await choose(user, cells, '취소');
     const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
     await user.click(dialog.getByRole('button', { name: '공고 취소' }));
 
@@ -212,11 +288,11 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     enter(myJobsApi());
     const cells = within(await row());
 
-    await user.click(cells.getByRole('button', { name: '취소' }));
+    await choose(user, cells, '취소');
 
     const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
     expect(dialog).toHaveAccessibleDescription(
-      '공고를 취소하면 지원 건과 남은 근무가 함께 취소됩니다.',
+      '공고를 취소하면 지원 건과 남은 근무가 함께 취소돼요.',
     );
   });
 
@@ -226,12 +302,12 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     const { fetchMock } = enter(myJobsApi({ sent }));
     const cells = within(await row());
 
-    await user.click(cells.getByRole('button', { name: '취소' }));
+    await choose(user, cells, '취소');
     const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
     await user.type(dialog.getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
     await user.click(dialog.getByRole('button', { name: '공고 취소' }));
 
-    expect(await screen.findByText('공고를 취소했습니다.')).toBeVisible();
+    expect(await screen.findByText('공고를 취소했어요')).toBeVisible();
     expect(sent.find((request) => request.method === 'POST')?.body).toEqual({
       reason: '기상 악화로 취소합니다.',
     });
@@ -254,7 +330,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
       );
       const cells = within(await row());
 
-      await user.click(cells.getByRole('button', { name: button }));
+      await choose(user, cells, button);
       const dialog = within(
         screen.getByRole(button === '취소' ? 'dialog' : 'alertdialog', { name: title }),
       );
@@ -275,7 +351,7 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(myJobsApi({ cancel: answer }));
     const cells = within(await row());
-    await user.click(cells.getByRole('button', { name: '취소' }));
+    await choose(user, cells, '취소');
     const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
     await user.type(within(dialog).getByLabelText('취소 사유'), '기상 악화로 취소합니다.');
     await user.click(within(dialog).getByRole('button', { name: '공고 취소' }));

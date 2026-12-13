@@ -1,5 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
@@ -19,9 +18,11 @@ import { Forbidden } from '../../components/Forbidden';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
+import { PageHeader } from '../../components/PageHeader';
+import { RowMenu } from '../../components/RowMenu';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, todayKst } from '../../lib/date';
@@ -51,7 +52,7 @@ const COLUMNS = [
   '처리',
 ] as const;
 
-const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보입니다.';
+const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보여요.';
 
 type Pending = { kind: 'accept' | 'reject' | 'cancel' | 'report'; item: ApplicantItem } | null;
 
@@ -68,7 +69,7 @@ function AcceptModal({
   return (
     <Modal
       title="지원을 수락할까요?"
-      description={`${item.applicant.name}님을 수락합니다. ${(job.workDates ?? []).join(', ')} 근무가 확정됩니다.`}
+      description={`${item.applicant.name}님을 수락해요. ${(job.workDates ?? []).join(', ')} 근무가 확정돼요.`}
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}
@@ -152,110 +153,6 @@ function Review({ item }: { item: ApplicantItem }) {
   return null;
 }
 
-function RowMenu({ onReport }: { onReport: () => void }) {
-  const [anchor, setAnchor] = useState<{ top: number; bottom: number; right: number } | null>(null);
-  const [above, setAbove] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const menu = useRef<HTMLDivElement>(null);
-  const menuId = useId();
-  const open = anchor !== null;
-
-  useLayoutEffect(() => {
-    if (anchor !== null && menu.current !== null) {
-      const height = menu.current.getBoundingClientRect().height;
-      setAbove(window.innerHeight - anchor.bottom < height + 8);
-    }
-  }, [anchor]);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
-    function close() {
-      setAnchor(null);
-    }
-    function closeOnOutsidePointer(event: PointerEvent) {
-      const target = event.target;
-      if (
-        target instanceof Node &&
-        !trigger.current?.contains(target) &&
-        !menu.current?.contains(target)
-      ) {
-        close();
-      }
-    }
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        close();
-        trigger.current?.focus();
-      }
-    }
-    document.addEventListener('pointerdown', closeOnOutsidePointer);
-    document.addEventListener('keydown', closeOnEscape);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      document.removeEventListener('pointerdown', closeOnOutsidePointer);
-      document.removeEventListener('keydown', closeOnEscape);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  }, [open]);
-
-  function toggle() {
-    if (open || trigger.current === null) {
-      setAnchor(null);
-      return;
-    }
-    const rect = trigger.current.getBoundingClientRect();
-    setAbove(false);
-    setAnchor({ top: rect.top, bottom: rect.bottom, right: window.innerWidth - rect.right });
-  }
-
-  return (
-    <>
-      <Button
-        ref={trigger}
-        variant="secondary"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        aria-controls={menuId}
-        onClick={toggle}
-      >
-        더보기
-      </Button>
-      {anchor !== null &&
-        createPortal(
-          <div
-            ref={menu}
-            id={menuId}
-            role="menu"
-            style={
-              above
-                ? { bottom: window.innerHeight - anchor.top + 8, right: anchor.right }
-                : { top: anchor.bottom + 8, right: anchor.right }
-            }
-            className="fixed z-10 min-w-36 rounded-xl bg-surface p-1 shadow-[0_8px_32px_rgb(0_0_0/0.08)]"
-          >
-            <button
-              type="button"
-              role="menuitem"
-              className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-tint focus-visible:bg-tint"
-              onClick={() => {
-                setAnchor(null);
-                onReport();
-              }}
-            >
-              신고하기
-            </button>
-          </div>,
-          document.body,
-        )}
-    </>
-  );
-}
-
 function ApplicantRow({
   job,
   item,
@@ -291,6 +188,8 @@ function ApplicantRow({
         <div className="flex flex-wrap items-center gap-2">
           {actions.accept !== 'hidden' && (
             <Button
+              variant="secondary"
+              size="sm"
               disabled={actions.accept === 'disabled'}
               onClick={() => onAction({ kind: 'accept', item })}
             >
@@ -298,12 +197,12 @@ function ApplicantRow({
             </Button>
           )}
           {actions.reject && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'reject', item })}>
+            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
               거절
             </Button>
           )}
           {actions.cancel && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'cancel', item })}>
+            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'cancel', item })}>
               취소
             </Button>
           )}
@@ -313,7 +212,9 @@ function ApplicantRow({
             </Link>
           )}
           <Review item={item} />
-          <RowMenu onReport={() => onAction({ kind: 'report', item })} />
+          <RowMenu
+            items={[{ label: '신고하기', onSelect: () => onAction({ kind: 'report', item }) }]}
+          />
         </div>
       </Td>
     </tr>
@@ -343,9 +244,7 @@ function ApplicantList({
   }
   if (applicants.data.totalElements === 0) {
     return (
-      <EmptyState
-        message={filtered ? '조건에 맞는 지원자가 없습니다.' : '아직 지원자가 없습니다.'}
-      />
+      <EmptyState message={filtered ? '조건에 맞는 지원자가 없어요.' : '아직 지원자가 없어요.'} />
     );
   }
   const close = () => setPending(null);
@@ -395,12 +294,12 @@ function Applicants({ job }: { job: JobDetail }) {
 
   return (
     <>
-      <section aria-label="공고 요약" className="flex flex-wrap items-center gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">{job.title}</h1>
-        <span className="text-base text-text tabular-nums">
-          {`수락 ${accepted} / 모집 ${headcount}명`}
-        </span>
-        <Badge {...JOB_STATUS[job.status]} />
+      <section aria-label="공고 요약">
+        <PageHeader
+          title={job.title}
+          badge={<Badge {...JOB_STATUS[job.status]} />}
+          description={`수락 ${accepted} / 모집 ${headcount}명`}
+        />
       </section>
       <div role="group" aria-label="보기" className="flex gap-2">
         <Button
@@ -469,7 +368,7 @@ function ApplicantsContent({ id }: { id: number }) {
 export function ApplicantsPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <ApplicantsContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );

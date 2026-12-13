@@ -37,7 +37,7 @@ export function useSettlements(params: SettlementsParams) {
 }
 
 export function useMarkPaid() {
-  const result = useActionResult('지급 완료로 표시했습니다.');
+  const result = useActionResult('지급 완료로 표시했어요');
   return useMutation({
     mutationFn: (settlementId: number) =>
       api<unknown>(`/api/settlements/${settlementId}/paid`, { method: 'POST' }),

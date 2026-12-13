@@ -192,10 +192,10 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(sent).toHaveLength(0);
   });
 
-  it('[APP-04] Given 조회 404, When 렌더, Then "지원을 찾을 수 없습니다."와 /my/jobs 링크다', async () => {
+  it('[APP-04] Given 조회 404, When 렌더, Then "지원을 찾을 수 없어요."와 /my/jobs 링크다', async () => {
     enter(attendanceApi({ detailStatus: 404 }));
 
-    expect(await screen.findByRole('heading', { name: '지원을 찾을 수 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '지원을 찾을 수 없어요.' })).toBeVisible();
     expect(screen.getByRole('link', { name: '내 공고로' })).toHaveAttribute('href', '/my/jobs');
   });
 
@@ -243,9 +243,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     enter(attendanceApi());
 
     expect(
-      await screen.findByText(
-        '처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리됩니다.',
-      ),
+      await screen.findByText('처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리돼요.'),
     ).toBeVisible();
   });
 
@@ -260,7 +258,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     await waitFor(() =>
       expect(within(rowOf(screen.getByText('2026-12-12'))).getByText('출근')).toBeVisible(),
     );
-    expect(await screen.findByText('출근 처리했습니다.')).toBeVisible();
+    expect(await screen.findByText('출근 처리했어요')).toBeVisible();
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
     expect(patch?.body).toEqual({ attendance: 'ATTENDED' });
@@ -334,7 +332,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(dialog.getByRole('heading', { name: '노쇼로 처리할까요?' })).toBeVisible();
     expect(
       dialog.getByText(
-        '2026-12-12 근무를 노쇼로 처리합니다. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어갑니다.',
+        '2026-12-12 근무를 노쇼로 처리해요. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.',
       ),
     ).toBeVisible();
     expect(sent.some((request) => request.method === 'PATCH')).toBe(false);
@@ -357,7 +355,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     await waitFor(() => expect(sent.some((request) => request.method === 'PATCH')).toBe(true));
-    expect(await screen.findByText('노쇼 처리했습니다.')).toBeVisible();
+    expect(await screen.findByText('노쇼 처리했어요')).toBeVisible();
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
     expect(patch?.body).toEqual({ attendance: 'NO_SHOW' });
@@ -452,7 +450,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(screen.getAllByText(/현장 확인 코드 /)).toHaveLength(1);
   });
 
-  it('[APP-04] (E-21) Given checkinAt 08:52인 근무, When [노쇼] 클릭, Then 확인 모달에 "작업자가 08:52에 출근을 신고했습니다."로 시작하는 문장이 보인다. checkinAt이 없으면 그 문장이 없다', async () => {
+  it('[APP-04] (E-21) Given checkinAt 08:52인 근무, When [노쇼] 클릭, Then 확인 모달에 "작업자가 08:52에 출근을 신고했어요."로 시작하는 문장이 보인다. checkinAt이 없으면 그 문장이 없다', async () => {
     const user = userEvent.setup();
     enter(
       attendanceApi({
@@ -468,12 +466,12 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await user.click(within(await row('2026-12-12')).getByRole('button', { name: '노쇼' }));
     expect(
-      within(screen.getByRole('alertdialog')).getByText(/^작업자가 08:52에 출근을 신고했습니다\./),
+      within(screen.getByRole('alertdialog')).getByText(/^작업자가 08:52에 출근을 신고했어요\./),
     ).toBeVisible();
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '취소' }));
 
     await user.click(within(await row('2026-12-11')).getByRole('button', { name: '노쇼' }));
-    expect(within(screen.getByRole('alertdialog')).queryByText(/출근을 신고했습니다/)).toBeNull();
+    expect(within(screen.getByRole('alertdialog')).queryByText(/출근을 신고했어요/)).toBeNull();
   });
 
   it('[APP-04] Given attendance DISPUTED, When 렌더, Then "이의 제기" 배지와 "관리자 확인 중"이 보이고 버튼이 없다', async () => {
@@ -554,7 +552,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     expect(
       await screen.findByText(
-        '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있고 관리자가 판정합니다.',
+        '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있고 관리자가 판정해요.',
       ),
     ).toBeVisible();
   });
@@ -571,7 +569,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     expect(
       await screen.findByText(
-        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어집니다.',
+        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.',
       ),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
@@ -584,7 +582,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await user.click(within(await row('2026-12-14')).getByRole('button', { name: '출근' }));
 
-    await screen.findByText('출근 처리했습니다.');
+    await screen.findByText('출근 처리했어요');
     expect(screen.queryByText(/이의 기한\(마지막 작업일 3일 뒤\)/)).not.toBeInTheDocument();
   });
 
@@ -610,7 +608,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     expect(
       await screen.findByText(
-        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어집니다.',
+        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.',
       ),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();

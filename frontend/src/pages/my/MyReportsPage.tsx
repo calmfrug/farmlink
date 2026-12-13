@@ -5,6 +5,8 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
+import { PageHeader } from '../../components/PageHeader';
+import { PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
@@ -55,7 +57,7 @@ function ReportList({
     return <AreaError error={reports.error} onRetry={() => void reports.refetch()} />;
   }
   if (reports.data.totalElements === 0) {
-    return <EmptyState message="접수한 신고가 없습니다." />;
+    return <EmptyState message="접수한 신고가 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -87,8 +89,8 @@ export function MyReportsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">내 신고</h1>
+    <div className={PAGE}>
+      <PageHeader title="내 신고" />
       {request.kind === 'ready' && (
         <ReportList
           params={Object.fromEntries(request.params)}

@@ -103,10 +103,10 @@ describe('내 신고 /my/reports', () => {
     expect(cells.queryAllByRole('button')).toEqual([]);
   });
 
-  it('[RPT-03] Given 0건, When 렌더, Then "접수한 신고가 없습니다."다', async () => {
+  it('[RPT-03] Given 0건, When 렌더, Then "접수한 신고가 없어요."다', async () => {
     enter(reportsApi([]));
 
-    expect(await screen.findByText('접수한 신고가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('접수한 신고가 없어요.')).toBeVisible();
   });
 
   it('[RPT-03] Given URL page=2, When 렌더, Then GET /api/reports/mine에 page=1이다', async () => {

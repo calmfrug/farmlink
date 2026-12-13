@@ -15,7 +15,8 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
-import { TRANSITION } from '../../components/styles';
+import { PageHeader } from '../../components/PageHeader';
+import { PAGE, TRANSITION } from '../../components/styles';
 import { formatDateTime } from '../../lib/date';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { notificationPath } from '../../lib/notifications';
@@ -80,7 +81,7 @@ function NotificationList({
     return <AreaError error={notifications.error} onRetry={() => void notifications.refetch()} />;
   }
   if (notifications.data.totalElements === 0) {
-    return <EmptyState message="알림이 없습니다." />;
+    return <EmptyState message="알림이 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -126,11 +127,8 @@ export function NotificationsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">알림</h1>
-        <MarkAllReadButton />
-      </div>
+    <div className={PAGE}>
+      <PageHeader title="알림" action={<MarkAllReadButton />} />
       {request.kind === 'ready' && (
         <NotificationList
           params={Object.fromEntries(request.params)}
