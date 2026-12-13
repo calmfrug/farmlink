@@ -44,6 +44,31 @@
     WHERE id = #{id} AND status = 'OFFERED'
   </update>
 
+  <update id="cancelBySystem">
+    UPDATE job_offer
+    SET status = 'CANCELED', canceled_by = 'SYSTEM', canceled_at = #{now}
+    WHERE id = #{id} AND status = 'OFFERED'
+  </update>
+
+  <select id="findOfferedIdsOfWorker" resultType="long">
+    SELECT id FROM job_offer WHERE worker_id = #{workerId} AND status = 'OFFERED'
+  </select>
+
+  <select id="findOfferedIdsOfPoster" resultType="long">
+    SELECT id FROM job_offer WHERE poster_id = #{posterId} AND status = 'OFFERED'
+  </select>
+
+  <select id="findOfferedIdsBetween" resultType="long">
+    SELECT id FROM job_offer
+    WHERE poster_id = #{posterId} AND worker_id = #{workerId} AND status = 'OFFERED'
+  </select>
+
+  <select id="findOfferedIdsOfJobs" resultType="long">
+    SELECT id FROM job_offer
+    WHERE status = 'OFFERED' AND job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <select id="existsOffered" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_offer

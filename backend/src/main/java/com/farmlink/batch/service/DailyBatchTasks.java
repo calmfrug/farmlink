@@ -3,6 +3,7 @@ package com.farmlink.batch.service;
 import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.job.service.JobService;
+import com.farmlink.seeker.service.JobOfferService;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 
@@ -12,19 +13,23 @@ public class DailyBatchTasks {
   private final JobService jobService;
   private final ApplicationService applicationService;
   private final AdminStatsService adminStatsService;
+  private final JobOfferService jobOfferService;
 
   public DailyBatchTasks(
       JobService jobService,
       ApplicationService applicationService,
-      AdminStatsService adminStatsService) {
+      AdminStatsService adminStatsService,
+      JobOfferService jobOfferService) {
     this.jobService = jobService;
     this.applicationService = applicationService;
     this.adminStatsService = adminStatsService;
+    this.jobOfferService = jobOfferService;
   }
 
   public long closeRecruiting(LocalDate targetDate) {
     return (long) jobService.closeExpired(targetDate)
-        + applicationService.cancelAppliedOfStartedJobs(targetDate);
+        + applicationService.cancelAppliedOfStartedJobs(targetDate)
+        + jobOfferService.cancelOfferedOfStartedJobs(targetDate);
   }
 
   public long noticeAttendance(LocalDate targetDate) {
