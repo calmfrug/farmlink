@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -171,6 +172,7 @@ class ApplicationAutoAttendConcurrencyTest extends SpyBeansIntegrationTestBase {
     } catch (BusinessException e) {
       return "BusinessException " + e.errorCode();
     } catch (RuntimeException e) {
+      DeadlockWatch.record(e);
       return e.getClass().getSimpleName() + ": " + e.getMessage();
     }
   }

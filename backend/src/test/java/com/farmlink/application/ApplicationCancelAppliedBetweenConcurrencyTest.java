@@ -6,13 +6,13 @@ import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -75,10 +75,11 @@ class ApplicationCancelAppliedBetweenConcurrencyTest extends IntegrationTestBase
       Future<String> block =
           executor.submit(() -> {
             suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
-            return outcome(() -> tx.execute(s -> applicationService.cancelAppliedBetween(a, b)));
+            return DeadlockWatch.outcome(
+                () -> tx.execute(s -> applicationService.cancelAppliedBetween(a, b)));
           });
       suspendOutcome =
-          outcome(() ->
+          DeadlockWatch.outcome(() ->
               tx.execute(s -> {
                 mapper.findByIdForUpdate(aToC);
                 suspendLocked.countDown();
@@ -117,14 +118,5 @@ class ApplicationCancelAppliedBetweenConcurrencyTest extends IntegrationTestBase
 
   private String status(long id) {
     return jdbc.queryForObject("SELECT status FROM job_application WHERE id = ?", String.class, id);
-  }
-
-  private static String outcome(Callable<?> call) {
-    try {
-      call.call();
-      return "OK";
-    } catch (Exception e) {
-      return e.getClass().getSimpleName() + ": " + e.getMessage();
-    }
   }
 }

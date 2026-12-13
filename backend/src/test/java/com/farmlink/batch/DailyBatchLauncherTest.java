@@ -18,6 +18,7 @@ import com.farmlink.batch.service.DailyBatchScheduler;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.support.BatchFixture;
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Clock;
 import java.time.Instant;
@@ -295,6 +296,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     } catch (BusinessException e) {
       return e.errorCode().name();
     } catch (RuntimeException e) {
+      DeadlockWatch.record(e);
       return e.getClass().getSimpleName() + ": " + e.getMessage();
     }
   }

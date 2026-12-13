@@ -7,13 +7,13 @@ import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -74,10 +74,11 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
       Future<String> batch =
           executor.submit(() -> {
             suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
-            return outcome(() -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
+            return DeadlockWatch.outcome(
+                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
           });
       suspendOutcome =
-          outcome(() ->
+          DeadlockWatch.outcome(() ->
               tx.execute(s -> {
                 mapper.findByIdForUpdate(aToStarted);
                 suspendLocked.countDown();
@@ -119,10 +120,11 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
       Future<String> batch =
           executor.submit(() -> {
             suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
-            return outcome(() -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
+            return DeadlockWatch.outcome(
+                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
           });
       suspendOutcome =
-          outcome(() ->
+          DeadlockWatch.outcome(() ->
               tx.execute(s -> {
                 mapper.findByIdForUpdate(appToJobHigh);
                 suspendLocked.countDown();
@@ -164,14 +166,5 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
 
   private String status(String table, long id) {
     return jdbc.queryForObject("SELECT status FROM " + table + " WHERE id = ?", String.class, id);
-  }
-
-  private static String outcome(Callable<?> call) {
-    try {
-      call.call();
-      return "OK";
-    } catch (Exception e) {
-      return e.getClass().getSimpleName() + ": " + e.getMessage();
-    }
   }
 }

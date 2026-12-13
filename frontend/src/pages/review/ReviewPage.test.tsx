@@ -328,6 +328,25 @@ describe('평가 /applications/:id/review 저장', () => {
     expect(currentLocation()).toBe('/applications/30/review');
   });
 
+  it('[REV-01] Given 저장이 400 INVALID_INPUT이고 fieldErrors에 comment, When [저장], Then 요청이 끝난 뒤 평가 내용 입력에 포커스가 있다', async () => {
+    const user = userEvent.setup();
+    enter(
+      reviewApi({
+        save: () =>
+          json(400, {
+            code: 'INVALID_INPUT',
+            message: '',
+            fieldErrors: [{ field: 'comment', message: '평가 내용이 너무 깁니다.' }],
+          }),
+      }),
+    );
+
+    await pickRating(user, 3);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(screen.getByLabelText('평가 내용 (선택)')).toHaveFocus());
+  });
+
   it('[REV-01] Given 저장이 409 DUPLICATE, When [저장], Then 3절 DUPLICATE 토스트 뒤 화면이 "평가 완료"로 바뀐다', async () => {
     const user = userEvent.setup();
     enter(

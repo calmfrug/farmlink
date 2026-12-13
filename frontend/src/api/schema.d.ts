@@ -1054,63 +1054,63 @@ export interface components {
         };
         ApplicationApplicantSummary: {
             /** Format: double */
-            avgRating?: number;
+            avgRating?: number | null;
             /** Format: int32 */
-            completedCount?: number;
-            gradeCode?: string;
+            completedCount: number;
+            gradeCode?: string | null;
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
             /** Format: int32 */
-            noShowCount90d?: number;
-            phone?: string;
+            noShowCount90d: number;
+            phone?: string | null;
         };
         ApplicationCancelRequest: {
             reason?: string;
         };
         ApplicationItem: {
             /** Format: date-time */
-            acceptedAt?: string;
+            acceptedAt?: string | null;
             applicant?: components["schemas"]["ApplicationApplicantSummary"];
             /** Format: date-time */
-            appliedAt?: string;
-            cancelReason?: string;
+            appliedAt: string;
+            cancelReason?: string | null;
             /** Format: date-time */
-            canceledAt?: string;
-            /** @enum {string} */
-            canceledBy?: "APPLICANT" | "POSTER" | "SYSTEM";
+            canceledAt?: string | null;
+            /** @enum {string|null} */
+            canceledBy?: "APPLICANT" | "POSTER" | "SYSTEM" | null;
             /** Format: date-time */
-            decidedAt?: string;
+            decidedAt?: string | null;
             /** Format: date-time */
-            finishedAt?: string;
+            finishedAt?: string | null;
             /** Format: int64 */
-            id?: number;
-            job?: components["schemas"]["ApplicationJobSummary"];
-            myReviewWritten?: boolean;
+            id: number;
+            job: components["schemas"]["ApplicationJobSummary"];
+            myReviewWritten: boolean;
             poster?: components["schemas"]["ApplicationPosterSummary"];
-            rejectReason?: string;
-            reviewable?: boolean;
+            rejectReason?: string | null;
+            reviewable: boolean;
             /** @enum {string} */
-            status?: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+            status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
         };
         ApplicationJobSummary: {
             /** Format: int32 */
-            dailyWage?: number;
+            dailyWage: number;
             /** Format: date */
-            firstWorkDate?: string;
+            firstWorkDate: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date */
-            lastWorkDate?: string;
+            lastWorkDate: string;
             /** @enum {string} */
-            status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
-            title?: string;
+            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            title: string;
         };
         ApplicationPosterSummary: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
-            phone?: string;
+            id: number;
+            name: string;
+            phone?: string | null;
         };
         ApplicationRejectRequest: {
             reason?: string;
@@ -1121,10 +1121,10 @@ export interface components {
         };
         AttendanceResult: {
             /** @enum {string} */
-            applicationStatus?: "ACCEPTED" | "COMPLETED" | "NO_SHOW";
-            schedule?: components["schemas"]["ScheduleItem"];
+            applicationStatus: "ACCEPTED" | "COMPLETED" | "NO_SHOW";
+            schedule: components["schemas"]["ScheduleItem"];
             /** Format: int64 */
-            settlementId?: number;
+            settlementId?: number | null;
         };
         BatchExecutionItem: {
             /** Format: date-time */
@@ -1794,52 +1794,52 @@ export interface components {
         };
         ScheduleItem: {
             /** Format: int64 */
-            applicationId?: number;
+            applicationId: number;
             /** @enum {string} */
-            attendance?: "PENDING" | "ATTENDED" | "NO_SHOW";
+            attendance: "PENDING" | "ATTENDED" | "NO_SHOW";
             /** Format: date-time */
-            checkedAt?: string;
-            /** @enum {string} */
-            checkedBy?: "POSTER" | "SYSTEM";
+            checkedAt?: string | null;
+            /** @enum {string|null} */
+            checkedBy?: "POSTER" | "SYSTEM" | null;
             /** Format: date-time */
-            checkinAt?: string;
-            checkinAvailable?: boolean;
-            checkinCode?: string;
-            /** @enum {string} */
-            checkinType?: "SELF" | "CODE";
-            codeInputAvailable?: boolean;
+            checkinAt?: string | null;
+            checkinAvailable: boolean;
+            checkinCode?: string | null;
+            /** @enum {string|null} */
+            checkinType?: "SELF" | "CODE" | null;
+            codeInputAvailable: boolean;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
-            noShowFrom?: string;
+            noShowFrom: string;
             /** Format: date */
-            workDate?: string;
+            workDate: string;
         };
         SettlementItem: {
             /** Format: int32 */
-            amount?: number;
+            amount: number;
             /** Format: int64 */
-            applicationId?: number;
+            applicationId: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int32 */
-            dailyWage?: number;
+            dailyWage: number;
             /** Format: int64 */
-            id?: number;
-            jobTitle?: string;
+            id: number;
+            jobTitle: string;
             /** Format: date-time */
-            paidAt?: string;
-            poster?: components["schemas"]["SettlementParty"];
+            paidAt?: string | null;
+            poster: components["schemas"]["SettlementParty"];
             /** @enum {string} */
-            status?: "UNPAID" | "PAID";
+            status: "UNPAID" | "PAID";
             /** Format: int32 */
-            workDays?: number;
-            worker?: components["schemas"]["SettlementParty"];
+            workDays: number;
+            worker: components["schemas"]["SettlementParty"];
         };
         SettlementParty: {
             /** Format: int64 */
-            id?: number;
-            name?: string;
+            id: number;
+            name: string;
         };
         SignupRequest: {
             agreePrivacy: boolean;

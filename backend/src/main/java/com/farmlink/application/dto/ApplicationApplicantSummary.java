@@ -1,10 +1,14 @@
 package com.farmlink.application.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
 public record ApplicationApplicantSummary(
-    Long id,
-    String name,
-    String phone,
-    String gradeCode,
-    Double avgRating,
-    int completedCount,
-    int noShowCount90d) {}
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) String name,
+    @Schema(nullable = true) String phone,
+    @Schema(nullable = true) String gradeCode,
+    @Schema(nullable = true) Double avgRating,
+    @Schema(requiredMode = REQUIRED) int completedCount,
+    @Schema(requiredMode = REQUIRED) int noShowCount90d) {}

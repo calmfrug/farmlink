@@ -1,6 +1,7 @@
 package com.farmlink.common.exception;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasSize;
@@ -15,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.ProbeSecurityConfig;
 import jakarta.validation.Valid;
@@ -56,6 +58,14 @@ import org.springframework.web.multipart.MultipartFile;
 class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
+
+  @Test
+  @DisplayName("교착 응답은 MockMvc를 지나며 DeadlockWatch에 기록되어 failIfAny가 실패한다")
+  void deadlockResponseIsWatched() throws Exception {
+    mockMvc.perform(get("/__probe__/deadlock")).andExpect(status().isConflict());
+
+    assertThatThrownBy(DeadlockWatch::failIfAny).isInstanceOf(AssertionError.class);
+  }
 
   @Test
   @DisplayName("문구 없는 BusinessException(NOT_FOUND)의 message는 표의 기본 message다")
@@ -195,6 +205,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"))
         .andExpect(jsonPath("$.message").value("잠시 후 다시 시도하세요."));
+    DeadlockWatch.clear();
   }
 
   @Test
@@ -204,6 +215,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/lock-timeout"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
+    DeadlockWatch.clear();
   }
 
   private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
@@ -351,6 +363,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/pessimistic"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
+    DeadlockWatch.clear();
   }
 
   @Test

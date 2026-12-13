@@ -4,18 +4,33 @@ import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { useToast } from '../../components/Toast';
-import { useForm } from '../../lib/useForm';
-import { newPasswordRule, required, type Rules } from '../../lib/validation';
+import { useForm, type Dependents } from '../../lib/useForm';
+import {
+  newPasswordConfirmRule,
+  newPasswordRule,
+  PASSWORD_HINT,
+  required,
+  type Rules,
+} from '../../lib/validation';
 
-const INITIAL: ChangePasswordRequest = { currentPassword: '', newPassword: '' };
+type PasswordValues = ChangePasswordRequest & { newPasswordConfirm: string };
 
-const RULES: Rules<ChangePasswordRequest> = {
+const INITIAL: PasswordValues = { currentPassword: '', newPassword: '', newPasswordConfirm: '' };
+
+const RULES: Rules<PasswordValues> = {
   currentPassword: [required],
   newPassword: [required, newPasswordRule],
+  newPasswordConfirm: [required, newPasswordConfirmRule],
 };
 
+const DEPENDENTS: Dependents<PasswordValues> = { newPassword: ['newPasswordConfirm'] };
+
+function toRequest(values: PasswordValues): ChangePasswordRequest {
+  return { currentPassword: values.currentPassword, newPassword: values.newPassword };
+}
+
 export function PasswordForm() {
-  const form = useForm(INITIAL, RULES);
+  const form = useForm(INITIAL, RULES, DEPENDENTS);
   const changePassword = useChangePassword();
   const toast = useToast();
 
@@ -25,7 +40,7 @@ export function PasswordForm() {
     if (!form.validateForSubmit(element)) {
       return;
     }
-    changePassword.mutate(form.values, {
+    changePassword.mutate(toRequest(form.values), {
       onSuccess: () => {
         form.reset();
         toast.show('비밀번호를 바꿨습니다.');
@@ -56,6 +71,17 @@ export function PasswordForm() {
         onChange={(event) => form.change('newPassword', event.target.value)}
         onBlur={() => form.blur('newPassword')}
         error={form.errors.newPassword}
+        hint={PASSWORD_HINT}
+      />
+      <Input
+        label="새 비밀번호 확인"
+        name="newPasswordConfirm"
+        type="password"
+        autoComplete="new-password"
+        value={form.values.newPasswordConfirm}
+        onChange={(event) => form.change('newPasswordConfirm', event.target.value)}
+        onBlur={() => form.blur('newPasswordConfirm')}
+        error={form.errors.newPasswordConfirm}
       />
       <Button type="submit" className="self-end" disabled={changePassword.isPending}>
         {changePassword.isPending ? '처리 중...' : '변경'}
