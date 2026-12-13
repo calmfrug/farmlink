@@ -17,6 +17,14 @@ const TABLE: readonly (readonly [string, string])[] = [
   ['SETTLEMENT_PAID', '/my/settlements?as=WORKER'],
 ];
 
+const ATTENDANCE_TABLE: readonly (readonly [string, string])[] = [
+  ['ATTENDANCE_NO_SHOW', '/my/applications'],
+  ['ATTENDANCE_DISPUTED', `/my/jobs/${JOB}/applicants`],
+  ['DISPUTE_RESULT_TO_POSTER', `/my/jobs/${JOB}/applicants`],
+  ['DISPUTE_RESULT_TO_WORKER', '/my/applications'],
+  ['AUTO_ATTENDANCE_SOON', `/my/jobs/${JOB}/applicants`],
+];
+
 describe('알림 이동 경로', () => {
   it.each(TABLE)('[NOT-01] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
     expect(notificationPath(type, JOB)).toBe(path);
@@ -29,13 +37,10 @@ describe('알림 이동 경로', () => {
     },
   );
 
-  it.each([
-    'ATTENDANCE_NO_SHOW',
-    'ATTENDANCE_DISPUTED',
-    'DISPUTE_RESULT_TO_POSTER',
-    'DISPUTE_RESULT_TO_WORKER',
-    'AUTO_ATTENDANCE_SOON',
-  ])('[NOT-01] Given 출근 관련 type %s, When 경로 함수 호출, Then S85 전까지 null이다', (type) => {
-    expect(notificationPath(type, JOB)).toBeNull();
-  });
+  it.each(ATTENDANCE_TABLE)(
+    '[NOT-02] Given type %s, When 경로 함수 호출, Then %s다',
+    (type, path) => {
+      expect(notificationPath(type, JOB)).toBe(path);
+    },
+  );
 });

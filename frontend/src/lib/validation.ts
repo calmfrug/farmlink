@@ -256,6 +256,13 @@ export const codeRule: Rule<string> = (value) => {
     : null;
 };
 
+const CHECKIN_CODE_FORMAT = /^\d{6}$/;
+
+export const checkinCodeRule: Rule<string> = (value) =>
+  value === '' || CHECKIN_CODE_FORMAT.test(value)
+    ? null
+    : '현장 확인 코드는 숫자 6자리로 입력하세요.';
+
 export const codeNameRule: Rule<string> = (value) => {
   if (value.trim() === '') {
     return REQUIRED_MESSAGE;

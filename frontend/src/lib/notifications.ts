@@ -16,6 +16,11 @@ const PATHS: Readonly<Record<string, PathOf>> = {
   QUESTION_RECEIVED: JOB_DETAIL,
   QUESTION_ANSWERED: JOB_DETAIL,
   SETTLEMENT_PAID: () => '/my/settlements?as=WORKER',
+  ATTENDANCE_NO_SHOW: MY_APPLICATIONS,
+  ATTENDANCE_DISPUTED: APPLICANTS,
+  DISPUTE_RESULT_TO_POSTER: APPLICANTS,
+  DISPUTE_RESULT_TO_WORKER: MY_APPLICATIONS,
+  AUTO_ATTENDANCE_SOON: APPLICANTS,
 };
 
 export function notificationPath(type: string, jobPostId: number): string | null {

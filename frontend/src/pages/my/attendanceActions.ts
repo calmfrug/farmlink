@@ -1,11 +1,12 @@
 import type { Attendance } from '../../api/hooks/useMyApplications';
 import type { ApplicationStatus } from '../../api/hooks/useJobs';
-import { addDays, formatDate, formatDateTime } from '../../lib/date';
+import { addDays, formatDate, formatTime } from '../../lib/date';
 
 export type ScheduleTarget = {
   workDate: string;
   attendance: Attendance;
   noShowFrom: string;
+  checkinType?: 'SELF' | 'CODE' | null;
 };
 
 export type NoShowAction = 'hidden' | 'enabled' | { waitsUntil: string };
@@ -31,13 +32,13 @@ export function attendanceActions(
   if (today < schedule.workDate) {
     return { attend: 'beforeWorkDate', noShow: 'hidden' };
   }
-  if (today > addDays(lastWorkDate, DISPUTE_DAYS)) {
+  if (schedule.checkinType === 'CODE' || today > addDays(lastWorkDate, DISPUTE_DAYS)) {
     return { attend: 'enabled', noShow: 'hidden' };
   }
   if (now.getTime() < Date.parse(schedule.noShowFrom)) {
     return {
       attend: 'enabled',
-      noShow: { waitsUntil: formatDateTime(schedule.noShowFrom).slice(-5) },
+      noShow: { waitsUntil: formatTime(schedule.noShowFrom) },
     };
   }
   return { attend: 'enabled', noShow: 'enabled' };

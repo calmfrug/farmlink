@@ -69,4 +69,18 @@ describe('attendanceActions', () => {
   it('[APP-04] (E-10) Given todayKst()가 job.lastWorkDate + 4일, When 판정, Then [노쇼]가 없고 [출근]은 있다', () => {
     expect(actions('2026-12-16T00:00:00')).toEqual({ attend: 'enabled', noShow: 'hidden' });
   });
+
+  it('[APP-04] (E-10) Given checkinType CODE인 오늘 PENDING 근무, When 판정, Then [출근]만 있고 [노쇼]가 없다', () => {
+    expect(actions('2026-12-12T12:00:00', schedule({ checkinType: 'CODE' }))).toEqual({
+      attend: 'enabled',
+      noShow: 'hidden',
+    });
+  });
+
+  it('[APP-04] (E-10) Given checkinType SELF인 오늘 PENDING 근무, When 판정, Then [출근] [노쇼]가 활성이다', () => {
+    expect(actions('2026-12-12T12:00:00', schedule({ checkinType: 'SELF' }))).toEqual({
+      attend: 'enabled',
+      noShow: 'enabled',
+    });
+  });
 });

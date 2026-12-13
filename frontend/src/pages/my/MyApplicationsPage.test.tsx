@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, type BoundFunctions, type queries } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -384,4 +384,357 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
       expect(requestsOf(fetchMock).some((request) => request.includes('/schedules'))).toBe(false);
     },
   );
+});
+
+type WorkSchedule = Record<string, unknown>;
+
+function work(id: number, workDate: string, overrides: WorkSchedule = {}): WorkSchedule {
+  return {
+    id,
+    applicationId: 31,
+    workDate,
+    attendance: 'PENDING',
+    checkedBy: null,
+    checkedAt: null,
+    noShowFrom: `${workDate}T09:00:00+09:00`,
+    checkinAvailable: false,
+    codeInputAvailable: true,
+    disputable: false,
+    dispute: null,
+    ...overrides,
+  };
+}
+
+function workApi({
+  schedules,
+  fail,
+  sent = [],
+}: {
+  schedules: readonly WorkSchedule[];
+  fail?: Response;
+  sent?: Sent[];
+}): ApiHandler {
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url.startsWith('/api/applications/mine?')) {
+      return Promise.resolve(json(200, page([ACCEPTED])));
+    }
+    if (method === 'GET' && url === '/api/applications/31/schedules') {
+      sent.push(request);
+      return Promise.resolve(json(200, schedules));
+    }
+    if (method === 'POST' && /^\/api\/schedules\/\d+\/(check-in|dispute)$/.test(url)) {
+      sent.push(request);
+      return Promise.resolve(fail ?? json(200, schedules[0]));
+    }
+    return undefined;
+  };
+}
+
+async function expand(): Promise<BoundFunctions<typeof queries>> {
+  const user = userEvent.setup();
+  const cells = within(await row('배 수확 일손'));
+  await user.click(cells.getByRole('button', { name: '근무일' }));
+  return within(await screen.findByRole('list', { name: '근무일' }));
+}
+
+function posts(sent: readonly Sent[]): Sent[] {
+  return sent.filter((request) => request.method === 'POST');
+}
+
+function schedulesRequests(sent: readonly Sent[]): number {
+  return sent.filter((request) => request.method === 'GET').length;
+}
+
+describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-04] (E-20) Given checkinAvailable true인 근무 행, When 펼치기, Then [출근 신고]가 보인다. false면 없다', async () => {
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { checkinAvailable: true }), work(702, '2099-12-12')],
+      }),
+    );
+    const list = await expand();
+
+    expect(
+      within(itemOf(list.getByText('2099-12-10'))).getByRole('button', { name: '출근 신고' }),
+    ).toBeVisible();
+    expect(
+      within(itemOf(list.getByText('2099-12-12'))).queryByRole('button', { name: '출근 신고' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] (E-20) Given [출근 신고] 모달, When 코드를 비우고 확인, Then 본문에 code가 없는 POST check-in을 보내고 토스트와 근무 목록 무효화다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(workApi({ schedules: [work(701, '2099-12-10', { checkinAvailable: true })], sent }));
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: '출근을 신고할까요?' })).toBeVisible();
+    expect(
+      dialog.getByText(
+        '구인자에게 받은 현장 확인 코드가 있으면 넣어 주세요. 코드 없이도 신고할 수 있습니다.',
+      ),
+    ).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(await screen.findByText('출근을 신고했습니다.')).toBeVisible();
+    expect(posts(sent)).toHaveLength(1);
+    expect(posts(sent)[0]?.url).toBe('/api/schedules/701/check-in');
+    expect(posts(sent)[0]?.body).toBeUndefined();
+    await waitFor(() => expect(schedulesRequests(sent)).toBe(2));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] (E-20) Given [출근 신고] 모달, When 코드 482913을 넣고 확인, Then 본문 code: "482913"을 보낸다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(workApi({ schedules: [work(701, '2099-12-10', { checkinAvailable: true })], sent }));
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '482913');
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    await waitFor(() => expect(posts(sent)).toHaveLength(1));
+    expect(posts(sent)[0]?.body).toEqual({ code: '482913' });
+  });
+
+  it('[APP-04] (E-20) Given 신고가 400 INVALID_INPUT(field code), When 확인, Then 입력 아래 서버 fieldErrors[].message가 보이고 모달이 닫히지 않는다', async () => {
+    const user = userEvent.setup();
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { checkinAvailable: true })],
+        fail: json(400, {
+          code: 'INVALID_INPUT',
+          message: '',
+          fieldErrors: [{ field: 'code', message: '현장 확인 코드가 맞지 않습니다.' }],
+        }),
+      }),
+    );
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '111111');
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(await dialog.findByText('현장 확인 코드가 맞지 않습니다.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('[APP-04] (E-20) Given codeInputAvailable false, When 모달 열기, Then 코드 입력이 없고 "코드 입력 횟수를 넘어 코드 없이 신고합니다."가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { checkinAvailable: true, codeInputAvailable: false })],
+      }),
+    );
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.queryByLabelText('현장 확인 코드 (선택)')).not.toBeInTheDocument();
+    expect(dialog.getByText('코드 입력 횟수를 넘어 코드 없이 신고합니다.')).toBeVisible();
+  });
+
+  it('[APP-04] (E-20) Given [출근 신고] 모달, When 숫자 5자리 코드를 넣고 확인, Then 요청하지 않고 code 문구가 보인다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(workApi({ schedules: [work(701, '2099-12-10', { checkinAvailable: true })], sent }));
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '48291');
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(await dialog.findByText('현장 확인 코드는 숫자 6자리로 입력하세요.')).toBeVisible();
+    expect(posts(sent)).toHaveLength(0);
+  });
+
+  it('[APP-04] Given checkinAt 08:47이고 checkinType CODE인 근무, When 펼치기, Then "출근 신고 08:47 (현장 확인)"이 보인다', async () => {
+    enter(
+      workApi({
+        schedules: [
+          work(701, '2099-12-10', {
+            checkinAt: '2099-12-10T08:47:00+09:00',
+            checkinType: 'CODE',
+          }),
+        ],
+      }),
+    );
+    const list = await expand();
+
+    expect(list.getByText('출근 신고 08:47 (현장 확인)')).toBeVisible();
+  });
+
+  it('[APP-04] (E-21) Given disputable true인 근무, When [이의 제기] 모달에서 사유를 적고 확인, Then POST dispute 본문 reason을 보내고 토스트다. 사유가 비면 요청하지 않는다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(workApi({ schedules: [work(701, '2099-12-10', { disputable: true })], sent }));
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '이의 제기' }));
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByRole('heading', { name: '노쇼 처리에 이의를 제기할까요?' })).toBeVisible();
+    expect(
+      dialog.getByText(
+        '관리자가 출근 신고 기록과 이의 사유를 보고 판정합니다. 이의가 기각되면 작업자 감점이 하나 더 붙습니다.',
+      ),
+    ).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '이의 제기' }));
+    expect(await dialog.findByText('필수 항목입니다. 값을 입력하거나 고르세요.')).toBeVisible();
+    expect(posts(sent)).toHaveLength(0);
+
+    await user.type(dialog.getByLabelText('이의 사유'), '현장에서 출근했습니다.');
+    await user.click(dialog.getByRole('button', { name: '이의 제기' }));
+
+    expect(await screen.findByText('이의를 제기했습니다.')).toBeVisible();
+    expect(posts(sent)[0]?.url).toBe('/api/schedules/701/dispute');
+    expect(posts(sent)[0]?.body).toEqual({ reason: '현장에서 출근했습니다.' });
+  });
+
+  it('[APP-04] (E-21) Given attendance DISPUTED이고 dispute.status RECEIVED, When 펼치기, Then "이의 제기" 배지와 "접수" 배지가 보인다. DISMISSED이고 adminComment가 있으면 "기각" 배지와 사유가 보인다', async () => {
+    const dispute = {
+      id: 1,
+      reason: '출근했습니다.',
+      createdAt: '2099-12-11T10:00:00+09:00',
+      processedAt: null,
+    };
+    enter(
+      workApi({
+        schedules: [
+          work(701, '2099-12-10', {
+            attendance: 'DISPUTED',
+            dispute: { ...dispute, status: 'RECEIVED', adminComment: null },
+          }),
+          work(702, '2099-12-12', {
+            attendance: 'NO_SHOW',
+            dispute: { ...dispute, status: 'DISMISSED', adminComment: '출근 기록이 없습니다.' },
+          }),
+        ],
+      }),
+    );
+    const list = await expand();
+
+    const received = within(itemOf(list.getByText('2099-12-10')));
+    expect(received.getByText('이의 제기')).toBeVisible();
+    expect(received.getByText('접수')).toBeVisible();
+    const dismissed = within(itemOf(list.getByText('2099-12-12')));
+    expect(dismissed.getByText('기각')).toBeVisible();
+    expect(dismissed.getByText('출근 기록이 없습니다.')).toBeVisible();
+  });
+
+  it('[APP-04] (E-21) Given dispute가 null인 근무, When 펼치기, Then 오류 없이 근무 행이 보이고 이의 배지가 없다', async () => {
+    enter(workApi({ schedules: [work(701, '2099-12-10', { dispute: null })] }));
+    const list = await expand();
+
+    const item = within(itemOf(list.getByText('2099-12-10')));
+    expect(item.getByText('미처리')).toBeVisible();
+    expect(item.queryByText('접수')).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given status ACCEPTED 지원, When [취소], Then 모달에 수락 취소 안내가 보인다. APPLIED면 없다', async () => {
+    const user = userEvent.setup();
+    enter(myApi());
+    await user.click(within(await row('배 수확 일손')).getByRole('button', { name: '취소' }));
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다.',
+      ),
+    ).toBeVisible();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
+
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '취소' }));
+
+    expect(
+      within(screen.getByRole('dialog')).queryByText(/수락된 지원을 취소하면/),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given 펼친 근무 영역, When 렌더, Then 근무 안내 문장이 보인다', async () => {
+    enter(workApi({ schedules: [work(701, '2099-12-10')] }));
+    await expand();
+
+    expect(
+      screen.getByText(
+        '근무 당일 출근을 신고해 두면 노쇼로 처리되었을 때 이의를 제기할 수 있습니다.',
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['출근 신고', { checkinAvailable: true }],
+    ['이의 제기', { disputable: true }],
+  ])(
+    '[APP-04] Given %s가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 근무 목록을 다시 불러온다',
+    async (name, flags) => {
+      const user = userEvent.setup();
+      const sent: Sent[] = [];
+      enter(
+        workApi({
+          schedules: [work(701, '2099-12-10', flags)],
+          fail: json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] }),
+          sent,
+        }),
+      );
+      const list = await expand();
+
+      await user.click(list.getByRole('button', { name }));
+      const dialog = within(screen.getByRole('dialog'));
+      if (name === '이의 제기') {
+        await user.type(dialog.getByLabelText('이의 사유'), '현장에서 출근했습니다.');
+      }
+      await user.click(dialog.getByRole('button', { name }));
+
+      expect(await screen.findByText(INVALID_STATE)).toBeVisible();
+      await waitFor(() => expect(schedulesRequests(sent)).toBe(2));
+    },
+  );
+
+  it('[APP-04] Given 이의가 400 INVALID_INPUT(field reason), When 확인, Then 입력 아래 서버 fieldErrors[].message가 보이고 모달이 닫히지 않는다', async () => {
+    const user = userEvent.setup();
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { disputable: true })],
+        fail: json(400, {
+          code: 'INVALID_INPUT',
+          message: '',
+          fieldErrors: [{ field: 'reason', message: '이미 이의가 접수된 근무입니다.' }],
+        }),
+      }),
+    );
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '이의 제기' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('이의 사유'), '현장에서 출근했습니다.');
+    await user.click(dialog.getByRole('button', { name: '이의 제기' }));
+
+    expect(await dialog.findByText('이미 이의가 접수된 근무입니다.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('[APP-04] Given checkedBy SYSTEM인 근무와 ADMIN인 근무, When 펼치기, Then "자동 처리"와 "관리자 판정"이 보인다', async () => {
+    enter(
+      workApi({
+        schedules: [
+          work(701, '2099-12-10', { attendance: 'ATTENDED', checkedBy: 'SYSTEM' }),
+          work(702, '2099-12-12', { attendance: 'ATTENDED', checkedBy: 'ADMIN' }),
+        ],
+      }),
+    );
+    const list = await expand();
+
+    expect(within(itemOf(list.getByText('2099-12-10'))).getByText('자동 처리')).toBeVisible();
+    expect(within(itemOf(list.getByText('2099-12-12'))).getByText('관리자 판정')).toBeVisible();
+  });
 });

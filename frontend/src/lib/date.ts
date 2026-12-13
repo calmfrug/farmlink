@@ -19,6 +19,8 @@ const kstDateTime = new Intl.DateTimeFormat('en-CA', {
   hourCycle: 'h23',
 });
 
+const TIME_LENGTH = 5;
+
 export function formatDate(value: string): string {
   return kstDate.format(new Date(value));
 }
@@ -29,6 +31,10 @@ export function formatDateTime(value: string): string {
   );
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.get(type) ?? '';
   return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}`;
+}
+
+export function formatTime(value: string): string {
+  return formatDateTime(value).slice(-TIME_LENGTH);
 }
 
 export function addDays(isoDate: string, days: number): string {

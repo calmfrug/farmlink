@@ -2,13 +2,16 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCancelApplication } from '../../api/hooks/useApplications';
 import {
+  useDispute,
   useMyApplications,
   useSchedules,
   type ApplicationView,
+  type ScheduleView,
 } from '../../api/hooks/useMyApplications';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
@@ -21,13 +24,18 @@ import { formatWon } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, CANCELED_BY } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { contactOf } from './applicantActions';
+import { CheckInModal } from './CheckInModal';
 import { myApplicationActions } from './myApplicationActions';
+import { ScheduleNotes } from './ScheduleNotes';
 
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
 };
 
 const COLUMNS = ['공고', '구인자', '작업 기간', '일당', '상태', '지원 시각', '처리'] as const;
+
+const SCHEDULE_NOTICE =
+  '근무 당일 출근을 신고해 두면 노쇼로 처리되었을 때 이의를 제기할 수 있습니다.';
 
 const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다.';
 
@@ -91,24 +99,76 @@ function Review({ item }: { item: ApplicationView }) {
   return null;
 }
 
+type Pending = { kind: 'checkIn' | 'dispute'; schedule: ScheduleView };
+
+function DisputeModal({
+  applicationId,
+  schedule,
+  onClose,
+}: {
+  applicationId: number;
+  schedule: ScheduleView;
+  onClose: () => void;
+}) {
+  const dispute = useDispute(applicationId);
+  return (
+    <ReasonModal
+      title="노쇼 처리에 이의를 제기할까요?"
+      description="관리자가 출근 신고 기록과 이의 사유를 보고 판정합니다. 이의가 기각되면 작업자 감점이 하나 더 붙습니다."
+      label="이의 사유"
+      mode="required"
+      confirmLabel="이의 제기"
+      pending={dispute.isPending}
+      onConfirm={(reason, options) =>
+        dispute.mutate(
+          { scheduleId: schedule.id, reason },
+          { onSuccess: options.onSuccess, onError: options.onError },
+        )
+      }
+      onClose={onClose}
+    />
+  );
+}
+
 function Schedules({ applicationId }: { applicationId: number }) {
   const schedules = useSchedules(applicationId, true);
+  const [pending, setPending] = useState<Pending | null>(null);
   if (schedules.isPending) {
     return <SkeletonRows rows={2} />;
   }
   if (schedules.isError) {
     return <AreaError error={schedules.error} onRetry={() => void schedules.refetch()} />;
   }
+  const close = () => setPending(null);
   return (
-    <ul aria-label="근무일" className="flex flex-col gap-2">
-      {schedules.data.map((schedule) => (
-        <li key={schedule.id} className="flex items-center gap-3">
-          <span className="tabular-nums">{schedule.workDate}</span>
-          <Badge {...ATTENDANCE[schedule.attendance]} />
-          {schedule.checkedBy === 'SYSTEM' && <span className="text-text-sub">자동 처리</span>}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-3">
+      <ul aria-label="근무일" className="flex flex-col gap-2">
+        {schedules.data.map((schedule) => (
+          <li key={schedule.id} className="flex flex-wrap items-center gap-3">
+            <span className="tabular-nums">{schedule.workDate}</span>
+            <Badge {...ATTENDANCE[schedule.attendance]} />
+            <ScheduleNotes schedule={schedule} />
+            {schedule.checkinAvailable && (
+              <Button variant="secondary" onClick={() => setPending({ kind: 'checkIn', schedule })}>
+                출근 신고
+              </Button>
+            )}
+            {schedule.disputable && (
+              <Button variant="secondary" onClick={() => setPending({ kind: 'dispute', schedule })}>
+                이의 제기
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm text-text-sub">{SCHEDULE_NOTICE}</p>
+      {pending?.kind === 'checkIn' && (
+        <CheckInModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
+      )}
+      {pending?.kind === 'dispute' && (
+        <DisputeModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
+      )}
+    </div>
   );
 }
 

@@ -170,3 +170,41 @@ export function useMarkAttendance(applicationId: number) {
     onError: (error) => attended.failed(error, keys),
   });
 }
+
+export type CheckIn = { scheduleId: number; code?: string };
+export type Dispute = { scheduleId: number; reason: string };
+
+function postJson(body: object | undefined): RequestInit {
+  return body === undefined
+    ? { method: 'POST' }
+    : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      };
+}
+
+export function useCheckIn(applicationId: number) {
+  const result = useActionResult('출근을 신고했습니다.', 'form');
+  const keys = [schedulesKey(applicationId)];
+  return useMutation({
+    mutationFn: ({ scheduleId, code }: CheckIn) =>
+      api<ScheduleItemResponse>(
+        `/api/schedules/${scheduleId}/check-in`,
+        postJson(code === undefined || code === '' ? undefined : { code }),
+      ),
+    onSuccess: () => result.succeeded(keys),
+    onError: (error) => result.failed(error, keys),
+  });
+}
+
+export function useDispute(applicationId: number) {
+  const result = useActionResult('이의를 제기했습니다.', 'form');
+  const keys = [schedulesKey(applicationId)];
+  return useMutation({
+    mutationFn: ({ scheduleId, reason }: Dispute) =>
+      api<ScheduleItemResponse>(`/api/schedules/${scheduleId}/dispute`, postJson({ reason })),
+    onSuccess: () => result.succeeded(keys),
+    onError: (error) => result.failed(error, keys),
+  });
+}
