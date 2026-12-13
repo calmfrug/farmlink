@@ -32,6 +32,7 @@ describe('labels', () => {
     ['출근', 'ATTENDED', '출근', 'success', ATTENDANCE],
     ['출근', 'NO_SHOW', '노쇼', 'danger', ATTENDANCE],
     ['출근', 'PENDING', '미처리', 'neutral', ATTENDANCE],
+    ['출근', 'DISPUTED', '이의 제기', 'warning', ATTENDANCE],
     ['신고', 'RECEIVED', '접수', 'warning', REPORT_STATUS],
     ['신고', 'ACCEPTED', '승인', 'success', REPORT_STATUS],
     ['신고', 'DISMISSED', '기각', 'neutral', REPORT_STATUS],

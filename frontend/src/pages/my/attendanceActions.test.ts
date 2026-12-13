@@ -31,7 +31,7 @@ describe('attendanceActions', () => {
     expect(actions('2026-12-11T23:59:00')).toEqual({ attend: 'beforeWorkDate', noShow: 'hidden' });
   });
 
-  it.each(['ATTENDED', 'NO_SHOW'] as const)(
+  it.each(['ATTENDED', 'NO_SHOW', 'DISPUTED'] as const)(
     '[APP-04] Given 근무 %s, When 판정, Then [출근] [노쇼]가 없다',
     (attendance) => {
       expect(actions('2026-12-12T12:00:00', schedule({ attendance }))).toEqual({

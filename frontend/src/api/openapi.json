@@ -1984,8 +1984,7 @@
             "type" : "boolean"
           },
           "dispute" : {
-            "$ref" : "#/components/schemas/ScheduleDispute",
-            "type" : "null"
+            "$ref" : "#/components/schemas/ScheduleDispute"
           },
           "id" : {
             "format" : "int64",

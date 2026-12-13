@@ -39,7 +39,7 @@ type Schedule = {
   id: number;
   applicationId: number;
   workDate: string;
-  attendance: 'PENDING' | 'ATTENDED' | 'NO_SHOW';
+  attendance: 'PENDING' | 'ATTENDED' | 'NO_SHOW' | 'DISPUTED';
   checkedBy: 'POSTER' | 'SYSTEM' | null;
   checkedAt: string | null;
   noShowFrom: string;
@@ -208,6 +208,16 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(within(await row('2026-12-10')).getByText('출근')).toBeVisible();
     expect(within(await row('2026-12-11')).getByText('노쇼')).toBeVisible();
     expect(within(await row('2026-12-12')).getByText('미처리')).toBeVisible();
+  });
+
+  it('[APP-04] Given 근무 DISPUTED가 든 응답, When 렌더, Then 목록이 뜨고 그 행은 "이의 제기" 배지에 버튼이 없다', async () => {
+    const disputed = schedule(604, '2026-12-12', { attendance: 'DISPUTED', checkedBy: 'POSTER' });
+    enter(attendanceApi({ schedules: [ATTENDED, disputed] }));
+
+    const disputedRow = within(await row('2026-12-12'));
+    expect(disputedRow.getByText('이의 제기')).toBeVisible();
+    expect(disputedRow.queryByRole('button')).toBeNull();
+    expect(within(await row('2026-12-10')).getByText('출근')).toBeVisible();
   });
 
   it('[APP-04] (E-01) Given checkedBy SYSTEM, When 렌더, Then "자동 처리" 글자가 보인다', async () => {
