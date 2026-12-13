@@ -195,6 +195,63 @@ class OpenApiExportTest extends IntegrationTestBase {
         .contains("null");
   }
 
+  @Test
+  @DisplayName("지원·근무·정산 응답 스키마는 항상 오는 필드를 required로, 비어 있을 수 있는 필드를 null 허용으로 드러낸다")
+  void applicationScheduleAndSettlementResponseSchemasExposeRequiredAndNullable() throws Exception {
+    export();
+    Map<String, Map<String, Map<String, Object>>> schemas = schemas();
+
+    assertThat(required(schemas, "ApplicationItem"))
+        .containsExactlyInAnyOrder(
+            "id", "status", "appliedAt", "job", "reviewable", "myReviewWritten");
+    assertThat(required(schemas, "ApplicationJobSummary"))
+        .containsExactlyInAnyOrder(
+            "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage");
+    assertThat(required(schemas, "ApplicationApplicantSummary"))
+        .containsExactlyInAnyOrder("id", "name", "completedCount", "noShowCount90d");
+    assertThat(required(schemas, "ApplicationPosterSummary"))
+        .containsExactlyInAnyOrder("id", "name");
+    assertThat(required(schemas, "ScheduleItem"))
+        .containsExactlyInAnyOrder(
+            "id",
+            "applicationId",
+            "workDate",
+            "attendance",
+            "noShowFrom",
+            "checkinAvailable",
+            "codeInputAvailable");
+    assertThat(required(schemas, "AttendanceResult"))
+        .containsExactlyInAnyOrder("schedule", "applicationStatus");
+    assertThat(required(schemas, "SettlementItem"))
+        .containsExactlyInAnyOrder(
+            "id",
+            "applicationId",
+            "jobTitle",
+            "poster",
+            "worker",
+            "dailyWage",
+            "workDays",
+            "amount",
+            "status",
+            "createdAt");
+    assertThat(required(schemas, "SettlementParty")).containsExactlyInAnyOrder("id", "name");
+
+    assertThat(property(schemas, "ApplicationItem", "decidedAt").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "ApplicationItem", "cancelReason").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "ApplicationApplicantSummary", "avgRating").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "ApplicationApplicantSummary", "phone").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "ScheduleItem", "checkinCode").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "AttendanceResult", "settlementId").get("type").toString())
+        .contains("null");
+    assertThat(property(schemas, "SettlementItem", "paidAt").get("type").toString())
+        .contains("null");
+  }
+
   private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
     Map<String, Object> doc =
         MAPPER.readValue(
