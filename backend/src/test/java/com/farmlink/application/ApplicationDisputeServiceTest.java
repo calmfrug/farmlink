@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -14,6 +15,7 @@ import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.DisputeRequest;
@@ -40,6 +42,7 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -102,6 +105,50 @@ class ApplicationDisputeServiceTest {
     assertInvalidState();
 
     verify(mapper, never()).findScheduleByIdForUpdate(any());
+  }
+
+  @Test
+  @DisplayName("[APP-04] (E-21) 그 근무의 작업자가 아닌 회원이 이의를 내면 403 FORBIDDEN이고 이의를 만들지 않는다")
+  void strangerIsForbidden() {
+    long stranger = 99L;
+    givenOwned(ApplicationStatus.ACCEPTED);
+
+    assertThatThrownBy(() -> service.dispute(SCHEDULE_ID, stranger, REQUEST))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).insertDispute(any());
+    verify(mapper, never()).markDisputed(any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-21) 이의는 일반 SELECT, 공고, 회원, 지원, 근무, 이의 INSERT 순으로 잠그고 이의 시각을 Clock으로 기록한다")
+  void locksInOrderAndRecordsClockTime() {
+    givenOwned(ApplicationStatus.ACCEPTED);
+    when(mapper.findScheduleByIdForUpdate(SCHEDULE_ID))
+        .thenReturn(schedule(Attendance.NO_SHOW, CheckedBy.POSTER, checkinAt()));
+
+    service.dispute(SCHEDULE_ID, WORKER_ID, REQUEST);
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(mapper).findScheduleOwner(SCHEDULE_ID);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).findScheduleByIdForUpdate(SCHEDULE_ID);
+    order.verify(mapper).markDisputed(SCHEDULE_ID);
+    order
+        .verify(mapper)
+        .insertDispute(
+            new NewDispute(
+                SCHEDULE_ID,
+                APPLICATION_ID,
+                WORKER_ID,
+                POSTER_ID,
+                "출근을 신고했습니다.",
+                LocalDateTime.of(2031, 4, 1, 10, 0),
+                LocalDateTime.of(2031, 4, 1, 12, 0)));
   }
 
   @Test

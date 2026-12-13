@@ -1,5 +1,7 @@
 package com.farmlink.notification.domain;
 
+import java.util.Map;
+
 public enum NotificationType {
   APPLICATION_RECEIVED("\"{title}\" 공고에 새 지원이 들어왔습니다."),
   APPLICATION_ACCEPTED("\"{title}\" 공고 지원이 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요."),
@@ -26,5 +28,13 @@ public enum NotificationType {
 
   public String message(String jobTitle) {
     return template.replace("{title}", jobTitle);
+  }
+
+  public String message(String jobTitle, Map<String, String> params) {
+    String message = message(jobTitle);
+    for (Map.Entry<String, String> param : params.entrySet()) {
+      message = message.replace("{" + param.getKey() + "}", param.getValue());
+    }
+    return message;
   }
 }

@@ -219,7 +219,10 @@ class OpenApiExportTest extends IntegrationTestBase {
             "attendance",
             "noShowFrom",
             "checkinAvailable",
-            "codeInputAvailable");
+            "codeInputAvailable",
+            "disputable");
+    assertThat(required(schemas, "ScheduleDispute"))
+        .containsExactlyInAnyOrder("id", "status", "reason", "createdAt");
     assertThat(required(schemas, "AttendanceResult"))
         .containsExactlyInAnyOrder("schedule", "applicationStatus");
     assertThat(required(schemas, "SettlementItem"))

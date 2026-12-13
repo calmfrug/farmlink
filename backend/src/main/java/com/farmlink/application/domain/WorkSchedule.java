@@ -20,10 +20,28 @@ public record WorkSchedule(
 
   private static final int DISPUTE_DEADLINE_DAYS = 3;
 
+  public boolean reportedNoShow() {
+    return attendance == Attendance.NO_SHOW && checkedBy == CheckedBy.POSTER && checkinAt != null;
+  }
+
   public boolean disputable(LocalDate lastWorkDate, LocalDate today) {
-    return attendance == Attendance.NO_SHOW
-        && checkedBy == CheckedBy.POSTER
-        && checkinAt != null
-        && !today.isAfter(lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS));
+    return reportedNoShow() && !today.isAfter(lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS));
+  }
+
+  public WorkSchedule withAttendance(
+      Attendance newAttendance, LocalDateTime newCheckedAt, CheckedBy newCheckedBy) {
+    return new WorkSchedule(
+        id,
+        applicationId,
+        workerId,
+        workDate,
+        newAttendance,
+        newCheckedAt,
+        newCheckedBy,
+        startTime,
+        checkinAt,
+        checkinType,
+        checkinCode,
+        checkinFailCount);
   }
 }

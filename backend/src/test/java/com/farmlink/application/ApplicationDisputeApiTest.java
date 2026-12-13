@@ -116,11 +116,20 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
   void invalidReason() throws Exception {
     long scheduleId = reportedNoShow(TODAY);
 
-    for (String reason : List.of("가", "   ", "가".repeat(501))) {
-      dispute(scheduleId, worker, reason)
+    Map<String, String> messages =
+        Map.of(
+            "가",
+            "사유는 2~500자로 입력하세요.",
+            "   ",
+            "필수 항목입니다. 값을 입력하거나 고르세요.",
+            "가".repeat(501),
+            "사유는 2~500자로 입력하세요.");
+    for (Map.Entry<String, String> invalid : messages.entrySet()) {
+      dispute(scheduleId, worker, invalid.getKey())
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-          .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"));
+          .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+          .andExpect(jsonPath("$.fieldErrors[0].message").value(invalid.getValue()));
     }
 
     assertThat(attendanceOf(scheduleId)).isEqualTo("NO_SHOW");
