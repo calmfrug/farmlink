@@ -50,8 +50,10 @@
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 4996 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 건수 `countSearch` poster | j | ref | `idx_job_post_status_poster` | 4996 | Using index |
+| | m | eq_ref | `PRIMARY` | 1 | Using where |
 
-- 건수는 검색어가 없을 때의 커버링 계획(`idx_job_post_status_poster`, Using index)이 깨진다. 설명 TEXT를 읽어야 하기 때문이다(ADR-047 "포기").
+- 건수는 all·title·content에서 검색어가 없을 때의 커버링 계획(`idx_job_post_status_poster`, Using index)이 깨진다. 설명 TEXT를 읽어야 하기 때문이다(ADR-047 "포기"). poster는 `member.name`만 거르므로 커버링 계획이 그대로다.
 - 목록 쿼리는 검색어가 있을 때만 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽게 한다. 힌트가 없으면 searchType=poster에서 옵티마이저가 `member`를 전체 훑고(type ALL, rows 4989) 임시 테이블과 filesort를 썼다. 건수 쿼리는 이미 `STRAIGHT_JOIN`이다(ADR-036).
 - 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=사과`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
 
