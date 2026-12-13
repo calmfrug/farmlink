@@ -43,6 +43,45 @@ export function useSeekerPostDetail(id: number) {
   });
 }
 
+export type SeekerSearchParams = Readonly<Record<string, string>>;
+export type SeekerSearchResult = MySeekerPostPage;
+
+export function useSeekerPostSearch(params: SeekerSearchParams) {
+  return useQuery({
+    queryKey: [...ROOT_KEY, 'search', params],
+    queryFn: async (): Promise<SeekerSearchResult> => {
+      const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(
+        `/api/seeker-posts?${new URLSearchParams(params).toString()}`,
+      );
+      return {
+        content: body.content ?? [],
+        totalElements: body.totalElements ?? 0,
+        totalPages: body.totalPages ?? 0,
+      };
+    },
+  });
+}
+
+export function useSendOffer(postId: number) {
+  const result = useActionResult('일을 제안했어요. 구직자가 응답하면 알려 드려요.');
+  const invalidate = useInvalidate();
+  const keys = [detailKey(postId)];
+  return useMutation({
+    mutationFn: (body: components['schemas']['JobOfferRequest']) =>
+      api<unknown>(`/api/seeker-posts/${postId}/offers`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      }),
+    onSuccess: () => result.succeeded(keys),
+    onError: async (error) => {
+      if (refreshesData(error)) {
+        await invalidate(keys);
+      }
+    },
+  });
+}
+
 export function useMySeekerPosts(params: MySeekerPostsParams) {
   return useQuery({
     queryKey: [...MINE_KEY, params],

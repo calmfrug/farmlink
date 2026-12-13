@@ -28,7 +28,9 @@ import { NotificationsPage } from '../pages/my/NotificationsPage';
 import { MyReportsPage } from '../pages/my/MyReportsPage';
 import { SettlementsPage } from '../pages/my/SettlementsPage';
 import { MemberProfilePage } from '../pages/members/MemberProfilePage';
+import { SeekerPostDetailPage } from '../pages/seekers/SeekerPostDetailPage';
 import { SeekerPostFormPage } from '../pages/seekers/SeekerPostFormPage';
+import { SeekerSearchPage } from '../pages/seekers/SeekerSearchPage';
 import { ReviewPage } from '../pages/review/ReviewPage';
 import { AdminLayout } from './AdminLayout';
 import { AppLayout } from './AppLayout';
@@ -79,6 +81,8 @@ export function AppRoutes() {
           <Route path="members/:id" element={<MemberProfilePage />} />
         </Route>
         <Route element={<RequireAuth />}>
+          <Route path="seekers" element={<SeekerSearchPage />} />
+          <Route path="seekers/:id" element={<SeekerPostDetailPage />} />
           <Route path="my" element={<MyPage />} />
         </Route>
         <Route path="*" element={<NotFound />} />

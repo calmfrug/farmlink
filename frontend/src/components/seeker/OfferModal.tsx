@@ -1,0 +1,161 @@
+import { useId, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
+import { ApiError } from '../../api/client';
+import { useJobDetail } from '../../api/hooks/useJobs';
+import { useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
+import { useSendOffer, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
+import { errorView } from '../../lib/errors';
+import { formatWon } from '../../lib/format';
+import { useForm } from '../../lib/useForm';
+import { offerMessageRule, type Rules } from '../../lib/validation';
+import { AreaError } from '../AreaError';
+import { Button } from '../Button';
+import { FormErrorBox } from '../FormErrorBox';
+import { SkeletonRows } from '../Skeleton';
+import { LINK } from '../styles';
+import { Textarea } from '../Textarea';
+import { useToast } from '../Toast';
+import { GlassModal } from '../ui/glass/GlassModal';
+
+type OfferValues = { message: string };
+
+const RULES: Rules<OfferValues> = { message: [offerMessageRule] };
+
+const MY_OPEN_JOBS = { status: 'OPEN' } as const;
+
+const SERVER_MESSAGE_CODES: readonly (string | null)[] = [
+  'DUPLICATE',
+  'BLOCKED',
+  'HEADCOUNT_FULL',
+  'INVALID_STATE',
+];
+
+function JobOption({
+  job,
+  availableDates,
+  selected,
+  onSelect,
+}: {
+  job: MyJob;
+  availableDates: readonly string[];
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const detail = useJobDetail(job.id);
+  const workDates = detail.data?.workDates ?? [];
+  const overlap = workDates.filter((date) => availableDates.includes(date)).length;
+  return (
+    <li>
+      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-bg p-3 text-sm text-text">
+        <input
+          type="radio"
+          name="jobPostId"
+          className="mt-1"
+          checked={selected}
+          onChange={onSelect}
+        />
+        <span className="flex flex-col gap-1">
+          <span className="font-semibold">{job.title}</span>
+          <span className="text-text-sub">
+            {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
+          </span>
+          {detail.isSuccess && (
+            <span className="text-text-sub">
+              {`겹치는 날 ${overlap}일 / 작업일 ${workDates.length}일`}
+            </span>
+          )}
+        </span>
+      </label>
+    </li>
+  );
+}
+
+export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose: () => void }) {
+  const formId = useId();
+  const toast = useToast();
+  const jobs = useMyJobs(MY_OPEN_JOBS);
+  const send = useSendOffer(post.id);
+  const form = useForm<OfferValues>({ message: '' }, RULES);
+  const [jobPostId, setJobPostId] = useState<number | null>(null);
+  const empty = jobs.isSuccess && jobs.data.content.length === 0;
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const element = event.currentTarget;
+    if (jobPostId === null || !form.validateForSubmit(element)) {
+      return;
+    }
+    const message = form.values.message.trim();
+    send.mutate(message === '' ? { jobPostId } : { jobPostId, message }, {
+      onSuccess: onClose,
+      onError: (error) => {
+        if (error instanceof ApiError && SERVER_MESSAGE_CODES.includes(error.code)) {
+          form.showFormError(error.message);
+        } else if (error instanceof ApiError && error.code === 'NOT_FOUND') {
+          toast.show(errorView(error, 'action').message, 'error');
+          onClose();
+        } else {
+          form.showError(error, element);
+        }
+      },
+    });
+  }
+
+  return (
+    <GlassModal
+      title="일 제안 보내기"
+      cancelLabel="닫기"
+      closeDisabled={send.isPending}
+      onClose={onClose}
+      actions={
+        <Button
+          type="submit"
+          form={formId}
+          className="flex-1"
+          disabled={send.isPending || jobPostId === null}
+        >
+          {send.isPending ? '처리 중...' : '제안 보내기'}
+        </Button>
+      }
+    >
+      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        {jobs.isPending && <SkeletonRows rows={2} />}
+        {jobs.isError && <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />}
+        {empty && (
+          <p className="text-sm text-text-sub">
+            제안하려면 모집중인 공고가 있어야 해요.{' '}
+            <Link to="/jobs/new" className={LINK}>
+              공고 등록
+            </Link>
+          </p>
+        )}
+        {jobs.isSuccess && !empty && (
+          <fieldset className="flex flex-col gap-2">
+            <legend className="mb-2 text-sm font-medium text-text-sub">제안할 공고</legend>
+            <ul className="flex flex-col gap-2">
+              {jobs.data.content.map((job) => (
+                <JobOption
+                  key={job.id}
+                  job={job}
+                  availableDates={post.availableDates}
+                  selected={jobPostId === job.id}
+                  onSelect={() => setJobPostId(job.id)}
+                />
+              ))}
+            </ul>
+          </fieldset>
+        )}
+        <Textarea
+          label="남길 말"
+          name="message"
+          value={form.values.message}
+          disabled={send.isPending}
+          onChange={(event) => form.change('message', event.target.value)}
+          onBlur={() => form.blur('message')}
+          error={form.errors.message}
+        />
+      </form>
+    </GlassModal>
+  );
+}

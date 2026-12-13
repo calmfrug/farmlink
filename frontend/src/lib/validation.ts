@@ -98,6 +98,9 @@ export const optionalNonNegativeIntRule: Rule<string> = (value) =>
 
 export const minWageRule: Rule<string> = optionalNonNegativeIntRule;
 
+export const maxWageRule: Rule<string> = (value) =>
+  value === '' || isNonNegativeInt(value) ? null : '희망 일당은 0 이상으로 입력해 주세요.';
+
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
 export function dateRangeRule(from: string, to: string): string | null {
@@ -186,6 +189,11 @@ export const availableDatesRule: Rule<readonly string[]> = (value) => {
 
 export const introRule: Rule<string> = (value) =>
   value.length > LIMITS.INTRO_MAX ? fill('소개는 {INTRO_MAX}자 이하로 입력해 주세요.') : null;
+
+export const offerMessageRule: Rule<string> = (value) =>
+  value.length > LIMITS.OFFER_MESSAGE_MAX
+    ? fill('남길 말은 {OFFER_MESSAGE_MAX}자 이하로 입력해 주세요.')
+    : null;
 
 const PHOTO_EXTENSION = /\.(jpe?g|png)$/i;
 const BYTES_PER_MB = 1024 * 1024;
