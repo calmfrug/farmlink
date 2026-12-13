@@ -1,0 +1,37 @@
+:root[data-seed-color-mode='light-only'],
+:root [data-seed-color-mode='light-only'] {
+  --seed-color-bg-layer-basement: #f4ede6;
+  --seed-color-bg-layer-default: #ffffff;
+  --seed-color-bg-brand-solid: #404f1d;
+  --seed-color-bg-brand-solid-pressed: #34411b;
+  --seed-color-stroke-brand-solid: #404f1d;
+  --seed-color-fg-brand: #404f1d;
+  --seed-color-fg-brand-contrast: #34411b;
+  --seed-color-fg-on-brand-solid: #f4ede6;
+  --seed-color-bg-brand-weak: #e2e7cc;
+  --seed-color-bg-brand-weak-pressed: #d5dcb6;
+  --seed-color-fg-neutral: #2f3326;
+  --seed-color-fg-neutral-muted: #42463a;
+  --seed-color-fg-neutral-subtle: #63665a;
+  --seed-color-bg-neutral-weak: #ebe2d6;
+  --seed-color-bg-neutral-weak-pressed: #e1d6c8;
+  --seed-color-fg-positive: #404f1d;
+  --seed-color-fg-positive-contrast: #3d4b1c;
+  --seed-color-bg-positive-weak: #e2e7cc;
+  --seed-color-fg-warning-contrast: #623f00;
+  --seed-color-bg-warning-weak: #f3e2c2;
+  --seed-color-fg-critical: #a1281e;
+  --seed-color-fg-critical-contrast: #791e16;
+  --seed-color-bg-critical-weak: #f5dcd6;
+  --seed-color-bg-critical-solid: #a1281e;
+  --seed-color-bg-critical-solid-pressed: #86211a;
+  --seed-color-stroke-critical-solid: #a1281e;
+  --seed-color-bg-neutral-solid: #2f3326;
+  --seed-color-bg-neutral-solid-pressed: #1f2219;
+  --seed-color-stroke-neutral-contrast: #2f3326;
+  --seed-color-fg-disabled: #63665a;
+}
+
+body {
+  font-family: 'Pretendard Variable', 'Pretendard', var(--seed-font-family);
+}

@@ -1,3 +1,4 @@
+import seedPlugin from '@seed-design/tailwind3-plugin';
 import type { Config } from 'tailwindcss';
 
 export default {
@@ -41,4 +42,5 @@ export default {
       },
     },
   },
+  plugins: [seedPlugin],
 } satisfies Config;
