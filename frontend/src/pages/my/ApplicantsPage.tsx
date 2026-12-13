@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
@@ -12,7 +13,7 @@ import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button } from '../../components/Button';
+import { Button, buttonClass } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
 import { Pagination } from '../../components/Pagination';
@@ -149,6 +150,111 @@ function Review({ item }: { item: ApplicantItem }) {
   return null;
 }
 
+function RowMenu({ onReport }: { onReport: () => void }) {
+  const [anchor, setAnchor] = useState<{ top: number; bottom: number; right: number } | null>(null);
+  const [above, setAbove] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const open = anchor !== null;
+
+  useLayoutEffect(() => {
+    if (anchor !== null && menu.current !== null) {
+      const height = menu.current.getBoundingClientRect().height;
+      setAbove(window.innerHeight - anchor.bottom < height + 8);
+    }
+  }, [anchor]);
+
+  useEffect(() => {
+    if (!open) {
+      return;
+    }
+    menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
+    function close() {
+      setAnchor(null);
+    }
+    function closeOnOutsidePointer(event: PointerEvent) {
+      const target = event.target;
+      if (
+        target instanceof Node &&
+        !trigger.current?.contains(target) &&
+        !menu.current?.contains(target)
+      ) {
+        close();
+      }
+    }
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        close();
+        trigger.current?.focus();
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsidePointer);
+    document.addEventListener('keydown', closeOnEscape);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsidePointer);
+      document.removeEventListener('keydown', closeOnEscape);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  function toggle() {
+    if (open || trigger.current === null) {
+      setAnchor(null);
+      return;
+    }
+    const rect = trigger.current.getBoundingClientRect();
+    setAbove(false);
+    setAnchor({ top: rect.top, bottom: rect.bottom, right: window.innerWidth - rect.right });
+  }
+
+  return (
+    <>
+      <button
+        ref={trigger}
+        type="button"
+        className={buttonClass('secondary')}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={toggle}
+      >
+        더보기
+      </button>
+      {anchor !== null &&
+        createPortal(
+          <div
+            ref={menu}
+            id={menuId}
+            role="menu"
+            style={
+              above
+                ? { bottom: window.innerHeight - anchor.top + 8, right: anchor.right }
+                : { top: anchor.bottom + 8, right: anchor.right }
+            }
+            className="fixed z-10 min-w-36 rounded-xl bg-surface p-1 shadow-[0_8px_32px_rgb(0_0_0/0.08)]"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-tint focus-visible:bg-tint"
+              onClick={() => {
+                setAnchor(null);
+                onReport();
+              }}
+            >
+              신고하기
+            </button>
+          </div>,
+          document.body,
+        )}
+    </>
+  );
+}
+
 function ApplicantRow({
   job,
   item,
@@ -206,9 +312,7 @@ function ApplicantRow({
             </Link>
           )}
           <Review item={item} />
-          <Button variant="secondary" onClick={() => onAction({ kind: 'report', item })}>
-            신고하기
-          </Button>
+          <RowMenu onReport={() => onAction({ kind: 'report', item })} />
         </div>
       </Td>
     </tr>

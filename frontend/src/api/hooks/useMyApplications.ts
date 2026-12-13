@@ -2,27 +2,14 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
-import { isApplicationStatus, type ApplicationStatus } from './useJobs';
+import type { ApplicationStatus } from './useJobs';
 
 type ApplicationItemResponse = components['schemas']['ApplicationItem'];
 type ApplicationPageResponse = components['schemas']['PageResponseApplicationItem'];
 type ScheduleItemResponse = components['schemas']['ScheduleItem'];
 type AttendanceResultResponse = components['schemas']['AttendanceResult'];
 
-export type ApplicationJob = {
-  id: number;
-  title: string;
-  firstWorkDate: string;
-  lastWorkDate: string;
-  dailyWage: number;
-};
-export type ApplicationView = Omit<
-  ApplicationItemResponse,
-  'id' | 'status' | 'job' | 'poster' | 'applicant'
-> & {
-  id: number;
-  status: ApplicationStatus;
-  job: ApplicationJob;
+export type ApplicationView = Omit<ApplicationItemResponse, 'poster' | 'applicant'> & {
   poster: components['schemas']['ApplicationPosterSummary'] | null;
   applicant: components['schemas']['ApplicationApplicantSummary'] | null;
 };
@@ -33,16 +20,8 @@ export type ApplicationViewPage = {
 };
 export type MyApplicationsParams = Readonly<Record<string, string>>;
 
-export type Attendance = 'PENDING' | 'ATTENDED' | 'NO_SHOW' | 'DISPUTED';
-export type ScheduleView = Omit<
-  ScheduleItemResponse,
-  'id' | 'workDate' | 'attendance' | 'noShowFrom'
-> & {
-  id: number;
-  workDate: string;
-  attendance: Attendance;
-  noShowFrom: string;
-};
+export type Attendance = ScheduleItemResponse['attendance'];
+export type ScheduleView = ScheduleItemResponse;
 export type AttendanceOutcome = {
   schedule: ScheduleView;
   applicationStatus: ApplicationStatus;
@@ -50,55 +29,13 @@ export type AttendanceOutcome = {
 };
 export type MarkAttendance = { scheduleId: number; attendance: 'ATTENDED' | 'NO_SHOW' };
 
-function isAttendance(value: unknown): value is Attendance {
-  return value === 'PENDING' || value === 'ATTENDED' || value === 'NO_SHOW' || value === 'DISPUTED';
-}
-
 function parseApplication(item: ApplicationItemResponse): ApplicationView {
-  const { id, status, job } = item;
-  if (
-    typeof id !== 'number' ||
-    !isApplicationStatus(status) ||
-    typeof job?.id !== 'number' ||
-    typeof job.title !== 'string' ||
-    typeof job.firstWorkDate !== 'string' ||
-    typeof job.lastWorkDate !== 'string' ||
-    typeof job.dailyWage !== 'number'
-  ) {
-    throw new Error(
-      '지원 응답에 id, status, job의 id·title·작업일·dailyWage 중 빠진 값이 있습니다.',
-    );
-  }
-  const { id: jobId, title, firstWorkDate, lastWorkDate, dailyWage } = job;
-  return {
-    ...item,
-    id,
-    status,
-    job: { id: jobId, title, firstWorkDate, lastWorkDate, dailyWage },
-    poster: item.poster ?? null,
-    applicant: item.applicant ?? null,
-  };
-}
-
-function parseSchedule(item: ScheduleItemResponse): ScheduleView {
-  const { id, workDate, attendance, noShowFrom } = item;
-  if (
-    typeof id !== 'number' ||
-    typeof workDate !== 'string' ||
-    !isAttendance(attendance) ||
-    typeof noShowFrom !== 'string'
-  ) {
-    throw new Error('근무 응답에 id, workDate, attendance, noShowFrom 중 빠진 값이 있습니다.');
-  }
-  return { ...item, id, workDate, attendance, noShowFrom };
+  return { ...item, poster: item.poster ?? null, applicant: item.applicant ?? null };
 }
 
 function parseOutcome(body: AttendanceResultResponse): AttendanceOutcome {
-  if (body.schedule === undefined || !isApplicationStatus(body.applicationStatus)) {
-    throw new Error('출근 처리 응답에 schedule, applicationStatus 중 빠진 값이 있습니다.');
-  }
   return {
-    schedule: parseSchedule(body.schedule),
+    schedule: body.schedule,
     applicationStatus: body.applicationStatus,
     settlementId: body.settlementId ?? null,
   };
@@ -136,9 +73,7 @@ export function useSchedules(applicationId: number, enabled: boolean) {
   return useQuery({
     queryKey: schedulesKey(applicationId),
     queryFn: async () =>
-      (await api<ScheduleItemResponse[]>(`/api/applications/${applicationId}/schedules`)).map(
-        parseSchedule,
-      ),
+      await api<ScheduleItemResponse[]>(`/api/applications/${applicationId}/schedules`),
     enabled,
   });
 }

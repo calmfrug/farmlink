@@ -1,5 +1,4 @@
 import { useQuery } from '@tanstack/react-query';
-import { APPLICATION_STATUS } from '../../lib/labels';
 import { api } from '../client';
 import type { components } from '../schema';
 
@@ -33,10 +32,6 @@ export function useJobSearch(params: JobSearchParams) {
     queryKey: ['jobs', 'search', params],
     queryFn: () => fetchJobSearch(params),
   });
-}
-
-export function isApplicationStatus(value: unknown): value is ApplicationStatus {
-  return typeof value === 'string' && Object.hasOwn(APPLICATION_STATUS, value);
 }
 
 export function parseJobDetail(body: JobDetailResponse): JobDetail {

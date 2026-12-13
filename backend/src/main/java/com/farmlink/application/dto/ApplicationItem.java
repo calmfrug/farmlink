@@ -19,7 +19,7 @@ public record ApplicationItem(
     @Schema(nullable = true) String cancelReason,
     @Schema(nullable = true) String rejectReason,
     @Schema(requiredMode = REQUIRED) ApplicationJobSummary job,
-    ApplicationPosterSummary poster,
-    ApplicationApplicantSummary applicant,
+    @Schema(nullable = true) ApplicationPosterSummary poster,
+    @Schema(nullable = true) ApplicationApplicantSummary applicant,
     @Schema(requiredMode = REQUIRED) boolean reviewable,
     @Schema(requiredMode = REQUIRED) boolean myReviewWritten) {}

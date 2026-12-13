@@ -6,19 +6,7 @@ import { useActionResult } from './useApplications';
 type SettlementItemResponse = components['schemas']['SettlementItem'];
 type SettlementPageResponse = components['schemas']['PageResponseSettlementItem'];
 
-export type SettlementParty = { id: number; name: string };
-export type SettlementView = {
-  id: number;
-  jobTitle: string;
-  poster: SettlementParty;
-  worker: SettlementParty;
-  dailyWage: number;
-  workDays: number;
-  amount: number;
-  status: 'UNPAID' | 'PAID';
-  paidAt: string | null;
-  createdAt: string;
-};
+export type SettlementView = Omit<SettlementItemResponse, 'paidAt'> & { paidAt: string | null };
 export type SettlementViewPage = {
   content: SettlementView[];
   totalElements: number;
@@ -26,40 +14,8 @@ export type SettlementViewPage = {
 };
 export type SettlementsParams = Readonly<Record<string, string>>;
 
-function party(value: components['schemas']['SettlementParty'] | undefined): SettlementParty {
-  if (typeof value?.id !== 'number' || typeof value.name !== 'string') {
-    throw new Error('정산 응답의 poster, worker에 id, name 중 빠진 값이 있습니다.');
-  }
-  return { id: value.id, name: value.name };
-}
-
 function parseSettlement(item: SettlementItemResponse): SettlementView {
-  const { id, jobTitle, dailyWage, workDays, amount, status, createdAt } = item;
-  if (
-    typeof id !== 'number' ||
-    typeof jobTitle !== 'string' ||
-    typeof dailyWage !== 'number' ||
-    typeof workDays !== 'number' ||
-    typeof amount !== 'number' ||
-    (status !== 'UNPAID' && status !== 'PAID') ||
-    typeof createdAt !== 'string'
-  ) {
-    throw new Error(
-      '정산 응답에 id, jobTitle, dailyWage, workDays, amount, status, createdAt 중 빠진 값이 있습니다.',
-    );
-  }
-  return {
-    id,
-    jobTitle,
-    poster: party(item.poster),
-    worker: party(item.worker),
-    dailyWage,
-    workDays,
-    amount,
-    status,
-    paidAt: item.paidAt ?? null,
-    createdAt,
-  };
+  return { ...item, paidAt: item.paidAt ?? null };
 }
 
 const SETTLEMENTS_KEY: QueryKey = ['settlements'];

@@ -115,7 +115,11 @@
             "type" : [ "string", "null" ]
           },
           "applicant" : {
-            "$ref" : "#/components/schemas/ApplicationApplicantSummary"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ApplicationApplicantSummary"
+            }, {
+              "type" : "null"
+            } ]
           },
           "appliedAt" : {
             "format" : "date-time",
@@ -151,7 +155,11 @@
             "type" : "boolean"
           },
           "poster" : {
-            "$ref" : "#/components/schemas/ApplicationPosterSummary"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ApplicationPosterSummary"
+            }, {
+              "type" : "null"
+            } ]
           },
           "rejectReason" : {
             "type" : [ "string", "null" ]
@@ -225,7 +233,11 @@
       "AttendanceDisputeAdminDetail" : {
         "properties" : {
           "admin" : {
-            "$ref" : "#/components/schemas/DisputeMemberRef"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/DisputeMemberRef"
+            }, {
+              "type" : "null"
+            } ]
           },
           "adminComment" : {
             "type" : [ "string", "null" ]
@@ -1829,7 +1841,11 @@
       "ReportAdminDetail" : {
         "properties" : {
           "admin" : {
-            "$ref" : "#/components/schemas/ReportAdminSummary"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ReportAdminSummary"
+            }, {
+              "type" : "null"
+            } ]
           },
           "adminComment" : {
             "type" : [ "string", "null" ]
@@ -2165,7 +2181,11 @@
             "type" : "boolean"
           },
           "dispute" : {
-            "$ref" : "#/components/schemas/ScheduleDispute"
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ScheduleDispute"
+            }, {
+              "type" : "null"
+            } ]
           },
           "id" : {
             "format" : "int64",

@@ -1151,7 +1151,7 @@ export interface components {
         ApplicationItem: {
             /** Format: date-time */
             acceptedAt?: string | null;
-            applicant?: components["schemas"]["ApplicationApplicantSummary"];
+            applicant?: components["schemas"]["ApplicationApplicantSummary"] | null;
             /** Format: date-time */
             appliedAt: string;
             cancelReason?: string | null;
@@ -1167,7 +1167,7 @@ export interface components {
             id: number;
             job: components["schemas"]["ApplicationJobSummary"];
             myReviewWritten: boolean;
-            poster?: components["schemas"]["ApplicationPosterSummary"];
+            poster?: components["schemas"]["ApplicationPosterSummary"] | null;
             rejectReason?: string | null;
             reviewable: boolean;
             /** @enum {string} */
@@ -1196,7 +1196,7 @@ export interface components {
             reason?: string;
         };
         AttendanceDisputeAdminDetail: {
-            admin?: components["schemas"]["DisputeMemberRef"];
+            admin?: components["schemas"]["DisputeMemberRef"] | null;
             adminComment?: string | null;
             /** Format: int64 */
             applicationId: number;
@@ -1842,7 +1842,7 @@ export interface components {
             reason: string;
         };
         ReportAdminDetail: {
-            admin?: components["schemas"]["ReportAdminSummary"];
+            admin?: components["schemas"]["ReportAdminSummary"] | null;
             adminComment?: string | null;
             /** Format: int64 */
             applicationId?: number | null;
@@ -1978,7 +1978,7 @@ export interface components {
             checkinType?: "SELF" | "CODE" | null;
             codeInputAvailable: boolean;
             disputable: boolean;
-            dispute?: components["schemas"]["ScheduleDispute"];
+            dispute?: components["schemas"]["ScheduleDispute"] | null;
             /** Format: int64 */
             id: number;
             /** Format: date-time */
