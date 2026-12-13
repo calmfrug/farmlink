@@ -10,7 +10,7 @@ test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
     await modal.getByLabel('비밀번호').fill(SEED_PASSWORD);
     await modal.getByRole('button', { name: '탈퇴하기' }).click();
 
-    await expect(modal.getByText('진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다.')).toBeVisible();
+    await expect(modal.getByText('진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요.')).toBeVisible();
     await expect(modal.getByRole('link', { name: '내 공고' })).toHaveAttribute('href', '/my/jobs');
     await expect(modal.getByRole('link', { name: '내 지원' })).toHaveAttribute('href', '/my/applications');
     await expect(modal.getByRole('link', { name: '정산' })).toHaveAttribute('href', '/my/settlements');
