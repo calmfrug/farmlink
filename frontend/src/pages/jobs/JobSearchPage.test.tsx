@@ -623,4 +623,58 @@ describe('공고 검색 /jobs', () => {
     );
     expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('');
   });
+
+  it('[JOB-03] Given URL 기간 오류로 영역이 펼쳐짐, When [조건 검색], Then 영역이 접히고 aria-expanded가 false이며 다시 누르면 펼쳐진다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?dateFrom=2026-12-20&dateTo=2026-12-10');
+    const toggle = await screen.findByRole('button', { name: /^조건 검색/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('작업일 시작')).not.toBeVisible();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('작업일 시작')).toBeVisible();
+  });
+
+  it('[JOB-03] Given 영역이 접힌 채 최소 일당 abc, When 검색어 줄에서 제출, Then 영역이 펴진 뒤 최소 일당에 포커스가 간다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    await openConditions(user);
+    await user.type(screen.getByLabelText('최소 일당'), 'abc');
+    await openConditions(user);
+    expect(screen.getByLabelText('최소 일당')).not.toBeVisible();
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+    const focused: { name: string; hidden: boolean }[] = [];
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      focused.push({
+        name: this.getAttribute('name') ?? '',
+        hidden: this.closest('[hidden]') !== null,
+      });
+    });
+
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '{Enter}');
+
+    await waitFor(() => expect(screen.getByLabelText('최소 일당')).toBeVisible());
+    expect(focused.filter((call) => call.name === 'minWage').at(-1)).toEqual({
+      name: 'minWage',
+      hidden: false,
+    });
+    vi.restoreAllMocks();
+  });
+
+  it('[JOB-03] Given URL searchType=all, When 렌더, Then 요청에 searchType이 없다', async () => {
+    const { fetchMock } = enter('/jobs?keyword=사과&searchType=all');
+
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
+      { page: '0', keyword: '사과' },
+    ]);
+  });
 });

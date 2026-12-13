@@ -93,4 +93,14 @@ describe('listParams', () => {
     });
     expect(parseListQuery(new URLSearchParams('keyword=abc'), schema).values).toEqual({});
   });
+
+  it('(ID 없음) Given text 규칙에 max 2, When NBSP·FEFF를 앞에 붙인 3자 값, Then 백엔드 strip()과 같이 공백으로 세지 않아 그 키를 무시한다', () => {
+    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 2 } } };
+
+    expect(parseListQuery(new URLSearchParams('keyword=%C2%A0ab'), schema).values).toEqual({});
+    expect(parseListQuery(new URLSearchParams('keyword=%EF%BB%BFab'), schema).values).toEqual({});
+    expect(parseListQuery(new URLSearchParams('keyword=%C2%A0'), schema).values).toEqual({
+      keyword: '\u00a0',
+    });
+  });
 });
