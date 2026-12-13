@@ -29,12 +29,13 @@ function CancelModal({ applicationId, onClose }: { applicationId: number; onClos
       onClose={onClose}
       actions={
         <Button
+          pending={cancel.isPending}
           variant="danger"
           className="flex-1"
           disabled={cancel.isPending}
           onClick={() => cancel.mutate({ applicationId }, { onSettled: onClose })}
         >
-          {cancel.isPending ? '처리 중...' : '지원 취소'}
+          지원 취소
         </Button>
       }
     />
@@ -67,12 +68,13 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
       case 'apply':
         return (
           <Button
+            pending={apply.isPending}
             size="lg"
             className="w-full"
             disabled={apply.isPending}
             onClick={() => apply.mutate()}
           >
-            {apply.isPending ? '처리 중...' : '지원하기'}
+            지원하기
           </Button>
         );
       case 'cancel': {

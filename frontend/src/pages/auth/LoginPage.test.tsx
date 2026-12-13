@@ -188,7 +188,7 @@ describe('로그인 화면', () => {
     await submitLogin();
 
     expect(submit).toBeDisabled();
-    expect(submit).toHaveTextContent('처리 중...');
+    expect(submit).toHaveAttribute('aria-busy', 'true');
   });
 
   it('[MEM-02] Given ?signup=1, When 로그인 화면 렌더, Then 폼 위에 "가입했습니다. 로그인하세요."가 보인다', async () => {

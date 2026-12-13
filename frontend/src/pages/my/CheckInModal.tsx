@@ -52,8 +52,14 @@ export function CheckInModal({
       closeDisabled={checkIn.isPending}
       onClose={onClose}
       actions={
-        <Button type="submit" form={formId} className="flex-1" disabled={checkIn.isPending}>
-          {checkIn.isPending ? '처리 중...' : '출근 신고'}
+        <Button
+          pending={checkIn.isPending}
+          type="submit"
+          form={formId}
+          className="flex-1"
+          disabled={checkIn.isPending}
+        >
+          출근 신고
         </Button>
       }
     >

@@ -7,6 +7,13 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 Object.assign(URL, { createObjectURL: () => 'blob:jsdom', revokeObjectURL: () => {} });
 
+class ResizeObserverStub {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+Object.assign(globalThis, { ResizeObserver: ResizeObserverStub });
+
 afterEach(() => {
   cleanup();
 });

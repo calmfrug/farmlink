@@ -83,8 +83,14 @@ export function LoginPage() {
           onBlur={() => form.blur('password')}
           error={form.errors.password}
         />
-        <Button type="submit" size="lg" className="w-full" disabled={login.isPending || locked}>
-          {login.isPending ? '처리 중...' : '로그인'}
+        <Button
+          pending={login.isPending}
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={login.isPending || locked}
+        >
+          로그인
         </Button>
       </form>
       <p className="mt-4 text-sm text-text-sub">

@@ -8,7 +8,7 @@ import {
   type SeekerSearchParams,
 } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
-import { Button, buttonClass } from '../../components/Button';
+import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
@@ -260,9 +260,7 @@ export function SeekerSearchPage() {
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-2xl font-bold tracking-tight text-text">구직자 찾기</h1>
         {auth.status === 'member' && auth.me.memberType === 'USER' && (
-          <Link to="/seekers/new" className={buttonClass()}>
-            구직 글 쓰기
-          </Link>
+          <LinkButton to="/seekers/new">구직 글 쓰기</LinkButton>
         )}
       </div>
       {codes.status === 'loading' && <SkeletonRows />}

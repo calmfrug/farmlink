@@ -189,12 +189,13 @@ function ProcessForm({ dispute }: { dispute: DisputeDetail }) {
           onClose={() => setConfirming(null)}
           actions={
             <Button
+              pending={pending}
               variant="danger"
               className="flex-1"
               disabled={pending}
               onClick={() => confirm(confirming)}
             >
-              {pending ? '처리 중...' : CONFIRM[confirming].label}
+              {CONFIRM[confirming].label}
             </Button>
           }
         />

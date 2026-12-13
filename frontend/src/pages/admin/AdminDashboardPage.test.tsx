@@ -274,15 +274,16 @@ describe('관리자 대시보드', () => {
     expect(Object.fromEntries(paramsOf(line))).toEqual({ from: '2026-11-01', to: '2026-11-30' });
   });
 
-  it('[ADM-03] Given 내려받는 중, When 응답 대기, Then 버튼이 "처리 중..."이고 비활성이다', async () => {
+  it('[ADM-03] Given 내려받는 중, When 응답 대기, Then 버튼이 처리 중 표시이고 비활성이다', async () => {
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
     enter(dashboardApi({ excel: () => new Promise<Response>(() => {}) }));
     await screen.findByRole('cell', { name: '경상북도' });
 
     await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
 
-    const busy = await screen.findByRole('button', { name: '처리 중...' });
-    expect(busy).toBeDisabled();
+    const busy = screen.getByRole('button', { name: '통계 엑셀' });
+    await waitFor(() => expect(busy).toBeDisabled());
+    expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(saved).toEqual([]);
   });
 

@@ -167,8 +167,14 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
       closeDisabled={update.isPending}
       onClose={onClose}
       actions={
-        <Button type="submit" form={formId} className="flex-1" disabled={update.isPending}>
-          {update.isPending ? '처리 중...' : '저장'}
+        <Button
+          pending={update.isPending}
+          type="submit"
+          form={formId}
+          className="flex-1"
+          disabled={update.isPending}
+        >
+          저장
         </Button>
       }
     >
@@ -259,8 +265,14 @@ export function GradeModal({ member, onClose }: ModalProps) {
       closeDisabled={assign.isPending}
       onClose={onClose}
       actions={
-        <Button type="submit" form={formId} className="flex-1" disabled={assign.isPending}>
-          {assign.isPending ? '처리 중...' : '지정'}
+        <Button
+          pending={assign.isPending}
+          type="submit"
+          form={formId}
+          className="flex-1"
+          disabled={assign.isPending}
+        >
+          지정
         </Button>
       }
     >

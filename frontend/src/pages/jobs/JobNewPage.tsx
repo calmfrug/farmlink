@@ -128,8 +128,8 @@ export function JobNewPage() {
           >
             취소
           </Button>
-          <Button type="submit" size="lg" className="flex-1" disabled={busy}>
-            {busy ? '처리 중...' : '등록 요청'}
+          <Button pending={busy} type="submit" size="lg" className="flex-1" disabled={busy}>
+            등록 요청
           </Button>
         </div>
       </form>

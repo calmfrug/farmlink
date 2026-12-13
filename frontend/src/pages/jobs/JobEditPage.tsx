@@ -278,12 +278,13 @@ function JobEditForm({
             취소
           </Button>
           <Button
+            pending={update.isPending}
             type="submit"
             size="lg"
             className="flex-1"
             disabled={unchanged || update.isPending || photoBusy}
           >
-            {update.isPending ? '처리 중...' : '저장'}
+            저장
           </Button>
         </div>
       </form>

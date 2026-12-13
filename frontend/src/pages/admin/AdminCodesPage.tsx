@@ -139,8 +139,8 @@ function CreateRow({ group }: { group: CodeGroup }) {
         onBlur={() => form.blur('sortOrder')}
         error={form.errors.sortOrder}
       />
-      <Button type="submit" className="mt-7" disabled={create.isPending}>
-        {create.isPending ? '처리 중...' : '추가'}
+      <Button pending={create.isPending} type="submit" className="mt-7" disabled={create.isPending}>
+        추가
       </Button>
     </form>
   );
@@ -235,8 +235,13 @@ function EditRow({
             <option value="Y">{USE_YN.Y}</option>
             <option value="N">{USE_YN.N}</option>
           </Select>
-          <Button type="submit" className="mt-7" disabled={update.isPending}>
-            {update.isPending ? '처리 중...' : '저장'}
+          <Button
+            pending={update.isPending}
+            type="submit"
+            className="mt-7"
+            disabled={update.isPending}
+          >
+            저장
           </Button>
           <Button
             variant="secondary"

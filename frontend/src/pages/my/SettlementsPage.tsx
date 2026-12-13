@@ -48,11 +48,12 @@ function PaidModal({ item, onClose }: { item: SettlementView; onClose: () => voi
       onClose={onClose}
       actions={
         <Button
+          pending={markPaid.isPending}
           className="flex-1"
           disabled={markPaid.isPending}
           onClick={() => markPaid.mutate(item.id, { onSettled: onClose })}
         >
-          {markPaid.isPending ? '처리 중...' : '확인'}
+          확인
         </Button>
       }
     />

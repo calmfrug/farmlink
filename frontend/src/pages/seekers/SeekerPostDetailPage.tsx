@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { useSeekerPostDetail, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button, buttonClass } from '../../components/Button';
+import { Button, LinkButton } from '../../components/Button';
 import { NotFound } from '../../components/NotFound';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { OfferModal } from '../../components/seeker/OfferModal';
@@ -55,9 +55,9 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
       <div className="flex flex-wrap gap-2">
         {ownerActions && (
           <>
-            <Link to={`/seekers/${post.id}/edit`} className={buttonClass('secondary')}>
+            <LinkButton to={`/seekers/${post.id}/edit`} variant="secondary">
               수정
-            </Link>
+            </LinkButton>
             <Button variant="secondary" onClick={() => setModal('close')}>
               마감
             </Button>

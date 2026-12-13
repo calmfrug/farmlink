@@ -46,8 +46,8 @@ function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void })
         onBlur={() => form.blur('content')}
         error={form.errors.content}
       />
-      <Button type="submit" disabled={create.isPending}>
-        {create.isPending ? '처리 중...' : '문의 등록'}
+      <Button pending={create.isPending} type="submit" disabled={create.isPending}>
+        문의 등록
       </Button>
     </form>
   );
@@ -85,8 +85,8 @@ function AnswerForm({
         error={form.errors.answer}
       />
       <div className="flex gap-2">
-        <Button type="submit" disabled={answer.isPending}>
-          {answer.isPending ? '처리 중...' : '저장'}
+        <Button pending={answer.isPending} type="submit" disabled={answer.isPending}>
+          저장
         </Button>
         <Button variant="secondary" disabled={answer.isPending} onClick={onClose}>
           닫기

@@ -36,6 +36,7 @@ function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }
       onClose={onClose}
       actions={
         <Button
+          pending={approve.isPending}
           className="flex-1"
           disabled={approve.isPending}
           onClick={() =>
@@ -46,7 +47,7 @@ function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }
               .finally(onClose)
           }
         >
-          {approve.isPending ? '처리 중...' : '승인'}
+          승인
         </Button>
       }
     />

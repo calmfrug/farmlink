@@ -173,8 +173,8 @@ function AcceptModal({
       closeDisabled={pending}
       onClose={onClose}
       actions={
-        <Button className="flex-1" disabled={pending} onClick={onConfirm}>
-          {pending ? '처리 중...' : '승인'}
+        <Button pending={pending} className="flex-1" disabled={pending} onClick={onConfirm}>
+          승인
         </Button>
       }
     />

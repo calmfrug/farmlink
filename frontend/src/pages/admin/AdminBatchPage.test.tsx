@@ -183,7 +183,7 @@ describe('관리자 배치', () => {
     const done = within(screen.getByRole('row', { name: /^41 / }));
     expect(done.getByText('41')).toBeVisible();
     expect(done.getByText('2026-12-10')).toBeVisible();
-    expect(done.getByText('완료', { selector: 'td > span' })).toBeVisible();
+    expect(done.getByText('완료', { selector: 'td > span > span' })).toBeVisible();
     expect(done.getByText('2026-12-11 00:05')).toBeVisible();
     expect(done.getByText('2026-12-11 00:06')).toBeVisible();
     const steps = done.getAllByRole('listitem').map((item) => item.textContent);
@@ -194,11 +194,11 @@ describe('관리자 배치', () => {
     ]);
 
     const running = within(screen.getByRole('row', { name: /^42 / }));
-    expect(running.getByText('실행 중', { selector: 'td > span' })).toBeVisible();
+    expect(running.getByText('실행 중', { selector: 'td > span > span' })).toBeVisible();
     expect(running.getAllByRole('cell').at(4)).toHaveTextContent('-');
     expect(
       within(screen.getByRole('row', { name: /^40 / })).getByText('실패', {
-        selector: 'td > span',
+        selector: 'td > span > span',
       }),
     ).toBeVisible();
   });

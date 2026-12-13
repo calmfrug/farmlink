@@ -379,7 +379,7 @@ describe('평가 /applications/:id/review 저장', () => {
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });
 
-  it('[REV-01] Given 저장 중, When 응답 전, Then [저장]이 "처리 중..."으로 비활성이다', async () => {
+  it('[REV-01] Given 저장 중, When 응답 전, Then [저장]이 처리 중 표시로 비활성이다', async () => {
     const user = userEvent.setup();
     enter((request) =>
       request.method === 'POST' && request.url === '/api/applications/30/reviews'
@@ -390,6 +390,8 @@ describe('평가 /applications/:id/review 저장', () => {
     await pickRating(user, 5);
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByRole('button', { name: '처리 중...' })).toBeDisabled();
+    const saving = screen.getByRole('button', { name: '저장' });
+    await waitFor(() => expect(saving).toBeDisabled());
+    expect(saving).toHaveAttribute('aria-busy', 'true');
   });
 });

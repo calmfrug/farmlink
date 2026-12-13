@@ -1,37 +1,55 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
-import { Button, buttonClass } from './Button';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
+import { Button, LinkButton } from './Button';
 
 describe('Button', () => {
-  it('(ID 없음) Given Button, When size="lg"와 기본으로 렌더, Then 큰 버튼은 h-14, 기본은 h-10이고 둘 다 누름 축소와 reduced-motion 해제가 있다', () => {
+  it('(ID 없음) Given 제출 중인 Button, When 렌더, Then 버튼이 비활성이고 aria-busy="true"이며 "처리 중..." 글자가 없다', () => {
+    render(<Button pending>저장</Button>);
+
+    const button = screen.getByRole('button', { name: '저장' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('처리 중...')).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 제출 중이 아닌 Button, When 클릭, Then onClick이 불리고 aria-busy가 없다', async () => {
+    const onClick = vi.fn();
+    render(<Button onClick={onClick}>저장</Button>);
+
+    const button = screen.getByRole('button', { name: '저장' });
+    await userEvent.click(button);
+
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(button).not.toHaveAttribute('aria-busy');
+  });
+
+  it('(ID 없음) Given LinkButton, When 렌더, Then 이동 링크로 읽힌다', () => {
+    render(
+      <MemoryRouter>
+        <LinkButton to="/jobs" size="lg">
+          공고 검색
+        </LinkButton>
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('link', { name: '공고 검색' })).toHaveAttribute('href', '/jobs');
+  });
+
+  it('(ID 없음) Given size가 lg·md, When 렌더, Then SEED large·medium 크기다', () => {
     render(
       <>
-        <Button size="lg">지원하기</Button>
-        <Button>저장</Button>
+        <Button size="lg">크게</Button>
+        <Button>보통</Button>
       </>,
     );
-    const large = screen.getByRole('button', { name: '지원하기' });
-    const normal = screen.getByRole('button', { name: '저장' });
 
-    expect(large).toHaveClass('h-14', 'active:scale-[0.98]', 'motion-reduce:active:scale-100');
-    expect(normal).toHaveClass('h-10', 'active:scale-[0.98]', 'motion-reduce:active:scale-100');
-    expect(large).not.toHaveClass('h-10');
-  });
-
-  it('(ID 없음) Given buttonClass, When primary lg 요청, Then Button과 같은 클래스 문자열이다', () => {
-    render(<Button size="lg">지원하기</Button>);
-
-    expect(buttonClass('primary', 'lg')).toContain('bg-accent');
-    expect(buttonClass('primary', 'lg')).toContain('h-14');
-    expect(screen.getByRole('button', { name: '지원하기' })).toHaveClass(
-      ...buttonClass('primary', 'lg').split(' '),
+    expect(screen.getByRole('button', { name: '크게' }).className).toContain(
+      'seed-action-button--size_large',
+    );
+    expect(screen.getByRole('button', { name: '보통' }).className).toContain(
+      'seed-action-button--size_medium',
     );
   });
-
-  it.each(['primary', 'secondary', 'danger'] as const)(
-    '(ID 없음) Given buttonClass, When %s 요청, Then 기본 outline을 끄고 ring만 보인다',
-    (variant) => {
-      expect(buttonClass(variant)).toContain('focus-visible:outline-none');
-    },
-  );
 });

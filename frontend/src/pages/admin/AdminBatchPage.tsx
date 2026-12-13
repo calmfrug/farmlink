@@ -105,8 +105,8 @@ function ConfirmModal({
       closeDisabled={pending}
       onClose={onClose}
       actions={
-        <Button className="flex-1" disabled={pending} onClick={onConfirm}>
-          {pending ? '처리 중...' : '실행'}
+        <Button pending={pending} className="flex-1" disabled={pending} onClick={onConfirm}>
+          실행
         </Button>
       }
     />

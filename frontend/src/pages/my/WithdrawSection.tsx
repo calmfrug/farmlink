@@ -68,13 +68,14 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
       onClose={onClose}
       actions={
         <Button
+          pending={withdraw.isPending}
           type="submit"
           form={formId}
           variant="danger"
           className="flex-1"
           disabled={withdraw.isPending}
         >
-          {withdraw.isPending ? '처리 중...' : '탈퇴하기'}
+          탈퇴하기
         </Button>
       }
     >

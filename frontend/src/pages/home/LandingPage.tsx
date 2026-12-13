@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Badge } from '../../components/Badge';
-import { buttonClass } from '../../components/Button';
+import { LinkButton } from '../../components/Button';
 import { LINK } from '../../components/styles';
 import { ATTENDANCE, JOB_STATUS, SETTLEMENT_STATUS, type BadgeLabel } from '../../lib/labels';
 
@@ -68,12 +68,12 @@ export function LandingPage() {
           일하러 갈 수도 있습니다.
         </p>
         <div className="mt-8 flex flex-col gap-2 sm:flex-row">
-          <Link to="/jobs" className={`${buttonClass('primary', 'lg')} ${LINK_BUTTON_WIDTH}`}>
+          <LinkButton to="/jobs" size="lg" className={LINK_BUTTON_WIDTH}>
             공고 둘러보기
-          </Link>
-          <Link to="/signup" className={`${buttonClass('secondary', 'lg')} ${LINK_BUTTON_WIDTH}`}>
+          </LinkButton>
+          <LinkButton to="/signup" variant="secondary" size="lg" className={LINK_BUTTON_WIDTH}>
             가입하기
-          </Link>
+          </LinkButton>
         </div>
       </section>
       <div className="flex flex-col gap-6">
@@ -109,12 +109,14 @@ export function LandingPage() {
       </div>
       <section className="mt-6 rounded-3xl bg-surface p-6 sm:p-10">
         <h2 className={SECTION_TITLE}>한 계정으로 시작하세요</h2>
-        <Link
+        <LinkButton
           to="/signup"
-          className={`mt-6 ${buttonClass('secondary', 'lg')} ${LINK_BUTTON_WIDTH}`}
+          variant="secondary"
+          size="lg"
+          className={`mt-6 ${LINK_BUTTON_WIDTH}`}
         >
           가입하기
-        </Link>
+        </LinkButton>
         <p className="mt-4 text-sm text-text-sub">
           이미 계정이 있나요?{' '}
           <Link to="/login" className={LINK}>
