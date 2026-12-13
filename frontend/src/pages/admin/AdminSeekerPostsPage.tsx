@@ -133,6 +133,25 @@ function PostList({
 }) {
   const posts = useAdminSeekerPosts(params);
   const [hiding, setHiding] = useState<number | null>(null);
+  return (
+    <>
+      <PostTable posts={posts} page={page} onPage={onPage} onHide={setHiding} />
+      {hiding !== null && <HideModal postId={hiding} onClose={() => setHiding(null)} />}
+    </>
+  );
+}
+
+function PostTable({
+  posts,
+  page,
+  onPage,
+  onHide,
+}: {
+  posts: ReturnType<typeof useAdminSeekerPosts>;
+  page: number;
+  onPage: (page: number) => void;
+  onHide: (id: number) => void;
+}) {
   if (posts.isPending) {
     return <SkeletonRows rows={5} />;
   }
@@ -146,13 +165,12 @@ function PostList({
     <div className="flex flex-col gap-4">
       <Table columns={COLUMNS}>
         {posts.data.content.map((post) => (
-          <PostRow key={post.id} post={post} onHide={setHiding} />
+          <PostRow key={post.id} post={post} onHide={onHide} />
         ))}
       </Table>
       <div className="flex justify-center">
         <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
       </div>
-      {hiding !== null && <HideModal postId={hiding} onClose={() => setHiding(null)} />}
     </div>
   );
 }

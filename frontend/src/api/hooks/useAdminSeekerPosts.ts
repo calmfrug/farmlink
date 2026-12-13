@@ -32,7 +32,7 @@ export function useHideSeekerPost(id: number) {
     onSuccess: () => result.succeeded(keys),
     onError: (error) =>
       error instanceof ApiError && error.code === 'INVALID_STATE'
-        ? client.invalidateQueries({ queryKey: ROOT_KEY })
+        ? Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
         : result.failed(error, keys),
   });
 }

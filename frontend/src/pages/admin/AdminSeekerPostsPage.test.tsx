@@ -37,14 +37,18 @@ function api({
   content = [OPEN, CLOSED, HIDDEN],
   hide = () => json(200, { ...OPEN, status: 'HIDDEN' }),
   sent = [],
+  list,
 }: {
   content?: readonly unknown[];
   hide?: () => Response;
   sent?: Sent[];
+  list?: (call: number) => Response;
 } = {}): ApiHandler {
+  let calls = 0;
   return (request) => {
     if (request.method === 'GET' && request.url.startsWith('/api/admin/seeker-posts?')) {
-      return Promise.resolve(json(200, page(content)));
+      calls += 1;
+      return Promise.resolve(list === undefined ? json(200, page(content)) : list(calls));
     }
     if (request.method === 'POST' && request.url === '/api/admin/seeker-posts/301/hide') {
       sent.push(request);
@@ -149,6 +153,56 @@ describe('관리자 구직 글 목록', () => {
     await user.click(dialog().getByRole('button', { name: '내리기' }));
 
     expect(await dialog().findByText('이미 내려간 구직 글이에요.')).toBeVisible();
+  });
+
+  it.each([
+    ['0건', () => json(200, page([]))],
+    ['오류', () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })],
+  ])(
+    '[SEK-05] Given 409 뒤 다시 조회가 %s, When 내리기, Then 모달과 서버 message가 그대로 보인다',
+    async (_name, refetch) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter('/admin/seeker-posts?status=OPEN', {
+        list: (call) => (call === 1 ? json(200, page([OPEN])) : refetch()),
+        hide: () =>
+          json(409, {
+            code: 'INVALID_STATE',
+            message: '이미 내려간 구직 글이에요.',
+            fieldErrors: [],
+          }),
+      });
+
+      const row = within(await screen.findByRole('row', { name: /사과 따기 가능합니다/ }));
+      await user.click(row.getByRole('button', { name: '내리기' }));
+      await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
+      await user.click(dialog().getByRole('button', { name: '내리기' }));
+
+      expect(await dialog().findByText('이미 내려간 구직 글이에요.')).toBeVisible();
+      await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThanOrEqual(2));
+      expect(dialog().getByText('이미 내려간 구직 글이에요.')).toBeVisible();
+    },
+  );
+
+  it('[SEK-05] Given 409 INVALID_STATE, When 내리기, Then 성공과 같은 ["admin","seekerPosts"], ["seekerPosts"]를 무효화한다', async () => {
+    const user = userEvent.setup();
+    const { client } = enter('/admin/seeker-posts', {
+      hide: () =>
+        json(409, {
+          code: 'INVALID_STATE',
+          message: '이미 내려간 구직 글이에요.',
+          fieldErrors: [],
+        }),
+    });
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    const row = within(await screen.findByRole('row', { name: /사과 따기 가능합니다/ }));
+    await user.click(row.getByRole('button', { name: '내리기' }));
+    await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
+    await user.click(dialog().getByRole('button', { name: '내리기' }));
+
+    await dialog().findByText('이미 내려간 구직 글이에요.');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'seekerPosts'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['seekerPosts'] });
   });
 
   it('[SEK-05] Given 필터 변경, When status·keyword를 바꿈, Then URL 키와 요청 파라미터가 바뀐다', async () => {
