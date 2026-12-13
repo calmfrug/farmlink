@@ -512,9 +512,27 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
   });
 });
 
+function stubLayout(layout: {
+  innerHeight: number;
+  trigger: { top: number; bottom: number };
+  menuHeight: number;
+}) {
+  vi.stubGlobal('innerHeight', layout.innerHeight);
+  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+    this: HTMLElement,
+  ) {
+    const box =
+      this.getAttribute('role') === 'menu'
+        ? { top: 0, bottom: layout.menuHeight, height: layout.menuHeight }
+        : { ...layout.trigger, height: layout.trigger.bottom - layout.trigger.top };
+    return { x: 0, y: box.top, left: 0, right: 100, width: 100, toJSON: () => ({}), ...box };
+  });
+}
+
 describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('[RPT-01] Given 지원자 관리 행 메뉴, When 제출, Then 본문에 targetId=applicant.id, applicationId=지원 id, jobPostId=job.id가 있다', async () => {
@@ -597,6 +615,32 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     await user.click(document.body);
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('[RPT-01] Given 트리거 아래 창 공간이 메뉴 높이 + 8px보다 작음, When 행 메뉴를 열면, Then 메뉴가 트리거 위 8px(bottom)에 잡힌다', async () => {
+    const user = userEvent.setup();
+    stubLayout({ innerHeight: 900, trigger: { top: 856, bottom: 896 }, menuHeight: 44 });
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+
+    const menu = screen.getByRole('menu');
+    expect(menu.style.bottom).toBe('52px');
+    expect(menu.style.top).toBe('');
+  });
+
+  it('[RPT-01] Given 트리거 아래 창 공간이 메뉴 높이 + 8px 이상, When 행 메뉴를 열면, Then 메뉴가 트리거 아래 8px(top)에 잡힌다', async () => {
+    const user = userEvent.setup();
+    stubLayout({ innerHeight: 900, trigger: { top: 100, bottom: 140 }, menuHeight: 44 });
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+
+    const menu = screen.getByRole('menu');
+    expect(menu.style.top).toBe('148px');
+    expect(menu.style.bottom).toBe('');
   });
 
   it('[RPT-01] Given 행 메뉴가 열림, When 다른 행의 [더보기]를 클릭, Then 이전 메뉴는 닫히고 메뉴는 하나다', async () => {
