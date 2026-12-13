@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './support';
 
 const JOB_TITLE = '시드 승인 대기 공고';
-const REPORTER = '신고자시드';
+const REPORTER = '제보자시드';
 const TARGET = '피신고자시드';
 
 test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
@@ -36,7 +36,7 @@ test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
       .click();
     await expect(page.getByText('승인했습니다.')).toBeVisible();
     const result = page.getByRole('region', { name: '처리 결과' });
-    await expect(result.getByText('차단 번호').locator('xpath=following-sibling::dd')).toHaveText(/^\d+$/);
+    await expect(result).toContainText(/차단 번호\s*\d+/);
   });
 
   await test.step('차단 목록에 두 회원의 활성 차단이 보인다', async () => {

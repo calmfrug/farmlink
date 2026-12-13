@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, SEED_PASSWORD, signup, uniqueSuffix } from './support';
+import { login, logout, SEED_PASSWORD, signup, uniqueSuffix } from './support';
 
 test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
   await test.step('공고를 가진 회원의 탈퇴는 차단 안내와 정리 링크를 보인다', async () => {
@@ -15,7 +15,7 @@ test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
     await expect(modal.getByRole('link', { name: '내 지원' })).toHaveAttribute('href', '/my/applications');
     await expect(modal.getByRole('link', { name: '정산' })).toHaveAttribute('href', '/my/settlements');
     await modal.getByRole('button', { name: '닫기' }).click();
-    await page.getByRole('button', { name: '로그아웃' }).click();
+    await logout(page);
   });
 
   await test.step('조건이 없는 새 회원은 탈퇴한다', async () => {

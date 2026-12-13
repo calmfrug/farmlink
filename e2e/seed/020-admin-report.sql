@@ -3,7 +3,7 @@ SET @pw = '$2y$10$PbvCZrzSNs7wJOgU4vro0.bAxyDHaVAwo3XLQQWPnms9bopuPv5ci';
 INSERT INTO member (email, password, name, phone, region_code, member_type, status, grade_code, created_at, updated_at, terms_agreed_at, privacy_agreed_at)
 VALUES
     ('e2e-seed-pending-poster@example.com', @pw, '승인대기구인자', '010-2000-0001', '47', 'USER', 'ACTIVE', 'SPROUT', NOW(), NOW(), NOW(), NOW()),
-    ('e2e-seed-reporter@example.com', @pw, '신고자시드', '010-2000-0002', '47', 'USER', 'ACTIVE', 'SPROUT', NOW(), NOW(), NOW(), NOW()),
+    ('e2e-seed-reporter@example.com', @pw, '제보자시드', '010-2000-0002', '47', 'USER', 'ACTIVE', 'SPROUT', NOW(), NOW(), NOW(), NOW()),
     ('e2e-seed-target@example.com', @pw, '피신고자시드', '010-2000-0003', '47', 'USER', 'ACTIVE', 'SPROUT', NOW(), NOW(), NOW(), NOW());
 
 SET @poster = (SELECT id FROM member WHERE email = 'e2e-seed-pending-poster@example.com');
