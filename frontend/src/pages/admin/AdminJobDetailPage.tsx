@@ -39,10 +39,11 @@ function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }
           className="flex-1"
           disabled={approve.isPending}
           onClick={() =>
-            approve.mutate(undefined, {
-              onSuccess: () => void navigate(LIST_PATH),
-              onSettled: onClose,
-            })
+            void approve
+              .mutateAsync()
+              .then(() => navigate(LIST_PATH))
+              .catch(() => undefined)
+              .finally(onClose)
           }
         >
           {approve.isPending ? '처리 중...' : '승인'}
@@ -63,13 +64,13 @@ function RejectModal({ jobId, onClose }: { jobId: number; onClose: () => void })
       confirmLabel="반려"
       pending={reject.isPending}
       onConfirm={(reason, options) =>
-        reject.mutate(reason, {
-          onSuccess: () => {
+        void reject
+          .mutateAsync(reason)
+          .then(() => {
             options.onSuccess();
-            void navigate(LIST_PATH);
-          },
-          onError: options.onError,
-        })
+            return navigate(LIST_PATH);
+          })
+          .catch(options.onError)
       }
       onClose={onClose}
     />
