@@ -53,7 +53,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   private static final LocalDate OTHER = LocalDate.of(2031, 3, 30);
   private static final int CONCURRENT_RUNS = 8;
   private static final List<String> ALL_STEPS =
-      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE", "STATS");
+      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -169,7 +169,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 같은 targetDate의 마지막 실행이 COMPLETED면 다시 실행할 때 rerun이 1 늘어난 새 JobInstance가 생기고 다섯 Step이 모두 다시 돈다")
+      "[BAT-01] 같은 targetDate의 마지막 실행이 COMPLETED면 다시 실행할 때 rerun이 1 늘어난 새 JobInstance가 생기고 여섯 Step이 모두 다시 돈다")
   void completedRunsAgainAsNewInstance() {
     JobExecution first = runAndWait(TARGET);
     assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
@@ -251,8 +251,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS");
-    assertThat(stepStatuses(execution.getId())).containsExactly("COMPLETED", "COMPLETED", "FAILED");
+        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+    assertThat(stepStatuses(execution.getId())).containsExactly("COMPLETED", "COMPLETED", "COMPLETED", "FAILED");
     verify(gradeService, times(0)).findRecalculateTargets(any(), anyLong(), anyInt());
   }
 

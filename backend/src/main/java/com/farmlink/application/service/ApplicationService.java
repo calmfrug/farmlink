@@ -315,6 +315,11 @@ public class ApplicationService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public int noticeAutoAttendance(LocalDate targetDate) {
+    return 0;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public void autoAttend(Long applicationId, LocalDate targetDate) {
     JobApplication found = mapper.findById(applicationId);
     if (found == null) {

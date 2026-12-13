@@ -243,7 +243,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(completePostsStep(failed.getId())).containsEntry("STATUS", "FAILED");
     assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
-        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS");
+        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
     assertThat(jobRow(job)).containsEntry("status", "CLOSED");
 
     JobExecution restarted = runAndWait(TARGET);

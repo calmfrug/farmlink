@@ -39,7 +39,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
   private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 고르세요.";
   private static final List<String> STEP_ORDER =
-      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE", "STATS");
+      List.of("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -160,7 +160,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].steps[*].name").value(contains(STEP_ORDER.toArray())))
         .andExpect(
             jsonPath("$.content[0].steps[*].status")
-                .value(contains("COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED")));
+                .value(contains("COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED")));
   }
 
   @Test
