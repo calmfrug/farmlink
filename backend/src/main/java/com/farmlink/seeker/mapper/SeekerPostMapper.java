@@ -54,6 +54,21 @@ public interface SeekerPostMapper {
       @Param("maxWage") Integer maxWage,
       @Param("today") LocalDate today);
 
+  List<SeekerPostRow> findForAdmin(
+      @Param("status") SeekerPostStatus status,
+      @Param("keyword") String keyword,
+      @Param("today") LocalDate today,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countForAdmin(@Param("status") SeekerPostStatus status, @Param("keyword") String keyword);
+
+  int hide(
+      @Param("id") Long id,
+      @Param("reason") String reason,
+      @Param("adminId") Long adminId,
+      @Param("now") LocalDateTime now);
+
   List<SeekerPostRow> findMine(
       @Param("memberId") Long memberId,
       @Param("status") SeekerPostStatus status,

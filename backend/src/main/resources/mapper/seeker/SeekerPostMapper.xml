@@ -149,6 +149,34 @@
     <include refid="searchWhere"/>
   </select>
 
+  <sql id="adminWhere">
+    <where>
+      <if test="status != null">AND p.status = #{status}</if>
+      <if test="keyword != null">AND p.title LIKE CONCAT('%', #{keyword}, '%')</if>
+    </where>
+  </sql>
+
+  <select id="findForAdmin" resultType="com.farmlink.seeker.domain.SeekerPostRow">
+    SELECT <include refid="rowColumns"/>
+    FROM seeker_post p
+    <include refid="rowJoins"/>
+    <include refid="adminWhere"/>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countForAdmin" resultType="long">
+    SELECT COUNT(*) FROM seeker_post p
+    <include refid="adminWhere"/>
+  </select>
+
+  <update id="hide">
+    UPDATE seeker_post
+    SET status = 'HIDDEN', hidden_reason = #{reason}, hidden_by = #{adminId},
+        hidden_at = #{now}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
   <sql id="mineWhere">
     WHERE p.member_id = #{memberId}
     <if test="status != null">AND p.status = #{status}</if>

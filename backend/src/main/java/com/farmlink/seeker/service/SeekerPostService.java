@@ -5,6 +5,7 @@ import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
@@ -201,6 +202,39 @@ public class SeekerPostService {
             request.maxWage(),
             today);
     return PageResponse.of(content, page, total);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<SeekerPostSummary> listForAdmin(
+      SeekerPostStatus status, String keyword, PageRequest page) {
+    LocalDate today = LocalDate.now(clock);
+    String stripped = keyword == null ? "" : keyword.strip();
+    String likeKeyword = stripped.isEmpty() ? null : escapeLike(stripped);
+    List<SeekerPostSummary> content =
+        mapper.findForAdmin(status, likeKeyword, today, page.size(), page.offset()).stream()
+            .map(row -> toSummary(row, today))
+            .toList();
+    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
+  }
+
+  @Transactional
+  public SeekerPostDetail hide(Long postId, ReasonRequest request, Long adminId) {
+    memberService.lockForShare(List.of(adminId), adminId);
+    SeekerPost post = mapper.findByIdForUpdate(postId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (post.getStatus() == SeekerPostStatus.HIDDEN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = now();
+    mapper.hide(postId, request.reason(), adminId, now);
+    return toDetail(
+        mapper.findDetailRow(postId, now.toLocalDate()), now.toLocalDate(), false, true, false);
+  }
+
+  private static String escapeLike(String value) {
+    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   private SeekerPost lockOwnedForUpdate(Long postId, Long memberId) {

@@ -2,11 +2,16 @@ package com.farmlink.seeker;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.AdditionalAnswers.delegatesTo;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.dto.Viewer;
@@ -31,6 +36,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -207,6 +213,53 @@ class SeekerPostServiceTest extends IntegrationTestBase {
     assertThat(service.get(id, new Viewer(otherId, false)).offerable()).isTrue();
     assertThat(service.get(id, new Viewer(memberId, false)).offerable()).isFalse();
     assertThat(service.get(id, new Viewer(adminId, true)).offerable()).isFalse();
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-05] Clock 고정, 관리자가 내리면 hidden_at·updated_at이 고정 시각이고 처리 관리자 member FOR SHARE → 구직 글 FOR UPDATE 순서로 잠근다")
+  void hideRecordsFixedTimeAndLocksInOrder() {
+    long adminId = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    long id = openPost(memberId, List.of(TODAY.plusDays(2)));
+    SeekerPostMapper spiedMapper = mock(SeekerPostMapper.class, delegatesTo(mapper));
+    MemberService spiedMembers = mock(MemberService.class, delegatesTo(memberService));
+    SeekerPostService hiding =
+        new SeekerPostService(
+            spiedMapper,
+            spiedMembers,
+            commonCodeService,
+            Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
+
+    SeekerPostDetail hidden = hiding.hide(id, new ReasonRequest("부적절한 소개 문구"), adminId);
+
+    assertThat(hidden.hiddenAt().toInstant()).isEqualTo(NOW);
+    Map<String, Object> row =
+        jdbc.queryForMap("SELECT hidden_at, updated_at FROM seeker_post WHERE id = ?", id);
+    assertThat(row.get("hidden_at")).isEqualTo(NOW_KST);
+    assertThat(row.get("updated_at")).isEqualTo(NOW_KST);
+    InOrder order = inOrder(spiedMembers, spiedMapper);
+    order.verify(spiedMembers).lockForShare(List.of(adminId), adminId);
+    order.verify(spiedMapper).findByIdForUpdate(id);
+    verify(spiedMapper).hide(id, "부적절한 소개 문구", adminId, NOW_KST);
+  }
+
+  @Test
+  @DisplayName("[SEK-05] Clock 고정, 관리자 목록은 마지막 날짜가 고정 오늘의 어제인 OPEN 글의 inProgress를 false로 낸다")
+  void listForAdminJudgesInProgressByFixedToday() {
+    openPost(memberId, List.of(TODAY.minusDays(1)));
+
+    SeekerPostMapper spiedMapper = mock(SeekerPostMapper.class, delegatesTo(mapper));
+    SeekerPostService listing =
+        new SeekerPostService(
+            spiedMapper,
+            memberService,
+            commonCodeService,
+            Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
+
+    PageResponse<SeekerPostSummary> page = listing.listForAdmin(null, null, new PageRequest(0, 20));
+
+    assertThat(page.content()).singleElement().satisfies(s -> assertThat(s.inProgress()).isFalse());
+    verify(spiedMapper).findForAdmin(null, null, TODAY, 20, 0L);
   }
 
   private long openPost(long ownerId, List<LocalDate> dates) {
