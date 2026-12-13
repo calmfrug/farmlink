@@ -43,7 +43,7 @@ describe('AreaError', () => {
       />,
     );
 
-    expect(screen.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
   });
 
   it('(ID 없음) Given form 안의 영역 오류, When [다시 시도] 클릭, Then onRetry만 불리고 form은 제출되지 않는다', async () => {

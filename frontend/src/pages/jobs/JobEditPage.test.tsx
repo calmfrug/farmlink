@@ -13,11 +13,11 @@ import {
 } from '../../testing/session';
 
 const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않습니다.';
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const FILE_INVALID =
-  '올리지 못한 사진입니다. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인하세요.';
-const PAYLOAD_TOO_LARGE = '파일이 너무 큽니다. 5MB 이하로 올려 주세요.';
-const GENERIC = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+  '올리지 못한 사진이에요. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인해 주세요.';
+const PAYLOAD_TOO_LARGE = '파일이 너무 커요. 5MB 이하로 올려 주세요.';
+const GENERIC = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [
@@ -219,7 +219,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
       }),
     );
 
-    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
     expect(screen.queryByRole('form', { name: '공고 수정' })).not.toBeInTheDocument();
   });
 
@@ -288,7 +288,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await waitFor(() => expect(patchBodies(fetchMock)).toEqual([{ description: null }]));
   });
 
-  it('[JOB-01] Given 저장 성공, When [저장], Then /my/jobs로 이동하고 토스트 "저장했습니다."다', async () => {
+  it('[JOB-01] Given 저장 성공, When [저장], Then /my/jobs로 이동하고 토스트 "저장했어요"다', async () => {
     const user = setupUser();
     enter();
     await loaded();
@@ -296,7 +296,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await changeTitle(user, '배 수확 일손 구합니다');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('저장했어요')).toBeVisible();
     expect(currentLocation()).toBe('/my/jobs');
   });
 
@@ -557,7 +557,7 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     await user.upload(screen.getByLabelText('사진'), [photo('road.png')]);
 
     await waitFor(() => expect(fileItem('road.png')).toHaveTextContent(FILE_INVALID));
-    expect(fileItem('orchard.jpg')).not.toHaveTextContent('올리지 못한 사진입니다.');
+    expect(fileItem('orchard.jpg')).not.toHaveTextContent('올리지 못한 사진이에요.');
   });
 
   it('[JOB-02] Given 사진 업로드가 413 PAYLOAD_TOO_LARGE, When 업로드, Then 그 파일 항목에 3절 PAYLOAD_TOO_LARGE 문구가 보인다', async () => {

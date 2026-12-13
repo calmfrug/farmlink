@@ -4,6 +4,6 @@
 
 @layer base {
   body {
-    @apply text-base bg-bg text-text;
+    @apply text-base bg-bg-layer-basement text-text;
   }
 }

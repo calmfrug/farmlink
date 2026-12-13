@@ -6,5 +6,5 @@ const HOME_LINK = {
 } as const;
 
 export function Forbidden({ home }: { home: keyof typeof HOME_LINK }) {
-  return <StatusPage title="접근 권한이 없습니다." link={HOME_LINK[home]} />;
+  return <StatusPage title="접근 권한이 없어요." link={HOME_LINK[home]} />;
 }

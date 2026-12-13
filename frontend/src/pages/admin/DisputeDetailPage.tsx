@@ -227,10 +227,7 @@ function DisputeView({ dispute }: { dispute: DisputeDetail }) {
 
 function DisputeNotFound() {
   return (
-    <StatusPage
-      title="요청하신 내용을 찾을 수 없습니다."
-      link={{ to: LIST_PATH, label: '목록으로' }}
-    />
+    <StatusPage title="요청한 내용을 찾을 수 없어요" link={{ to: LIST_PATH, label: '목록으로' }} />
   );
 }
 

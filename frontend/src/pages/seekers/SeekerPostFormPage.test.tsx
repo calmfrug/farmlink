@@ -217,7 +217,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
   ])('[SEK-01] Given %s의 수정 경로, When 진입, Then 권한 없음 화면이다', async (_name, detail) => {
     enter('/seekers/7/edit', formApi({ detail: ok(200, detail) }));
 
-    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
   });
 });

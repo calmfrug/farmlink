@@ -35,6 +35,10 @@ export function finishSessionEnd(): void {
   sessionEnding = false;
 }
 
+export function isSessionEnding(): boolean {
+  return sessionEnding;
+}
+
 export function currentSessionGeneration(): number {
   return sessionGeneration;
 }

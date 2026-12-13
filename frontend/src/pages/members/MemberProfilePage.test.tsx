@@ -120,10 +120,10 @@ describe('회원 프로필 /members/:id', () => {
     expect(second.getByText('2099-12-16 10:00')).toBeVisible();
   });
 
-  it('[REV-01] Given 받은 평가 0건, When 렌더, Then "받은 평가가 없습니다."다', async () => {
+  it('[REV-01] Given 받은 평가 0건, When 렌더, Then "받은 평가가 없어요."다', async () => {
     enter(memberApi({ reviews: [] }));
 
-    expect(await screen.findByText('받은 평가가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('받은 평가가 없어요.')).toBeVisible();
   });
 
   it('[REV-01] Given URL page=2, When 렌더, Then GET /api/members/{id}/reviews에 page=1이다', async () => {
@@ -134,21 +134,21 @@ describe('회원 프로필 /members/:id', () => {
     expect(new URLSearchParams(sent[0]?.url.split('?')[1]).get('page')).toBe('1');
   });
 
-  it('[REV-01] Given 프로필 404, When 렌더, Then "회원을 찾을 수 없습니다."와 /jobs 링크다', async () => {
+  it('[REV-01] Given 프로필 404, When 렌더, Then "회원을 찾을 수 없어요."와 /jobs 링크다', async () => {
     enter(
       memberApi({
         profile: () => json(404, { code: 'NOT_FOUND', message: '', fieldErrors: [] }),
       }),
     );
 
-    expect(await screen.findByText('회원을 찾을 수 없습니다.')).toBeVisible();
+    expect(await screen.findByText('회원을 찾을 수 없어요.')).toBeVisible();
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/jobs');
   });
 
-  it('[REV-01] Given 숫자가 아닌 id, When 렌더, Then 요청 없이 "회원을 찾을 수 없습니다."다', async () => {
+  it('[REV-01] Given 숫자가 아닌 id, When 렌더, Then 요청 없이 "회원을 찾을 수 없어요."다', async () => {
     const { fetchMock } = enter(memberApi(), '/members/abc');
 
-    expect(await screen.findByText('회원을 찾을 수 없습니다.')).toBeVisible();
+    expect(await screen.findByText('회원을 찾을 수 없어요.')).toBeVisible();
     expect(fetchMock.mock.calls.some(([input]) => urlOf(input).includes('/profile'))).toBe(false);
   });
 

@@ -192,7 +192,7 @@ function JobEditForm({
       case 'save':
         update.mutate(action.body, {
           onSuccess: () => {
-            toast.show('저장했습니다.');
+            toast.show('저장했어요');
             void navigate(MY_JOBS);
           },
           onError: (error) => {

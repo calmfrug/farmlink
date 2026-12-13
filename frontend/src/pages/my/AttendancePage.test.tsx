@@ -74,7 +74,7 @@ const ATTENDED = schedule(601, '2026-12-10', { attendance: 'ATTENDED', checkedBy
 const AUTO_NO_SHOW = schedule(602, '2026-12-11', { attendance: 'NO_SHOW', checkedBy: 'SYSTEM' });
 const TODAY = schedule(603, '2026-12-12');
 
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
 type Result = { status: string; settlementId?: number };
@@ -188,7 +188,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     const sent: Sent[] = [];
     enter(attendanceApi({ application: { ...APPLICATION, applicant: null }, sent }));
 
-    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
     expect(sent).toHaveLength(0);
   });
 

@@ -8,8 +8,8 @@ const SEOUL = { code: 'SEOUL', codeName: '서울', groupCode: 'REGION', sortOrde
 const BUSAN = { code: 'BUSAN', codeName: '부산', groupCode: 'REGION', sortOrder: 2, useYn: 'N' };
 
 const MESSAGES = {
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  NOT_FOUND: '요청한 내용을 찾을 수 없어요',
 } as const;
 const CODE_MESSAGE = '코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.';
 const CODE_NAME_MESSAGE = '코드 이름은 1~50자로 입력하세요.';

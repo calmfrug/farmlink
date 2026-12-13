@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useEffect, type FormEvent } from 'react';
 import { useChangePassword, type ChangePasswordRequest } from '../../api/hooks/useMe';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
@@ -29,10 +29,12 @@ function toRequest(values: PasswordValues): ChangePasswordRequest {
   return { currentPassword: values.currentPassword, newPassword: values.newPassword };
 }
 
-export function PasswordForm() {
+export function PasswordForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
   const form = useForm(INITIAL, RULES, DEPENDENTS);
   const changePassword = useChangePassword();
   const toast = useToast();
+  const dirty = Object.values(form.values).some((value) => value !== '');
+  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -43,7 +45,7 @@ export function PasswordForm() {
     changePassword.mutate(toRequest(form.values), {
       onSuccess: () => {
         form.reset();
-        toast.show('비밀번호를 바꿨습니다.');
+        toast.show('비밀번호를 바꿨어요');
       },
       onError: (error) => form.showError(error, element),
     });
@@ -86,7 +88,9 @@ export function PasswordForm() {
       <Button
         pending={changePassword.isPending}
         type="submit"
-        className="self-end"
+        variant="secondary"
+        size="sm"
+        className="self-start"
         disabled={changePassword.isPending}
       >
         변경

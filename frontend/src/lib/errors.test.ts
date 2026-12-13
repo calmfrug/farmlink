@@ -3,7 +3,7 @@ import { ApiError, type ErrorCode } from '../api/client';
 import { errorView, type ErrorDisplay } from './errors';
 
 const SERVER_MESSAGE = '서버가 보낸 개발자용 문구';
-const GENERIC = '일시적인 오류입니다. 잠시 후 다시 시도해 주세요.';
+const GENERIC = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
 function apiError(status: number, code: ErrorCode | null, fieldErrors = [] as const) {
   return new ApiError({ status, code, message: SERVER_MESSAGE, fieldErrors });
@@ -11,50 +11,50 @@ function apiError(status: number, code: ErrorCode | null, fieldErrors = [] as co
 
 const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   [400, 'INVALID_INPUT', '입력값을 확인해 주세요.', 'toast'],
-  [401, 'UNAUTHORIZED', '로그인이 필요하거나 시간이 지나 로그아웃되었습니다.', 'redirect'],
-  [403, 'FORBIDDEN', '접근 권한이 없습니다.', 'toast'],
+  [401, 'UNAUTHORIZED', '로그인이 필요하거나 시간이 지나 로그아웃됐어요.', 'redirect'],
+  [403, 'FORBIDDEN', '접근 권한이 없어요', 'toast'],
   [403, 'CSRF_INVALID', GENERIC, 'toast'],
-  [403, 'ACCOUNT_SUSPENDED', '정지된 계정입니다. 관리자에게 문의해 주세요.', 'form'],
-  [404, 'NOT_FOUND', '요청하신 내용을 찾을 수 없습니다.', 'toast'],
+  [403, 'ACCOUNT_SUSPENDED', '정지된 계정이에요. 관리자에게 문의해 주세요.', 'form'],
+  [404, 'NOT_FOUND', '요청한 내용을 찾을 수 없어요', 'toast'],
   [405, 'METHOD_NOT_ALLOWED', GENERIC, 'toast'],
-  [409, 'INVALID_STATE', '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.', 'toast'],
-  [409, 'HEADCOUNT_FULL', '모집 인원이 마감되었습니다.', 'toast'],
-  [409, 'SCHEDULE_CONFLICT', '이미 수락된 다른 근무와 날짜가 겹칩니다.', 'toast'],
-  [409, 'DUPLICATE', '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.', 'toast'],
+  [409, 'INVALID_STATE', '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.', 'toast'],
+  [409, 'HEADCOUNT_FULL', '모집 인원이 마감됐어요', 'toast'],
+  [409, 'SCHEDULE_CONFLICT', '이미 수락된 다른 근무와 날짜가 겹쳐요', 'toast'],
+  [409, 'DUPLICATE', '이미 처리된 요청이에요. 화면을 새로 불러왔어요.', 'toast'],
   [
     409,
     'BLOCKED',
-    '차단 관계인 회원의 공고에는 지원할 수 없습니다. 다른 공고를 찾아보세요.',
+    '차단 관계인 회원의 공고에는 지원할 수 없어요. 다른 공고를 찾아보세요.',
     'toast',
   ],
   [
     409,
     'WITHDRAW_BLOCKED',
-    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.',
+    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.',
     'form',
   ],
-  [409, 'REVIEW_WINDOW_CLOSED', '평가 가능 기간이 지났습니다.', 'form'],
-  [409, 'TOO_MANY_ROWS', '엑셀로 받을 수 있는 행 수를 넘었습니다. 조건을 좁혀 주세요.', 'toast'],
+  [409, 'REVIEW_WINDOW_CLOSED', '평가 가능 기간이 지났어요.', 'form'],
+  [409, 'TOO_MANY_ROWS', '엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.', 'toast'],
   [
     409,
     'CONFLICT_RETRY',
-    '다른 요청과 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    '다른 요청과 겹쳐 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
     'toast',
   ],
-  [413, 'PAYLOAD_TOO_LARGE', '파일이 너무 큽니다. 5MB 이하로 올려 주세요.', 'field'],
+  [413, 'PAYLOAD_TOO_LARGE', '파일이 너무 커요. 5MB 이하로 올려 주세요.', 'field'],
   [415, 'UNSUPPORTED_MEDIA_TYPE', GENERIC, 'toast'],
   [
     400,
     'FILE_INVALID',
-    '올리지 못한 사진입니다. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인하세요.',
+    '올리지 못한 사진이에요. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인해 주세요.',
     'field',
   ],
-  [423, 'LOGIN_LOCKED', '로그인 실패가 많아 잠겼습니다. 10분 뒤 다시 시도해 주세요.', 'form'],
+  [423, 'LOGIN_LOCKED', '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.', 'form'],
   [500, 'INTERNAL_ERROR', GENERIC, 'toast'],
   [
     503,
     'SERVICE_UNAVAILABLE',
-    '서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도해 주세요.',
+    '서비스를 잠시 사용할 수 없어요. 잠시 후 다시 시도해 주세요.',
     'toast',
   ],
 ];

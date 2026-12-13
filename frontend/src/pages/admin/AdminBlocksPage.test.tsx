@@ -227,7 +227,7 @@ describe('관리자 차단 해제', () => {
     await user.click(modal.getByRole('button', { name: '해제' }));
 
     expect(
-      await screen.findByText('현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.'),
+      await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.'),
     ).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
   });

@@ -127,7 +127,7 @@ describe('로그인 화면', () => {
     await waitFor(() => expect(currentLocation()).toBe('/admin'));
   });
 
-  it('[MEM-02] Given 로그인 API가 401, When 제출, Then 이동하지 않고 폼 상단 오류 박스에 "이메일 또는 비밀번호가 올바르지 않습니다."가 보인다', async () => {
+  it('[MEM-02] Given 로그인 API가 401, When 제출, Then 이동하지 않고 폼 상단 오류 박스에 "이메일 또는 비밀번호가 올바르지 않아요."가 보인다', async () => {
     enter(
       '/login',
       loginAnswering(() => failure(401, 'UNAUTHORIZED')),
@@ -136,7 +136,7 @@ describe('로그인 화면', () => {
     await submitLogin();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '이메일 또는 비밀번호가 올바르지 않습니다.',
+      '이메일 또는 비밀번호가 올바르지 않아요.',
     );
     expect(currentLocation()).toBe('/login');
   });
@@ -150,7 +150,7 @@ describe('로그인 화면', () => {
     await submitLogin();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '정지된 계정입니다. 관리자에게 문의해 주세요.',
+      '정지된 계정이에요. 관리자에게 문의해 주세요.',
     );
   });
 
@@ -164,7 +164,7 @@ describe('로그인 화면', () => {
     await submitLogin(userEvent.setup({ advanceTimers: vi.advanceTimersByTime }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      '로그인 실패가 많아 잠겼습니다. 10분 뒤 다시 시도해 주세요.',
+      '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.',
     );
     const submit = screen.getByRole('button', { name: '로그인' });
     expect(submit).toBeDisabled();
@@ -191,10 +191,10 @@ describe('로그인 화면', () => {
     expect(submit).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('[MEM-02] Given ?signup=1, When 로그인 화면 렌더, Then 폼 위에 "가입했습니다. 로그인하세요."가 보인다', async () => {
+  it('[MEM-02] Given ?signup=1, When 로그인 화면 렌더, Then 폼 위에 "가입했어요. 로그인해 주세요."가 보인다', async () => {
     enter('/login?signup=1');
 
-    const notice = await screen.findByText('가입했습니다. 로그인하세요.');
+    const notice = await screen.findByText('가입했어요. 로그인해 주세요.');
     const form = screen.getByRole('form', { name: '로그인' });
 
     expect(notice).toBeVisible();
@@ -206,7 +206,7 @@ describe('로그인 화면', () => {
 
     await screen.findByRole('form', { name: '로그인' });
 
-    expect(screen.queryByText('가입했습니다. 로그인하세요.')).not.toBeInTheDocument();
+    expect(screen.queryByText('가입했어요. 로그인해 주세요.')).not.toBeInTheDocument();
   });
 
   it('[MEM-02] Given 로그인 화면, When 렌더, Then 폼 아래에 4.2의 임시 비밀번호 안내 문구가 보인다', async () => {
@@ -214,7 +214,7 @@ describe('로그인 화면', () => {
 
     const form = await screen.findByRole('form', { name: '로그인' });
     const notice = screen.getByText(
-      '비밀번호를 잊으셨다면 관리자에게 임시 비밀번호 발급을 요청하세요.',
+      '비밀번호를 잊었다면 관리자에게 임시 비밀번호 발급을 요청해 주세요.',
     );
 
     expect(notice).toBeVisible();

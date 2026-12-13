@@ -8,7 +8,8 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { PhoneField } from '../../components/PhoneField';
 import { Select } from '../../components/Select';
-import { LINK } from '../../components/styles';
+import { PageHeader } from '../../components/PageHeader';
+import { CARD, FORM_PAGE } from '../../components/styles';
 import { useForm, type Dependents } from '../../lib/useForm';
 import {
   agreePrivacyRule,
@@ -49,9 +50,9 @@ const RULES: Rules<SignupValues> = {
 const DEPENDENTS: Dependents<SignupValues> = { password: ['passwordConfirm'] };
 
 const TERMS_TEXT =
-  'farmlink는 농가와 작업자를 연결하는 시연용 서비스입니다. 실제 임금 지급과 근로 계약은 당사자가 직접 합니다. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있습니다.';
+  'farmlink는 농가와 작업자를 연결하는 시연용 서비스예요. 실제 임금 지급과 근로 계약은 당사자가 직접 해요. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있어요.';
 const PRIVACY_TEXT =
-  '수집 항목은 이메일, 이름, 연락처, 지역입니다. 회원 식별과 구인·구직 연결에 씁니다. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보입니다. 탈퇴하면 이메일, 이름, 연락처를 지웁니다.';
+  '수집 항목은 이메일, 이름, 연락처, 지역이에요. 회원 식별과 구인·구직 연결에 써요. 지원이 수락되면 정산이 끝날 때까지 상대방에게 이름과 연락처가 보여요. 탈퇴하면 이메일, 이름, 연락처를 지워요.';
 
 function toRequest(values: SignupValues): SignupRequest {
   const request: SignupRequest = {
@@ -82,7 +83,7 @@ function Agreement({ name, label, text, checked, error, onChange }: AgreementPro
   return (
     <div>
       <div className="flex items-center justify-between gap-4">
-        <label htmlFor={id} className="flex items-center gap-2 text-sm text-text">
+        <label htmlFor={id} className="flex items-center gap-2 text-sm text-fg-neutral">
           <input
             id={id}
             name={name}
@@ -91,27 +92,30 @@ function Agreement({ name, label, text, checked, error, onChange }: AgreementPro
             onChange={(event) => onChange(event.target.checked)}
             aria-invalid={error !== undefined ? true : undefined}
             aria-describedby={error !== undefined ? errorId : undefined}
-            className="h-5 w-5 accent-accent"
+            className="h-5 w-5 accent-[var(--seed-color-bg-brand-solid)]"
           />
           {label}
         </label>
-        <button
-          type="button"
+        <Button
+          variant="ghost"
+          size="sm"
           aria-expanded={open}
           aria-controls={open ? textId : undefined}
           onClick={() => setOpen((current) => !current)}
-          className={`${LINK} text-sm`}
         >
           내용 보기
-        </button>
+        </Button>
       </div>
       {open && (
-        <p id={textId} className="mt-2 rounded-xl bg-bg px-4 py-3 text-sm text-text">
+        <p
+          id={textId}
+          className="mt-2 rounded-[10px] bg-bg-neutral-weak p-3.5 text-sm text-fg-neutral"
+        >
           {text}
         </p>
       )}
       {error !== undefined && (
-        <p id={errorId} className="mt-2 text-sm text-danger">
+        <p id={errorId} className="mt-2 text-sm text-fg-critical">
           {error}
         </p>
       )}
@@ -139,16 +143,9 @@ export function SignupPage() {
   }
 
   return (
-    <section className="mx-auto max-w-xl pb-6 pt-10">
-      <h1 id={titleId} className="text-2xl font-bold tracking-tight text-text">
-        가입
-      </h1>
-      <form
-        aria-labelledby={titleId}
-        noValidate
-        onSubmit={submit}
-        className="mt-6 flex flex-col gap-6 rounded-3xl bg-surface p-6"
-      >
+    <section className={FORM_PAGE}>
+      <PageHeader title="가입" titleId={titleId} />
+      <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
           label="이메일"

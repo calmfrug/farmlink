@@ -5,7 +5,6 @@ import { useWithdraw, type WithdrawRequest } from '../../api/hooks/useMe';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { LINK } from '../../components/styles';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
@@ -13,7 +12,7 @@ import { required, type Rules } from '../../lib/validation';
 
 const TITLE = '탈퇴할까요?';
 const NOTICE =
-  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없습니다. 지원, 정산, 평가 이력은 남습니다.';
+  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
 const RULES: Rules<WithdrawRequest> = { password: [required] };
 const CLEANUP_LINKS = [
   { to: '/my/jobs', label: '내 공고' },
@@ -50,7 +49,7 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
         <ul className="mt-4 flex flex-col gap-2">
           {CLEANUP_LINKS.map((link) => (
             <li key={link.to}>
-              <Link to={link.to} className={LINK}>
+              <Link to={link.to} className="font-medium text-fg-brand underline underline-offset-2">
                 {link.label}
               </Link>
             </li>
@@ -100,7 +99,7 @@ export function WithdrawSection() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="danger" onClick={() => setOpen(true)}>
+      <Button variant="danger" size="sm" className="self-start" onClick={() => setOpen(true)}>
         탈퇴
       </Button>
       {open && <WithdrawModal onClose={() => setOpen(false)} />}

@@ -104,10 +104,10 @@ const HISTORY = [
 ];
 
 const MESSAGES = {
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
   WITHDRAW_BLOCKED:
-    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.',
+    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.',
 } as const;
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
@@ -287,7 +287,7 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     enter(detailApi({ detail: failure(404, 'NOT_FOUND') }));
 
     expect(
-      await screen.findByRole('heading', { name: '요청하신 내용을 찾을 수 없습니다.' }),
+      await screen.findByRole('heading', { name: '요청한 내용을 찾을 수 없어요' }),
     ).toBeVisible();
     expect(
       within(screen.getByRole('main')).getByRole('link', { name: '회원 목록' }),
@@ -446,7 +446,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     const { user, dialog } = await openModal('수정');
 
     const retry = await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
-    expect(dialog.getByText('일시적인 오류입니다. 잠시 후 다시 시도해 주세요.')).toBeVisible();
+    expect(dialog.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     await user.click(retry);
 
     await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });

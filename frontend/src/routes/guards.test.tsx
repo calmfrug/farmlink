@@ -69,7 +69,7 @@ describe('라우트 가드', () => {
   it('(ID 없음) Given ADMIN, When RequireUser 경로 진입, Then 권한 없음 화면과 /admin 링크다', async () => {
     enter('/my/jobs', 'ADMIN');
 
-    const forbidden = await screen.findByRole('heading', { name: '접근 권한이 없습니다.' });
+    const forbidden = await screen.findByRole('heading', { name: '접근 권한이 없어요.' });
 
     expect(forbidden).toBeVisible();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/admin');
@@ -79,7 +79,7 @@ describe('라우트 가드', () => {
   it('(ID 없음) Given USER, When RequireAdmin 경로 진입, Then 권한 없음 화면과 /jobs 링크다', async () => {
     enter('/admin/members', 'USER');
 
-    const forbidden = await screen.findByRole('heading', { name: '접근 권한이 없습니다.' });
+    const forbidden = await screen.findByRole('heading', { name: '접근 권한이 없어요.' });
 
     expect(forbidden).toBeVisible();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/jobs');

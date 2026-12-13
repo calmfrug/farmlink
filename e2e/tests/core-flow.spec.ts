@@ -110,7 +110,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('link', { name: '평가' }).click();
     await page.getByRole('radio', { name: '5점' }).click();
     await page.getByRole('button', { name: '저장' }).click();
-    await expect(page.getByText('평가를 저장했습니다.')).toBeVisible();
+    await expect(page.getByText('평가를 저장했어요')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs\/\d+\/applicants/);
   });
 });

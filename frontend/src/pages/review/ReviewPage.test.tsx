@@ -39,9 +39,9 @@ const AS_POSTER = {
   applicant: { id: 9, name: '이일꾼', gradeCode: 'GOOD', avgRating: 4.5, completedCount: 3 },
 };
 
-const FORM_ERROR_CLOSED = '평가 가능 기간이 지났습니다.';
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
-const DUPLICATE = '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.';
+const FORM_ERROR_CLOSED = '평가 가능 기간이 지났어요.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
+const DUPLICATE = '이미 처리된 요청이에요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
 
@@ -126,7 +126,7 @@ describe('평가 /applications/:id/review 표시', () => {
     expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
   });
 
-  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status COMPLETED, When 렌더, Then 폼이 비활성이고 "평가 가능 기간이 지났습니다."와 finishedAt이 보인다', async () => {
+  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status COMPLETED, When 렌더, Then 폼이 비활성이고 "평가 가능 기간이 지났어요."와 finishedAt이 보인다', async () => {
     enter(reviewApi({ application: { ...AS_WORKER, reviewable: false } }));
 
     expect(await screen.findByText(FORM_ERROR_CLOSED)).toBeVisible();
@@ -136,7 +136,7 @@ describe('평가 /applications/:id/review 표시', () => {
     expect(screen.getByLabelText(/평가 내용/)).toBeDisabled();
   });
 
-  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status NO_SHOW, 내가 구인자, When 렌더, Then "평가 가능 기간이 지났습니다."와 finishedAt이다', async () => {
+  it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status NO_SHOW, 내가 구인자, When 렌더, Then "평가 가능 기간이 지났어요."와 finishedAt이다', async () => {
     enter(reviewApi({ application: { ...AS_POSTER, status: 'NO_SHOW', reviewable: false } }));
 
     expect(await screen.findByText(FORM_ERROR_CLOSED)).toBeVisible();
@@ -178,7 +178,7 @@ describe('평가 /applications/:id/review 표시', () => {
         : undefined,
     );
 
-    expect(await screen.findByText('접근 권한이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('접근 권한이 없어요.')).toBeVisible();
   });
 });
 
@@ -287,14 +287,14 @@ describe('평가 /applications/:id/review 저장', () => {
     expect(screen.getByRole('radio', { name: '3점' })).toHaveAttribute('aria-checked', 'true');
   });
 
-  it('[REV-01] Given 작업자가 평가 성공, When [저장], Then 토스트 "평가를 저장했습니다." 뒤 /my/applications로 이동한다', async () => {
+  it('[REV-01] Given 작업자가 평가 성공, When [저장], Then 토스트 "평가를 저장했어요" 뒤 /my/applications로 이동한다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(reviewApi());
 
     await pickRating(user, 5);
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('평가를 저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('평가를 저장했어요')).toBeVisible();
     await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
     expect(screen.getByText('내 지원 화면')).toBeVisible();
     expect(detailRequests(fetchMock).length).toBeGreaterThanOrEqual(1);
@@ -308,7 +308,7 @@ describe('평가 /applications/:id/review 저장', () => {
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/my/jobs/101/applicants'));
-    expect(await screen.findByText('평가를 저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('평가를 저장했어요')).toBeVisible();
   });
 
   it('[REV-01] (E-07) Given 저장이 409 REVIEW_WINDOW_CLOSED, When [저장], Then 폼이 비활성이 되고 3절 문구가 보인다', async () => {

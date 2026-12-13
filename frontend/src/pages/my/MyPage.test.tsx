@@ -18,12 +18,12 @@ const PASSWORD_MESSAGE =
   '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const MISMATCH = '비밀번호가 일치하지 않습니다.';
-const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.';
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const WITHDRAW_BLOCKED =
-  '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. 아래 화면에서 정리한 뒤 다시 시도하세요.';
+  '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.';
 const WITHDRAW_NOTICE =
-  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없습니다. 지원, 정산, 평가 이력은 남습니다.';
+  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
 
 const REGIONS = [
   { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
@@ -176,7 +176,7 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(within(info).getByLabelText('지역')).toHaveValue('46');
   });
 
-  it('[MEM-03] Given name만 바꿈, When [저장], Then PATCH /api/members/me 본문에 name만 있고 토스트 "저장했습니다." 뒤 [\'me\']가 무효화된다', async () => {
+  it('[MEM-03] Given name만 바꿈, When [저장], Then PATCH /api/members/me 본문에 name만 있고 토스트 "저장했어요" 뒤 [\'me\']가 무효화된다', async () => {
     const { handle, bodies } = myPageApi();
     const { client } = enter(handle);
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -188,9 +188,117 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.type(within(info).getByLabelText('이름'), '박농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('저장했어요')).toBeVisible();
     expect(bodies.update).toEqual([{ name: '박농부' }]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: meQueryKey });
+  });
+
+  it('(ID 없음) Given 마이페이지에서 이름을 바꾼 상태, When 다른 메뉴로 이동, Then "수정을 그만할까요?" 창이 뜬다', async () => {
+    const { handle } = myPageApi();
+    enter(handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await user.type(within(info).getByLabelText('이름'), '2');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    const dialog = await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' });
+    expect(currentLocation()).toBe('/my');
+    await user.click(within(dialog).getByRole('button', { name: '나가기' }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
+  it('(ID 없음) Given 새 비밀번호를 쓰는 중, When 다른 메뉴로 이동, Then "수정을 그만할까요?" 창이 뜬다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+    await user.type(within(section).getByLabelText('현재 비밀번호'), 'abc12345');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    expect(await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
+  });
+
+  it.each([
+    ['이름', async (info: HTMLElement) => userEvent.type(within(info).getByLabelText('이름'), '2')],
+    [
+      '비밀번호',
+      async () =>
+        userEvent.type(
+          within(await region('비밀번호 변경')).getByLabelText('현재 비밀번호'),
+          'abc12345',
+        ),
+    ],
+  ])(
+    '(ID 없음) Given %s를 바꾼 상태, When 로그아웃, Then 묻지 않고 /jobs로 이동한다',
+    async (_label, edit) => {
+      const base = myPageApi().handle;
+      enter((request) =>
+        request.method === 'POST' && request.url === '/api/auth/logout'
+          ? noContent()
+          : base(request),
+      );
+      const info = await region('내 정보');
+      await edit(info);
+
+      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+      await userEvent.click(within(nav).getByRole('button', { name: '김농부' }));
+      await userEvent.click(await screen.findByRole('menuitem', { name: '로그아웃' }));
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+      expect(screen.queryByRole('alertdialog')).toBeNull();
+    },
+  );
+
+  it('(ID 없음) Given 등급 이력이 2쪽이고 이름을 바꾼 상태, When 이력 쪽을 바꿈, Then 묻지 않고 쪽이 바뀐다', async () => {
+    const { fetchMock } = enter(
+      myPageApi({
+        history: ok(200, {
+          content: HISTORY,
+          page: 0,
+          size: 20,
+          totalElements: 40,
+          totalPages: 2,
+        }),
+      }).handle,
+    );
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await user.type(within(info).getByLabelText('이름'), '2');
+    const grade = await region('등급');
+
+    await user.click(await within(grade).findByRole('button', { name: '2' }));
+
+    await waitFor(() =>
+      expect(requestsOf(fetchMock)).toContain('GET /api/members/me/grade-history?page=1'),
+    );
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(currentLocation()).toBe('/my?page=2');
+  });
+
+  it('(ID 없음) Given 이름을 바꿔 저장함, When 다른 메뉴로 이동, Then 묻지 않고 이동한다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await within(info).findByRole('option', { name: '전남' });
+    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.click(within(info).getByRole('button', { name: '저장' }));
+    await screen.findByText('저장했어요');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+
+  it('(ID 없음) Given 값을 바꾸지 않음, When 다른 메뉴로 이동, Then 묻지 않고 이동한다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    await region('내 정보');
+
+    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
   });
 
   it('[MEM-03] Given name을 PRD 6절 길이 밖으로 바꿈, When [저장], Then 요청하지 않고 name 아래 5절 name 문구다', async () => {
@@ -253,7 +361,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.clear(name);
     await user.type(name, '박농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
-    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('저장했어요')).toBeVisible();
     await user.clear(name);
     await user.type(name, '김농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
@@ -278,7 +386,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.click(screen.getByRole('button', { name: '닫기' }));
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('저장했어요')).toBeVisible();
     expect(bodies.update).toEqual([{ name: '박농부' }, { name: '박농부' }]);
   });
 
@@ -308,7 +416,7 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(bodies.update[0]).not.toHaveProperty('regionCode');
   });
 
-  it('[MEM-03] Given 비밀번호 영역, When currentPassword와 규칙에 맞는 newPassword로 [변경], Then PATCH /api/members/me/password 뒤 두 입력이 비고 토스트 "비밀번호를 바꿨습니다."이며 화면에 머문다', async () => {
+  it('[MEM-03] Given 비밀번호 영역, When currentPassword와 규칙에 맞는 newPassword로 [변경], Then PATCH /api/members/me/password 뒤 두 입력이 비고 토스트 "비밀번호를 바꿨어요"이며 화면에 머문다', async () => {
     const { handle, bodies } = myPageApi();
     enter(handle);
     const user = userEvent.setup();
@@ -321,7 +429,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.type(within(section).getByLabelText('새 비밀번호 확인'), 'farm5678');
     await user.click(within(section).getByRole('button', { name: '변경' }));
 
-    expect(await screen.findByText('비밀번호를 바꿨습니다.')).toBeVisible();
+    expect(await screen.findByText('비밀번호를 바꿨어요')).toBeVisible();
     expect(bodies.password).toEqual([{ currentPassword: 'farm1234', newPassword: 'farm5678' }]);
     expect(current).toHaveValue('');
     expect(next).toHaveValue('');
@@ -536,7 +644,7 @@ describe('마이페이지 등급', () => {
     const grade = await region('등급');
 
     expect(await within(grade).findByRole('navigation', { name: '페이지' })).toBeVisible();
-    expect(within(grade).queryByText('등급 변경 이력이 없습니다.')).not.toBeInTheDocument();
+    expect(within(grade).queryByText('등급 변경 이력이 없어요.')).not.toBeInTheDocument();
   });
 
   it('[GRD-04] Given 등급 이력 응답에 totalElements가 없고 content 2건, When 렌더, Then 빈 상태 문구 대신 표가 보인다', async () => {
@@ -545,15 +653,15 @@ describe('마이페이지 등급', () => {
     const section = await region('등급');
 
     expect(await within(section).findByText('우수 활동 인정')).toBeVisible();
-    expect(within(section).queryByText('등급 변경 이력이 없습니다.')).toBeNull();
+    expect(within(section).queryByText('등급 변경 이력이 없어요.')).toBeNull();
   });
 
-  it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없습니다."가 보인다', async () => {
+  it('[GRD-04] Given 등급 이력 0건, When 렌더, Then "등급 변경 이력이 없어요."가 보인다', async () => {
     enter(myPageApi().handle);
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText('등급 변경 이력이 없습니다.')).toBeVisible();
+    expect(await within(grade).findByText('등급 변경 이력이 없어요.')).toBeVisible();
   });
 
   it('[GRD-04] Given URL page=2, When 렌더, Then GET /api/members/me/grade-history에 page=1로 요청한다', async () => {
@@ -589,7 +697,19 @@ describe('마이페이지 탈퇴', () => {
     expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus();
   });
 
-  it('[MEM-04] Given 탈퇴 모달, When 비밀번호를 넣고 확인, Then DELETE /api/members/me 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동하며 토스트 "탈퇴했습니다."가 보인다', async () => {
+  it('(ID 없음) Given 탈퇴 창, When 바깥을 누름, Then 창이 그대로다', async () => {
+    const { user, dialog } = await openWithdraw(myPageApi().handle);
+
+    const backdrop = dialog.parentElement?.querySelector('.seed-dialog__backdrop');
+    if (backdrop === null || backdrop === undefined) {
+      throw new Error('바깥 면을 찾지 못했다');
+    }
+    await user.click(backdrop);
+
+    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
+  });
+
+  it('[MEM-04] Given 탈퇴 모달, When 비밀번호를 넣고 확인, Then DELETE /api/members/me 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동하며 토스트 "탈퇴했어요"가 보인다', async () => {
     const { handle, bodies } = myPageApi({ history: ok(200, historyPage(HISTORY)) });
     const { client, fetchMock, user, dialog } = await openWithdraw(handle);
     await waitFor(() =>
@@ -599,7 +719,7 @@ describe('마이페이지 탈퇴', () => {
     await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
     await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
 
-    expect(await screen.findByText('탈퇴했습니다.')).toBeVisible();
+    expect(await screen.findByText('탈퇴했어요')).toBeVisible();
     expect(bodies.withdraw).toEqual([{ password: 'farm1234' }]);
     expect(currentLocation()).toBe('/jobs');
     expect(client.getQueryData(meQueryKey)).toBeNull();
@@ -608,6 +728,20 @@ describe('마이페이지 탈퇴', () => {
     expect(requests.lastIndexOf('GET /api/auth/csrf')).toBeGreaterThan(
       requests.indexOf('DELETE /api/members/me'),
     );
+  });
+
+  it('(ID 없음) Given 이름을 바꾼 상태, When 탈퇴 확인, Then 묻지 않고 /jobs로 이동한다', async () => {
+    enter(myPageApi().handle);
+    const user = userEvent.setup();
+    const info = await region('내 정보');
+    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.click(within(await region('탈퇴')).getByRole('button', { name: '탈퇴' }));
+    const dialog = screen.getByRole('dialog', { name: '탈퇴할까요?' });
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('[MEM-04] Given 등급 이력 조회가 진행 중, When 탈퇴가 끝난 뒤 그 조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다 (6절 라우트 가드)', async () => {
@@ -626,7 +760,7 @@ describe('마이페이지 탈퇴', () => {
 
     await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
     await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
-    expect(await screen.findByText('탈퇴했습니다.')).toBeVisible();
+    expect(await screen.findByText('탈퇴했어요')).toBeVisible();
     answerHistory(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] }));
     await flushQueryNotifications();
 

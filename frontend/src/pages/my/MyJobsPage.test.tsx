@@ -33,7 +33,7 @@ const JOB = {
 const JOB_DELETABLE = { ...JOB, deletable: true };
 const OTHER = { ...JOB, id: 102, title: '배 수확 일손' };
 
-const INVALID_STATE = '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.';
+const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const REASON_MESSAGE = '사유는 2~500자로 입력하세요.';
 const SERVER_REASON = '서버가 거절한 사유입니다.';

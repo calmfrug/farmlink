@@ -60,8 +60,8 @@ const MINE = {
 };
 
 const MESSAGES = {
-  INVALID_STATE: '현재 상태에서는 처리할 수 없습니다. 화면을 새로 불러왔습니다.',
-  NOT_FOUND: '요청하신 내용을 찾을 수 없습니다.',
+  INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+  NOT_FOUND: '요청한 내용을 찾을 수 없어요',
 } as const;
 
 type Answer = () => Response | Promise<Response>;
@@ -365,7 +365,7 @@ describe('공고 상세 문의 영역 답변', () => {
     expect(screen.getByRole('textbox', { name: '답변' })).toHaveValue('도시락을 드립니다.');
   });
 
-  it('[JOB-07] Given 유효한 answer, When [저장] 성공, Then PUT 뒤 입력란이 닫히고 토스트 "답변을 저장했습니다."다', async () => {
+  it('[JOB-07] Given 유효한 answer, When [저장] 성공, Then PUT 뒤 입력란이 닫히고 토스트 "답변을 저장했어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(questionsApi({ detail: ok(200, OWN) }));
     await loaded();
@@ -376,7 +376,7 @@ describe('공고 상세 문의 영역 답변', () => {
     await user.type(box, '간식도 드립니다.');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('답변을 저장했습니다.')).toBeVisible();
+    expect(await screen.findByText('답변을 저장했어요')).toBeVisible();
     expect(bodyOfRequest(fetchMock, 'PUT', '/api/jobs/101/questions/8/answer')).toEqual({
       answer: '간식도 드립니다.',
     });
