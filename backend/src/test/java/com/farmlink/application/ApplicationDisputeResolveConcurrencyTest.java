@@ -106,11 +106,17 @@ class ApplicationDisputeResolveConcurrencyTest extends SpyBeansIntegrationTestBa
         jdbc.queryForObject(
             "SELECT status FROM attendance_dispute WHERE id = ?", String.class, disputeId);
     assertThat(disputeStatus).isIn("ACCEPTED", "DISMISSED");
-    assertThat(settlementCount()).isEqualTo(disputeStatus.equals("ACCEPTED") ? 1 : 0);
+    assertThat(settlementCount()).isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT work_days FROM settlement WHERE application_id = ?",
+                Integer.class,
+                applicationId))
+        .isEqualTo(disputeStatus.equals("ACCEPTED") ? 2 : 1);
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, applicationId))
-        .isEqualTo(disputeStatus.equals("ACCEPTED") ? "COMPLETED" : "NO_SHOW");
+        .isEqualTo("COMPLETED");
   }
 
   @Test
