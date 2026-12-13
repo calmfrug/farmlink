@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -151,11 +151,19 @@ function Review({ item }: { item: ApplicantItem }) {
 }
 
 function RowMenu({ onReport }: { onReport: () => void }) {
-  const [position, setPosition] = useState<{ top: number; right: number } | null>(null);
+  const [anchor, setAnchor] = useState<{ top: number; bottom: number; right: number } | null>(null);
+  const [above, setAbove] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLDivElement>(null);
   const menuId = useId();
-  const open = position !== null;
+  const open = anchor !== null;
+
+  useLayoutEffect(() => {
+    if (anchor !== null && menu.current !== null) {
+      const height = menu.current.getBoundingClientRect().height;
+      setAbove(window.innerHeight - anchor.bottom < height + 8);
+    }
+  }, [anchor]);
 
   useEffect(() => {
     if (!open) {
@@ -163,7 +171,7 @@ function RowMenu({ onReport }: { onReport: () => void }) {
     }
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus();
     function close() {
-      setPosition(null);
+      setAnchor(null);
     }
     function closeOnOutsidePointer(event: PointerEvent) {
       const target = event.target;
@@ -195,11 +203,12 @@ function RowMenu({ onReport }: { onReport: () => void }) {
 
   function toggle() {
     if (open || trigger.current === null) {
-      setPosition(null);
+      setAnchor(null);
       return;
     }
     const rect = trigger.current.getBoundingClientRect();
-    setPosition({ top: rect.bottom + 8, right: window.innerWidth - rect.right });
+    setAbove(false);
+    setAnchor({ top: rect.top, bottom: rect.bottom, right: window.innerWidth - rect.right });
   }
 
   return (
@@ -215,13 +224,17 @@ function RowMenu({ onReport }: { onReport: () => void }) {
       >
         더보기
       </button>
-      {position !== null &&
+      {anchor !== null &&
         createPortal(
           <div
             ref={menu}
             id={menuId}
             role="menu"
-            style={position}
+            style={
+              above
+                ? { bottom: window.innerHeight - anchor.top + 8, right: anchor.right }
+                : { top: anchor.bottom + 8, right: anchor.right }
+            }
             className="fixed z-10 min-w-36 rounded-xl bg-surface p-1 shadow-[0_8px_32px_rgb(0_0_0/0.08)]"
           >
             <button
@@ -229,7 +242,7 @@ function RowMenu({ onReport }: { onReport: () => void }) {
               role="menuitem"
               className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-tint focus-visible:bg-tint"
               onClick={() => {
-                setPosition(null);
+                setAnchor(null);
                 onReport();
               }}
             >
