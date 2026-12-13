@@ -149,6 +149,19 @@ describe('구직자 찾기 /seekers', () => {
     });
   });
 
+  it('[SEK-02] Given URL regionCode·workTypeCode가 코드 목록에 없음, When /seekers 진입, Then 코드 조회가 끝난 뒤 그 키 없이 조회하고 카드가 보인다', async () => {
+    const { fetchMock } = enter('/seekers?regionCode=99&workTypeCode=NOPE');
+
+    await card(FIRST.title);
+
+    const requests = searchRequests(fetchMock);
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request.has('regionCode')).toBe(false);
+      expect(request.has('workTypeCode')).toBe(false);
+    }
+  });
+
   it('[SEK-02] Given 희망 일당이 음수, When 검색, Then 5절 maxWage 문구가 보이고 URL이 바뀌지 않는다', async () => {
     const user = userEvent.setup();
     enter('/seekers');

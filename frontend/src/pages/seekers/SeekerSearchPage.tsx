@@ -1,7 +1,7 @@
 import type { FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
-import { useCodes } from '../../api/hooks/useCodes';
+import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import {
   useSeekerPostSearch,
   type SeekerPostSummary,
@@ -22,33 +22,52 @@ import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '..
 import { useForm } from '../../lib/useForm';
 import { maxWageRule, type Rules } from '../../lib/validation';
 
-const SCHEMA: ListSchema = {
-  fields: {
-    regionCode: { kind: 'text' },
-    workTypeCode: { kind: 'text' },
-    date: { kind: 'date' },
-    maxWage: { kind: 'nonNegativeInt' },
-  },
-};
+type LoadedCodes = { regionCode: CodeOption[]; workTypeCode: CodeOption[] };
+
+function listSchema(codes: LoadedCodes): ListSchema {
+  const oneOf = (options: CodeOption[]) =>
+    ({ kind: 'oneOf', values: options.map((option) => option.code) }) as const;
+  return {
+    fields: {
+      regionCode: oneOf(codes.regionCode),
+      workTypeCode: oneOf(codes.workTypeCode),
+      date: { kind: 'date' },
+      maxWage: { kind: 'nonNegativeInt' },
+    },
+  };
+}
 
 type FilterValues = { regionCode: string; workTypeCode: string; date: string; maxWage: string };
 
 const FILTER_RULES: Rules<FilterValues> = { maxWage: [maxWageRule] };
 
+function useLoadedCodes() {
+  const region = useCodes('REGION');
+  const workType = useCodes('WORK_TYPE');
+  const failed = [region, workType].find((query) => query.isError);
+  if (failed !== undefined) {
+    return { status: 'error', error: failed.error, retry: () => void failed.refetch() } as const;
+  }
+  if (region.data === undefined || workType.data === undefined) {
+    return { status: 'loading' } as const;
+  }
+  const codes: LoadedCodes = { regionCode: region.data, workTypeCode: workType.data };
+  return { status: 'ready', codes } as const;
+}
+
 function CodeFilter({
-  group,
+  options,
   label,
   name,
   value,
   onChange,
 }: {
-  group: 'REGION' | 'WORK_TYPE';
+  options: CodeOption[];
   label: string;
   name: keyof FilterValues;
   value: string;
   onChange: (value: string) => void;
 }) {
-  const codes = useCodes(group);
   return (
     <Select
       label={label}
@@ -58,7 +77,7 @@ function CodeFilter({
       onChange={(event) => onChange(event.target.value)}
     >
       <option value="">전체</option>
-      {(codes.data ?? []).map((option) => (
+      {options.map((option) => (
         <option key={option.code} value={option.code}>
           {option.codeName}
         </option>
@@ -68,9 +87,11 @@ function CodeFilter({
 }
 
 function FilterBar({
+  codes,
   initial,
   onSearch,
 }: {
+  codes: LoadedCodes;
   initial: FilterValues;
   onSearch: (values: FilterValues) => void;
 }) {
@@ -87,14 +108,14 @@ function FilterBar({
     <GlassBar variant="filter">
       <form noValidate onSubmit={submit} className="flex w-full flex-wrap items-start gap-2">
         <CodeFilter
-          group="REGION"
+          options={codes.regionCode}
           label="지역"
           name="regionCode"
           value={form.values.regionCode}
           onChange={(value) => form.change('regionCode', value)}
         />
         <CodeFilter
-          group="WORK_TYPE"
+          options={codes.workTypeCode}
           label="작업 종류"
           name="workTypeCode"
           value={form.values.workTypeCode}
@@ -191,11 +212,11 @@ function SeekerResults({
   );
 }
 
-export function SeekerSearchPage() {
-  const auth = useAuth();
+function SeekerSearch({ codes }: { codes: LoadedCodes }) {
   const [search, setSearch] = useSearchParams();
-  const query = parseListQuery(search, SCHEMA);
-  const request = toApiRequest(query, SCHEMA);
+  const schema = listSchema(codes);
+  const query = parseListQuery(search, schema);
+  const request = toApiRequest(query, schema);
   const applied: FilterValues = {
     regionCode: query.values.regionCode ?? '',
     workTypeCode: query.values.workTypeCode ?? '',
@@ -212,17 +233,10 @@ export function SeekerSearchPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">구직자 찾기</h1>
-        {auth.status === 'member' && auth.me.memberType === 'USER' && (
-          <Link to="/seekers/new" className={buttonClass()}>
-            구직 글 쓰기
-          </Link>
-        )}
-      </div>
+    <>
       <FilterBar
         key={JSON.stringify(applied)}
+        codes={codes}
         initial={applied}
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
@@ -234,6 +248,26 @@ export function SeekerSearchPage() {
           onPage={changePage}
         />
       )}
+    </>
+  );
+}
+
+export function SeekerSearchPage() {
+  const auth = useAuth();
+  const codes = useLoadedCodes();
+  return (
+    <div className="flex flex-col gap-6 pb-10 pt-10">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-2xl font-bold tracking-tight text-text">구직자 찾기</h1>
+        {auth.status === 'member' && auth.me.memberType === 'USER' && (
+          <Link to="/seekers/new" className={buttonClass()}>
+            구직 글 쓰기
+          </Link>
+        )}
+      </div>
+      {codes.status === 'loading' && <SkeletonRows />}
+      {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
+      {codes.status === 'ready' && <SeekerSearch codes={codes.codes} />}
     </div>
   );
 }
