@@ -14,11 +14,13 @@ describe('useApplicants', () => {
   it('(ID 없음) Given 응답 항목의 applicant가 null, When 목록을 불러옴, Then 오류가 된다 (ADR-044: 경계에서 맞춘다)', async () => {
     stubSession('USER', ({ method, url }) =>
       method === 'GET' && url.startsWith('/api/jobs/101/applications?')
-        ? json(200, {
-            content: [{ id: 30, status: 'APPLIED', applicant: null }],
-            totalElements: 1,
-            totalPages: 1,
-          })
+        ? Promise.resolve(
+            json(200, {
+              content: [{ id: 30, status: 'APPLIED', applicant: null }],
+              totalElements: 1,
+              totalPages: 1,
+            }),
+          )
         : undefined,
     );
     const client = createQueryClient();
