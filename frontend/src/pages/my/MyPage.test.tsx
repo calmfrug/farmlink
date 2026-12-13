@@ -358,6 +358,9 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.type(within(section).getByLabelText('새 비밀번호'), 'farmonly');
     await user.tab();
 
+    expect(within(section).getByLabelText('새 비밀번호')).toHaveAccessibleDescription(
+      PASSWORD_MESSAGE,
+    );
     expect(within(section).queryByText(PASSWORD_HINT)).not.toBeInTheDocument();
   });
 
