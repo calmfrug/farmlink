@@ -10,11 +10,12 @@ import {
   urlOf,
   type ApiHandler,
 } from '../../testing/session';
+import { dateButton } from '../../testing/calendar';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const END_TIME = '종료 시간은 시작 시간보다 늦어야 합니다.';
-const PENDING_TOAST = '공고를 등록했습니다. 관리자 승인 후 검색에 보입니다.';
-const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했습니다. 수정 화면에서 다시 올리세요.';
+const PENDING_TOAST = '공고를 등록했어요. 관리자 승인 후 검색에 보여요.';
+const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [{ code: '47', codeName: '경북' }],
@@ -116,13 +117,13 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('종료 시간'), '17:00');
   await user.type(screen.getByLabelText('모집 인원'), '3');
   await user.type(screen.getByLabelText('일당'), '120000');
-  await user.type(screen.getByLabelText('설명'), '점심 제공');
+  await user.type(screen.getByLabelText(/^설명(선택)?$/), '점심 제공');
 }
 
 async function fillAll(user: UserEvent): Promise<void> {
   await fillAllButDates(user);
-  await user.click(screen.getByRole('button', { name: '2026-12-15' }));
-  await user.click(screen.getByRole('button', { name: '2026-12-17' }));
+  await user.click(dateButton('2026-12-15'));
+  await user.click(dateButton('2026-12-17'));
 }
 
 function photo(name: string, size = 10): File {
@@ -197,7 +198,7 @@ describe('공고 등록 /jobs/new', () => {
     });
   });
 
-  it('[JOB-01] Given 응답 status PENDING이고 사진 없음, When 등록 성공, Then /my/jobs로 이동하고 토스트 "공고를 등록했습니다. 관리자 승인 후 검색에 보입니다."다', async () => {
+  it('[JOB-01] Given 응답 status PENDING이고 사진 없음, When 등록 성공, Then /my/jobs로 이동하고 토스트 "공고를 등록했어요. 관리자 승인 후 검색에 보여요."다', async () => {
     const user = setupUser();
     enter();
     await loaded();
@@ -209,7 +210,7 @@ describe('공고 등록 /jobs/new', () => {
     expect(currentLocation()).toBe('/my/jobs');
   });
 
-  it('[JOB-01] Given 응답 status OPEN, When 등록 성공, Then 토스트 "공고를 등록했습니다."다', async () => {
+  it('[JOB-01] Given 응답 status OPEN, When 등록 성공, Then 토스트 "공고를 등록했어요."다', async () => {
     const user = setupUser();
     enter(newJobApi({ create: ok(201, { ...CREATED, status: 'OPEN' }) }));
     await loaded();
@@ -217,7 +218,7 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
-    expect(await screen.findByText('공고를 등록했습니다.')).toBeVisible();
+    expect(await screen.findByText('공고를 등록했어요.')).toBeVisible();
     expect(screen.queryByText(PENDING_TOAST)).not.toBeInTheDocument();
     expect(currentLocation()).toBe('/my/jobs');
   });
@@ -276,16 +277,16 @@ describe('공고 등록 /jobs/new', () => {
     await loaded();
 
     await fillAll(user);
-    await user.clear(screen.getByLabelText('설명'));
-    await user.click(screen.getByLabelText('설명'));
+    await user.clear(screen.getByLabelText(/^설명(선택)?$/));
+    await user.click(screen.getByLabelText(/^설명(선택)?$/));
     await user.paste('가'.repeat(2001));
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
-    expect(screen.getByLabelText('설명')).toHaveAccessibleDescription(
+    expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveAccessibleDescription(
       '설명은 2,000자 이하로 입력하세요.',
     );
     expect(createBodies(fetchMock)).toHaveLength(0);
-    expect(screen.getByLabelText('설명')).toHaveFocus();
+    expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveFocus();
   });
 
   it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 fieldErrors에 workDates, When [등록 요청], Then 달력 아래 서버 문구가 보이고 입력값이 유지된다', async () => {
@@ -303,10 +304,7 @@ describe('공고 등록 /jobs/new', () => {
 
     await waitFor(() => expect(calendar()).toHaveAccessibleDescription(serverMessage));
     expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
-    expect(screen.getByRole('button', { name: '2026-12-15' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
+    expect(dateButton('2026-12-15')).toHaveAttribute('data-selected', '');
     expect(currentLocation()).toBe('/jobs/new');
   });
 
@@ -374,6 +372,24 @@ describe('공고 등록 /jobs/new', () => {
     expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
   });
 
+  it('(ID 없음) Given 제목을 친 상태, When [취소], Then "작성을 그만할까요?" 창이 뜨고 계속 쓰기는 머물고 나가기는 /my/jobs로 간다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await user.type(screen.getByLabelText('제목'), '사과');
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    const dialog = await screen.findByRole('alertdialog', { name: '작성을 그만할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '계속 쓰기' }));
+    expect(currentLocation()).toBe('/jobs/new');
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '나가기' }),
+    );
+    expect(currentLocation()).toBe('/my/jobs');
+  });
+
   it('[JOB-01] Given [취소], When 클릭, Then /my/jobs로 이동한다', async () => {
     const user = setupUser();
     enter();
@@ -401,7 +417,10 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [photo('farm.gif'), photo('orchard.jpg')]);
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [
+      photo('farm.gif'),
+      photo('orchard.jpg'),
+    ]);
 
     expect(fileItem('farm.gif')).toHaveTextContent(
       'jpg, jpeg, png 파일을 고르세요(확장자 대소문자 무관).',
@@ -418,7 +437,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [
       photo('big.jpg', 5 * 1024 * 1024 + 1),
       photo('small.jpg'),
     ]);
@@ -433,7 +452,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     await loaded();
 
     await user.upload(
-      screen.getByLabelText('사진'),
+      screen.getByLabelText(/^사진(선택)?$/),
       ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg'].map((name) => photo(name)),
     );
 
@@ -450,7 +469,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter(newJobApi({ uploads: [() => firstHeld] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
@@ -463,14 +482,14 @@ describe('공고 등록 /jobs/new 사진', () => {
     expect(screen.getByText(PENDING_TOAST)).toBeVisible();
   });
 
-  it('[JOB-02] Given 사진 2장 중 두 번째가 400 FILE_INVALID, When 업로드, Then 첫 사진은 그대로 두고 토스트 "사진 1장을 올리지 못했습니다. 수정 화면에서 다시 올리세요." 뒤 /jobs/:id/edit로 이동한다', async () => {
+  it('[JOB-02] Given 사진 2장 중 두 번째가 400 FILE_INVALID, When 업로드, Then 첫 사진은 그대로 두고 토스트 "사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요." 뒤 /jobs/:id/edit로 이동한다', async () => {
     const user = setupUser();
     const { fetchMock } = enter(
       newJobApi({ uploads: [ok(201, { id: 900 }), failure(400, 'FILE_INVALID')] }),
     );
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
@@ -485,7 +504,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter(newJobApi({ uploads: [failure(413, 'PAYLOAD_TOO_LARGE')] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
@@ -504,7 +523,7 @@ describe('공고 등록 /jobs/new 목록', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText('사진'), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await user.click(screen.getByRole('button', { name: 'a.jpg 삭제' }));
 
     const list = screen.getByRole('list', { name: '사진 목록' });

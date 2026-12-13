@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
@@ -147,7 +147,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       <JobHeading job={job} />
       {viewer === 'owner' && <OwnerGuide job={job} />}
       <JobInfo job={job}>
-        <p className="text-sm text-text-sub">전체 작업일에 지원합니다.</p>
+        <p className="text-sm text-fg-neutral-subtle">전체 작업일에 지원해요.</p>
         <ApplyAction job={job} me={me} />
       </JobInfo>
       <PosterRow job={job} showActions={viewer === 'user'} />
@@ -182,7 +182,7 @@ function JobDetailContent({ id }: { id: number }) {
 export function JobDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );

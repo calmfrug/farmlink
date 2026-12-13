@@ -467,7 +467,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     expect(dialog.getByLabelText('취소 사유 (선택)')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '수락 취소' }));
 
-    expect(await screen.findByText('지원을 취소했습니다.')).toBeVisible();
+    expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('POST /api/applications/31/cancel');
     await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
     expect(detailRequests(fetchMock)).toBe(2);

@@ -269,7 +269,7 @@ describe('내 지원 /my/applications 취소', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-01] Given [취소], When 단순 확인 모달에서 확인, Then POST /api/applications/{id}/cancel 뒤 토스트 "지원을 취소했습니다."와 목록 새로고침이다', async () => {
+  it('[APP-01] Given [취소], When 단순 확인 모달에서 확인, Then POST /api/applications/{id}/cancel 뒤 토스트 "지원을 취소했어요"와 목록 새로고침이다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     const { fetchMock } = enter(myApi({ sent }));
@@ -281,7 +281,7 @@ describe('내 지원 /my/applications 취소', () => {
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
     await user.click(dialog.getByRole('button', { name: '지원 취소' }));
 
-    expect(await screen.findByText('지원을 취소했습니다.')).toBeVisible();
+    expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
     await waitFor(() =>
       expect(
         requestsOf(fetchMock).filter((request) =>
@@ -309,7 +309,7 @@ describe('내 지원 /my/applications 취소', () => {
       within(screen.getByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
     );
 
-    expect(await screen.findByText('지원을 취소했습니다.')).toBeVisible();
+    expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
     expect(screen.getByRole('navigation')).toBeVisible();
   });

@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
@@ -11,22 +12,24 @@ import {
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
-import { FileList, type FileListItem } from '../../components/FileList';
+import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
+import { PageHeader } from '../../components/PageHeader';
+import { CARD, FORM_PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
+import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { photoErrors } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
   JOB_FORM_DEPENDENTS,
   JOB_FORM_RULES,
   JobFormFields,
-  PhotoPicker,
   type CurrentCodes,
   type JobFormValues,
 } from './JobFormFields';
@@ -35,7 +38,7 @@ import { isEntityId } from '../../lib/ids';
 
 const MY_JOBS = '/my/jobs';
 const LOCKED_STATUSES: readonly JobDetail['status'][] = ['CLOSED', 'COMPLETED', 'CANCELED'];
-const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않습니다.';
+const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않아요.';
 const TEXT_FIELDS = [
   'title',
   'regionCode',
@@ -152,6 +155,8 @@ function JobEditForm({
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
   const photoBusy = uploading || remove.isPending || refreshing;
+  const [leaving, setLeaving] = useState(false);
+  const leaveGuard = useLeaveGuard(!unchanged && !leaving, 'edit');
 
   function addFailed(name: string, error: string): void {
     nextKey.current += 1;
@@ -193,6 +198,7 @@ function JobEditForm({
         update.mutate(action.body, {
           onSuccess: () => {
             toast.show('저장했어요');
+            flushSync(() => setLeaving(true));
             void navigate(MY_JOBS);
           },
           onError: (error) => {
@@ -244,8 +250,13 @@ function JobEditForm({
     request({ kind: 'save', body });
   }
 
-  const items: FileListItem[] = [
-    ...files.map(({ id, name }) => ({ key: `file-${id}`, name, error: null })),
+  const items: AttachmentItem[] = [
+    ...files.map(({ id, name }) => ({
+      key: `file-${id}`,
+      name,
+      error: null,
+      src: `/api/files/${id}`,
+    })),
     ...failed,
   ];
 
@@ -265,14 +276,19 @@ function JobEditForm({
         aria-label="공고 수정"
         noValidate
         onSubmit={submit}
-        className="flex max-w-xl flex-col gap-6 rounded-3xl bg-surface p-6"
+        className={`${CARD} gap-6`}
       >
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <JobFormFields form={form} restricted={restricted} current={currentCodes(job)} />
-        <div className="flex flex-col gap-4">
-          <PhotoPicker onPick={pick} disabled={photoBusy} />
-          <FileList label="사진 목록" items={items} disabled={photoBusy} onRemove={removeItem} />
-        </div>
+        <AttachmentField
+          label="사진"
+          mark="optional"
+          listLabel="사진 목록"
+          items={items}
+          disabled={photoBusy}
+          onPick={pick}
+          onRemove={removeItem}
+        />
         <div className="flex gap-2">
           <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
             취소
@@ -288,6 +304,7 @@ function JobEditForm({
           </Button>
         </div>
       </form>
+      {leaveGuard}
       {pending !== null && (
         <Modal
           title={REAPPROVAL}
@@ -327,13 +344,11 @@ function JobEditContent({ id }: { id: number }) {
     return <Forbidden home="user" />;
   }
   if (LOCKED_STATUSES.includes(job.status)) {
-    return (
-      <StatusPage title="수정할 수 없는 상태입니다." link={{ to: MY_JOBS, label: '내 공고' }} />
-    );
+    return <StatusPage title="수정할 수 없는 상태예요." link={{ to: MY_JOBS, label: '내 공고' }} />;
   }
   return (
     <>
-      <h1 className="text-2xl font-bold tracking-tight text-text">공고 수정</h1>
+      <PageHeader title="공고 수정" />
       <JobEditForm
         key={`${job.id}-${reloads}`}
         job={job}
@@ -347,7 +362,7 @@ function JobEditContent({ id }: { id: number }) {
 export function JobEditPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={FORM_PAGE}>
       {id !== undefined && isEntityId(id) ? <JobEditContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );

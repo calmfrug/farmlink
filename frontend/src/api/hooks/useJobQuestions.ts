@@ -83,7 +83,7 @@ function keysOf(jobId: number): readonly QueryKey[] {
 }
 
 export function useCreateQuestion(jobId: number) {
-  const result = useActionResult('문의를 등록했습니다.', 'action', { BLOCKED: BLOCKED_MESSAGE });
+  const result = useActionResult('문의를 등록했어요', 'action', { BLOCKED: BLOCKED_MESSAGE });
   return useMutation({
     mutationFn: (content: string) =>
       api<unknown>(`/api/jobs/${jobId}/questions`, json('POST', { content })),
@@ -93,7 +93,7 @@ export function useCreateQuestion(jobId: number) {
 }
 
 export function useDeleteQuestion(jobId: number) {
-  const result = useActionResult('문의를 삭제했습니다.');
+  const result = useActionResult('문의를 삭제했어요');
   return useMutation({
     mutationFn: (questionId: number) =>
       api<unknown>(`/api/jobs/${jobId}/questions/${questionId}`, { method: 'DELETE' }),

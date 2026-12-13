@@ -9,9 +9,12 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
+import { SELECT, Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, TRANSITION, fieldClass } from '../../components/styles';
+import { CARD, LINK, PAGE, TRANSITION } from '../../components/styles';
+import { PageHeader } from '../../components/PageHeader';
+import { ButtonChip, ChipLabel, ChipSuffixIcon } from '../../../seed-design/ui/chip';
+import { IconXmarkLine } from '@karrotmarket/react-monochrome-icon';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import {
@@ -166,13 +169,13 @@ function FilterBar({
   }
 
   return (
-    <div className="sticky top-20 z-20 flex flex-wrap items-center gap-2 rounded-3xl bg-surface px-5 py-4">
+    <div className={`${CARD} sticky top-20 z-20`}>
       <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
         <div className="flex flex-wrap items-end gap-2">
           <select
             aria-label="검색 범위"
             name="searchType"
-            className={`${fieldClass(false)} h-12 w-32 pr-10`}
+            className={`${SELECT} w-32`}
             value={form.values.searchType}
             onChange={(event) => form.change('searchType', event.target.value)}
           >
@@ -194,34 +197,33 @@ function FilterBar({
           <Button type="submit">검색</Button>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="secondary"
+          <ButtonChip
+            type="button"
+            variant="outlineStrong"
             aria-expanded={expanded}
             aria-controls={CONDITIONS_ID}
             onClick={onToggle}
           >
-            조건 검색{' '}
-            {chips.length > 0 && <span className="ml-2 tabular-nums">{chips.length}</span>}
-          </Button>
-          <ul className="flex flex-wrap items-center gap-2">
-            {chips.map((chip) => (
-              <li
-                key={chip.text}
-                className="flex items-center gap-1 rounded-xl bg-tint py-1 pl-3 pr-1 text-sm text-text"
-              >
-                <span>{chip.text}</span>
-                <button
-                  type="button"
-                  aria-label={`${chip.text} 조건 지우기`}
-                  onClick={() => onRemoveChip(chip)}
-                  className="rounded-xl px-2 hover:bg-tint-strong focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  x
-                </button>
-              </li>
-            ))}
-          </ul>
-          <Button variant="secondary" onClick={reset}>
+            <ChipLabel>
+              조건 검색{' '}
+              {chips.length > 0 && <span className="ml-1 tabular-nums">{chips.length}</span>}
+            </ChipLabel>
+          </ButtonChip>
+          {chips.map((chip) => (
+            <ButtonChip
+              type="button"
+              key={chip.text}
+              data-checked=""
+              aria-label={`${chip.text} 조건 지우기`}
+              onClick={() => onRemoveChip(chip)}
+            >
+              <ChipLabel>{chip.text}</ChipLabel>
+              <ChipSuffixIcon asChild>
+                <IconXmarkLine />
+              </ChipSuffixIcon>
+            </ButtonChip>
+          ))}
+          <Button variant="ghost" size="sm" onClick={reset}>
             초기화
           </Button>
         </div>
@@ -289,9 +291,7 @@ function workDaysOf(job: JobCard): string {
 
 function JobCardItem({ job }: { job: JobCard }) {
   return (
-    <li
-      className={`relative flex gap-4 rounded-3xl bg-surface p-6 hover:bg-surface-hover ${TRANSITION}`}
-    >
+    <li className={`${CARD} relative flex-row gap-4 hover:bg-bg-neutral-weak ${TRANSITION}`}>
       {typeof job.thumbnailFileId === 'number' && (
         <img
           src={`/api/files/${job.thumbnailFileId}`}
@@ -359,7 +359,7 @@ function JobResults({
   if (jobs.data.totalElements === 0) {
     return (
       <EmptyState
-        message="조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요."
+        message="조건에 맞는 공고가 없어요. 조건을 바꿔 보세요."
         link={{ to: '/jobs', label: '초기화', onClick: onReset }}
       >
         {widenTo !== null && (
@@ -468,8 +468,8 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
 export function JobSearchPage() {
   const codes = useLoadedCodes();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">공고 검색</h1>
+    <div className={PAGE}>
+      <PageHeader title="공고 검색" />
       {codes.status === 'loading' && <SkeletonRows />}
       {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
       {codes.status === 'ready' && <JobSearch codes={codes.codes} />}

@@ -213,7 +213,7 @@ describe('공고 상세 문의 영역 입력', () => {
     await user.type(questionBox(), '주차 가능합니다?');
     await user.click(screen.getByRole('button', { name: '문의 등록' }));
 
-    expect(await screen.findByText('문의를 등록했습니다.')).toBeVisible();
+    expect(await screen.findByText('문의를 등록했어요')).toBeVisible();
     expect(bodyOfRequest(fetchMock, 'POST', '/api/jobs/101/questions')).toEqual({
       content: '주차 가능합니다?',
     });
@@ -233,7 +233,7 @@ describe('공고 상세 문의 영역 입력', () => {
     expect(
       await screen.findByText('차단 관계인 회원의 공고에는 문의할 수 없습니다.'),
     ).toBeVisible();
-    expect(screen.queryByText('문의를 등록했습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('문의를 등록했어요')).not.toBeInTheDocument();
   });
 
   it('[JOB-06] Given 문의 등록이 409 INVALID_STATE, When 응답, Then 3절 문구 토스트 뒤 문의 목록이 다시 조회된다', async () => {
@@ -270,7 +270,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     };
     enter(questionsApi({ detail, list: failure(404, 'NOT_FOUND') }));
 
-    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' })).toBeVisible();
     expect(detailCalls).toBe(2);
   });
 
@@ -301,7 +301,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     expect(await screen.findByText(WAITING.content)).toBeVisible();
   });
 
-  it('[JOB-06] Given deletable true와 false, When 렌더, Then true인 행만 [삭제]가 보인다. 단순 확인 뒤 DELETE와 토스트 "문의를 삭제했습니다."다', async () => {
+  it('[JOB-06] Given deletable true와 false, When 렌더, Then true인 행만 [삭제]가 보인다. 단순 확인 뒤 DELETE와 토스트 "문의를 삭제했어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(questionsApi({ list: ok(200, page([WAITING, MINE])) }));
     await loaded();
@@ -313,7 +313,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     expect(requestsOf(fetchMock)).not.toContain('DELETE /api/jobs/101/questions/9');
     await user.click(dialog.getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('문의를 삭제했습니다.')).toBeVisible();
+    expect(await screen.findByText('문의를 삭제했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('DELETE /api/jobs/101/questions/9');
     await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThan(before));
   });

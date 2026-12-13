@@ -290,7 +290,7 @@ describe('공고 검색 /jobs', () => {
     const list = await screen.findByRole('region', { name: '공고 목록' });
 
     expect(
-      await within(list).findByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+      await within(list).findByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
     ).toBeVisible();
     expect(within(list).getByRole('link', { name: '초기화' })).toHaveAttribute('href', '/jobs');
   });
@@ -436,7 +436,7 @@ describe('공고 검색 /jobs', () => {
 
     expect(await list.findByRole('navigation', { name: '페이지' })).toBeVisible();
     expect(
-      list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+      list.queryByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
     ).not.toBeInTheDocument();
   });
 
@@ -453,7 +453,7 @@ describe('공고 검색 /jobs', () => {
     const nav = await list.findByRole('navigation', { name: '페이지' });
 
     expect(
-      list.queryByText('조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요.'),
+      list.queryByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
     ).not.toBeInTheDocument();
     await user.click(within(nav).getByRole('button', { name: '1' }));
     await waitFor(() => expect(searchParams().get('page')).toBe('1'));
