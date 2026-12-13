@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeGroup, type CodeOption } from '../../api/hooks/useCodes';
 import { useJobSearch, type JobCard, type JobSearchParams } from '../../api/hooks/useJobs';
@@ -23,7 +24,7 @@ import {
 } from '../../lib/listParams';
 import { LIMITS } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
-import { dateRangeRule, minWageRule, type Rules } from '../../lib/validation';
+import { dateRangeRule, minWageRule, validate, type Rules } from '../../lib/validation';
 import {
   CODE_LABELS,
   SCOPED_TYPES,
@@ -150,8 +151,10 @@ function FilterBar({
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (Object.keys(validate(form.values, FILTER_RULES)).length > 0) {
+      flushSync(onReveal);
+    }
     if (!form.validateForSubmit(event.currentTarget)) {
-      onReveal();
       return;
     }
     const message = dateRangeRule(form.values.dateFrom, form.values.dateTo);
@@ -393,8 +396,15 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   const filters = filterValuesOf(query);
   const chips = chipsOf(query.values, codes);
   const [resetCount, setResetCount] = useState(0);
-  const [open, setOpen] = useState(false);
   const urlRangeError = request.kind === 'invalidRange' ? request.message : null;
+  const [open, setOpen] = useState(urlRangeError !== null);
+  const [seenRangeError, setSeenRangeError] = useState(urlRangeError);
+  if (urlRangeError !== seenRangeError) {
+    setSeenRangeError(urlRangeError);
+    if (urlRangeError !== null) {
+      setOpen(true);
+    }
+  }
   const widens = query.values.keyword !== undefined && query.values.searchType !== undefined;
 
   function changePage(next: number): void {
@@ -412,7 +422,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         codes={codes}
         initial={filters}
         chips={chips}
-        expanded={open || urlRangeError !== null}
+        expanded={open}
         urlRangeError={urlRangeError}
         onToggle={() => setOpen((current) => !current)}
         onReveal={() => setOpen(true)}
