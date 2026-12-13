@@ -50,7 +50,8 @@ const DETAIL = {
       attendance: 'DISPUTED',
       checkinAt: '2026-12-11T08:52:00+09:00',
       checkinType: 'SELF',
-      checkedBy: 'ADMIN',
+      checkedBy: 'POSTER',
+      dispute: { id: 12, status: 'RECEIVED', createdAt: '2026-12-11T11:00:00+09:00' },
     }),
   ],
 };
@@ -116,13 +117,14 @@ describe('관리자 출근 이의 상세 표시', () => {
   it('[APP-04] Given 상세, When 렌더, Then 이의 내용, 근무 행, 링크가 보인다', async () => {
     enter();
 
-    expect(await screen.findByRole('heading', { name: /출근 이의 #12/ })).toBeVisible();
+    const heading = await screen.findByRole('heading', { name: /출근 이의 #12/ });
+    expect(heading).toBeVisible();
+    expect(within(heading.parentElement as HTMLElement).getByText('접수')).toBeVisible();
     const summary = within(screen.getByRole('region', { name: '이의 내용' }));
     expect(summary.getByText('08:00')).toBeVisible();
-    expect(summary.getByText('출근 신고 08:52 (코드 없음)')).toBeVisible();
+    expect(summary.getByText('08:52 (코드 없음)')).toBeVisible();
     expect(summary.getByText('2026-12-11 10:15')).toBeVisible();
     expect(summary.getByText('8시 50분에 도착해 오후 5시까지 일했습니다.')).toBeVisible();
-    expect(screen.getByText('접수')).toBeVisible();
     expect(summary.getByRole('link', { name: '사과 수확 일손 구합니다' })).toHaveAttribute(
       'href',
       '/admin/jobs/101',
@@ -142,7 +144,8 @@ describe('관리자 출근 이의 상세 표시', () => {
     const second = within(days.getByRole('row', { name: /2026-12-11/ }));
     expect(second.getByText('이의 제기')).toBeVisible();
     expect(second.getByText('출근 신고 08:52 (코드 없음)')).toBeVisible();
-    expect(second.getByText('관리자 판정')).toBeVisible();
+    expect(second.getByText('접수')).toBeVisible();
+    expect(second.queryByText('관리자 판정')).toBeNull();
   });
 
   it('[APP-04] Given status RECEIVED, When 처리 사유를 비운 채 [인정], Then 요청하지 않고 입력란 아래 필수 문구다', async () => {
@@ -208,6 +211,34 @@ describe('관리자 출근 이의 상세 표시', () => {
       url: '/api/admin/attendance-disputes/12/dismiss',
       body: { comment: '근거가 부족합니다.' },
     });
+  });
+
+  it('[APP-04] Given 처리 사유 입력, When [인정]·[기각] 확인 모달, Then 확인 버튼은 danger이고 본문 [기각]은 secondary다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await user.type(await screen.findByLabelText('처리 사유'), '근거가 부족합니다.');
+    expect(screen.getByRole('button', { name: '기각' }).className).toContain('bg-tint');
+    expect(screen.getByRole('button', { name: '인정' }).className).toContain('bg-accent');
+
+    await user.click(screen.getByRole('button', { name: '인정' }));
+    const accept = within(await screen.findByRole('dialog')).getByRole('button', { name: '인정' });
+    expect(accept.className).toContain('bg-danger');
+    await user.click(screen.getByRole('button', { name: '닫기' }));
+
+    await user.click(screen.getByRole('button', { name: '기각' }));
+    const dismiss = within(await screen.findByRole('dialog')).getByRole('button', { name: '기각' });
+    expect(dismiss.className).toContain('bg-danger');
+  });
+
+  it('[APP-04] Given 안전 정수를 넘는 id, When 렌더, Then 요청하지 않고 404와 같은 빈 상태다', async () => {
+    const { fetchMock } = enter(detailApi(), '/admin/disputes/9007199254740993');
+
+    expect(
+      await screen.findByRole('heading', { name: '요청하신 내용을 찾을 수 없습니다.' }),
+    ).toBeVisible();
+    expect(requestsOf(fetchMock).filter((line) => line.includes('attendance-disputes/'))).toEqual(
+      [],
+    );
   });
 
   it('[APP-04] Given status ACCEPTED, When 렌더, Then 버튼과 입력란이 없고 adminComment, admin, processedAt이 보인다', async () => {
