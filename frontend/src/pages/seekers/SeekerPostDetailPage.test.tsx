@@ -73,19 +73,25 @@ function detailApi(
     jobs?: unknown[];
     offer?: () => Response;
     sent?: Sent[];
+    afterOffer?: unknown;
+    jobDetail?: (id: number) => Response;
   } = {},
 ): ApiHandler {
-  const { post = POST, jobs = [JOB_A, JOB_B], offer, sent = [] } = options;
+  const { post = POST, jobs = [JOB_A, JOB_B], offer, sent = [], afterOffer, jobDetail } = options;
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url === '/api/seeker-posts/5') {
-      return Promise.resolve(post instanceof Response ? post : json(200, post));
+      const current = afterOffer !== undefined && sent.length > 0 ? afterOffer : post;
+      return Promise.resolve(current instanceof Response ? current : json(200, current));
     }
     if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
       return Promise.resolve(json(200, page(jobs)));
     }
     const jobId = /^\/api\/jobs\/(\d+)$/.exec(url)?.[1];
     if (method === 'GET' && jobId !== undefined) {
+      if (jobDetail !== undefined) {
+        return Promise.resolve(jobDetail(Number(jobId)));
+      }
       return Promise.resolve(
         json(200, { id: Number(jobId), workDates: WORK_DATES[Number(jobId)] }),
       );
@@ -216,6 +222,49 @@ describe('구직 글 상세 /seekers/:id', () => {
       expect(screen.getByRole('dialog')).toBeVisible();
     },
   );
+
+  it('[SEK-03] Given 서버 409 INVALID_STATE이고 다시 조회한 상세가 offerable false, When 제안, Then 모달 안에 서버 message가 그대로 보인다', async () => {
+    const user = userEvent.setup();
+    const message = '제안할 수 없는 상태예요.';
+    enter(
+      detailApi({
+        sent: [],
+        offer: failure(409, 'INVALID_STATE', message),
+        afterOffer: { ...POST, status: 'CLOSED', offerable: false },
+      }),
+    );
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    expect(await dialog.findByText(message)).toBeVisible();
+    await screen.findByText('마감');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getByText(message)).toBeVisible();
+  });
+
+  it('[SEK-03] Given 한 공고의 GET /api/jobs/{id}가 500, When 모달, Then 그 공고 줄에 영역 오류와 [다시 시도]가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      detailApi({
+        jobDetail: (id) =>
+          id === 101
+            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
+            : json(200, { id, workDates: WORK_DATES[id] }),
+      }),
+    );
+    const dialog = within(await openModal(user));
+
+    const row = (await dialog.findByRole('radio', { name: /^겹치는 공고/ })).closest('li');
+    if (row === null) {
+      throw new Error('공고 줄이 없습니다.');
+    }
+    expect(
+      await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(await dialog.findByText('겹치는 날 0일 / 작업일 1일')).toBeVisible();
+  });
 
   it('[SEK-03] Given 내 OPEN 공고가 0건, When 모달, Then 안내와 [공고 등록] 링크가 보이고 [제안 보내기]가 비활성이다', async () => {
     const user = userEvent.setup();

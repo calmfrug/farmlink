@@ -66,6 +66,7 @@ function JobOption({
           )}
         </span>
       </label>
+      {detail.isError && <AreaError error={detail.error} onRetry={() => void detail.refetch()} />}
     </li>
   );
 }
