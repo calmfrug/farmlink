@@ -31,10 +31,10 @@ public enum NotificationType {
   }
 
   public String message(String jobTitle, Map<String, String> params) {
-    String message = message(jobTitle);
+    String message = template;
     for (Map.Entry<String, String> param : params.entrySet()) {
       message = message.replace("{" + param.getKey() + "}", param.getValue());
     }
-    return message;
+    return message.replace("{title}", jobTitle);
   }
 }
