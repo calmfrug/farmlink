@@ -66,8 +66,6 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
 
 export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = { startTime: ['endTime'] };
 
-export const PHOTO_ACCEPT = '.jpg,.jpeg,.png';
-
 export function createBody(values: JobFormValues): JobCreateRequest {
   const body: JobCreateRequest = {
     title: values.title,
@@ -166,6 +164,7 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
       <div>
         <Textarea
           label="설명"
+          mark="optional"
           name="description"
           value={form.values.description}
           onChange={(event) => form.change('description', event.target.value)}
@@ -177,31 +176,5 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
         </p>
       </div>
     </>
-  );
-}
-
-export function PhotoPicker({
-  onPick,
-  disabled = false,
-}: {
-  onPick: (files: File[]) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <Input
-      label="사진"
-      name="photos"
-      type="file"
-      multiple
-      accept={PHOTO_ACCEPT}
-      disabled={disabled}
-      onChange={(event) => {
-        const files = Array.from(event.target.files ?? []);
-        event.target.value = '';
-        if (files.length > 0) {
-          onPick(files);
-        }
-      }}
-    />
   );
 }

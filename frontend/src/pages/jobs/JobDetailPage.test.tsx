@@ -160,10 +160,10 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(requestsOf(fetchMock).filter((request) => request.includes('/profile'))).toEqual([]);
   });
 
-  it('[JOB-03] Given 상세가 404, When 렌더, Then "공고를 찾을 수 없습니다."와 /jobs 링크가 보인다', async () => {
+  it('[JOB-03] Given 상세가 404, When 렌더, Then "공고를 찾을 수 없어요."와 /jobs 링크가 보인다', async () => {
     enter(detailApi({ detail: failure(404, 'NOT_FOUND') }), 'guest');
 
-    const heading = await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' });
+    const heading = await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' });
 
     expect(heading).toBeVisible();
     expect(within(screen.getByRole('main')).getByRole('link')).toHaveAttribute('href', '/jobs');
@@ -204,7 +204,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(applyButtons()).toEqual([]);
     expect(screen.queryByRole('link', { name: '프로필' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '작성자 안내' })).toBeVisible();
+    expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
 
   it('[APP-01] Given 본인 공고 REJECTED, When 렌더, Then rejectReason 안내 박스와 [수정] 링크가 보인다', async () => {
@@ -222,7 +222,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
 
     expect(guide.getByText('반려 사유: 작업 내용을 구체적으로 적어 주세요.')).toBeVisible();
-    expect(guide.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+    expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
   });
 
   it('[APP-01] Given 본인 공고 CANCELED, When 렌더, Then cancelReason 안내 박스가 보이고 [수정]이 없다', async () => {
@@ -236,7 +236,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
 
     expect(guide.getByText('취소 사유: 기상 악화로 취소합니다.')).toBeVisible();
-    expect(guide.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
   });
 
   it.each(['PENDING', 'OPEN'])(
@@ -245,9 +245,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
       enter(detailApi({ detail: ok(200, { ...OWN, status }) }));
       await loaded();
 
-      const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
-
-      expect(guide.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+      expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
     },
   );
 
@@ -292,7 +290,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-01] Given [지원하기], When 클릭, Then 확인 모달 없이 POST /api/jobs/{id}/applications를 보내고 토스트 "지원했습니다." 뒤 상세를 새로고침한다', async () => {
+  it('[APP-01] Given [지원하기], When 클릭, Then 확인 모달 없이 POST /api/jobs/{id}/applications를 보내고 토스트 "지원했어요" 뒤 상세를 새로고침한다', async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter(detailApi());
     const invalidate = vi.spyOn(client, 'invalidateQueries');
@@ -300,7 +298,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
 
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('지원했습니다.');
+    expect(await screen.findByRole('status')).toHaveTextContent('지원했어요');
     expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(requestsOf(fetchMock)).toContain('POST /api/jobs/101/applications');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['jobs', 'detail', 101] });
@@ -308,7 +306,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 
-  it('[APP-01] Given [지원 취소], When 클릭하고 단순 확인 모달에서 확인, Then POST /api/applications/{myApplication.id}/cancel 뒤 토스트 "지원을 취소했습니다."와 상세 새로고침이다', async () => {
+  it('[APP-01] Given [지원 취소], When 클릭하고 단순 확인 모달에서 확인, Then POST /api/applications/{myApplication.id}/cancel 뒤 토스트 "지원을 취소했어요"와 상세 새로고침이다', async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter(
       detailApi({ detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } }) }),
@@ -321,7 +319,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/cancel');
     await user.click(dialog.getByRole('button', { name: '지원 취소' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('지원을 취소했습니다.');
+    expect(await screen.findByRole('status')).toHaveTextContent('지원을 취소했어요');
     expect(requestsOf(fetchMock)).toContain('POST /api/applications/30/cancel');
     expect(queryAnyDialog()).not.toBeInTheDocument();
     for (const queryKey of [['applications'], ['jobs'], ['schedules', 30], ['settlements']]) {
@@ -373,7 +371,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   });
 
   it.each([
-    ['성공', ok(201, { id: 30, status: 'APPLIED' }), 'status', '지원했습니다.'],
+    ['성공', ok(201, { id: 30, status: 'APPLIED' }), 'status', '지원했어요'],
     ['409 DUPLICATE', failure(409, 'DUPLICATE'), 'alert', MESSAGES.DUPLICATE],
   ] as const)(
     '[APP-01] Given 지원 %s 뒤 상세 재조회 중, When [지원하기]를 다시 누름, Then 재조회가 끝날 때까지 버튼이 비활성이고 POST는 한 번만 나간다',
@@ -403,7 +401,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   );
 
   it.each([
-    ['성공', ok(200, { id: 30, status: 'CANCELED' }), 'status', '지원을 취소했습니다.'],
+    ['성공', ok(200, { id: 30, status: 'CANCELED' }), 'status', '지원을 취소했어요'],
     ['409 INVALID_STATE', failure(409, 'INVALID_STATE'), 'alert', MESSAGES.INVALID_STATE],
   ] as const)(
     '[APP-01] Given 지원 취소 %s 뒤 상세 재조회 중, When 확인을 다시 누름, Then 재조회가 끝날 때까지 모달의 [지원 취소]가 비활성이고 POST는 한 번만 나간다',

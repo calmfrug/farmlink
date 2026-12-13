@@ -44,10 +44,10 @@ describe('JobQuestionList', () => {
     expect(row.queryByText('답변 대기')).not.toBeInTheDocument();
   });
 
-  it('[JOB-06] Given 0건, When 렌더, Then "아직 문의가 없습니다."다', () => {
+  it('[JOB-06] Given 0건, When 렌더, Then "아직 문의가 없어요."다', () => {
     render(<JobQuestionList items={[]} />);
 
-    expect(screen.getByText('아직 문의가 없습니다.')).toBeVisible();
+    expect(screen.getByText('아직 문의가 없어요.')).toBeVisible();
     expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
   });
 

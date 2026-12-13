@@ -136,6 +136,19 @@ function bodyOfRequest(
   return typeof call?.[1]?.body === 'string' ? JSON.parse(call[1].body) : undefined;
 }
 
+async function pick(user: ReturnType<typeof userEvent.setup>, label: string): Promise<void> {
+  for (const more of screen.getAllByRole('button', { name: '더보기' })) {
+    await user.click(more);
+    const item = screen.queryByRole('menuitem', { name: label });
+    if (item !== null) {
+      await user.click(item);
+      return;
+    }
+    await user.keyboard('{Escape}');
+  }
+  throw new Error(`메뉴 항목 "${label}"이 없다`);
+}
+
 async function loaded(): Promise<void> {
   await screen.findByText('주차할 곳이 있나요?');
 }
@@ -213,7 +226,7 @@ describe('공고 상세 문의 영역 입력', () => {
     await user.type(questionBox(), '주차 가능합니다?');
     await user.click(screen.getByRole('button', { name: '문의 등록' }));
 
-    expect(await screen.findByText('문의를 등록했습니다.')).toBeVisible();
+    expect(await screen.findByText('문의를 등록했어요')).toBeVisible();
     expect(bodyOfRequest(fetchMock, 'POST', '/api/jobs/101/questions')).toEqual({
       content: '주차 가능합니다?',
     });
@@ -222,7 +235,7 @@ describe('공고 상세 문의 영역 입력', () => {
     await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThan(before));
   });
 
-  it('[JOB-06] Given 문의 등록이 409 BLOCKED, When 응답, Then 토스트가 "차단 관계인 회원의 공고에는 문의할 수 없습니다."다', async () => {
+  it('[JOB-06] Given 문의 등록이 409 BLOCKED, When 응답, Then 토스트가 "차단 관계인 회원의 공고에는 문의할 수 없어요"다', async () => {
     const user = userEvent.setup();
     enter(questionsApi({ create: failure(409, 'BLOCKED') }));
     await loaded();
@@ -230,10 +243,8 @@ describe('공고 상세 문의 영역 입력', () => {
     await user.type(questionBox(), '주차 가능합니다?');
     await user.click(screen.getByRole('button', { name: '문의 등록' }));
 
-    expect(
-      await screen.findByText('차단 관계인 회원의 공고에는 문의할 수 없습니다.'),
-    ).toBeVisible();
-    expect(screen.queryByText('문의를 등록했습니다.')).not.toBeInTheDocument();
+    expect(await screen.findByText('차단 관계인 회원의 공고에는 문의할 수 없어요')).toBeVisible();
+    expect(screen.queryByText('문의를 등록했어요')).not.toBeInTheDocument();
   });
 
   it('[JOB-06] Given 문의 등록이 409 INVALID_STATE, When 응답, Then 3절 문구 토스트 뒤 문의 목록이 다시 조회된다', async () => {
@@ -270,7 +281,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     };
     enter(questionsApi({ detail, list: failure(404, 'NOT_FOUND') }));
 
-    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' })).toBeVisible();
     expect(detailCalls).toBe(2);
   });
 
@@ -278,13 +289,13 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     enter(questionsApi({ list: ok(200, page([], 1, 3)) }), 'USER', '/jobs/101?qpage=5');
 
     expect(await screen.findByRole('navigation', { name: '페이지' })).toBeVisible();
-    expect(screen.queryByText('아직 문의가 없습니다.')).not.toBeInTheDocument();
+    expect(screen.queryByText('아직 문의가 없어요.')).not.toBeInTheDocument();
   });
 
-  it('[JOB-06] Given 전체 문의가 0건, When 렌더, Then "아직 문의가 없습니다."가 보인다', async () => {
+  it('[JOB-06] Given 전체 문의가 0건, When 렌더, Then "아직 문의가 없어요."가 보인다', async () => {
     enter(questionsApi({ list: ok(200, page([], 0, 0)) }));
 
-    expect(await screen.findByText('아직 문의가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('아직 문의가 없어요.')).toBeVisible();
   });
 
   it('[JOB-06] Given 문의 목록이 404이고 상세 재조회는 200, When 렌더, Then 오류와 [다시 시도]가 보이고 누르면 목록이 다시 조회된다', async () => {
@@ -301,19 +312,19 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     expect(await screen.findByText(WAITING.content)).toBeVisible();
   });
 
-  it('[JOB-06] Given deletable true와 false, When 렌더, Then true인 행만 [삭제]가 보인다. 단순 확인 뒤 DELETE와 토스트 "문의를 삭제했습니다."다', async () => {
+  it('[JOB-06] Given deletable true와 false, When 렌더, Then true인 행만 [삭제]가 보인다. 단순 확인 뒤 DELETE와 토스트 "문의를 삭제했어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(questionsApi({ list: ok(200, page([WAITING, MINE])) }));
     await loaded();
     const before = listRequests(fetchMock).length;
 
-    expect(screen.getAllByRole('button', { name: '삭제' })).toHaveLength(1);
-    await user.click(screen.getByRole('button', { name: '삭제' }));
+    expect(screen.getAllByRole('button', { name: '더보기' })).toHaveLength(1);
+    await pick(user, '삭제');
     const dialog = within(screen.getByRole('alertdialog'));
     expect(requestsOf(fetchMock)).not.toContain('DELETE /api/jobs/101/questions/9');
     await user.click(dialog.getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('문의를 삭제했습니다.')).toBeVisible();
+    expect(await screen.findByText('문의를 삭제했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('DELETE /api/jobs/101/questions/9');
     await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThan(before));
   });
@@ -326,7 +337,7 @@ describe('공고 상세 문의 영역 목록과 삭제', () => {
     await loaded();
     const before = listRequests(fetchMock).length;
 
-    await user.click(screen.getByRole('button', { name: '삭제' }));
+    await pick(user, '삭제');
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '삭제' }));
 
     expect(await screen.findByText(MESSAGES.NOT_FOUND)).toBeVisible();
@@ -343,16 +354,28 @@ describe('공고 상세 문의 영역 답변', () => {
     enter(questionsApi({ detail: ok(200, OWN) }));
     await loaded();
 
-    expect(screen.getAllByRole('button', { name: '답변' })).toHaveLength(1);
-    expect(screen.getAllByRole('button', { name: '답변 수정' })).toHaveLength(1);
+    const user = userEvent.setup();
+    const labels: string[] = [];
+    for (const more of screen.getAllByRole('button', { name: '더보기' })) {
+      await user.click(more);
+      const menu = screen
+        .getAllByRole('menu')
+        .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
+      if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
+      within(menu)
+        .getAllByRole('menuitem')
+        .forEach((item) => labels.push(item.textContent ?? ''));
+      await user.keyboard('{Escape}');
+    }
+
+    expect(labels.sort()).toEqual(['답변', '답변 수정']);
   });
 
   it('[JOB-07] Given 다른 회원, When 렌더, Then [답변]과 [답변 수정]이 없다', async () => {
     enter(questionsApi());
     await loaded();
 
-    expect(screen.queryByRole('button', { name: '답변' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: '답변 수정' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
   it('[JOB-07] Given [답변 수정], When 클릭, Then 입력란에 기존 answer가 채워진다', async () => {
@@ -360,7 +383,7 @@ describe('공고 상세 문의 영역 답변', () => {
     enter(questionsApi({ detail: ok(200, OWN) }));
     await loaded();
 
-    await user.click(screen.getByRole('button', { name: '답변 수정' }));
+    await pick(user, '답변 수정');
 
     expect(screen.getByRole('textbox', { name: '답변' })).toHaveValue('도시락을 드립니다.');
   });
@@ -370,7 +393,7 @@ describe('공고 상세 문의 영역 답변', () => {
     const { fetchMock } = enter(questionsApi({ detail: ok(200, OWN) }));
     await loaded();
 
-    await user.click(screen.getByRole('button', { name: '답변 수정' }));
+    await pick(user, '답변 수정');
     const box = screen.getByRole('textbox', { name: '답변' });
     await user.clear(box);
     await user.type(box, '간식도 드립니다.');
@@ -388,7 +411,7 @@ describe('공고 상세 문의 영역 답변', () => {
     const { fetchMock } = enter(questionsApi({ detail: ok(200, OWN) }));
     await loaded();
 
-    await user.click(screen.getByRole('button', { name: '답변 수정' }));
+    await pick(user, '답변 수정');
     const box = screen.getByRole('textbox', { name: '답변' });
     await user.clear(box);
     await user.type(box, '네');
@@ -406,7 +429,7 @@ describe('공고 상세 문의 영역 답변', () => {
     await loaded();
     const before = listRequests(fetchMock).length;
 
-    await user.click(screen.getByRole('button', { name: '답변 수정' }));
+    await pick(user, '답변 수정');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText(MESSAGES.NOT_FOUND)).toBeVisible();

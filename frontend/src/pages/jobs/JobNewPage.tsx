@@ -1,11 +1,15 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { uploadJobFile, useCreateJob } from '../../api/hooks/useJobMutations';
 import { Button } from '../../components/Button';
-import { FileList } from '../../components/FileList';
+import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
 import { FormErrorBox } from '../../components/FormErrorBox';
+import { PageHeader } from '../../components/PageHeader';
+import { CARD, FORM_PAGE } from '../../components/styles';
 import { useToast } from '../../components/Toast';
+import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { fill } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
@@ -14,7 +18,6 @@ import {
   JOB_FORM_DEPENDENTS,
   JOB_FORM_RULES,
   JobFormFields,
-  PhotoPicker,
   createBody,
 } from './JobFormFields';
 
@@ -24,8 +27,8 @@ const MY_JOBS = '/my/jobs';
 
 function createdMessage(job: JobDetail): string {
   return job.status === 'OPEN'
-    ? '공고를 등록했습니다.'
-    : '공고를 등록했습니다. 관리자 승인 후 검색에 보입니다.';
+    ? '공고를 등록했어요'
+    : '공고를 등록했어요. 관리자 승인 후 검색에 보여요.';
 }
 
 async function uploadInOrder(jobId: number, files: readonly File[]): Promise<number> {
@@ -53,11 +56,20 @@ export function JobNewPage() {
     photos.map((photo) => photo.file),
     0,
   );
-  const items = photos.map(({ key, file }, index) => ({
+  const items: AttachmentItem[] = photos.map(({ key, file }, index) => ({
     key,
+    file,
     name: file.name,
     error: errors[index] ?? null,
   }));
+  const [leaving, setLeaving] = useState(false);
+  const dirty = JSON.stringify(form.values) !== JSON.stringify(EMPTY_JOB_FORM) || photos.length > 0;
+  const leaveGuard = useLeaveGuard(dirty && !leaving);
+
+  function leave(to: string): void {
+    flushSync(() => setLeaving(true));
+    void navigate(to);
+  }
 
   function pick(files: File[]): void {
     const picked = files.map((file) => {
@@ -75,16 +87,16 @@ export function JobNewPage() {
     const failed = await uploadInOrder(job.id, valid);
     if (failed > 0) {
       toast.show(
-        fill('사진 {FAILED}장을 올리지 못했습니다. 수정 화면에서 다시 올리세요.', {
+        fill('사진 {FAILED}장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.', {
           FAILED: failed,
         }),
         'error',
       );
-      void navigate(`/jobs/${job.id}/edit`);
+      leave(`/jobs/${job.id}/edit`);
       return;
     }
     toast.show(createdMessage(job));
-    void navigate(MY_JOBS);
+    leave(MY_JOBS);
   }
 
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -100,25 +112,20 @@ export function JobNewPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">공고 등록</h1>
-      <form
-        aria-label="공고 등록"
-        noValidate
-        onSubmit={submit}
-        className="flex max-w-xl flex-col gap-6 rounded-3xl bg-surface p-6"
-      >
+    <div className={FORM_PAGE}>
+      <PageHeader title="공고 등록" />
+      <form aria-label="공고 등록" noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <JobFormFields form={form} restricted={false} />
-        <div className="flex flex-col gap-4">
-          <PhotoPicker onPick={pick} disabled={busy} />
-          <FileList
-            label="사진 목록"
-            items={items}
-            disabled={busy}
-            onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
-          />
-        </div>
+        <AttachmentField
+          label="사진"
+          mark="optional"
+          listLabel="사진 목록"
+          items={items}
+          disabled={busy}
+          onPick={pick}
+          onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
+        />
         <div className="flex gap-2">
           <Button
             variant="secondary"
@@ -133,6 +140,7 @@ export function JobNewPage() {
           </Button>
         </div>
       </form>
+      {leaveGuard}
     </div>
   );
 }

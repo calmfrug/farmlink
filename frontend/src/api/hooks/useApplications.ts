@@ -50,7 +50,7 @@ export function useActionResult(
 }
 
 export function useApply(jobId: number) {
-  const result = useActionResult('지원했습니다.');
+  const result = useActionResult('지원했어요');
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
     mutationFn: () => api<unknown>(`/api/jobs/${jobId}/applications`, { method: 'POST' }),
@@ -77,7 +77,7 @@ export function postReason(reason: string | undefined): RequestInit {
 }
 
 export function useCancelApplication(trigger: ActionTrigger = 'action') {
-  const result = useActionResult('지원을 취소했습니다.', trigger);
+  const result = useActionResult('지원을 취소했어요', trigger);
   return useMutation({
     mutationFn: ({ applicationId, reason }: CancelApplication) =>
       api<unknown>(`/api/applications/${applicationId}/cancel`, postReason(reason)),

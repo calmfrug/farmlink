@@ -9,12 +9,13 @@ import {
 import { jobDetailQueryKey, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
+import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useForm } from '../../lib/useForm';
 import { answerRule, questionRule } from '../../lib/validation';
 import { answerAction, askBox } from './questionActions';
-import { DeleteQuestionAction, QuestionPage, useQuestionPage } from './QuestionPanel';
+import { DeleteModal, QuestionPage, useQuestionPage } from './QuestionPanel';
 
 const CARD = 'rounded-3xl bg-surface p-6';
 function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void }) {
@@ -98,6 +99,7 @@ function AnswerForm({
 
 function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: JobQuestion }) {
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const remove = useDeleteQuestion(job.id);
   const action = answerAction(job, me, item.answer !== null);
   if (editing) {
@@ -106,14 +108,22 @@ function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: Jo
   if (action === 'none' && !item.deletable) {
     return null;
   }
+  const items: RowMenuItem[] = [];
+  if (action !== 'none') {
+    items.push({
+      label: action === 'edit' ? '답변 수정' : '답변',
+      onSelect: () => setEditing(true),
+    });
+  }
+  if (item.deletable) {
+    items.push({ label: '삭제', critical: true, onSelect: () => setDeleting(true) });
+  }
   return (
-    <div className="flex gap-2">
-      {action !== 'none' && (
-        <Button variant="secondary" onClick={() => setEditing(true)}>
-          {action === 'edit' ? '답변 수정' : '답변'}
-        </Button>
+    <div className="flex justify-end">
+      <RowMenu items={items} />
+      {deleting && (
+        <DeleteModal questionId={item.id} remove={remove} onClose={() => setDeleting(false)} />
       )}
-      {item.deletable && <DeleteQuestionAction questionId={item.id} remove={remove} />}
     </div>
   );
 }

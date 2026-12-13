@@ -324,9 +324,9 @@ describe('관리자 공고 상세 문의', () => {
     expect(detailCalls).toBe(2);
   });
 
-  it('[JOB-06] Given 문의 0건, When 렌더, Then "아직 문의가 없습니다."다', async () => {
+  it('[JOB-06] Given 문의 0건, When 렌더, Then "아직 문의가 없어요."다', async () => {
     enter(detailApi({ questions: [] }));
 
-    expect(await screen.findByText('아직 문의가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('아직 문의가 없어요.')).toBeVisible();
   });
 });

@@ -3,6 +3,7 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { currentLocation, json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
+import { dateButton } from '../../testing/calendar';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [
@@ -93,8 +94,8 @@ async function fillRequired(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), '주말 사과 수확 가능합니다');
   await user.selectOptions(screen.getByLabelText('지역'), '47');
   await user.type(screen.getByLabelText('희망 일당'), '120000');
-  await user.click(screen.getByRole('button', { name: '2026-12-15' }));
-  await user.click(screen.getByRole('button', { name: '2026-12-17' }));
+  await user.click(dateButton('2026-12-15'));
+  await user.click(dateButton('2026-12-17'));
 }
 
 describe('구직 글 쓰기 /seekers/new', () => {
@@ -161,14 +162,11 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await loaded();
 
     for (let day = 13; day <= 26; day += 1) {
-      await user.click(screen.getByRole('button', { name: `2026-12-${day}` }));
+      await user.click(dateButton(`2026-12-${day}`));
     }
 
-    expect(screen.getByRole('button', { name: '2026-12-27' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: '2026-12-26' })).not.toHaveAttribute('aria-disabled');
+    expect(dateButton('2026-12-27')).toHaveAttribute('aria-disabled', 'true');
+    expect(dateButton('2026-12-26')).not.toHaveAttribute('aria-disabled');
   });
 
   it('[SEK-01] Given 서버 409 DUPLICATE, When 올리기, Then 폼 위에 서버 message와 [내 구직 글 보기] 링크가 보인다', async () => {

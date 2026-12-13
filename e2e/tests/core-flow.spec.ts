@@ -11,7 +11,7 @@ import {
 } from './support';
 
 async function pickDate(page: Page, date: string): Promise<void> {
-  const button = page.getByRole('button', { name: date, exact: true });
+  const button = page.locator(`[data-date-picker-date="${date}"]`);
   for (let month = 0; month < 3 && !(await button.isVisible()); month += 1) {
     await page.getByRole('button', { name: '다음 달' }).click();
   }
@@ -40,7 +40,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByLabel('모집 인원').fill('1');
     await page.getByLabel('일당').fill('100000');
     await page.getByRole('button', { name: '등록 요청' }).click();
-    await expect(page.getByText('공고를 등록했습니다. 관리자 승인 후 검색에 보입니다.')).toBeVisible();
+    await expect(page.getByText('공고를 등록했어요. 관리자 승인 후 검색에 보여요.')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs/);
     await logout(page);
   });
@@ -64,7 +64,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.goto('/jobs');
     await page.getByRole('link', { name: title }).click();
     await page.getByRole('button', { name: '지원하기' }).click();
-    await expect(page.getByText('지원했습니다.')).toBeVisible();
+    await expect(page.getByText('지원했어요')).toBeVisible();
     await page.goto('/my/applications');
     await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
     await logout(page);

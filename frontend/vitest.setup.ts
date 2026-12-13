@@ -7,6 +7,28 @@ Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
 Object.assign(URL, { createObjectURL: () => 'blob:jsdom', revokeObjectURL: () => {} });
 
+class DataTransferStub {
+  private data = new Map<string, string>();
+  files = null;
+  items = {
+    add: (value: unknown, type?: string) => {
+      if (typeof value === 'string' && type !== undefined) {
+        this.data.set(type, value);
+      }
+    },
+  };
+  get types(): string[] {
+    return [...this.data.keys()];
+  }
+  setData(type: string, value: string): void {
+    this.data.set(type, value);
+  }
+  getData(type: string): string {
+    return this.data.get(type) ?? '';
+  }
+}
+Object.assign(globalThis, { DataTransfer: DataTransferStub });
+
 class ResizeObserverStub {
   observe() {}
   unobserve() {}
