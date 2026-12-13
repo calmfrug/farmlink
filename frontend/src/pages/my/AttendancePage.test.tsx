@@ -53,7 +53,7 @@ type Schedule = {
     adminComment: string | null;
     createdAt: string;
     processedAt: string | null;
-  };
+  } | null;
 };
 
 function schedule(id: number, workDate: string, overrides: Partial<Schedule> = {}): Schedule {
@@ -65,6 +65,7 @@ function schedule(id: number, workDate: string, overrides: Partial<Schedule> = {
     checkedBy: null,
     checkedAt: null,
     noShowFrom: `${workDate}T09:00:00+09:00`,
+    dispute: null,
     ...overrides,
   };
 }
@@ -576,13 +577,73 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
   });
 
-  it('[APP-04] Given 마지막 날이 아닌 근무를 처리, When 성공, Then 이의 기한 안내가 없다', async () => {
+  it('[APP-04] Given 12-13과 12-14가 모두 PENDING, When 12-14 [출근] 후 응답 ACCEPTED, Then 남은 PENDING이 있어 이의 기한 안내가 없다', async () => {
     const user = userEvent.setup();
-    enter(attendanceApi());
+    vi.setSystemTime(new Date('2026-12-14T03:00:00Z'));
+    enter(attendanceApi({ schedules: [schedule(604, '2026-12-13'), schedule(605, '2026-12-14')] }));
 
-    await user.click(within(await row('2026-12-12')).getByRole('button', { name: '출근' }));
+    await user.click(within(await row('2026-12-14')).getByRole('button', { name: '출근' }));
 
     await screen.findByText('출근 처리했습니다.');
     expect(screen.queryByText(/이의 기한\(마지막 작업일 3일 뒤\)/)).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] (E-10) Given 12-13 PENDING(SELF 신고)과 12-14 ATTENDED, When 12-13 [노쇼] 후 응답 ACCEPTED, Then 이의 기한 안내가 보이고 "정산 보기"는 없다', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date('2026-12-14T03:00:00Z'));
+    enter(
+      attendanceApi({
+        schedules: [
+          schedule(604, '2026-12-13', {
+            checkinAt: '2026-12-13T08:47:00+09:00',
+            checkinType: 'SELF',
+          }),
+          schedule(605, '2026-12-14', { attendance: 'ATTENDED', checkedBy: 'POSTER' }),
+        ],
+      }),
+    );
+
+    await user.click(within(await row('2026-12-13')).getByRole('button', { name: '노쇼' }));
+    await user.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: '노쇼로 처리' }),
+    );
+
+    expect(
+      await screen.findByText(
+        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어집니다.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] (E-21) Given dispute.status RECEIVED와 DISMISSED인 근무, When 렌더, Then RECEIVED 행은 "접수" 배지 없이 "관리자 확인 중"이고 DISMISSED 행은 "기각" 배지다', async () => {
+    const base = {
+      id: 1,
+      reason: '출근했습니다.',
+      adminComment: null,
+      createdAt: '2026-12-11T10:00:00+09:00',
+      processedAt: null,
+    };
+    enter(
+      attendanceApi({
+        schedules: [
+          schedule(604, '2026-12-11', {
+            attendance: 'DISPUTED',
+            checkedBy: 'POSTER',
+            dispute: { ...base, status: 'RECEIVED' },
+          }),
+          schedule(605, '2026-12-10', {
+            attendance: 'NO_SHOW',
+            checkedBy: 'POSTER',
+            dispute: { ...base, id: 2, status: 'DISMISSED' },
+          }),
+        ],
+      }),
+    );
+
+    const received = within(await row('2026-12-11'));
+    expect(received.getByText('관리자 확인 중')).toBeVisible();
+    expect(received.queryByText('접수')).not.toBeInTheDocument();
+    expect(within(await row('2026-12-10')).getByText('기각')).toBeVisible();
   });
 });

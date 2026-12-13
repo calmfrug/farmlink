@@ -400,6 +400,7 @@ function work(id: number, workDate: string, overrides: WorkSchedule = {}): WorkS
     checkinAvailable: false,
     codeInputAvailable: true,
     disputable: false,
+    dispute: null,
     ...overrides,
   };
 }
@@ -630,6 +631,15 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     const dismissed = within(itemOf(list.getByText('2099-12-12')));
     expect(dismissed.getByText('기각')).toBeVisible();
     expect(dismissed.getByText('출근 기록이 없습니다.')).toBeVisible();
+  });
+
+  it('[APP-04] (E-21) Given dispute가 null인 근무, When 펼치기, Then 오류 없이 근무 행이 보이고 이의 배지가 없다', async () => {
+    enter(workApi({ schedules: [work(701, '2099-12-10', { dispute: null })] }));
+    const list = await expand();
+
+    const item = within(itemOf(list.getByText('2099-12-10')));
+    expect(item.getByText('미처리')).toBeVisible();
+    expect(item.queryByText('접수')).not.toBeInTheDocument();
   });
 
   it('[APP-04] Given status ACCEPTED 지원, When [취소], Then 모달에 수락 취소 안내가 보인다. APPLIED면 없다', async () => {
