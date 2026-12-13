@@ -156,13 +156,17 @@ describe('관리자 구직 글 목록', () => {
   });
 
   it.each([
-    ['0건', () => json(200, page([]))],
-    ['오류', () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })],
+    ['0건', () => json(200, page([])), '조건에 맞는 구직 글이 없어요.'],
+    [
+      '오류',
+      () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      '다시 시도',
+    ],
   ])(
     '[SEK-05] Given 409 뒤 다시 조회가 %s, When 내리기, Then 모달과 서버 message가 그대로 보인다',
-    async (_name, refetch) => {
+    async (_name, refetch, settled) => {
       const user = userEvent.setup();
-      const { fetchMock } = enter('/admin/seeker-posts?status=OPEN', {
+      enter('/admin/seeker-posts?status=OPEN', {
         list: (call) => (call === 1 ? json(200, page([OPEN])) : refetch()),
         hide: () =>
           json(409, {
@@ -178,7 +182,7 @@ describe('관리자 구직 글 목록', () => {
       await user.click(dialog().getByRole('button', { name: '내리기' }));
 
       expect(await dialog().findByText('이미 내려간 구직 글이에요.')).toBeVisible();
-      await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThanOrEqual(2));
+      await screen.findByText(settled, undefined, { timeout: 3000 });
       expect(dialog().getByText('이미 내려간 구직 글이에요.')).toBeVisible();
     },
   );
