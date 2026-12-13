@@ -355,14 +355,20 @@ describe('공고 상세 문의 영역 답변', () => {
     await loaded();
 
     const user = userEvent.setup();
-    const labels = new Set<string>();
+    const labels: string[] = [];
     for (const more of screen.getAllByRole('button', { name: '더보기' })) {
       await user.click(more);
-      screen.getAllByRole('menuitem').forEach((item) => labels.add(item.textContent ?? ''));
+      const menu = screen
+        .getAllByRole('menu')
+        .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
+      if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
+      within(menu)
+        .getAllByRole('menuitem')
+        .forEach((item) => labels.push(item.textContent ?? ''));
       await user.keyboard('{Escape}');
     }
 
-    expect([...labels].sort()).toEqual(['답변', '답변 수정']);
+    expect(labels.sort()).toEqual(['답변', '답변 수정']);
   });
 
   it('[JOB-07] Given 다른 회원, When 렌더, Then [답변]과 [답변 수정]이 없다', async () => {
