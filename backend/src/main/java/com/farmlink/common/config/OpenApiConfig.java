@@ -2,6 +2,7 @@ package com.farmlink.common.config;
 
 import com.farmlink.common.security.LoginMember;
 import io.swagger.v3.oas.models.media.Schema;
+import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.utils.SpringDocUtils;
@@ -32,18 +33,22 @@ public class OpenApiConfig {
     }
     schema
         .getProperties()
-        .replaceAll((name, property) -> {
+        .values()
+        .forEach(property -> {
           boolean nullableRef =
               property.get$ref() != null
                   && property.getTypes() != null
                   && property.getTypes().contains("null");
           if (!nullableRef) {
-            return property;
+            return;
           }
-          Schema<Object> union = new Schema<>();
-          union.addOneOfItem(new Schema<Object>().$ref(property.get$ref()));
-          union.addOneOfItem(new Schema<Object>().types(Set.of("null")));
-          return union;
+          Schema<Object> ref = new Schema<>();
+          ref.set$ref(property.get$ref());
+          Schema<Object> none = new Schema<>();
+          none.types(Set.of("null"));
+          property.set$ref(null);
+          property.setTypes(null);
+          property.setOneOf(List.of(ref, none));
         });
   }
 }
