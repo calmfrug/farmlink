@@ -23,4 +23,4 @@ public record ScheduleItem(
     @Schema(requiredMode = REQUIRED) boolean checkinAvailable,
     @Schema(requiredMode = REQUIRED) boolean codeInputAvailable,
     @Schema(requiredMode = REQUIRED) boolean disputable,
-    ScheduleDispute dispute) {}
+    @Schema(nullable = true) ScheduleDispute dispute) {}
