@@ -4,6 +4,7 @@ import { useAuth } from '../auth/useAuth';
 import { AreaError } from '../components/AreaError';
 import { Forbidden } from '../components/Forbidden';
 import { SkeletonRows } from '../components/Skeleton';
+import { LandingPage } from '../pages/home/LandingPage';
 import { homePath, safeNext } from './safeNext';
 
 function MemberGate({ allow }: { allow: MemberType | 'any' }) {
@@ -60,7 +61,7 @@ export function HomeRedirect() {
       return <SkeletonRows />;
     case 'error':
     case 'guest':
-      return <Navigate replace to={homePath(null)} />;
+      return <LandingPage />;
     case 'member':
       return <Navigate replace to={homePath(auth.me)} />;
   }

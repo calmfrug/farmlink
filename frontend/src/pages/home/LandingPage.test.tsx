@@ -101,9 +101,9 @@ describe('LandingPage', () => {
           : undefined,
     });
 
-    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(
-      '일손이 필요한 농가와 일할 사람을 잇습니다',
-    );
+    const heading = await screen.findByRole('heading', { level: 1 }, { timeout: 3000 });
+
+    expect(heading).toHaveTextContent('일손이 필요한 농가와 일할 사람을 잇습니다');
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
   });
 });

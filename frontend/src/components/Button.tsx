@@ -23,6 +23,13 @@ const SIZE = {
   lg: 'h-14 px-6 text-base',
 } as const;
 
+export function buttonClass(
+  variant: keyof typeof VARIANT = 'primary',
+  size: keyof typeof SIZE = 'md',
+): string {
+  return `${BASE} ${VARIANT[variant]} ${SIZE[size]} ${TRANSITION} ${PRESS}`;
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -31,10 +38,6 @@ export function Button({
   ...rest
 }: ButtonProps) {
   return (
-    <button
-      type={type}
-      className={`${BASE} ${VARIANT[variant]} ${SIZE[size]} ${TRANSITION} ${PRESS} ${className}`.trim()}
-      {...rest}
-    />
+    <button type={type} className={`${buttonClass(variant, size)} ${className}`.trim()} {...rest} />
   );
 }
