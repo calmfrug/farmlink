@@ -30,9 +30,12 @@ export function useHideSeekerPost(id: number) {
     mutationFn: (reason: string) =>
       api<unknown>(`/api/admin/seeker-posts/${id}/hide`, postReason(reason)),
     onSuccess: () => result.succeeded(keys),
-    onError: (error) =>
-      error instanceof ApiError && error.code === 'INVALID_STATE'
-        ? Promise.all(keys.map((queryKey) => client.invalidateQueries({ queryKey })))
-        : result.failed(error, keys),
+    onError: (error) => {
+      if (error instanceof ApiError && error.code === 'INVALID_STATE') {
+        keys.forEach((queryKey) => void client.invalidateQueries({ queryKey }));
+        return undefined;
+      }
+      return result.failed(error, keys);
+    },
   });
 }
