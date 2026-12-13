@@ -27,4 +27,11 @@ describe('Button', () => {
       ...buttonClass('primary', 'lg').split(' '),
     );
   });
+
+  it.each(['primary', 'secondary', 'danger'] as const)(
+    '(ID 없음) Given buttonClass, When %s 요청, Then 기본 outline을 끄고 ring만 보인다',
+    (variant) => {
+      expect(buttonClass(variant)).toContain('focus-visible:outline-none');
+    },
+  );
 });
