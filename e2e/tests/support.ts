@@ -1,8 +1,8 @@
 import { expect, type Page } from '@playwright/test';
 
 export const SEED_PASSWORD = 'E2eSeedPass1234';
-export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'e2e-admin@example.com';
-export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'E2eAdmin1234';
+export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@example.com';
+export const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD ?? 'FakeAdmin1234!';
 
 export function uniqueSuffix(): string {
   return `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
