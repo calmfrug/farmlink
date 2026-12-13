@@ -689,7 +689,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE", "COMPLETE_POSTS", "GRADE");
+        .containsExactly(
+            "CLOSE_RECRUITING", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE");
     assertThat(gradeStep(execution.getId())).containsEntry("STATUS", "FAILED");
   }
 

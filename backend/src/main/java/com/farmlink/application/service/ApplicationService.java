@@ -3,6 +3,7 @@ package com.farmlink.application.service;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
+import com.farmlink.application.domain.AttendanceNoticeTarget;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
@@ -78,6 +79,7 @@ public class ApplicationService {
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
+  private static final int NOTICE_BEFORE_DAYS = 2;
   private static final int CHECKIN_CODE_BOUND = 1_000_000;
   private static final DateTimeFormatter WORK_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d");
 
@@ -312,6 +314,21 @@ public class ApplicationService {
   @Transactional(readOnly = true)
   public List<Long> findAutoAttendTargets(LocalDate targetDate) {
     return mapper.findAutoAttendTargetIds(targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int noticeAutoAttendance(LocalDate targetDate) {
+    List<AttendanceNoticeTarget> targets =
+        mapper.findAttendanceNoticeTargets(targetDate.minusDays(NOTICE_BEFORE_DAYS));
+    for (AttendanceNoticeTarget target : targets) {
+      notificationService.notify(
+          target.posterId(),
+          NotificationType.AUTO_ATTENDANCE_SOON,
+          target.jobPostId(),
+          target.applicationId(),
+          target.jobTitle());
+    }
+    return targets.size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

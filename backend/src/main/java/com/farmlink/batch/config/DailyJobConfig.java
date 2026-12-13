@@ -108,6 +108,7 @@ public class DailyJobConfig {
     return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
         .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
         .next(autoAttendance)
+        .next(steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance))
         .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))
         .next(grade)
         .next(steps.tasklet(DailyStep.STATS, tasks::stats))
