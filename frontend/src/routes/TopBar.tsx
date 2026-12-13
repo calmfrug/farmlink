@@ -21,6 +21,7 @@ const USER_MENU: readonly MenuLink[] = [
   { to: '/jobs/new', label: '공고 등록' },
   { to: '/my/jobs', label: '내 공고' },
   { to: '/my/applications', label: '내 지원' },
+  { to: '/my/seeker-posts', label: '내 구직 글' },
   { to: '/my/settlements', label: '정산' },
   { to: '/my/reports', label: '내 신고' },
   { to: '/my/notifications', label: '알림', unreadBadge: true },

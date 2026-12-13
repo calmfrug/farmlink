@@ -10,6 +10,12 @@ export const JOB_STATUS = {
   CANCELED: { label: '취소', tone: 'neutral' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export const SEEKER_POST_STATUS = {
+  OPEN: { label: '게시중', tone: 'success' },
+  CLOSED: { label: '마감', tone: 'neutral' },
+  HIDDEN: { label: '내림', tone: 'danger' },
+} as const satisfies Record<string, BadgeLabel>;
+
 export const APPLICATION_STATUS = {
   APPLIED: { label: '신청', tone: 'warning' },
   ACCEPTED: { label: '수락', tone: 'success' },

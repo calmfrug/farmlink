@@ -1,10 +1,9 @@
 import type { ChangeEvent } from 'react';
 import type { JobCreateRequest } from '../../api/hooks/useJobMutations';
-import { useCodes, type CodeGroup, type CodeOption } from '../../api/hooks/useCodes';
-import { AreaError } from '../../components/AreaError';
+import type { CodeGroup, CodeOption } from '../../api/hooks/useCodes';
+import { CodeSelectField } from '../../components/CodeSelectField';
 import { Input } from '../../components/Input';
 import { JobCalendar } from '../../components/JobCalendar';
-import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { LIMITS } from '../../lib/limits';
 import type { Dependents, Form } from '../../lib/useForm';
@@ -108,34 +107,18 @@ function CodeSelect({
   disabled: boolean;
   current: CodeOption | undefined;
 }) {
-  const codes = useCodes(group);
-  const inactive =
-    current !== undefined &&
-    codes.data !== undefined &&
-    !codes.data.some((option) => option.code === current.code)
-      ? current
-      : null;
   return (
-    <div className="flex flex-col gap-4">
-      <Select
-        label={label}
-        name={field}
-        disabled={disabled}
-        value={form.values[field]}
-        onChange={(event) => form.change(field, event.target.value)}
-        onBlur={() => form.blur(field)}
-        error={form.errors[field]}
-      >
-        <option value="">선택하세요</option>
-        {codes.data?.map((option) => (
-          <option key={option.code} value={option.code}>
-            {option.codeName}
-          </option>
-        ))}
-        {inactive !== null && <option value={inactive.code}>{inactive.codeName}</option>}
-      </Select>
-      {codes.isError && <AreaError error={codes.error} onRetry={() => void codes.refetch()} />}
-    </div>
+    <CodeSelectField
+      label={label}
+      name={field}
+      group={group}
+      disabled={disabled}
+      value={form.values[field]}
+      onChange={(value) => form.change(field, value)}
+      onBlur={() => form.blur(field)}
+      error={form.errors[field]}
+      current={current}
+    />
   );
 }
 

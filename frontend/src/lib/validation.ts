@@ -170,6 +170,23 @@ export const workDatesRule: Rule<readonly string[]> = (value) => {
     : null;
 };
 
+export const desiredWageRule: Rule<string> = (value) =>
+  intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
+    ? null
+    : fill('희망 일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력해 주세요.');
+
+export const availableDatesRule: Rule<readonly string[]> = (value) => {
+  if (value.length === 0) {
+    return '일할 수 있는 날을 1일 이상 골라 주세요.';
+  }
+  return value.length > LIMITS.WORK_DATES_MAX
+    ? fill('일할 수 있는 날은 최대 {WORK_DATES_MAX}일까지 골라 주세요.')
+    : null;
+};
+
+export const introRule: Rule<string> = (value) =>
+  value.length > LIMITS.INTRO_MAX ? fill('소개는 {INTRO_MAX}자 이하로 입력해 주세요.') : null;
+
 const PHOTO_EXTENSION = /\.(jpe?g|png)$/i;
 const BYTES_PER_MB = 1024 * 1024;
 

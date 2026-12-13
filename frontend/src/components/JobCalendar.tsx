@@ -7,6 +7,7 @@ import { LABEL, TRANSITION } from './styles';
 
 type JobCalendarProps = {
   name?: string;
+  label?: string;
   selected: readonly string[];
   onChange: (dates: string[]) => void;
   disabled?: boolean;
@@ -54,6 +55,7 @@ function CalendarDayButton({ day, modifiers, ...rest }: DayButtonProps) {
 
 export function JobCalendar({
   name,
+  label = '작업일',
   selected,
   onChange,
   disabled = false,
@@ -78,7 +80,7 @@ export function JobCalendar({
       aria-describedby={invalid ? `${id}-error` : undefined}
       aria-invalid={invalid || undefined}
     >
-      <legend className={LABEL}>작업일</legend>
+      <legend className={LABEL}>{label}</legend>
       <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
         <DayPicker
           mode="multiple"
