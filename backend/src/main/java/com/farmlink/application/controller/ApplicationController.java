@@ -8,6 +8,7 @@ import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.CheckInRequest;
 import com.farmlink.application.dto.CheckInResult;
+import com.farmlink.application.dto.DisputeRequest;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.dto.PageRequest;
@@ -115,5 +116,13 @@ public class ApplicationController {
               CODE_MISMATCH_MESSAGE,
               List.of(new FieldError("code", CODE_MISMATCH_MESSAGE)));
     };
+  }
+
+  @PostMapping("/api/schedules/{id:\\d+}/dispute")
+  ScheduleItem dispute(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody DisputeRequest request) {
+    return applicationService.dispute(id, login.id(), request);
   }
 }

@@ -17,7 +17,11 @@ class UncheckedLockCallerTest {
 
   private static final Set<String> ADR_033 =
       Set.of(
-          APP + "#cancel", APP + "#cancelAllByJob", APP + "#checkAttendance", APP + "#autoAttend");
+          APP + "#cancel",
+          APP + "#cancelAllByJob",
+          APP + "#checkAttendance",
+          APP + "#autoAttend",
+          APP + "#dispute");
 
   @Test
   @DisplayName("상태를 보지 않는 회원 잠금은 ADR-033이 이름을 적은 경로만 부른다")

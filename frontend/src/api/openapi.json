@@ -469,6 +469,17 @@
         },
         "type" : "object"
       },
+      "DisputeRequest" : {
+        "properties" : {
+          "reason" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ],
+        "type" : "object"
+      },
       "GradeAssignRequest" : {
         "properties" : {
           "gradeCode" : {
@@ -1906,6 +1917,34 @@
         "required" : [ "rating" ],
         "type" : "object"
       },
+      "ScheduleDispute" : {
+        "properties" : {
+          "adminComment" : {
+            "type" : [ "string", "null" ]
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "processedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "reason", "status" ],
+        "type" : "object"
+      },
       "ScheduleItem" : {
         "properties" : {
           "applicationId" : {
@@ -1913,7 +1952,7 @@
             "type" : "integer"
           },
           "attendance" : {
-            "enum" : [ "PENDING", "ATTENDED", "NO_SHOW" ],
+            "enum" : [ "PENDING", "ATTENDED", "NO_SHOW", "DISPUTED" ],
             "type" : "string"
           },
           "checkedAt" : {
@@ -1941,6 +1980,12 @@
           "codeInputAvailable" : {
             "type" : "boolean"
           },
+          "disputable" : {
+            "type" : "boolean"
+          },
+          "dispute" : {
+            "$ref" : "#/components/schemas/ScheduleDispute"
+          },
           "id" : {
             "format" : "int64",
             "type" : "integer"
@@ -1954,7 +1999,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "applicationId", "attendance", "checkinAvailable", "codeInputAvailable", "id", "noShowFrom", "workDate" ],
+        "required" : [ "applicationId", "attendance", "checkinAvailable", "codeInputAvailable", "disputable", "id", "noShowFrom", "workDate" ],
         "type" : "object"
       },
       "SettlementItem" : {
@@ -4672,6 +4717,43 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/CheckInRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ScheduleItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "application-controller" ]
+      }
+    },
+    "/api/schedules/{id}/dispute" : {
+      "post" : {
+        "operationId" : "dispute",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisputeRequest"
               }
             }
           },

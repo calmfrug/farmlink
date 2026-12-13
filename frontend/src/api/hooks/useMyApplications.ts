@@ -33,7 +33,7 @@ export type ApplicationViewPage = {
 };
 export type MyApplicationsParams = Readonly<Record<string, string>>;
 
-export type Attendance = 'PENDING' | 'ATTENDED' | 'NO_SHOW';
+export type Attendance = 'PENDING' | 'ATTENDED' | 'NO_SHOW' | 'DISPUTED';
 export type ScheduleView = Omit<
   ScheduleItemResponse,
   'id' | 'workDate' | 'attendance' | 'noShowFrom'
@@ -51,7 +51,7 @@ export type AttendanceOutcome = {
 export type MarkAttendance = { scheduleId: number; attendance: 'ATTENDED' | 'NO_SHOW' };
 
 function isAttendance(value: unknown): value is Attendance {
-  return value === 'PENDING' || value === 'ATTENDED' || value === 'NO_SHOW';
+  return value === 'PENDING' || value === 'ATTENDED' || value === 'NO_SHOW' || value === 'DISPUTED';
 }
 
 function parseApplication(item: ApplicationItemResponse): ApplicationView {

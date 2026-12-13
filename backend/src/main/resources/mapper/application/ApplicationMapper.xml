@@ -164,7 +164,8 @@
   <update id="attendPendingBefore">
     UPDATE work_schedule
     SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
-    WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &lt; #{today}
+    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
+      AND (work_date &lt; #{today} OR (work_date = #{today} AND checkin_type = 'CODE'))
   </update>
 
   <update id="attendPending">
@@ -258,6 +259,25 @@
     WHERE id = #{scheduleId}
   </update>
 
+  <update id="markDisputed">
+    UPDATE work_schedule SET attendance = 'DISPUTED' WHERE id = #{scheduleId}
+  </update>
+
+  <insert id="insertDispute">
+    INSERT INTO attendance_dispute
+      (schedule_id, application_id, worker_id, poster_id, reason, no_show_at, status, created_at)
+    VALUES
+      (#{scheduleId}, #{applicationId}, #{workerId}, #{posterId}, #{reason}, #{noShowAt},
+       'RECEIVED', #{createdAt})
+  </insert>
+
+  <select id="findDisputesByApplication"
+          resultType="com.farmlink.application.domain.ScheduleDisputeRow">
+    SELECT id, schedule_id, status, reason, admin_comment, created_at, processed_at
+    FROM attendance_dispute
+    WHERE application_id = #{applicationId}
+  </select>
+
   <update id="markCheckin">
     UPDATE work_schedule
     SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}
@@ -283,13 +303,16 @@
   </select>
 
   <select id="findAutoAttendTargetIds" resultType="long">
-    SELECT DISTINCT s.application_id
-    FROM work_schedule s
-    JOIN job_application a ON a.id = s.application_id
+    SELECT a.id
+    FROM job_application a
     JOIN job_post j ON j.id = a.job_post_id
-    WHERE s.attendance = 'PENDING' AND s.work_date &lt;= #{lastWorkDate}
-      AND a.status = 'ACCEPTED' AND j.last_work_date &lt;= #{lastWorkDate}
-    ORDER BY s.application_id
+    WHERE a.status = 'ACCEPTED' AND j.last_work_date &lt;= #{lastWorkDate}
+      AND (
+        EXISTS (SELECT 1 FROM work_schedule s
+                WHERE s.application_id = a.id AND s.attendance = 'PENDING')
+        OR NOT EXISTS (SELECT 1 FROM work_schedule s
+                       WHERE s.application_id = a.id AND s.attendance = 'DISPUTED'))
+    ORDER BY a.id
   </select>
 
   <select id="findAppliedIdsOfJobs" resultType="long">

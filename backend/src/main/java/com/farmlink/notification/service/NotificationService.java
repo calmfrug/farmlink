@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,6 +35,18 @@ public class NotificationService {
   public void notify(
       Long memberId, NotificationType type, Long jobPostId, Long applicationId, String jobTitle) {
     mapper.insert(List.of(memberId), type, type.message(jobTitle), jobPostId, applicationId, now());
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void notify(
+      Long memberId,
+      NotificationType type,
+      Long jobPostId,
+      Long applicationId,
+      String jobTitle,
+      Map<String, String> params) {
+    mapper.insert(
+        List.of(memberId), type, type.message(jobTitle, params), jobPostId, applicationId, now());
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

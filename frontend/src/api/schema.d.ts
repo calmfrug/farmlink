@@ -996,6 +996,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/schedules/{id}/dispute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/settlements": {
         parameters: {
             query?: never;
@@ -1214,6 +1230,9 @@ export interface components {
         CsrfTokenInfo: {
             headerName?: string;
             token?: string;
+        };
+        DisputeRequest: {
+            reason: string;
         };
         GradeAssignRequest: {
             gradeCode: string;
@@ -1792,11 +1811,23 @@ export interface components {
             /** Format: int32 */
             rating: number;
         };
+        ScheduleDispute: {
+            adminComment?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            processedAt?: string | null;
+            reason: string;
+            /** @enum {string} */
+            status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
+        };
         ScheduleItem: {
             /** Format: int64 */
             applicationId: number;
             /** @enum {string} */
-            attendance: "PENDING" | "ATTENDED" | "NO_SHOW";
+            attendance: "PENDING" | "ATTENDED" | "NO_SHOW" | "DISPUTED";
             /** Format: date-time */
             checkedAt?: string | null;
             /** @enum {string|null} */
@@ -1808,6 +1839,8 @@ export interface components {
             /** @enum {string|null} */
             checkinType?: "SELF" | "CODE" | null;
             codeInputAvailable: boolean;
+            disputable: boolean;
+            dispute?: components["schemas"]["ScheduleDispute"];
             /** Format: int64 */
             id: number;
             /** Format: date-time */
@@ -3606,6 +3639,32 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CheckInRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ScheduleItem"];
+                };
+            };
+        };
+    };
+    dispute: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeRequest"];
             };
         };
         responses: {

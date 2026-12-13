@@ -1,9 +1,10 @@
+import type { Attendance } from '../../api/hooks/useMyApplications';
 import type { ApplicationStatus } from '../../api/hooks/useJobs';
 import { addDays, formatDate, formatDateTime } from '../../lib/date';
 
 export type ScheduleTarget = {
   workDate: string;
-  attendance: 'PENDING' | 'ATTENDED' | 'NO_SHOW';
+  attendance: Attendance;
   noShowFrom: string;
 };
 

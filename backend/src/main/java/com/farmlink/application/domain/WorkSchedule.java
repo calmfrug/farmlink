@@ -16,4 +16,36 @@ public record WorkSchedule(
     LocalDateTime checkinAt,
     CheckinType checkinType,
     String checkinCode,
-    int checkinFailCount) {}
+    int checkinFailCount) {
+
+  private static final int DISPUTE_DEADLINE_DAYS = 3;
+
+  public static LocalDate disputeDeadline(LocalDate lastWorkDate) {
+    return lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS);
+  }
+
+  public boolean reportedNoShow() {
+    return attendance == Attendance.NO_SHOW && checkedBy == CheckedBy.POSTER && checkinAt != null;
+  }
+
+  public boolean disputable(LocalDate lastWorkDate, LocalDate today) {
+    return reportedNoShow() && !today.isAfter(disputeDeadline(lastWorkDate));
+  }
+
+  public WorkSchedule withAttendance(
+      Attendance newAttendance, LocalDateTime newCheckedAt, CheckedBy newCheckedBy) {
+    return new WorkSchedule(
+        id,
+        applicationId,
+        workerId,
+        workDate,
+        newAttendance,
+        newCheckedAt,
+        newCheckedBy,
+        startTime,
+        checkinAt,
+        checkinType,
+        checkinCode,
+        checkinFailCount);
+  }
+}

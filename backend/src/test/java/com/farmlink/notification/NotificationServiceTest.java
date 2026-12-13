@@ -87,6 +87,40 @@ class NotificationServiceTest {
   }
 
   @Test
+  @DisplayName("[NOT-02] notify에 params를 주면 {workDate}를 그 값으로 바꾼 message를 주입한 Clock의 시각으로 저장한다")
+  void notifyFillsParamsAndRecordsClockTime() {
+    service.notify(
+        7L, NotificationType.ATTENDANCE_NO_SHOW, 11L, 13L, TITLE, Map.of("workDate", "4/1"));
+
+    verify(mapper)
+        .insert(
+            eq(List.of(7L)),
+            eq(NotificationType.ATTENDANCE_NO_SHOW),
+            eq("\"" + TITLE + "\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+            eq(11L),
+            eq(13L),
+            eq(NOW));
+  }
+
+  @Test
+  @DisplayName("[NOT-02] 공고 제목에 {workDate} 같은 글자가 있어도 제목은 그대로 남고 문구 자리만 바뀐다")
+  void notifyKeepsPlaceholderLikeTitle() {
+    String title = "사과 {workDate} 수확";
+
+    service.notify(
+        7L, NotificationType.ATTENDANCE_NO_SHOW, 11L, 13L, title, Map.of("workDate", "4/1"));
+
+    verify(mapper)
+        .insert(
+            eq(List.of(7L)),
+            eq(NotificationType.ATTENDANCE_NO_SHOW),
+            eq("\"사과 {workDate} 수확\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+            eq(11L),
+            eq(13L),
+            eq(NOW));
+  }
+
+  @Test
   @DisplayName("[NOT-01] 문구 표는 알림 종류 전체를 덮는다")
   void messageTableCoversEveryType() {
     assertThat(MESSAGES.keySet()).containsExactlyInAnyOrder(NotificationType.values());

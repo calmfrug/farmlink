@@ -23,6 +23,7 @@ export const ATTENDANCE = {
   ATTENDED: { label: '출근', tone: 'success' },
   NO_SHOW: { label: '노쇼', tone: 'danger' },
   PENDING: { label: '미처리', tone: 'neutral' },
+  DISPUTED: { label: '이의 제기', tone: 'warning' },
 } as const satisfies Record<string, BadgeLabel>;
 
 export const REPORT_STATUS = {
