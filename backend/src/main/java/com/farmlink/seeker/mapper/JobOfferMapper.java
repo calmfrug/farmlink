@@ -21,6 +21,13 @@ public interface JobOfferMapper {
 
   int cancelByPoster(@Param("id") Long id, @Param("now") LocalDateTime now);
 
+  int acceptByWorker(
+      @Param("id") Long id,
+      @Param("applicationId") Long applicationId,
+      @Param("now") LocalDateTime now);
+
+  int declineByWorker(@Param("id") Long id, @Param("now") LocalDateTime now);
+
   boolean existsOffered(@Param("jobPostId") Long jobPostId, @Param("workerId") Long workerId);
 
   boolean existsDeclined(@Param("jobPostId") Long jobPostId, @Param("workerId") Long workerId);

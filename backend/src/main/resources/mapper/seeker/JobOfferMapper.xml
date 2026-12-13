@@ -32,6 +32,18 @@
     WHERE id = #{id} AND status = 'OFFERED'
   </update>
 
+  <update id="acceptByWorker">
+    UPDATE job_offer
+    SET status = 'ACCEPTED', application_id = #{applicationId}, responded_at = #{now}
+    WHERE id = #{id} AND status = 'OFFERED'
+  </update>
+
+  <update id="declineByWorker">
+    UPDATE job_offer
+    SET status = 'DECLINED', responded_at = #{now}
+    WHERE id = #{id} AND status = 'OFFERED'
+  </update>
+
   <select id="existsOffered" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_offer

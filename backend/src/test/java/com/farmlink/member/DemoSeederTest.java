@@ -275,8 +275,18 @@ class DemoSeederTest {
             count(
                 "SELECT COUNT(*) FROM job_offer o JOIN job_post j ON j.id = o.job_post_id"
                     + " JOIN seeker_post s ON s.id = o.seeker_post_id"
-                    + " WHERE j.status = 'OPEN' AND j.poster_id = o.poster_id"
+                    + " WHERE o.status = 'OFFERED' AND j.status = 'OPEN' AND j.poster_id = o.poster_id"
                     + " AND s.member_id = o.worker_id"))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[SEK-04] demo 프로필로 기동하면 응답 시각이 있는 DECLINED 제안이 하나 있다")
+  void demoHasOneDeclinedOffer() {
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_offer WHERE status = 'DECLINED'"
+                    + " AND responded_at IS NOT NULL AND application_id IS NULL"))
         .isEqualTo(1);
   }
 

@@ -131,6 +131,53 @@ public class JobOfferService {
     return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), false);
   }
 
+  @Transactional
+  public JobOfferItem accept(Long offerId, Long workerId) {
+    JobOffer found = findOwnOffer(offerId, workerId);
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    LocalDateTime now = now();
+    memberService.lockForShare(List.of(found.getPosterId(), workerId), workerId);
+    if (mapper.findById(offerId).getStatus() != OfferStatus.OFFERED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    Long applicationId = applicationService.acceptOffered(job, workerId, now);
+    if (mapper.acceptByWorker(offerId, applicationId, now) == 0) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    notificationService.notify(
+        found.getPosterId(),
+        NotificationType.OFFER_ACCEPTED,
+        job.getId(),
+        applicationId,
+        job.getTitle());
+    return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), true);
+  }
+
+  @Transactional
+  public JobOfferItem decline(Long offerId, Long workerId) {
+    JobOffer found = findOwnOffer(offerId, workerId);
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    if (mapper.findByIdForUpdate(offerId).getStatus() != OfferStatus.OFFERED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = now();
+    mapper.declineByWorker(offerId, now);
+    notificationService.notify(
+        found.getPosterId(), NotificationType.OFFER_DECLINED, job.getId(), null, job.getTitle());
+    return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), true);
+  }
+
+  private JobOffer findOwnOffer(Long offerId, Long workerId) {
+    JobOffer found = mapper.findById(offerId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!found.getWorkerId().equals(workerId)) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    return found;
+  }
+
   @Transactional(readOnly = true)
   public PageResponse<JobOfferItem> listByJob(
       Long jobId, Long posterId, OfferStatus status, PageRequest page) {

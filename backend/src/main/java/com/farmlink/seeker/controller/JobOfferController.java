@@ -57,4 +57,14 @@ public class JobOfferController {
   JobOfferItem cancel(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
     return jobOfferService.cancel(id, login.id());
   }
+
+  @PostMapping("/api/offers/{id:\\d+}/accept")
+  JobOfferItem accept(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return jobOfferService.accept(id, login.id());
+  }
+
+  @PostMapping("/api/offers/{id:\\d+}/decline")
+  JobOfferItem decline(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return jobOfferService.decline(id, login.id());
+  }
 }
