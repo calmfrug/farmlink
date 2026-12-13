@@ -10,6 +10,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.rating.RatingAverage;
+import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
@@ -209,7 +210,7 @@ public class SeekerPostService {
       SeekerPostStatus status, String keyword, PageRequest page) {
     LocalDate today = LocalDate.now(clock);
     String stripped = keyword == null ? "" : keyword.strip();
-    String likeKeyword = stripped.isEmpty() ? null : escapeLike(stripped);
+    String likeKeyword = stripped.isEmpty() ? null : LikeEscaper.escape(stripped);
     List<SeekerPostSummary> content =
         mapper.findForAdmin(status, likeKeyword, today, page.size(), page.offset()).stream()
             .map(row -> toSummary(row, today, true))
@@ -231,10 +232,6 @@ public class SeekerPostService {
     mapper.hide(postId, request.reason(), adminId, now);
     return toDetail(
         mapper.findDetailRow(postId, now.toLocalDate()), now.toLocalDate(), false, true, false);
-  }
-
-  private static String escapeLike(String value) {
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   private SeekerPost lockOwnedForUpdate(Long postId, Long memberId) {

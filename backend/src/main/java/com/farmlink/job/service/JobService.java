@@ -11,6 +11,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
+import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
@@ -171,7 +172,7 @@ public class JobService {
   @Transactional(readOnly = true)
   public PageResponse<JobSummary> search(
       JobSearchRequest request, Long viewerId, PageRequest page) {
-    String likeKeyword = request.keyword() == null ? null : escapeLike(request.keyword());
+    String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
     String searchType = request.searchType().name();
     List<JobSummary> content =
         mapper
@@ -209,7 +210,7 @@ public class JobService {
   @Transactional(readOnly = true)
   public PageResponse<JobSummary> listForAdmin(JobStatus status, String keyword, PageRequest page) {
     String stripped = keyword == null ? "" : keyword.strip();
-    String likeKeyword = stripped.isEmpty() ? null : escapeLike(stripped);
+    String likeKeyword = stripped.isEmpty() ? null : LikeEscaper.escape(stripped);
     List<JobSummary> content =
         mapper.findForAdmin(status, likeKeyword, today(), page.size(), page.offset()).stream()
             .map(converter::toSearchSummary)
@@ -558,10 +559,6 @@ public class JobService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     return job;
-  }
-
-  private static String escapeLike(String value) {
-    return value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
   }
 
   private static boolean viewable(JobViewRow row, Viewer viewer) {
