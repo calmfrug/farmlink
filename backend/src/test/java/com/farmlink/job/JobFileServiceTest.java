@@ -28,6 +28,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
+import com.farmlink.support.OfferCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -81,6 +82,7 @@ class JobFileServiceTest {
             null,
             mock(JobDetailConverter.class),
             provider,
+            OfferCheckers.none(),
             fileStorage,
             publisher,
             mock(NotificationService.class),

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.seeker.mapper.JobOfferMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO job_offer
+      (job_post_id, seeker_post_id, poster_id, worker_id, status, message, offered_at)
+    VALUES
+      (#{jobPostId}, #{seekerPostId}, #{posterId}, #{workerId}, #{status}, #{message}, #{offeredAt})
+  </insert>
+
+  <sql id="offerColumns">
+    id, job_post_id, seeker_post_id, poster_id, worker_id, status, message, offered_at
+  </sql>
+
+  <select id="findById" resultType="com.farmlink.seeker.domain.JobOffer">
+    SELECT <include refid="offerColumns"/>
+    FROM job_offer
+    WHERE id = #{id}
+  </select>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.seeker.domain.JobOffer">
+    SELECT <include refid="offerColumns"/>
+    FROM job_offer
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
+  <update id="cancelByPoster">
+    UPDATE job_offer
+    SET status = 'CANCELED', canceled_by = 'POSTER', canceled_at = #{now}
+    WHERE id = #{id} AND status = 'OFFERED'
+  </update>
+
+  <select id="existsOffered" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_offer
+      WHERE job_post_id = #{jobPostId} AND worker_id = #{workerId} AND status = 'OFFERED')
+  </select>
+
+  <select id="existsDeclined" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_offer
+      WHERE job_post_id = #{jobPostId} AND worker_id = #{workerId} AND status = 'DECLINED')
+  </select>
+
+  <select id="countOffered" resultType="int">
+    SELECT COUNT(*) FROM job_offer
+    WHERE job_post_id = #{jobPostId} AND status = 'OFFERED'
+  </select>
+
+  <select id="existsOfferedOfJob" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_offer WHERE job_post_id = #{jobPostId} AND status = 'OFFERED')
+  </select>
+
+  <select id="findJobIdsWithOffered" resultType="long">
+    SELECT DISTINCT job_post_id FROM job_offer
+    WHERE status = 'OFFERED' AND job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
+  <sql id="rowColumns">
+    o.id, o.status, o.canceled_by, o.message, o.offered_at, o.responded_at, o.canceled_at,
+    o.seeker_post_id, o.application_id,
+    j.id AS job_id, j.title AS job_title, j.status AS job_status, j.region_code,
+    r.code_name AS region_name, j.first_work_date, j.last_work_date,
+    GROUP_CONCAT(d.work_date ORDER BY d.work_date) AS work_dates, j.daily_wage, j.headcount,
+    j.accepted_count,
+    m.id AS party_id, m.name AS party_name, m.grade_code AS party_grade_code,
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS party_rating_sum,
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="m.id"/></include> AS party_review_count,
+    (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="m.id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="m.id"/></include>) AS party_completed_count,
+    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS party_no_show_count90d
+  </sql>
+
+  <sql id="workerRowJoins">
+    JOIN job_post j ON j.id = o.job_post_id
+    JOIN member m ON m.id = o.worker_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    JOIN job_post_date d ON d.job_post_id = j.id
+  </sql>
+
+  <sql id="posterRowJoins">
+    JOIN job_post j ON j.id = o.job_post_id
+    JOIN member m ON m.id = o.poster_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
+    JOIN job_post_date d ON d.job_post_id = j.id
+  </sql>
+
+  <select id="findRowById" resultType="com.farmlink.seeker.domain.JobOfferRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_offer o
+    <include refid="workerRowJoins"/>
+    WHERE o.id = #{id}
+    GROUP BY o.id
+  </select>
+
+  <sql id="byJobWhere">
+    WHERE o.job_post_id = #{jobPostId}
+    <if test="status != null">AND o.status = #{status}</if>
+  </sql>
+
+  <select id="findByJobRows" resultType="com.farmlink.seeker.domain.JobOfferRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_offer o
+    <include refid="workerRowJoins"/>
+    <include refid="byJobWhere"/>
+    GROUP BY o.id
+    ORDER BY o.offered_at DESC, o.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countByJob" resultType="long">
+    SELECT COUNT(*) FROM job_offer o
+    <include refid="byJobWhere"/>
+  </select>
+
+  <sql id="receivedWhere">
+    WHERE o.worker_id = #{workerId}
+    <if test="status != null">AND o.status = #{status}</if>
+  </sql>
+
+  <select id="findReceivedRows" resultType="com.farmlink.seeker.domain.JobOfferRow">
+    SELECT <include refid="rowColumns"/>
+    FROM job_offer o
+    <include refid="posterRowJoins"/>
+    <include refid="receivedWhere"/>
+    GROUP BY o.id
+    ORDER BY o.offered_at DESC, o.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countReceived" resultType="long">
+    SELECT COUNT(*) FROM job_offer o
+    <include refid="receivedWhere"/>
+  </select>
+</mapper>

@@ -268,6 +268,19 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[SEK-03] demo 프로필로 기동하면 OPEN 공고에 구인자가 구직 글 작성자에게 보낸 OFFERED 제안이 하나 있다")
+  void demoHasOneOfferedOffer() {
+    assertThat(count("SELECT COUNT(*) FROM job_offer WHERE status = 'OFFERED'")).isEqualTo(1);
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_offer o JOIN job_post j ON j.id = o.job_post_id"
+                    + " JOIN seeker_post s ON s.id = o.seeker_post_id"
+                    + " WHERE j.status = 'OPEN' AND j.poster_id = o.poster_id"
+                    + " AND s.member_id = o.worker_id"))
+        .isEqualTo(1);
+  }
+
+  @Test
   @DisplayName("DB 세션 시간대가 KST가 아니어도 시연 데이터의 날짜와 시각은 주입한 Clock 기준이다")
   void demoTimesFollowInjectedClock() {
     Clock clock = context.getBean(Clock.class);
@@ -334,7 +347,8 @@ class DemoSeederTest {
             "settlement",
             "job_question",
             "notification",
-            "seeker_post")) {
+            "seeker_post",
+            "job_offer")) {
       counts.put(table, count("SELECT COUNT(*) FROM " + table));
     }
     return counts;

@@ -57,6 +57,8 @@ class NotificationServiceTest {
           Map.entry(
               NotificationType.ATTENDANCE_DISPUTED,
               "\"%s\" 공고 {workDate} 근무의 노쇼 처리에 작업자가 이의를 제기했습니다. 관리자가 판정합니다."),
+          Map.entry(NotificationType.OFFER_RECEIVED, "\"%s\" 공고로 일 제안이 왔어요."),
+          Map.entry(NotificationType.OFFER_CANCELED, "\"%s\" 공고의 일 제안을 구인자가 철회했어요."),
           Map.entry(
               NotificationType.DISPUTE_RESULT_TO_POSTER,
               "\"%s\" 공고 {workDate} 근무의 이의를 관리자가 {result}."),

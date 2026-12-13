@@ -64,6 +64,18 @@ class SeekerPostMapperLockTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-03] findByIdForShare는 seeker_post 행을 FOR SHARE로 잠가 다른 연결의 FOR UPDATE를 막는다")
+  void findByIdForShareLocksRowShared() {
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          SeekerPost post = mapper.findByIdForShare(postId);
+
+          assertThat(post.getMemberId()).isEqualTo(memberId);
+          probe.assertShared("seeker_post", postId);
+        });
+  }
+
+  @Test
   @DisplayName(
       "[SEK-01] findOpenByMemberForUpdate는 그 회원의 OPEN 구직 글을 FOR UPDATE로 잠가 다른 연결의 FOR SHARE를 막는다")
   void findOpenByMemberForUpdateLocksRowExclusively() {

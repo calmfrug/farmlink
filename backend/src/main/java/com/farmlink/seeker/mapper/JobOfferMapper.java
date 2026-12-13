@@ -1,0 +1,53 @@
+package com.farmlink.seeker.mapper;
+
+import com.farmlink.seeker.domain.JobOffer;
+import com.farmlink.seeker.domain.JobOfferRow;
+import com.farmlink.seeker.domain.OfferStatus;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.Collection;
+import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+@Mapper
+public interface JobOfferMapper {
+
+  void insert(JobOffer offer);
+
+  JobOffer findById(@Param("id") Long id);
+
+  JobOffer findByIdForUpdate(@Param("id") Long id);
+
+  int cancelByPoster(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  boolean existsOffered(@Param("jobPostId") Long jobPostId, @Param("workerId") Long workerId);
+
+  boolean existsDeclined(@Param("jobPostId") Long jobPostId, @Param("workerId") Long workerId);
+
+  int countOffered(@Param("jobPostId") Long jobPostId);
+
+  boolean existsOfferedOfJob(@Param("jobPostId") Long jobPostId);
+
+  List<Long> findJobIdsWithOffered(@Param("jobPostIds") Collection<Long> jobPostIds);
+
+  JobOfferRow findRowById(@Param("id") Long id, @Param("today") LocalDate today);
+
+  List<JobOfferRow> findByJobRows(
+      @Param("jobPostId") Long jobPostId,
+      @Param("status") OfferStatus status,
+      @Param("today") LocalDate today,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countByJob(@Param("jobPostId") Long jobPostId, @Param("status") OfferStatus status);
+
+  List<JobOfferRow> findReceivedRows(
+      @Param("workerId") Long workerId,
+      @Param("status") OfferStatus status,
+      @Param("today") LocalDate today,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countReceived(@Param("workerId") Long workerId, @Param("status") OfferStatus status);
+}

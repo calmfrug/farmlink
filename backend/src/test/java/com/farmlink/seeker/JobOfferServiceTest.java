@@ -1,0 +1,383 @@
+package com.farmlink.seeker;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+import com.farmlink.application.dto.ApplicantHistory;
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.block.MemberBlockPolicy;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.Viewer;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
+import com.farmlink.seeker.domain.JobOffer;
+import com.farmlink.seeker.domain.JobOfferRow;
+import com.farmlink.seeker.domain.OfferStatus;
+import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.dto.JobOfferItem;
+import com.farmlink.seeker.dto.JobOfferRequest;
+import com.farmlink.seeker.mapper.JobOfferMapper;
+import com.farmlink.seeker.mapper.SeekerPostMapper;
+import com.farmlink.seeker.service.JobOfferService;
+import com.farmlink.support.MemberLockAnswer;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+
+class JobOfferServiceTest {
+
+  private static final long OFFER_ID = 4L;
+  private static final long JOB_ID = 5L;
+  private static final long POST_ID = 6L;
+  private static final long POSTER_ID = 7L;
+  private static final long WORKER_ID = 9L;
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2031-03-10T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final LocalDate TODAY = LocalDate.of(2031, 3, 10);
+
+  private final JobOfferMapper mapper = mock(JobOfferMapper.class);
+  private final SeekerPostMapper seekerPostMapper = mock(SeekerPostMapper.class);
+  private final JobService jobService = mock(JobService.class);
+  private final MemberService memberService = mock(MemberService.class);
+  private final ApplicationService applicationService = mock(ApplicationService.class);
+  private final MemberBlockPolicy blockPolicy = mock(MemberBlockPolicy.class);
+  private final JobOfferService service =
+      new JobOfferService(
+          mapper,
+          seekerPostMapper,
+          jobService,
+          memberService,
+          applicationService,
+          new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
+              .getBeanProvider(MemberBlockPolicy.class),
+          mock(NotificationService.class),
+          CLOCK);
+
+  @Test
+  @DisplayName(
+      "[SEK-03] 제안은 공고 lockOwnedForUpdate, 구인자·구직자 member lockForShare, 구직 글 findByIdForShare, 차단 확인 순서로 호출한다")
+  void offerLocksInOrder() {
+    givenOfferableState();
+
+    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null));
+
+    InOrder order = inOrder(jobService, memberService, seekerPostMapper, blockPolicy, mapper);
+    order.verify(jobService).lockOwnedForUpdate(JOB_ID, POSTER_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID), POSTER_ID);
+    order.verify(seekerPostMapper).findByIdForShare(POST_ID);
+    order.verify(blockPolicy).isBlocked(POSTER_ID, WORKER_ID);
+    order.verify(mapper).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 제안하면 고정 시계의 시각을 제안 시각으로 넣는다")
+  void offerRecordsFixedClockTime() {
+    givenOfferableState();
+
+    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null));
+
+    ArgumentCaptor<JobOffer> inserted = ArgumentCaptor.forClass(JobOffer.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().getOfferedAt()).isEqualTo(LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 공고 잠금을 기다리는 사이 자정이 지나 오늘이 첫 작업일이 되면 409 INVALID_STATE이고 제안을 넣지 않는다")
+  void midnightCrossedWhileWaitingForLockIsInvalidState() {
+    AtomicReference<Instant> instant = new AtomicReference<>(CLOCK.instant());
+    JobOfferService crossing = serviceWith(movableClock(instant));
+    givenOfferableState();
+    JobPost job = jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID);
+    when(job.getFirstWorkDate()).thenReturn(TODAY.plusDays(1));
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .thenAnswer(call -> {
+          instant.set(Instant.parse("2031-03-10T15:00:05Z"));
+          return job;
+        });
+
+    assertThatThrownBy(() -> crossing.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 2단계 뒤 작성자가 ACTIVE가 아니게 되면 409 INVALID_STATE이고 판정 6의 message이며 제안을 넣지 않는다")
+  void posterNotActiveIsNotAccepting() {
+    givenOfferableState();
+    doAnswer(
+            MemberLockAnswer.lockedAs(
+                new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(WORKER_ID, MemberType.USER, MemberStatus.SUSPENDED)))
+        .when(memberService)
+        .lockForShare(any(), any());
+
+    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> {
+              assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE);
+              assertThat(e.getMessage()).isEqualTo("지금은 제안을 받지 않는 구직 글이에요.");
+            });
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 다른 회원의 공고로 제안하면 공고 잠금의 FORBIDDEN이 그대로 나가고 제안을 넣지 않는다")
+  void offerWithOthersJobIsForbidden() {
+    givenOfferableState();
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 조회된 뒤 차단된 구직자에게 제안하면 409 BLOCKED이고 판정 10의 message이며 제안을 넣지 않는다")
+  void blockedAfterViewIsBlocked() {
+    givenOfferableState();
+    when(blockPolicy.isBlocked(POSTER_ID, WORKER_ID)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> {
+              assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED);
+              assertThat(e.getMessage()).isEqualTo("차단 관계인 회원에게는 제안할 수 없어요.");
+            });
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 받은 목록에서 OPEN 공고이고 첫 작업일 전인 OFFERED 제안은 acceptable이 true다")
+  void openJobBeforeFirstWorkDateIsAcceptable() {
+    when(mapper.findReceivedRows(WORKER_ID, null, TODAY, 20, 0))
+        .thenReturn(List.of(row(JobStatus.OPEN, 1, TODAY.plusDays(3))));
+
+    JobOfferItem item = firstReceived();
+
+    assertThat(item.acceptable()).isTrue();
+    verify(mapper).findReceivedRows(WORKER_ID, null, TODAY, 20, 0);
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 받은 목록에서 정원이 차서 CLOSED인 공고의 OFFERED 제안은 acceptable이 false다")
+  void fullClosedJobIsNotAcceptable() {
+    when(mapper.findReceivedRows(WORKER_ID, null, TODAY, 20, 0))
+        .thenReturn(List.of(row(JobStatus.CLOSED, 3, TODAY.plusDays(3))));
+
+    JobOfferItem item = firstReceived();
+
+    assertThat(item.acceptable()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 철회는 공고 lockForUpdate, 제안 findByIdForUpdate 순서로 잠근 뒤 바꾼다")
+  void cancelLocksInOrder() {
+    givenCancelableOffer();
+
+    service.cancel(OFFER_ID, POSTER_ID);
+
+    InOrder order = inOrder(jobService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(mapper).findByIdForUpdate(OFFER_ID);
+    order.verify(mapper).cancelByPoster(eq(OFFER_ID), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 철회는 고정 시계의 시각을 철회 시각으로 넣는다")
+  void cancelRecordsFixedClockTime() {
+    givenCancelableOffer();
+
+    service.cancel(OFFER_ID, POSTER_ID);
+
+    verify(mapper).cancelByPoster(OFFER_ID, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 구인자가 아닌 회원이 철회하면 403 FORBIDDEN이고 제안을 바꾸지 않는다")
+  void cancelByNonPosterIsForbidden() {
+    givenCancelableOffer();
+
+    assertThatThrownBy(() -> service.cancel(OFFER_ID, WORKER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).cancelByPoster(any(), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 공고의 구인자가 아닌 회원이 공고별 목록을 조회하면 403 FORBIDDEN이고 목록을 읽지 않는다")
+  void listByJobByNonPosterIsForbidden() {
+    when(jobService.requireViewable(JOB_ID, new Viewer(WORKER_ID, false)))
+        .thenReturn(new JobView(JOB_ID, POSTER_ID, JobStatus.OPEN, TODAY, TODAY));
+
+    assertThatThrownBy(() -> service.listByJob(JOB_ID, WORKER_ID, null, new PageRequest(0, 20)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).findByJobRows(any(), any(), any(), anyInt(), anyLong());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 공고별 목록은 고정 시계의 오늘로 조회한다")
+  void listByJobReadsWithFixedToday() {
+    when(jobService.requireViewable(JOB_ID, new Viewer(POSTER_ID, false)))
+        .thenReturn(new JobView(JOB_ID, POSTER_ID, JobStatus.OPEN, TODAY, TODAY));
+
+    service.listByJob(JOB_ID, POSTER_ID, null, new PageRequest(0, 20));
+
+    verify(mapper).findByJobRows(JOB_ID, null, TODAY, 20, 0);
+  }
+
+  private JobOfferService serviceWith(Clock clock) {
+    return new JobOfferService(
+        mapper,
+        seekerPostMapper,
+        jobService,
+        memberService,
+        applicationService,
+        new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
+            .getBeanProvider(MemberBlockPolicy.class),
+        mock(NotificationService.class),
+        clock);
+  }
+
+  private static Clock movableClock(AtomicReference<Instant> instant) {
+    return new Clock() {
+      @Override
+      public ZoneId getZone() {
+        return CLOCK.getZone();
+      }
+
+      @Override
+      public Clock withZone(ZoneId zone) {
+        return this;
+      }
+
+      @Override
+      public Instant instant() {
+        return instant.get();
+      }
+    };
+  }
+
+  private void givenCancelableOffer() {
+    JobOffer offer =
+        JobOffer.offer(
+            JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0));
+    when(mapper.findById(OFFER_ID)).thenReturn(offer);
+    when(mapper.findByIdForUpdate(OFFER_ID)).thenReturn(offer);
+    JobPost job = mock(JobPost.class);
+    when(job.getTitle()).thenReturn("공고");
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
+    when(mapper.findRowById(eq(OFFER_ID), any()))
+        .thenReturn(row(JobStatus.OPEN, 0, TODAY.plusDays(5)));
+  }
+
+  private JobOfferItem firstReceived() {
+    return service.listReceived(WORKER_ID, null, new PageRequest(0, 20)).content().get(0);
+  }
+
+  private void givenOfferableState() {
+    SeekerPost post =
+        SeekerPost.create(
+            WORKER_ID,
+            "제목",
+            "47",
+            null,
+            120000,
+            null,
+            TODAY.plusDays(2),
+            TODAY.plusDays(3),
+            LocalDateTime.of(2031, 3, 1, 9, 0));
+    when(seekerPostMapper.findById(POST_ID)).thenReturn(post);
+    when(seekerPostMapper.isVisibleTo(POST_ID, POSTER_ID)).thenReturn(true);
+    when(seekerPostMapper.findByIdForShare(POST_ID)).thenReturn(post);
+    JobPost job = mock(JobPost.class);
+    when(job.getId()).thenReturn(JOB_ID);
+    when(job.getPosterId()).thenReturn(POSTER_ID);
+    when(job.getStatus()).thenReturn(JobStatus.OPEN);
+    when(job.getFirstWorkDate()).thenReturn(TODAY.plusDays(5));
+    when(job.getHeadcount()).thenReturn(3);
+    when(job.getAcceptedCount()).thenReturn(0);
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(job);
+    when(memberService.lockForShare(any(), any()))
+        .thenAnswer(
+            MemberLockAnswer.lockedAs(
+                new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE),
+                new MemberLock(WORKER_ID, MemberType.USER, MemberStatus.ACTIVE)));
+    when(applicationService.findHistory(JOB_ID, WORKER_ID))
+        .thenReturn(new ApplicantHistory(false, false));
+    when(mapper.findRowById(any(), any())).thenReturn(row(JobStatus.OPEN, 0, TODAY.plusDays(5)));
+  }
+
+  private static JobOfferRow row(JobStatus jobStatus, int acceptedCount, LocalDate firstWorkDate) {
+    LocalDateTime at = LocalDateTime.of(2031, 3, 5, 9, 0);
+    return new JobOfferRow(
+        1L,
+        OfferStatus.OFFERED,
+        null,
+        null,
+        at,
+        null,
+        null,
+        POST_ID,
+        null,
+        JOB_ID,
+        "공고",
+        jobStatus,
+        "47",
+        "경북",
+        firstWorkDate,
+        firstWorkDate,
+        firstWorkDate.toString(),
+        120000,
+        3,
+        acceptedCount,
+        POSTER_ID,
+        "구인자",
+        null,
+        0,
+        0,
+        0,
+        0);
+  }
+}

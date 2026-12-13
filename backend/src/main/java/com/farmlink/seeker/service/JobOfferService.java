@@ -1,0 +1,288 @@
+package com.farmlink.seeker.service;
+
+import com.farmlink.application.dto.ApplicantHistory;
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.block.MemberBlockPolicy;
+import com.farmlink.common.block.NoMemberBlockPolicy;
+import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.rating.RatingAverage;
+import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.domain.JobStatus;
+import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.Viewer;
+import com.farmlink.job.service.JobService;
+import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
+import com.farmlink.seeker.domain.JobOffer;
+import com.farmlink.seeker.domain.JobOfferRow;
+import com.farmlink.seeker.domain.OfferStatus;
+import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.dto.JobOfferItem;
+import com.farmlink.seeker.dto.JobOfferJob;
+import com.farmlink.seeker.dto.JobOfferPoster;
+import com.farmlink.seeker.dto.JobOfferRequest;
+import com.farmlink.seeker.dto.SeekerPostInputRules;
+import com.farmlink.seeker.dto.SeekerSummary;
+import com.farmlink.seeker.mapper.JobOfferMapper;
+import com.farmlink.seeker.mapper.SeekerPostMapper;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
+import java.util.List;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class JobOfferService {
+
+  private static final String OWN_POST = "내 구직 글에는 제안할 수 없어요.";
+  private static final String NOT_ACCEPTING = "지금은 제안을 받지 않는 구직 글이에요.";
+  private static final String BLOCKED = "차단 관계인 회원에게는 제안할 수 없어요.";
+  private static final String ALREADY_APPLIED = "이 구직자가 이미 이 공고에 지원했어요. 지원자 관리에서 수락해 주세요.";
+  private static final String ALREADY_OFFERED = "이 공고로 보낸 제안이 아직 응답을 기다리고 있어요.";
+  private static final String NO_REOFFER = "이 공고로는 이 구직자에게 다시 제안할 수 없어요.";
+  private static final String TOO_MANY = "응답을 기다리는 제안이 많아 더 보낼 수 없어요. 지난 제안을 정리해 주세요.";
+
+  private final JobOfferMapper mapper;
+  private final SeekerPostMapper seekerPostMapper;
+  private final JobService jobService;
+  private final MemberService memberService;
+  private final ApplicationService applicationService;
+  private final MemberBlockPolicy blockPolicy;
+  private final NotificationService notificationService;
+  private final Clock clock;
+
+  public JobOfferService(
+      JobOfferMapper mapper,
+      SeekerPostMapper seekerPostMapper,
+      JobService jobService,
+      MemberService memberService,
+      ApplicationService applicationService,
+      ObjectProvider<MemberBlockPolicy> blockPolicy,
+      NotificationService notificationService,
+      Clock clock) {
+    this.mapper = mapper;
+    this.seekerPostMapper = seekerPostMapper;
+    this.jobService = jobService;
+    this.memberService = memberService;
+    this.applicationService = applicationService;
+    this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
+    this.notificationService = notificationService;
+    this.clock = clock;
+  }
+
+  @Transactional
+  public JobOfferItem offer(Long seekerPostId, Long posterId, JobOfferRequest request) {
+    Long workerId = requireViewablePost(seekerPostId, posterId).getMemberId();
+    JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
+    LocalDateTime now = now();
+    LocalDate today = now.toLocalDate();
+    List<MemberLock> locks = memberService.lockForShare(List.of(posterId, workerId), posterId);
+    SeekerPost post = seekerPostMapper.findByIdForShare(seekerPostId);
+    if (workerId.equals(posterId)) {
+      throw invalidState(OWN_POST);
+    }
+    if (!post.isInProgress(today) || !isActive(locks, workerId)) {
+      throw invalidState(NOT_ACCEPTING);
+    }
+    requireOfferable(job, today);
+    if (blockPolicy.isBlocked(posterId, workerId)) {
+      throw new BusinessException(ErrorCode.BLOCKED, BLOCKED);
+    }
+    requireNoDuplicateOrReoffer(job.getId(), workerId);
+    JobOffer offer =
+        JobOffer.offer(
+            job.getId(), seekerPostId, posterId, workerId, blankToNull(request.message()), now);
+    mapper.insert(offer);
+    notificationService.notify(
+        workerId, NotificationType.OFFER_RECEIVED, job.getId(), null, job.getTitle());
+    return toItem(mapper.findRowById(offer.getId(), today), today, false);
+  }
+
+  @Transactional
+  public JobOfferItem cancel(Long offerId, Long posterId) {
+    JobOffer found = mapper.findById(offerId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!found.getPosterId().equals(posterId)) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    JobOffer offer = mapper.findByIdForUpdate(offerId);
+    if (offer.getStatus() != OfferStatus.OFFERED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = now();
+    mapper.cancelByPoster(offerId, now);
+    notificationService.notify(
+        offer.getWorkerId(), NotificationType.OFFER_CANCELED, job.getId(), null, job.getTitle());
+    return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), false);
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<JobOfferItem> listByJob(
+      Long jobId, Long posterId, OfferStatus status, PageRequest page) {
+    JobView job = jobService.requireViewable(jobId, new Viewer(posterId, false));
+    if (!posterId.equals(job.posterId())) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    LocalDate today = LocalDate.now(clock);
+    return PageResponse.of(
+        toItems(
+            mapper.findByJobRows(jobId, status, today, page.size(), page.offset()), today, false),
+        page,
+        mapper.countByJob(jobId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<JobOfferItem> listReceived(
+      Long workerId, OfferStatus status, PageRequest page) {
+    LocalDate today = LocalDate.now(clock);
+    return PageResponse.of(
+        toItems(
+            mapper.findReceivedRows(workerId, status, today, page.size(), page.offset()),
+            today,
+            true),
+        page,
+        mapper.countReceived(workerId, status));
+  }
+
+  private SeekerPost requireViewablePost(Long seekerPostId, Long viewerId) {
+    SeekerPost post = seekerPostMapper.findById(seekerPostId);
+    boolean viewable =
+        post != null
+            && (post.getMemberId().equals(viewerId)
+                || seekerPostMapper.isVisibleTo(seekerPostId, viewerId));
+    if (!viewable) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return post;
+  }
+
+  private static boolean isActive(List<MemberLock> locks, Long memberId) {
+    return locks.stream()
+        .anyMatch(lock -> lock.id().equals(memberId) && lock.status() == MemberStatus.ACTIVE);
+  }
+
+  private static void requireOfferable(JobPost job, LocalDate today) {
+    if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (!today.isBefore(job.getFirstWorkDate())) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    if (job.getAcceptedCount() >= job.getHeadcount()) {
+      throw new BusinessException(ErrorCode.HEADCOUNT_FULL);
+    }
+    if (job.getStatus() == JobStatus.CLOSED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+  }
+
+  private void requireNoDuplicateOrReoffer(Long jobId, Long workerId) {
+    ApplicantHistory history = applicationService.findHistory(jobId, workerId);
+    if (history.active()) {
+      throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_APPLIED);
+    }
+    if (mapper.existsOffered(jobId, workerId)) {
+      throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_OFFERED);
+    }
+    if (history.rejected() || mapper.existsDeclined(jobId, workerId)) {
+      throw invalidState(NO_REOFFER);
+    }
+    if (mapper.countOffered(jobId) >= SeekerPostInputRules.OFFERS_PER_JOB_MAX) {
+      throw invalidState(TOO_MANY);
+    }
+  }
+
+  private List<JobOfferItem> toItems(
+      List<JobOfferRow> rows, LocalDate today, boolean viewerIsWorker) {
+    return rows.stream().map(row -> toItem(row, today, viewerIsWorker)).toList();
+  }
+
+  private JobOfferItem toItem(JobOfferRow row, LocalDate today, boolean viewerIsWorker) {
+    Double avgRating = RatingAverage.of(row.partyRatingSum(), row.partyReviewCount());
+    JobOfferJob job =
+        new JobOfferJob(
+            row.jobId(),
+            row.jobTitle(),
+            row.jobStatus(),
+            row.regionCode(),
+            row.regionName(),
+            row.firstWorkDate(),
+            row.lastWorkDate(),
+            workDates(row.workDates()),
+            row.dailyWage(),
+            row.headcount() - row.acceptedCount());
+    JobOfferPoster poster =
+        viewerIsWorker
+            ? new JobOfferPoster(
+                row.partyId(),
+                row.partyName(),
+                row.partyGradeCode(),
+                avgRating,
+                row.partyCompletedCount())
+            : null;
+    SeekerSummary worker =
+        viewerIsWorker
+            ? null
+            : new SeekerSummary(
+                row.partyId(),
+                row.partyName(),
+                row.partyGradeCode(),
+                avgRating,
+                row.partyCompletedCount(),
+                row.partyNoShowCount90d());
+    boolean acceptable =
+        viewerIsWorker
+            && row.status() == OfferStatus.OFFERED
+            && row.jobStatus() == JobStatus.OPEN
+            && today.isBefore(row.firstWorkDate());
+    return new JobOfferItem(
+        row.id(),
+        row.status(),
+        row.canceledBy(),
+        row.message(),
+        toOffset(row.offeredAt()),
+        toOffset(row.respondedAt()),
+        toOffset(row.canceledAt()),
+        row.seekerPostId(),
+        row.applicationId(),
+        job,
+        poster,
+        worker,
+        acceptable);
+  }
+
+  private static List<LocalDate> workDates(String joined) {
+    return Arrays.stream(joined.split(",")).map(LocalDate::parse).toList();
+  }
+
+  private static OffsetDateTime toOffset(LocalDateTime time) {
+    return time == null ? null : time.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
+  }
+
+  private static String blankToNull(String message) {
+    return message == null || message.isBlank() ? null : message;
+  }
+
+  private static BusinessException invalidState(String message) {
+    return new BusinessException(ErrorCode.INVALID_STATE, message);
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+  }
+}
