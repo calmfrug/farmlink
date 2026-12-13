@@ -637,6 +637,11 @@ public class ApplicationService {
         disputesBySchedule(application.getId()).get(scheduleId));
   }
 
+  @Transactional
+  public void resolveDispute(Long disputeId, Long adminId, boolean accept, String comment) {
+    throw new UnsupportedOperationException();
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
   public FinishResult finishIfAllChecked(
       Long applicationId, LocalDate lastWorkDate, LocalDateTime now) {
