@@ -464,8 +464,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[GRD-02] RECEIVED 이의가 있는 완료 30건 구인자와 작업자는 어느 쪽도 감점에 들지 않아 배치 실행 뒤 BEST다")
+  @DisplayName("[GRD-02] RECEIVED 이의가 있는 완료 30건 구인자와 작업자는 어느 쪽도 감점에 들지 않아 배치 실행 뒤 BEST다")
   void receivedDisputeIsNotPenalty() {
     long poster = member("SPROUT");
     completed(poster, 30);

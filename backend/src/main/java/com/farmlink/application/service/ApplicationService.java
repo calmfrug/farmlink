@@ -6,6 +6,9 @@ import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
+import com.farmlink.application.domain.DisputeOwner;
+import com.farmlink.application.domain.DisputeRow;
+import com.farmlink.application.domain.DisputeStatus;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
@@ -15,10 +18,14 @@ import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.application.dto.AttendanceChoice;
+import com.farmlink.application.dto.AttendanceDisputeAdminDetail;
+import com.farmlink.application.dto.AttendanceDisputeItem;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.CheckInRequest;
 import com.farmlink.application.dto.CheckInResult;
+import com.farmlink.application.dto.DisputeJobRef;
+import com.farmlink.application.dto.DisputeMemberRef;
 import com.farmlink.application.dto.DisputeRequest;
 import com.farmlink.application.dto.FinishResult;
 import com.farmlink.application.dto.ScheduleDispute;
@@ -69,6 +76,7 @@ public class ApplicationService {
   static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
+  private static final String DISPUTE_RESULT_PLACEHOLDER = "인정했습니다|기각했습니다";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int CHECKIN_CODE_BOUND = 1_000_000;
@@ -637,9 +645,75 @@ public class ApplicationService {
         disputesBySchedule(application.getId()).get(scheduleId));
   }
 
+  @Transactional(readOnly = true)
+  public PageResponse<AttendanceDisputeItem> listDisputes(DisputeStatus status, PageRequest page) {
+    List<AttendanceDisputeItem> content =
+        mapper.findDisputeRows(status, page.size(), page.offset()).stream()
+            .map(ApplicationService::toDisputeItem)
+            .toList();
+    return PageResponse.of(content, page, mapper.countDisputes(status));
+  }
+
+  @Transactional(readOnly = true)
+  public AttendanceDisputeAdminDetail getDispute(Long disputeId) {
+    DisputeRow row = mapper.findDisputeRow(disputeId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    Map<Long, ScheduleDisputeRow> disputes = disputesBySchedule(row.applicationId());
+    List<ScheduleItem> schedules =
+        mapper.findSchedulesByApplication(row.applicationId()).stream()
+            .map(schedule -> toAdminScheduleItem(schedule, disputes.get(schedule.id())))
+            .toList();
+    return toDisputeDetail(row, schedules);
+  }
+
   @Transactional
-  public void resolveDispute(Long disputeId, Long adminId, boolean accept, String comment) {
-    throw new UnsupportedOperationException();
+  public AttendanceDisputeAdminDetail resolveDispute(
+      Long disputeId, Long adminId, boolean accept, String comment) {
+    DisputeOwner owner = mapper.findDisputeOwner(disputeId);
+    if (owner == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockForUpdate(owner.jobPostId());
+    memberService.lockForShare(List.of(owner.posterId(), owner.workerId(), adminId));
+    mapper.findByIdForUpdate(owner.applicationId());
+    mapper.findScheduleByIdForUpdate(owner.scheduleId());
+    if (mapper.findDisputeStatusForUpdate(disputeId) != DisputeStatus.RECEIVED) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.markAttendance(
+        owner.scheduleId(),
+        accept ? Attendance.ATTENDED : Attendance.NO_SHOW,
+        now,
+        CheckedBy.ADMIN);
+    mapper.resolveDispute(
+        disputeId,
+        accept ? DisputeStatus.ACCEPTED : DisputeStatus.DISMISSED,
+        adminId,
+        comment,
+        now);
+    finishIfAllChecked(owner.applicationId(), job.getLastWorkDate(), now);
+    Map<String, String> params =
+        Map.of(
+            "workDate",
+            WORK_DATE_FORMAT.format(mapper.findDisputeRow(disputeId).workDate()),
+            DISPUTE_RESULT_PLACEHOLDER,
+            accept ? "인정했습니다" : "기각했습니다");
+    for (Map.Entry<Long, NotificationType> target :
+        List.of(
+            Map.entry(owner.posterId(), NotificationType.DISPUTE_RESULT_TO_POSTER),
+            Map.entry(owner.workerId(), NotificationType.DISPUTE_RESULT_TO_WORKER))) {
+      notificationService.notify(
+          target.getKey(),
+          target.getValue(),
+          job.getId(),
+          owner.applicationId(),
+          job.getTitle(),
+          params);
+    }
+    return getDispute(disputeId);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -687,6 +761,27 @@ public class ApplicationService {
         schedule.attendance() == Attendance.PENDING && schedule.workDate().equals(today);
     boolean showCode = viewerIsPoster && pendingToday && schedule.checkinType() != CheckinType.CODE;
     boolean checkinAvailable = !viewerIsPoster && pendingToday && schedule.checkinAt() == null;
+    return buildScheduleItem(
+        schedule,
+        showCode ? schedule.checkinCode() : null,
+        checkinAvailable,
+        checkinAvailable && schedule.checkinFailCount() < CHECKIN_FAIL_LIMIT,
+        disputable,
+        dispute);
+  }
+
+  private static ScheduleItem toAdminScheduleItem(
+      WorkSchedule schedule, ScheduleDisputeRow dispute) {
+    return buildScheduleItem(schedule, null, false, false, false, dispute);
+  }
+
+  private static ScheduleItem buildScheduleItem(
+      WorkSchedule schedule,
+      String checkinCode,
+      boolean checkinAvailable,
+      boolean codeInputAvailable,
+      boolean disputable,
+      ScheduleDisputeRow dispute) {
     LocalDateTime checkedAt = schedule.checkedAt();
     LocalDateTime checkinAt = schedule.checkinAt();
     OffsetDateTime offset =
@@ -705,11 +800,52 @@ public class ApplicationService {
             .toOffsetDateTime(),
         checkinAt == null ? null : checkinAt.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         schedule.checkinType(),
-        showCode ? schedule.checkinCode() : null,
+        checkinCode,
         checkinAvailable,
-        checkinAvailable && schedule.checkinFailCount() < CHECKIN_FAIL_LIMIT,
+        codeInputAvailable,
         disputable,
         dispute == null ? null : toScheduleDispute(dispute));
+  }
+
+  private static OffsetDateTime offset(LocalDateTime time) {
+    return time == null ? null : time.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
+  }
+
+  private static AttendanceDisputeItem toDisputeItem(DisputeRow row) {
+    return new AttendanceDisputeItem(
+        row.id(),
+        row.scheduleId(),
+        row.applicationId(),
+        row.workDate(),
+        new DisputeJobRef(row.jobId(), row.jobTitle()),
+        new DisputeMemberRef(row.posterId(), row.posterName()),
+        new DisputeMemberRef(row.workerId(), row.workerName()),
+        row.status(),
+        offset(row.createdAt()),
+        offset(row.processedAt()));
+  }
+
+  private static AttendanceDisputeAdminDetail toDisputeDetail(
+      DisputeRow row, List<ScheduleItem> schedules) {
+    return new AttendanceDisputeAdminDetail(
+        row.id(),
+        row.scheduleId(),
+        row.applicationId(),
+        row.workDate(),
+        new DisputeJobRef(row.jobId(), row.jobTitle()),
+        new DisputeMemberRef(row.posterId(), row.posterName()),
+        new DisputeMemberRef(row.workerId(), row.workerName()),
+        row.status(),
+        offset(row.createdAt()),
+        offset(row.processedAt()),
+        row.reason(),
+        row.startTime(),
+        offset(row.checkinAt()),
+        row.checkinType(),
+        offset(row.noShowAt()),
+        schedules,
+        row.adminId() == null ? null : new DisputeMemberRef(row.adminId(), row.adminName()),
+        row.adminComment());
   }
 
   private static ScheduleDispute toScheduleDispute(ScheduleDisputeRow dispute) {

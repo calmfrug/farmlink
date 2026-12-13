@@ -142,9 +142,9 @@ class ApplicationDisputeResolveConcurrencyTest extends SpyBeansIntegrationTestBa
     }
 
     assertThat(resolveOutcome).isEqualTo("200");
-    assertThat(autoOutcome).satisfiesAnyOf(
-        o -> assertThat(o).isEqualTo("OK"),
-        o -> assertThat(o).startsWith("BusinessException"));
+    assertThat(autoOutcome)
+        .satisfiesAnyOf(
+            o -> assertThat(o).isEqualTo("OK"), o -> assertThat(o).startsWith("BusinessException"));
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, applicationId))

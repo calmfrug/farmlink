@@ -93,7 +93,8 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-04] (E-21) RECEIVED 이의를 기각하면 200이고 근무는 NO_SHOW, checkedBy ADMIN이며 이의는 DISMISSED다")
+  @DisplayName(
+      "[APP-04] (E-21) RECEIVED 이의를 기각하면 200이고 근무는 NO_SHOW, checkedBy ADMIN이며 이의는 DISMISSED다")
   void dismissConfirmsNoShow() throws Exception {
     Dispute dispute = disputed(TODAY);
 
@@ -177,7 +178,8 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     mockMvc
-        .perform(withToken(get("/api/admin/attendance-disputes/{id}", dispute.id())).session(worker))
+        .perform(
+            withToken(get("/api/admin/attendance-disputes/{id}", dispute.id())).session(worker))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     for (String action : List.of("accept", "dismiss")) {

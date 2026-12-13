@@ -79,7 +79,8 @@ class ApplicationDisputeResolveServiceTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-04] (E-21) DISPUTED 1일과 앞으로 남은 PENDING 1일이 있는 지원의 이의를 인정하면 지원은 ACCEPTED이고 정산이 없다")
+  @DisplayName(
+      "[APP-04] (E-21) DISPUTED 1일과 앞으로 남은 PENDING 1일이 있는 지원의 이의를 인정하면 지원은 ACCEPTED이고 정산이 없다")
   void acceptWithPendingDayKeepsApplicationAccepted() {
     long applicationId = application(List.of(DAY2, TODAY.plusDays(5)));
     long disputeId = disputed(applicationId, DAY2);
