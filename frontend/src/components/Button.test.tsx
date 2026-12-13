@@ -36,4 +36,20 @@ describe('Button', () => {
 
     expect(screen.getByRole('link', { name: '공고 검색' })).toHaveAttribute('href', '/jobs');
   });
+
+  it('(ID 없음) Given size가 lg·md, When 렌더, Then SEED large·medium 크기다', () => {
+    render(
+      <>
+        <Button size="lg">크게</Button>
+        <Button>보통</Button>
+      </>,
+    );
+
+    expect(screen.getByRole('button', { name: '크게' }).className).toContain(
+      'seed-action-button--size_large',
+    );
+    expect(screen.getByRole('button', { name: '보통' }).className).toContain(
+      'seed-action-button--size_medium',
+    );
+  });
 });

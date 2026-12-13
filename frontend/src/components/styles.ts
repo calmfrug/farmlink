@@ -1,5 +1,4 @@
 export const TRANSITION = 'transition duration-200 ease-out motion-reduce:transition-none';
-export const PRESS = 'active:scale-[0.98] motion-reduce:active:scale-100';
 export const LINK =
   'rounded-xl font-medium text-accent underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent';
 export const LABEL = 'mb-2 block text-sm font-medium text-text-sub';

@@ -5,12 +5,12 @@ type AreaErrorProps = { error: unknown; onRetry: () => void };
 
 export function AreaError({ error, onRetry }: AreaErrorProps) {
   return (
-    <div className="rounded-2xl bg-white py-6">
+    <div className="rounded-2xl bg-layer-default py-6">
       <ResultSection
         size="medium"
         title={errorView(error, 'query').message}
         titleAs="h2"
-        primaryActionProps={{ onClick: onRetry, children: '다시 시도' }}
+        primaryActionProps={{ type: 'button', onClick: onRetry, children: '다시 시도' }}
       />
     </div>
   );

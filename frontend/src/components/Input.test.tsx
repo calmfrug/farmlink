@@ -36,7 +36,7 @@ describe('Input', () => {
     render(<Input label="비밀번호" hint="" />);
 
     expect(screen.getByLabelText('비밀번호')).not.toHaveAttribute('aria-describedby');
-    expect(document.querySelector('p')).toBeNull();
+    expect(screen.getByLabelText('비밀번호')).toHaveAccessibleDescription('');
   });
 
   it('(ID 없음) Given 길이 제한이 있는 Textarea, When 글자를 침, Then 아래 줄 오른쪽에 {길이}/{최대}가 보인다', async () => {
