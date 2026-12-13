@@ -57,6 +57,15 @@ export const passwordConfirmRule: FormRule<string, { password: string }> = (valu
 
 export const newPasswordRule: Rule<string> = passwordRule;
 
+export const newPasswordConfirmRule: FormRule<string, { newPassword: string }> = (
+  value,
+  { newPassword },
+) => (value === newPassword ? null : '비밀번호가 일치하지 않습니다.');
+
+export const PASSWORD_HINT = fill(
+  '{PASSWORD_MIN}~{PASSWORD_MAX}자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.',
+);
+
 export const nameRule: Rule<string> = (value) => {
   if (value.trim() === '') {
     return REQUIRED_MESSAGE;

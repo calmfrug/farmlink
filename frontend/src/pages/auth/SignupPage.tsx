@@ -8,13 +8,13 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { LINK } from '../../components/styles';
-import { fill } from '../../lib/limits';
 import { useForm, type Dependents } from '../../lib/useForm';
 import {
   agreePrivacyRule,
   agreeTermsRule,
   emailRule,
   nameRule,
+  PASSWORD_HINT,
   passwordConfirmRule,
   passwordRule,
   phoneRule,
@@ -46,10 +46,6 @@ const RULES: Rules<SignupValues> = {
 };
 
 const DEPENDENTS: Dependents<SignupValues> = { password: ['passwordConfirm'] };
-
-const PASSWORD_HINT = fill(
-  '{PASSWORD_MIN}~{PASSWORD_MAX}자, 영문과 숫자를 모두 넣으세요. 공백과 한글은 쓸 수 없습니다.',
-);
 
 const TERMS_TEXT =
   'farmlink는 농가와 작업자를 연결하는 시연용 서비스입니다. 실제 임금 지급과 근로 계약은 당사자가 직접 합니다. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있습니다.';
