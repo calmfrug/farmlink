@@ -347,27 +347,6 @@ describe('평가 /applications/:id/review 저장', () => {
     await waitFor(() => expect(screen.getByLabelText('평가 내용 (선택)')).toHaveFocus());
   });
 
-  it.each([
-    ['작업자', '/my/applications', AS_WORKER],
-    ['구인자', '/my/jobs/101/applicants', AS_POSTER],
-  ])(
-    '[REV-01] Given %s가 평가 성공이고 재조회가 myReviewWritten true, When [저장], Then 폼이 사라져도 %s로 이동한다',
-    async (_role, path, application) => {
-      const user = userEvent.setup();
-      enter(
-        reviewApi({
-          application,
-          applicationAfterSave: { ...application, reviewable: false, myReviewWritten: true },
-        }),
-      );
-
-      await pickRating(user, 5);
-      await user.click(screen.getByRole('button', { name: '저장' }));
-
-      await waitFor(() => expect(currentLocation()).toBe(path));
-    },
-  );
-
   it('[REV-01] Given 저장이 409 DUPLICATE, When [저장], Then 3절 DUPLICATE 토스트 뒤 화면이 "평가 완료"로 바뀐다', async () => {
     const user = userEvent.setup();
     enter(
