@@ -3183,6 +3183,8 @@ export interface operations {
     search: {
         parameters: {
             query?: {
+                keyword?: string;
+                searchType?: "all" | "title" | "content" | "poster";
                 regionCode?: string;
                 cropCode?: string;
                 workTypeCode?: string;
