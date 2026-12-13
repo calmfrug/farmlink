@@ -29,32 +29,6 @@ function isDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-const JAVA_WHITESPACE_RANGES: readonly (readonly [number, number])[] = [
-  [0x09, 0x0d],
-  [0x1c, 0x20],
-  [0x1680, 0x1680],
-  [0x2000, 0x2006],
-  [0x2008, 0x200a],
-  [0x2028, 0x2029],
-  [0x205f, 0x205f],
-  [0x3000, 0x3000],
-];
-
-function isJavaWhitespace(char: string): boolean {
-  const code = char.charCodeAt(0);
-  return JAVA_WHITESPACE_RANGES.some(([from, to]) => code >= from && code <= to);
-}
-
-function stripped(value: string): string {
-  const chars = [...value];
-  const start = chars.findIndex((char) => !isJavaWhitespace(char));
-  if (start === -1) {
-    return '';
-  }
-  const end = chars.findLastIndex((char) => !isJavaWhitespace(char));
-  return chars.slice(start, end + 1).join('');
-}
-
 function allows(rule: FieldRule, value: string): boolean {
   switch (rule.kind) {
     case 'oneOf':
@@ -64,7 +38,7 @@ function allows(rule: FieldRule, value: string): boolean {
     case 'nonNegativeInt':
       return isNonNegativeInt(value);
     case 'text':
-      return stripped(value) !== '' && stripped(value).length <= (rule.max ?? Infinity);
+      return value.trim() !== '' && value.trim().length <= (rule.max ?? Infinity);
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -78,7 +52,7 @@ export function parseListQuery(search: URLSearchParams, schema: ListSchema): Lis
   for (const [key, rule] of Object.entries(schema.fields)) {
     const value = search.get(key);
     if (value !== null && allows(rule, value)) {
-      values[key] = value;
+      values[key] = rule.kind === 'text' ? value.trim() : value;
     }
   }
   return { page: PAGE.test(page) ? Number(page) : 1, values };
