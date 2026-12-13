@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const REPORTER = { id: 5, name: '이영희', status: 'ACTIVE', gradeCode: 'GOOD' };
 const TARGET = { id: 9, name: '최민수', status: 'ACTIVE', gradeCode: 'NORMAL' };
@@ -270,7 +270,7 @@ describe('관리자 신고 처리', () => {
     expect(await screen.findByText(REQUIRED)).toBeVisible();
     await user.click(screen.getByRole('button', { name: '승인' }));
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(sent).toHaveLength(0);
   });
 
@@ -295,7 +295,7 @@ describe('관리자 신고 처리', () => {
     await user.click(screen.getByRole('button', { name: '기각' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(sent[0]).toMatchObject({
       url: '/api/admin/reports/31/dismiss',
       body: { comment: '근거가 부족합니다.' },
@@ -309,7 +309,7 @@ describe('관리자 신고 처리', () => {
     await comment(user, '노쇼가 확인되었습니다.');
 
     await user.click(screen.getByRole('button', { name: '승인' }));
-    const modal = within(await screen.findByRole('dialog'));
+    const modal = within(await screen.findByRole('alertdialog'));
     expect(modal.getByText(ACCEPT_NOTICE)).toBeVisible();
     expect(sent).toHaveLength(0);
 
@@ -330,10 +330,10 @@ describe('관리자 신고 처리', () => {
     await user.click(screen.getByRole('button', { name: '승인' }));
 
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '취소' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '취소' }),
     );
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(sent).toHaveLength(0);
     expect(screen.getByLabelText('처리 사유')).toHaveValue('노쇼가 확인되었습니다.');
   });
@@ -379,14 +379,14 @@ describe('관리자 신고 처리', () => {
     await user.click(screen.getByRole('button', { name: '승인' }));
 
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '승인' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '승인' }),
     );
 
     expect(await screen.findByText('승인했습니다.')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'blocks'] });
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
     expect(await screen.findByRole('region', { name: '처리 결과' })).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
   });
 
   it('[RPT-04] Given 처리가 409 INVALID_STATE, When 처리, Then 3절 토스트 뒤 상세가 새로고침된다', async () => {
@@ -415,11 +415,11 @@ describe('관리자 신고 처리', () => {
     await user.click(screen.getByRole('button', { name: '승인' }));
 
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '승인' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '승인' }),
     );
 
     expect(await screen.findByText('서버가 거절한 처리 사유입니다.')).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(screen.getByLabelText('처리 사유')).toHaveValue('노쇼가 확인되었습니다.');
   });
 });

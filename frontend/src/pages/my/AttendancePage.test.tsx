@@ -2,7 +2,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const JOB = {
   id: 101,
@@ -264,7 +264,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
     expect(patch?.body).toEqual({ attendance: 'ATTENDED' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(
       within(await row('2026-12-12')).queryByRole('button', { name: '출근' }),
     ).not.toBeInTheDocument();
@@ -348,7 +348,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await user.click(today.getByRole('button', { name: '노쇼' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '취소' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(sent.some((request) => request.method === 'PATCH')).toBe(false);
 
     await user.click(today.getByRole('button', { name: '노쇼' }));

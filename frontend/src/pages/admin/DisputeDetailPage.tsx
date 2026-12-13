@@ -14,7 +14,7 @@ import { LINK } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDate, formatDateTime, formatTime } from '../../lib/date';
 import { errorView, showsInForm } from '../../lib/errors';
 import { ATTENDANCE, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
@@ -182,7 +182,7 @@ function ProcessForm({ dispute }: { dispute: DisputeDetail }) {
         </Button>
       </div>
       {confirming !== null && (
-        <GlassModal
+        <Modal
           title={CONFIRM[confirming].title}
           description={CONFIRM[confirming].description}
           closeDisabled={pending}

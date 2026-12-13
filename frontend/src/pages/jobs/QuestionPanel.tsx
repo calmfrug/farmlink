@@ -6,7 +6,7 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { JobQuestionList } from './JobQuestionList';
 
@@ -44,7 +44,7 @@ function DeleteModal({
   onClose: () => void;
 }) {
   return (
-    <GlassModal
+    <Modal
       title="문의를 삭제할까요?"
       cancelLabel="닫기"
       closeDisabled={remove.isPending}

@@ -125,8 +125,8 @@ function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/jobs/101');
 }
 
-function dialog() {
-  return within(screen.getByRole('dialog'));
+function dialog(role: 'alertdialog' | 'dialog' = 'alertdialog') {
+  return within(screen.getByRole(role));
 }
 
 describe('관리자 공고 상세 표시', () => {
@@ -214,9 +214,9 @@ describe('관리자 공고 승인·반려', () => {
     enter(detailApi({ sent }));
 
     await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.click(dialog().getByRole('button', { name: '반려' }));
+    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
 
-    expect(await dialog().findByText(REQUIRED)).toBeVisible();
+    expect(await dialog('dialog').findByText(REQUIRED)).toBeVisible();
     expect(sent).toEqual([]);
   });
 
@@ -226,10 +226,10 @@ describe('관리자 공고 승인·반려', () => {
     enter(detailApi({ sent }));
 
     await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.type(dialog().getByRole('textbox', { name: '반려 사유' }), '가');
-    await user.click(dialog().getByRole('button', { name: '반려' }));
+    await user.type(dialog('dialog').getByRole('textbox', { name: '반려 사유' }), '가');
+    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
 
-    expect(await dialog().findByText(REASON_MESSAGE)).toBeVisible();
+    expect(await dialog('dialog').findByText(REASON_MESSAGE)).toBeVisible();
     expect(sent).toEqual([]);
   });
 
@@ -239,8 +239,11 @@ describe('관리자 공고 승인·반려', () => {
     enter(detailApi({ sent }));
 
     await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.type(dialog().getByRole('textbox', { name: '반려 사유' }), '사진이 없습니다.');
-    await user.click(dialog().getByRole('button', { name: '반려' }));
+    await user.type(
+      dialog('dialog').getByRole('textbox', { name: '반려 사유' }),
+      '사진이 없습니다.',
+    );
+    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
 
     expect(await screen.findByText('반려했습니다.')).toBeVisible();
     await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));

@@ -19,7 +19,7 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { addDays, todayKst } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
 import { GRADE } from '../../lib/labels';
@@ -161,7 +161,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
   }
 
   return (
-    <GlassModal
+    <Modal
       title="회원 정보 수정"
       cancelLabel="닫기"
       closeDisabled={update.isPending}
@@ -232,7 +232,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
           error={form.errors.reason}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }
 
@@ -259,7 +259,7 @@ export function GradeModal({ member, onClose }: ModalProps) {
   }
 
   return (
-    <GlassModal
+    <Modal
       title="등급을 지정할까요?"
       cancelLabel="닫기"
       closeDisabled={assign.isPending}
@@ -315,7 +315,7 @@ export function GradeModal({ member, onClose }: ModalProps) {
           error={form.errors.reason}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }
 
@@ -337,7 +337,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
       }
     };
     return (
-      <GlassModal
+      <Modal
         title="임시 비밀번호를 발급했습니다"
         description={TEMPORARY_NOTICE}
         cancelLabel="닫기"
@@ -351,7 +351,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
         <p className="mt-4 select-all rounded-xl bg-bg px-4 py-3 font-mono text-lg text-text">
           {temporaryPassword}
         </p>
-      </GlassModal>
+      </Modal>
     );
   }
 

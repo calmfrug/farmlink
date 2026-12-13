@@ -2,7 +2,7 @@ import { screen, waitFor, within, type BoundFunctions, type queries } from '@tes
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const JOB = {
   id: 101,
@@ -276,7 +276,7 @@ describe('내 지원 /my/applications 취소', () => {
     const cells = within(await row(JOB.title));
 
     await user.click(cells.getByRole('button', { name: '취소' }));
-    const dialog = within(screen.getByRole('dialog'));
+    const dialog = within(screen.getByRole('alertdialog'));
     expect(dialog.getByRole('heading', { name: '지원을 취소할까요?' })).toBeVisible();
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
     await user.click(dialog.getByRole('button', { name: '지원 취소' }));
@@ -305,7 +305,9 @@ describe('내 지원 /my/applications 취소', () => {
     const cells = within(await row(JOB.title));
 
     await user.click(cells.getByRole('button', { name: '취소' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '지원 취소' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
+    );
 
     expect(await screen.findByText('지원을 취소했습니다.')).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('table')).not.toBeInTheDocument());
@@ -320,7 +322,7 @@ describe('내 지원 /my/applications 취소', () => {
     await user.click(cells.getByRole('button', { name: '취소' }));
 
     expect(
-      within(screen.getByRole('dialog')).getByText(
+      within(screen.getByRole('alertdialog')).getByText(
         /수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다\./,
       ),
     ).toBeVisible();
@@ -336,7 +338,9 @@ describe('내 지원 /my/applications 취소', () => {
     const cells = within(await row(JOB.title));
 
     await user.click(cells.getByRole('button', { name: '취소' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '지원 취소' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
+    );
 
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
     await waitFor(() =>
@@ -488,7 +492,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(posts(sent)[0]?.url).toBe('/api/schedules/701/check-in');
     expect(posts(sent)[0]?.body).toBeUndefined();
     await waitFor(() => expect(schedulesRequests(sent)).toBe(2));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
   it('[APP-04] (E-20) Given [출근 신고] 모달, When 코드 482913을 넣고 확인, Then 본문 code: "482913"을 보낸다', async () => {
@@ -647,16 +651,16 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     enter(myApi());
     await user.click(within(await row('배 수확 일손')).getByRole('button', { name: '취소' }));
     expect(
-      within(screen.getByRole('dialog')).getByText(
+      within(screen.getByRole('alertdialog')).getByText(
         '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없습니다.',
       ),
     ).toBeVisible();
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '닫기' }));
 
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '취소' }));
 
     expect(
-      within(screen.getByRole('dialog')).queryByText(/수락된 지원을 취소하면/),
+      within(screen.getByRole('alertdialog')).queryByText(/수락된 지원을 취소하면/),
     ).not.toBeInTheDocument();
   });
 

@@ -190,7 +190,7 @@ async function confirmAccept(): Promise<void> {
   const user = userEvent.setup();
   const cells = within(await row('이영희'));
   await user.click(cells.getByRole('button', { name: '수락' }));
-  const dialog = within(screen.getByRole('dialog'));
+  const dialog = within(screen.getByRole('alertdialog'));
   await user.click(dialog.getByRole('button', { name: '수락' }));
 }
 
@@ -334,7 +334,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     const cells = within(await row('이영희'));
 
     await user.click(cells.getByRole('button', { name: '수락' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('alertdialog');
 
     expect(dialog).toHaveAccessibleDescription(
       '이영희님을 수락합니다. 2099-12-10, 2099-12-12, 2099-12-14 근무가 확정됩니다.',

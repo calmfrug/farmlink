@@ -9,8 +9,8 @@ import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
-import { GlassSegmented } from '../../components/ui/glass/GlassSegmented';
+import { Modal } from '../../components/Modal';
+import { Segmented } from '../../components/Segmented';
 import { formatDateTime } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { SETTLEMENT_STATUS } from '../../lib/labels';
@@ -40,7 +40,7 @@ function isRole(value: string | undefined): value is SettlementRole {
 function PaidModal({ item, onClose }: { item: SettlementView; onClose: () => void }) {
   const markPaid = useMarkPaid();
   return (
-    <GlassModal
+    <Modal
       title="지급 완료로 표시할까요?"
       description={PAID_NOTICE}
       cancelLabel="닫기"
@@ -163,7 +163,7 @@ export function SettlementsPage() {
     <div className="flex flex-col gap-6 pb-10 pt-10">
       <h1 className="text-2xl font-bold tracking-tight text-text">정산</h1>
       <div className="flex flex-wrap items-end gap-4">
-        <GlassSegmented
+        <Segmented
           label="정산 구분"
           options={TABS}
           value={role}

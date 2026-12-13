@@ -2,7 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, type ApiHandler, type Session } from '../../testing/session';
+import {
+  json,
+  renderAt,
+  type ApiHandler,
+  type Session,
+  queryAnyDialog,
+} from '../../testing/session';
 
 const POST = {
   id: 5,
@@ -185,7 +191,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(
       await screen.findByText('일을 제안했어요. 구직자가 응답하면 알려 드려요.'),
     ).toBeVisible();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(sent.map((request) => request.body)).toEqual([{ jobPostId: 102 }]);
   });
 

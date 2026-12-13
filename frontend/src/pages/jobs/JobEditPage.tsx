@@ -17,7 +17,7 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
@@ -289,7 +289,7 @@ function JobEditForm({
         </div>
       </form>
       {pending !== null && (
-        <GlassModal
+        <Modal
           title={REAPPROVAL}
           onClose={() => setPending(null)}
           actions={

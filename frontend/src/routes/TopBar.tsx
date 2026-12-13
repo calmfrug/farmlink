@@ -6,7 +6,6 @@ import { useAuth } from '../auth/useAuth';
 import { errorView } from '../lib/errors';
 import { TRANSITION } from '../components/styles';
 import { useToast } from '../components/Toast';
-import { GlassBar } from '../components/ui/glass/GlassBar';
 
 type MenuLink = { to: string; label: string; unreadBadge?: true };
 
@@ -96,7 +95,7 @@ export function TopBar() {
   }
 
   return (
-    <GlassBar>
+    <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b bg-surface px-6">
       <Link to="/" className="rounded-xl text-xl font-bold tracking-tight text-text">
         farmlink
       </Link>
@@ -126,6 +125,6 @@ export function TopBar() {
           </>
         )}
       </nav>
-    </GlassBar>
+    </header>
   );
 }

@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { LINK } from '../../components/styles';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
@@ -46,7 +46,7 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
 
   if (blocked !== null) {
     return (
-      <GlassModal title={TITLE} description={blocked} cancelLabel="닫기" onClose={onClose}>
+      <Modal title={TITLE} description={blocked} cancelLabel="닫기" onClose={onClose}>
         <ul className="mt-4 flex flex-col gap-2">
           {CLEANUP_LINKS.map((link) => (
             <li key={link.to}>
@@ -56,12 +56,12 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
             </li>
           ))}
         </ul>
-      </GlassModal>
+      </Modal>
     );
   }
 
   return (
-    <GlassModal
+    <Modal
       title={TITLE}
       description={NOTICE}
       closeDisabled={withdraw.isPending}
@@ -92,7 +92,7 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
           error={form.errors.password}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }
 

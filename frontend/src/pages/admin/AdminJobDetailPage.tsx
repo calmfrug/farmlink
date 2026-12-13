@@ -14,7 +14,7 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { CARD, JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
@@ -29,7 +29,7 @@ function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }
   const navigate = useNavigate();
   const approve = useApproveJob(jobId);
   return (
-    <GlassModal
+    <Modal
       title="공고를 승인할까요?"
       cancelLabel="닫기"
       closeDisabled={approve.isPending}

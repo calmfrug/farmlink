@@ -14,7 +14,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { addDays, formatDateTime, todayKst } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
 import { BATCH_STATUS } from '../../lib/labels';
@@ -98,7 +98,7 @@ function ConfirmModal({
   onClose: () => void;
 }) {
   return (
-    <GlassModal
+    <Modal
       title="배치를 실행할까요?"
       description={`${targetDate} 기준으로 일 배치를 실행합니다.`}
       cancelLabel="닫기"

@@ -11,7 +11,7 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { showsInForm } from '../../lib/errors';
 import { MEMBER_TYPE } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
@@ -88,7 +88,7 @@ export function CreateMemberModal({
   }
 
   return (
-    <GlassModal
+    <Modal
       title="회원 등록"
       cancelLabel="닫기"
       closeDisabled={create.isPending}
@@ -196,6 +196,6 @@ export function CreateMemberModal({
           error={form.errors.reason}
         />
       </form>
-    </GlassModal>
+    </Modal>
   );
 }

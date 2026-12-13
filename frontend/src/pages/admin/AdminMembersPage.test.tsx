@@ -11,6 +11,7 @@ import {
   requestsOf,
   type ApiHandler,
   type Session,
+  queryAnyDialog,
 } from '../../testing/session';
 
 const KIM = {
@@ -306,7 +307,7 @@ describe('회원 등록 모달 /admin/members', () => {
 
     expect(await screen.findByRole('status')).toHaveTextContent('회원을 등록했습니다.');
     await waitFor(() => expect(currentLocation()).toBe('/admin/members/7'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
   });
 

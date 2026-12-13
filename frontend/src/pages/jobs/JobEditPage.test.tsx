@@ -9,6 +9,7 @@ import {
   requestsOf,
   urlOf,
   type ApiHandler,
+  queryAnyDialog,
 } from '../../testing/session';
 
 const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않습니다.';
@@ -154,7 +155,7 @@ function fileItem(name: string): HTMLElement {
 }
 
 function dialog(): HTMLElement {
-  return screen.getByRole('dialog', { name: REAPPROVAL });
+  return screen.getByRole('alertdialog', { name: REAPPROVAL });
 }
 
 async function changeTitle(user: UserEvent, title: string): Promise<void> {
@@ -358,7 +359,7 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
     await user.click(screen.getByRole('button', { name: '저장' }));
     await user.click(within(dialog()).getByRole('button', { name: '취소' }));
 
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(patchBodies(fetchMock)).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: '저장' }));
@@ -447,7 +448,7 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
       await user.click(screen.getByRole('button', { name: '저장' }));
 
       await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(queryAnyDialog()).not.toBeInTheDocument();
     },
   );
 });

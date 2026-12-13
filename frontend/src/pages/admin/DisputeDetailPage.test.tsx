@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 function schedule(overrides: Record<string, unknown>) {
   return {
@@ -157,7 +157,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     await user.click(screen.getByRole('button', { name: '인정' }));
 
     expect(await screen.findByText(REQUIRED)).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(sent).toHaveLength(0);
   });
 
@@ -179,7 +179,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     await user.type(await screen.findByLabelText('처리 사유'), '출근 기록이 확인되었습니다.');
 
     await user.click(screen.getByRole('button', { name: '인정' }));
-    const modal = within(await screen.findByRole('dialog'));
+    const modal = within(await screen.findByRole('alertdialog'));
     expect(modal.getByText(ACCEPT_NOTICE)).toBeVisible();
     expect(sent).toHaveLength(0);
     await user.click(modal.getByRole('button', { name: '인정' }));
@@ -202,7 +202,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     await user.type(await screen.findByLabelText('처리 사유'), '근거가 부족합니다.');
 
     await user.click(screen.getByRole('button', { name: '기각' }));
-    const modal = within(await screen.findByRole('dialog'));
+    const modal = within(await screen.findByRole('alertdialog'));
     expect(modal.getByText(DISMISS_NOTICE)).toBeVisible();
     await user.click(modal.getByRole('button', { name: '기각' }));
 
@@ -225,12 +225,16 @@ describe('관리자 출근 이의 상세 표시', () => {
     );
 
     await user.click(screen.getByRole('button', { name: '인정' }));
-    const accept = within(await screen.findByRole('dialog')).getByRole('button', { name: '인정' });
+    const accept = within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: '인정',
+    });
     expect(accept.className).toContain('seed-action-button--variant_criticalSolid');
     await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: '기각' }));
-    const dismiss = within(await screen.findByRole('dialog')).getByRole('button', { name: '기각' });
+    const dismiss = within(await screen.findByRole('alertdialog')).getByRole('button', {
+      name: '기각',
+    });
     expect(dismiss.className).toContain('seed-action-button--variant_criticalSolid');
   });
 
@@ -272,7 +276,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     await user.click(screen.getByRole('button', { name: '인정' }));
 
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '인정' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '인정' }),
     );
 
     expect(

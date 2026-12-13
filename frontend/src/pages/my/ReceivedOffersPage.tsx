@@ -15,7 +15,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDateTime } from '../../lib/date';
 import { formatRating, formatWon } from '../../lib/format';
 import { OFFER_STATUS, gradeBadge } from '../../lib/labels';
@@ -41,7 +41,7 @@ type Pending = { kind: 'accept' | 'decline'; item: JobOffer } | null;
 function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void }) {
   const accept = useAcceptOffer();
   return (
-    <GlassModal
+    <Modal
       title="이 제안을 수락할까요?"
       description={`${item.job.workDates.join(', ')} 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요.`}
       cancelLabel="닫기"
@@ -64,7 +64,7 @@ function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void })
 function DeclineModal({ item, onClose }: { item: JobOffer; onClose: () => void }) {
   const decline = useDeclineOffer();
   return (
-    <GlassModal
+    <Modal
       title="이 제안을 거절할까요?"
       description="거절하면 이 공고로는 다시 제안을 받지 않아요."
       cancelLabel="닫기"

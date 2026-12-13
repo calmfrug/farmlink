@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const ACTIVE = {
   id: 7,
@@ -215,7 +215,7 @@ describe('관리자 차단 해제', () => {
     expect(await screen.findByText('해제했습니다.')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'blocks'] });
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
   });
 
   it('[RPT-07] Given 해제가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 목록 새로고침이다', async () => {

@@ -8,7 +8,7 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { decideApplyButton, viewerOf } from './applyButton';
@@ -22,7 +22,7 @@ const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'R
 function CancelModal({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
   const cancel = useCancelApplication();
   return (
-    <GlassModal
+    <Modal
       title="지원을 취소할까요?"
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}

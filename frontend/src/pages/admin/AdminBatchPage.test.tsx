@@ -2,7 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const DONE = {
   id: 41,
@@ -110,12 +110,12 @@ describe('관리자 배치', () => {
     await submitTarget(user, '2026-12-12');
 
     expect(await screen.findByText(TARGET_MESSAGE)).toBeVisible();
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
     expect(sent).toEqual([]);
 
     await submitTarget(user, '2026-12-11');
 
-    expect(await screen.findByRole('dialog')).toBeVisible();
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
     expect(screen.queryByText(TARGET_MESSAGE)).toBeNull();
     expect(sent).toEqual([]);
   });
@@ -129,7 +129,7 @@ describe('관리자 배치', () => {
 
     await submitTarget(user, '2026-12-11');
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '실행' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '실행' }),
     );
 
     expect(await screen.findByText('배치를 실행했습니다.')).toBeVisible();
@@ -139,7 +139,7 @@ describe('관리자 배치', () => {
     expect(keys).toContainEqual(['admin', 'batch']);
     expect(keys).toContainEqual(['admin', 'stats']);
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
   });
 
   it('[BAT-01] Given 실행이 409 INVALID_STATE, When 확인, Then INVALID_STATE 토스트다 (실행 중인 배치)', async () => {
@@ -148,7 +148,7 @@ describe('관리자 배치', () => {
 
     await submitTarget(user, '2026-12-11');
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '실행' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '실행' }),
     );
 
     expect(await screen.findByText(INVALID_STATE_MESSAGE)).toBeVisible();
@@ -166,14 +166,14 @@ describe('관리자 배치', () => {
 
     await submitTarget(user, '2026-12-11');
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '실행' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '실행' }),
     );
 
     expect(await screen.findByText('기준일은 오늘보다 앞 날짜여야 합니다.')).toBeVisible();
     expect(screen.getByLabelText('기준일')).toHaveAccessibleDescription(
       '기준일은 오늘보다 앞 날짜여야 합니다.',
     );
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(queryAnyDialog()).toBeNull();
   });
 
   it('[BAT-01] Given BatchExecutionItem 목록, When 렌더, Then 행에 id, targetDate, status 배지(실행 중/완료/실패), startedAt, endedAt과 steps(name, status, readCount, writeCount)가 name 순서대로 보인다', async () => {

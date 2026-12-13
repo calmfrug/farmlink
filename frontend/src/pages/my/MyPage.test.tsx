@@ -275,6 +275,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.click(within(info).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(bodies.update).toHaveLength(1));
     await waitFor(() => expect(within(info).getByRole('button', { name: '저장' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: '닫기' }));
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('저장했습니다.')).toBeVisible();

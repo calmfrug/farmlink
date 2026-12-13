@@ -10,6 +10,7 @@ import {
   requestsOf,
   type ApiHandler,
   type Session,
+  queryAnyDialog,
 } from '../../testing/session';
 
 const MY_ID = 1;
@@ -304,7 +305,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('지원했습니다.');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(requestsOf(fetchMock)).toContain('POST /api/jobs/101/applications');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['jobs', 'detail', 101] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['applications', 'mine'] });
@@ -320,13 +321,13 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     await loaded();
 
     await user.click(screen.getByRole('button', { name: '지원 취소' }));
-    const dialog = within(await screen.findByRole('dialog'));
+    const dialog = within(await screen.findByRole('alertdialog'));
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/cancel');
     await user.click(dialog.getByRole('button', { name: '지원 취소' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('지원을 취소했습니다.');
     expect(requestsOf(fetchMock)).toContain('POST /api/applications/30/cancel');
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
     for (const queryKey of [['applications'], ['jobs'], ['schedules', 30], ['settlements']]) {
       expect(invalidate).toHaveBeenCalledWith({ queryKey });
     }
@@ -367,12 +368,12 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
 
     await user.click(screen.getByRole('button', { name: '지원 취소' }));
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', { name: '지원 취소' }),
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
     );
 
     expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
   it.each([
@@ -424,7 +425,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       await loaded();
 
       await user.click(screen.getByRole('button', { name: '지원 취소' }));
-      const dialog = within(await screen.findByRole('dialog'));
+      const dialog = within(await screen.findByRole('alertdialog'));
       await user.click(dialog.getByRole('button', { name: '지원 취소' }));
       expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
@@ -435,7 +436,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       expect(postsTo(fetchMock, 'POST /api/applications/30/cancel')).toBe(1);
       refetch.release();
       expect(await screen.findByRole('button', { name: '지원하기' })).toBeEnabled();
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(queryAnyDialog()).not.toBeInTheDocument();
     },
   );
 });

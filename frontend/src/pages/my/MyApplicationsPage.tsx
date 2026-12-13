@@ -18,7 +18,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
+import { Modal } from '../../components/Modal';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, CANCELED_BY } from '../../lib/labels';
@@ -42,7 +42,7 @@ const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리�
 function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => void }) {
   const cancel = useCancelApplication();
   return (
-    <GlassModal
+    <Modal
       title="지원을 취소할까요?"
       description={item.status === 'ACCEPTED' ? ACCEPTED_CANCEL_NOTICE : undefined}
       cancelLabel="닫기"
