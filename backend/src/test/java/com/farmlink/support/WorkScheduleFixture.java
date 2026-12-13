@@ -84,8 +84,8 @@ public final class WorkScheduleFixture {
         CODE);
   }
 
-  public static void disputed(
-      JdbcTemplate jdbc, long applicationId, long workerId, long posterId, LocalDate workDate) {
+  public static void disputedSchedule(
+      JdbcTemplate jdbc, long applicationId, long workerId, LocalDate workDate) {
     jdbc.update(
         "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
             + " checked_by, checkin_at, checkin_type, checkin_code) VALUES (?, ?, ?, 'DISPUTED',"
@@ -94,6 +94,11 @@ public final class WorkScheduleFixture {
         workerId,
         workDate,
         CODE);
+  }
+
+  public static void disputed(
+      JdbcTemplate jdbc, long applicationId, long workerId, long posterId, LocalDate workDate) {
+    disputedSchedule(jdbc, applicationId, workerId, workDate);
     jdbc.update(
         "INSERT INTO attendance_dispute (schedule_id, application_id, worker_id, poster_id,"
             + " reason, no_show_at, created_at) VALUES (?, ?, ?, ?, '출근했습니다.',"

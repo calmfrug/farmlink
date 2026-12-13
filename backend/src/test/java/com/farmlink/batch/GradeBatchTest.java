@@ -814,8 +814,18 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   private void dispute(
       long worker, long poster, String status, LocalDateTime processedAt, LocalDate workDate) {
-    long application = ApplicationFixture.insert(jdbc, sharedJob, worker, "NO_SHOW");
-    WorkScheduleFixture.noShow(jdbc, application, worker, workDate);
+    String applicationStatus =
+        switch (status) {
+          case "ACCEPTED" -> "COMPLETED";
+          case "RECEIVED" -> "ACCEPTED";
+          default -> "NO_SHOW";
+        };
+    long application = ApplicationFixture.insert(jdbc, sharedJob, worker, applicationStatus);
+    switch (status) {
+      case "ACCEPTED" -> WorkScheduleFixture.attended(jdbc, application, worker, workDate, "ADMIN");
+      case "RECEIVED" -> WorkScheduleFixture.disputedSchedule(jdbc, application, worker, workDate);
+      default -> WorkScheduleFixture.noShow(jdbc, application, worker, workDate);
+    }
     jdbc.update(
         "INSERT INTO attendance_dispute (schedule_id, application_id, worker_id, poster_id,"
             + " reason, no_show_at, status, created_at, processed_at)"
