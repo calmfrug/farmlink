@@ -85,6 +85,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM review");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
@@ -408,6 +409,73 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     runAndWait(TARGET);
 
     assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] (E-21) 최근 90일 안에 기각된 이의 1건과 그 노쇼 1일이 있는 완료 30건 작업자는 감점 2라 배치 실행 뒤 NORMAL이다")
+  void dismissedDisputeIsWorkerPenalty() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    dispute(member, other, "DISMISSED", IN_RANGE, TARGET);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] (E-21) 최근 90일 안에 인정된 이의 1건이 있는 완료 30건 구인자는 감점 1이라 배치 실행 뒤 GOOD이고, 인정된 이의를 낸 작업자는 감점이 없어 BEST다")
+  void acceptedDisputeIsPosterPenalty() {
+    long poster = member("SPROUT");
+    completed(poster, 30);
+    long worker = member("SPROUT");
+    completed(worker, 30);
+    dispute(worker, poster, "ACCEPTED", IN_RANGE, TARGET.minusDays(100));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(poster)).isEqualTo("GOOD");
+    assertThat(grade(worker)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] processed_at이 D - 89일 00:00인 진 이의는 세고 그 1초 앞과 D + 1일 00:00은 세지 않아 완료 30건 구인자는 각각 GOOD, BEST, BEST다(경계값)")
+  void disputeWindowBoundary() {
+    LocalDateTime windowStart = TARGET.minusDays(89).atStartOfDay();
+    long atStart = member("SPROUT");
+    completed(atStart, 30);
+    long beforeStart = member("SPROUT");
+    completed(beforeStart, 30);
+    long atEnd = member("SPROUT");
+    completed(atEnd, 30);
+    long worker = member("SPROUT");
+    dispute(worker, atStart, "ACCEPTED", windowStart, TARGET.minusDays(100));
+    dispute(worker, beforeStart, "ACCEPTED", windowStart.minusSeconds(1), TARGET.minusDays(101));
+    dispute(worker, atEnd, "ACCEPTED", DAY_END, TARGET.minusDays(102));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(atStart)).isEqualTo("GOOD");
+    assertThat(grade(beforeStart)).isEqualTo("BEST");
+    assertThat(grade(atEnd)).isEqualTo("BEST");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] RECEIVED 이의가 있는 완료 30건 구인자와 작업자는 어느 쪽도 감점에 들지 않아 배치 실행 뒤 BEST다")
+  void receivedDisputeIsNotPenalty() {
+    long poster = member("SPROUT");
+    completed(poster, 30);
+    long worker = member("SPROUT");
+    completed(worker, 30);
+    dispute(worker, poster, "RECEIVED", null, TARGET.minusDays(100));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(poster)).isEqualTo("BEST");
+    assertThat(grade(worker)).isEqualTo("BEST");
   }
 
   @Test
@@ -742,6 +810,34 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private void noShow(long member, LocalDate workDate) {
     long application = ApplicationFixture.insert(jdbc, sharedJob, member, "NO_SHOW");
     WorkScheduleFixture.noShow(jdbc, application, member, workDate);
+  }
+
+  private void dispute(
+      long worker, long poster, String status, LocalDateTime processedAt, LocalDate workDate) {
+    String applicationStatus =
+        switch (status) {
+          case "ACCEPTED" -> "COMPLETED";
+          case "RECEIVED" -> "ACCEPTED";
+          default -> "NO_SHOW";
+        };
+    long application = ApplicationFixture.insert(jdbc, sharedJob, worker, applicationStatus);
+    switch (status) {
+      case "ACCEPTED" -> WorkScheduleFixture.attended(jdbc, application, worker, workDate, "ADMIN");
+      case "RECEIVED" -> WorkScheduleFixture.disputedSchedule(jdbc, application, worker, workDate);
+      default -> WorkScheduleFixture.noShow(jdbc, application, worker, workDate);
+    }
+    jdbc.update(
+        "INSERT INTO attendance_dispute (schedule_id, application_id, worker_id, poster_id,"
+            + " reason, no_show_at, status, created_at, processed_at)"
+            + " VALUES (?, ?, ?, ?, '출근했습니다.', ?, ?, ?, ?)",
+        WorkScheduleFixture.idOf(jdbc, application, workDate),
+        application,
+        worker,
+        poster,
+        CREATED_AT,
+        status,
+        CREATED_AT,
+        processedAt);
   }
 
   private void noShows(long member, int count) {

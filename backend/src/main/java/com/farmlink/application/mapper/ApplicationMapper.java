@@ -6,6 +6,9 @@ import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.CheckedBy;
 import com.farmlink.application.domain.CheckinType;
+import com.farmlink.application.domain.DisputeOwner;
+import com.farmlink.application.domain.DisputeRow;
+import com.farmlink.application.domain.DisputeStatus;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
@@ -120,6 +123,26 @@ public interface ApplicationMapper {
   void markDisputed(@Param("scheduleId") Long scheduleId);
 
   void insertDispute(NewDispute dispute);
+
+  DisputeOwner findDisputeOwner(@Param("id") Long id);
+
+  DisputeStatus findDisputeStatusForUpdate(@Param("id") Long id);
+
+  void resolveDispute(
+      @Param("id") Long id,
+      @Param("status") DisputeStatus status,
+      @Param("adminId") Long adminId,
+      @Param("comment") String comment,
+      @Param("processedAt") LocalDateTime processedAt);
+
+  List<DisputeRow> findDisputeRows(
+      @Param("status") DisputeStatus status,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countDisputes(@Param("status") DisputeStatus status);
+
+  DisputeRow findDisputeRow(@Param("id") Long id);
 
   List<ScheduleDisputeRow> findDisputesByApplication(@Param("applicationId") Long applicationId);
 

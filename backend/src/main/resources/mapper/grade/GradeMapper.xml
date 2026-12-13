@@ -31,6 +31,14 @@
        AND ja.canceled_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
+  <sql id="lostDisputeCount90dOf">
+    (SELECT COUNT(*) FROM attendance_dispute ad
+     WHERE ((ad.worker_id = ${memberId} AND ad.status = 'DISMISSED')
+         OR (ad.poster_id = ${memberId} AND ad.status = 'ACCEPTED'))
+       AND ad.processed_at &gt;= DATE_SUB(#{today}, INTERVAL 89 DAY)
+       AND ad.processed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
   <select id="findStats" resultType="com.farmlink.grade.domain.GradeStats">
     <bind name="today" value="targetDate"/>
     SELECT <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
@@ -38,7 +46,8 @@
            (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="m.id"/></include>
             + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="m.id"/></include>) AS completed_count,
            (<include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include>
-            + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
+            + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>
+            + <include refid="lostDisputeCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
     FROM member m
     WHERE m.id = #{memberId}
   </select>

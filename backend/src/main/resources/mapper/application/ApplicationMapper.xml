@@ -278,6 +278,60 @@
     WHERE application_id = #{applicationId}
   </select>
 
+  <select id="findDisputeOwner" resultType="com.farmlink.application.domain.DisputeOwner">
+    SELECT d.schedule_id, d.application_id, a.job_post_id, d.poster_id, d.worker_id
+    FROM attendance_dispute d
+    JOIN job_application a ON a.id = d.application_id
+    WHERE d.id = #{id}
+  </select>
+
+  <select id="findDisputeStatusForUpdate" resultType="com.farmlink.application.domain.DisputeStatus">
+    SELECT status FROM attendance_dispute WHERE id = #{id} FOR UPDATE
+  </select>
+
+  <update id="resolveDispute">
+    UPDATE attendance_dispute
+    SET status = #{status}, admin_id = #{adminId}, admin_comment = #{comment},
+        processed_at = #{processedAt}
+    WHERE id = #{id}
+  </update>
+
+  <sql id="disputeSelect">
+    SELECT d.id, d.schedule_id, d.application_id, s.work_date, j.id AS job_id,
+           j.title AS job_title, j.start_time, d.poster_id, p.name AS poster_name,
+           d.worker_id, w.name AS worker_name, d.status, d.reason, s.checkin_at, s.checkin_type,
+           d.no_show_at, d.admin_id, adm.name AS admin_name, d.admin_comment, d.created_at,
+           d.processed_at
+    FROM attendance_dispute d
+    JOIN work_schedule s ON s.id = d.schedule_id
+    JOIN job_application a ON a.id = d.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    JOIN member p ON p.id = d.poster_id
+    JOIN member w ON w.id = d.worker_id
+    LEFT JOIN member adm ON adm.id = d.admin_id
+  </sql>
+
+  <select id="findDisputeRows" resultType="com.farmlink.application.domain.DisputeRow">
+    <include refid="disputeSelect"/>
+    <where>
+      <if test="status != null">d.status = #{status}</if>
+    </where>
+    ORDER BY d.created_at DESC, d.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countDisputes" resultType="long">
+    SELECT COUNT(*) FROM attendance_dispute d
+    <where>
+      <if test="status != null">d.status = #{status}</if>
+    </where>
+  </select>
+
+  <select id="findDisputeRow" resultType="com.farmlink.application.domain.DisputeRow">
+    <include refid="disputeSelect"/>
+    WHERE d.id = #{id}
+  </select>
+
   <update id="markCheckin">
     UPDATE work_schedule
     SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}

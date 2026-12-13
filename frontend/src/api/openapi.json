@@ -222,6 +222,123 @@
         },
         "type" : "object"
       },
+      "AttendanceDisputeAdminDetail" : {
+        "properties" : {
+          "admin" : {
+            "$ref" : "#/components/schemas/DisputeMemberRef"
+          },
+          "adminComment" : {
+            "type" : [ "string", "null" ]
+          },
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "checkinAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "checkinType" : {
+            "enum" : [ "SELF", "CODE" ],
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "job" : {
+            "$ref" : "#/components/schemas/DisputeJobRef"
+          },
+          "noShowAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "poster" : {
+            "$ref" : "#/components/schemas/DisputeMemberRef"
+          },
+          "processedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "scheduleId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "schedules" : {
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            },
+            "type" : "array"
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "worker" : {
+            "$ref" : "#/components/schemas/DisputeMemberRef"
+          }
+        },
+        "required" : [ "applicationId", "checkinAt", "checkinType", "createdAt", "id", "job", "noShowAt", "poster", "reason", "scheduleId", "schedules", "startTime", "status", "workDate", "worker" ],
+        "type" : "object"
+      },
+      "AttendanceDisputeItem" : {
+        "properties" : {
+          "applicationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "job" : {
+            "$ref" : "#/components/schemas/DisputeJobRef"
+          },
+          "poster" : {
+            "$ref" : "#/components/schemas/DisputeMemberRef"
+          },
+          "processedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "scheduleId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "status" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "worker" : {
+            "$ref" : "#/components/schemas/DisputeMemberRef"
+          }
+        },
+        "required" : [ "applicationId", "createdAt", "id", "job", "poster", "scheduleId", "status", "workDate", "worker" ],
+        "type" : "object"
+      },
       "AttendanceRequest" : {
         "properties" : {
           "attendance" : {
@@ -469,6 +586,32 @@
         },
         "type" : "object"
       },
+      "DisputeJobRef" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "title" ],
+        "type" : "object"
+      },
+      "DisputeMemberRef" : {
+        "properties" : {
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name" ],
+        "type" : "object"
+      },
       "DisputeRequest" : {
         "properties" : {
           "reason" : {
@@ -478,6 +621,17 @@
           }
         },
         "required" : [ "reason" ],
+        "type" : "object"
+      },
+      "DisputeResolveRequest" : {
+        "properties" : {
+          "comment" : {
+            "maxLength" : 500,
+            "minLength" : 2,
+            "type" : "string"
+          }
+        },
+        "required" : [ "comment" ],
         "type" : "object"
       },
       "GradeAssignRequest" : {
@@ -1298,6 +1452,33 @@
         },
         "type" : "object"
       },
+      "PageResponseAttendanceDisputeItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AttendanceDisputeItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseBatchExecutionItem" : {
         "properties" : {
           "content" : {
@@ -1960,7 +2141,7 @@
             "type" : [ "string", "null" ]
           },
           "checkedBy" : {
-            "enum" : [ "POSTER", "SYSTEM" ],
+            "enum" : [ "POSTER", "SYSTEM", "ADMIN" ],
             "type" : [ "string", "null" ]
           },
           "checkinAt" : {
@@ -2193,6 +2374,153 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/attendance-disputes" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAttendanceDisputeItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "attendance-dispute-admin-controller" ]
+      }
+    },
+    "/api/admin/attendance-disputes/{id}" : {
+      "get" : {
+        "operationId" : "get_6",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendanceDisputeAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "attendance-dispute-admin-controller" ]
+      }
+    },
+    "/api/admin/attendance-disputes/{id}/accept" : {
+      "post" : {
+        "operationId" : "accept_2",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisputeResolveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendanceDisputeAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "attendance-dispute-admin-controller" ]
+      }
+    },
+    "/api/admin/attendance-disputes/{id}/dismiss" : {
+      "post" : {
+        "operationId" : "dismiss_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DisputeResolveRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AttendanceDisputeAdminDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "attendance-dispute-admin-controller" ]
+      }
+    },
     "/api/admin/batch/daily" : {
       "post" : {
         "operationId" : "runDaily",
