@@ -1577,7 +1577,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "JOB_CANCELED", "JOB_APPROVED", "JOB_REJECTED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "JOB_CANCELED", "JOB_APPROVED", "JOB_REJECTED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON" ],
             "type" : "string"
           }
         },
@@ -2892,7 +2892,7 @@
     },
     "/api/admin/attendance-disputes/{id}/accept" : {
       "post" : {
-        "operationId" : "accept_2",
+        "operationId" : "accept_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3944,7 +3944,7 @@
     },
     "/api/admin/reports/{id}/accept" : {
       "post" : {
-        "operationId" : "accept_1",
+        "operationId" : "accept_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4199,7 +4199,7 @@
     },
     "/api/applications/{id}/accept" : {
       "post" : {
-        "operationId" : "accept",
+        "operationId" : "accept_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5485,9 +5485,63 @@
         "tags" : [ "job-offer-controller" ]
       }
     },
+    "/api/offers/{id}/accept" : {
+      "post" : {
+        "operationId" : "accept",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobOfferItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
+      }
+    },
     "/api/offers/{id}/cancel" : {
       "post" : {
         "operationId" : "cancel",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobOfferItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-offer-controller" ]
+      }
+    },
+    "/api/offers/{id}/decline" : {
+      "post" : {
+        "operationId" : "decline",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

@@ -84,6 +84,14 @@ abstract class JobOfferApiBase extends SpyBeansIntegrationTestBase {
     return withToken(post("/api/offers/{id}/cancel", offerId)).session(session);
   }
 
+  MockHttpServletRequestBuilder acceptRequest(MockHttpSession session, long offerId) {
+    return withToken(post("/api/offers/{id}/accept", offerId)).session(session);
+  }
+
+  MockHttpServletRequestBuilder declineRequest(MockHttpSession session, long offerId) {
+    return withToken(post("/api/offers/{id}/decline", offerId)).session(session);
+  }
+
   int offerCount(long jobPostId, String status) {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = ?",

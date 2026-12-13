@@ -312,6 +312,56 @@ class JobOfferServiceTest {
         .thenReturn(row(JobStatus.OPEN, 0, TODAY.plusDays(5)));
   }
 
+  @Test
+  @DisplayName(
+      "[SEK-04] 수락은 공고 lockForUpdate, 회원 lockForShare, acceptOffered(지원·근무 INSERT), 제안 UPDATE 순서로 호출한다")
+  void acceptLocksInOrder() {
+    givenCancelableOffer();
+    LocalDateTime acceptedAt = LocalDateTime.of(2031, 3, 10, 12, 0);
+    JobPost job = jobService.lockForUpdate(JOB_ID);
+    when(applicationService.acceptOffered(job, WORKER_ID, acceptedAt)).thenReturn(88L);
+    when(mapper.acceptByWorker(OFFER_ID, 88L, acceptedAt)).thenReturn(1);
+
+    service.accept(OFFER_ID, WORKER_ID);
+
+    InOrder order = inOrder(jobService, memberService, applicationService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID), WORKER_ID);
+    order.verify(applicationService).acceptOffered(job, WORKER_ID, acceptedAt);
+    order.verify(mapper).acceptByWorker(OFFER_ID, 88L, acceptedAt);
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-04] 거절은 공고 lockForUpdate, 제안 findByIdForUpdate, 제안 UPDATE 순서로 호출하고 고정 시계의 시각을 응답 시각으로 넣는다")
+  void declineLocksInOrder() {
+    givenCancelableOffer();
+
+    service.decline(OFFER_ID, WORKER_ID);
+
+    InOrder order = inOrder(jobService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(mapper).findByIdForUpdate(OFFER_ID);
+    order.verify(mapper).declineByWorker(OFFER_ID, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-04] 구직자가 아닌 회원이 수락·거절하면 403 FORBIDDEN이고 잠그지도 제안을 바꾸지도 않는다")
+  void respondByNonWorkerIsForbidden() {
+    givenCancelableOffer();
+
+    assertThatThrownBy(() -> service.accept(OFFER_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+    assertThatThrownBy(() -> service.decline(OFFER_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(jobService, never()).lockForUpdate(any());
+    verify(mapper, never()).acceptByWorker(any(), any(), any());
+    verify(mapper, never()).declineByWorker(any(), any());
+  }
+
   private JobOfferItem firstReceived() {
     return service.listReceived(WORKER_ID, null, new PageRequest(0, 20)).content().get(0);
   }
