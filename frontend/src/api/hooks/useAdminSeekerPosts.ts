@@ -1,0 +1,38 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { ApiError, api } from '../client';
+import type { components } from '../schema';
+import { postReason, useActionResult } from './useApplications';
+import type { SeekerSearchParams, SeekerSearchResult } from './useSeekerPosts';
+
+const ROOT_KEY = ['admin', 'seekerPosts'] as const;
+
+export function useAdminSeekerPosts(params: SeekerSearchParams) {
+  return useQuery({
+    queryKey: [...ROOT_KEY, params],
+    queryFn: async (): Promise<SeekerSearchResult> => {
+      const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(
+        `/api/admin/seeker-posts?${new URLSearchParams(params).toString()}`,
+      );
+      return {
+        content: body.content ?? [],
+        totalElements: body.totalElements ?? 0,
+        totalPages: body.totalPages ?? 0,
+      };
+    },
+  });
+}
+
+export function useHideSeekerPost(id: number) {
+  const result = useActionResult('구직 글을 내렸어요.', 'form');
+  const client = useQueryClient();
+  const keys = [ROOT_KEY, ['seekerPosts']];
+  return useMutation({
+    mutationFn: (reason: string) =>
+      api<unknown>(`/api/admin/seeker-posts/${id}/hide`, postReason(reason)),
+    onSuccess: () => result.succeeded(keys),
+    onError: (error) =>
+      error instanceof ApiError && error.code === 'INVALID_STATE'
+        ? client.invalidateQueries({ queryKey: ROOT_KEY })
+        : result.failed(error, keys),
+  });
+}
