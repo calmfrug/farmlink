@@ -43,6 +43,8 @@ public interface JobMapper {
   long countMine(@Param("posterId") Long posterId, @Param("status") JobStatus status);
 
   List<JobSummaryRow> search(
+      @Param("keyword") String keyword,
+      @Param("searchType") String searchType,
       @Param("regionCode") String regionCode,
       @Param("cropCode") String cropCode,
       @Param("workTypeCode") String workTypeCode,
@@ -56,6 +58,8 @@ public interface JobMapper {
       @Param("offset") long offset);
 
   long countSearch(
+      @Param("keyword") String keyword,
+      @Param("searchType") String searchType,
       @Param("regionCode") String regionCode,
       @Param("cropCode") String cropCode,
       @Param("workTypeCode") String workTypeCode,

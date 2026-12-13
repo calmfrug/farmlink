@@ -20,6 +20,7 @@ public final class JobInputRules {
   public static final String SEARCH_DATE_RANGE_MESSAGE = PeriodRules.PERIOD_ORDER_MESSAGE;
   public static final String SEARCH_DATE_OUT_OF_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
   public static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
+  public static final String KEYWORD_MESSAGE = "검색어는 50자 이하로 입력하세요.";
   public static final String QUESTION_MESSAGE = "문의 내용은 2~500자로 입력하세요.";
   public static final String ANSWER_MESSAGE = "답변은 2~500자로 입력하세요.";
 
@@ -35,6 +36,7 @@ public final class JobInputRules {
   public static final int PHOTOS_MAX = 5;
   public static final int WORK_DATES_MAX = 14;
   public static final int WORK_DATES_WINDOW_DAYS = 60;
+  public static final int KEYWORD_MAX = 50;
   public static final int QUESTION_MIN = 2;
   public static final int QUESTION_MAX = 500;
   public static final int QUESTIONS_PER_ASKER_MAX = 5;

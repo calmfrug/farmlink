@@ -4,7 +4,7 @@ export type FieldRule =
   | { kind: 'oneOf'; values: readonly string[] }
   | { kind: 'date' }
   | { kind: 'nonNegativeInt' }
-  | { kind: 'text' };
+  | { kind: 'text'; max?: number };
 
 export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
@@ -38,7 +38,7 @@ function allows(rule: FieldRule, value: string): boolean {
     case 'nonNegativeInt':
       return isNonNegativeInt(value);
     case 'text':
-      return value.trim() !== '';
+      return value.trim() !== '' && value.trim().length <= (rule.max ?? Infinity);
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -52,7 +52,7 @@ export function parseListQuery(search: URLSearchParams, schema: ListSchema): Lis
   for (const [key, rule] of Object.entries(schema.fields)) {
     const value = search.get(key);
     if (value !== null && allows(rule, value)) {
-      values[key] = value;
+      values[key] = rule.kind === 'text' ? value.trim() : value;
     }
   }
   return { page: PAGE.test(page) ? Number(page) : 1, values };

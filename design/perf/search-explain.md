@@ -38,3 +38,28 @@
 - `thumbnailFileId`는 `job_post_file (job_post_id, id)` 인덱스로 `MIN(id)`를 구한다(위 표의 `f` 행).
 - 정렬 `workDateAsc`(`first_work_date ASC, id ASC`) 기본 목록은 `j ref idx_job_post_status_first_work_date [Using where]`로 인덱스 순서대로 읽어 filesort가 없다.
 - 정렬 `wageDesc`(`daily_wage DESC, id DESC`)는 전용 인덱스가 없다. 기본 목록은 `j ref idx_job_post_status_created [Using where; Using filesort]`로 OPEN 공고를 모두 읽고 정렬한다.
+
+## 검색어 조건 (keyword, searchType)
+앞에 `%`가 붙는 `LIKE`라 인덱스로 범위를 줄이지 못한다(ADR-047). 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. `JobSearchExplainTest`가 `keyword=사과`에 searchType 네 가지(all·title·content·poster)의 목록·건수 쿼리를 단언한다. 목록은 `j`의 key가 `idx_job_post_status_created`이고, 건수는 `j`의 key가 `idx_job_post_status_`로 시작하며 `j`나 `m`에 `Using where`가 있다.
+
+| 쿼리 | table | type | key | rows | Extra |
+|---|---|---|---|---|---|
+| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 4996 | Using where; Backward index scan |
+| | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 4996 | (없음, 테이블 행을 읽는다) |
+| | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 4996 | Using where |
+| | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 건수 `countSearch` poster | j | ref | `idx_job_post_status_poster` | 4996 | Using index |
+| | m | eq_ref | `PRIMARY` | 1 | Using where |
+
+- 건수는 all·title·content에서 검색어가 없을 때의 커버링 계획(`idx_job_post_status_poster`, Using index)이 깨진다. 설명 TEXT를 읽어야 하기 때문이다(ADR-047 "포기"). poster는 `member.name`만 거르므로 커버링 계획이 그대로다.
+- 목록 쿼리는 검색어가 있을 때만 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽게 한다. 힌트가 없으면 searchType=poster에서 옵티마이저가 `member`를 전체 훑고(type ALL, rows 4989) 임시 테이블과 filesort를 썼다. 건수 쿼리는 이미 `STRAIGHT_JOIN`이다(ADR-036).
+- 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=사과`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
+
+| searchType | 목록 (ms) | 건수 (ms) |
+|---|---|---|
+| all | 28.4 | 9.2 |
+| title | 7.4 | 6.1 |
+| content | 6.3 | 5.7 |
+| poster | 27.1 | 4.5 |

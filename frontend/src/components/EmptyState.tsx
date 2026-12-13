@@ -1,10 +1,11 @@
-import type { MouseEvent } from 'react';
+import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { LINK, SURFACE_PANEL } from './styles';
 
 type EmptyStateProps = {
   message: string;
   link?: { to: string; label: string; onClick?: () => void };
+  children?: ReactNode;
 };
 
 function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -18,7 +19,7 @@ function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-export function EmptyState({ message, link }: EmptyStateProps) {
+export function EmptyState({ message, link, children }: EmptyStateProps) {
   const onClick = link?.onClick;
   return (
     <div className={SURFACE_PANEL}>
@@ -36,6 +37,7 @@ export function EmptyState({ message, link }: EmptyStateProps) {
           {link.label}
         </Link>
       )}
+      {children}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeGroup, type CodeOption } from '../../api/hooks/useCodes';
 import { useJobSearch, type JobCard, type JobSearchParams } from '../../api/hooks/useJobs';
@@ -10,7 +11,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { TRANSITION } from '../../components/styles';
+import { LINK, TRANSITION, fieldClass } from '../../components/styles';
 import { GlassBar } from '../../components/ui/glass/GlassBar';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
@@ -21,8 +22,20 @@ import {
   type ListQuery,
   type ListSchema,
 } from '../../lib/listParams';
+import { LIMITS } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
-import { dateRangeRule, minWageRule, type Rules } from '../../lib/validation';
+import { dateRangeRule, minWageRule, validate, type Rules } from '../../lib/validation';
+import {
+  CODE_LABELS,
+  SCOPED_TYPES,
+  SEARCH_SCOPES,
+  chipsOf,
+  queryChangesOf,
+  type CodeKey,
+  type Chip,
+  type FilterValues,
+  type LoadedCodes,
+} from './jobSearchFilters';
 
 const SORTS = [
   { value: 'latest', label: '최신순' },
@@ -32,17 +45,15 @@ const SORTS = [
 
 const DEFAULT_SORT = 'latest';
 
-type CodeKey = 'regionCode' | 'cropCode' | 'workTypeCode';
-type CodeFilter = { key: CodeKey; group: CodeGroup; label: string };
-type LoadedCodes = Record<CodeKey, CodeOption[]>;
+type CodeFilter = { key: CodeKey; group: CodeGroup };
 
 const CODE_FILTERS: readonly CodeFilter[] = [
-  { key: 'regionCode', group: 'REGION', label: '지역' },
-  { key: 'cropCode', group: 'CROP', label: '작물' },
-  { key: 'workTypeCode', group: 'WORK_TYPE', label: '작업 종류' },
+  { key: 'regionCode', group: 'REGION' },
+  { key: 'cropCode', group: 'CROP' },
+  { key: 'workTypeCode', group: 'WORK_TYPE' },
 ];
 
-type FilterValues = Record<CodeKey | 'dateFrom' | 'dateTo' | 'minWage', string>;
+const CONDITIONS_ID = 'job-search-conditions';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
 
@@ -51,6 +62,8 @@ function listSchema(codes: LoadedCodes): ListSchema {
     ({ kind: 'oneOf', values: options.map((option) => option.code) }) as const;
   return {
     fields: {
+      keyword: { kind: 'text', max: LIMITS.KEYWORD_MAX },
+      searchType: { kind: 'oneOf', values: SCOPED_TYPES },
       regionCode: oneOf(codes.regionCode),
       cropCode: oneOf(codes.cropCode),
       workTypeCode: oneOf(codes.workTypeCode),
@@ -72,6 +85,8 @@ function filterValuesOf(query: ListQuery): FilterValues {
     dateFrom: value('dateFrom'),
     dateTo: value('dateTo'),
     minWage: value('minWage'),
+    keyword: value('keyword'),
+    searchType: query.values.searchType ?? 'all',
   };
 }
 
@@ -98,12 +113,28 @@ function useLoadedCodes() {
 type FilterBarProps = {
   codes: LoadedCodes;
   initial: FilterValues;
+  chips: readonly Chip[];
+  expanded: boolean;
   urlRangeError: string | null;
+  onToggle: () => void;
+  onReveal: () => void;
   onSearch: (values: FilterValues) => void;
+  onRemoveChip: (chip: Chip) => void;
   onReset: () => void;
 };
 
-function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterBarProps) {
+function FilterBar({
+  codes,
+  initial,
+  chips,
+  expanded,
+  urlRangeError,
+  onToggle,
+  onReveal,
+  onSearch,
+  onRemoveChip,
+  onReset,
+}: FilterBarProps) {
   const form = useForm(initial, FILTER_RULES);
   const [rangeError, setRangeError] = useState(urlRangeError);
 
@@ -120,6 +151,9 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
+    if (Object.keys(validate(form.values, FILTER_RULES)).length > 0) {
+      flushSync(onReveal);
+    }
     if (!form.validateForSubmit(event.currentTarget)) {
       return;
     }
@@ -127,61 +161,121 @@ function FilterBar({ codes, initial, urlRangeError, onSearch, onReset }: FilterB
     setRangeError(message);
     if (message === null) {
       onSearch(form.values);
+    } else {
+      onReveal();
     }
   }
 
   return (
     <GlassBar variant="filter">
-      <form noValidate onSubmit={submit} className="flex w-full flex-wrap items-start gap-2">
-        {CODE_FILTERS.map((filter) => (
-          <Select
-            key={filter.key}
-            label={filter.label}
-            name={filter.key}
-            className="w-40"
-            value={form.values[filter.key]}
-            onChange={(event) => form.change(filter.key, event.target.value)}
+      <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
+        <div className="flex flex-wrap items-end gap-2">
+          <select
+            aria-label="검색 범위"
+            name="searchType"
+            className={`${fieldClass(false)} h-12 w-32 pr-10`}
+            value={form.values.searchType}
+            onChange={(event) => form.change('searchType', event.target.value)}
           >
-            <option value="">전체</option>
-            {codes[filter.key].map((option) => (
-              <option key={option.code} value={option.code}>
-                {option.codeName}
+            {SEARCH_SCOPES.map((scope) => (
+              <option key={scope.value} value={scope.value}>
+                {scope.label}
               </option>
             ))}
-          </Select>
-        ))}
-        <Input
-          label="작업일 시작"
-          name="dateFrom"
-          type="date"
-          className="w-44"
-          value={form.values.dateFrom}
-          onChange={(event) => changeDate('dateFrom', event.target.value)}
-        />
-        <Input
-          label="작업일 종료"
-          name="dateTo"
-          type="date"
-          className="w-44"
-          value={form.values.dateTo}
-          onChange={(event) => changeDate('dateTo', event.target.value)}
-          error={rangeError}
-        />
-        <Input
-          label="최소 일당"
-          name="minWage"
-          inputMode="numeric"
-          className="w-40"
-          value={form.values.minWage}
-          onChange={(event) => form.change('minWage', event.target.value)}
-          onBlur={() => form.blur('minWage')}
-          error={form.errors.minWage}
-        />
-        <div className="flex gap-2 self-end">
+          </select>
+          <Input
+            label="검색어"
+            name="keyword"
+            type="search"
+            maxLength={LIMITS.KEYWORD_MAX}
+            className="min-w-48 flex-1"
+            value={form.values.keyword}
+            onChange={(event) => form.change('keyword', event.target.value)}
+          />
           <Button type="submit">검색</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="secondary"
+            aria-expanded={expanded}
+            aria-controls={CONDITIONS_ID}
+            onClick={onToggle}
+          >
+            조건 검색{' '}
+            {chips.length > 0 && <span className="ml-2 tabular-nums">{chips.length}</span>}
+          </Button>
+          <ul className="flex flex-wrap items-center gap-2">
+            {chips.map((chip) => (
+              <li
+                key={chip.text}
+                className="flex items-center gap-1 rounded-xl bg-tint py-1 pl-3 pr-1 text-sm text-text"
+              >
+                <span>{chip.text}</span>
+                <button
+                  type="button"
+                  aria-label={`${chip.text} 조건 지우기`}
+                  onClick={() => onRemoveChip(chip)}
+                  className="rounded-xl px-2 hover:bg-tint-strong focus-visible:ring-2 focus-visible:ring-accent"
+                >
+                  x
+                </button>
+              </li>
+            ))}
+          </ul>
           <Button variant="secondary" onClick={reset}>
             초기화
           </Button>
+        </div>
+        <div id={CONDITIONS_ID} hidden={!expanded}>
+          <div className="flex flex-wrap items-start gap-2">
+            {CODE_FILTERS.map((filter) => (
+              <Select
+                key={filter.key}
+                label={CODE_LABELS[filter.key]}
+                name={filter.key}
+                className="w-40"
+                value={form.values[filter.key]}
+                onChange={(event) => form.change(filter.key, event.target.value)}
+              >
+                <option value="">전체</option>
+                {codes[filter.key].map((option) => (
+                  <option key={option.code} value={option.code}>
+                    {option.codeName}
+                  </option>
+                ))}
+              </Select>
+            ))}
+            <Input
+              label="작업일 시작"
+              name="dateFrom"
+              type="date"
+              className="w-44"
+              value={form.values.dateFrom}
+              onChange={(event) => changeDate('dateFrom', event.target.value)}
+            />
+            <Input
+              label="작업일 종료"
+              name="dateTo"
+              type="date"
+              className="w-44"
+              value={form.values.dateTo}
+              onChange={(event) => changeDate('dateTo', event.target.value)}
+              error={rangeError}
+            />
+            <Input
+              label="최소 일당"
+              name="minWage"
+              inputMode="numeric"
+              className="w-40"
+              value={form.values.minWage}
+              onChange={(event) => form.change('minWage', event.target.value)}
+              onBlur={() => form.blur('minWage')}
+              error={form.errors.minWage}
+            />
+            <Button type="submit" className="self-end">
+              적용
+            </Button>
+          </div>
         </div>
       </form>
     </GlassBar>
@@ -246,11 +340,13 @@ function JobCardItem({ job }: { job: JobCard }) {
 function JobResults({
   params,
   page,
+  widenTo,
   onPage,
   onReset,
 }: {
   params: JobSearchParams;
   page: number;
+  widenTo: string | null;
   onPage: (page: number) => void;
   onReset: () => void;
 }) {
@@ -266,7 +362,13 @@ function JobResults({
       <EmptyState
         message="조건에 맞는 공고가 없습니다. 조건을 바꿔 보세요."
         link={{ to: '/jobs', label: '초기화', onClick: onReset }}
-      />
+      >
+        {widenTo !== null && (
+          <Link to={widenTo} className={`ml-4 ${LINK}`}>
+            전체 범위에서 찾기
+          </Link>
+        )}
+      </EmptyState>
     );
   }
   return (
@@ -292,7 +394,18 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
   const filters = filterValuesOf(query);
+  const chips = chipsOf(query.values, codes);
   const [resetCount, setResetCount] = useState(0);
+  const urlRangeError = request.kind === 'invalidRange' ? request.message : null;
+  const [open, setOpen] = useState(urlRangeError !== null);
+  const [seenRangeError, setSeenRangeError] = useState(urlRangeError);
+  if (urlRangeError !== seenRangeError) {
+    setSeenRangeError(urlRangeError);
+    if (urlRangeError !== null) {
+      setOpen(true);
+    }
+  }
+  const widens = query.values.keyword !== undefined && query.values.searchType !== undefined;
 
   function changePage(next: number): void {
     setSearch((current) => {
@@ -308,9 +421,19 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         key={`${resetCount} ${JSON.stringify(filters)}`}
         codes={codes}
         initial={filters}
-        urlRangeError={request.kind === 'invalidRange' ? request.message : null}
-        onSearch={(values) => setSearch(changeFilters(search, values))}
-        onReset={() => setSearch(new URLSearchParams())}
+        chips={chips}
+        expanded={open}
+        urlRangeError={urlRangeError}
+        onToggle={() => setOpen((current) => !current)}
+        onReveal={() => setOpen(true)}
+        onSearch={(values) => setSearch(changeFilters(search, queryChangesOf(values)))}
+        onRemoveChip={(chip) =>
+          setSearch(changeFilters(search, Object.fromEntries(chip.keys.map((key) => [key, null]))))
+        }
+        onReset={() => {
+          setOpen(false);
+          setSearch(new URLSearchParams());
+        }}
       />
       <section aria-label="공고 목록" className="flex flex-col gap-4">
         <Select
@@ -330,8 +453,12 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           <JobResults
             params={Object.fromEntries(request.params)}
             page={query.page}
+            widenTo={widens ? `/jobs?${changeFilters(search, { searchType: null })}` : null}
             onPage={changePage}
-            onReset={() => setResetCount((count) => count + 1)}
+            onReset={() => {
+              setOpen(false);
+              setResetCount((count) => count + 1);
+            }}
           />
         )}
       </section>

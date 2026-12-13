@@ -164,9 +164,13 @@ public class JobService {
   @Transactional(readOnly = true)
   public PageResponse<JobSummary> search(
       JobSearchRequest request, Long viewerId, PageRequest page) {
+    String likeKeyword = request.keyword() == null ? null : escapeLike(request.keyword());
+    String searchType = request.searchType().name();
     List<JobSummary> content =
         mapper
             .search(
+                likeKeyword,
+                searchType,
                 request.regionCode(),
                 request.cropCode(),
                 request.workTypeCode(),
@@ -183,6 +187,8 @@ public class JobService {
             .toList();
     long total =
         mapper.countSearch(
+            likeKeyword,
+            searchType,
             request.regionCode(),
             request.cropCode(),
             request.workTypeCode(),

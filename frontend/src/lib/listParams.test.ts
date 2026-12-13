@@ -84,4 +84,25 @@ describe('listParams', () => {
     });
     expect(toApiRequest(parse('dateFrom=2026-01-01&dateTo=2027-01-02'), SCHEMA).kind).toBe('ready');
   });
+
+  it('(ID 없음) Given text 규칙에 max 2, When 공백을 지우고 3자인 값, Then 그 키를 무시한다', () => {
+    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 2 } } };
+
+    expect(parseListQuery(new URLSearchParams('keyword=%20ab%20'), schema).values).toEqual({
+      keyword: 'ab',
+    });
+    expect(parseListQuery(new URLSearchParams('keyword=abc'), schema).values).toEqual({});
+  });
+
+  it('(ID 없음) Given text 규칙에 max 50, When NBSP를 앞에 붙인 50자 값, Then trim한 값을 담고 API 요청에도 그 값을 보낸다', () => {
+    const schema: ListSchema = { fields: { keyword: { kind: 'text', max: 50 } } };
+    const keyword = '가'.repeat(50);
+
+    const query = parseListQuery(new URLSearchParams(`keyword=%C2%A0${keyword}`), schema);
+
+    expect(query.values).toEqual({ keyword });
+    const request = toApiRequest(query, schema);
+    expect(request.kind === 'ready' && request.params.get('keyword')).toBe(keyword);
+    expect(parseListQuery(new URLSearchParams('keyword=%C2%A0'), schema).values).toEqual({});
+  });
 });
