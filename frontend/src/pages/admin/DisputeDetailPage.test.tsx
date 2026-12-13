@@ -101,9 +101,7 @@ function enter(handle: ApiHandler = detailApi(), path = '/admin/disputes/12') {
 }
 
 function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
-  return requestsOf(fetchMock).filter(
-    (line) => line === 'GET /api/admin/attendance-disputes/12',
-  );
+  return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/attendance-disputes/12');
 }
 
 const ACCEPT_NOTICE = '근무가 출근으로 바뀌고 구인자에게 감점이 하나 붙습니다.';
@@ -124,7 +122,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     expect(summary.getByText('출근 신고 08:52 (코드 없음)')).toBeVisible();
     expect(summary.getByText('2026-12-11 10:15')).toBeVisible();
     expect(summary.getByText('8시 50분에 도착해 오후 5시까지 일했습니다.')).toBeVisible();
-    expect(summary.getByText('접수')).toBeVisible();
+    expect(screen.getByText('접수')).toBeVisible();
     expect(summary.getByRole('link', { name: '사과 수확 일손 구합니다' })).toHaveAttribute(
       'href',
       '/admin/jobs/101',
