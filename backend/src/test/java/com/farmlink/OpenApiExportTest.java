@@ -275,6 +275,27 @@ class OpenApiExportTest extends IntegrationTestBase {
                 List.of(
                     Map.of("$ref", "#/components/schemas/DisputeMemberRef"),
                     Map.of("type", "null"))));
+    assertThat(property(schemas, "ApplicationItem", "poster"))
+        .isEqualTo(
+            Map.of(
+                "oneOf",
+                List.of(
+                    Map.of("$ref", "#/components/schemas/ApplicationPosterSummary"),
+                    Map.of("type", "null"))));
+    assertThat(property(schemas, "ApplicationItem", "applicant"))
+        .isEqualTo(
+            Map.of(
+                "oneOf",
+                List.of(
+                    Map.of("$ref", "#/components/schemas/ApplicationApplicantSummary"),
+                    Map.of("type", "null"))));
+    assertThat(property(schemas, "ScheduleItem", "dispute"))
+        .isEqualTo(
+            Map.of(
+                "oneOf",
+                List.of(
+                    Map.of("$ref", "#/components/schemas/ScheduleDispute"),
+                    Map.of("type", "null"))));
   }
 
   private Map<String, Map<String, Map<String, Object>>> schemas() throws Exception {
