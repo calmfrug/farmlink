@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks/useMyApplications';
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
@@ -12,14 +12,22 @@ import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { errorView } from '../../lib/errors';
+import { formatDateTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, gradeBadge } from '../../lib/labels';
 import { JOB_ID } from '../jobs/JobNotFound';
 import { attendanceActions } from './attendanceActions';
+import { ScheduleNotes } from './ScheduleNotes';
 
 const COLUMNS = ['작업일', '결과', '처리'] as const;
 
 const NOTICE = '처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리됩니다.';
+const DISPUTE_NOTICE =
+  '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있고 관리자가 판정합니다.';
+const CODE_NOTICE = '작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.';
+const AFTER_NO_SHOW_NOTICE =
+  '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어집니다.';
+const TIME_LENGTH = 5;
 
 type Applicant = NonNullable<ApplicationView['applicant']>;
 
@@ -51,7 +59,13 @@ function NoShowModal({
           {pending ? '처리 중...' : '노쇼로 처리'}
         </Button>
       }
-    />
+    >
+      {schedule.checkinAt != null && (
+        <p className="mt-2 text-base text-text-sub">
+          {`작업자가 ${formatDateTime(schedule.checkinAt).slice(-TIME_LENGTH)}에 출근을 신고했습니다. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙습니다.`}
+        </p>
+      )}
+    </GlassModal>
   );
 }
 
@@ -106,52 +120,72 @@ function Attendance({ application }: { application: ApplicationView }) {
             now,
           );
           return (
-            <tr key={schedule.id}>
-              <Td>{schedule.workDate}</Td>
-              <Td>
-                <Badge {...ATTENDANCE[schedule.attendance]} />
-              </Td>
-              <Td>
-                <div className="flex flex-wrap items-center gap-2">
-                  {schedule.checkedBy === 'SYSTEM' && (
-                    <span className="text-text-sub">자동 처리</span>
-                  )}
-                  {actions.attend === 'beforeWorkDate' && (
-                    <Button variant="secondary" disabled>
-                      작업일 전
-                    </Button>
-                  )}
-                  {actions.attend === 'enabled' && (
-                    <Button
-                      disabled={mark.isPending}
-                      onClick={() =>
-                        mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
-                      }
-                    >
-                      출근
-                    </Button>
-                  )}
-                  {actions.noShow === 'enabled' && (
-                    <Button
-                      variant="secondary"
-                      disabled={mark.isPending}
-                      onClick={() => setConfirming(schedule)}
-                    >
-                      노쇼
-                    </Button>
-                  )}
-                  {typeof actions.noShow === 'object' && (
-                    <Button variant="secondary" disabled>
-                      {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
-                    </Button>
-                  )}
-                </div>
-              </Td>
-            </tr>
+            <Fragment key={schedule.id}>
+              <tr>
+                <Td>{schedule.workDate}</Td>
+                <Td>
+                  <Badge {...ATTENDANCE[schedule.attendance]} />
+                </Td>
+                <Td>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <ScheduleNotes schedule={schedule} />
+                    {schedule.attendance === 'DISPUTED' && (
+                      <span className="text-text-sub">관리자 확인 중</span>
+                    )}
+                    {actions.attend === 'beforeWorkDate' && (
+                      <Button variant="secondary" disabled>
+                        작업일 전
+                      </Button>
+                    )}
+                    {actions.attend === 'enabled' && (
+                      <Button
+                        disabled={mark.isPending}
+                        onClick={() =>
+                          mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
+                        }
+                      >
+                        출근
+                      </Button>
+                    )}
+                    {actions.noShow === 'enabled' && (
+                      <Button
+                        variant="secondary"
+                        disabled={mark.isPending}
+                        onClick={() => setConfirming(schedule)}
+                      >
+                        노쇼
+                      </Button>
+                    )}
+                    {typeof actions.noShow === 'object' && (
+                      <Button variant="secondary" disabled>
+                        {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
+                      </Button>
+                    )}
+                  </div>
+                </Td>
+              </tr>
+              {schedule.checkinCode != null && (
+                <tr>
+                  <Td colSpan={COLUMNS.length}>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="font-semibold tabular-nums">{`현장 확인 코드 ${schedule.checkinCode}`}</span>
+                      <span className="text-text-sub">{CODE_NOTICE}</span>
+                    </div>
+                  </Td>
+                </tr>
+              )}
+            </Fragment>
           );
         })}
       </Table>
-      <p className="text-sm text-text-sub">{NOTICE}</p>
+      <div className="flex flex-col gap-1 text-sm text-text-sub">
+        <p>{NOTICE}</p>
+        <p>{DISPUTE_NOTICE}</p>
+      </div>
+      {mark.data?.applicationStatus === 'ACCEPTED' &&
+        mark.data.schedule.workDate === application.job.lastWorkDate && (
+          <p className="text-sm text-text-sub">{AFTER_NO_SHOW_NOTICE}</p>
+        )}
       {mark.data?.settlementId != null && (
         <Link to="/my/settlements?as=POSTER" className={LINK}>
           정산 보기

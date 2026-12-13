@@ -432,20 +432,21 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
   it('[APP-04] (E-20) Given checkinCode 482913인 오늘 근무, When 렌더, Then 그 행 아래 "현장 확인 코드 482913"과 안내 문장이 보인다. checkinCode가 null이면 없다', async () => {
     enter(
       attendanceApi({
-        schedules: [TODAY, schedule(604, '2026-12-13', { checkinCode: null })].map((item, index) =>
-          index === 0 ? { ...item, checkinCode: '482913' } : item,
-        ),
+        schedules: [
+          schedule(603, '2026-12-12', { checkinCode: '482913' }),
+          schedule(604, '2026-12-13', { checkinCode: null }),
+        ],
       }),
     );
     const todayRow = await row('2026-12-12');
 
     const below = todayRow.nextElementSibling;
-    expect(below).not.toBeNull();
-    expect(within(below as HTMLElement).getByText('현장 확인 코드 482913')).toBeVisible();
+    if (!(below instanceof HTMLElement)) {
+      throw new Error('코드 행이 없습니다.');
+    }
+    expect(within(below).getByText('현장 확인 코드 482913')).toBeVisible();
     expect(
-      within(below as HTMLElement).getByText(
-        '작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.',
-      ),
+      within(below).getByText('작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.'),
     ).toBeVisible();
     expect(screen.getAllByText(/현장 확인 코드 /)).toHaveLength(1);
   });

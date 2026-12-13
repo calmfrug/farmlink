@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within, type BoundFunctions, type queries } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -430,7 +430,7 @@ function workApi({
   };
 }
 
-async function expand(): Promise<ReturnType<typeof within>> {
+async function expand(): Promise<BoundFunctions<typeof queries>> {
   const user = userEvent.setup();
   const cells = within(await row('배 수확 일손'));
   await user.click(cells.getByRole('button', { name: '근무일' }));
