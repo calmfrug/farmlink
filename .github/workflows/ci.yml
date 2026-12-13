@@ -186,6 +186,7 @@ jobs:
           BEFORE: ${{ github.event.before }}
         run: |
           python3 scripts/test_check_ratchet.py
+          python3 scripts/test_check_traceability.py
           if [ -n "$BASE_REF" ]; then
             git fetch --depth=1 origin "$BASE_REF" && base=FETCH_HEAD
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then

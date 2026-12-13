@@ -18,6 +18,8 @@ PRD의 요구사항 표(`| MEM-01 | ... | P1 |`)에서 P1/P2 ID를 읽고,
   --prd PATH         PRD 경로를 직접 지정
   --export-ids PATH  PRD에서 ID 목록(`ID<TAB>P1|P2`)을 만들어 PATH에 쓴다. 보통 .github/requirement-ids.txt
   --check-export     .github/requirement-ids.txt가 PRD와 다르면 exit 1 (PRD 없으면 건너뜀)
+.github/trace-pending(한 줄에 ID 하나, #은 주석)의 ID는 아직 구현하지 않은 P1이라 enforce에서 빼고(ADR-051),
+그 ID에 [ID] 테스트가 생기면 목록에서 지우라고 exit 1이다. --ids 검사는 목록과 무관하다.
 추적 대상은 요구사항 표의 AAA-NN 형식 ID(P1/P2)뿐이다. E-xx 규칙은 추적하지 않는다.
 """
 import argparse
@@ -32,6 +34,7 @@ ROW_RE = re.compile(r"^\|\s*([A-Z]{2,5}-\d{2,3})\s*\|.*\|\s*(P[12])\s*\|\s*$")
 
 
 IDS_FILE = ROOT / ".github" / "requirement-ids.txt"
+PENDING_FILE = ROOT / ".github" / "trace-pending"
 HEADER = "# docs/PRD.md에서 생성. 직접 고치지 말 것"
 
 
@@ -74,6 +77,18 @@ def parse_requirements(prd):
         if m:
             reqs[m.group(1)] = m.group(2)
     return reqs
+
+
+def parse_pending(path=None):
+    path = path or PENDING_FILE
+    if not path.is_file():
+        return set()
+    ids = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            ids.add(line)
+    return ids
 
 
 def parse_ids_file(path):
@@ -218,20 +233,30 @@ def main():
         print(f"{rid:<8} {pri:<4} {'있음' if n else '없음':<6} {n}")
 
     lost = sorted(set(covered_at(args.base, reqs, paths)) - set(files_by_id)) if args.base else []
+    pending = parse_pending()
+    stale = sorted(i for i in pending if i not in reqs or reqs[i] != "P1")
+    done = sorted(i for i in pending if i in files_by_id)
     p1 = [r for r, p in reqs.items() if p == "P1"]
-    missing = [r for r in p1 if r not in files_by_id]
+    missing = [r for r in p1 if r not in files_by_id and r not in pending]
+    waiting = [r for r in p1 if r not in files_by_id and r in pending]
     print(f"\nP1 {len(p1) - len(missing)}/{len(p1)} 커버, P2 "
           f"{sum(1 for r, p in reqs.items() if p == 'P2' and r in files_by_id)}/"
           f"{sum(1 for p in reqs.values() if p == 'P2')} 커버")
     if lost:
         print(f"{args.base}에서는 테스트가 있었는데 지금 없는 ID: " + ", ".join(lost))
         print("[ID] 표기를 지우거나 바꾼 테스트를 되돌리거나, 요구사항이 빠졌으면 PRD를 먼저 고친다.")
+    if waiting:
+        print("구현 전이라 강제에서 뺀 P1(.github/trace-pending): " + ", ".join(waiting))
+    if done:
+        print("테스트가 생긴 ID가 .github/trace-pending에 남아 있다. 그 줄을 지운다: " + ", ".join(done))
+    if stale:
+        print(".github/trace-pending에 PRD의 P1이 아닌 ID가 있다. 그 줄을 지운다: " + ", ".join(stale))
     if missing:
         print("테스트 없는 P1: " + ", ".join(missing))
         if enforce:
             return 1
         print("(report-only 모드: 실패 처리하지 않음)")
-    return 1 if lost else 0
+    return 1 if (lost or done or stale) else 0
 
 
 if __name__ == "__main__":
