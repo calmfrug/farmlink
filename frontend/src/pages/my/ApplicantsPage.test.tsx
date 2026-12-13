@@ -523,7 +523,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     enter(withReportApi(applicantsApi(), sent));
     const cells = within(await row('이영희'));
 
-    await user.click(cells.getByRole('button', { name: '신고하기' }));
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    await user.click(cells.getByRole('menuitem', { name: '신고하기' }));
     const dialog = within(screen.getByRole('dialog'));
     await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
@@ -537,5 +538,40 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
+  });
+
+  it('[RPT-01] Given 행의 [더보기], When 확인, Then aria-haspopup="menu"이고 열기 전에는 메뉴와 [신고하기]가 없다', async () => {
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    expect(cells.getByRole('button', { name: '더보기' })).toHaveAttribute('aria-haspopup', 'menu');
+    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
+    expect(cells.queryByRole('button', { name: '신고하기' })).not.toBeInTheDocument();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When [신고하기] 항목 선택, Then 메뉴가 닫히고 신고 모달이 열린다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+
+    await user.click(cells.getByRole('button', { name: '더보기' }));
+    expect(cells.getByRole('menu')).toBeVisible();
+    await user.click(cells.getByRole('menuitem', { name: '신고하기' }));
+
+    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeVisible();
+  });
+
+  it('[RPT-01] Given 행 메뉴가 열림, When Esc, Then 메뉴가 닫히고 트리거에 포커스가 돌아온다', async () => {
+    const user = userEvent.setup();
+    enter(withReportApi(applicantsApi(), []));
+    const cells = within(await row('이영희'));
+    const trigger = cells.getByRole('button', { name: '더보기' });
+
+    await user.click(trigger);
+    await user.keyboard('{Escape}');
+
+    expect(cells.queryByRole('menu')).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });
