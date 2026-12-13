@@ -83,8 +83,13 @@ export function PasswordForm() {
         onBlur={() => form.blur('newPasswordConfirm')}
         error={form.errors.newPasswordConfirm}
       />
-      <Button type="submit" className="self-end" disabled={changePassword.isPending}>
-        {changePassword.isPending ? '처리 중...' : '변경'}
+      <Button
+        pending={changePassword.isPending}
+        type="submit"
+        className="self-end"
+        disabled={changePassword.isPending}
+      >
+        변경
       </Button>
     </form>
   );

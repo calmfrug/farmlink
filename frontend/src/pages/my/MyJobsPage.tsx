@@ -42,12 +42,13 @@ function DeleteModal({ jobId, onClose }: { jobId: number; onClose: () => void })
       onClose={onClose}
       actions={
         <Button
+          pending={remove.isPending}
           variant="danger"
           className="flex-1"
           disabled={remove.isPending}
           onClick={() => remove.mutate(jobId, { onSettled: onClose })}
         >
-          {remove.isPending ? '처리 중...' : '삭제'}
+          삭제
         </Button>
       }
     />

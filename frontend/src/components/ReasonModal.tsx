@@ -80,8 +80,15 @@ export function ReasonModal({
       closeDisabled={pending}
       onClose={onClose}
       actions={
-        <Button type="submit" form={formId} variant="danger" className="flex-1" disabled={pending}>
-          {pending ? '처리 중...' : confirmLabel}
+        <Button
+          pending={pending}
+          type="submit"
+          form={formId}
+          variant="danger"
+          className="flex-1"
+          disabled={pending}
+        >
+          {confirmLabel}
         </Button>
       }
     >

@@ -12,12 +12,13 @@ export function CloseSeekerPostModal({ postId, onClose }: { postId: number; onCl
       onClose={onClose}
       actions={
         <Button
+          pending={close.isPending}
           variant="danger"
           className="flex-1"
           disabled={close.isPending}
           onClick={() => close.mutate(postId, { onSettled: onClose })}
         >
-          {close.isPending ? '처리 중...' : '마감'}
+          마감
         </Button>
       }
     />

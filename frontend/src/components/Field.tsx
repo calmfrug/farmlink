@@ -1,20 +1,15 @@
+import { Field as SeedField } from '@seed-design/react';
 import { useId, type ReactNode } from 'react';
-import { LABEL } from './styles';
-
-type FieldControl = {
-  id: string;
-  invalid: boolean;
-  'aria-invalid': true | undefined;
-  'aria-describedby': string | undefined;
-};
 
 type FieldProps = {
   label: string;
   error?: string | null;
   hint?: string;
   className?: string;
+  mark?: 'required' | 'optional';
+  count?: { current: number; max: number };
   describedBy?: string;
-  children: (control: FieldControl) => ReactNode;
+  children: (control: { id: string; 'aria-describedby': string | undefined }) => ReactNode;
 };
 
 function joinIds(...ids: (string | undefined)[]): string | undefined {
@@ -22,37 +17,46 @@ function joinIds(...ids: (string | undefined)[]): string | undefined {
   return joined === '' ? undefined : joined;
 }
 
-export function Field({ label, error, hint, className, describedBy, children }: FieldProps) {
+export function Field({
+  label,
+  error,
+  hint,
+  className,
+  mark,
+  count,
+  describedBy,
+  children,
+}: FieldProps) {
   const id = useId();
-  const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
+  const errorId = `${id}-error`;
+  const labelFor = { htmlFor: id };
   const invalid = error !== undefined && error !== null && error !== '';
   const hintShown = hint !== undefined && hint !== '' && !invalid;
   return (
-    <div className={className}>
-      <label htmlFor={id} className={LABEL}>
-        {label}
-      </label>
+    <SeedField.Root invalid={invalid} required={mark === 'required'} className={className}>
+      <SeedField.Header>
+        <SeedField.Label {...labelFor}>
+          {label}
+          {mark === 'required' && <SeedField.RequiredIndicator />}
+          {mark === 'optional' && <SeedField.IndicatorText>선택</SeedField.IndicatorText>}
+        </SeedField.Label>
+      </SeedField.Header>
       {children({
         id,
-        invalid,
-        'aria-invalid': invalid ? true : undefined,
         'aria-describedby': joinIds(
           describedBy,
-          invalid ? errorId : undefined,
           hintShown ? hintId : undefined,
+          invalid ? errorId : undefined,
         ),
       })}
-      {hintShown && (
-        <p id={hintId} className="mt-2 text-sm text-text-sub">
-          {hint}
-        </p>
+      {(hintShown || invalid || count !== undefined) && (
+        <SeedField.Footer>
+          {hintShown && <SeedField.Description id={hintId}>{hint}</SeedField.Description>}
+          {invalid && <SeedField.ErrorMessage id={errorId}>{error}</SeedField.ErrorMessage>}
+          {count !== undefined && <SeedField.CharacterCount {...count} />}
+        </SeedField.Footer>
       )}
-      {invalid && (
-        <p id={errorId} className="mt-2 text-sm text-danger">
-          {error}
-        </p>
-      )}
-    </div>
+    </SeedField.Root>
   );
 }

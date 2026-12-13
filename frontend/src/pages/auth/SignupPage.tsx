@@ -234,8 +234,14 @@ export function SignupPage() {
           error={form.errors.agreePrivacy}
           onChange={(checked) => form.change('agreePrivacy', checked)}
         />
-        <Button type="submit" size="lg" className="w-full" disabled={signup.isPending}>
-          {signup.isPending ? '처리 중...' : '가입하기'}
+        <Button
+          pending={signup.isPending}
+          type="submit"
+          size="lg"
+          className="w-full"
+          disabled={signup.isPending}
+        >
+          가입하기
         </Button>
       </form>
     </section>

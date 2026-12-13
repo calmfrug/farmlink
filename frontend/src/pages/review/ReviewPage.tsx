@@ -127,8 +127,8 @@ function ReviewForm({
         error={form.errors.comment}
       />
       <div>
-        <Button type="submit" disabled={locked}>
-          {create.isPending ? '처리 중...' : '저장'}
+        <Button pending={create.isPending} type="submit" disabled={locked}>
+          저장
         </Button>
       </div>
     </form>

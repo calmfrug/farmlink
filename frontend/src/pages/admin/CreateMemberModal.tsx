@@ -94,8 +94,14 @@ export function CreateMemberModal({
       closeDisabled={create.isPending}
       onClose={onClose}
       actions={
-        <Button type="submit" form={formId} className="flex-1" disabled={create.isPending}>
-          {create.isPending ? '처리 중...' : '등록'}
+        <Button
+          pending={create.isPending}
+          type="submit"
+          form={formId}
+          className="flex-1"
+          disabled={create.isPending}
+        >
+          등록
         </Button>
       }
     >

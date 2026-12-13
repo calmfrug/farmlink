@@ -49,11 +49,12 @@ function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void })
       onClose={onClose}
       actions={
         <Button
+          pending={accept.isPending}
           className="flex-1"
           disabled={accept.isPending}
           onClick={() => accept.mutate(item.id, { onSettled: onClose })}
         >
-          {accept.isPending ? '처리 중...' : '수락'}
+          수락
         </Button>
       }
     />
@@ -71,12 +72,13 @@ function DeclineModal({ item, onClose }: { item: JobOffer; onClose: () => void }
       onClose={onClose}
       actions={
         <Button
+          pending={decline.isPending}
           variant="danger"
           className="flex-1"
           disabled={decline.isPending}
           onClick={() => decline.mutate(item.id, { onSettled: onClose })}
         >
-          {decline.isPending ? '처리 중...' : '거절'}
+          거절
         </Button>
       }
     />

@@ -13,7 +13,7 @@ import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button, buttonClass } from '../../components/Button';
+import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
 import { Pagination } from '../../components/Pagination';
@@ -74,11 +74,12 @@ function AcceptModal({
       onClose={onClose}
       actions={
         <Button
+          pending={accept.isPending}
           className="flex-1"
           disabled={accept.isPending}
           onClick={() => accept.mutate(item.id, { onSettled: onClose })}
         >
-          {accept.isPending ? '처리 중...' : '수락'}
+          수락
         </Button>
       }
     />
@@ -214,17 +215,16 @@ function RowMenu({ onReport }: { onReport: () => void }) {
 
   return (
     <>
-      <button
+      <Button
         ref={trigger}
-        type="button"
-        className={buttonClass('secondary')}
+        variant="secondary"
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
         onClick={toggle}
       >
         더보기
-      </button>
+      </Button>
       {anchor !== null &&
         createPortal(
           <div

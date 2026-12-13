@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { LINK, SURFACE_PANEL } from './styles';
+import { ResultSection } from '../../seed-design/ui/result-section';
 
 type EmptyStateProps = {
   message: string;
@@ -22,21 +22,29 @@ function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
 export function EmptyState({ message, link, children }: EmptyStateProps) {
   const onClick = link?.onClick;
   return (
-    <div className={SURFACE_PANEL}>
-      <p>{message}</p>
-      {link && (
-        <Link
-          to={link.to}
-          onClick={(event) => {
-            if (onClick && opensInPlace(event)) {
-              onClick();
-            }
-          }}
-          className={`mt-4 inline-block ${LINK}`}
-        >
-          {link.label}
-        </Link>
-      )}
+    <div className="rounded-2xl bg-white py-6">
+      <ResultSection
+        size="medium"
+        title={message}
+        titleAs="h2"
+        primaryActionProps={
+          link && {
+            asChild: true,
+            children: (
+              <Link
+                to={link.to}
+                onClick={(event) => {
+                  if (onClick && opensInPlace(event)) {
+                    onClick();
+                  }
+                }}
+              >
+                {link.label}
+              </Link>
+            ),
+          }
+        }
+      />
       {children}
     </div>
   );

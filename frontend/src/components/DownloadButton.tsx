@@ -19,6 +19,7 @@ export function DownloadButton({
   const download = useDownload();
   return (
     <Button
+      pending={download.isPending}
       variant="secondary"
       disabled={disabled || download.isPending}
       onClick={() => {
@@ -26,7 +27,7 @@ export function DownloadButton({
         download.mutate(request, onError === undefined ? {} : { onError });
       }}
     >
-      {download.isPending ? '처리 중...' : label}
+      {label}
     </Button>
   );
 }

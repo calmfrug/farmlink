@@ -239,12 +239,13 @@ function SeekerPostForm({
           취소
         </Button>
         <Button
+          pending={pending}
           type="submit"
           size="lg"
           className="flex-1"
           disabled={pending || unchanged(form.values)}
         >
-          {pending ? '처리 중...' : submitLabel}
+          {submitLabel}
         </Button>
       </div>
     </form>

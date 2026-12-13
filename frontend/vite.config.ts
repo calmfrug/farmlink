@@ -14,7 +14,7 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     setupFiles: ['./vitest.setup.ts'],
-    server: { deps: { inline: ['@seed-design/tailwind3-plugin'] } },
+    server: { deps: { inline: [/@seed-design\//] } },
     css: { include: [/glass\.css/] },
   },
 });

@@ -1,19 +1,18 @@
 import type { BadgeLabel, Tone } from '../lib/labels';
+import { Badge as SeedBadge } from '../../seed-design/ui/badge';
 
-const TONE: Record<Tone, string> = {
-  accent: 'bg-accent-soft text-accent',
-  success: 'bg-success-soft text-success',
-  warning: 'bg-warning-soft text-warning',
-  danger: 'bg-danger-soft text-danger',
-  neutral: 'bg-neutral-soft text-neutral',
-};
+const TONE = {
+  accent: 'brand',
+  success: 'positive',
+  warning: 'warning',
+  danger: 'critical',
+  neutral: 'neutral',
+} as const satisfies Record<Tone, string>;
 
 export function Badge({ label, tone }: BadgeLabel) {
   return (
-    <span
-      className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${TONE[tone]}`}
-    >
+    <SeedBadge variant="weak" size="large" tone={TONE[tone]}>
       {label}
-    </span>
+    </SeedBadge>
   );
 }

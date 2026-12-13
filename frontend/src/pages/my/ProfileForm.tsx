@@ -110,8 +110,13 @@ export function ProfileForm({ me }: { me: Me }) {
           <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
         )}
       </div>
-      <Button type="submit" className="self-end" disabled={update.isPending}>
-        {update.isPending ? '처리 중...' : '저장'}
+      <Button
+        pending={update.isPending}
+        type="submit"
+        className="self-end"
+        disabled={update.isPending}
+      >
+        저장
       </Button>
     </form>
   );

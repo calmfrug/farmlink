@@ -57,11 +57,11 @@ describe('LandingPage', () => {
     ]);
   });
 
-  it('(ID 없음) Given 랜딩, When 렌더, Then primary(bg-accent) 링크·버튼은 공고 둘러보기 하나다', async () => {
+  it('(ID 없음) Given 랜딩, When 렌더, Then primary(brandSolid) 링크·버튼은 공고 둘러보기 하나다', async () => {
     await renderLanding();
 
     const primaries = Array.from(document.querySelectorAll('a, button')).filter((element) =>
-      element.classList.contains('bg-accent'),
+      element.classList.contains('seed-action-button--variant_brandSolid'),
     );
 
     expect(primaries.map((element) => element.textContent)).toEqual(['공고 둘러보기']);

@@ -80,13 +80,14 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
       onClose={onClose}
       actions={
         <Button
+          pending={create.isPending}
           type="submit"
           form={formId}
           variant="danger"
           className="flex-1"
           disabled={create.isPending || reasons.isError}
         >
-          {create.isPending ? '처리 중...' : '신고하기'}
+          신고하기
         </Button>
       }
     >

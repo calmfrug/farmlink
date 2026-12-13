@@ -110,12 +110,13 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
       onClose={onClose}
       actions={
         <Button
+          pending={send.isPending}
           type="submit"
           form={formId}
           className="flex-1"
           disabled={send.isPending || jobPostId === null}
         >
-          {send.isPending ? '처리 중...' : '제안 보내기'}
+          제안 보내기
         </Button>
       }
     >

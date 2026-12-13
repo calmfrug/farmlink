@@ -1,16 +1,17 @@
+import { ResultSection } from '../../seed-design/ui/result-section';
 import { errorView } from '../lib/errors';
-import { Button } from './Button';
-import { SURFACE_PANEL } from './styles';
 
 type AreaErrorProps = { error: unknown; onRetry: () => void };
 
 export function AreaError({ error, onRetry }: AreaErrorProps) {
   return (
-    <div className={SURFACE_PANEL}>
-      <p className="text-danger">{errorView(error, 'query').message}</p>
-      <Button variant="secondary" className="mt-4" onClick={onRetry}>
-        다시 시도
-      </Button>
+    <div className="rounded-2xl bg-white py-6">
+      <ResultSection
+        size="medium"
+        title={errorView(error, 'query').message}
+        titleAs="h2"
+        primaryActionProps={{ onClick: onRetry, children: '다시 시도' }}
+      />
     </div>
   );
 }

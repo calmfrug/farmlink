@@ -54,8 +54,14 @@ function NoShowModal({
       closeDisabled={pending}
       onClose={onClose}
       actions={
-        <Button variant="danger" className="flex-1" disabled={pending} onClick={onConfirm}>
-          {pending ? '처리 중...' : '노쇼로 처리'}
+        <Button
+          pending={pending}
+          variant="danger"
+          className="flex-1"
+          disabled={pending}
+          onClick={onConfirm}
+        >
+          노쇼로 처리
         </Button>
       }
     >

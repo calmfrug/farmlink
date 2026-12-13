@@ -37,11 +37,16 @@ function enter(path: string, session: Session) {
 
 describe('라우트 가드', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given me를 받기 전, When 보호 경로 렌더, Then 스켈레톤이 보인다', () => {
+  it('(ID 없음) Given me를 받기 전, When 보호 경로 렌더하고 1초가 지남, Then 스켈레톤이 보인다', () => {
+    vi.useFakeTimers();
     enter('/my/jobs', 'pending');
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
 
     expect(screen.getByRole('status', { name: '불러오는 중' })).toBeVisible();
     expect(screen.queryByText('내 공고 화면')).not.toBeInTheDocument();

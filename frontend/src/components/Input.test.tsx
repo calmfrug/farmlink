@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
 import { Input } from './Input';
+import { Textarea } from './Textarea';
 
 describe('Input', () => {
   it('(ID 없음) Given Input에 오류, When 렌더, Then aria-invalid="true"이고 오류 문구가 aria-describedby로 연결된다', () => {
@@ -35,5 +37,21 @@ describe('Input', () => {
 
     expect(screen.getByLabelText('비밀번호')).not.toHaveAttribute('aria-describedby');
     expect(document.querySelector('p')).toBeNull();
+  });
+
+  it('(ID 없음) Given 길이 제한이 있는 Textarea, When 글자를 침, Then 아래 줄 오른쪽에 {길이}/{최대}가 보인다', async () => {
+    render(<Textarea label="사유" maxLength={10} />);
+
+    const count = screen.getByText('/10').parentElement;
+    expect(count).toHaveTextContent('0/10');
+    await userEvent.type(screen.getByLabelText('사유'), '가나다');
+
+    expect(count).toHaveTextContent('3/10');
+  });
+
+  it('(ID 없음) Given 길이 제한이 없는 Textarea, When 렌더, Then 글자 수가 보이지 않는다', () => {
+    render(<Textarea label="사유" />);
+
+    expect(screen.queryByText(/^\/\d+$/)).not.toBeInTheDocument();
   });
 });

@@ -37,12 +37,13 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
       onClose={onClose}
       actions={
         <Button
+          pending={cancel.isPending}
           variant="danger"
           className="flex-1"
           disabled={cancel.isPending}
           onClick={() => cancel.mutate(item.id, { onSettled: onClose })}
         >
-          {cancel.isPending ? '처리 중...' : '철회'}
+          철회
         </Button>
       }
     />

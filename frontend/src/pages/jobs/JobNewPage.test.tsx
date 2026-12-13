@@ -370,7 +370,7 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록 요청' }));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '처리 중...' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '등록 요청' })).toBeDisabled());
     expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
   });
 

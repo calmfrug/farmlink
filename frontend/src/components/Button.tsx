@@ -1,43 +1,55 @@
-import type { ComponentPropsWithoutRef } from 'react';
-import { PRESS, TRANSITION } from './styles';
+import type { ComponentPropsWithRef } from 'react';
+import { Link, type LinkProps } from 'react-router-dom';
+import { ActionButton } from '../../seed-design/ui/action-button';
 
-type ButtonProps = ComponentPropsWithoutRef<'button'> & {
-  variant?: 'primary' | 'secondary' | 'danger';
-  size?: 'md' | 'lg';
-};
+type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost';
+type ButtonSize = 'sm' | 'md' | 'lg';
 
-const BASE =
-  'inline-flex items-center justify-center rounded-xl font-semibold disabled:cursor-not-allowed disabled:opacity-50 disabled:active:scale-100';
+type ButtonStyle = { variant?: ButtonVariant; size?: ButtonSize };
+
+type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'color'> &
+  ButtonStyle & { pending?: boolean };
 
 const VARIANT = {
-  primary:
-    'bg-accent text-white hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
-  secondary:
-    'bg-tint text-text hover:bg-tint-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
-  danger:
-    'bg-danger text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 disabled:hover:opacity-50',
+  primary: 'brandSolid',
+  secondary: 'neutralWeak',
+  danger: 'criticalSolid',
+  outline: 'neutralOutline',
+  ghost: 'ghost',
 } as const;
 
-const SIZE = {
-  md: 'h-10 px-4 text-sm',
-  lg: 'h-14 px-6 text-base',
-} as const;
-
-export function buttonClass(
-  variant: keyof typeof VARIANT = 'primary',
-  size: keyof typeof SIZE = 'md',
-): string {
-  return `${BASE} ${VARIANT[variant]} ${SIZE[size]} ${TRANSITION} ${PRESS}`;
-}
+const SIZE = { sm: 'small', md: 'medium', lg: 'large' } as const;
 
 export function Button({
   variant = 'primary',
   size = 'md',
   type = 'button',
-  className = '',
+  pending = false,
+  disabled = false,
   ...rest
 }: ButtonProps) {
   return (
-    <button type={type} className={`${buttonClass(variant, size)} ${className}`.trim()} {...rest} />
+    <ActionButton
+      {...rest}
+      type={type}
+      variant={VARIANT[variant]}
+      size={SIZE[size]}
+      loading={pending}
+      disabled={disabled || pending}
+      aria-busy={pending ? true : undefined}
+    />
+  );
+}
+
+export function LinkButton({
+  variant = 'primary',
+  size = 'md',
+  children,
+  ...rest
+}: LinkProps & ButtonStyle) {
+  return (
+    <ActionButton asChild variant={VARIANT[variant]} size={SIZE[size]}>
+      <Link {...rest}>{children}</Link>
+    </ActionButton>
   );
 }

@@ -1,12 +1,14 @@
+import { TextField } from '@seed-design/react';
 import type { ComponentPropsWithoutRef } from 'react';
 import { Field } from './Field';
-import { fieldClass } from './styles';
 
-type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'className'> & {
+type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'className' | 'size'> & {
   label: string;
   error?: string | null;
   hint?: string;
   className?: string;
+  size?: 'medium' | 'large';
+  mark?: 'required' | 'optional';
 };
 
 export function Input({
@@ -14,13 +16,24 @@ export function Input({
   error,
   hint,
   className,
+  size = 'large',
+  mark,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps) {
   return (
-    <Field label={label} error={error} hint={hint} className={className} describedBy={describedBy}>
-      {({ invalid, ...control }) => (
-        <input {...rest} {...control} className={`${fieldClass(invalid)} h-12`} />
+    <Field
+      label={label}
+      error={error}
+      hint={hint}
+      className={className}
+      mark={mark}
+      describedBy={describedBy}
+    >
+      {(control) => (
+        <TextField.Root size={size} variant="outline">
+          <TextField.Input {...rest} {...control} />
+        </TextField.Root>
       )}
     </Field>
   );

@@ -395,7 +395,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       await user.click(screen.getByRole('button', { name: '지원하기' }));
       expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
-      const pending = screen.getByRole('button', { name: /^(지원하기|처리 중\.\.\.)$/ });
+      const pending = screen.getByRole('button', { name: '지원하기' });
       await user.click(pending);
 
       expect(pending).toBeDisabled();
@@ -428,7 +428,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       await user.click(dialog.getByRole('button', { name: '지원 취소' }));
       expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
-      const pending = dialog.getByRole('button', { name: /^(지원 취소|처리 중\.\.\.)$/ });
+      const pending = dialog.getByRole('button', { name: '지원 취소' });
       await user.click(pending);
 
       expect(pending).toBeDisabled();
