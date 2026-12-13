@@ -7,6 +7,7 @@ const ADMIN_MENU = [
   { to: '/admin', label: '대시보드' },
   { to: '/admin/members', label: '회원 목록' },
   { to: '/admin/jobs', label: '공고 목록' },
+  { to: '/admin/seeker-posts', label: '구직 글 목록' },
   { to: '/admin/reports', label: '신고 목록' },
   { to: '/admin/disputes', label: '출근 이의 목록' },
   { to: '/admin/blocks', label: '차단 목록' },

@@ -1,4 +1,5 @@
 import { useId, type FormEvent } from 'react';
+import { ApiError, type ErrorCode } from '../api/client';
 import { showsInForm } from '../lib/errors';
 import { useForm } from '../lib/useForm';
 import { optionalReasonRule, reasonRule, type Rules } from '../lib/validation';
@@ -26,6 +27,7 @@ type ReasonModalProps = {
   mode: 'required' | 'optional';
   confirmLabel: string;
   pending: boolean;
+  showMessageFor?: readonly ErrorCode[];
   onConfirm: (reason: string, options: ConfirmOptions) => void;
   onClose: () => void;
 };
@@ -37,6 +39,7 @@ export function ReasonModal({
   mode,
   confirmLabel,
   pending,
+  showMessageFor = [],
   onConfirm,
   onClose,
 }: ReasonModalProps) {
@@ -52,6 +55,14 @@ export function ReasonModal({
     onConfirm(form.values.reason, {
       onSuccess: onClose,
       onError: (error) => {
+        if (
+          error instanceof ApiError &&
+          error.code !== null &&
+          showMessageFor.includes(error.code)
+        ) {
+          form.showFormError(error.message);
+          return;
+        }
         if (showsInForm(error)) {
           form.showError(error, element);
           return;

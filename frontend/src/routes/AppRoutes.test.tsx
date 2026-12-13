@@ -73,7 +73,7 @@ describe('AppRoutes', () => {
     },
   );
 
-  it('[APP-04] Given ADMIN, When 관리자 레이아웃 렌더, Then 관리자 사이드바가 6절 "라우트 가드"의 관리자 메뉴 순서로 보인다', async () => {
+  it('[APP-04][SEK-05] Given ADMIN, When 관리자 레이아웃 렌더, Then 관리자 사이드바가 6절 "라우트 가드"의 관리자 메뉴 순서로 보인다', async () => {
     enter('/admin', 'ADMIN');
 
     const sidebar = await screen.findByRole('navigation', { name: '관리자 메뉴' });
@@ -82,6 +82,7 @@ describe('AppRoutes', () => {
       '대시보드',
       '회원 목록',
       '공고 목록',
+      '구직 글 목록',
       '신고 목록',
       '출근 이의 목록',
       '차단 목록',
