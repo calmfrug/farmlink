@@ -307,7 +307,6 @@
     FROM job_application a
     JOIN job_post j ON j.id = a.job_post_id
     WHERE a.status = 'ACCEPTED' AND j.last_work_date &lt;= #{lastWorkDate}
-      AND EXISTS (SELECT 1 FROM work_schedule s WHERE s.application_id = a.id)
       AND (
         EXISTS (SELECT 1 FROM work_schedule s
                 WHERE s.application_id = a.id AND s.attendance = 'PENDING')

@@ -20,12 +20,16 @@ public record WorkSchedule(
 
   private static final int DISPUTE_DEADLINE_DAYS = 3;
 
+  public static LocalDate disputeDeadline(LocalDate lastWorkDate) {
+    return lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS);
+  }
+
   public boolean reportedNoShow() {
     return attendance == Attendance.NO_SHOW && checkedBy == CheckedBy.POSTER && checkinAt != null;
   }
 
   public boolean disputable(LocalDate lastWorkDate, LocalDate today) {
-    return reportedNoShow() && !today.isAfter(lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS));
+    return reportedNoShow() && !today.isAfter(disputeDeadline(lastWorkDate));
   }
 
   public WorkSchedule withAttendance(

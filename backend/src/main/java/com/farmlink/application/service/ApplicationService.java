@@ -70,7 +70,6 @@ public class ApplicationService {
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
-  private static final int DISPUTE_DEADLINE_DAYS = 3;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int CHECKIN_CODE_BOUND = 1_000_000;
   private static final DateTimeFormatter WORK_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d");
@@ -510,7 +509,7 @@ public class ApplicationService {
       if (now.isBefore(schedule.workDate().atTime(job.getStartTime()))) {
         throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_START_TIME_REASON);
       }
-      if (now.toLocalDate().isAfter(job.getLastWorkDate().plusDays(DISPUTE_DEADLINE_DAYS))) {
+      if (now.toLocalDate().isAfter(WorkSchedule.disputeDeadline(job.getLastWorkDate()))) {
         throw new BusinessException(ErrorCode.INVALID_STATE, PAST_DISPUTE_DEADLINE_REASON);
       }
       if (schedule.checkinType() == CheckinType.CODE) {
