@@ -129,6 +129,7 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(memberStatus(memberId)).isEqualTo("WITHDRAWN");
     assertThat(create).isIn("201", "409 INVALID_STATE");
     assertThat(openCount(memberId)).isZero();
+    assertThat(closedCount(memberId)).isEqualTo(create.equals("201") ? 1 : 0);
   }
 
   private MockHttpServletRequestBuilder createRequest(MockHttpSession session) {
@@ -156,6 +157,13 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
       }
     }
     return status + " " + body;
+  }
+
+  private int closedCount(long memberId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM seeker_post WHERE member_id = ? AND status = 'CLOSED'",
+        Integer.class,
+        memberId);
   }
 
   private int openCount(long memberId) {

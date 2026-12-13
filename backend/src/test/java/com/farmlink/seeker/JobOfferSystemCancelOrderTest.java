@@ -1,7 +1,9 @@
 package com.farmlink.seeker;
 
+import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.mockito.Mockito.inOrder;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -32,5 +34,23 @@ class JobOfferSystemCancelOrderTest extends JobOfferApiBase {
     InOrder order = inOrder(applications, offers);
     order.verify(applications).cancelAppliedByMember(workerId);
     order.verify(offers).cancelOfferedByMember(workerId);
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 탈퇴 이벤트에서 구직 글 잠금(seeker_post)이 제안 취소(job_offer)보다 먼저 실행된다")
+  void withdrawLocksSeekerPostBeforeOffers() throws Exception {
+    JobOfferService offers = AopTestUtils.getUltimateTargetObject(jobOfferService);
+
+    mockMvc
+        .perform(
+            withToken(delete("/api/members/me"))
+                .session(worker)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"%s\"}".formatted(PASSWORD)))
+        .andExpect(status().isNoContent());
+
+    InOrder order = inOrder(seekerPostMapper, offers);
+    order.verify(seekerPostMapper).findOpenByMemberForUpdate(workerId);
+    order.verify(offers).cancelOfferedOfWorker(workerId);
   }
 }

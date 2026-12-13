@@ -96,6 +96,30 @@ class CloseRecruitingOfferBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[BAT-01] (E-26) 마감할 공고 2건, 취소할 APPLIED 지원 1건, 취소할 OFFERED 제안 2건이면 CLOSE_RECRUITING의 readCount와 writeCount가 모두 5다")
+  void closeRecruitingCountsCanceledOffers() {
+    long starting = job(TARGET);
+    long overdue = job(TARGET.minusDays(1));
+    long tomorrow = job(TARGET.plusDays(1));
+    ApplicationFixture.insert(jdbc, starting, worker, "APPLIED");
+    offer(starting);
+    offer(overdue);
+    offer(tomorrow);
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+                    + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
+                execution.getId()))
+        .containsEntry("READ_COUNT", 5L)
+        .containsEntry("WRITE_COUNT", 5L);
+  }
+
+  @Test
   @DisplayName("[BAT-01] 제안 취소가 실패하면 같은 Step의 공고 마감과 APPLIED 취소도 롤백되고 Step이 FAILED다")
   void offerCancelFailureRollsBackStep() {
     long starting = job(TARGET);
