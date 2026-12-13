@@ -23,7 +23,7 @@ import { isEntityId } from '../../lib/ids';
 const SCHEMA: ListSchema = { fields: {} };
 
 function MemberNotFound() {
-  return <StatusPage title="회원을 찾을 수 없습니다." link={{ to: '/jobs', label: '목록으로' }} />;
+  return <StatusPage title="회원을 찾을 수 없어요." link={{ to: '/jobs', label: '목록으로' }} />;
 }
 
 function Stat({ label, value }: { label: string; value: string }) {
@@ -76,7 +76,7 @@ function Reviews({ id }: { id: number }) {
     return <AreaError error={reviews.error} onRetry={() => void reviews.refetch()} />;
   }
   if (reviews.data.totalElements === 0) {
-    return <EmptyState message="받은 평가가 없습니다." />;
+    return <EmptyState message="받은 평가가 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -130,9 +130,13 @@ function MemberContent({ id }: { id: number }) {
   }
   return (
     <>
-      <Summary profile={profile.data} mine={profile.data.id === auth.me.id} />
-      <h2 className="text-xl font-bold text-fg-neutral">받은 평가</h2>
-      <Reviews id={id} />
+      <div className="flex flex-col gap-10">
+        <Summary profile={profile.data} mine={profile.data.id === auth.me.id} />
+        <div className="flex flex-col gap-4">
+          <h2 className="text-xl font-bold text-fg-neutral">받은 평가</h2>
+          <Reviews id={id} />
+        </div>
+      </div>
     </>
   );
 }

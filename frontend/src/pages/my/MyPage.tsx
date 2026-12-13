@@ -32,22 +32,24 @@ export function MyPage() {
   return (
     <div className={PAGE}>
       <PageHeader title="마이페이지" />
-      <MySection title="내 정보">
-        <ProfileForm me={me} onDirtyChange={setProfileDirty} />
-      </MySection>
-      <MySection title="비밀번호 변경">
-        <PasswordForm onDirtyChange={setPasswordDirty} />
-      </MySection>
-      {me.memberType === 'USER' && (
-        <>
-          <MySection title="등급">
-            <GradeSection me={me} />
-          </MySection>
-          <MySection title="탈퇴">
-            <WithdrawSection />
-          </MySection>
-        </>
-      )}
+      <div className="flex flex-col gap-10">
+        <MySection title="내 정보">
+          <ProfileForm me={me} onDirtyChange={setProfileDirty} />
+        </MySection>
+        <MySection title="비밀번호 변경">
+          <PasswordForm onDirtyChange={setPasswordDirty} />
+        </MySection>
+        {me.memberType === 'USER' && (
+          <>
+            <MySection title="등급">
+              <GradeSection me={me} />
+            </MySection>
+            <MySection title="탈퇴">
+              <WithdrawSection />
+            </MySection>
+          </>
+        )}
+      </div>
       {leaveGuard}
     </div>
   );
