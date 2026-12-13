@@ -78,6 +78,7 @@ public class ApplicationService {
   static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
+  private static final String ALREADY_APPLIED = "이미 이 공고에 지원했어요. 지원을 취소한 뒤 제안을 수락해 주세요.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int NOTICE_BEFORE_DAYS = 2;
@@ -419,9 +420,7 @@ public class ApplicationService {
     if (application.getStatus() != ApplicationStatus.APPLIED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    insertSchedules(applicationId, application.getApplicantId(), job);
-    mapper.accept(applicationId, now);
-    jobService.increaseAccepted(job);
+    confirm(applicationId, application.getApplicantId(), job, now);
     notificationService.notify(
         application.getApplicantId(),
         NotificationType.APPLICATION_ACCEPTED,
@@ -429,6 +428,27 @@ public class ApplicationService {
         applicationId,
         job.getTitle());
     return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
+  }
+
+  @Transactional
+  public Long acceptOffered(JobPost lockedJob, Long workerId, LocalDateTime acceptedAt) {
+    requireAcceptable(lockedJob, acceptedAt.toLocalDate());
+    if (mapper.existsActive(lockedJob.getId(), workerId)) {
+      throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_APPLIED);
+    }
+    if (mapper.existsRejected(lockedJob.getId(), workerId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    JobApplication application = JobApplication.apply(lockedJob.getId(), workerId, acceptedAt);
+    mapper.insert(application);
+    confirm(application.getId(), workerId, lockedJob, acceptedAt);
+    return application.getId();
+  }
+
+  private void confirm(Long applicationId, Long workerId, JobPost job, LocalDateTime now) {
+    insertSchedules(applicationId, workerId, job);
+    mapper.accept(applicationId, now);
+    jobService.increaseAccepted(job);
   }
 
   private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
