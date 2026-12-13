@@ -1,0 +1,211 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+const JOB = {
+  id: 101,
+  title: '사과 수확 일손 구합니다',
+  status: 'OPEN',
+  regionCode: '47',
+  regionName: '경북',
+  firstWorkDate: '2099-12-10',
+  lastWorkDate: '2099-12-14',
+  workDates: ['2099-12-10', '2099-12-12'],
+  dailyWage: 120000,
+  remainingHeadcount: 2,
+};
+
+const POSTER = {
+  id: 7,
+  name: '김농부',
+  gradeCode: 'GOOD',
+  avgRating: 4.6,
+  completedCount: 12,
+};
+
+const OFFERED = {
+  id: 61,
+  seekerPostId: 5,
+  status: 'OFFERED',
+  acceptable: true,
+  message: '와 주세요.',
+  offeredAt: '2099-12-02T10:15:00+09:00',
+  job: JOB,
+  poster: POSTER,
+  worker: null,
+};
+
+const BLOCKED = {
+  ...OFFERED,
+  id: 62,
+  acceptable: false,
+  job: { ...JOB, id: 102, title: '배 수확' },
+};
+
+type Sent = { method: string; url: string; body: unknown };
+
+function page(content: readonly unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+function offersApi({
+  items = [OFFERED],
+  afterAccept,
+  accept = () => json(200, { ...OFFERED, status: 'ACCEPTED' }),
+  sent = [],
+}: {
+  items?: readonly unknown[];
+  afterAccept?: readonly unknown[];
+  accept?: () => Response;
+  sent?: Sent[];
+} = {}): ApiHandler {
+  let answered = false;
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url.startsWith('/api/offers/received?')) {
+      sent.push(request);
+      return Promise.resolve(json(200, page(answered && afterAccept ? afterAccept : items)));
+    }
+    if (method === 'POST' && /^\/api\/offers\/\d+\/(accept|decline)$/.test(url)) {
+      sent.push(request);
+      answered = true;
+      return Promise.resolve(url.endsWith('/accept') ? accept() : json(200, OFFERED));
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, path = '/my/offers') {
+  return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
+}
+
+async function row(title: string): Promise<HTMLElement> {
+  const link = await screen.findByRole('link', { name: title });
+  const tableRow = link.closest('tr');
+  if (tableRow === null) {
+    throw new Error(`${title} 행이 없습니다.`);
+  }
+  return tableRow;
+}
+
+describe('받은 제안 /my/offers', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-04] Given OFFERED 제안(acceptable true), When [수락] 모달 확인, Then 수락 요청 후 토스트와 ACCEPTED 행과 [내 지원에서 보기]가 보인다', async () => {
+    const sent: Sent[] = [];
+    enter(
+      offersApi({
+        sent,
+        afterAccept: [{ ...OFFERED, status: 'ACCEPTED', acceptable: false }],
+      }),
+    );
+    const user = userEvent.setup();
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
+    await user.click(
+      within(screen.getByRole('dialog', { name: '이 제안을 수락할까요?' })).getByRole('button', {
+        name: '수락',
+      }),
+    );
+
+    expect(await screen.findByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/offers/61/accept',
+    ]);
+    const cells = within(await row(JOB.title));
+    await waitFor(() => expect(cells.getByText('수락')).toBeVisible());
+    expect(cells.getByRole('link', { name: '내 지원에서 보기' })).toHaveAttribute(
+      'href',
+      '/my/applications',
+    );
+    expect(cells.queryByRole('button', { name: '수락' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-04] Given acceptable false인 OFFERED 제안, When 목록, Then [수락]이 비활성이고 "지금은 수락할 수 없어요."가 보인다', async () => {
+    enter(offersApi({ items: [BLOCKED] }));
+    const cells = within(await row('배 수확'));
+
+    expect(cells.getByRole('button', { name: '수락' })).toBeDisabled();
+    expect(cells.getByText('지금은 수락할 수 없어요.')).toBeVisible();
+  });
+
+  it.each([
+    ['HEADCOUNT_FULL', '모집 인원이 마감되었습니다.'],
+    ['SCHEDULE_CONFLICT', '이미 수락된 다른 근무와 날짜가 겹칩니다.'],
+    ['DUPLICATE', '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.'],
+  ])(
+    '[SEK-04] Given 서버 409 %s, When 수락, Then 서버 message 토스트 후 목록을 다시 조회한다',
+    async (code, message) => {
+      const fetchMock = enter(
+        offersApi({ accept: () => json(409, { code, message, fieldErrors: [] }) }),
+      ).fetchMock;
+      const user = userEvent.setup();
+      await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '수락' }));
+
+      expect(await screen.findByText(message)).toBeVisible();
+      await waitFor(() =>
+        expect(
+          requestsOf(fetchMock).filter((r) => r.startsWith('GET /api/offers/received?')),
+        ).toHaveLength(2),
+      );
+    },
+  );
+
+  it('[SEK-04] Given OFFERED 제안, When [거절] 모달 확인, Then 거절 요청 후 토스트 "제안을 거절했어요."다', async () => {
+    const sent: Sent[] = [];
+    enter(offersApi({ sent }));
+    const user = userEvent.setup();
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '거절' }));
+    const dialog = within(screen.getByRole('dialog', { name: '이 제안을 거절할까요?' }));
+    expect(dialog.getByText('거절하면 이 공고로는 다시 제안을 받지 않아요.')).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '거절' }));
+
+    expect(await screen.findByText('제안을 거절했어요.')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/offers/61/decline',
+    ]);
+  });
+
+  it('[SEK-04] Given 수락 모달, When 열림, Then 본문에 job.workDates가 날짜 표시 형식으로 들어 있다', async () => {
+    enter(offersApi());
+    const user = userEvent.setup();
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
+
+    expect(
+      within(screen.getByRole('dialog')).getByText(
+        /2099-12-10, 2099-12-12 근무가 바로 확정돼요\. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요\./,
+      ),
+    ).toBeVisible();
+  });
+
+  it('[SEK-03] Given 받은 제안 0건, When 목록, Then 빈 상태 문구가 보인다', async () => {
+    enter(offersApi({ items: [] }));
+
+    expect(
+      await screen.findByText(
+        '받은 제안이 없어요. 구직 글을 올리면 구인자가 일을 제안할 수 있어요.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('[SEK-03] Given 받은 제안, When 렌더, Then 공고·구인자·메시지·상태 배지가 보인다', async () => {
+    enter(offersApi());
+    const cells = within(await row(JOB.title));
+
+    expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(cells.getByText('김농부')).toBeVisible();
+    expect(cells.getByText('와 주세요.')).toBeVisible();
+    expect(cells.getByText('응답 대기')).toBeVisible();
+    expect(cells.getByText('120,000원')).toBeVisible();
+  });
+});

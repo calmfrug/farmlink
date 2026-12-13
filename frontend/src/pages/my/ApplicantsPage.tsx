@@ -32,6 +32,7 @@ import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '..
 import { viewerOf } from '../jobs/applyButton';
 import { JobNotFound } from '../jobs/JobNotFound';
 import { applicantActions, contactOf } from './applicantActions';
+import { SentOffersTab } from './SentOffersTab';
 import { isEntityId } from '../../lib/ids';
 
 const SCHEMA: ListSchema = {
@@ -380,6 +381,7 @@ function Applicants({ job }: { job: JobDetail }) {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
+  const offersTab = search.get('tab') === 'offers';
   const headcount = job.headcount ?? 0;
   const accepted = headcount - (job.remainingHeadcount ?? 0);
 
@@ -400,21 +402,40 @@ function Applicants({ job }: { job: JobDetail }) {
         </span>
         <Badge {...JOB_STATUS[job.status]} />
       </section>
-      <Select
-        label="상태"
-        name="status"
-        className="w-48"
-        value={query.values.status ?? ''}
-        onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-      >
-        <option value="">전체</option>
-        {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
-      {request.kind === 'ready' && (
+      <div role="group" aria-label="보기" className="flex gap-2">
+        <Button
+          variant={offersTab ? 'secondary' : 'primary'}
+          aria-pressed={!offersTab}
+          onClick={() => setSearch({})}
+        >
+          지원자
+        </Button>
+        <Button
+          variant={offersTab ? 'primary' : 'secondary'}
+          aria-pressed={offersTab}
+          onClick={() => setSearch({ tab: 'offers' })}
+        >
+          보낸 제안
+        </Button>
+      </div>
+      {offersTab && <SentOffersTab jobId={job.id} />}
+      {!offersTab && (
+        <Select
+          label="상태"
+          name="status"
+          className="w-48"
+          value={query.values.status ?? ''}
+          onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
+        >
+          <option value="">전체</option>
+          {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      )}
+      {!offersTab && request.kind === 'ready' && (
         <ApplicantList
           job={job}
           params={Object.fromEntries(request.params)}

@@ -25,6 +25,13 @@ export const APPLICATION_STATUS = {
   NO_SHOW: { label: '노쇼', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export const OFFER_STATUS = {
+  OFFERED: { label: '응답 대기', tone: 'warning' },
+  ACCEPTED: { label: '수락', tone: 'success' },
+  DECLINED: { label: '거절', tone: 'danger' },
+  CANCELED: { label: '취소', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
 export const ATTENDANCE = {
   ATTENDED: { label: '출근', tone: 'success' },
   NO_SHOW: { label: '노쇼', tone: 'danger' },

@@ -3,6 +3,8 @@ type PathOf = (jobPostId: number) => string;
 const APPLICANTS: PathOf = (jobPostId) => `/my/jobs/${jobPostId}/applicants`;
 const MY_APPLICATIONS: PathOf = () => '/my/applications';
 const JOB_DETAIL: PathOf = (jobPostId) => `/jobs/${jobPostId}`;
+const RECEIVED_OFFERS: PathOf = () => '/my/offers';
+const SENT_OFFERS: PathOf = (jobPostId) => `/my/jobs/${jobPostId}/applicants?tab=offers`;
 
 const PATHS: Readonly<Record<string, PathOf>> = {
   APPLICATION_RECEIVED: APPLICANTS,
@@ -21,6 +23,10 @@ const PATHS: Readonly<Record<string, PathOf>> = {
   DISPUTE_RESULT_TO_POSTER: APPLICANTS,
   DISPUTE_RESULT_TO_WORKER: MY_APPLICATIONS,
   AUTO_ATTENDANCE_SOON: APPLICANTS,
+  OFFER_RECEIVED: RECEIVED_OFFERS,
+  OFFER_CANCELED: RECEIVED_OFFERS,
+  OFFER_ACCEPTED: APPLICANTS,
+  OFFER_DECLINED: SENT_OFFERS,
 };
 
 export function notificationPath(type: string, jobPostId: number): string | null {
