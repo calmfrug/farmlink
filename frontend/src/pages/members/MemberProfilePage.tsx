@@ -16,7 +16,7 @@ import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
 import { gradeBadge } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
-import { JOB_ID } from '../jobs/JobNotFound';
+import { isEntityId } from '../../lib/ids';
 
 const SCHEMA: ListSchema = { fields: {} };
 
@@ -128,7 +128,7 @@ export function MemberProfilePage() {
   const { id } = useParams();
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
+      {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
     </div>
   );
 }

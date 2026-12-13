@@ -21,8 +21,8 @@ import { ATTENDANCE, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
 import { ScheduleNotes } from '../my/ScheduleNotes';
+import { isEntityId } from '../../lib/ids';
 
-const DISPUTE_ID = /^[1-9]\d*$/;
 const LIST_PATH = '/admin/disputes';
 const CARD = 'rounded-3xl bg-surface p-6';
 const TIME_LENGTH = 5;
@@ -81,7 +81,7 @@ function Summary({ dispute }: { dispute: DisputeDetail }) {
           ['근무 시작', dispute.startTime.slice(0, TIME_LENGTH)],
           [
             '작업자 출근 신고',
-            `출근 신고 ${formatTime(dispute.checkinAt)} (${CHECKIN_TYPE[dispute.checkinType]})`,
+            `${formatTime(dispute.checkinAt)} (${CHECKIN_TYPE[dispute.checkinType]})`,
           ],
           ['구인자 노쇼 처리', formatDateTime(dispute.noShowAt)],
           ['이의 제기', formatDateTime(dispute.createdAt)],
@@ -188,7 +188,12 @@ function ProcessForm({ dispute }: { dispute: DisputeDetail }) {
           closeDisabled={pending}
           onClose={() => setConfirming(null)}
           actions={
-            <Button className="flex-1" disabled={pending} onClick={() => confirm(confirming)}>
+            <Button
+              variant="danger"
+              className="flex-1"
+              disabled={pending}
+              onClick={() => confirm(confirming)}
+            >
               {pending ? '처리 중...' : CONFIRM[confirming].label}
             </Button>
           }
@@ -246,7 +251,7 @@ export function DisputeDetailPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && DISPUTE_ID.test(id) ? (
+      {id !== undefined && isEntityId(id) ? (
         <DisputeContent id={Number(id)} />
       ) : (
         <DisputeNotFound />

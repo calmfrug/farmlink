@@ -30,7 +30,8 @@ import {
   type CurrentCodes,
   type JobFormValues,
 } from './JobFormFields';
-import { JOB_ID, JobNotFound } from './JobNotFound';
+import { JobNotFound } from './JobNotFound';
+import { isEntityId } from '../../lib/ids';
 
 const MY_JOBS = '/my/jobs';
 const LOCKED_STATUSES: readonly JobDetail['status'][] = ['CLOSED', 'COMPLETED', 'CANCELED'];
@@ -346,7 +347,7 @@ export function JobEditPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? <JobEditContent id={Number(id)} /> : <JobNotFound />}
+      {id !== undefined && isEntityId(id) ? <JobEditContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );
 }

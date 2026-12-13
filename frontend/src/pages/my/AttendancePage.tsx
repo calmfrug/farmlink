@@ -15,9 +15,9 @@ import { errorView } from '../../lib/errors';
 import { formatTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, gradeBadge } from '../../lib/labels';
-import { JOB_ID } from '../jobs/JobNotFound';
 import { attendanceActions } from './attendanceActions';
 import { ScheduleNotes } from './ScheduleNotes';
+import { isEntityId } from '../../lib/ids';
 
 const COLUMNS = ['작업일', '결과', '처리'] as const;
 
@@ -241,7 +241,7 @@ export function AttendancePage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? (
+      {id !== undefined && isEntityId(id) ? (
         <AttendanceContent id={Number(id)} />
       ) : (
         <ApplicationNotFound />

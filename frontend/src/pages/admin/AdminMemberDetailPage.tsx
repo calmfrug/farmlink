@@ -29,8 +29,8 @@ import {
   SuspendModal,
   WithdrawModal,
 } from './MemberModals';
+import { isEntityId } from '../../lib/ids';
 
-const MEMBER_ID = /^[1-9]\d*$/;
 const HISTORY_COLUMNS = ['일시', '처리자', '처리', '변경 내용', '사유'] as const;
 
 type Dialog = keyof MemberActions;
@@ -265,11 +265,7 @@ export function AdminMemberDetailPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && MEMBER_ID.test(id) ? (
-        <MemberContent id={Number(id)} />
-      ) : (
-        <MemberNotFound />
-      )}
+      {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
     </div>
   );
 }

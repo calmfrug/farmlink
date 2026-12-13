@@ -12,9 +12,10 @@ import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { decideApplyButton, viewerOf } from './applyButton';
-import { JOB_ID, JobNotFound } from './JobNotFound';
+import { JobNotFound } from './JobNotFound';
 import { CARD, JobHeading, JobInfo, PosterRow } from './JobInfo';
 import { JobQuestions } from './JobQuestions';
+import { isEntityId } from '../../lib/ids';
 
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'REJECTED'];
 
@@ -179,7 +180,7 @@ export function JobDetailPage() {
   const { id } = useParams();
   return (
     <div className="flex flex-col gap-6 pb-10 pt-10">
-      {id !== undefined && JOB_ID.test(id) ? <JobDetailContent id={Number(id)} /> : <JobNotFound />}
+      {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <JobNotFound />}
     </div>
   );
 }

@@ -119,7 +119,7 @@ describe('관리자 출근 이의 상세 표시', () => {
 
     const heading = await screen.findByRole('heading', { name: /출근 이의 #12/ });
     expect(heading).toBeVisible();
-    expect(within(heading.parentElement as HTMLElement).getByText('접수')).toBeVisible();
+    expect(heading.nextElementSibling).toHaveTextContent('접수');
     const summary = within(screen.getByRole('region', { name: '이의 내용' }));
     expect(summary.getByText('08:00')).toBeVisible();
     expect(summary.getByText('08:52 (코드 없음)')).toBeVisible();
@@ -223,7 +223,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     await user.click(screen.getByRole('button', { name: '인정' }));
     const accept = within(await screen.findByRole('dialog')).getByRole('button', { name: '인정' });
     expect(accept.className).toContain('bg-danger');
-    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: '기각' }));
     const dismiss = within(await screen.findByRole('dialog')).getByRole('button', { name: '기각' });
