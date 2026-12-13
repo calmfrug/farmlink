@@ -582,7 +582,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const more = cells.getByRole('button', { name: '더보기' });
 
     const menu = await openMore(user, cells);
-    await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
+    await waitFor(() => expect(menu.contains(document.activeElement)).toBe(true));
     await user.keyboard('{Escape}');
 
     expect(more).toHaveAttribute('aria-expanded', 'false');
