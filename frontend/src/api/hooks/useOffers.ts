@@ -41,7 +41,12 @@ function postOffer(offerId: number, action: 'accept' | 'decline' | 'cancel') {
 }
 
 export function useAcceptOffer() {
-  const result = useActionResult('제안을 수락했어요. 근무가 확정됐어요.');
+  const result = useActionResult('제안을 수락했어요. 근무가 확정됐어요.', 'action', {}, [
+    'HEADCOUNT_FULL',
+    'SCHEDULE_CONFLICT',
+    'DUPLICATE',
+    'INVALID_STATE',
+  ]);
   return useMutation({
     mutationFn: (offerId: number) => postOffer(offerId, 'accept'),
     onSuccess: () => result.succeeded(ACCEPT_KEYS),

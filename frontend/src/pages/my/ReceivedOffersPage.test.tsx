@@ -139,9 +139,10 @@ describe('받은 제안 /my/offers', () => {
   });
 
   it.each([
-    ['HEADCOUNT_FULL', '모집 인원이 마감되었습니다.'],
-    ['SCHEDULE_CONFLICT', '이미 수락된 다른 근무와 날짜가 겹칩니다.'],
-    ['DUPLICATE', '이미 처리된 요청입니다. 화면을 새로 불러왔습니다.'],
+    ['HEADCOUNT_FULL', '이 공고는 모집 인원이 모두 찼어요.'],
+    ['SCHEDULE_CONFLICT', '이미 수락한 다른 근무와 날짜가 겹쳐요.'],
+    ['DUPLICATE', '이미 이 공고에 지원했어요. 지원을 취소한 뒤 제안을 수락해 주세요.'],
+    ['INVALID_STATE', '이 공고는 이미 근무가 시작돼 수락할 수 없어요.'],
   ])(
     '[SEK-04] Given 서버 409 %s, When 수락, Then 서버 message 토스트 후 목록을 다시 조회한다',
     async (code, message) => {

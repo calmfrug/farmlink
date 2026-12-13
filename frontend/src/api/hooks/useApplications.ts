@@ -14,6 +14,7 @@ export function useActionResult(
   successMessage: string | null,
   trigger: ActionTrigger = 'action',
   messages: Readonly<Partial<Record<ErrorCode, string>>> = {},
+  serverMessageCodes: readonly ErrorCode[] = [],
 ) {
   const client = useQueryClient();
   const toast = useToast();
@@ -29,8 +30,16 @@ export function useActionResult(
     },
     failed: async (error: unknown, keys: readonly QueryKey[]): Promise<void> => {
       if (!(trigger === 'form' && showsInForm(error))) {
+        const fromServer =
+          error instanceof ApiError &&
+          error.code !== null &&
+          serverMessageCodes.includes(error.code) &&
+          error.message !== ''
+            ? error.message
+            : undefined;
         const override =
-          error instanceof ApiError && error.code !== null ? messages[error.code] : undefined;
+          fromServer ??
+          (error instanceof ApiError && error.code !== null ? messages[error.code] : undefined);
         toast.show(override ?? errorView(error, 'action').message, 'error');
       }
       if (refreshesData(error)) {
