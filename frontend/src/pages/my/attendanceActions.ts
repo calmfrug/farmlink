@@ -6,6 +6,7 @@ export type ScheduleTarget = {
   workDate: string;
   attendance: Attendance;
   noShowFrom: string;
+  checkinType?: 'SELF' | 'CODE' | null;
 };
 
 export type NoShowAction = 'hidden' | 'enabled' | { waitsUntil: string };
@@ -31,7 +32,7 @@ export function attendanceActions(
   if (today < schedule.workDate) {
     return { attend: 'beforeWorkDate', noShow: 'hidden' };
   }
-  if (today > addDays(lastWorkDate, DISPUTE_DAYS)) {
+  if (schedule.checkinType === 'CODE' || today > addDays(lastWorkDate, DISPUTE_DAYS)) {
     return { attend: 'enabled', noShow: 'hidden' };
   }
   if (now.getTime() < Date.parse(schedule.noShowFrom)) {

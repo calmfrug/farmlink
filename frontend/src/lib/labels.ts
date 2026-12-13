@@ -26,6 +26,12 @@ export const ATTENDANCE = {
   DISPUTED: { label: '이의 제기', tone: 'warning' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export const DISPUTE_STATUS = {
+  RECEIVED: { label: '접수', tone: 'warning' },
+  ACCEPTED: { label: '인정', tone: 'success' },
+  DISMISSED: { label: '기각', tone: 'neutral' },
+} as const satisfies Record<string, BadgeLabel>;
+
 export const REPORT_STATUS = {
   RECEIVED: { label: '접수', tone: 'warning' },
   ACCEPTED: { label: '승인', tone: 'success' },
@@ -71,6 +77,16 @@ export const CANCELED_BY = {
   APPLICANT: '본인',
   POSTER: '구인자',
   SYSTEM: '자동',
+} as const;
+
+export const CHECKED_BY = {
+  SYSTEM: '자동 처리',
+  ADMIN: '관리자 판정',
+} as const;
+
+export const CHECKIN_TYPE = {
+  SELF: '코드 없음',
+  CODE: '현장 확인',
 } as const;
 
 export const REPORT_DIRECTION = {
