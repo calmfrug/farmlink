@@ -1,0 +1,349 @@
+import { useRef, useState, type FormEvent } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  useCreateSeekerPost,
+  useSeekerPostDetail,
+  useUpdateSeekerPost,
+  type SeekerPostDetail,
+  type SeekerPostRequest,
+  type SeekerPostUpdateRequest,
+} from '../../api/hooks/useSeekerPosts';
+import { ApiError } from '../../api/client';
+import { useAuth } from '../../auth/useAuth';
+import { AreaError } from '../../components/AreaError';
+import { Button } from '../../components/Button';
+import { CodeSelectField } from '../../components/CodeSelectField';
+import { Forbidden } from '../../components/Forbidden';
+import { FormErrorBox } from '../../components/FormErrorBox';
+import { Input } from '../../components/Input';
+import { JobCalendar } from '../../components/JobCalendar';
+import { SkeletonRows } from '../../components/Skeleton';
+import { StatusPage } from '../../components/StatusPage';
+import { LINK } from '../../components/styles';
+import { Textarea } from '../../components/Textarea';
+import { useToast } from '../../components/Toast';
+import { errorView } from '../../lib/errors';
+import { isEntityId } from '../../lib/ids';
+import { LIMITS } from '../../lib/limits';
+import { useForm } from '../../lib/useForm';
+import {
+  availableDatesRule,
+  desiredWageRule,
+  introRule,
+  required,
+  titleRule,
+  type Rules,
+} from '../../lib/validation';
+
+type SeekerPostFormValues = {
+  title: string;
+  regionCode: string;
+  workTypeCode: string;
+  desiredWage: string;
+  availableDates: string[];
+  intro: string;
+};
+
+const MY_POSTS = '/my/seeker-posts';
+const NOTICE =
+  '구직 글은 바로 보이고, 로그인한 회원만 볼 수 있어요. 연락처는 제안을 수락한 뒤에만 서로 보여요.';
+
+const EMPTY_VALUES: SeekerPostFormValues = {
+  title: '',
+  regionCode: '',
+  workTypeCode: '',
+  desiredWage: '',
+  availableDates: [],
+  intro: '',
+};
+
+const RULES: Rules<SeekerPostFormValues> = {
+  title: [titleRule],
+  regionCode: [required],
+  desiredWage: [required, desiredWageRule],
+  availableDates: [availableDatesRule],
+  intro: [introRule],
+};
+
+function valuesOf(post: SeekerPostDetail): SeekerPostFormValues {
+  return {
+    title: post.title,
+    regionCode: post.regionCode,
+    workTypeCode: post.workTypeCode ?? '',
+    desiredWage: String(post.desiredWage),
+    availableDates: [...post.availableDates].sort(),
+    intro: post.intro ?? '',
+  };
+}
+
+function createBody(values: SeekerPostFormValues): SeekerPostRequest {
+  const body: SeekerPostRequest = {
+    title: values.title,
+    regionCode: values.regionCode,
+    desiredWage: Number(values.desiredWage),
+    availableDates: values.availableDates,
+  };
+  if (values.workTypeCode !== '') {
+    body.workTypeCode = values.workTypeCode;
+  }
+  if (values.intro !== '') {
+    body.intro = values.intro;
+  }
+  return body;
+}
+
+function changedFields(
+  values: SeekerPostFormValues,
+  initial: SeekerPostFormValues,
+): SeekerPostUpdateRequest {
+  const body: SeekerPostUpdateRequest = {};
+  if (values.title !== initial.title) {
+    body.title = values.title;
+  }
+  if (values.regionCode !== initial.regionCode) {
+    body.regionCode = values.regionCode;
+  }
+  if (values.workTypeCode !== initial.workTypeCode) {
+    body.workTypeCode = values.workTypeCode === '' ? null : values.workTypeCode;
+  }
+  if (values.desiredWage !== initial.desiredWage) {
+    body.desiredWage = Number(values.desiredWage);
+  }
+  if (values.availableDates.join() !== initial.availableDates.join()) {
+    body.availableDates = values.availableDates;
+  }
+  if (values.intro !== initial.intro) {
+    body.intro = values.intro === '' ? null : values.intro;
+  }
+  return body;
+}
+
+function SeekerPostForm({
+  initial,
+  label,
+  submitLabel,
+  pending,
+  unchanged,
+  onSubmit,
+}: {
+  initial: SeekerPostFormValues;
+  label: string;
+  submitLabel: string;
+  pending: boolean;
+  unchanged: (values: SeekerPostFormValues) => boolean;
+  onSubmit: (values: SeekerPostFormValues, handlers: { onError: (error: unknown) => void }) => void;
+}) {
+  const form = useForm(initial, RULES);
+  const navigate = useNavigate();
+  const formRef = useRef<HTMLFormElement>(null);
+  const [duplicate, setDuplicate] = useState<string | null>(null);
+
+  function submit(event: FormEvent<HTMLFormElement>): void {
+    event.preventDefault();
+    const element = event.currentTarget;
+    if (unchanged(form.values) || !form.validateForSubmit(element)) {
+      return;
+    }
+    setDuplicate(null);
+    onSubmit(form.values, {
+      onError: (error) => {
+        if (
+          error instanceof ApiError &&
+          error.code === 'DUPLICATE' &&
+          error.fieldErrors.length === 0
+        ) {
+          setDuplicate(error.message);
+          return;
+        }
+        form.showError(error, element);
+      },
+    });
+  }
+
+  return (
+    <form
+      ref={formRef}
+      aria-label={label}
+      noValidate
+      onSubmit={submit}
+      className="flex max-w-xl flex-col gap-6 rounded-3xl bg-surface p-6"
+    >
+      {duplicate !== null && (
+        <div className="flex flex-col gap-2">
+          <FormErrorBox message={duplicate} />
+          <Link to={MY_POSTS} className={LINK}>
+            내 구직 글 보기
+          </Link>
+        </div>
+      )}
+      {form.formError !== null && <FormErrorBox message={form.formError} />}
+      <p className="text-sm text-text-sub">{NOTICE}</p>
+      <Input
+        label="제목"
+        name="title"
+        value={form.values.title}
+        onChange={(event) => form.change('title', event.target.value)}
+        onBlur={() => form.blur('title')}
+        error={form.errors.title}
+      />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <CodeSelectField
+          label="지역"
+          name="regionCode"
+          group="REGION"
+          value={form.values.regionCode}
+          onChange={(value) => form.change('regionCode', value)}
+          onBlur={() => form.blur('regionCode')}
+          error={form.errors.regionCode}
+        />
+        <CodeSelectField
+          label="작업 종류"
+          name="workTypeCode"
+          group="WORK_TYPE"
+          emptyLabel="작업 무관"
+          value={form.values.workTypeCode}
+          onChange={(value) => form.change('workTypeCode', value)}
+          onBlur={() => form.blur('workTypeCode')}
+          error={form.errors.workTypeCode}
+        />
+      </div>
+      <Input
+        label="희망 일당"
+        name="desiredWage"
+        inputMode="numeric"
+        value={form.values.desiredWage}
+        onChange={(event) => form.change('desiredWage', event.target.value)}
+        onBlur={() => form.blur('desiredWage')}
+        error={form.errors.desiredWage}
+      />
+      <JobCalendar
+        name="availableDates"
+        label="일할 수 있는 날"
+        selected={form.values.availableDates}
+        onChange={(dates) => form.change('availableDates', dates)}
+        error={form.errors.availableDates}
+      />
+      <div>
+        <Textarea
+          label="소개"
+          name="intro"
+          value={form.values.intro}
+          onChange={(event) => form.change('intro', event.target.value)}
+          onBlur={() => form.blur('intro')}
+          error={form.errors.intro}
+        />
+        <p className="mt-2 text-right text-xs tabular-nums text-text-muted">
+          {form.values.intro.length}/{LIMITS.INTRO_MAX}
+        </p>
+      </div>
+      <div className="flex gap-2">
+        <Button variant="secondary" size="lg" onClick={() => void navigate(MY_POSTS)}>
+          취소
+        </Button>
+        <Button
+          type="submit"
+          size="lg"
+          className="flex-1"
+          disabled={pending || unchanged(form.values)}
+        >
+          {pending ? '처리 중...' : submitLabel}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+function NewSeekerPost() {
+  const create = useCreateSeekerPost();
+  const navigate = useNavigate();
+  const toast = useToast();
+  return (
+    <SeekerPostForm
+      initial={EMPTY_VALUES}
+      label="구직 글 쓰기"
+      submitLabel="올리기"
+      pending={create.isPending}
+      unchanged={() => false}
+      onSubmit={(values, { onError }) =>
+        create.mutate(createBody(values), {
+          onSuccess: () => {
+            toast.show('구직 글을 올렸어요.');
+            void navigate(MY_POSTS);
+          },
+          onError,
+        })
+      }
+    />
+  );
+}
+
+function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
+  const [initial] = useState(() => valuesOf(post));
+  const update = useUpdateSeekerPost(post.id);
+  const navigate = useNavigate();
+  const toast = useToast();
+  return (
+    <SeekerPostForm
+      initial={initial}
+      label="구직 글 수정"
+      submitLabel="저장"
+      pending={update.isPending}
+      unchanged={(values) => Object.keys(changedFields(values, initial)).length === 0}
+      onSubmit={(values, { onError }) =>
+        update.mutate(changedFields(values, initial), {
+          onSuccess: () => {
+            toast.show('구직 글을 고쳤어요.');
+            void navigate(MY_POSTS);
+          },
+          onError,
+        })
+      }
+    />
+  );
+}
+
+function SeekerPostNotFound() {
+  return (
+    <StatusPage title="구직 글을 찾을 수 없어요." link={{ to: MY_POSTS, label: '내 구직 글' }} />
+  );
+}
+
+function EditContent({ id }: { id: number }) {
+  const detail = useSeekerPostDetail(id);
+  const auth = useAuth();
+  if (detail.isPending || auth.status !== 'member') {
+    return <SkeletonRows rows={5} />;
+  }
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <SeekerPostNotFound />;
+  }
+  if (detail.isError) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
+  }
+  const post = detail.data;
+  if (!post.mine || post.status !== 'OPEN') {
+    return <Forbidden home="user" />;
+  }
+  return (
+    <>
+      <h1 className="text-2xl font-bold tracking-tight text-text">구직 글 수정</h1>
+      <EditSeekerPost post={post} />
+    </>
+  );
+}
+
+export function SeekerPostFormPage() {
+  const { id } = useParams();
+  return (
+    <div className="flex flex-col gap-6 pb-10 pt-10">
+      {id === undefined && (
+        <>
+          <h1 className="text-2xl font-bold tracking-tight text-text">구직 글 쓰기</h1>
+          <NewSeekerPost />
+        </>
+      )}
+      {id !== undefined && isEntityId(id) && <EditContent id={Number(id)} />}
+      {id !== undefined && !isEntityId(id) && <SeekerPostNotFound />}
+    </div>
+  );
+}

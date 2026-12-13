@@ -23,10 +23,12 @@ import { AttendancePage } from '../pages/my/AttendancePage';
 import { MyApplicationsPage } from '../pages/my/MyApplicationsPage';
 import { MyJobsPage } from '../pages/my/MyJobsPage';
 import { MyPage } from '../pages/my/MyPage';
+import { MySeekerPostsPage } from '../pages/my/MySeekerPostsPage';
 import { NotificationsPage } from '../pages/my/NotificationsPage';
 import { MyReportsPage } from '../pages/my/MyReportsPage';
 import { SettlementsPage } from '../pages/my/SettlementsPage';
 import { MemberProfilePage } from '../pages/members/MemberProfilePage';
+import { SeekerPostFormPage } from '../pages/seekers/SeekerPostFormPage';
 import { ReviewPage } from '../pages/review/ReviewPage';
 import { AdminLayout } from './AdminLayout';
 import { AppLayout } from './AppLayout';
@@ -65,6 +67,9 @@ export function AppRoutes() {
           <Route path="jobs/:id/edit" element={<JobEditPage />} />
           <Route path="my/jobs" element={<MyJobsPage />} />
           <Route path="my/jobs/:id/applicants" element={<ApplicantsPage />} />
+          <Route path="seekers/new" element={<SeekerPostFormPage />} />
+          <Route path="seekers/:id/edit" element={<SeekerPostFormPage />} />
+          <Route path="my/seeker-posts" element={<MySeekerPostsPage />} />
           <Route path="my/applications" element={<MyApplicationsPage />} />
           <Route path="my/applications/:id/attendance" element={<AttendancePage />} />
           <Route path="my/notifications" element={<NotificationsPage />} />

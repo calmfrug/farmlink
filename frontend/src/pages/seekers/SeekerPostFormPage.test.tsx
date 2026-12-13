@@ -1,0 +1,223 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { currentLocation, json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
+
+const CODES: Record<string, { code: string; codeName: string }[]> = {
+  '/api/codes/REGION': [
+    { code: '47', codeName: '경북' },
+    { code: '48', codeName: '경남' },
+  ],
+  '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
+};
+
+const DETAIL = {
+  id: 7,
+  title: '주말 사과 수확 가능합니다',
+  regionCode: '47',
+  regionName: '경북',
+  workTypeCode: 'HARVEST',
+  workTypeName: '수확',
+  desiredWage: 120000,
+  availableDates: ['2026-12-15', '2026-12-17'],
+  availableDayCount: 2,
+  firstAvailableDate: '2026-12-15',
+  lastAvailableDate: '2026-12-17',
+  createdAt: '2026-12-10T12:00:00+09:00',
+  intro: '성실하게 일합니다',
+  mine: true,
+  offerable: false,
+  inProgress: true,
+  status: 'OPEN',
+  seeker: { id: 1, name: '김농부', gradeCode: 'SPROUT', avgRating: null, completedCount: 0 },
+};
+
+const WAGE_MESSAGE = '희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.';
+const INTRO_MESSAGE = '소개는 1,000자 이하로 입력해 주세요.';
+const DUPLICATE_MESSAGE = '이미 진행 중인 구직 글이 있어요.';
+
+type Answer = () => Response | Promise<Response>;
+type Sent = { method: string; url: string; body: unknown };
+
+const ok =
+  (status: number, body: unknown): Answer =>
+  () =>
+    json(status, body);
+
+function formApi({
+  detail = ok(200, DETAIL),
+  create = ok(201, DETAIL),
+  patch = ok(200, DETAIL),
+}: { detail?: Answer; create?: Answer; patch?: Answer } = {}): ApiHandler {
+  return ({ method, url }) => {
+    const codes = CODES[url];
+    if (method === 'GET' && codes !== undefined) {
+      return Promise.resolve(json(200, codes));
+    }
+    if (method === 'GET' && url === '/api/seeker-posts/7') {
+      return Promise.resolve(detail());
+    }
+    if (method === 'POST' && url === '/api/seeker-posts') {
+      return Promise.resolve(create());
+    }
+    if (method === 'PATCH' && url === '/api/seeker-posts/7') {
+      return Promise.resolve(patch());
+    }
+    return undefined;
+  };
+}
+
+function enter(path = '/seekers/new', handle: ApiHandler = formApi()) {
+  return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
+}
+
+function sentOf(fetchMock: ReturnType<typeof enter>['fetchMock'], method: string): Sent[] {
+  return fetchMock.mock.calls
+    .filter(
+      ([input, init]) =>
+        /^\/api\/seeker-posts(\/7)?$/.test(urlOf(input)) && init?.method === method,
+    )
+    .map(([input, init]): Sent => {
+      const body: unknown = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
+      return { method, url: urlOf(input), body };
+    });
+}
+
+async function loaded(): Promise<void> {
+  await screen.findByRole('option', { name: '경북' });
+  await screen.findByRole('option', { name: '수확' });
+}
+
+async function fillRequired(user: UserEvent): Promise<void> {
+  await user.type(screen.getByLabelText('제목'), '주말 사과 수확 가능합니다');
+  await user.selectOptions(screen.getByLabelText('지역'), '47');
+  await user.type(screen.getByLabelText('희망 일당'), '120000');
+  await user.click(screen.getByRole('button', { name: '2026-12-15' }));
+  await user.click(screen.getByRole('button', { name: '2026-12-17' }));
+}
+
+describe('구직 글 쓰기 /seekers/new', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요."다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: '올리기' }));
+
+    expect(await screen.findByText('구직 글을 올렸어요.')).toBeVisible();
+    expect(currentLocation()).toBe('/my/seeker-posts');
+    expect(sentOf(fetchMock, 'POST')[0]?.body).toEqual({
+      title: '주말 사과 수확 가능합니다',
+      regionCode: '47',
+      desiredWage: 120000,
+      availableDates: ['2026-12-15', '2026-12-17'],
+    });
+  });
+
+  it('[SEK-01] Given 작업 종류 "작업 무관", When 올리기, Then workTypeCode를 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await fillRequired(user);
+    await user.selectOptions(screen.getByLabelText('작업 종류'), 'HARVEST');
+    await user.selectOptions(screen.getByLabelText('작업 종류'), '');
+    await user.click(screen.getByRole('button', { name: '올리기' }));
+
+    await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
+    expect(sentOf(fetchMock, 'POST')[0]?.body).not.toHaveProperty('workTypeCode');
+  });
+
+  it('[SEK-01] Given desiredWage 10,500, intro 1001자, When blur, Then SCREENS 5절 문구가 그 필드 아래에 보인다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await loaded();
+
+    await user.type(screen.getByLabelText('희망 일당'), '10500');
+    await user.tab();
+    await user.click(screen.getByLabelText('소개'));
+    fireEvent.change(screen.getByLabelText('소개'), { target: { value: '가'.repeat(1001) } });
+    await user.tab();
+
+    expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription(WAGE_MESSAGE);
+    expect(screen.getByLabelText('소개')).toHaveAccessibleDescription(INTRO_MESSAGE);
+  });
+
+  it('[SEK-01] Given 날짜를 최대 개수만큼 고름, When 달력 확인, Then 남은 날짜가 비활성이다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await loaded();
+
+    for (let day = 13; day <= 26; day += 1) {
+      await user.click(screen.getByRole('button', { name: `2026-12-${day}` }));
+    }
+
+    expect(screen.getByRole('button', { name: '2026-12-27' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '2026-12-26' })).not.toHaveAttribute('aria-disabled');
+  });
+
+  it('[SEK-01] Given 서버 409 DUPLICATE, When 올리기, Then 폼 위에 서버 message와 [내 구직 글 보기] 링크가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/seekers/new',
+      formApi({
+        create: ok(409, { code: 'DUPLICATE', message: DUPLICATE_MESSAGE, fieldErrors: [] }),
+      }),
+    );
+    await loaded();
+
+    await fillRequired(user);
+    await user.click(screen.getByRole('button', { name: '올리기' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(DUPLICATE_MESSAGE);
+    expect(screen.getByRole('link', { name: '내 구직 글 보기' })).toHaveAttribute(
+      'href',
+      '/my/seeker-posts',
+    );
+  });
+});
+
+describe('구직 글 수정 /seekers/:id/edit', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-01] Given 수정 화면(workTypeCode 있음), When 작업 종류를 "작업 무관"으로 바꾸고 제목만 그대로 저장, Then PATCH 본문이 { "workTypeCode": null }이다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.selectOptions(screen.getByLabelText('작업 종류'), '');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('구직 글을 고쳤어요.')).toBeVisible();
+    expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({ workTypeCode: null });
+    expect(currentLocation()).toBe('/my/seeker-posts');
+  });
+
+  it.each([
+    ['남의 글', { ...DETAIL, mine: false }],
+    ['CLOSED 글', { ...DETAIL, status: 'CLOSED' }],
+  ])('[SEK-01] Given %s의 수정 경로, When 진입, Then 권한 없음 화면이다', async (_name, detail) => {
+    enter('/seekers/7/edit', formApi({ detail: ok(200, detail) }));
+
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없습니다.' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '저장' })).not.toBeInTheDocument();
+  });
+});
