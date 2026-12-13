@@ -1,0 +1,258 @@
+package com.farmlink.seeker.service;
+
+import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.dto.PageRequest;
+import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.dto.PatchField;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.rating.RatingAverage;
+import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.domain.SeekerPostRow;
+import com.farmlink.seeker.domain.SeekerPostStatus;
+import com.farmlink.seeker.dto.SeekerPostDetail;
+import com.farmlink.seeker.dto.SeekerPostInputRules;
+import com.farmlink.seeker.dto.SeekerPostRequest;
+import com.farmlink.seeker.dto.SeekerPostSummary;
+import com.farmlink.seeker.dto.SeekerPostUpdateRequest;
+import com.farmlink.seeker.dto.SeekerSummary;
+import com.farmlink.seeker.mapper.SeekerPostMapper;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.HashSet;
+import java.util.List;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+public class SeekerPostService {
+
+  private static final String OPEN_POST_EXISTS = "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요.";
+
+  private final SeekerPostMapper mapper;
+  private final MemberService memberService;
+  private final CommonCodeService commonCodeService;
+  private final Clock clock;
+
+  public SeekerPostService(
+      SeekerPostMapper mapper,
+      MemberService memberService,
+      CommonCodeService commonCodeService,
+      Clock clock) {
+    this.mapper = mapper;
+    this.memberService = memberService;
+    this.commonCodeService = commonCodeService;
+    this.clock = clock;
+  }
+
+  @Transactional
+  public SeekerPostDetail create(Long memberId, SeekerPostRequest request) {
+    LocalDateTime now = now();
+    LocalDate today = now.toLocalDate();
+    memberService.lockForShare(List.of(memberId), memberId);
+    commonCodeService.requireActive("REGION", request.regionCode(), "regionCode");
+    if (request.workTypeCode() != null) {
+      commonCodeService.requireActive("WORK_TYPE", request.workTypeCode(), "workTypeCode");
+    }
+    List<LocalDate> dates = validDates(request.availableDates(), today);
+    SeekerPost open = mapper.findOpenByMemberForUpdate(memberId);
+    if (open != null) {
+      if (open.isInProgress(today)) {
+        throw duplicate();
+      }
+      mapper.close(open.getId(), now);
+    }
+    SeekerPost post =
+        SeekerPost.create(
+            memberId,
+            request.title(),
+            request.regionCode(),
+            request.workTypeCode(),
+            request.desiredWage(),
+            request.intro(),
+            dates.get(0),
+            dates.get(dates.size() - 1),
+            now);
+    try {
+      mapper.insert(post);
+    } catch (DuplicateKeyException e) {
+      throw duplicate();
+    }
+    mapper.insertDates(post.getId(), dates);
+    return detailForAuthor(post.getId(), today);
+  }
+
+  @Transactional
+  public SeekerPostDetail update(Long postId, Long memberId, SeekerPostUpdateRequest request) {
+    SeekerPost post = lockOwnedForUpdate(postId, memberId);
+    if (request.hasNoFields()) {
+      throw new BusinessException(ErrorCode.INVALID_INPUT);
+    }
+    requireOpen(post);
+    LocalDateTime now = now();
+    LocalDate today = now.toLocalDate();
+    String regionCode = pick(request.regionCode(), post.getRegionCode());
+    String workTypeCode = pick(request.workTypeCode(), post.getWorkTypeCode());
+    if (!request.regionCode().isAbsent()) {
+      commonCodeService.requireActive("REGION", regionCode, "regionCode");
+    }
+    if (request.workTypeCode().isValue()) {
+      commonCodeService.requireActive("WORK_TYPE", workTypeCode, "workTypeCode");
+    }
+    List<LocalDate> dates =
+        request.availableDates().isValue()
+            ? validDates(request.availableDates().value(), today)
+            : null;
+    post.applyEdit(
+        pick(request.title(), post.getTitle()),
+        regionCode,
+        workTypeCode,
+        pick(request.desiredWage(), post.getDesiredWage()),
+        pick(request.intro(), post.getIntro()),
+        dates == null ? post.getFirstAvailableDate() : dates.get(0),
+        dates == null ? post.getLastAvailableDate() : dates.get(dates.size() - 1),
+        now);
+    mapper.update(post);
+    if (dates != null) {
+      mapper.deleteDates(postId);
+      mapper.insertDates(postId, dates);
+    }
+    return detailForAuthor(postId, today);
+  }
+
+  @Transactional
+  public SeekerPostDetail close(Long postId, Long memberId) {
+    SeekerPost post = lockOwnedForUpdate(postId, memberId);
+    requireOpen(post);
+    LocalDateTime now = now();
+    mapper.close(postId, now);
+    return detailForAuthor(postId, now.toLocalDate());
+  }
+
+  @Transactional(readOnly = true)
+  public PageResponse<SeekerPostSummary> listMine(
+      Long memberId, SeekerPostStatus status, PageRequest page) {
+    LocalDate today = LocalDate.now(clock);
+    List<SeekerPostSummary> content =
+        mapper.findMine(memberId, status, today, page.size(), page.offset()).stream()
+            .map(row -> toSummary(row, today))
+            .toList();
+    return PageResponse.of(content, page, mapper.countMine(memberId, status));
+  }
+
+  private SeekerPost lockOwnedForUpdate(Long postId, Long memberId) {
+    SeekerPost post = mapper.findByIdForUpdate(postId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!post.getMemberId().equals(memberId)) {
+      throw new BusinessException(
+          mapper.isVisibleTo(postId, memberId) ? ErrorCode.FORBIDDEN : ErrorCode.NOT_FOUND);
+    }
+    return post;
+  }
+
+  private static void requireOpen(SeekerPost post) {
+    if (post.getStatus() != SeekerPostStatus.OPEN) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+  }
+
+  private SeekerPostDetail detailForAuthor(Long postId, LocalDate today) {
+    SeekerPostRow row = mapper.findDetailRow(postId, today);
+    SeekerPostSummary summary = toSummary(row, today);
+    return new SeekerPostDetail(
+        summary.id(),
+        summary.title(),
+        summary.regionCode(),
+        summary.regionName(),
+        summary.workTypeCode(),
+        summary.workTypeName(),
+        summary.desiredWage(),
+        summary.firstAvailableDate(),
+        summary.lastAvailableDate(),
+        summary.availableDayCount(),
+        summary.status(),
+        summary.inProgress(),
+        summary.seeker(),
+        summary.createdAt(),
+        row.intro(),
+        mapper.findDates(postId),
+        row.hiddenReason(),
+        toOffset(row.hiddenAt()),
+        true,
+        false);
+  }
+
+  private static SeekerPostSummary toSummary(SeekerPostRow row, LocalDate today) {
+    return new SeekerPostSummary(
+        row.id(),
+        row.title(),
+        row.regionCode(),
+        row.regionName(),
+        row.workTypeCode(),
+        row.workTypeName(),
+        row.desiredWage(),
+        row.firstAvailableDate(),
+        row.lastAvailableDate(),
+        row.availableDayCount(),
+        row.status(),
+        row.status() == SeekerPostStatus.OPEN && !row.lastAvailableDate().isBefore(today),
+        new SeekerSummary(
+            row.memberId(),
+            row.seekerName(),
+            row.seekerGradeCode(),
+            RatingAverage.of(row.seekerRatingSum(), row.seekerReviewCount()),
+            row.seekerCompletedCount(),
+            row.seekerNoShowCount90d()),
+        toOffset(row.createdAt()));
+  }
+
+  private static OffsetDateTime toOffset(LocalDateTime time) {
+    return time == null ? null : time.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
+  }
+
+  private static <T> T pick(PatchField<T> field, T current) {
+    return field.isAbsent() ? current : field.value();
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+  }
+
+  private static List<LocalDate> validDates(List<LocalDate> requested, LocalDate today) {
+    LocalDate last = today.plusDays(JobInputRules.WORK_DATES_WINDOW_DAYS);
+    if (requested.stream().anyMatch(d -> !d.isAfter(today) || d.isAfter(last))) {
+      throw invalidDates(SeekerPostInputRules.AVAILABLE_DATES_RANGE_MESSAGE);
+    }
+    if (requested.isEmpty()) {
+      throw invalidDates(SeekerPostInputRules.AVAILABLE_DATES_EMPTY_MESSAGE);
+    }
+    if (requested.size() > JobInputRules.WORK_DATES_MAX) {
+      throw invalidDates(SeekerPostInputRules.AVAILABLE_DATES_TOO_MANY_MESSAGE);
+    }
+    if (new HashSet<>(requested).size() != requested.size()) {
+      throw invalidDates(SeekerPostInputRules.AVAILABLE_DATES_DUPLICATE_MESSAGE);
+    }
+    return requested.stream().sorted().toList();
+  }
+
+  private static BusinessException invalidDates(String message) {
+    return new BusinessException(
+        ErrorCode.INVALID_INPUT,
+        ErrorCode.INVALID_INPUT.message(),
+        List.of(new FieldError("availableDates", message)));
+  }
+
+  private static BusinessException duplicate() {
+    return new BusinessException(ErrorCode.DUPLICATE, OPEN_POST_EXISTS);
+  }
+}

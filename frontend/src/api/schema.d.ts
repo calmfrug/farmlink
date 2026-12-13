@@ -141,7 +141,7 @@ export interface paths {
         };
         get: operations["listAll"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["create_6"];
         delete?: never;
         options?: never;
         head?: never;
@@ -161,7 +161,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_2"];
+        patch: operations["update_3"];
         trace?: never;
     };
     "/api/admin/jobs": {
@@ -253,7 +253,7 @@ export interface paths {
         };
         get: operations["search_1"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["create_5"];
         delete?: never;
         options?: never;
         head?: never;
@@ -289,7 +289,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["update_1"];
+        patch: operations["update_2"];
         trace?: never;
     };
     "/api/admin/members/{id}/grade": {
@@ -589,7 +589,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_3"];
+        post: operations["create_4"];
         delete?: never;
         options?: never;
         head?: never;
@@ -701,7 +701,7 @@ export interface paths {
         };
         get: operations["search"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["create_2"];
         delete?: never;
         options?: never;
         head?: never;
@@ -715,7 +715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine"];
+        get: operations["mine_1"];
         put?: never;
         post?: never;
         delete?: never;
@@ -737,7 +737,7 @@ export interface paths {
         delete: operations["delete"];
         options?: never;
         head?: never;
-        patch: operations["update"];
+        patch: operations["update_1"];
         trace?: never;
     };
     "/api/jobs/{id}/applications": {
@@ -813,7 +813,7 @@ export interface paths {
         };
         get: operations["list"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["create_3"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1005,7 +1005,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create"];
+        post: operations["create_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1070,6 +1070,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["dispute"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seeker-posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seeker-posts/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["mine"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/seeker-posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["update"];
+        trace?: never;
+    };
+    "/api/seeker-posts/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["close"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1812,6 +1876,17 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        PageResponseSeekerPostSummary: {
+            content?: components["schemas"]["SeekerPostSummary"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
         PageResponseSettlementItem: {
             content?: components["schemas"]["SettlementItem"][];
             /** Format: int32 */
@@ -1985,6 +2060,89 @@ export interface components {
             noShowFrom: string;
             /** Format: date */
             workDate: string;
+        };
+        SeekerPostDetail: {
+            availableDates: string[];
+            /** Format: int32 */
+            availableDayCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            desiredWage: number;
+            /** Format: date */
+            firstAvailableDate: string;
+            /** Format: date-time */
+            hiddenAt?: string | null;
+            hiddenReason?: string | null;
+            /** Format: int64 */
+            id: number;
+            inProgress: boolean;
+            intro?: string | null;
+            /** Format: date */
+            lastAvailableDate: string;
+            mine: boolean;
+            offerable: boolean;
+            regionCode: string;
+            regionName: string;
+            seeker: components["schemas"]["SeekerSummary"];
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "HIDDEN";
+            title: string;
+            workTypeCode?: string | null;
+            workTypeName?: string | null;
+        };
+        SeekerPostRequest: {
+            availableDates: string[];
+            /** Format: int32 */
+            desiredWage: number;
+            intro?: string;
+            regionCode: string;
+            title: string;
+            workTypeCode?: string;
+        };
+        SeekerPostSummary: {
+            /** Format: int32 */
+            availableDayCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int32 */
+            desiredWage: number;
+            /** Format: date */
+            firstAvailableDate: string;
+            /** Format: int64 */
+            id: number;
+            inProgress: boolean;
+            /** Format: date */
+            lastAvailableDate: string;
+            regionCode: string;
+            regionName: string;
+            seeker: components["schemas"]["SeekerSummary"];
+            /** @enum {string} */
+            status: "OPEN" | "CLOSED" | "HIDDEN";
+            title: string;
+            workTypeCode?: string | null;
+            workTypeName?: string | null;
+        };
+        SeekerPostUpdateRequest: {
+            availableDates?: string[] | null;
+            /** Format: int32 */
+            desiredWage?: number | null;
+            intro?: string | null;
+            regionCode?: string | null;
+            title?: string | null;
+            workTypeCode?: string | null;
+        };
+        SeekerSummary: {
+            /** Format: double */
+            avgRating?: number | null;
+            /** Format: int32 */
+            completedCount: number;
+            gradeCode?: string | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            /** Format: int32 */
+            noShowCount90d: number;
         };
         SettlementItem: {
             /** Format: int32 */
@@ -2284,7 +2442,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    create_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -2310,7 +2468,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -2480,7 +2638,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    create_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -2551,7 +2709,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3020,7 +3178,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    create_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -3212,7 +3370,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    create_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -3236,7 +3394,7 @@ export interface operations {
             };
         };
     };
-    mine: {
+    mine_1: {
         parameters: {
             query?: {
                 status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
@@ -3302,7 +3460,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    update_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3477,7 +3635,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    create_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -3792,7 +3950,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    create_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3913,6 +4071,102 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ScheduleItem"];
+                };
+            };
+        };
+    };
+    create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeekerPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeekerPostDetail"];
+                };
+            };
+        };
+    };
+    mine: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "CLOSED" | "HIDDEN";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseSeekerPostSummary"];
+                };
+            };
+        };
+    };
+    update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeekerPostUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeekerPostDetail"];
+                };
+            };
+        };
+    };
+    close: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeekerPostDetail"];
                 };
             };
         };

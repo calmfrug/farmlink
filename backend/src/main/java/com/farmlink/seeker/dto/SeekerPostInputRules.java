@@ -1,0 +1,16 @@
+package com.farmlink.seeker.dto;
+
+public final class SeekerPostInputRules {
+
+  public static final String DESIRED_WAGE_MESSAGE =
+      "희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.";
+  public static final String INTRO_MESSAGE = "소개는 1,000자 이하로 입력해 주세요.";
+  public static final String AVAILABLE_DATES_EMPTY_MESSAGE = "일할 수 있는 날을 1일 이상 골라 주세요.";
+  public static final String AVAILABLE_DATES_TOO_MANY_MESSAGE = "일할 수 있는 날은 최대 14일까지 골라 주세요.";
+  public static final String AVAILABLE_DATES_RANGE_MESSAGE = "고를 수 있는 날짜 범위를 벗어났어요. 날짜를 다시 골라 주세요.";
+  public static final String AVAILABLE_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있어요. 중복을 지워 주세요.";
+
+  public static final int INTRO_MAX = 1000;
+
+  private SeekerPostInputRules() {}
+}

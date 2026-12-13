@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.seeker.mapper.SeekerPostMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO seeker_post
+      (member_id, title, region_code, work_type_code, desired_wage, intro,
+       first_available_date, last_available_date, status, created_at, updated_at)
+    VALUES
+      (#{memberId}, #{title}, #{regionCode}, #{workTypeCode}, #{desiredWage}, #{intro},
+       #{firstAvailableDate}, #{lastAvailableDate}, #{status}, #{createdAt}, #{updatedAt})
+  </insert>
+
+  <insert id="insertDates">
+    INSERT INTO seeker_post_date (seeker_post_id, available_date)
+    VALUES
+    <foreach collection="dates" item="date" separator=",">
+      (#{seekerPostId}, #{date})
+    </foreach>
+  </insert>
+
+  <delete id="deleteDates">
+    DELETE FROM seeker_post_date WHERE seeker_post_id = #{seekerPostId}
+  </delete>
+
+  <sql id="postColumns">
+    id, member_id, title, region_code, work_type_code, desired_wage, intro,
+    first_available_date, last_available_date, status, created_at, updated_at
+  </sql>
+
+  <select id="findByIdForUpdate" resultType="com.farmlink.seeker.domain.SeekerPost">
+    SELECT <include refid="postColumns"/>
+    FROM seeker_post
+    WHERE id = #{id}
+    FOR UPDATE
+  </select>
+
+  <select id="findOpenByMemberForUpdate" resultType="com.farmlink.seeker.domain.SeekerPost">
+    SELECT <include refid="postColumns"/>
+    FROM seeker_post
+    WHERE member_id = #{memberId} AND status = 'OPEN'
+    FOR UPDATE
+  </select>
+
+  <select id="isVisibleTo" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM seeker_post p
+      JOIN member m ON m.id = p.member_id
+      WHERE p.id = #{id} AND p.status = 'OPEN' AND m.status = 'ACTIVE'
+        AND NOT EXISTS (
+          SELECT 1 FROM member_block b
+          WHERE b.released_at IS NULL
+            AND b.member_low_id = LEAST(p.member_id, #{viewerId})
+            AND b.member_high_id = GREATEST(p.member_id, #{viewerId}))
+    )
+  </select>
+
+  <update id="update">
+    UPDATE seeker_post
+    SET title = #{title}, region_code = #{regionCode}, work_type_code = #{workTypeCode},
+        desired_wage = #{desiredWage}, intro = #{intro},
+        first_available_date = #{firstAvailableDate}, last_available_date = #{lastAvailableDate},
+        updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
+  <update id="close">
+    UPDATE seeker_post
+    SET status = 'CLOSED', closed_at = #{now}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
+  <sql id="rowColumns">
+    p.id, p.title, p.region_code, r.code_name AS region_name, p.work_type_code,
+    w.code_name AS work_type_name, p.desired_wage, p.intro, p.first_available_date,
+    p.last_available_date,
+    (SELECT COUNT(*) FROM seeker_post_date d WHERE d.seeker_post_id = p.id) AS available_day_count,
+    p.status, p.hidden_reason, p.hidden_at, p.created_at, p.member_id,
+    m.name AS seeker_name, m.grade_code AS seeker_grade_code,
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="p.member_id"/></include> AS seeker_rating_sum,
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="p.member_id"/></include> AS seeker_review_count,
+    (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="p.member_id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="p.member_id"/></include>) AS seeker_completed_count,
+    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="p.member_id"/></include> AS seeker_no_show_count90d
+  </sql>
+
+  <sql id="rowJoins">
+    JOIN member m ON m.id = p.member_id
+    LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = p.region_code
+    LEFT JOIN common_code w ON w.group_code = 'WORK_TYPE' AND w.code = p.work_type_code
+  </sql>
+
+  <select id="findDetailRow" resultType="com.farmlink.seeker.domain.SeekerPostRow">
+    SELECT <include refid="rowColumns"/>
+    FROM seeker_post p
+    <include refid="rowJoins"/>
+    WHERE p.id = #{id}
+  </select>
+
+  <select id="findDates" resultType="java.time.LocalDate">
+    SELECT available_date FROM seeker_post_date
+    WHERE seeker_post_id = #{seekerPostId}
+    ORDER BY available_date
+  </select>
+
+  <sql id="mineWhere">
+    WHERE p.member_id = #{memberId}
+    <if test="status != null">AND p.status = #{status}</if>
+  </sql>
+
+  <select id="findMine" resultType="com.farmlink.seeker.domain.SeekerPostRow">
+    SELECT <include refid="rowColumns"/>
+    FROM seeker_post p
+    <include refid="rowJoins"/>
+    <include refid="mineWhere"/>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countMine" resultType="long">
+    SELECT COUNT(*) FROM seeker_post p
+    <include refid="mineWhere"/>
+  </select>
+</mapper>
