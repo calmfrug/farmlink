@@ -44,10 +44,10 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
   private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final String CONTENT = "주차할 곳이 있나요?";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String LENGTH_MESSAGE = "문의 내용은 2~500자로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String LENGTH_MESSAGE = "문의 내용은 2~500자로 입력해 주세요.";
   private static final String ANSWER = "네, 창고 앞 공터에 세우시면 됩니다.";
-  private static final String ANSWER_LENGTH_MESSAGE = "답변은 2~500자로 입력하세요.";
+  private static final String ANSWER_LENGTH_MESSAGE = "답변은 2~500자로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -185,7 +185,7 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
     ask(jobId, asker, CONTENT)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("BLOCKED"))
-        .andExpect(jsonPath("$.message").value("차단 관계인 회원의 공고에는 문의할 수 없습니다."));
+        .andExpect(jsonPath("$.message").value("차단 관계인 회원의 공고에는 문의할 수 없어요."));
 
     assertThat(countOf(jobId)).isZero();
   }
@@ -271,7 +271,7 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/jobs/{id}/questions", jobId).session(asker))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[*].deletable").value(contains(true, false, false)))
-        .andExpect(jsonPath("$.content[2].answer").value("네, 공터에 주차할 수 있습니다."))
+        .andExpect(jsonPath("$.content[2].answer").value("네, 공터에 주차할 수 있어요."))
         .andExpect(jsonPath("$.content[2].answeredAt").value("2031-03-30T12:00:00+09:00"));
   }
 
@@ -571,7 +571,7 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
     assertThat(questionMapper.answerIfUnanswered(answered, ANSWER, NOW_KST)).isZero();
 
     assertThat(answerOf(unanswered)).isEqualTo(ANSWER);
-    assertThat(answerOf(answered)).isEqualTo("네, 공터에 주차할 수 있습니다.");
+    assertThat(answerOf(answered)).isEqualTo("네, 공터에 주차할 수 있어요.");
   }
 
   private void assertInvalidAnswer(String answer, String message) throws Exception {

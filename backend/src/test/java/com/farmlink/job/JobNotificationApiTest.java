@@ -181,8 +181,7 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/notifications").session(poster))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].type").value("JOB_APPROVED"))
-        .andExpect(
-            jsonPath("$.content[0].message").value("\"" + TITLE + "\" 공고가 승인되어 모집을 시작했습니다."));
+        .andExpect(jsonPath("$.content[0].message").value("\"" + TITLE + "\" 공고가 승인돼서 모집을 시작했어요."));
   }
 
   private ResultActions adminAct(String action, long jobId, String body) throws Exception {

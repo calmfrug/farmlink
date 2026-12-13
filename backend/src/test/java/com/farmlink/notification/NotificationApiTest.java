@@ -74,7 +74,7 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(
             jsonPath("$.content[*].id").value(contains((int) newest, (int) middle, (int) oldest)))
         .andExpect(jsonPath("$.content[0].type").value("QUESTION_RECEIVED"))
-        .andExpect(jsonPath("$.content[0].message").value("\"" + TITLE + "\" 공고에 새 문의가 들어왔습니다."))
+        .andExpect(jsonPath("$.content[0].message").value("\"" + TITLE + "\" 공고에 새 문의가 들어왔어요."))
         .andExpect(jsonPath("$.content[0].jobPostId").value(JOB_ID))
         .andExpect(jsonPath("$.content[0].applicationId").doesNotExist())
         .andExpect(jsonPath("$.content[0].read").value(false))

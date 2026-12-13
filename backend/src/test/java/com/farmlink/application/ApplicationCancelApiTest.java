@@ -35,8 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
 class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String REASON_LENGTH = "사유는 2~500자로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String REASON_LENGTH = "사유는 2~500자로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

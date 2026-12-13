@@ -33,8 +33,8 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
 
   private static final String LIST = "/api/admin/members";
   private static final String ADMIN_EMAIL = "admin@farm.com";
-  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력하세요.";
-  private static final String TYPE_MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
+  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력해 주세요.";
+  private static final String TYPE_MISMATCH = "형식이 맞지 않아요. 값을 확인해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

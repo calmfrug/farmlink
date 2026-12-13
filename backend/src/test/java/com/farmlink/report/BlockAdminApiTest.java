@@ -44,8 +44,8 @@ class BlockAdminApiTest extends SpyBeansIntegrationTestBase {
   private static final long MISSING_ID = 999_999L;
   private static final String COMMENT = "노쇼 이력과 신고 내용이 일치해 승인합니다.";
   private static final String REASON = "두 회원이 오해를 풀었다고 알려 왔습니다.";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String REASON_LENGTH = "사유는 2~500자로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String REASON_LENGTH = "사유는 2~500자로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

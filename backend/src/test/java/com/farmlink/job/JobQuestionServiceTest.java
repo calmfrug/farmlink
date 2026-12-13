@@ -136,7 +136,7 @@ class JobQuestionServiceTest {
   @Test
   @DisplayName("[JOB-06] 관리자 삭제에서 읽은 문의라도 DELETE가 0행이면(경쟁한 삭제) 404 NOT_FOUND다")
   void adminDeleteRacingDeleteIsNotFound() {
-    when(mapper.findRowById(QUESTION_ID)).thenReturn(row("네, 공터에 주차할 수 있습니다."));
+    when(mapper.findRowById(QUESTION_ID)).thenReturn(row("네, 공터에 주차할 수 있어요."));
     when(mapper.delete(QUESTION_ID)).thenReturn(0);
 
     assertThatThrownBy(() -> service.deleteByAdmin(JOB_ID, QUESTION_ID))

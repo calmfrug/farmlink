@@ -187,7 +187,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
           .andExpect(status().isBadRequest())
           .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
           .andExpect(jsonPath("$.fieldErrors[0].field").value("rating"))
-          .andExpect(jsonPath("$.fieldErrors[0].message").value("별점을 고르세요."));
+          .andExpect(jsonPath("$.fieldErrors[0].message").value("별점을 골라 주세요."));
     }
 
     assertThat(reviewCount(applicationId)).isZero();
@@ -202,7 +202,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("rating"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("별점을 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("별점을 골라 주세요."));
   }
 
   @Test
@@ -230,7 +230,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("평가 내용은 500자 이하로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("평가 내용은 500자 이하로 입력해 주세요."));
     assertThat(reviewCount(applicationId)).isZero();
 
     review(applicationId, worker, "{\"rating\":5,\"comment\":\"%s\"}".formatted("가".repeat(500)))

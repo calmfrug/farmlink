@@ -69,7 +69,7 @@ class ApplicationNoShowTimeServiceTest {
             BusinessException.class,
             e -> {
               assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE);
-              assertThat(e.getMessage()).isEqualTo("작업일 당일부터 출근을 처리할 수 있습니다.");
+              assertThat(e.getMessage()).isEqualTo("작업일 당일부터 출근을 처리할 수 있어요.");
             });
   }
 

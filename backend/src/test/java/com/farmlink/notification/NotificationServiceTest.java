@@ -38,25 +38,25 @@ class NotificationServiceTest {
 
   private static final Map<NotificationType, String> MESSAGES =
       Map.ofEntries(
-          Map.entry(NotificationType.APPLICATION_RECEIVED, "\"%s\" 공고에 새 지원이 들어왔습니다."),
+          Map.entry(NotificationType.APPLICATION_RECEIVED, "\"%s\" 공고에 새 지원이 들어왔어요."),
           Map.entry(
               NotificationType.APPLICATION_ACCEPTED,
-              "\"%s\" 공고 지원이 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요."),
-          Map.entry(NotificationType.APPLICATION_REJECTED, "\"%s\" 공고 지원이 거절되었습니다."),
-          Map.entry(NotificationType.APPLICATION_CANCELED_BY_WORKER, "\"%s\" 공고의 지원을 작업자가 취소했습니다."),
-          Map.entry(NotificationType.APPLICATION_CANCELED_BY_POSTER, "\"%s\" 공고 지원을 구인자가 취소했습니다."),
-          Map.entry(NotificationType.JOB_CANCELED, "\"%s\" 공고가 취소되어 지원도 함께 취소되었습니다."),
-          Map.entry(NotificationType.JOB_APPROVED, "\"%s\" 공고가 승인되어 모집을 시작했습니다."),
-          Map.entry(NotificationType.JOB_REJECTED, "\"%s\" 공고가 반려되었습니다. 사유를 확인하고 수정해 주세요."),
-          Map.entry(NotificationType.QUESTION_RECEIVED, "\"%s\" 공고에 새 문의가 들어왔습니다."),
-          Map.entry(NotificationType.QUESTION_ANSWERED, "\"%s\" 공고 문의에 답변이 달렸습니다."),
-          Map.entry(NotificationType.SETTLEMENT_PAID, "\"%s\" 공고의 정산이 지급 완료로 표시되었습니다."),
+              "\"%s\" 공고 지원이 수락됐어요. 내 지원에서 구인자 연락처를 확인해 주세요."),
+          Map.entry(NotificationType.APPLICATION_REJECTED, "\"%s\" 공고 지원이 거절됐어요."),
+          Map.entry(NotificationType.APPLICATION_CANCELED_BY_WORKER, "\"%s\" 공고의 지원을 작업자가 취소했어요."),
+          Map.entry(NotificationType.APPLICATION_CANCELED_BY_POSTER, "\"%s\" 공고 지원을 구인자가 취소했어요."),
+          Map.entry(NotificationType.JOB_CANCELED, "\"%s\" 공고가 취소돼서 지원도 함께 취소됐어요."),
+          Map.entry(NotificationType.JOB_APPROVED, "\"%s\" 공고가 승인돼서 모집을 시작했어요."),
+          Map.entry(NotificationType.JOB_REJECTED, "\"%s\" 공고가 반려됐어요. 사유를 확인하고 수정해 주세요."),
+          Map.entry(NotificationType.QUESTION_RECEIVED, "\"%s\" 공고에 새 문의가 들어왔어요."),
+          Map.entry(NotificationType.QUESTION_ANSWERED, "\"%s\" 공고 문의에 답변이 달렸어요."),
+          Map.entry(NotificationType.SETTLEMENT_PAID, "\"%s\" 공고의 정산이 지급 완료로 표시됐어요."),
           Map.entry(
               NotificationType.ATTENDANCE_NO_SHOW,
-              "\"%s\" 공고 {workDate} 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+              "\"%s\" 공고 {workDate} 근무가 노쇼로 처리됐어요. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있어요."),
           Map.entry(
               NotificationType.ATTENDANCE_DISPUTED,
-              "\"%s\" 공고 {workDate} 근무의 노쇼 처리에 작업자가 이의를 제기했습니다. 관리자가 판정합니다."),
+              "\"%s\" 공고 {workDate} 근무의 노쇼 처리에 작업자가 이의를 제기했어요. 관리자가 판정해요."),
           Map.entry(
               NotificationType.DISPUTE_RESULT_TO_POSTER,
               "\"%s\" 공고 {workDate} 근무의 이의를 관리자가 {result}."),
@@ -65,7 +65,7 @@ class NotificationServiceTest {
               "\"%s\" 공고 {workDate} 근무의 이의를 관리자가 {result}."),
           Map.entry(
               NotificationType.AUTO_ATTENDANCE_SOON,
-              "\"%s\" 공고에 처리하지 않은 근무가 있습니다. 하루 뒤 자동으로 출근 처리되니 출근 체크에서 확인해 주세요."));
+              "\"%s\" 공고에 처리하지 않은 근무가 있어요. 하루 뒤 자동으로 출근 처리되니 출근 체크에서 확인해 주세요."));
 
   private final NotificationMapper mapper = mock(NotificationMapper.class);
   private final NotificationService service = new NotificationService(mapper, CLOCK);
@@ -96,7 +96,7 @@ class NotificationServiceTest {
         .insert(
             eq(List.of(7L)),
             eq(NotificationType.ATTENDANCE_NO_SHOW),
-            eq("\"" + TITLE + "\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+            eq("\"" + TITLE + "\" 공고 4/1 근무가 노쇼로 처리됐어요. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있어요."),
             eq(11L),
             eq(13L),
             eq(NOW));
@@ -114,7 +114,7 @@ class NotificationServiceTest {
         .insert(
             eq(List.of(7L)),
             eq(NotificationType.ATTENDANCE_NO_SHOW),
-            eq("\"사과 {workDate} 수확\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
+            eq("\"사과 {workDate} 수확\" 공고 4/1 근무가 노쇼로 처리됐어요. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있어요."),
             eq(11L),
             eq(13L),
             eq(NOW));
@@ -136,7 +136,7 @@ class NotificationServiceTest {
         .insert(
             ids.capture(),
             eq(NotificationType.JOB_CANCELED),
-            eq("\"" + TITLE + "\" 공고가 취소되어 지원도 함께 취소되었습니다."),
+            eq("\"" + TITLE + "\" 공고가 취소돼서 지원도 함께 취소됐어요."),
             eq(11L),
             eq(null),
             eq(NOW));

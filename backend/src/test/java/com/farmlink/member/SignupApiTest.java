@@ -46,15 +46,16 @@ class SignupApiTest extends IntegrationTestBase {
     return Stream.of("farm1234", passwordOfLength(64));
   }
 
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String EMAIL_MESSAGE =
+      "이메일 형식이 맞지 않아요. name@example.com처럼 100자 이하로 입력해 주세요.";
   private static final String PASSWORD_MESSAGE =
-      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
-  private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
-  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
-  private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
-  private static final String TERMS_MESSAGE = "이용약관에 동의해야 가입할 수 있습니다.";
-  private static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.";
+      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 해요. 공백과 한글 없이 영문, 숫자, 특수문자로 입력해 주세요.";
+  private static final String NAME_MESSAGE = "이름은 2~20자로 입력해 주세요.";
+  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않아요. 010-0000-0000처럼 입력해 주세요.";
+  private static final String CODE_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
+  private static final String TERMS_MESSAGE = "이용약관에 동의해야 가입할 수 있어요.";
+  private static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해야 가입할 수 있어요.";
 
   private static String emailOfLength(int length) {
     String local = "a".repeat(64);
@@ -121,7 +122,7 @@ class SignupApiTest extends IntegrationTestBase {
     signup(body("email", second))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("DUPLICATE"))
-        .andExpect(jsonPath("$.message").value("이미 가입된 이메일입니다."))
+        .andExpect(jsonPath("$.message").value("이미 가입된 이메일이에요."))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("email"));
   }
 

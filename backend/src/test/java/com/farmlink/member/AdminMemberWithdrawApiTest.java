@@ -36,8 +36,8 @@ import tools.jackson.databind.json.JsonMapper;
 class AdminMemberWithdrawApiTest extends IntegrationTestBase {
 
   private static final String REASON = "허위 정보로 가입한 사실이 확인됨";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String TOO_SHORT = "사유는 2~500자로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String TOO_SHORT = "사유는 2~500자로 입력해 주세요.";
   private static final LocalDateTime FINISHED_AT = LocalDateTime.of(2031, 4, 1, 18, 0);
 
   @Autowired MockMvc mockMvc;

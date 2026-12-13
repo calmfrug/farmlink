@@ -34,14 +34,15 @@ import tools.jackson.databind.json.JsonMapper;
 class AdminMemberCreateApiTest extends IntegrationTestBase {
 
   private static final String REASON = "오프라인 신청서로 접수한 회원";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String EMAIL_MESSAGE = "이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String EMAIL_MESSAGE =
+      "이메일 형식이 맞지 않아요. name@example.com처럼 100자 이하로 입력해 주세요.";
   private static final String PASSWORD_MESSAGE =
-      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
-  private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
-  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
-  private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
-  private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
+      "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 해요. 공백과 한글 없이 영문, 숫자, 특수문자로 입력해 주세요.";
+  private static final String NAME_MESSAGE = "이름은 2~20자로 입력해 주세요.";
+  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않아요. 010-0000-0000처럼 입력해 주세요.";
+  private static final String CODE_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
+  private static final String REASON_MESSAGE = "사유는 2~500자로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -226,10 +227,10 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   @CsvSource(
       delimiter = '|',
       value = {
-        "email|not-an-email|이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.",
-        "password|abcdefgh|비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.",
-        "name|가|이름은 2~20자로 입력하세요.",
-        "phone|01012345678|연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요."
+        "email|not-an-email|이메일 형식이 맞지 않아요. name@example.com처럼 100자 이하로 입력해 주세요.",
+        "password|abcdefgh|비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 해요. 공백과 한글 없이 영문, 숫자, 특수문자로 입력해 주세요.",
+        "name|가|이름은 2~20자로 입력해 주세요.",
+        "phone|01012345678|연락처 형식이 맞지 않아요. 010-0000-0000처럼 입력해 주세요."
       })
   @DisplayName("[MEM-07] PRD 6절을 어긴 email, password, name, phone은 400 INVALID_INPUT이고 그 field다")
   void invalidFields(String field, String value, String message) throws Exception {

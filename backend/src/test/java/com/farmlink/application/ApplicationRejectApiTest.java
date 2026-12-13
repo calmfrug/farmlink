@@ -32,7 +32,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ApplicationRejectApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
-  private static final String REASON_LENGTH = "사유는 2~500자로 입력하세요.";
+  private static final String REASON_LENGTH = "사유는 2~500자로 입력해 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

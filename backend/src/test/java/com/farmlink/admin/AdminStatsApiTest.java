@@ -30,11 +30,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AdminStatsApiTest extends IntegrationTestBase {
 
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
-  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있습니다.";
-  private static final String DATE_RANGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
-  private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦어요. 기간을 다시 골라 주세요.";
+  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있어요.";
+  private static final String DATE_RANGE = "선택할 수 없는 날짜예요. 날짜를 다시 골라 주세요.";
+  private static final String UNSELECTABLE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

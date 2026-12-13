@@ -44,7 +44,7 @@ public final class DeadlockWatch {
     List<String> found = List.copyOf(SEEN);
     SEEN.clear();
     if (!found.isEmpty()) {
-      throw new AssertionError("교착 또는 잠금 대기 초과가 섞였다(업무 409가 아니다). 잠금 순서를 확인하세요: " + found);
+      throw new AssertionError("교착 또는 잠금 대기 초과가 섞였다(업무 409가 아니다). 잠금 순서를 확인해 주세요: " + found);
     }
   }
 }

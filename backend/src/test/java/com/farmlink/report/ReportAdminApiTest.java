@@ -40,11 +40,11 @@ class ReportAdminApiTest extends IntegrationTestBase {
 
   private static final long MISSING_ID = 999_999L;
   private static final String COMMENT = "노쇼 이력과 신고 내용이 일치해 승인합니다.";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String COMMENT_LENGTH = "사유는 2~500자로 입력하세요.";
-  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
-  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있습니다.";
-  private static final String DATE_RANGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String COMMENT_LENGTH = "사유는 2~500자로 입력해 주세요.";
+  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦어요. 기간을 다시 골라 주세요.";
+  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있어요.";
+  private static final String DATE_RANGE = "선택할 수 없는 날짜예요. 날짜를 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

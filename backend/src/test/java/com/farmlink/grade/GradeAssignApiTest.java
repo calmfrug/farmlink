@@ -33,11 +33,11 @@ class GradeAssignApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
   private static final String REASON = "우수 활동 회원으로 지정합니다.";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
-  private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
-  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
-  private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String REASON_MESSAGE = "사유는 2~500자로 입력해 주세요.";
+  private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 골라 주세요.";
+  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜예요. 날짜를 다시 골라 주세요.";
+  private static final String UNSELECTABLE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

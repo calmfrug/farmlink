@@ -71,7 +71,7 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
     check(scheduleId, poster, "ATTENDED")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"))
-        .andExpect(jsonPath("$.message").value("작업일 당일부터 출근을 처리할 수 있습니다."));
+        .andExpect(jsonPath("$.message").value("작업일 당일부터 출근을 처리할 수 있어요."));
 
     assertThat(attendanceOf(scheduleId)).isEqualTo("PENDING");
   }
@@ -163,7 +163,7 @@ class ApplicationAttendanceApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("attendance"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목이에요. 값을 입력하거나 골라 주세요."));
   }
 
   @Test

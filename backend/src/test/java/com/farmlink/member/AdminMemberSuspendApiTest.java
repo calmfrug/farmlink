@@ -34,7 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
 class AdminMemberSuspendApiTest extends IntegrationTestBase {
 
   private static final String REASON = "허위 정보로 가입한 사실이 확인됨";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

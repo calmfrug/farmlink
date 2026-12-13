@@ -73,7 +73,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/__probe__/not-found"))
         .andExpect(status().isNotFound())
-        .andExpect(jsonPath("$.message").value("대상을 찾을 수 없습니다."));
+        .andExpect(jsonPath("$.message").value("대상을 찾을 수 없어요."));
   }
 
   @Test
@@ -83,7 +83,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/invalid-state"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"))
-        .andExpect(jsonPath("$.message").value("현재 상태에서는 처리할 수 없습니다."))
+        .andExpect(jsonPath("$.message").value("현재 상태에서는 처리할 수 없어요."))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
   }
 
@@ -95,7 +95,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("DUPLICATE"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("email"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("이미 가입된 이메일입니다."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("이미 가입된 이메일이에요."));
   }
 
   @Test
@@ -192,7 +192,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/boom"))
         .andExpect(status().isInternalServerError())
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
-        .andExpect(jsonPath("$.message").value("일시적인 오류입니다. 잠시 후 다시 시도하세요."))
+        .andExpect(jsonPath("$.message").value("잠시 문제가 생겼어요. 다시 시도해 주세요."))
         .andExpect(content().string(not(containsString("IllegalStateException"))))
         .andExpect(content().string(not(containsString("secret-detail"))));
   }
@@ -204,7 +204,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
         .perform(get("/__probe__/deadlock"))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"))
-        .andExpect(jsonPath("$.message").value("잠시 후 다시 시도하세요."));
+        .andExpect(jsonPath("$.message").value("잠시 후 다시 시도해 주세요."));
     DeadlockWatch.clear();
   }
 
@@ -218,10 +218,10 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     DeadlockWatch.clear();
   }
 
-  private static final String MISSING = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String MEMO_MESSAGE = "메모는 3자 이하로 입력하세요.";
-  private static final String MIN_MESSAGE = "페이지 크기는 1 이상으로 입력하세요.";
-  private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
+  private static final String MISSING = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String MEMO_MESSAGE = "메모는 3자 이하로 입력해 주세요.";
+  private static final String MIN_MESSAGE = "페이지 크기는 1 이상으로 입력해 주세요.";
+  private static final String MISMATCH = "형식이 맞지 않아요. 값을 확인해 주세요.";
 
   @Test
   @DisplayName("필수 요청 헤더가 없으면 400 INVALID_INPUT이고 field는 헤더 이름이다")
@@ -345,15 +345,15 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   @DisplayName("413 message의 숫자는 기본값과 다른 설정(파일 1536바이트, 요청 3MB)에서도 설정 값이다")
   void payloadTooLargeMessageFromSettings() {
     assertThat(tooLargeMessage(1536, 3L * 1024 * 1024))
-        .isEqualTo("요청이 너무 큽니다. 파일은 1536바이트 이하, 요청 전체는 3MB 이하여야 합니다.");
+        .isEqualTo("요청이 너무 커요. 파일은 1536바이트 이하, 요청 전체는 3MB 이하여야 해요.");
   }
 
   @Test
   @DisplayName("413 message는 무제한(-1)인 한도의 절을 뺀다")
   void payloadTooLargeMessageUnlimited() {
-    assertThat(tooLargeMessage(-1, 3L * 1024 * 1024)).isEqualTo("요청이 너무 큽니다. 요청 전체는 3MB 이하여야 합니다.");
-    assertThat(tooLargeMessage(1536, -1)).isEqualTo("요청이 너무 큽니다. 파일은 1536바이트 이하여야 합니다.");
-    assertThat(tooLargeMessage(-1, -1)).isEqualTo("요청이 너무 큽니다.");
+    assertThat(tooLargeMessage(-1, 3L * 1024 * 1024)).isEqualTo("요청이 너무 커요. 요청 전체는 3MB 이하여야 해요.");
+    assertThat(tooLargeMessage(1536, -1)).isEqualTo("요청이 너무 커요. 파일은 1536바이트 이하여야 해요.");
+    assertThat(tooLargeMessage(-1, -1)).isEqualTo("요청이 너무 커요.");
   }
 
   @Test
@@ -529,7 +529,7 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     @GetMapping("/__probe__/duplicate")
     void duplicate() {
       throw new BusinessException(
-          ErrorCode.DUPLICATE, "이미 처리된 요청입니다.", List.of(new FieldError("email", "이미 가입된 이메일입니다.")));
+          ErrorCode.DUPLICATE, "이미 처리된 요청이에요.", List.of(new FieldError("email", "이미 가입된 이메일이에요.")));
     }
 
     @PostMapping(value = "/__probe__/valid", consumes = MediaType.APPLICATION_JSON_VALUE)

@@ -31,7 +31,7 @@ public final class JobQuestionFixture {
   public static void answer(JdbcTemplate jdbc, long questionId, LocalDateTime answeredAt) {
     jdbc.update(
         "UPDATE job_question SET answer = ?, answered_at = ? WHERE id = ?",
-        "네, 공터에 주차할 수 있습니다.",
+        "네, 공터에 주차할 수 있어요.",
         answeredAt,
         questionId);
   }

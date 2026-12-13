@@ -65,7 +65,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] (E-08) 오늘 + 61일 작업일은 400 INVALID_INPUT, field workDates다")
   void rejectsDayAfterWindow() {
-    assertWorkDatesRejected(List.of(TODAY.plusDays(61)), "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.");
+    assertWorkDatesRejected(List.of(TODAY.plusDays(61)), "작업일 범위를 벗어났어요. 등록 가능한 날짜를 다시 골라 주세요.");
   }
 
   @Test
@@ -131,13 +131,13 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] (E-08) 작업일 0개는 400 INVALID_INPUT, field workDates다")
   void rejectsNoWorkDates() {
-    assertWorkDatesRejected(List.of(), "작업일을 1일 이상 고르세요.");
+    assertWorkDatesRejected(List.of(), "작업일을 1일 이상 골라 주세요.");
   }
 
   @Test
   @DisplayName("[JOB-01] (E-08) 작업일 15개는 400 INVALID_INPUT, field workDates다")
   void rejectsFifteenWorkDates() {
-    assertWorkDatesRejected(days(15), "작업일은 최대 14일까지 고르세요.");
+    assertWorkDatesRejected(days(15), "작업일은 최대 14일까지 골라 주세요.");
   }
 
   @Test
@@ -153,7 +153,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @DisplayName("[JOB-01] (E-08) 같은 날짜가 두 번 든 작업일은 400 INVALID_INPUT, field workDates다")
   void rejectsDuplicateWorkDates() {
     assertWorkDatesRejected(
-        List.of(TODAY.plusDays(2), TODAY.plusDays(2)), "같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.");
+        List.of(TODAY.plusDays(2), TODAY.plusDays(2)), "같은 날짜가 두 번 들어 있어요. 중복을 지워 주세요.");
   }
 
   @Test

@@ -36,8 +36,8 @@ import org.springframework.test.web.servlet.ResultActions;
 class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 골라 주세요.";
   private static final List<String> STEP_ORDER =
       List.of(
           "CLOSE_RECRUITING",

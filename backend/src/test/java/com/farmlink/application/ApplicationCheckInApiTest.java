@@ -38,11 +38,11 @@ class ApplicationCheckInApiTest extends SpyBeansIntegrationTestBase {
   private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
   private static final String CODE = WorkScheduleFixture.CODE;
   private static final String WRONG_CODE = "654321";
-  private static final String FORMAT_MESSAGE = "현장 확인 코드는 숫자 6자리로 입력하세요.";
-  private static final String MISMATCH_MESSAGE = "현장 확인 코드가 맞지 않습니다.";
-  private static final String LIMIT_MESSAGE = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
-  private static final String NOT_TODAY_MESSAGE = "근무 당일에만 출근을 신고할 수 있습니다.";
-  private static final String CODE_CHECKED_MESSAGE = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
+  private static final String FORMAT_MESSAGE = "현장 확인 코드는 숫자 6자리로 입력해 주세요.";
+  private static final String MISMATCH_MESSAGE = "현장 확인 코드가 맞지 않아요.";
+  private static final String LIMIT_MESSAGE = "코드 입력 횟수를 넘었어요. 코드 없이 출근을 신고해 주세요.";
+  private static final String NOT_TODAY_MESSAGE = "근무 당일에만 출근을 신고할 수 있어요.";
+  private static final String CODE_CHECKED_MESSAGE = "작업자가 현장 확인 코드로 출근을 신고한 근무예요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

@@ -25,11 +25,11 @@ import org.springframework.web.bind.annotation.RestController;
 @Import({CommonDtoMvcTest.Probe.class, ProbeSecurityConfig.class})
 class CommonDtoMvcTest extends IntegrationTestBase {
 
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
-  private static final String PAGE_MESSAGE = "페이지 번호는 0 이상으로 입력하세요.";
-  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력하세요.";
-  private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String MISMATCH = "형식이 맞지 않아요. 값을 확인해 주세요.";
+  private static final String PAGE_MESSAGE = "페이지 번호는 0 이상으로 입력해 주세요.";
+  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력해 주세요.";
+  private static final String REASON_MESSAGE = "사유는 2~500자로 입력해 주세요.";
   static final String LIST = "/__test-only__/dto/list";
   static final String REASON = "/__test-only__/dto/reason";
   static final String PATCH = "/__test-only__/dto/patch";
@@ -199,7 +199,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
             post(REASON).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"  \"}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목이에요. 값을 입력하거나 골라 주세요."));
   }
 
   @Test
@@ -207,7 +207,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   void reasonLengthMessage() throws Exception {
     mockMvc
         .perform(post(REASON).contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"a\"}"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력해 주세요."));
   }
 
   @Test
@@ -215,7 +215,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   void sizeMessage() throws Exception {
     mockMvc
         .perform(get(LIST).param("size", "101"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력해 주세요."));
   }
 
   @Test
@@ -223,7 +223,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
   void pageMessage() throws Exception {
     mockMvc
         .perform(get(LIST).param("page", "-1"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 번호는 0 이상으로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 번호는 0 이상으로 입력해 주세요."));
   }
 
   @Test
@@ -273,7 +273,7 @@ class CommonDtoMvcTest extends IntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목이에요. 값을 입력하거나 골라 주세요."));
   }
 
   @Test

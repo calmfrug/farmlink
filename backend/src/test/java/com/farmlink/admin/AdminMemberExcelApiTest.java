@@ -38,7 +38,7 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
   private static final String XLSX =
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
   private static final int MAX_ROWS = 10_000;
-  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력하세요.";
+  private static final String SIZE_MESSAGE = "페이지 크기는 1~100 사이로 입력해 주세요.";
   private static final List<String> HEADER =
       List.of("id", "email", "name", "role", "status", "grade", "region", "createdAt");
 

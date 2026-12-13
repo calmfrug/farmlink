@@ -238,7 +238,7 @@ class MyInfoApiTest extends IntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("regionCode")))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 값입니다. 목록에서 다시 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 값이에요. 목록에서 다시 골라 주세요."));
   }
 
   @Test
@@ -313,7 +313,7 @@ class MyInfoApiTest extends IntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("currentPassword")))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호가 맞지 않습니다."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호가 맞지 않아요."));
 
     loginRequest(EMAIL, PASSWORD).andExpect(status().isOk());
   }

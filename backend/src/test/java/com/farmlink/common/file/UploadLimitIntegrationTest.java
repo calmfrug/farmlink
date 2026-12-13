@@ -123,7 +123,7 @@ class UploadLimitIntegrationTest extends IntegrationTestBase {
   @DisplayName("파일당 한도 초과와 요청 전체 한도 초과는 두 한도를 모두 적은 같은 message다")
   void sameMessageForBothLimits() throws Exception {
     int part = (int) (3.5 * MB);
-    String message = "\"message\":\"요청이 너무 큽니다. 파일은 5MB 이하, 요청 전체는 10MB 이하여야 합니다.\"";
+    String message = "\"message\":\"요청이 너무 커요. 파일은 5MB 이하, 요청 전체는 10MB 이하여야 해요.\"";
 
     HttpResponse<String> fileOver = post((int) (5 * MB) + 1);
     HttpResponse<String> requestOver = post(part, part, part);

@@ -43,8 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
 class LoginApiTest extends IntegrationTestBase {
 
   private static final String EMAIL = "kim@farm.com";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String BAD_CREDENTIALS = "이메일 또는 비밀번호가 올바르지 않습니다.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String BAD_CREDENTIALS = "이메일 또는 비밀번호가 올바르지 않아요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

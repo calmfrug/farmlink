@@ -30,10 +30,10 @@ import org.springframework.transaction.annotation.Transactional;
 class JobSearchApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
-  private static final String DATE_MESSAGE = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
-  private static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력하세요.";
-  private static final String TYPE_MISMATCH = "형식이 맞지 않습니다. 값을 확인하세요.";
-  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.";
+  private static final String DATE_MESSAGE = "시작일이 종료일보다 늦어요. 기간을 다시 골라 주세요.";
+  private static final String MIN_WAGE_MESSAGE = "0 이상의 숫자만 입력해 주세요.";
+  private static final String TYPE_MISMATCH = "형식이 맞지 않아요. 값을 확인해 주세요.";
+  private static final String DATE_RANGE_MESSAGE = "선택할 수 없는 날짜예요. 날짜를 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -248,7 +248,7 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("size"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("페이지 크기는 1~100 사이로 입력해 주세요."));
     mockMvc
         .perform(get("/api/jobs").param("size", "100"))
         .andExpect(status().isOk())

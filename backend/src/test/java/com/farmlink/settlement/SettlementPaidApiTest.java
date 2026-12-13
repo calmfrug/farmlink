@@ -209,7 +209,7 @@ class SettlementPaidApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("as"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 맞지 않습니다. 값을 확인하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 맞지 않아요. 값을 확인해 주세요."));
   }
 
   @Test

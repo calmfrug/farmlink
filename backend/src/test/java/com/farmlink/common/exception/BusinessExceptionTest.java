@@ -23,7 +23,7 @@ class BusinessExceptionTest {
   @Test
   @DisplayName("message가 있으면 그 값을 쓴다")
   void givenMessageIsKept() {
-    String message = "이미 가입된 이메일입니다.";
+    String message = "이미 가입된 이메일이에요.";
     BusinessException e = new BusinessException(ErrorCode.DUPLICATE, message);
 
     assertThat(e.getMessage()).isEqualTo(message);

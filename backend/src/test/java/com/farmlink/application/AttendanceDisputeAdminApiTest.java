@@ -147,12 +147,12 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목이에요. 값을 입력하거나 골라 주세요."));
     resolve(dispute.id(), "dismiss", "가")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("comment"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력해 주세요."));
 
     assertThat(statusOf(dispute.id())).isEqualTo("RECEIVED");
   }
@@ -274,7 +274,7 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[NOT-02] (E-19) RECEIVED 이의를 인정하면 구인자에게 DISPUTE_RESULT_TO_POSTER, 작업자에게 DISPUTE_RESULT_TO_WORKER가 한 건씩 생기고 message에 인정했습니다가 있다. 기각이면 기각했습니다다")
+      "[NOT-02] (E-19) RECEIVED 이의를 인정하면 구인자에게 DISPUTE_RESULT_TO_POSTER, 작업자에게 DISPUTE_RESULT_TO_WORKER가 한 건씩 생기고 message에 인정했어요가 있다. 기각이면 기각했어요다")
   void resolveNotifiesBothParties() throws Exception {
     Dispute accepted = disputed(TODAY);
     resolve(accepted.id(), "accept", COMMENT).andExpect(status().isOk());
@@ -284,14 +284,14 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
         .satisfies(n -> {
           assertThat(n).containsEntry("type", "DISPUTE_RESULT_TO_POSTER");
           assertThat(n.get("message").toString())
-              .isEqualTo("\"사과 수확 일손\" 공고 4/1 근무의 이의를 관리자가 인정했습니다.");
+              .isEqualTo("\"사과 수확 일손\" 공고 4/1 근무의 이의를 관리자가 인정했어요.");
           assertThat(n).containsEntry("application_id", accepted.applicationId());
         });
     assertThat(notifications(workerId))
         .singleElement()
         .satisfies(n -> {
           assertThat(n).containsEntry("type", "DISPUTE_RESULT_TO_WORKER");
-          assertThat(n.get("message").toString()).contains("인정했습니다");
+          assertThat(n.get("message").toString()).contains("인정했어요");
         });
 
     jdbc.update("DELETE FROM notification");
@@ -300,10 +300,10 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
 
     assertThat(notifications(posterId))
         .singleElement()
-        .satisfies(n -> assertThat(n.get("message").toString()).contains("기각했습니다"));
+        .satisfies(n -> assertThat(n.get("message").toString()).contains("기각했어요"));
     assertThat(notifications(workerId))
         .singleElement()
-        .satisfies(n -> assertThat(n.get("message").toString()).contains("기각했습니다"));
+        .satisfies(n -> assertThat(n.get("message").toString()).contains("기각했어요"));
   }
 
   @Test

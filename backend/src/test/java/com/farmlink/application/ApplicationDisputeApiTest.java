@@ -107,7 +107,7 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
     dispute(pastDeadline, login("late-worker@farm.com"), REASON)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"))
-        .andExpect(jsonPath("$.message").value("이의 제기 기한이 지났습니다."));
+        .andExpect(jsonPath("$.message").value("이의 제기 기한이 지났어요."));
     assertThat(attendanceOf(pastDeadline)).isEqualTo("NO_SHOW");
   }
 
@@ -119,11 +119,11 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
     Map<String, String> messages =
         Map.of(
             "가",
-            "사유는 2~500자로 입력하세요.",
+            "사유는 2~500자로 입력해 주세요.",
             "   ",
-            "필수 항목입니다. 값을 입력하거나 고르세요.",
+            "필수 항목이에요. 값을 입력하거나 골라 주세요.",
             "가".repeat(501),
-            "사유는 2~500자로 입력하세요.");
+            "사유는 2~500자로 입력해 주세요.");
     for (Map.Entry<String, String> invalid : messages.entrySet()) {
       dispute(scheduleId, worker, invalid.getKey())
           .andExpect(status().isBadRequest())

@@ -93,7 +93,7 @@ class ApplicationDisputeResolveLockOrderTest {
             JOB_ID,
             APPLICATION_ID,
             "사과 수확 일손",
-            Map.of("workDate", "4/1", "result", "인정했습니다"));
+            Map.of("workDate", "4/1", "result", "인정했어요"));
   }
 
   @Test

@@ -35,11 +35,11 @@ import tools.jackson.databind.json.JsonMapper;
 class AdminMemberUpdateApiTest extends IntegrationTestBase {
 
   private static final String REASON = "본인 요청으로 정보를 정정함";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
-  private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
-  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
-  private static final String REGION_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String REASON_MESSAGE = "사유는 2~500자로 입력해 주세요.";
+  private static final String NAME_MESSAGE = "이름은 2~20자로 입력해 주세요.";
+  private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않아요. 010-0000-0000처럼 입력해 주세요.";
+  private static final String REGION_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

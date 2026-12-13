@@ -38,9 +38,9 @@ class AdminStatsExcelApiTest extends SpyBeansIntegrationTestBase {
   private static final String EXCEL = "/api/admin/stats/excel";
   private static final String XLSX =
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
-  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.";
-  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있습니다.";
-  private static final String UNSELECTABLE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String PERIOD_ORDER = "시작일이 종료일보다 늦어요. 기간을 다시 골라 주세요.";
+  private static final String PERIOD_MAX = "기간은 최대 366일까지 고를 수 있어요.";
+  private static final String UNSELECTABLE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
   private static final List<String> HEADER =
       List.of(
           "month",

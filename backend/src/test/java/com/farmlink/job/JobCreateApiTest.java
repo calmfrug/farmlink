@@ -38,8 +38,8 @@ import tools.jackson.databind.json.JsonMapper;
 @Transactional
 class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String CODE_MESSAGE = "선택할 수 없는 값이에요. 목록에서 다시 골라 주세요.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -117,7 +117,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     create(body("workDates", List.of(today.toString(), today.plusDays(2).toString())))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.message").value("입력값이 올바르지 않습니다."))
+        .andExpect(jsonPath("$.message").value("입력값이 올바르지 않아요."))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
         .andExpect(
             jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
@@ -129,16 +129,16 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   @CsvSource(
       delimiter = '|',
       value = {
-        "title|abcd|제목은 5~100자로 입력하세요.",
-        "address|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|주소는 200자 이하로 입력하세요.",
-        "headcount|0|모집 인원은 1~50명으로 입력하세요.",
-        "headcount|51|모집 인원은 1~50명으로 입력하세요.",
-        "dailyWage|9000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
-        "dailyWage|9500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
-        "dailyWage|10500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
-        "dailyWage|1001000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
-        "dailyWage|1000500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.",
-        "dailyWage|15500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요."
+        "title|abcd|제목은 5~100자로 입력해 주세요.",
+        "address|AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA|주소는 200자 이하로 입력해 주세요.",
+        "headcount|0|모집 인원은 1~50명으로 입력해 주세요.",
+        "headcount|51|모집 인원은 1~50명으로 입력해 주세요.",
+        "dailyWage|9000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.",
+        "dailyWage|9500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.",
+        "dailyWage|10500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.",
+        "dailyWage|1001000|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.",
+        "dailyWage|1000500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.",
+        "dailyWage|15500|일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요."
       })
   @DisplayName(
       "[JOB-01] PRD 6절을 벗어난 title, address, headcount, dailyWage는 400 INVALID_INPUT이고 그 field다")
@@ -162,7 +162,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("description")))
-        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains("설명은 2,000자 이하로 입력하세요.")));
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains("설명은 2,000자 이하로 입력해 주세요.")));
 
     assertThat(jobCount()).isZero();
   }
@@ -213,7 +213,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("종료 시간은 시작 시간보다 늦어야 합니다."));
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("종료 시간은 시작 시간보다 늦어야 해요."));
 
     assertThat(jobCount()).isZero();
   }

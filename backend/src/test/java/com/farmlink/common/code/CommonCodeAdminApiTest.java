@@ -35,11 +35,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class CommonCodeAdminApiTest extends IntegrationTestBase {
 
-  private static final String CODE_MESSAGE = "코드는 영문 대문자, 숫자, _로 20자 이하로 입력하세요.";
-  private static final String CODE_NAME_MESSAGE = "코드 이름은 1~50자로 입력하세요.";
-  private static final String SORT_ORDER_MESSAGE = "0 이상의 숫자만 입력하세요.";
-  private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
-  private static final String USE_YN_MESSAGE = "사용 여부는 Y 또는 N으로 보내세요.";
+  private static final String CODE_MESSAGE = "코드는 영문 대문자, 숫자, _로 20자 이하로 입력해 주세요.";
+  private static final String CODE_NAME_MESSAGE = "코드 이름은 1~50자로 입력해 주세요.";
+  private static final String SORT_ORDER_MESSAGE = "0 이상의 숫자만 입력해 주세요.";
+  private static final String REQUIRED = "필수 항목이에요. 값을 입력하거나 골라 주세요.";
+  private static final String USE_YN_MESSAGE = "사용 여부는 Y 또는 N으로 보내 주세요.";
 
   static Stream<Arguments> invalidCreates() {
     return Stream.of(
