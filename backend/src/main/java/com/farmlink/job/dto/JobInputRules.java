@@ -1,7 +1,6 @@
 package com.farmlink.job.dto;
 
 import com.farmlink.common.validation.PeriodRules;
-import java.time.LocalDate;
 
 public final class JobInputRules {
 
@@ -40,8 +39,6 @@ public final class JobInputRules {
   public static final int QUESTION_MIN = 2;
   public static final int QUESTION_MAX = 500;
   public static final int QUESTIONS_PER_ASKER_MAX = 5;
-  public static final LocalDate SEARCH_DATE_MIN = PeriodRules.DATE_MIN;
-  public static final LocalDate SEARCH_DATE_MAX = PeriodRules.DATE_MAX;
 
   private JobInputRules() {}
 }
