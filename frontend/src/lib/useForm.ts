@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { FieldError } from '../api/client';
 import { useToast } from '../components/Toast';
 import { errorView } from './errors';
@@ -52,6 +52,16 @@ export function useForm<T extends object>(
   const [values, setValues] = useState(initial);
   const [errors, setErrors] = useState<FieldErrors<T>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [serverFocus, setServerFocus] = useState<{
+    element: HTMLFormElement;
+    errors: FieldErrors<T>;
+  } | null>(null);
+
+  useEffect(() => {
+    if (serverFocus !== null) {
+      focusFirstInvalid(serverFocus.element, serverFocus.errors);
+    }
+  }, [serverFocus]);
 
   function check<K extends keyof T>(key: K, value: T[K], all: T): string | undefined {
     for (const rule of rules[key] ?? []) {
@@ -103,7 +113,7 @@ export function useForm<T extends object>(
       }
     }
     setErrors(next);
-    focusFirstInvalid(element, next);
+    setServerFocus({ element, errors: next });
     return allShown;
   }
 
