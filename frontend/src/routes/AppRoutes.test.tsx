@@ -17,13 +17,19 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string]>([
-    ['guest', '/jobs'],
     ['USER', '/jobs'],
     ['ADMIN', '/admin'],
   ])('(ID 없음) Given %s, When / 진입, Then %s로 이동한다', async (session, expected) => {
     enter('/', session);
 
     await waitFor(() => expect(currentLocation()).toBe(expected));
+  });
+
+  it('(ID 없음) Given guest, When / 진입, Then 이동하지 않고 랜딩을 그린다', async () => {
+    enter('/', 'guest');
+
+    expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
+    expect(currentLocation()).toBe('/');
   });
 
   it('(ID 없음) Given 없는 경로, When 진입, Then "페이지를 찾을 수 없습니다."와 /jobs 링크다', async () => {
