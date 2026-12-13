@@ -7,6 +7,6 @@ export function safeNext(next: string | null, fallback: string): string {
   return next;
 }
 
-export function homePath(me: Me | null): string {
-  return me?.memberType === 'ADMIN' ? '/admin' : '/jobs';
+export function homePath(me: Me): string {
+  return me.memberType === 'ADMIN' ? '/admin' : '/jobs';
 }

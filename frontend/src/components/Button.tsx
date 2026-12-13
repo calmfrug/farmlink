@@ -13,9 +13,9 @@ const VARIANT = {
   primary:
     'bg-accent text-white hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2',
   secondary:
-    'bg-tint text-text hover:bg-tint-strong focus-visible:ring-2 focus-visible:ring-accent',
+    'bg-tint text-text hover:bg-tint-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent',
   danger:
-    'bg-danger text-white hover:opacity-90 focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 disabled:hover:opacity-50',
+    'bg-danger text-white hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-danger focus-visible:ring-offset-2 disabled:hover:opacity-50',
 } as const;
 
 const SIZE = {
