@@ -18,6 +18,7 @@ const GUEST_MENU: readonly MenuLink[] = [
 
 const USER_MENU: readonly MenuLink[] = [
   { to: '/jobs', label: '공고 검색' },
+  { to: '/seekers', label: '구직자 찾기' },
   { to: '/jobs/new', label: '공고 등록' },
   { to: '/my/jobs', label: '내 공고' },
   { to: '/my/applications', label: '내 지원' },

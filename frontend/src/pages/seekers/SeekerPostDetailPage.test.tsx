@@ -1,0 +1,293 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { json, renderAt, type ApiHandler, type Session } from '../../testing/session';
+
+const POST = {
+  id: 5,
+  title: '사과 수확 경험 많아요',
+  status: 'OPEN',
+  regionCode: '47',
+  regionName: '경북',
+  workTypeCode: null,
+  workTypeName: null,
+  desiredWage: 120000,
+  availableDates: ['2099-12-10', '2099-12-11', '2099-12-12'],
+  availableDayCount: 3,
+  firstAvailableDate: '2099-12-10',
+  lastAvailableDate: '2099-12-12',
+  inProgress: true,
+  intro: '성실하게 일합니다.',
+  mine: false,
+  offerable: true,
+  createdAt: '2099-12-01T09:40:00+09:00',
+  seeker: {
+    id: 7,
+    name: '김철수',
+    gradeCode: 'GOOD',
+    avgRating: 4.7,
+    completedCount: 15,
+    noShowCount90d: 1,
+  },
+};
+
+const JOB_A = {
+  id: 101,
+  title: '겹치는 공고',
+  dailyWage: 110000,
+  remainingHeadcount: 2,
+  firstWorkDate: '2099-12-11',
+  lastWorkDate: '2099-12-13',
+  status: 'OPEN',
+};
+const JOB_B = {
+  id: 102,
+  title: '안 겹치는 공고',
+  dailyWage: 100000,
+  remainingHeadcount: 1,
+  firstWorkDate: '2099-12-20',
+  lastWorkDate: '2099-12-20',
+  status: 'OPEN',
+};
+const WORK_DATES: Record<number, string[]> = {
+  101: ['2099-12-11', '2099-12-12', '2099-12-13'],
+  102: ['2099-12-20'],
+};
+
+type Sent = { method: string; url: string; body: unknown };
+
+function page(content: unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 20,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+function detailApi(
+  options: {
+    post?: unknown;
+    jobs?: unknown[];
+    offer?: () => Response;
+    sent?: Sent[];
+    afterOffer?: unknown;
+    jobDetail?: (id: number) => Response;
+  } = {},
+): ApiHandler {
+  const { post = POST, jobs = [JOB_A, JOB_B], offer, sent = [], afterOffer, jobDetail } = options;
+  return (request) => {
+    const { method, url } = request;
+    if (method === 'GET' && url === '/api/seeker-posts/5') {
+      const current = afterOffer !== undefined && sent.length > 0 ? afterOffer : post;
+      return Promise.resolve(current instanceof Response ? current : json(200, current));
+    }
+    if (method === 'GET' && url.startsWith('/api/jobs/mine?')) {
+      return Promise.resolve(json(200, page(jobs)));
+    }
+    const jobId = /^\/api\/jobs\/(\d+)$/.exec(url)?.[1];
+    if (method === 'GET' && jobId !== undefined) {
+      if (jobDetail !== undefined) {
+        return Promise.resolve(jobDetail(Number(jobId)));
+      }
+      return Promise.resolve(
+        json(200, { id: Number(jobId), workDates: WORK_DATES[Number(jobId)] }),
+      );
+    }
+    if (method === 'POST' && url === '/api/seeker-posts/5/offers' && offer !== undefined) {
+      sent.push(request);
+      return Promise.resolve(offer());
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, session: Session = 'USER') {
+  return renderAt({ path: '/seekers/5', session, routes: <AppRoutes />, handle });
+}
+
+async function openModal(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(await screen.findByRole('button', { name: '일 제안 보내기' }));
+  return screen.findByRole('dialog');
+}
+
+function failure(status: number, code: string, message: string): () => Response {
+  return () => json(status, { code, message, fieldErrors: [] });
+}
+
+describe('구직 글 상세 /seekers/:id', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-02] Given inProgress가 false인 OPEN 글, When 상세, Then "날짜가 모두 지난 구직 글이에요." 안내가 보이고 [일 제안 보내기]가 없다', async () => {
+    enter(detailApi({ post: { ...POST, inProgress: false, offerable: false } }));
+
+    expect(await screen.findByText('날짜가 모두 지난 구직 글이에요.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '일 제안 보내기' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 서버 404, When 상세 진입, Then 없는 페이지 화면이다', async () => {
+    enter(detailApi({ post: failure(404, 'NOT_FOUND', '없는 글입니다.')() }));
+
+    expect(
+      await screen.findByRole('heading', { name: '페이지를 찾을 수 없습니다.' }),
+    ).toBeVisible();
+  });
+
+  it('[SEK-02] Given mine true인 OPEN 글, When 상세, Then [수정]·[마감]이 보이고 [일 제안 보내기]는 없다', async () => {
+    enter(detailApi({ post: { ...POST, mine: true, offerable: false } }));
+
+    expect(await screen.findByRole('link', { name: '수정' })).toHaveAttribute(
+      'href',
+      '/seekers/5/edit',
+    );
+    expect(screen.getByRole('button', { name: '마감' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '일 제안 보내기' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 구직 글, When 상세, Then 본문과 구직자 요약이 보인다', async () => {
+    enter(detailApi({ post: { ...POST, workTypeName: null } }));
+
+    expect(await screen.findByRole('heading', { name: POST.title })).toBeVisible();
+    expect(screen.getByText('게시중')).toBeVisible();
+    expect(screen.getByText(/작업 무관/)).toBeVisible();
+    expect(screen.getByText('성실하게 일합니다.')).toBeVisible();
+    expect(screen.getByText('2099-12-11')).toBeVisible();
+    expect(screen.getByRole('link', { name: '김철수' })).toHaveAttribute('href', '/members/7');
+    expect(screen.getByText('우수')).toBeVisible();
+    expect(screen.getByText(/노쇼 1/)).toBeVisible();
+  });
+
+  it('[SEK-03] Given offerable true인 상세, When [일 제안 보내기], Then 내 OPEN 공고가 라디오로 보이고 공고마다 "겹치는 날 {n}일 / 작업일 {m}일"이 계산되어 보인다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi());
+
+    const dialog = within(await openModal(user));
+
+    expect(await dialog.findByRole('radio', { name: /^겹치는 공고/ })).toBeVisible();
+    expect(await dialog.findByText('겹치는 날 2일 / 작업일 3일')).toBeVisible();
+    expect(await dialog.findByText('겹치는 날 0일 / 작업일 1일')).toBeVisible();
+    expect(dialog.getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('[SEK-03] Given 겹치는 날이 0인 공고, When 고르고 [제안 보내기], Then 막지 않고 본문이 { jobPostId, message? }다. 성공하면 모달이 닫히고 토스트가 보인다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    expect(
+      await screen.findByText('일을 제안했어요. 구직자가 응답하면 알려 드려요.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(sent.map((request) => request.body)).toEqual([{ jobPostId: 102 }]);
+  });
+
+  it('[SEK-03] Given 남길 말을 입력, When 제안, Then 본문에 message가 담긴다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.type(dialog.getByLabelText('남길 말'), '함께 일해요');
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({ jobPostId: 101, message: '함께 일해요' });
+  });
+
+  it.each([
+    ['DUPLICATE', '이미 제안한 공고예요.'],
+    ['BLOCKED', '차단 관계라 제안할 수 없어요.'],
+    ['HEADCOUNT_FULL', '모집 인원이 가득 찼어요.'],
+    ['INVALID_STATE', '제안할 수 없는 상태예요.'],
+  ])(
+    '[SEK-03] Given 서버 409 %s, When 제안, Then 모달 안에 서버 message가 보이고 모달이 열려 있다',
+    async (code, message) => {
+      const user = userEvent.setup();
+      enter(detailApi({ offer: failure(409, code, message) }));
+      const dialog = within(await openModal(user));
+
+      await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+      await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+      expect(await dialog.findByText(message)).toBeVisible();
+      expect(screen.getByRole('dialog')).toBeVisible();
+    },
+  );
+
+  it('[SEK-03] Given 서버 409 INVALID_STATE이고 다시 조회한 상세가 offerable false, When 제안, Then 모달 안에 서버 message가 그대로 보인다', async () => {
+    const user = userEvent.setup();
+    const message = '제안할 수 없는 상태예요.';
+    enter(
+      detailApi({
+        sent: [],
+        offer: failure(409, 'INVALID_STATE', message),
+        afterOffer: { ...POST, inProgress: false, offerable: false },
+      }),
+    );
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    expect(await dialog.findByText(message)).toBeVisible();
+    await screen.findByText('날짜가 모두 지난 구직 글이에요.');
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(within(screen.getByRole('dialog')).getByText(message)).toBeVisible();
+  });
+
+  it('[SEK-03] Given 한 공고의 GET /api/jobs/{id}가 500, When 모달, Then 그 공고 줄에 영역 오류와 [다시 시도]가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      detailApi({
+        jobDetail: (id) =>
+          id === 101
+            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
+            : json(200, { id, workDates: WORK_DATES[id] }),
+      }),
+    );
+    const dialog = within(await openModal(user));
+
+    const row = (await dialog.findByRole('radio', { name: /^겹치는 공고/ })).closest('li');
+    if (row === null) {
+      throw new Error('공고 줄이 없습니다.');
+    }
+    expect(
+      await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(await dialog.findByText('겹치는 날 0일 / 작업일 1일')).toBeVisible();
+  });
+
+  it('[SEK-03] Given 내 OPEN 공고가 0건, When 모달, Then 안내와 [공고 등록] 링크가 보이고 [제안 보내기]가 비활성이다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ jobs: [] }));
+    const dialog = within(await openModal(user));
+
+    expect(await dialog.findByText('제안하려면 모집중인 공고가 있어야 해요.')).toBeVisible();
+    expect(dialog.getByRole('link', { name: '공고 등록' })).toHaveAttribute('href', '/jobs/new');
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+  });
+
+  it('[SEK-03] Given message 201자, When 제출, Then 5절 문구가 보이고 요청을 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.click(dialog.getByLabelText('남길 말'));
+    await user.paste('가'.repeat(201));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    expect(await dialog.findByText('남길 말은 200자 이하로 입력해 주세요.')).toBeVisible();
+    expect(sent).toHaveLength(0);
+  });
+});

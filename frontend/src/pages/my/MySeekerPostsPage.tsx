@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-  useCloseSeekerPost,
   useMySeekerPosts,
   type MySeekerPostsParams,
   type SeekerPostSummary,
@@ -11,10 +10,10 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { GlassModal } from '../../components/ui/glass/GlassModal';
 import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
@@ -23,28 +22,6 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 const SCHEMA: ListSchema = { fields: {} };
 
 const COLUMNS = ['제목', '상태', '날짜', '희망 일당', '올린 날', '관리'] as const;
-
-function CloseModal({ postId, onClose }: { postId: number; onClose: () => void }) {
-  const close = useCloseSeekerPost();
-  return (
-    <GlassModal
-      title="구직 글을 마감할까요?"
-      description="마감해도 이미 받은 제안에는 응답할 수 있어요."
-      closeDisabled={close.isPending}
-      onClose={onClose}
-      actions={
-        <Button
-          variant="danger"
-          className="flex-1"
-          disabled={close.isPending}
-          onClick={() => close.mutate(postId, { onSettled: onClose })}
-        >
-          {close.isPending ? '처리 중...' : '마감'}
-        </Button>
-      }
-    />
-  );
-}
 
 function SeekerPostRow({
   post,
@@ -126,7 +103,9 @@ function SeekerPostList({
       <div className="flex justify-center">
         <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
       </div>
-      {closing !== null && <CloseModal postId={closing} onClose={() => setClosing(null)} />}
+      {closing !== null && (
+        <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
+      )}
     </div>
   );
 }
