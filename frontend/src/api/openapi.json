@@ -1761,6 +1761,33 @@
         },
         "type" : "object"
       },
+      "PageResponseSeekerPostSummary" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SeekerPostSummary"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseSettlementItem" : {
         "properties" : {
           "content" : {
@@ -2201,6 +2228,229 @@
           }
         },
         "required" : [ "applicationId", "attendance", "checkinAvailable", "codeInputAvailable", "disputable", "id", "noShowFrom", "workDate" ],
+        "type" : "object"
+      },
+      "SeekerPostDetail" : {
+        "properties" : {
+          "availableDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "availableDayCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "desiredWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstAvailableDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "hiddenAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "hiddenReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inProgress" : {
+            "type" : "boolean"
+          },
+          "intro" : {
+            "type" : [ "string", "null" ]
+          },
+          "lastAvailableDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "mine" : {
+            "type" : "boolean"
+          },
+          "offerable" : {
+            "type" : "boolean"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "seeker" : {
+            "$ref" : "#/components/schemas/SeekerSummary"
+          },
+          "status" : {
+            "enum" : [ "OPEN", "CLOSED", "HIDDEN" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "workTypeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "workTypeName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "availableDates", "availableDayCount", "createdAt", "desiredWage", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "mine", "offerable", "regionCode", "regionName", "seeker", "status", "title" ],
+        "type" : "object"
+      },
+      "SeekerPostRequest" : {
+        "properties" : {
+          "availableDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "desiredWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "intro" : {
+            "maxLength" : 1000,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "regionCode" : {
+            "minLength" : 1,
+            "type" : "string"
+          },
+          "title" : {
+            "maxLength" : 100,
+            "minLength" : 5,
+            "type" : "string"
+          },
+          "workTypeCode" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "availableDates", "desiredWage", "regionCode", "title" ],
+        "type" : "object"
+      },
+      "SeekerPostSummary" : {
+        "properties" : {
+          "availableDayCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "desiredWage" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "firstAvailableDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "inProgress" : {
+            "type" : "boolean"
+          },
+          "lastAvailableDate" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "regionCode" : {
+            "type" : "string"
+          },
+          "regionName" : {
+            "type" : "string"
+          },
+          "seeker" : {
+            "$ref" : "#/components/schemas/SeekerSummary"
+          },
+          "status" : {
+            "enum" : [ "OPEN", "CLOSED", "HIDDEN" ],
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "workTypeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "workTypeName" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "availableDayCount", "createdAt", "desiredWage", "firstAvailableDate", "id", "inProgress", "lastAvailableDate", "regionCode", "regionName", "seeker", "status", "title" ],
+        "type" : "object"
+      },
+      "SeekerPostUpdateRequest" : {
+        "properties" : {
+          "availableDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
+          },
+          "desiredWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "intro" : {
+            "type" : [ "string", "null" ]
+          },
+          "regionCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          },
+          "workTypeCode" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "type" : "object"
+      },
+      "SeekerSummary" : {
+        "properties" : {
+          "avgRating" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "gradeCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "noShowCount90d" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "completedCount", "id", "name", "noShowCount90d" ],
         "type" : "object"
       },
       "SettlementItem" : {
@@ -2726,7 +2976,7 @@
         "tags" : [ "common-code-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_5",
+        "operationId" : "create_6",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -2762,7 +3012,7 @@
     },
     "/api/admin/codes/{groupCode}/{code}" : {
       "patch" : {
-        "operationId" : "update_2",
+        "operationId" : "update_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "groupCode",
@@ -3043,7 +3293,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "post" : {
-        "operationId" : "create_4",
+        "operationId" : "create_5",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -3157,7 +3407,7 @@
         "tags" : [ "member-admin-controller" ]
       },
       "patch" : {
-        "operationId" : "update_1",
+        "operationId" : "update_2",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -3875,7 +4125,7 @@
     },
     "/api/applications/{id}/reviews" : {
       "post" : {
-        "operationId" : "create_3",
+        "operationId" : "create_4",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4180,7 +4430,7 @@
         "tags" : [ "job-controller" ]
       },
       "post" : {
-        "operationId" : "create_1",
+        "operationId" : "create_2",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -4208,7 +4458,7 @@
     },
     "/api/jobs/mine" : {
       "get" : {
-        "operationId" : "mine",
+        "operationId" : "mine_1",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -4297,7 +4547,7 @@
         "tags" : [ "job-controller" ]
       },
       "patch" : {
-        "operationId" : "update",
+        "operationId" : "update_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4565,7 +4815,7 @@
         "tags" : [ "job-question-controller" ]
       },
       "post" : {
-        "operationId" : "create_2",
+        "operationId" : "create_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4964,7 +5214,7 @@
     },
     "/api/reports" : {
       "post" : {
-        "operationId" : "create",
+        "operationId" : "create_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -5137,6 +5387,144 @@
           }
         },
         "tags" : [ "application-controller" ]
+      }
+    },
+    "/api/seeker-posts" : {
+      "post" : {
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SeekerPostRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeekerPostDetail"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
+      }
+    },
+    "/api/seeker-posts/mine" : {
+      "get" : {
+        "operationId" : "mine",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "OPEN", "CLOSED", "HIDDEN" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseSeekerPostSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
+      }
+    },
+    "/api/seeker-posts/{id}" : {
+      "patch" : {
+        "operationId" : "update",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SeekerPostUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeekerPostDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
+      }
+    },
+    "/api/seeker-posts/{id}/close" : {
+      "post" : {
+        "operationId" : "close",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeekerPostDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "seeker-post-controller" ]
       }
     },
     "/api/settlements" : {

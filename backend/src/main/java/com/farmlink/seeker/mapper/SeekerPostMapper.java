@@ -1,0 +1,43 @@
+package com.farmlink.seeker.mapper;
+
+import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.domain.SeekerPostRow;
+import com.farmlink.seeker.domain.SeekerPostStatus;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+
+@Mapper
+public interface SeekerPostMapper {
+
+  void insert(SeekerPost post);
+
+  void insertDates(@Param("seekerPostId") Long seekerPostId, @Param("dates") List<LocalDate> dates);
+
+  int deleteDates(@Param("seekerPostId") Long seekerPostId);
+
+  SeekerPost findByIdForUpdate(@Param("id") Long id);
+
+  SeekerPost findOpenByMemberForUpdate(@Param("memberId") Long memberId);
+
+  boolean isVisibleTo(@Param("id") Long id, @Param("viewerId") Long viewerId);
+
+  int update(SeekerPost post);
+
+  int close(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  SeekerPostRow findDetailRow(@Param("id") Long id, @Param("today") LocalDate today);
+
+  List<LocalDate> findDates(@Param("seekerPostId") Long seekerPostId);
+
+  List<SeekerPostRow> findMine(
+      @Param("memberId") Long memberId,
+      @Param("status") SeekerPostStatus status,
+      @Param("today") LocalDate today,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countMine(@Param("memberId") Long memberId, @Param("status") SeekerPostStatus status);
+}

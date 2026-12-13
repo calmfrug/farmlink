@@ -71,6 +71,8 @@ class DemoSeederTest {
           "SELECT answered_at FROM job_question",
           "SELECT created_at FROM notification",
           "SELECT read_at FROM notification",
+          "SELECT created_at FROM seeker_post",
+          "SELECT updated_at FROM seeker_post",
           "SELECT created_at FROM member WHERE email LIKE '%@demo.local'",
           "SELECT updated_at FROM member WHERE email LIKE '%@demo.local'");
 
@@ -242,6 +244,30 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[SEK-01] demo 프로필로 기동하면 작업자 역할 회원 세 명의 OPEN 구직 글이 있고 하나는 작업 종류가 비어 있으며 날짜는 실행일 뒤다")
+  void demoSeekerPostsOfThreeWorkers() {
+    LocalDate today = LocalDate.now(context.getBean(Clock.class));
+    String openOfWorkers =
+        "FROM seeker_post p JOIN member m ON m.id = p.member_id"
+            + " WHERE p.status = 'OPEN' AND m.email LIKE 'worker%@demo.local'";
+
+    assertThat(count("SELECT COUNT(DISTINCT p.member_id) " + openOfWorkers)).isEqualTo(3);
+    assertThat(count("SELECT COUNT(*) " + openOfWorkers + " AND p.work_type_code IS NULL"))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT MIN(d.available_date) FROM seeker_post_date d", LocalDate.class))
+        .isAfter(today);
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM seeker_post p WHERE p.first_available_date <> (SELECT"
+                    + " MIN(d.available_date) FROM seeker_post_date d WHERE d.seeker_post_id ="
+                    + " p.id) OR p.last_available_date <> (SELECT MAX(d.available_date) FROM"
+                    + " seeker_post_date d WHERE d.seeker_post_id = p.id)"))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("DB 세션 시간대가 KST가 아니어도 시연 데이터의 날짜와 시각은 주입한 Clock 기준이다")
   void demoTimesFollowInjectedClock() {
     Clock clock = context.getBean(Clock.class);
@@ -307,7 +333,8 @@ class DemoSeederTest {
             "job_application",
             "settlement",
             "job_question",
-            "notification")) {
+            "notification",
+            "seeker_post")) {
       counts.put(table, count("SELECT COUNT(*) FROM " + table));
     }
     return counts;
