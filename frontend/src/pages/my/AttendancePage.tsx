@@ -141,12 +141,14 @@ function Attendance({ application }: { application: ApplicationView }) {
                       <span className="text-text-sub">관리자 확인 중</span>
                     )}
                     {actions.attend === 'beforeWorkDate' && (
-                      <Button variant="secondary" disabled>
+                      <Button variant="secondary" size="sm" disabled>
                         작업일 전
                       </Button>
                     )}
                     {actions.attend === 'enabled' && (
                       <Button
+                        variant="secondary"
+                        size="sm"
                         disabled={mark.isPending}
                         onClick={() =>
                           mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
@@ -157,7 +159,8 @@ function Attendance({ application }: { application: ApplicationView }) {
                     )}
                     {actions.noShow === 'enabled' && (
                       <Button
-                        variant="secondary"
+                        variant="outline"
+                        size="sm"
                         disabled={mark.isPending}
                         onClick={() => setConfirming(schedule)}
                       >
@@ -165,7 +168,7 @@ function Attendance({ application }: { application: ApplicationView }) {
                       </Button>
                     )}
                     {typeof actions.noShow === 'object' && (
-                      <Button variant="secondary" disabled>
+                      <Button variant="outline" size="sm" disabled>
                         {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
                       </Button>
                     )}

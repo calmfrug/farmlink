@@ -157,12 +157,20 @@ function Schedules({ applicationId }: { applicationId: number }) {
             <Badge {...ATTENDANCE[schedule.attendance]} />
             <ScheduleNotes schedule={schedule} />
             {schedule.checkinAvailable && (
-              <Button variant="secondary" onClick={() => setPending({ kind: 'checkIn', schedule })}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => setPending({ kind: 'checkIn', schedule })}
+              >
                 출근 신고
               </Button>
             )}
             {schedule.disputable && (
-              <Button variant="secondary" onClick={() => setPending({ kind: 'dispute', schedule })}>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPending({ kind: 'dispute', schedule })}
+              >
                 이의 제기
               </Button>
             )}
@@ -213,12 +221,17 @@ function ApplicationRow({
         <Td>
           <div className="flex flex-wrap items-center gap-2">
             {actions.cancel && (
-              <Button variant="secondary" onClick={() => onCancel(item)}>
+              <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
                 취소
               </Button>
             )}
             {actions.schedules && (
-              <Button variant="secondary" aria-expanded={open} onClick={() => setOpen(!open)}>
+              <Button
+                variant="secondary"
+                size="sm"
+                aria-expanded={open}
+                onClick={() => setOpen(!open)}
+              >
                 근무일
               </Button>
             )}

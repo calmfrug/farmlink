@@ -184,17 +184,16 @@ describe('내 공고 /my/jobs 표시', () => {
     const user = userEvent.setup();
     const { visited } = enter(myJobsApi(), '/my/jobs?page=2');
     await row();
-    const filter = within(screen.getByRole('group', { name: '상태' }));
-    expect(filter.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'true');
+    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
+    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
 
-    await user.click(filter.getByRole('button', { name: '승인 대기' }));
+    await user.click(filter.getByRole('radio', { name: '승인 대기' }));
 
     await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=PENDING'));
-    expect(filter.getByRole('button', { name: '승인 대기' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(filter.getByRole('button', { name: '전체' })).toHaveAttribute('aria-pressed', 'false');
+    expect(filter.getByRole('radio', { name: '승인 대기' })).toBeChecked();
+    expect(filter.getByRole('radio', { name: '전체' })).not.toBeChecked();
+    expect(filter.getByText('승인 대기')).toHaveAttribute('data-checked');
+    expect(filter.getByText('전체')).not.toHaveAttribute('data-checked');
   });
 
   it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요. 공고를 등록해 보세요."와 /jobs/new 링크다', async () => {

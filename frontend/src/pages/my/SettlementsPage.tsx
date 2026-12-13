@@ -86,7 +86,7 @@ function SettlementRow({
       <Td>{formatDateTime(item.createdAt)}</Td>
       <Td>
         {canMarkPaid(role, item.status) && (
-          <Button variant="secondary" onClick={() => onPaid(item)}>
+          <Button variant="secondary" size="sm" onClick={() => onPaid(item)}>
             지급 완료
           </Button>
         )}

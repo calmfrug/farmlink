@@ -568,6 +568,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
 
     const menu = await openMore(user, cells);
     expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(menu.closest('table')).toBeNull();
     await user.click(within(menu).getByRole('menuitem', { name: '신고하기' }));
 
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -580,7 +581,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const cells = within(await row('이영희'));
     const more = cells.getByRole('button', { name: '더보기' });
 
-    await openMore(user, cells);
+    const menu = await openMore(user, cells);
+    await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
     await user.keyboard('{Escape}');
 
     expect(more).toHaveAttribute('aria-expanded', 'false');

@@ -188,6 +188,8 @@ function ApplicantRow({
         <div className="flex flex-wrap items-center gap-2">
           {actions.accept !== 'hidden' && (
             <Button
+              variant="secondary"
+              size="sm"
               disabled={actions.accept === 'disabled'}
               onClick={() => onAction({ kind: 'accept', item })}
             >
@@ -195,12 +197,12 @@ function ApplicantRow({
             </Button>
           )}
           {actions.reject && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'reject', item })}>
+            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
               거절
             </Button>
           )}
           {actions.cancel && (
-            <Button variant="secondary" onClick={() => onAction({ kind: 'cancel', item })}>
+            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'cancel', item })}>
               취소
             </Button>
           )}

@@ -1,4 +1,4 @@
-import { ButtonChip, ChipLabel } from '../../seed-design/ui/chip';
+import { RadioChipItem, RadioChipRoot, ChipLabel } from '../../seed-design/ui/chip';
 
 type FilterChipsProps = {
   label: string;
@@ -9,22 +9,20 @@ type FilterChipsProps = {
 
 export function FilterChips({ label, options, value, onChange }: FilterChipsProps) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <span className="text-sm text-fg-neutral-muted">{label}</span>
-      {options.map((option) => {
-        const pressed = option.value === value;
-        return (
-          <ButtonChip
-            key={option.value}
-            type="button"
-            aria-pressed={pressed}
-            {...(pressed ? { 'data-checked': '' } : {})}
-            onClick={() => onChange(option.value)}
-          >
+      <RadioChipRoot
+        aria-label={label}
+        value={value}
+        onValueChange={onChange}
+        className="flex flex-wrap items-center gap-2"
+      >
+        {options.map((option) => (
+          <RadioChipItem key={option.value} value={option.value}>
             <ChipLabel>{option.label}</ChipLabel>
-          </ButtonChip>
-        );
-      })}
+          </RadioChipItem>
+        ))}
+      </RadioChipRoot>
     </div>
   );
 }

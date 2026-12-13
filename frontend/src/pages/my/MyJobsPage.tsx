@@ -117,7 +117,7 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
       <Td>
         <div className="flex flex-wrap items-center gap-2">
           {actions.applicants && (
-            <LinkButton variant="secondary" to={`/my/jobs/${job.id}/applicants`}>
+            <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
               지원자 관리
             </LinkButton>
           )}
