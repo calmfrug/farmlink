@@ -31,6 +31,9 @@ import {
   titleRule,
   validate,
   workDatesRule,
+  availableDatesRule,
+  desiredWageRule,
+  introRule,
 } from './validation';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
@@ -472,4 +475,29 @@ describe('현장 확인 코드 규칙', () => {
       expect(checkinCodeRule(value)).toBe(expected);
     },
   );
+});
+
+describe('구직 글 규칙', () => {
+  it('[SEK-01] Given 희망 일당, When 검사, Then 범위와 단위를 벗어나면 5절 desiredWage 문구다', () => {
+    const message = '희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.';
+    expect(desiredWageRule('10500')).toBe(message);
+    expect(desiredWageRule('9000')).toBe(message);
+    expect(desiredWageRule('1001000')).toBe(message);
+    expect(desiredWageRule('10000')).toBeNull();
+    expect(desiredWageRule('1000000')).toBeNull();
+  });
+
+  it('[SEK-01] Given 날짜 개수, When 검사, Then 0개와 15개는 5절 availableDates 문구다', () => {
+    const dates = (count: number) =>
+      Array.from({ length: count }, (_, index) => `2099-01-${String(index + 1).padStart(2, '0')}`);
+    expect(availableDatesRule([])).toBe('일할 수 있는 날을 1일 이상 골라 주세요.');
+    expect(availableDatesRule(dates(15))).toBe('일할 수 있는 날은 최대 14일까지 골라 주세요.');
+    expect(availableDatesRule(dates(14))).toBeNull();
+  });
+
+  it('[SEK-01] Given 소개 길이, When 검사, Then 1001자부터 5절 intro 문구고 빈 값은 통과한다', () => {
+    expect(introRule('가'.repeat(1001))).toBe('소개는 1,000자 이하로 입력해 주세요.');
+    expect(introRule('가'.repeat(1000))).toBeNull();
+    expect(introRule('')).toBeNull();
+  });
 });
