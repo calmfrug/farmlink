@@ -21,7 +21,8 @@ class UncheckedLockCallerTest {
           APP + "#cancelAllByJob",
           APP + "#checkAttendance",
           APP + "#autoAttend",
-          APP + "#dispute");
+          APP + "#dispute",
+          APP + "#resolveDispute");
 
   @Test
   @DisplayName("상태를 보지 않는 회원 잠금은 ADR-033이 이름을 적은 경로만 부른다")
