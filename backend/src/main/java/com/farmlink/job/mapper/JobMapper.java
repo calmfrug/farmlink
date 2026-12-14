@@ -113,6 +113,8 @@ public interface JobMapper {
 
   boolean existsFinishedApplication(@Param("jobPostId") Long jobPostId);
 
+  int findMaxAcceptedCount(@Param("jobPostId") Long jobPostId);
+
   int updatePost(JobPost post);
 
   int deleteWorkDates(@Param("jobPostId") Long jobPostId);

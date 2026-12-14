@@ -394,6 +394,10 @@ public class JobService {
     if (!request.workDates().isAbsent() && mapper.existsFinishedApplication(jobId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
+    if (request.headcount().isValue()
+        && request.headcount().value() < mapper.findMaxAcceptedCount(jobId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
     List<LocalDate> workDates = null;
     if (request.workDates().isValue()) {
       workDates = validWorkDates(request.workDates().value(), now.toLocalDate());

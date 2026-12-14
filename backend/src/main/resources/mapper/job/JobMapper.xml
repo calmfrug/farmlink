@@ -350,6 +350,10 @@
       WHERE job_post_id = #{jobPostId} AND status IN ('COMPLETED', 'NO_SHOW'))
   </select>
 
+  <select id="findMaxAcceptedCount" resultType="int">
+    SELECT COALESCE(MAX(accepted_count), 0) FROM job_post_date WHERE job_post_id = #{jobPostId}
+  </select>
+
   <update id="complete">
     UPDATE job_post
     SET status = 'COMPLETED', completed_at = #{now}, updated_at = #{now}

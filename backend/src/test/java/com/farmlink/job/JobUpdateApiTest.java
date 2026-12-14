@@ -410,6 +410,26 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
         .containsExactly(1);
   }
 
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04, D250) 첫 작업일 당일의 OPEN 공고에 같은 날짜의 COMPLETED 지원 2건이 있으면 모집 인원을 1로 줄이는 수정은 409 INVALID_STATE이고 모집 인원은 2 그대로이며 3으로 늘리면 200이다")
+  void headcountBelowAcceptedIsConflict() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
+    jdbc.update("UPDATE job_post SET headcount = 2 WHERE id = ?", id);
+    long second = MemberFixture.insert(jdbc, encoder, "jup-worker2@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, id, workerId, "COMPLETED");
+    ApplicationFixture.insert(jdbc, id, second, "COMPLETED");
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", id);
+
+    update(id, poster, "{\"headcount\":1}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    assertThat(column(id, "headcount")).isEqualTo("2");
+
+    update(id, poster, "{\"headcount\":3}").andExpect(status().isOk());
+    assertThat(column(id, "headcount")).isEqualTo("3");
+  }
+
   private ResultActions update(long id, MockHttpSession session, String body) throws Exception {
     return mockMvc.perform(
         withToken(patch("/api/jobs/{id}", id))
