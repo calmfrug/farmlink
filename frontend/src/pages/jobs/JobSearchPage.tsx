@@ -63,6 +63,7 @@ const SORTS = [
 const PERMISSION_DENIED_MESSAGE =
   '위치 권한이 없어요. 브라우저 설정에서 허용하거나 지도에서 위치를 골라 주세요.';
 const POSITION_FAILED_MESSAGE = '현재 위치를 가져오지 못했어요. 지도에서 위치를 골라 주세요.';
+const OUTSIDE_MESSAGE = '대한민국 밖의 위치로는 찾을 수 없어요. 지도에서 위치를 다시 골라 주세요.';
 
 const DEFAULT_SORT = 'latest';
 
@@ -516,8 +517,18 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
       .finally(() => setLocating(false));
   }
 
-  function setBasePoint(lat: number, lng: number): void {
+  function setBasePoint(lat: number, lng: number): boolean {
+    const inRange =
+      lat >= LATITUDE_RANGE.min &&
+      lat <= LATITUDE_RANGE.max &&
+      lng >= LONGITUDE_RANGE.min &&
+      lng <= LONGITUDE_RANGE.max;
+    if (!inRange) {
+      toast.show(OUTSIDE_MESSAGE, 'error');
+      return false;
+    }
     setSearch((current) => changeFilters(current, { lat: String(lat), lng: String(lng) }));
+    return true;
   }
 
   function changePage(next: number): void {
@@ -591,8 +602,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
             hasPoint ? { lat: Number(query.values.lat), lng: Number(query.values.lng) } : null
           }
           onApply={(point) => {
-            setPicking(false);
-            setBasePoint(point.lat, point.lng);
+            if (setBasePoint(point.lat, point.lng)) setPicking(false);
           }}
           onClose={() => setPicking(false)}
         />

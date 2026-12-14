@@ -26,6 +26,7 @@ const PLAIN = { id: 102, title: '거리 없는 공고', distanceKm: null };
 
 const DENIED = '위치 권한이 없어요. 브라우저 설정에서 허용하거나 지도에서 위치를 골라 주세요.';
 const UNAVAILABLE = '현재 위치를 가져오지 못했어요. 지도에서 위치를 골라 주세요.';
+const OUTSIDE = '대한민국 밖의 위치로는 찾을 수 없어요. 지도에서 위치를 다시 골라 주세요.';
 const MAP_FAILED = '지도를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
 function job(overrides: { id: number; title: string; distanceKm: number | null }) {
@@ -222,6 +223,39 @@ describe('JobSearchPage 기준 위치', () => {
         lng: '127.123457',
       }),
     );
+  });
+
+  it('[JOB-08] Given 받은 현재 위치가 PRD 6절 범위 밖, When [내 위치에서 찾기], Then 토스트가 뜨고 URL과 목록은 그대로다', async () => {
+    const user = userEvent.setup();
+    stubGeolocation((success) => success({ coords: { latitude: 48.85, longitude: 2.35 } }));
+    const { fetchMock } = enter('/jobs?sort=wageDesc');
+    await screen.findByRole('link', { name: NEAR.title });
+    const before = searchRequests(fetchMock).length;
+
+    await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
+
+    expect(await screen.findByText(OUTSIDE)).toBeVisible();
+    expect(urlParams()).toEqual({ sort: 'wageDesc' });
+    expect(searchRequests(fetchMock)).toHaveLength(before);
+    expect(screen.getByRole('link', { name: NEAR.title })).toBeVisible();
+  });
+
+  it('[JOB-08] Given 모달에서 PRD 6절 범위 밖의 점을 누름, When [이 위치로 찾기], Then 같은 토스트가 뜨고 모달은 열려 있으며 URL은 그대로다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs?page=2');
+    await screen.findByRole('link', { name: NEAR.title });
+
+    await user.click(screen.getByRole('button', { name: '지도에서 위치 고르기' }));
+    const dialog = await screen.findByRole('dialog', { name: '기준 위치 고르기' });
+    await waitFor(() => expect(fake.mapCount()).toBe(1));
+    fake.clickMap(48.85, 2.35);
+    const apply = within(dialog).getByRole('button', { name: '이 위치로 찾기' });
+    await waitFor(() => expect(apply).toBeEnabled());
+    await user.click(apply);
+
+    expect(await screen.findByText(OUTSIDE)).toBeVisible();
+    expect(screen.getByRole('dialog', { name: '기준 위치 고르기' })).toBeVisible();
+    expect(urlParams()).toEqual({ page: '2' });
   });
 
   it('[JOB-08] Given 기준 위치가 URL에 있음, When 모달을 엶, Then 지도 중심과 핀이 그 점이다. 없으면 처음 중심이다', async () => {

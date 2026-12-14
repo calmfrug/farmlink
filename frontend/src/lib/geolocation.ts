@@ -9,6 +9,7 @@ export class GeolocationError extends Error {
 export type CurrentPosition = { lat: number; lng: number };
 
 const PERMISSION_DENIED = 1;
+const TIMEOUT_MS = 10_000;
 
 export function getCurrentPosition(): Promise<CurrentPosition> {
   return new Promise((resolve, reject) => {
@@ -20,6 +21,7 @@ export function getCurrentPosition(): Promise<CurrentPosition> {
       (position) => resolve({ lat: position.coords.latitude, lng: position.coords.longitude }),
       (error) =>
         reject(new GeolocationError(error.code === PERMISSION_DENIED ? 'denied' : 'unavailable')),
+      { timeout: TIMEOUT_MS },
     );
   });
 }
