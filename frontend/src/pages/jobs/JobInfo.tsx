@@ -10,7 +10,7 @@ import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 
 export const CARD = CARD_BASE;
 
-function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
+export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
     <dl className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2 text-sm">
       {rows.map(([label, value]) => (

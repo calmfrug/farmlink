@@ -72,7 +72,7 @@ function CodeFilter({
     <Select
       label={label}
       name={name}
-      className="w-40"
+      size="medium"
       value={value}
       onChange={(event) => onChange(event.target.value)}
     >
@@ -106,40 +106,42 @@ function FilterBar({
 
   return (
     <div className={`${CARD} sticky top-20 z-20`}>
-      <form noValidate onSubmit={submit} className="flex w-full flex-wrap items-start gap-2">
-        <CodeFilter
-          options={codes.regionCode}
-          label="지역"
-          name="regionCode"
-          value={form.values.regionCode}
-          onChange={(value) => form.change('regionCode', value)}
-        />
-        <CodeFilter
-          options={codes.workTypeCode}
-          label="작업 종류"
-          name="workTypeCode"
-          value={form.values.workTypeCode}
-          onChange={(value) => form.change('workTypeCode', value)}
-        />
-        <Input
-          label="날짜"
-          name="date"
-          type="date"
-          className="w-44"
-          value={form.values.date}
-          onChange={(event) => form.change('date', event.target.value)}
-        />
-        <Input
-          label="희망 일당"
-          name="maxWage"
-          inputMode="numeric"
-          hint="원 이하"
-          className="w-48"
-          value={form.values.maxWage}
-          onChange={(event) => form.change('maxWage', event.target.value)}
-          onBlur={() => form.blur('maxWage')}
-          error={form.errors.maxWage}
-        />
+      <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
+        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-4">
+          <CodeFilter
+            options={codes.regionCode}
+            label="지역"
+            name="regionCode"
+            value={form.values.regionCode}
+            onChange={(value) => form.change('regionCode', value)}
+          />
+          <CodeFilter
+            options={codes.workTypeCode}
+            label="작업 종류"
+            name="workTypeCode"
+            value={form.values.workTypeCode}
+            onChange={(value) => form.change('workTypeCode', value)}
+          />
+          <Input
+            label="날짜"
+            name="date"
+            type="date"
+            size="medium"
+            value={form.values.date}
+            onChange={(event) => form.change('date', event.target.value)}
+          />
+          <Input
+            label="희망 일당"
+            name="maxWage"
+            inputMode="numeric"
+            size="medium"
+            suffix="원 이하"
+            value={form.values.maxWage}
+            onChange={(event) => form.change('maxWage', event.target.value)}
+            onBlur={() => form.blur('maxWage')}
+            error={form.errors.maxWage}
+          />
+        </div>
         <Button type="submit" className="self-end">
           검색
         </Button>
@@ -150,18 +152,22 @@ function FilterBar({
 
 function SeekerPostCard({ post }: { post: SeekerPostSummary }) {
   return (
-    <li className={`${CARD} relative gap-2 hover:bg-bg-neutral-weak ${TRANSITION}`}>
-      <h2 className="text-lg font-semibold text-fg-neutral">
-        <Link
-          to={`/seekers/${post.id}`}
-          className="rounded-xl after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {post.title}
-        </Link>
-      </h2>
-      <p className="flex flex-wrap gap-x-2 text-sm text-fg-neutral-muted">
-        <span>{`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}</span>
-        <span>{`희망 ${formatWon(post.desiredWage)}`}</span>
+    <li className={`${CARD} relative gap-1.5 hover:bg-bg-neutral-weak ${TRANSITION}`}>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold text-fg-neutral">
+          <Link
+            to={`/seekers/${post.id}`}
+            className="rounded-xl after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-accent"
+          >
+            {post.title}
+          </Link>
+        </h2>
+        <p className="shrink-0 text-lg font-semibold tabular-nums text-fg-neutral">
+          {`희망 ${formatWon(post.desiredWage)}`}
+        </p>
+      </div>
+      <p className="text-sm text-fg-neutral-muted">
+        {`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}
       </p>
       <p className="text-sm text-fg-neutral-muted">
         {`${post.firstAvailableDate} ~ ${post.lastAvailableDate} (${post.availableDayCount}일)`}

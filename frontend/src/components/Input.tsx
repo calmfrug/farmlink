@@ -9,6 +9,7 @@ type InputProps = Omit<ComponentPropsWithoutRef<'input'>, 'id' | 'className' | '
   className?: string;
   size?: 'medium' | 'large';
   mark?: 'required' | 'optional';
+  suffix?: string;
 };
 
 export function Input({
@@ -18,6 +19,7 @@ export function Input({
   className,
   size = 'large',
   mark,
+  suffix,
   'aria-describedby': describedBy,
   ...rest
 }: InputProps) {
@@ -33,6 +35,7 @@ export function Input({
       {(control) => (
         <TextField.Root size={size} variant="outline">
           <TextField.Input {...rest} {...control} />
+          {suffix !== undefined && <TextField.SuffixText>{suffix}</TextField.SuffixText>}
         </TextField.Root>
       )}
     </Field>
