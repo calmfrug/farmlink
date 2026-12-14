@@ -22,7 +22,15 @@ import { Facts } from '../jobs/JobInfo';
 
 type Modal = 'offer' | 'close' | 'report' | null;
 
-function SeekerPostView({ post, reportable }: { post: SeekerPostDetail; reportable: boolean }) {
+function SeekerPostView({
+  post,
+  reportable,
+  admin,
+}: {
+  post: SeekerPostDetail;
+  reportable: boolean;
+  admin: boolean;
+}) {
   const [modal, setModal] = useState<Modal>(null);
   const today = todayKst();
   const ownerActions = post.mine && post.status === 'OPEN';
@@ -90,7 +98,10 @@ function SeekerPostView({ post, reportable }: { post: SeekerPostDetail; reportab
       </section>
       <section aria-label="구직자" className={`${CARD} gap-2`}>
         <h2 className="text-base font-bold text-fg-neutral">구직자</h2>
-        <SeekerStats seeker={post.seeker} linkName />
+        <SeekerStats
+          seeker={post.seeker}
+          nameTo={`${admin ? '/admin/members' : '/members'}/${post.seeker.id}`}
+        />
       </section>
       {modal === 'report' && (
         <ReportModal
@@ -124,6 +135,7 @@ function SeekerPostContent({ id }: { id: number }) {
     <SeekerPostView
       post={detail.data}
       reportable={auth.status === 'member' && auth.me.memberType === 'USER' && !detail.data.mine}
+      admin={auth.status === 'member' && auth.me.memberType === 'ADMIN'}
     />
   );
 }

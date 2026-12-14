@@ -54,7 +54,7 @@ const OPERATOR = {
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
-const EMPTY_MESSAGE = '조건에 맞는 회원이 없어요. 조건을 바꿔 보세요.';
+const EMPTY_MESSAGE = '조건에 맞는 회원이 없어요.';
 const DUPLICATE_EMAIL = '이미 가입된 이메일입니다.';
 const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
@@ -140,8 +140,8 @@ async function fillCreate({ region }: CreateInput = {}) {
   await user.selectOptions(dialog.getByLabelText('회원 유형'), 'USER');
   await user.type(dialog.getByLabelText('등록 사유'), '현장 등록 요청');
   if (region !== undefined) {
-    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: region });
-    await user.selectOptions(dialog.getByLabelText(/^지역(선택)?$/), region);
+    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: region });
+    await user.selectOptions(dialog.getByLabelText(/^지역(\(선택\))?$/), region);
   }
   return { user, dialog };
 }
@@ -254,7 +254,7 @@ describe('회원 목록 /admin/members', () => {
     expect(cells.at(-1)).toHaveTextContent('-');
   });
 
-  it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없어요. 조건을 바꿔 보세요."다', async () => {
+  it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없어요."다', async () => {
     enter(membersApi({ members: [] }));
 
     expect(await screen.findByText(EMPTY_MESSAGE)).toBeVisible();
@@ -435,7 +435,7 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(dialog.getByText(GENERIC_MESSAGE)).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: '경북' });
+    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 });

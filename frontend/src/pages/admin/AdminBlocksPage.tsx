@@ -69,12 +69,13 @@ function FilterForm({
       aria-label="차단 검색"
       noValidate
       onSubmit={submit}
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-end gap-3"
     >
       <Input
         label="회원 번호"
         name="memberId"
         inputMode="numeric"
+        size="medium"
         className="w-40"
         value={form.values.memberId}
         onChange={(event) => form.change('memberId', event.target.value)}
@@ -84,6 +85,7 @@ function FilterForm({
       <Select
         label="상태"
         name="active"
+        size="medium"
         className="w-40"
         value={form.values.active}
         onChange={(event) => form.change('active', event.target.value)}
@@ -106,6 +108,7 @@ function ReleaseModal({ block, onClose }: { block: Block; onClose: () => void })
       mode="required"
       confirmLabel="해제"
       pending={release.isPending}
+      destructive={false}
       onConfirm={(reason, options) =>
         release.mutate(
           { id: block.id, reason },

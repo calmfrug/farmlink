@@ -1,7 +1,7 @@
 export const TRANSITION = 'transition duration-200 ease-out motion-reduce:transition-none';
 export const LINK =
   'rounded-xl font-medium text-accent underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-accent';
-export const LABEL = 'mb-2 block text-sm font-medium text-text-sub';
+export const LABEL = 'mb-2 block p-0 text-base text-fg-neutral';
 export const SURFACE_PANEL = 'rounded-3xl bg-surface px-6 py-12 text-base text-text-sub';
 
 export function fieldClass(invalid: boolean): string {
@@ -16,3 +16,4 @@ export const CARD_BASE = 'flex flex-col rounded-2xl bg-bg-layer-default p-5';
 export const CARD = `${CARD_BASE} gap-3`;
 export const PAGE = 'mx-auto flex w-full flex-col gap-6 pb-12 pt-6 md:pb-16 md:pt-10';
 export const FORM_PAGE = `${PAGE} max-w-[560px]`;
+export const SECTIONS = 'flex flex-col gap-10';

@@ -58,7 +58,7 @@ const DETAIL = {
 const OWN = { ...DETAIL, posterId: MY_ID, poster: { ...DETAIL.poster, id: MY_ID } };
 
 const MESSAGES = {
-  BLOCKED: '차단 관계인 회원의 공고에는 지원할 수 없어요. 다른 공고를 찾아보세요.',
+  BLOCKED: '차단 관계인 회원의 공고에는 지원할 수 없어요.',
   DUPLICATE: '이미 처리된 요청이에요. 화면을 새로 불러왔어요.',
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
   NOT_FOUND: '요청한 내용을 찾을 수 없어요',

@@ -20,14 +20,14 @@ type MenuLink = { to: string; label: string };
 type MenuGroupOf = { title?: string; items: readonly MenuLink[] };
 
 const GUEST_MENU: readonly MenuLink[] = [
-  { to: '/jobs', label: '공고 검색' },
+  { to: '/jobs', label: '일자리 찾기' },
   { to: '/login', label: '로그인' },
   { to: '/signup', label: '가입' },
 ];
 
 const FIND_MENU: readonly MenuLink[] = [
-  { to: '/jobs', label: '공고 검색' },
-  { to: '/seekers', label: '구직자 찾기' },
+  { to: '/jobs', label: '일자리 찾기' },
+  { to: '/seekers', label: '작업자 찾기' },
 ];
 
 const POST_JOB: MenuLink = { to: '/jobs/new', label: '공고 등록' };

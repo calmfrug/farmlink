@@ -6,6 +6,7 @@ import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
@@ -81,11 +82,12 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
       aria-label="신고 검색"
       noValidate
       onSubmit={submit}
-      className="flex flex-wrap items-start gap-2"
+      className="flex flex-wrap items-start gap-3"
     >
       <Select
         label="상태"
         name="status"
+        size="medium"
         className="w-40"
         value={values.status}
         onChange={(event) => change('status', event.target.value)}
@@ -100,6 +102,7 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
       <Select
         label="사유 유형"
         name="reasonType"
+        size="medium"
         className="w-40"
         value={values.reasonType}
         onChange={(event) => change('reasonType', event.target.value)}
@@ -115,6 +118,7 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
         label="접수일 시작"
         name="from"
         type="date"
+        size="medium"
         className="w-44"
         value={values.from}
         onChange={(event) => change('from', event.target.value)}
@@ -123,14 +127,15 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
         label="접수일 종료"
         name="to"
         type="date"
+        size="medium"
         className="w-44"
         value={values.to}
         onChange={(event) => change('to', event.target.value)}
         error={rangeError}
       />
-      <Button type="submit" className="self-end">
-        검색
-      </Button>
+      <FieldAction>
+        <Button type="submit">검색</Button>
+      </FieldAction>
     </form>
   );
 }

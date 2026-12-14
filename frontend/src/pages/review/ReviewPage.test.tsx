@@ -371,6 +371,23 @@ describe('평가 /applications/:id/review 저장', () => {
     expect(currentLocation()).toBe('/applications/30/review');
   });
 
+  it('[REV-01] (E-07) Given 저장이 409 REVIEW_WINDOW_CLOSED로 폼이 잠김, When 다른 화면으로 나감, Then 묻지 않고 이동한다', async () => {
+    const user = userEvent.setup();
+    enter(
+      reviewApi({
+        save: () => json(409, { code: 'REVIEW_WINDOW_CLOSED', message: '', fieldErrors: [] }),
+      }),
+    );
+    await pickRating(user, 5);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText(FORM_ERROR_CLOSED)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: '주소 이동' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(currentLocation()).toBe('/my/applications');
+  });
+
   it('[REV-01] Given 저장이 400 INVALID_INPUT이고 fieldErrors에 comment, When [저장], Then 요청이 끝난 뒤 평가 내용 입력에 포커스가 있다', async () => {
     const user = userEvent.setup();
     enter(

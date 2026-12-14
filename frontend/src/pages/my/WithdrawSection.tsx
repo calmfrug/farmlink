@@ -12,7 +12,7 @@ import { required, type Rules } from '../../lib/validation';
 
 const TITLE = '탈퇴할까요?';
 const NOTICE =
-  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
+  '탈퇴하면 이메일, 이름, 연락처를 지워요. 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
 const RULES: Rules<WithdrawRequest> = { password: [required] };
 const CLEANUP_LINKS = [
   { to: '/my/jobs', label: '내 공고' },
@@ -99,7 +99,7 @@ export function WithdrawSection() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="danger" size="sm" className="self-start" onClick={() => setOpen(true)}>
+      <Button variant="danger" className="self-start" onClick={() => setOpen(true)}>
         탈퇴
       </Button>
       {open && <WithdrawModal onClose={() => setOpen(false)} />}

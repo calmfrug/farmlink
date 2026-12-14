@@ -95,6 +95,43 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 지역·작물·작업 종류를 여러 개 주면 같은 항목 안은 OR, 항목 사이는 AND다")
+  void searchFiltersByMultipleCodes() throws Exception {
+    long match1 = job(posterId, "OPEN", 1, D, D);
+    long match2 = job(posterId, "OPEN", 2, D, D);
+    long wrongRegion = job(posterId, "OPEN", 3, D, D);
+    long wrongCrop = job(posterId, "OPEN", 4, D, D);
+    jdbc.update("UPDATE job_post SET region_code = '11', crop_code = 'PEAR' WHERE id = ?", match2);
+    jdbc.update("UPDATE job_post SET region_code = '26' WHERE id = ?", wrongRegion);
+    jdbc.update("UPDATE job_post SET crop_code = 'GRAPE' WHERE id = ?", wrongCrop);
+
+    mockMvc
+        .perform(
+            get("/api/jobs")
+                .param("regionCode", "47,11")
+                .param("cropCode", "APPLE", "PEAR")
+                .param("workTypeCode", "HARVEST"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) match2, (int) match1)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 없는 코드가 섞여도 오류 없이 있는 코드의 공고만 오고 없는 코드만 주면 0건이다")
+  void searchWithUnknownCodeIsNotAnError() throws Exception {
+    long id = job(posterId, "OPEN", 1, D, D);
+
+    mockMvc
+        .perform(get("/api/jobs").param("regionCode", "47", "99"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
+    mockMvc
+        .perform(get("/api/jobs").param("cropCode", "NOPE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
   @DisplayName("[JOB-03] 일당 100,000원과 120,000원 공고에서 minWage=120000이면 120,000원 공고만 온다")
   void searchFiltersByMinWageInclusive() throws Exception {
     long low = job(posterId, "OPEN", 1, D, D);

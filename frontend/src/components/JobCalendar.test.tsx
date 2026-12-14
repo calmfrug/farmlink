@@ -12,6 +12,16 @@ function Harness({ initial }: { initial: string[] }) {
 
 const day = dateButton;
 
+function monthHeader(): HTMLElement {
+  const header = screen
+    .getAllByRole('button')
+    .find((button) => button.getAttribute('aria-controls')?.endsWith('-wheel'));
+  if (header === undefined) {
+    throw new Error('연월 머리글이 없습니다.');
+  }
+  return header;
+}
+
 function decemberDates(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `2026-12-${from + index}`);
 }
@@ -57,6 +67,29 @@ describe('JobCalendar', () => {
     for (const iso of decemberDates(27, 31)) {
       expect(day(iso)).not.toHaveAttribute('aria-disabled');
     }
+  });
+
+  it('[JOB-01] Given 달력, When 연월 머리글을 누름, Then 연도와 월 휠이 보이고 다시 누르면 날짜 칸이 돌아온다', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={[]} />);
+
+    await user.click(monthHeader());
+
+    expect(screen.getByLabelText('연도')).toBeInTheDocument();
+    expect(screen.getByLabelText('월')).toBeInTheDocument();
+
+    await user.click(monthHeader());
+
+    expect(screen.queryByLabelText('연도')).not.toBeInTheDocument();
+    expect(day('2026-12-13')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 오늘이 선택 불가, When 렌더, Then 오늘만 data-today이고 선택 불가 날짜는 모두 aria-disabled다', () => {
+    render(<Harness initial={[]} />);
+
+    expect(day('2026-12-12')).toHaveAttribute('data-today');
+    expect(day('2026-12-12')).toHaveAttribute('aria-disabled', 'true');
+    expect(day('2026-12-13')).not.toHaveAttribute('data-today');
   });
 
   it('[JOB-01] Given 날짜 3개 선택, When 렌더, Then 오른쪽 목록에 날짜 3개와 [x]가 보인다', () => {

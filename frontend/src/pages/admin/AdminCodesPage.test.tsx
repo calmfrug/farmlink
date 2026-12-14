@@ -228,6 +228,44 @@ describe('관리자 공통코드', () => {
     await waitFor(() => expect(addForm().getByRole('textbox', { name: '코드' })).toHaveFocus());
   });
 
+  it('[ADM-01] Given 추가가 400 INVALID_INPUT(필드 없음), When 추가, Then 폼 오류 박스가 보이고 입력은 그대로다', async () => {
+    const user = userEvent.setup();
+    enter(
+      codesApi({
+        create: () => json(400, { code: 'INVALID_INPUT', message: '', fieldErrors: [] }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.type(addForm().getByRole('textbox', { name: '코드' }), 'NEW');
+    await user.type(addForm().getByRole('textbox', { name: '코드 이름' }), '새 코드');
+    await user.type(addForm().getByRole('textbox', { name: '정렬 순서' }), '3');
+    await user.click(addForm().getByRole('button', { name: '추가' }));
+
+    expect(await addForm().findByRole('alert')).toBeVisible();
+    expect(addForm().getByRole('textbox', { name: '코드' })).toHaveValue('NEW');
+    expect(addForm().getByRole('button', { name: '추가' })).toBeEnabled();
+  });
+
+  it('[ADM-01] Given 수정 저장이 400 INVALID_INPUT(필드 없음), When 저장, Then 폼 오류 박스가 보이고 입력은 그대로다', async () => {
+    const user = userEvent.setup();
+    enter(
+      codesApi({
+        update: () => json(400, { code: 'INVALID_INPUT', message: '', fieldErrors: [] }),
+      }),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+    await user.click(edit.getByRole('button', { name: '저장' }));
+
+    expect(await edit.findByRole('alert')).toBeVisible();
+    expect(edit.getByRole('combobox', { name: '사용 여부' })).toHaveValue('N');
+    expect(edit.getByRole('button', { name: '저장' })).toBeEnabled();
+  });
+
   it('[ADM-01] Given 행 [수정], When useYn을 N으로 바꿔 저장, Then PATCH 본문에 useYn만 있고 성공 뒤 같은 두 키가 무효화된다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

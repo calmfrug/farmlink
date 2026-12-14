@@ -101,9 +101,9 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
 
 function Fields({ title, items }: { title: string; items: readonly FieldItem[] }) {
   return (
-    <section aria-label={title} className={CARD}>
+    <section aria-label={title} className={`${CARD} gap-4`}>
       <h2 className="text-lg font-bold tracking-tight text-text">{title}</h2>
-      <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
+      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
         {items.map(([label, value]) => (
           <div key={label} className="flex flex-col gap-1">
             <dt className="text-xs font-medium text-text-muted">{label}</dt>
@@ -229,14 +229,14 @@ function MemberDetail({ member }: { member: AdminMember }) {
       {member.status === 'SUSPENDED' && (
         <PageBanner
           tone="critical"
-          description="정지된 회원이에요. 로그인할 수 없고, 모집 중인 공고는 검색에 보이지 않아요."
+          description="정지된 회원이에요. 로그인할 수 없어요. 모집 중인 공고는 검색에 보이지 않아요."
         />
       )}
       {member.passwordResetRequestedAt !== undefined &&
         member.passwordResetRequestedAt !== null && (
           <PageBanner
             tone="warning"
-            description={`비밀번호 재설정을 요청했어요. ${formatDateTime(member.passwordResetRequestedAt)}에 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
+            description={`${formatDateTime(member.passwordResetRequestedAt)}에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
             suffix={
               <div className="flex gap-3">
                 <PageBannerButton onClick={() => setDialog('resetPassword')}>

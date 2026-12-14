@@ -3652,9 +3652,9 @@ export interface operations {
             query?: {
                 keyword?: string;
                 searchType?: "all" | "title" | "content" | "poster";
-                regionCode?: string;
-                cropCode?: string;
-                workTypeCode?: string;
+                regionCode?: string[];
+                cropCode?: string[];
+                workTypeCode?: string[];
                 dateFrom?: string;
                 dateTo?: string;
                 minWage?: number;
@@ -4505,8 +4505,8 @@ export interface operations {
             query?: {
                 keyword?: string;
                 searchType?: "all" | "title" | "content" | "seeker";
-                regionCode?: string;
-                workTypeCode?: string;
+                regionCode?: string[];
+                workTypeCode?: string[];
                 dateFrom?: string;
                 dateTo?: string;
                 maxWage?: number;

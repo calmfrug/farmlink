@@ -8,7 +8,11 @@ import {
   IconChevronLeftLine,
   IconChevronRightLine,
 } from '@karrotmarket/react-monochrome-icon';
-import { DatePicker as SeedDatePicker, type DatePickerRootProps } from '@seed-design/react';
+import {
+  DatePicker as SeedDatePicker,
+  WheelPicker,
+  type DatePickerRootProps,
+} from '@seed-design/react';
 import * as React from 'react';
 
 type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
@@ -29,6 +33,15 @@ export const DatePicker = React.forwardRef<HTMLDivElement, DatePickerProps>((pro
       leftIcon={<IconChevronLeftLine />}
       rightIcon={<IconChevronRightLine />}
     />
+    <SeedDatePicker.Wheel>
+      {({ rootProps, columns }) => (
+        <WheelPicker.Root {...rootProps}>
+          {columns.map(({ id, ...column }) => (
+            <WheelPicker.Column key={id} {...column} />
+          ))}
+        </WheelPicker.Root>
+      )}
+    </SeedDatePicker.Wheel>
   </SeedDatePicker.Root>
 ));
 DatePicker.displayName = 'DatePicker';

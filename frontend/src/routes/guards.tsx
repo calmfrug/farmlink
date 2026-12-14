@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import type { MemberType } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
@@ -7,14 +8,19 @@ import { SkeletonRows } from '../components/Skeleton';
 import { LandingPage } from '../pages/home/LandingPage';
 import { homePath, safeNext } from './safeNext';
 
-function MemberGate({ allow }: { allow: MemberType | 'any' }) {
+function Framed({ children }: { children: ReactNode }) {
+  return <main className="mx-auto max-w-5xl px-4 md:px-6">{children}</main>;
+}
+
+function MemberGate({ allow, framed = false }: { allow: MemberType | 'any'; framed?: boolean }) {
   const auth = useAuth();
   const location = useLocation();
+  const frame = (content: ReactNode) => (framed ? <Framed>{content}</Framed> : content);
   switch (auth.status) {
     case 'loading':
-      return <SkeletonRows />;
+      return frame(<SkeletonRows />);
     case 'error':
-      return <AreaError error={auth.error} onRetry={auth.retry} />;
+      return frame(<AreaError error={auth.error} onRetry={auth.retry} />);
     case 'guest': {
       const next = encodeURIComponent(location.pathname + location.search);
       return <Navigate replace to={`/login?next=${next}`} />;
@@ -23,7 +29,7 @@ function MemberGate({ allow }: { allow: MemberType | 'any' }) {
       if (allow === 'any' || auth.me.memberType === allow) {
         return <Outlet />;
       }
-      return <Forbidden home={auth.me.memberType === 'ADMIN' ? 'admin' : 'user'} />;
+      return frame(<Forbidden home={auth.me.memberType === 'ADMIN' ? 'admin' : 'user'} />);
   }
 }
 
@@ -36,7 +42,7 @@ export function RequireAuth() {
 }
 
 export function RequireAdmin() {
-  return <MemberGate allow="ADMIN" />;
+  return <MemberGate allow="ADMIN" framed />;
 }
 
 export function GuestOnly() {
@@ -54,7 +60,7 @@ export function GuestOnly() {
   }
 }
 
-export function HomeRedirect() {
+export function Home() {
   const auth = useAuth();
   switch (auth.status) {
     case 'loading':
@@ -67,6 +73,6 @@ export function HomeRedirect() {
     case 'guest':
       return <LandingPage />;
     case 'member':
-      return <Navigate replace to={homePath(auth.me)} />;
+      return <LandingPage member={auth.me} />;
   }
 }

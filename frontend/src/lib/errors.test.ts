@@ -21,16 +21,11 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   [409, 'HEADCOUNT_FULL', '모집 인원이 마감됐어요', 'toast'],
   [409, 'SCHEDULE_CONFLICT', '이미 수락된 다른 근무와 날짜가 겹쳐요', 'toast'],
   [409, 'DUPLICATE', '이미 처리된 요청이에요. 화면을 새로 불러왔어요.', 'toast'],
-  [
-    409,
-    'BLOCKED',
-    '차단 관계인 회원의 공고에는 지원할 수 없어요. 다른 공고를 찾아보세요.',
-    'toast',
-  ],
+  [409, 'BLOCKED', '차단 관계인 회원의 공고에는 지원할 수 없어요.', 'toast'],
   [
     409,
     'WITHDRAW_BLOCKED',
-    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.',
+    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
     'form',
   ],
   [409, 'REVIEW_WINDOW_CLOSED', '평가 가능 기간이 지났어요.', 'form'],

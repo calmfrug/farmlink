@@ -37,7 +37,7 @@ function Calendar() {
         ))}
       </div>
       <div className="mt-3 border-t border-[rgb(64_79_29/0.14)] pt-3 text-[13px] text-fg-neutral-muted">
-        고른 날 <b className="text-fg-brand">3일</b> · 12/16, 12/17, 12/18
+        고른 날 <b className="text-fg-brand">3일</b> (12/16, 12/17, 12/18)
       </div>
     </div>
   );
@@ -73,7 +73,7 @@ export function PostPreview() {
     >
       <div className="grid gap-2 rounded-2xl bg-bg-layer-default p-4 text-fg-neutral shadow-[0_0_0_1px_rgb(64_79_29/0.14)]">
         <PreviewRow label="작업일">
-          <b className="tabular-nums">12/16 · 12/17 · 12/18</b>
+          <b className="tabular-nums">12/16, 12/17, 12/18</b>
         </PreviewRow>
         <PreviewRow label="일당">
           <b className="tabular-nums">130,000원</b>

@@ -7,6 +7,7 @@ import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import { ApiError } from '../../api/client';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
+import { FieldAction } from '../../components/Field';
 import { DownloadButton } from '../../components/DownloadButton';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
@@ -102,12 +103,13 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
       noValidate
       onSubmit={submit}
       data-highlighted={highlighted ? 'true' : undefined}
-      className={`flex flex-wrap items-start gap-2 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
+      className={`flex flex-wrap items-start gap-3 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
     >
       <Input
         label="시작일"
         name="from"
         type="date"
+        size="medium"
         className="w-44"
         value={values.from}
         onChange={(event) => change('from', event.target.value)}
@@ -117,6 +119,7 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
         label="종료일"
         name="to"
         type="date"
+        size="medium"
         className="w-44"
         value={values.to}
         onChange={(event) => change('to', event.target.value)}
@@ -125,6 +128,7 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
       <Select
         label="지역"
         name="regionCode"
+        size="medium"
         className="w-40"
         value={values.regionCode}
         onChange={(event) => change('regionCode', event.target.value)}
@@ -136,9 +140,9 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
           </option>
         ))}
       </Select>
-      <Button type="submit" className="self-end">
-        검색
-      </Button>
+      <FieldAction>
+        <Button type="submit">검색</Button>
+      </FieldAction>
     </form>
   );
 }
@@ -174,7 +178,7 @@ function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
     );
   }
   if (stats.data.length === 0) {
-    return <EmptyState message="기간에 맞는 통계가 없어요. 기간을 바꿔 보세요." />;
+    return <EmptyState message="기간에 맞는 통계가 없어요." />;
   }
   return (
     <Table columns={COLUMNS}>

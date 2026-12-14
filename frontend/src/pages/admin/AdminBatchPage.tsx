@@ -10,6 +10,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -151,19 +152,20 @@ function RunForm() {
       className="flex flex-col gap-3"
     >
       {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-start gap-3">
         <Input
           label="기준일"
           name="targetDate"
           type="date"
+          size="medium"
           className="w-44"
           value={form.values.targetDate}
           onChange={(event) => form.change('targetDate', event.target.value)}
           error={form.errors.targetDate}
         />
-        <Button type="submit" className="self-end">
-          실행
-        </Button>
+        <FieldAction>
+          <Button type="submit">실행</Button>
+        </FieldAction>
       </div>
       {confirming && (
         <ConfirmModal

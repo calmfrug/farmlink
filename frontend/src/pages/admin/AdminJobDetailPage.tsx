@@ -36,7 +36,7 @@ export function HideModal({
   return (
     <ReasonModal
       title="공고를 내릴까요?"
-      description="내리면 작성자 말고는 볼 수 없고, 진행 중인 지원과 제안은 모두 취소돼요. 되돌릴 수 없어요."
+      description="내리면 작성자 말고는 볼 수 없어요. 진행 중인 지원과 제안은 모두 취소돼요. 되돌릴 수 없어요."
       label="내린 사유"
       mode="required"
       confirmLabel="내리기"
@@ -115,7 +115,7 @@ function JobDetailView({ job }: { job: JobDetail }) {
       <JobInfo job={job} />
       <PosterRow job={job} showActions={false} />
       <section aria-label="문의" className={`${CARD} flex flex-col gap-4`}>
-        <h2 className="text-lg font-bold text-text">문의</h2>
+        <h2 className="text-lg font-bold tracking-tight text-text">문의</h2>
         <Questions jobId={job.id} />
       </section>
     </>

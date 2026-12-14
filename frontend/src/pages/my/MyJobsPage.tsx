@@ -162,7 +162,7 @@ function MyJobList({
   if (jobs.data.totalElements === 0) {
     return (
       <EmptyState
-        message="등록한 공고가 없어요. 공고를 등록해 보세요."
+        message="등록한 공고가 없어요."
         link={{ to: '/jobs/new', label: '공고 등록하기' }}
       />
     );

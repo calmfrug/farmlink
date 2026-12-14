@@ -12,7 +12,7 @@ export function RequiredGroup({
 }) {
   return (
     <Fieldset.Root className={className}>
-      <Fieldset.Header>
+      <Fieldset.Header className="px-0">
         <Fieldset.Label>
           {label}
           <Fieldset.RequiredIndicator />

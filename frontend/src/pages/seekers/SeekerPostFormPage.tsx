@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import type { CodeOption } from '../../api/hooks/useCodes';
 import {
   useCreateSeekerPost,
   useSeekerPostDetail,
@@ -24,6 +25,7 @@ import { StatusPage } from '../../components/StatusPage';
 import { CARD, FORM_PAGE, LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
+import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { isEntityId } from '../../lib/ids';
 import { LIMITS } from '../../lib/limits';
@@ -48,8 +50,7 @@ type SeekerPostFormValues = {
 };
 
 const MY_POSTS = '/my/seeker-posts';
-const NOTICE =
-  '구직 글은 바로 보이고, 로그인한 회원만 볼 수 있어요. 연락처는 제안을 수락한 뒤에만 서로 보여요.';
+const NOTICE = '로그인한 회원만 구직 글을 볼 수 있어요. 연락처는 제안을 수락한 뒤에만 서로 보여요.';
 
 const EMPTY_VALUES: SeekerPostFormValues = {
   title: '',
@@ -74,7 +75,7 @@ function valuesOf(post: SeekerPostDetail): SeekerPostFormValues {
     regionCode: post.regionCode,
     workTypeCode: post.workTypeCode ?? '',
     desiredWage: String(post.desiredWage),
-    availableDates: [...post.availableDates].sort(),
+    availableDates: post.availableDates.filter((date) => date > todayKst()).sort(),
     intro: post.intro ?? '',
   };
 }
@@ -128,6 +129,7 @@ function SeekerPostForm({
   pending,
   unchanged,
   mode,
+  current = {},
   onSubmit,
 }: {
   initial: SeekerPostFormValues;
@@ -136,6 +138,7 @@ function SeekerPostForm({
   pending: boolean;
   unchanged: (values: SeekerPostFormValues) => boolean;
   mode: 'create' | 'edit';
+  current?: { regionCode?: CodeOption; workTypeCode?: CodeOption };
   onSubmit: (
     values: SeekerPostFormValues,
     handlers: { onError: (error: unknown) => void; leave: () => void },
@@ -201,6 +204,7 @@ function SeekerPostForm({
           label="지역"
           name="regionCode"
           group="REGION"
+          current={current.regionCode}
           value={form.values.regionCode}
           onChange={(value) => form.change('regionCode', value)}
           onBlur={() => form.blur('regionCode')}
@@ -212,6 +216,7 @@ function SeekerPostForm({
           name="workTypeCode"
           group="WORK_TYPE"
           emptyLabel="작업 무관"
+          current={current.workTypeCode}
           value={form.values.workTypeCode}
           onChange={(value) => form.change('workTypeCode', value)}
           onBlur={() => form.blur('workTypeCode')}
@@ -303,6 +308,13 @@ function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
       pending={update.isPending}
       unchanged={(values) => Object.keys(changedFields(values, initial)).length === 0}
       mode="edit"
+      current={{
+        regionCode: { code: post.regionCode, codeName: post.regionName },
+        workTypeCode:
+          post.workTypeCode === undefined || post.workTypeCode === null
+            ? undefined
+            : { code: post.workTypeCode, codeName: post.workTypeName ?? post.workTypeCode },
+      }}
       onSubmit={(values, { onError, leave }) =>
         update.mutate(changedFields(values, initial), {
           onSuccess: () => {

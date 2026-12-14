@@ -5,7 +5,7 @@ export function AppLayout() {
   return (
     <>
       <TopBar />
-      <main className="mx-auto max-w-5xl px-4 sm:px-6">
+      <main className="mx-auto max-w-5xl px-4 md:px-6">
         <Outlet />
       </main>
     </>

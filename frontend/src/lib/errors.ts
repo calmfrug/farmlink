@@ -13,6 +13,7 @@ export type ErrorView = {
 };
 
 const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
+export const SESSION_EXPIRED_MESSAGE = '로그인이 필요하거나 시간이 지나 로그아웃됐어요.';
 
 export function errorView(error: unknown, trigger: ErrorTrigger): ErrorView {
   if (!(error instanceof ApiError) || error.code === null) {
@@ -40,7 +41,7 @@ function byCode(
     case 'INVALID_INPUT':
       return invalidInput(fieldErrors, trigger);
     case 'UNAUTHORIZED':
-      return view('로그인이 필요하거나 시간이 지나 로그아웃됐어요.', 'redirect');
+      return view(SESSION_EXPIRED_MESSAGE, 'redirect');
     case 'FORBIDDEN':
       return view('접근 권한이 없어요', trigger === 'query' ? 'forbidden' : 'toast');
     case 'ACCOUNT_SUSPENDED':
@@ -60,10 +61,10 @@ function byCode(
         fieldErrors,
       };
     case 'BLOCKED':
-      return view('차단 관계인 회원의 공고에는 지원할 수 없어요. 다른 공고를 찾아보세요.', 'toast');
+      return view('차단 관계인 회원의 공고에는 지원할 수 없어요.', 'toast');
     case 'WITHDRAW_BLOCKED':
       return view(
-        '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.',
+        '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
         'form',
       );
     case 'REVIEW_WINDOW_CLOSED':

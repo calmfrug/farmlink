@@ -83,6 +83,51 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-02] regionCode를 반복해 47과 11을 주면 두 지역 글이 오고 다른 지역 글은 빠진다")
+  void regionFilterAcceptsMultipleCodes() throws Exception {
+    long gyeongbuk = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(2));
+    long seoul = seed("ACTIVE", "OPEN", 2, "11", "HARVEST", 100000, TODAY.plusDays(2));
+    seed("ACTIVE", "OPEN", 3, "26", "HARVEST", 100000, TODAY.plusDays(2));
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("regionCode", "47")
+                .param("regionCode", "11")
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) seoul, (int) gyeongbuk)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] workTypeCode를 HARVEST와 PRUNING으로 주면 두 종류 글과 작업 종류를 비운 글이 온다")
+  void workTypeFilterAcceptsMultipleCodes() throws Exception {
+    long harvest = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(2));
+    long pruning = seed("ACTIVE", "OPEN", 2, "47", "PRUNING", 100000, TODAY.plusDays(2));
+    long blank = seed("ACTIVE", "OPEN", 3, "47", null, 100000, TODAY.plusDays(2));
+    seed("ACTIVE", "OPEN", 4, "47", "WEEDING", 100000, TODAY.plusDays(2));
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts").param("workTypeCode", "HARVEST", "PRUNING").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[*].id").value(contains((int) blank, (int) pruning, (int) harvest)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 없는 지역 코드만 주면 오류 없이 0건이다")
+  void regionFilterWithUnknownCodeReturnsEmpty() throws Exception {
+    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(2));
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("regionCode", "99").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+  }
+
+  @Test
   @DisplayName("[SEK-02] 날짜가 3/1·3/20인 글과 3/12인 글에 dateFrom=3/10, dateTo=3/15면 3/12인 글만 온다")
   void periodMatchesOnlyPostWithDateInside() throws Exception {
     seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));

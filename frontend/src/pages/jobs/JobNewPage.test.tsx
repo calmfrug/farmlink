@@ -116,7 +116,7 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('종료 시간'), '17:00');
   await user.type(screen.getByLabelText('모집 인원'), '3');
   await user.type(screen.getByLabelText('일당'), '120000');
-  await user.type(screen.getByLabelText(/^설명(선택)?$/), '점심 제공');
+  await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
 }
 
 async function fillAll(user: UserEvent): Promise<void> {
@@ -263,16 +263,16 @@ describe('공고 등록 /jobs/new', () => {
     await loaded();
 
     await fillAll(user);
-    await user.clear(screen.getByLabelText(/^설명(선택)?$/));
-    await user.click(screen.getByLabelText(/^설명(선택)?$/));
+    await user.clear(screen.getByLabelText(/^설명(\(선택\))?$/));
+    await user.click(screen.getByLabelText(/^설명(\(선택\))?$/));
     await user.paste('가'.repeat(2001));
     await user.click(screen.getByRole('button', { name: '등록' }));
 
-    expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveAccessibleDescription(
+    expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveAccessibleDescription(
       '설명은 2,000자 이하로 입력하세요.',
     );
     expect(createBodies(fetchMock)).toHaveLength(0);
-    expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveFocus();
+    expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveFocus();
   });
 
   it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 fieldErrors에 workDates, When [등록], Then 달력 아래 서버 문구가 보이고 입력값이 유지된다', async () => {
@@ -403,7 +403,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [
       photo('farm.gif'),
       photo('orchard.jpg'),
     ]);
@@ -423,7 +423,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [
       photo('big.jpg', 5 * 1024 * 1024 + 1),
       photo('small.jpg'),
     ]);
@@ -438,7 +438,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     await loaded();
 
     await user.upload(
-      screen.getByLabelText(/^사진(선택)?$/),
+      screen.getByLabelText(/^사진(\(선택\))?$/),
       ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg'].map((name) => photo(name)),
     );
 
@@ -455,7 +455,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter(newJobApi({ uploads: [() => firstHeld] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -475,7 +475,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     );
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -490,7 +490,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter(newJobApi({ uploads: [failure(413, 'PAYLOAD_TOO_LARGE')] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -509,7 +509,7 @@ describe('공고 등록 /jobs/new 목록', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
     await user.click(screen.getByRole('button', { name: 'a.jpg 삭제' }));
 
     const list = screen.getByRole('list', { name: '사진 목록' });

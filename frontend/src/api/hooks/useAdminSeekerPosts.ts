@@ -1,5 +1,5 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { ApiError, api } from '../client';
+import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import type { SeekerSearchParams, SeekerSearchResult } from './useSeekerPosts';
@@ -24,18 +24,11 @@ export function useAdminSeekerPosts(params: SeekerSearchParams) {
 
 export function useHideSeekerPost(id: number, extraKeys: readonly QueryKey[] = []) {
   const result = useActionResult('구직 글을 내렸어요', 'form');
-  const client = useQueryClient();
   const keys = [ROOT_KEY, ['seekerPosts'], ...extraKeys];
   return useMutation({
     mutationFn: (reason: string) =>
       api<unknown>(`/api/admin/seeker-posts/${id}/hide`, postReason(reason)),
     onSuccess: () => result.succeeded(keys),
-    onError: (error) => {
-      if (error instanceof ApiError && error.code === 'INVALID_STATE') {
-        keys.forEach((queryKey) => void client.invalidateQueries({ queryKey }));
-        return undefined;
-      }
-      return result.failed(error, keys);
-    },
+    onError: (error) => result.failed(error, keys),
   });
 }

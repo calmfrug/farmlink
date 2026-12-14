@@ -9,6 +9,7 @@ import { Callout } from '../../../seed-design/ui/callout';
 import { Input } from '../../components/Input';
 import { PageHeader } from '../../components/PageHeader';
 import { CARD, FORM_PAGE, LINK } from '../../components/styles';
+import { SESSION_EXPIRED_MESSAGE } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
 
@@ -55,6 +56,9 @@ export function LoginPage() {
       {params.get('signup') === '1' && (
         <Callout tone="positive" description="가입했어요. 로그인해 주세요." />
       )}
+      {params.get('expired') === '1' && (
+        <Callout tone="neutral" description={SESSION_EXPIRED_MESSAGE} />
+      )}
       <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
@@ -88,7 +92,7 @@ export function LoginPage() {
         </Button>
       </form>
       <Link to="/password-reset" className={`${LINK} text-sm`}>
-        비밀번호를 잊으셨나요?
+        비밀번호를 잊었나요?
       </Link>
     </section>
   );

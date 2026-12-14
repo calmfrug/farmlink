@@ -50,7 +50,7 @@ function NotificationRow({ item }: { item: NotificationView }) {
         type="button"
         disabled={marking}
         onClick={() => void open()}
-        className={`flex w-full items-center justify-between gap-4 rounded-2xl bg-surface px-5 py-4 text-left hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION} ${item.read ? 'text-text-sub' : 'font-bold text-text'}`}
+        className={`flex w-full items-center justify-between gap-4 rounded-2xl bg-bg-layer-default p-5 text-left hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION} ${item.read ? 'text-text-sub' : 'font-bold text-text'}`}
       >
         <span className="flex flex-col gap-1">
           <span>{item.message}</span>

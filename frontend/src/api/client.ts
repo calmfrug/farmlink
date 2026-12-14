@@ -49,7 +49,7 @@ export function isSessionCurrent(startedIn: number): boolean {
 
 export function redirectToLogin(client?: QueryClient): void {
   clearSession(client);
-  navigate(`/login?next=${encodeURIComponent(currentPath())}`);
+  navigate(`/login?next=${encodeURIComponent(currentPath())}&expired=1`);
 }
 
 export function redirectIfUnauthorized(error: unknown): void {

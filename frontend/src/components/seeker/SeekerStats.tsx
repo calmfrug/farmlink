@@ -7,22 +7,22 @@ import { LINK } from '../styles';
 
 export function SeekerStats({
   seeker,
-  linkName = false,
+  nameTo,
 }: {
   seeker: SeekerPostSummary['seeker'];
-  linkName?: boolean;
+  nameTo?: string;
 }) {
   return (
     <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-neutral">
-      {linkName ? (
-        <Link to={`/members/${seeker.id}`} className={`${LINK} font-bold`}>
+      {nameTo !== undefined ? (
+        <Link to={nameTo} className={`${LINK} font-bold`}>
           {seeker.name}
         </Link>
       ) : (
         <span>{seeker.name}</span>
       )}
       <Badge {...gradeBadge(seeker.gradeCode)} />
-      <span className={linkName ? 'basis-full tabular-nums' : 'tabular-nums'}>
+      <span className={nameTo !== undefined ? 'basis-full tabular-nums' : 'tabular-nums'}>
         {`평점 ${formatRating(seeker.avgRating)} · 완료 ${seeker.completedCount} · 노쇼 ${seeker.noShowCount90d}`}
       </span>
     </p>

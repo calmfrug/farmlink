@@ -201,6 +201,25 @@ describe('로그인 화면', () => {
     expect(notice.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it('[MEM-02] Given ?expired=1, When 로그인 화면 렌더, Then 폼 위에 세션 만료 안내가 보인다 (3절 UNAUTHORIZED)', async () => {
+    enter('/login?next=%2Fmy&expired=1');
+
+    const notice = await screen.findByText('로그인이 필요하거나 시간이 지나 로그아웃됐어요.');
+    const form = screen.getByRole('form', { name: '로그인' });
+
+    expect(notice.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('[MEM-02] Given ?expired=1 없음, When 로그인 화면 렌더, Then 세션 만료 안내가 보이지 않는다', async () => {
+    enter('/login?next=%2Fmy');
+
+    await screen.findByRole('form', { name: '로그인' });
+
+    expect(
+      screen.queryByText('로그인이 필요하거나 시간이 지나 로그아웃됐어요.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('[MEM-02] Given ?signup=1 없음, When 로그인 화면 렌더, Then 가입 안내가 보이지 않는다', async () => {
     enter('/login');
 
@@ -209,11 +228,11 @@ describe('로그인 화면', () => {
     expect(screen.queryByText('가입했어요. 로그인해 주세요.')).not.toBeInTheDocument();
   });
 
-  it('[MEM-12] Given 로그인 화면, When 렌더, Then "비밀번호를 잊으셨나요?" 링크가 /password-reset을 가리키고 옛 안내 문구는 없다', async () => {
+  it('[MEM-12] Given 로그인 화면, When 렌더, Then "비밀번호를 잊었나요?" 링크가 /password-reset을 가리키고 옛 안내 문구는 없다', async () => {
     enter('/login');
 
     const form = await screen.findByRole('form', { name: '로그인' });
-    const link = screen.getByRole('link', { name: '비밀번호를 잊으셨나요?' });
+    const link = screen.getByRole('link', { name: '비밀번호를 잊었나요?' });
 
     expect(link).toHaveAttribute('href', '/password-reset');
     expect(link.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();

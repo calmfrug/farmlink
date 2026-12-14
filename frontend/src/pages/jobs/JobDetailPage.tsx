@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Callout } from '../../../seed-design/ui/callout';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
@@ -8,7 +8,7 @@ import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
 import { SkeletonRows } from '../../components/Skeleton';
-import { PAGE } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
@@ -155,9 +155,9 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
   const viewer = viewerOf(job, me);
   return (
     <>
-      <LinkButton to="/jobs" variant="ghost" size="sm" className="self-start">
-        ← 목록으로
-      </LinkButton>
+      <Link to="/jobs" className={`self-start text-sm ${LINK}`}>
+        목록으로
+      </Link>
       <JobHeading
         job={job}
         action={

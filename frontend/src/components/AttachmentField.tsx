@@ -9,6 +9,7 @@ import {
   AttachmentInputRoot,
   AttachmentInputTrigger,
 } from '../../seed-design/ui/attachment-input';
+import { LIMITS } from '../lib/limits';
 import { Field } from './Field';
 
 export type AttachmentItem = {
@@ -48,7 +49,7 @@ export function AttachmentField({
       {(control) => (
         <AttachmentInputRoot
           accept="image"
-          maxFiles={Number.MAX_SAFE_INTEGER}
+          maxFiles={LIMITS.FILE_MAX_COUNT}
           disabled={disabled}
           name="photos"
           acceptedFileEntries={entries}

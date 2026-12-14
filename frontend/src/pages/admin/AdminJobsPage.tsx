@@ -50,11 +50,12 @@ function FilterForm({
       aria-label="공고 검색"
       noValidate
       onSubmit={submit}
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-end gap-3"
     >
       <Input
         label="검색어"
         name="keyword"
+        size="medium"
         className="w-56"
         placeholder="제목"
         value={values.keyword}
@@ -63,6 +64,7 @@ function FilterForm({
       <Select
         label="상태"
         name="status"
+        size="medium"
         className="w-40"
         value={values.status}
         onChange={(event) => setValues({ ...values, status: event.target.value })}

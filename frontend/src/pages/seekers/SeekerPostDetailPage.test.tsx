@@ -193,6 +193,15 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(screen.queryByRole('button', { name: '일 제안 보내기' })).not.toBeInTheDocument();
   });
 
+  it('[SEK-02] Given ADMIN, When 구직 글 상세, Then 구직자 이름이 /admin/members/:id로 연결된다', async () => {
+    enter(detailApi(), 'ADMIN');
+
+    expect(await screen.findByRole('link', { name: '김철수' })).toHaveAttribute(
+      'href',
+      '/admin/members/7',
+    );
+  });
+
   it('[SEK-02] Given 구직 글, When 상세, Then 본문과 구직자 요약이 보인다', async () => {
     enter(detailApi({ post: { ...POST, workTypeName: null } }));
 
@@ -228,7 +237,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     expect(
-      await screen.findByText('일을 제안했어요. 구직자가 응답하면 알려 드려요.'),
+      await screen.findByText('일을 제안했어요. 작업자가 응답하면 알림이 와요.'),
     ).toBeVisible();
     expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(sent.map((request) => request.body)).toEqual([{ jobPostId: 102 }]);

@@ -177,15 +177,7 @@ function OfferList({
     return <AreaError error={offers.error} onRetry={() => void offers.refetch()} />;
   }
   if (offers.data.totalElements === 0) {
-    return (
-      <EmptyState
-        message={
-          filtered
-            ? '조건에 맞는 제안이 없어요.'
-            : '받은 제안이 없어요. 구직 글을 올리면 구인자가 일을 제안할 수 있어요.'
-        }
-      />
-    );
+    return <EmptyState message={filtered ? '조건에 맞는 제안이 없어요.' : '받은 제안이 없어요.'} />;
   }
   const close = () => setPending(null);
   return (

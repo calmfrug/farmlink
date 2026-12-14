@@ -139,7 +139,7 @@ describe('api', () => {
 
     expect(error.code).toBe('UNAUTHORIZED');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fmy%2Fjobs');
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fmy%2Fjobs&expired=1');
   });
 
   it('(ID 없음) Given POST /api/auth/login이 401, When api() 호출, Then 이동하지 않고 UNAUTHORIZED ApiError를 던진다', async () => {
@@ -302,7 +302,7 @@ describe('download', () => {
 
     await caught(download('/api/admin/stats/excel'));
 
-    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fadmin');
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fadmin&expired=1');
     window.history.pushState({}, '', '/');
     queryClient.clear();
   });

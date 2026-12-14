@@ -29,12 +29,12 @@ describe('Button', () => {
     render(
       <MemoryRouter>
         <LinkButton to="/jobs" size="lg">
-          공고 검색
+          일자리 찾기
         </LinkButton>
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole('link', { name: '공고 검색' })).toHaveAttribute('href', '/jobs');
+    expect(screen.getByRole('link', { name: '일자리 찾기' })).toHaveAttribute('href', '/jobs');
   });
 
   it('(ID 없음) Given size가 lg·md, When 렌더, Then SEED large·medium 크기다', () => {

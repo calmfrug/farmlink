@@ -82,7 +82,7 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await row.getByRole('button', { name: '지급 완료' }).click();
     await page
       .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
-      .getByRole('button', { name: '확인' })
+      .getByRole('button', { name: '표시' })
       .click();
     await expect(page.getByText('지급 완료로 표시했어요')).toBeVisible();
     await expect(row.getByRole('button', { name: '지급 완료' })).toHaveCount(0);

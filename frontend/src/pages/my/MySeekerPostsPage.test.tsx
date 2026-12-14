@@ -148,11 +148,7 @@ describe('내 구직 글 /my/seeker-posts', () => {
   it('[SEK-01] Given 0건, When 목록, Then 빈 상태 문구와 [구직 글 쓰기] 링크가 보인다', async () => {
     enter(mineApi([]));
 
-    expect(
-      await screen.findByText(
-        '올린 구직 글이 없어요. 구직 글을 올리면 구인자가 일을 제안할 수 있어요.',
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText('올린 구직 글이 없어요.')).toBeVisible();
     expect(screen.getByRole('link', { name: '구직 글 쓰기' })).toHaveAttribute(
       'href',
       '/seekers/new',

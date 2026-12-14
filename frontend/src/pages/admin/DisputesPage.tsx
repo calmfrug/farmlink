@@ -34,10 +34,11 @@ function StatusFilter({ initial, onSearch }: { initial: string; onSearch: (s: st
   }
 
   return (
-    <form aria-label="이의 검색" noValidate onSubmit={submit} className="flex items-start gap-2">
+    <form aria-label="이의 검색" noValidate onSubmit={submit} className="flex items-end gap-3">
       <Select
         label="상태"
         name="status"
+        size="medium"
         className="w-40"
         value={status}
         onChange={(event) => setStatus(event.target.value)}
@@ -49,9 +50,7 @@ function StatusFilter({ initial, onSearch }: { initial: string; onSearch: (s: st
           </option>
         ))}
       </Select>
-      <Button type="submit" className="self-end">
-        검색
-      </Button>
+      <Button type="submit">검색</Button>
     </form>
   );
 }

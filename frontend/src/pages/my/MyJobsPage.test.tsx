@@ -218,10 +218,10 @@ describe('내 공고 /my/jobs 표시', () => {
     expect(filter.getByText('전체')).not.toHaveAttribute('data-checked');
   });
 
-  it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요. 공고를 등록해 보세요."와 /jobs/new 링크다', async () => {
+  it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요."와 /jobs/new 링크다', async () => {
     enter(myJobsApi({ jobs: [] }));
 
-    expect(await screen.findByText('등록한 공고가 없어요. 공고를 등록해 보세요.')).toBeVisible();
+    expect(await screen.findByText('등록한 공고가 없어요.')).toBeVisible();
     expect(screen.getByRole('link', { name: '공고 등록하기' })).toHaveAttribute(
       'href',
       '/jobs/new',
@@ -232,9 +232,7 @@ describe('내 공고 /my/jobs 표시', () => {
     enter(myJobsApi({ jobs: [] }), '/my/jobs?status=COMPLETED');
 
     expect(await screen.findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
-    expect(
-      screen.queryByText('등록한 공고가 없어요. 공고를 등록해 보세요.'),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByText('등록한 공고가 없어요.')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: '공고 등록하기' })).not.toBeInTheDocument();
   });
 

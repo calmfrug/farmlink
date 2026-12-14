@@ -85,7 +85,7 @@ describe('LandingPage', () => {
     const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
     await waitFor(() =>
       expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
-        '공고 검색',
+        '일자리 찾기',
         '로그인',
         '가입',
       ]),
@@ -105,7 +105,7 @@ describe('LandingPage', () => {
       '공고 둘러보기',
       '가입하기',
     ]);
-    const closing = within(screen.getByRole('region', { name: /이번 주 일손/ }));
+    const closing = within(screen.getByRole('region', { name: /일손을 구하거나/ }));
     expect(closing.getAllByRole('link').map((link) => link.textContent)).toEqual(['가입하기']);
     const filled = 'seed-action-button--variant_brandSolid';
     const outline = 'seed-action-button--variant_neutralOutline';
@@ -132,13 +132,13 @@ describe('LandingPage', () => {
     expect(titles).toEqual([
       '날짜만 고르면 공고가 올라가요',
       '가까운 농가 일을 골라서 지원해요',
-      '이번 주 일손, 지금 찾아보세요',
+      '일손을 구하거나 일을 찾아요',
     ]);
     const main = screen.getByRole('main');
     for (const text of ['일손 구하기', '일 찾기', '01', '02', '03', '출근 기록', '정산 내역']) {
       expect(within(main).getByText(text)).toBeInTheDocument();
     }
-    expect(screen.getByText('farmlink · 포트폴리오용 데모 서비스예요.')).toBeInTheDocument();
+    expect(screen.getByText('farmlink는 포트폴리오용 데모 서비스예요.')).toBeInTheDocument();
   });
 
   it('(ID 없음) Given 랜딩, When 렌더, Then 미리보기가 aria-hidden이고 이미지 요소가 없다', async () => {
@@ -160,7 +160,7 @@ describe('LandingPage', () => {
 
     expect(poster.getAllByText('모집중').length).toBeGreaterThan(0);
     expect(poster.queryByText('승인 대기')).not.toBeInTheDocument();
-    expect(poster.getByText(/올리면 바로 게시되고/)).toBeInTheDocument();
+    expect(poster.getByText(/공고가 바로 게시돼요/)).toBeInTheDocument();
   });
 
   it('(ID 없음) Given prefers-reduced-motion: reduce, When 렌더, Then 요소가 처음부터 보이는 상태다', async () => {

@@ -102,7 +102,7 @@ async function card(title: string): Promise<HTMLElement> {
   return item;
 }
 
-describe('구직자 찾기 /seekers', () => {
+describe('작업자 찾기 /seekers', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -132,7 +132,9 @@ describe('구직자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
-    await user.selectOptions(screen.getByLabelText('지역'), '47');
+    await user.click(screen.getByRole('button', { name: '지역' }));
+    await user.click(screen.getByRole('checkbox', { name: '경북' }));
+    await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));
     fireEvent.change(screen.getByLabelText('날짜 시작'), { target: { value: '2099-12-10' } });
     fireEvent.change(screen.getByLabelText('날짜 종료'), { target: { value: '2099-12-15' } });
     await user.type(screen.getByLabelText('희망 일당'), '100000');
@@ -289,5 +291,69 @@ describe('구직자 찾기 /seekers', () => {
       'href',
       '/seekers/new',
     );
+  });
+
+  it('[SEK-02] Given 지역과 작업 종류 칩, When 여러 개를 켬, Then 쉼표 목록이 바로 URL에 쓰이고 요청에 같은 값이 간다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers?page=3');
+    await card(FIRST.title);
+
+    await user.click(screen.getByRole('button', { name: '지역' }));
+    await user.click(screen.getByRole('checkbox', { name: '경북' }));
+    await user.click(screen.getByRole('checkbox', { name: '전남' }));
+    await user.click(screen.getByRole('checkbox', { name: '수확' }));
+
+    await waitFor(() =>
+      expect(currentLocation()).toBe('/seekers?regionCode=46%2C47&workTypeCode=HARVEST'),
+    );
+    await waitFor(() => {
+      const last = searchRequests(fetchMock).at(-1);
+      expect(last?.get('page')).toBe('0');
+      expect(last?.get('regionCode')).toBe('46,47');
+      expect(last?.get('workTypeCode')).toBe('HARVEST');
+    });
+  });
+
+  it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 구직 글 목록이고 카드에 구직 글 배지가 보인다', async () => {
+    enter('/seekers');
+
+    const first = within(await card(FIRST.title));
+
+    expect(screen.getByRole('heading', { level: 1, name: '구직 글 목록' })).toBeVisible();
+    expect(first.getByText('구직 글')).toBeVisible();
+  });
+
+  it('[SEK-02] Given 검색어 입력에 포커스, When Enter로 검색, Then 같은 입력에 포커스가 남는다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers');
+    await card(FIRST.title);
+    const box = screen.getByRole('searchbox', { name: '검색어' });
+
+    await user.type(box, '김{Enter}');
+    await waitFor(() => expect(currentLocation()).toContain('keyword='));
+
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toBe(box);
+    expect(box).toHaveFocus();
+  });
+
+  it('[SEK-02] Given 서버가 dateFrom을 INVALID_INPUT으로 거절, When 렌더, Then 날짜 시작 아래에 서버 문구가 보이고 오류 영역과 포커스 이동은 없다', async () => {
+    const message = '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.';
+    enter('/seekers?dateFrom=0999-01-01', 'USER', ({ method, url }) =>
+      method === 'GET' && url.startsWith('/api/seeker-posts?')
+        ? Promise.resolve(
+            json(400, {
+              code: 'INVALID_INPUT',
+              message: '입력값을 확인해 주세요.',
+              fieldErrors: [{ field: 'dateFrom', message }],
+            }),
+          )
+        : searchApi()({ method, url, body: undefined }),
+    );
+
+    const input = await screen.findByLabelText('날짜 시작');
+
+    await waitFor(() => expect(input).toHaveAccessibleDescription(message));
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(input).not.toHaveFocus();
   });
 });

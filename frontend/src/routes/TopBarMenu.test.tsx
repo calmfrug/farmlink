@@ -42,12 +42,12 @@ describe('상단 바 이름 메뉴', () => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given USER, When 상단 바 렌더, Then 바에 공고 검색, 구직자 찾기, 공고 등록, 알림, 이름 버튼이 있고 내 공고·내 지원·정산 링크는 바에 없다', async () => {
+  it('(ID 없음) Given USER, When 상단 바 렌더, Then 바에 일자리 찾기, 작업자 찾기, 공고 등록, 알림, 이름 버튼이 있고 내 공고·내 지원·정산 링크는 바에 없다', async () => {
     enter('/jobs', 'USER');
 
     const nav = await bar();
-    expect(await nav.findByRole('link', { name: '공고 검색' })).toBeVisible();
-    expect(nav.getByRole('link', { name: '구직자 찾기' })).toBeVisible();
+    expect(await nav.findByRole('link', { name: '일자리 찾기' })).toBeVisible();
+    expect(nav.getByRole('link', { name: '작업자 찾기' })).toBeVisible();
     expect(nav.getByRole('link', { name: '공고 등록' })).toBeVisible();
     expect(nav.getByRole('link', { name: /^알림/ })).toBeVisible();
     expect(nav.getByRole('button', { name: '김농부' })).toBeVisible();
@@ -79,7 +79,7 @@ describe('상단 바 이름 메뉴', () => {
     );
   });
 
-  it('(ID 없음) Given USER가 /my/jobs, When 렌더, Then 이름 버튼이 aria-current="true"이고 공고 검색 링크는 현재 위치가 아니다', async () => {
+  it('(ID 없음) Given USER가 /my/jobs, When 렌더, Then 이름 버튼이 aria-current="true"이고 일자리 찾기 링크는 현재 위치가 아니다', async () => {
     enter('/my/jobs', 'USER');
 
     const nav = await bar();
@@ -87,14 +87,14 @@ describe('상단 바 이름 메뉴', () => {
       'aria-current',
       'true',
     );
-    expect(nav.getByRole('link', { name: '공고 검색' })).not.toHaveAttribute('aria-current');
+    expect(nav.getByRole('link', { name: '일자리 찾기' })).not.toHaveAttribute('aria-current');
   });
 
-  it('(ID 없음) Given USER가 /jobs, When 렌더, Then 공고 검색 링크가 aria-current="page"이고 이름 버튼은 현재 위치가 아니다', async () => {
+  it('(ID 없음) Given USER가 /jobs, When 렌더, Then 일자리 찾기 링크가 aria-current="page"이고 이름 버튼은 현재 위치가 아니다', async () => {
     enter('/jobs', 'USER');
 
     const nav = await bar();
-    expect(await nav.findByRole('link', { name: '공고 검색' })).toHaveAttribute(
+    expect(await nav.findByRole('link', { name: '일자리 찾기' })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -122,8 +122,8 @@ describe('상단 바 이름 메뉴', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     const list = within(screen.getByRole('list', { name: '전체 메뉴' }));
     expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      '공고 검색',
-      '구직자 찾기',
+      '일자리 찾기',
+      '작업자 찾기',
       '공고 등록',
       ...NAME_MENU,
     ]);

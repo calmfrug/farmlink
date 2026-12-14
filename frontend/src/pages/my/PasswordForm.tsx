@@ -89,7 +89,6 @@ export function PasswordForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean
         pending={changePassword.isPending}
         type="submit"
         variant="secondary"
-        size="sm"
         className="self-start"
         disabled={changePassword.isPending}
       >
