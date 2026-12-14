@@ -36,7 +36,7 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByLabel('지역').selectOption({ label: '경북' });
     await page.getByLabel('작물').selectOption({ label: '사과' });
     await page.getByLabel('작업 종류').selectOption({ label: '수확' });
-    await page.getByLabel('주소').fill('경북 영주시 테스트로 1');
+    await page.getByLabel('주소', { exact: true }).fill('경북 영주시 테스트로 1');
     await page.getByLabel('주소 검색').fill('영주 테스트로');
     await page.getByRole('button', { name: '검색', exact: true }).click();
     await page.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
