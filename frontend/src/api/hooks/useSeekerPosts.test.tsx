@@ -29,7 +29,7 @@ describe('useSendOffer', () => {
     );
     const { result } = renderHook(() => useSendOffer(7), { wrapper });
 
-    act(() => result.current.mutate({ jobPostId: 101 }));
+    act(() => result.current.mutate({ jobPostId: 101, workDates: ['2031-03-01'] }));
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['seekerPosts', 'detail', 7] });

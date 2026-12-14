@@ -74,7 +74,7 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
             size="lg"
             className="w-full"
             disabled={apply.isPending}
-            onClick={() => apply.mutate()}
+            onClick={() => apply.mutate(job.dateSlots.map((slot) => slot.workDate))}
           >
             지원하기
           </Button>

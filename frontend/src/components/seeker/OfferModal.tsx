@@ -40,7 +40,7 @@ function JobOption({
   job: MyJob;
   availableDates: readonly string[];
   selected: boolean;
-  onSelect: () => void;
+  onSelect: (workDates: string[]) => void;
 }) {
   const detail = useJobDetail(job.id);
   const workDates = detail.data?.workDates ?? [];
@@ -53,7 +53,13 @@ function JobOption({
           name="jobPostId"
           className="mt-1"
           checked={selected}
-          onChange={onSelect}
+          onChange={() =>
+            onSelect(
+              (detail.data?.dateSlots ?? [])
+                .filter((slot) => slot.remaining > 0)
+                .map((slot) => slot.workDate),
+            )
+          }
         />
         <span className="flex flex-col gap-1">
           <span className="font-semibold">{job.title}</span>
@@ -79,6 +85,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
   const send = useSendOffer(post.id);
   const form = useForm<OfferValues>({ message: '' }, RULES);
   const [jobPostId, setJobPostId] = useState<number | null>(null);
+  const [workDates, setWorkDates] = useState<string[]>([]);
   const empty = jobs.isSuccess && jobs.data.content.length === 0;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
@@ -88,7 +95,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
       return;
     }
     const message = form.values.message.trim();
-    send.mutate(message === '' ? { jobPostId } : { jobPostId, message }, {
+    send.mutate(message === '' ? { jobPostId, workDates } : { jobPostId, workDates, message }, {
       onSuccess: onClose,
       onError: (error) => {
         if (error instanceof ApiError && SERVER_MESSAGE_CODES.includes(error.code)) {
@@ -142,7 +149,10 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
                   job={job}
                   availableDates={post.availableDates}
                   selected={jobPostId === job.id}
-                  onSelect={() => setJobPostId(job.id)}
+                  onSelect={(dates) => {
+                    setJobPostId(job.id);
+                    setWorkDates(dates);
+                  }}
                 />
               ))}
             </ul>

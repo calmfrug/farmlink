@@ -53,7 +53,12 @@ export function useApply(jobId: number) {
   const result = useActionResult('지원했어요');
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
-    mutationFn: () => api<unknown>(`/api/jobs/${jobId}/applications`, { method: 'POST' }),
+    mutationFn: (workDates: readonly string[]) =>
+      api<unknown>(`/api/jobs/${jobId}/applications`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workDates }),
+      }),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

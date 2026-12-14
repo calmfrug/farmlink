@@ -44,6 +44,11 @@ const DETAIL = {
   endTime: '17:00',
   description: '사다리 작업이 있습니다.',
   workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
+  dateSlots: [
+    { workDate: '2099-12-10', acceptedCount: 0, remaining: 3 },
+    { workDate: '2099-12-12', acceptedCount: 0, remaining: 3 },
+    { workDate: '2099-12-14', acceptedCount: 0, remaining: 3 },
+  ],
   files: [
     { id: 55, originalName: 'orchard.jpg', contentType: 'image/jpeg', sizeBytes: 1000 },
     { id: 56, originalName: 'road.png', contentType: 'image/png', sizeBytes: 2000 },

@@ -100,7 +100,15 @@ function detailApi(
         return Promise.resolve(jobDetail(Number(jobId)));
       }
       return Promise.resolve(
-        json(200, { id: Number(jobId), workDates: WORK_DATES[Number(jobId)] }),
+        json(200, {
+          id: Number(jobId),
+          workDates: WORK_DATES[Number(jobId)],
+          dateSlots: WORK_DATES[Number(jobId)].map((workDate) => ({
+            workDate,
+            acceptedCount: 0,
+            remaining: 1,
+          })),
+        }),
       );
     }
     if (method === 'POST' && url === '/api/seeker-posts/5/offers' && offer !== undefined) {
@@ -240,7 +248,9 @@ describe('구직 글 상세 /seekers/:id', () => {
       await screen.findByText('일을 제안했어요. 작업자가 응답하면 알림이 와요.'),
     ).toBeVisible();
     expect(queryAnyDialog()).not.toBeInTheDocument();
-    expect(sent.map((request) => request.body)).toEqual([{ jobPostId: 102 }]);
+    expect(sent.map((request) => request.body)).toEqual([
+      { jobPostId: 102, workDates: WORK_DATES[102] },
+    ]);
   });
 
   it('[SEK-03] Given 남길 말을 입력, When 제안, Then 본문에 message가 담긴다', async () => {
@@ -254,7 +264,11 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ jobPostId: 101, message: '함께 일해요' });
+    expect(sent[0]?.body).toEqual({
+      jobPostId: 101,
+      workDates: WORK_DATES[101],
+      message: '함께 일해요',
+    });
   });
 
   it.each([
@@ -305,7 +319,15 @@ describe('구직 글 상세 /seekers/:id', () => {
         jobDetail: (id) =>
           id === 101
             ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
-            : json(200, { id, workDates: WORK_DATES[id] }),
+            : json(200, {
+                id,
+                workDates: WORK_DATES[id],
+                dateSlots: WORK_DATES[id].map((workDate) => ({
+                  workDate,
+                  acceptedCount: 0,
+                  remaining: 1,
+                })),
+              }),
       }),
     );
     const dialog = within(await openModal(user));
