@@ -203,6 +203,7 @@ async function confirmAccept(): Promise<void> {
 describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('[APP-02] Given dateSlots가 2/3, 3/3, 0/3, When 렌더, Then 상단에 title, status 배지와 날짜별 수락 현황이 작업일 순서로 보인다', async () => {
@@ -269,6 +270,20 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     expect(cells.getByText('0')).toBeVisible();
     expect(cells.getByText('신청')).toBeVisible();
     expect(cells.getByText('2099-12-02 10:15')).toBeVisible();
+  });
+
+  it('[APP-07] Given 지원자 목록에 APPLIED 지원(responseDeadline 2026-05-04)과 ACCEPTED 지원, When 표를 그림, Then "답변 기한" 열에 APPLIED 행은 "5/4까지", ACCEPTED 행은 "-"가 보인다', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-05-02T03:00:00Z'));
+    enter(
+      applicantsApi({ applicants: [{ ...APPLIED, responseDeadline: '2026-05-04' }, ACCEPTED] }),
+    );
+    const applied = within(await row('이영희'));
+    const accepted = within(await row('최민수'));
+
+    expect(screen.getByRole('columnheader', { name: '답변 기한' })).toBeVisible();
+    expect(applied.getByText('5/4까지')).toBeVisible();
+    expect(accepted.getAllByRole('cell')[8]).toHaveTextContent(/^-$/);
   });
 
   it('[GRD-07] Given applicant.avgRating null, When 렌더, Then 평점 칸이 "-"다', async () => {

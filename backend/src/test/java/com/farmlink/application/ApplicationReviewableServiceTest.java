@@ -150,6 +150,7 @@ class ApplicationReviewableServiceTest {
         0,
         0,
         workerWritten,
-        posterWritten);
+        posterWritten,
+        false);
   }
 }

@@ -274,7 +274,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly("CLOSE_RECRUITING", "AUTO_ATTENDANCE");
+        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE");
     assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
   }
 

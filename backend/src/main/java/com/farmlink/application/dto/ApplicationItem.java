@@ -14,6 +14,7 @@ public record ApplicationItem(
     @Schema(requiredMode = REQUIRED) ApplicationStatus status,
     @Schema(nullable = true) CanceledBy canceledBy,
     @Schema(requiredMode = REQUIRED) OffsetDateTime appliedAt,
+    @Schema(nullable = true) LocalDate responseDeadline,
     @Schema(nullable = true) OffsetDateTime decidedAt,
     @Schema(nullable = true) OffsetDateTime acceptedAt,
     @Schema(nullable = true) OffsetDateTime canceledAt,

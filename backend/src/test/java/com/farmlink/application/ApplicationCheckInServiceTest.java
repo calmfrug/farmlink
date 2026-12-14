@@ -315,6 +315,7 @@ class ApplicationCheckInServiceTest {
         0,
         0,
         false,
+        false,
         false);
   }
 }
