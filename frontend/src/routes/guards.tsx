@@ -58,7 +58,11 @@ export function HomeRedirect() {
   const auth = useAuth();
   switch (auth.status) {
     case 'loading':
-      return <SkeletonRows />;
+      return (
+        <main className="mx-auto max-w-5xl px-4 pt-10 sm:px-6">
+          <SkeletonRows />
+        </main>
+      );
     case 'error':
     case 'guest':
       return <LandingPage />;

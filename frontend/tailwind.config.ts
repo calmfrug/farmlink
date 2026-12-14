@@ -40,6 +40,20 @@ export default {
       letterSpacing: {
         tight: '-0.02em',
       },
+      keyframes: {
+        'trail-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        'trail-out': {
+          from: { opacity: '1' },
+          to: { opacity: '0' },
+        },
+      },
+      animation: {
+        'trail-in': 'trail-in 200ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
+        'trail-out': 'trail-out 800ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
+      },
     },
   },
   plugins: [seedPlugin],
