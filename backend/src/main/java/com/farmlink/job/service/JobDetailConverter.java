@@ -4,12 +4,12 @@ import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobSummaryRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobPosterSummary;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -28,13 +28,13 @@ public class JobDetailConverter {
     this.offerChecker = offerChecker.getIfAvailable(NoOfferActivityChecker::new);
   }
 
-  JobDetail toPosterView(JobDetailRow row, List<LocalDate> workDates) {
-    return toDetail(row, workDates, List.of(), true, null);
+  JobDetail toPosterView(JobDetailRow row, List<DateSlot> dateSlots) {
+    return toDetail(row, dateSlots, List.of(), true, null);
   }
 
   JobDetail toDetail(
       JobDetailRow row,
-      List<LocalDate> workDates,
+      List<DateSlot> dateSlots,
       List<JobFileItem> files,
       boolean ownerOrAdmin,
       Long myApplicantId) {
@@ -54,10 +54,10 @@ public class JobDetailConverter {
         row.workTypeName(),
         row.firstWorkDate(),
         row.lastWorkDate(),
-        workDates.size(),
+        dateSlots.size(),
         row.dailyWage(),
         row.headcount(),
-        row.headcount() - row.acceptedCount(),
+        row.remainingHeadcount(),
         row.status(),
         row.posterId(),
         row.posterName(),
@@ -71,7 +71,8 @@ public class JobDetailConverter {
         row.startTime(),
         row.endTime(),
         row.description(),
-        workDates,
+        dateSlots.stream().map(DateSlot::workDate).toList(),
+        dateSlots,
         files,
         new JobPosterSummary(
             row.posterId(),
@@ -118,7 +119,7 @@ public class JobDetailConverter {
         row.workDayCount(),
         row.dailyWage(),
         row.headcount(),
-        row.headcount() - row.acceptedCount(),
+        row.remainingHeadcount(),
         row.status(),
         row.posterId(),
         row.posterName(),

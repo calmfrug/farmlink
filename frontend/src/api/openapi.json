@@ -170,9 +170,16 @@
           "status" : {
             "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
             "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "appliedAt", "id", "job", "myReviewWritten", "reviewable", "status" ],
+        "required" : [ "appliedAt", "id", "job", "myReviewWritten", "reviewable", "status", "workDates" ],
         "type" : "object"
       },
       "ApplicationJobSummary" : {
@@ -228,6 +235,20 @@
             "type" : "string"
           }
         },
+        "type" : "object"
+      },
+      "ApplyRequest" : {
+        "properties" : {
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
+          }
+        },
+        "required" : [ "workDates" ],
         "type" : "object"
       },
       "AttendanceDisputeAdminDetail" : {
@@ -598,6 +619,24 @@
         },
         "type" : "object"
       },
+      "DateSlot" : {
+        "properties" : {
+          "acceptedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remaining" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "acceptedCount", "remaining", "workDate" ],
+        "type" : "object"
+      },
       "DisputeJobRef" : {
         "properties" : {
           "id" : {
@@ -797,6 +836,12 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "dateSlots" : {
+            "items" : {
+              "$ref" : "#/components/schemas/DateSlot"
+            },
+            "type" : "array"
+          },
           "deletable" : {
             "type" : [ "boolean", "null" ]
           },
@@ -901,7 +946,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "endTime", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
+        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "endTime", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobFileItem" : {
@@ -974,6 +1019,13 @@
             "enum" : [ "OFFERED", "ACCEPTED", "DECLINED", "CANCELED" ],
             "type" : "string"
           },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
           "worker" : {
             "oneOf" : [ {
               "$ref" : "#/components/schemas/SeekerSummary"
@@ -982,7 +1034,7 @@
             } ]
           }
         },
-        "required" : [ "acceptable", "id", "job", "offeredAt", "seekerPostId", "status" ],
+        "required" : [ "acceptable", "id", "job", "offeredAt", "seekerPostId", "status", "workDates" ],
         "type" : "object"
       },
       "JobOfferJob" : {
@@ -1065,9 +1117,17 @@
             "maxLength" : 200,
             "minLength" : 0,
             "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "minItems" : 1,
+            "type" : "array"
           }
         },
-        "required" : [ "jobPostId" ],
+        "required" : [ "jobPostId", "workDates" ],
         "type" : "object"
       },
       "JobPosterSummary" : {
@@ -5009,6 +5069,15 @@
             "type" : "integer"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApplyRequest"
+              }
+            }
+          }
+        },
         "responses" : {
           "201" : {
             "content" : {

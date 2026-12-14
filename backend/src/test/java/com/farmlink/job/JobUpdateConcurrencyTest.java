@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -44,6 +45,7 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
   void cleanUp() {
     emptyUploadDir();
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_file");
     jdbc.update("DELETE FROM job_post_date");
@@ -53,7 +55,7 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-01] 진행 중 지원이 없는 OPEN 공고에 title 수정 1건과 다른 작업자 지원 99건을 동시에 보내면 PENDING 공고에 APPLIED 지원이 없다")
+      "[JOB-01] 진행 중 지원이 없는 OPEN 공고에 title 수정 1건과 다른 작업자 지원 99건을 동시에 보내면 OPEN 공고에 수정·지원이 어느 순서로 끝나도 문서대로 정리된다")
   void updateAndApplyRace() throws Exception {
     Fixture f = fixture();
     CountDownLatch start = new CountDownLatch(1);
@@ -83,20 +85,22 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
     List<String> applyResults = results.subList(1, results.size());
     String finalStatus = statusOf(f.jobId);
     if (updateResult.equals("200")) {
-      assertThat(finalStatus).isEqualTo("PENDING");
-      assertThat(applyResults).containsOnly("404");
+      assertThat(finalStatus).isEqualTo("OPEN");
+      assertThat(titleOf(f.jobId)).isEqualTo("동시에 바꾼 제목");
+      assertThat(applyResults).hasSize(WORKERS).containsOnly("201");
+      assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
     } else {
       assertThat(results.get(0)).isEqualTo("409INVALID_STATE");
       assertThat(applyResults).hasSize(WORKERS).containsOnly("201");
       assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
       assertThat(finalStatus).isEqualTo("OPEN");
-      assertThat(activeApplications(f.jobId)).isPositive();
+      assertThat(titleOf(f.jobId)).isNotEqualTo("동시에 바꾼 제목");
     }
-    assertThat(finalStatus.equals("PENDING") && activeApplications(f.jobId) > 0).isFalse();
   }
 
   @Test
-  @DisplayName("[JOB-01] 진행 중 지원이 없는 OPEN 공고에 사진 추가 1건과 지원 99건을 동시에 보내면 PENDING 공고에 APPLIED 지원이 없다")
+  @DisplayName(
+      "[JOB-01] 진행 중 지원이 없는 OPEN 공고에 사진 추가 1건과 지원 99건을 동시에 보내면 OPEN 공고에 수정·지원이 어느 순서로 끝나도 문서대로 정리된다")
   void uploadAndApplyRace() throws Exception {
     Fixture f = fixture();
     CountDownLatch start = new CountDownLatch(1);
@@ -123,17 +127,11 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
     List<String> results = runAll(calls, start);
 
     String finalStatus = statusOf(f.jobId);
-    if (finalStatus.equals("PENDING")) {
-      assertThat(results.get(0)).isEqualTo("201");
-      assertThat(results.subList(1, results.size())).containsOnly("404");
-    } else {
-      assertThat(finalStatus).isEqualTo("OPEN");
-      assertThat(results.get(0)).isEqualTo("201");
-      assertThat(results.subList(1, results.size())).hasSize(WORKERS).containsOnly("201");
-      assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
-      assertThat(fileRows(f.jobId)).isEqualTo(1);
-    }
-    assertThat(finalStatus.equals("PENDING") && activeApplications(f.jobId) > 0).isFalse();
+    assertThat(finalStatus).isEqualTo("OPEN");
+    assertThat(results.get(0)).isEqualTo("201");
+    assertThat(results.subList(1, results.size())).hasSize(WORKERS).containsOnly("201");
+    assertThat(activeApplications(f.jobId)).isEqualTo(WORKERS);
+    assertThat(fileRows(f.jobId)).isEqualTo(1);
   }
 
   private record Fixture(long jobId, MockHttpSession poster, List<MockHttpSession> workers) {}
@@ -173,11 +171,16 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   private Callable<String> apply(long jobId, MockHttpSession worker, CountDownLatch start) {
+    String applyBody = ApplicationFixture.applyBody(jdbc, jobId);
     return () -> {
       start.await();
       return String.valueOf(
           mockMvc
-              .perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(worker))
+              .perform(
+                  withToken(post("/api/jobs/{id}/applications", jobId))
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(applyBody)
+                      .session(worker))
               .andReturn()
               .getResponse()
               .getStatus());
@@ -186,6 +189,10 @@ class JobUpdateConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private String statusOf(long jobId) {
     return jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId);
+  }
+
+  private String titleOf(long jobId) {
+    return jdbc.queryForObject("SELECT title FROM job_post WHERE id = ?", String.class, jobId);
   }
 
   private int fileRows(long jobId) {

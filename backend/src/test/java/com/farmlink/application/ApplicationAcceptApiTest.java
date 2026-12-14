@@ -3,7 +3,9 @@ package com.farmlink.application;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +19,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -280,6 +283,175 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(2);
   }
 
+  @Test
+  @DisplayName(
+      "[APP-02] (E-27) 모집 1인 공고에서 전체 날짜 지원 A를 수락한 뒤 첫날만 고른 지원 B를 수락하면 B는 409 HEADCOUNT_FULL이고 APPLIED이며 날짜별 수락 인원은 그대로다")
+  void secondApplicationOnFullDateIsHeadcountFull() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4), today.plusDays(5));
+    long jobId = job("OPEN", 1, 0, dates);
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long all = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", dates);
+    long first = ApplicationFixture.insert(jdbc, jobId, other, "APPLIED", List.of(dates.get(0)));
+
+    accept(all, poster).andExpect(status().isOk());
+    accept(first, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
+
+    assertThat(statusOf(first)).isEqualTo("APPLIED");
+    assertThat(acceptedCounts(jobId)).containsExactly(1, 1, 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-27) 첫날이 가득 찬 OPEN 공고에서 둘째 날만 고른 지원을 수락하면 200 ACCEPTED이고 둘째 날 수락 인원만 1 늘며 work_schedule은 둘째 날 한 행이다")
+  void acceptsApplicationOnVacantDateOnly() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4), today.plusDays(5));
+    long jobId = job("OPEN", 1, 0, dates);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        dates.get(0));
+    long applicationId =
+        ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(dates.get(1)));
+
+    accept(applicationId, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACCEPTED"))
+        .andExpect(jsonPath("$.workDates").value(contains(dates.get(1).toString())));
+
+    assertThat(acceptedCounts(jobId)).containsExactly(1, 1, 0);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM work_schedule WHERE application_id = ?",
+                String.class,
+                applicationId))
+        .containsExactly(dates.get(1).toString());
+    assertThat(jobStatus(jobId)).isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[APP-02] (E-27) 마지막 빈 날짜를 채우는 수락은 공고를 CLOSED로 바꾸고 remainingHeadcount가 0이다")
+  void fillingLastVacantDateClosesJob() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4));
+    long jobId = job("OPEN", 2, 0, dates);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        dates.get(0));
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        dates.get(1));
+    long applicationId =
+        ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(dates.get(1)));
+
+    accept(applicationId, poster).andExpect(status().isOk());
+
+    assertThat(jobStatus(jobId)).isEqualTo("CLOSED");
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.remainingHeadcount").value(0));
+  }
+
+  @Test
+  @DisplayName("[APP-02] (E-27) 한 날짜만 가득 찬 공고는 OPEN이고 remainingHeadcount는 다른 날짜의 남은 인원 중 최댓값이다")
+  void oneFullDateKeepsJobOpen() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4), today.plusDays(5));
+    long jobId = job("OPEN", 3, 0, dates);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        dates.get(0));
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        dates.get(1));
+    long applicationId =
+        ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(dates.get(2)));
+
+    accept(applicationId, poster).andExpect(status().isOk());
+
+    assertThat(jobStatus(jobId)).isEqualTo("OPEN");
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.remainingHeadcount").value(2));
+  }
+
+  @Test
+  @DisplayName("[APP-02] 모든 날짜가 차서 CLOSED인 공고의 APPLIED 지원을 수락하면 409 HEADCOUNT_FULL이다")
+  void allDatesFullClosedJobIsHeadcountFull() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4));
+    long jobId = job("CLOSED", 1, 1, dates);
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", dates);
+
+    accept(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-03] 작업자가 D+5 근무를 다른 공고에서 수락받은 상태에서 D+5를 고른 지원은 409 SCHEDULE_CONFLICT이고 D+6만 고른 지원은 수락된다")
+  void conflictOnlyOnChosenDates() throws Exception {
+    long firstJob = job("OPEN", 3, 1, List.of(today.plusDays(5)));
+    long firstApplication = ApplicationFixture.insert(jdbc, firstJob, workerId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, firstApplication, workerId, today.plusDays(5));
+    List<LocalDate> dates = List.of(today.plusDays(5), today.plusDays(6));
+    long jobId = job("OPEN", 3, 0, dates);
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long conflicting =
+        ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(dates.get(0)));
+    long free = ApplicationFixture.insert(jdbc, jobId, other, "APPLIED", List.of(dates.get(1)));
+
+    accept(conflicting, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SCHEDULE_CONFLICT"));
+
+    assertThat(acceptedCounts(jobId)).containsExactly(0, 0);
+    assertThat(scheduleCount()).isEqualTo(1);
+    assertThat(statusOf(conflicting)).isEqualTo("APPLIED");
+    accept(free, poster).andExpect(status().isOk());
+    assertThat(acceptedCounts(jobId)).containsExactly(0, 1);
+  }
+
+  @Test
+  @DisplayName("[APP-03] 작업일 3일 공고에서 2일을 고른 지원을 수락하면 고른 2일만 PENDING 근무가 생기고 근무마다 checkin_code가 있다")
+  void createsSchedulesForChosenDatesOnly() throws Exception {
+    List<LocalDate> dates = List.of(today.plusDays(3), today.plusDays(4), today.plusDays(5));
+    long jobId = job("OPEN", 3, 0, dates);
+    long applicationId =
+        ApplicationFixture.insert(
+            jdbc, jobId, workerId, "APPLIED", List.of(dates.get(0), dates.get(2)));
+
+    accept(applicationId, poster).andExpect(status().isOk());
+
+    List<Map<String, Object>> rows =
+        jdbc.queryForList(
+            "SELECT work_date, attendance, checkin_code FROM work_schedule WHERE application_id ="
+                + " ? ORDER BY work_date",
+            applicationId);
+    assertThat(rows).hasSize(2);
+    assertThat(rows.get(0).get("work_date").toString()).isEqualTo(dates.get(0).toString());
+    assertThat(rows.get(1).get("work_date").toString()).isEqualTo(dates.get(2).toString());
+    assertThat(rows)
+        .allSatisfy(row -> {
+          assertThat(row.get("attendance")).isEqualTo("PENDING");
+          assertThat(row.get("checkin_code").toString()).hasSize(6);
+        });
+  }
+
+  private List<Integer> acceptedCounts(long jobId) {
+    return jdbc.queryForList(
+        "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+        Integer.class,
+        jobId);
+  }
+
   private int scheduleCount() {
     return jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class);
   }
@@ -292,17 +464,17 @@ class ApplicationAcceptApiTest extends SpyBeansIntegrationTestBase {
   private long job(String status, int headcount, int accepted, List<LocalDate> dates) {
     long jobId =
         JobFixture.insert(jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), dates);
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, jobId);
     jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        accepted,
-        jobId);
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", accepted, jobId);
     return jobId;
   }
 
   private int acceptedCount(long jobId) {
     return jdbc.queryForObject(
-        "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId);
+        "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+        Integer.class,
+        jobId);
   }
 
   private String jobStatus(long jobId) {

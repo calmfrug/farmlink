@@ -16,7 +16,6 @@ public class JobPost {
   private LocalTime startTime;
   private LocalTime endTime;
   private int headcount;
-  private int acceptedCount;
   private int dailyWage;
   private String description;
   private LocalDate firstWorkDate;
@@ -145,10 +144,6 @@ public class JobPost {
 
   public int getHeadcount() {
     return headcount;
-  }
-
-  public int getAcceptedCount() {
-    return acceptedCount;
   }
 
   public String getDescription() {

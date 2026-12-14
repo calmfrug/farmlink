@@ -4,6 +4,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.dto.ApplicationCancelRequest;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationRejectRequest;
+import com.farmlink.application.dto.ApplyRequest;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.dto.CheckInRequest;
@@ -17,6 +18,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.job.dto.JobInputRules;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -43,8 +45,17 @@ public class ApplicationController {
 
   @PostMapping("/api/jobs/{id:\\d+}/applications")
   @ResponseStatus(HttpStatus.CREATED)
-  ApplicationItem apply(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
-    return applicationService.apply(id, login.id());
+  ApplicationItem apply(
+      @PathVariable Long id,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody(required = false) ApplyRequest request) {
+    if (request == null) {
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT,
+          ErrorCode.INVALID_INPUT.message(),
+          List.of(new FieldError("workDates", JobInputRules.REQUIRED)));
+    }
+    return applicationService.apply(id, login.id(), request);
   }
 
   @GetMapping("/api/jobs/{id:\\d+}/applications")

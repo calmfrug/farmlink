@@ -50,6 +50,8 @@ class ApplicationAcceptServiceTest {
   private static final long POSTER_ID = 7L;
   private static final long WORKER_ID = 9L;
   private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
+  private static final List<LocalDate> WORK_DATES =
+      List.of(LocalDate.of(2031, 4, 4), LocalDate.of(2031, 4, 5));
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 
@@ -127,7 +129,7 @@ class ApplicationAcceptServiceTest {
     given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, applicantStatus);
 
     assertInvalidState(ErrorCode.INVALID_STATE);
-    verify(jobService, never()).increaseAccepted(any());
+    verify(jobService, never()).increaseAccepted(any(), any());
   }
 
   @Test
@@ -146,7 +148,8 @@ class ApplicationAcceptServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-02] 수락은 job_post, 지원자·구인자 member FOR SHARE, 지원 FOR UPDATE, 근무 INSERT 순서로 호출한다")
+  @DisplayName(
+      "[APP-02] 수락은 job_post, 지원자·구인자 member FOR SHARE, 지원 FOR UPDATE, 근무 INSERT, increaseAccepted 순서로 호출한다")
   void acceptLocksInOrder() {
     given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
 
@@ -158,6 +161,7 @@ class ApplicationAcceptServiceTest {
     order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID), WORKER_ID);
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
     order.verify(mapper).insertSchedules(any(), any(), any());
+    order.verify(jobService).increaseAccepted(any(), eq(WORK_DATES));
     verify(jobService).lockOwnedForUpdate(any(), any());
     verify(memberService).lockForShare(any(), any());
     verify(mapper).findByIdForUpdate(any());
@@ -192,7 +196,7 @@ class ApplicationAcceptServiceTest {
 
     verify(mapper, never()).insertSchedules(any(), any(), any());
     verify(mapper, never()).accept(any(), any());
-    verify(jobService, never()).increaseAccepted(any());
+    verify(jobService, never()).increaseAccepted(any(), any());
   }
 
   private void assertInvalidState(ErrorCode expected) {
@@ -221,7 +225,9 @@ class ApplicationAcceptServiceTest {
     ReflectionTestUtils.setField(post, "status", jobStatus);
     ReflectionTestUtils.setField(post, "firstWorkDate", firstWorkDate);
     ReflectionTestUtils.setField(post, "headcount", headcount);
-    ReflectionTestUtils.setField(post, "acceptedCount", acceptedCount);
+    when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(WORK_DATES);
+    when(jobService.findFullDates(post, WORK_DATES))
+        .thenReturn(acceptedCount >= headcount ? WORK_DATES : List.of());
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);

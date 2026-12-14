@@ -15,6 +15,10 @@ public interface JobOfferMapper {
 
   void insert(JobOffer offer);
 
+  void insertDates(@Param("offerId") Long offerId, @Param("dates") Collection<LocalDate> dates);
+
+  List<LocalDate> findWorkDates(@Param("offerId") Long offerId);
+
   JobOffer findById(@Param("id") Long id);
 
   JobOffer findByIdForUpdate(@Param("id") Long id);

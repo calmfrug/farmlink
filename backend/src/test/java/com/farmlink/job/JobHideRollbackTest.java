@@ -43,6 +43,7 @@ class JobHideRollbackTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -60,13 +61,13 @@ class JobHideRollbackTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDate));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long applied = ApplicationFixture.insert(jdbc, jobId, worker2Id, "APPLIED");
     long accepted = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, accepted, workerId, workDate);
     doThrow(new IllegalStateException("listener failure"))
         .when(jobMapper)
-        .updateAccepted(any(), anyInt(), any(), any());
+        .addAccepted(any(), any(), anyInt());
 
     hide(jobId).andExpect(status().isInternalServerError());
 
@@ -94,7 +95,7 @@ class JobHideRollbackTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, today);
 

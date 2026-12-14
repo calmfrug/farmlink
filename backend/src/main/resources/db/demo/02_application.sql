@@ -73,3 +73,13 @@ INSERT INTO review (application_id, reviewer_id, reviewee_id, rating, comment, c
 VALUES
     (@app_paid, @p1, @w1, 5, '성실하게 일해 주셨습니다.', @finished + INTERVAL 1 DAY),
     (@app_paid, @w1, @p1, 4, '작업 안내가 친절했습니다.', @finished + INTERVAL 1 DAY);
+
+INSERT INTO job_application_date (application_id, work_date)
+SELECT a.id, d.work_date
+FROM job_application a
+JOIN job_post_date d ON d.job_post_id = a.job_post_id;
+
+UPDATE job_post_date d
+SET d.accepted_count = (
+    SELECT COUNT(*) FROM job_application a
+    WHERE a.job_post_id = d.job_post_id AND a.status IN ('ACCEPTED', 'COMPLETED', 'NO_SHOW'));

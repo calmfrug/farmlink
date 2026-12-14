@@ -17,6 +17,7 @@ import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
@@ -132,6 +133,8 @@ class JobAdminServiceTest {
     when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
     when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
+    when(mapper.findDateSlots(JOB_ID))
+        .thenReturn(List.of(new DateSlot(LocalDate.of(2031, 4, 10), 0, 1)));
   }
 
   private static JobViewRow viewRow() {

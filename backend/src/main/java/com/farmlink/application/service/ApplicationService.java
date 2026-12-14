@@ -1,5 +1,6 @@
 package com.farmlink.application.service;
 
+import com.farmlink.application.domain.ApplicationDateRow;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
@@ -19,6 +20,7 @@ import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicantHistory;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationParties;
+import com.farmlink.application.dto.ApplyRequest;
 import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceDisputeAdminDetail;
 import com.farmlink.application.dto.AttendanceDisputeItem;
@@ -115,9 +117,10 @@ public class ApplicationService {
   }
 
   @Transactional
-  public ApplicationItem apply(Long jobId, Long workerId) {
+  public ApplicationItem apply(Long jobId, Long workerId, ApplyRequest request) {
     JobPost job = jobService.lockForUpdate(jobId);
-    lockViewableApplicant(jobId, job.getPosterId(), workerId);
+    List<LocalDate> workDates =
+        lockViewableApplicant(jobId, job.getPosterId(), workerId, request.workDates());
     if (workerId.equals(job.getPosterId())) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
@@ -139,13 +142,15 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(jobId, workerId, now);
     mapper.insert(application);
+    mapper.insertDates(application.getId(), workDates);
     notificationService.notify(
         job.getPosterId(),
         NotificationType.APPLICATION_RECEIVED,
         jobId,
         application.getId(),
         job.getTitle());
-    return converter.toWorkerItem(mapper.findRowById(application.getId(), today()), today());
+    return converter.toWorkerItem(
+        mapper.findRowById(application.getId(), today()), today(), workDates);
   }
 
   @Transactional(readOnly = true)
@@ -178,10 +183,10 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (actorId.equals(row.applicantId())) {
-      return converter.toWorkerItem(row, today());
+      return converter.toWorkerItem(row, today(), mapper.findWorkDates(applicationId));
     }
     if (actorId.equals(row.posterId())) {
-      return converter.toPosterItem(row, today());
+      return converter.toPosterItem(row, today(), mapper.findWorkDates(applicationId));
     }
     throw notParty(row.jobId(), actorId);
   }
@@ -210,9 +215,10 @@ public class ApplicationService {
     }
     notifyCanceled(application, job, canceledBy);
     ApplicationRow row = mapper.findRowById(applicationId, today());
+    List<LocalDate> workDates = mapper.findWorkDates(applicationId);
     return canceledBy == CanceledBy.APPLICANT
-        ? converter.toWorkerItem(row, today())
-        : converter.toPosterItem(row, today());
+        ? converter.toWorkerItem(row, today(), workDates)
+        : converter.toPosterItem(row, today(), workDates);
   }
 
   private void notifyCanceled(JobApplication application, JobPost job, CanceledBy canceledBy) {
@@ -241,7 +247,7 @@ public class ApplicationService {
     mapper.attendPendingBefore(applicationId, today, now);
     mapper.deletePendingFrom(applicationId, today);
     mapper.cancel(applicationId, canceledBy, now, reason);
-    jobService.decreaseAccepted(job, today);
+    jobService.decreaseAccepted(job, mapper.findWorkDates(applicationId), today);
     if (mapper.countAttended(applicationId) >= 1) {
       settlementService.createFor(applicationId);
     }
@@ -402,7 +408,8 @@ public class ApplicationService {
         job.getId(),
         applicationId,
         job.getTitle());
-    return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
+    return converter.toPosterItem(
+        mapper.findRowById(applicationId, today()), today(), mapper.findWorkDates(applicationId));
   }
 
   @Transactional
@@ -413,26 +420,28 @@ public class ApplicationService {
     }
     JobPost job = jobService.lockOwnedForUpdate(found.getJobPostId(), posterId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    requireAcceptable(job, now.toLocalDate());
+    List<LocalDate> workDates = mapper.findWorkDates(applicationId);
+    requireAcceptable(job, workDates, now.toLocalDate());
     memberService.lockForShare(
         List.of(found.getApplicantId(), job.getPosterId()), found.getApplicantId());
     JobApplication application = mapper.findByIdForUpdate(applicationId);
     if (application.getStatus() != ApplicationStatus.APPLIED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    confirm(applicationId, application.getApplicantId(), job, now);
+    confirm(applicationId, application.getApplicantId(), job, workDates, now);
     notificationService.notify(
         application.getApplicantId(),
         NotificationType.APPLICATION_ACCEPTED,
         job.getId(),
         applicationId,
         job.getTitle());
-    return converter.toPosterItem(mapper.findRowById(applicationId, today()), today());
+    return converter.toPosterItem(mapper.findRowById(applicationId, today()), today(), workDates);
   }
 
   @Transactional
-  public Long acceptOffered(JobPost lockedJob, Long workerId, LocalDateTime acceptedAt) {
-    requireAcceptable(lockedJob, acceptedAt.toLocalDate());
+  public Long acceptOffered(
+      JobPost lockedJob, Long workerId, List<LocalDate> workDates, LocalDateTime acceptedAt) {
+    requireAcceptable(lockedJob, workDates, acceptedAt.toLocalDate());
     if (mapper.existsActive(lockedJob.getId(), workerId)) {
       throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_APPLIED);
     }
@@ -441,22 +450,26 @@ public class ApplicationService {
     }
     JobApplication application = JobApplication.apply(lockedJob.getId(), workerId, acceptedAt);
     mapper.insert(application);
-    confirm(application.getId(), workerId, lockedJob, acceptedAt);
+    mapper.insertDates(application.getId(), workDates);
+    confirm(application.getId(), workerId, lockedJob, workDates, acceptedAt);
     return application.getId();
   }
 
-  private void confirm(Long applicationId, Long workerId, JobPost job, LocalDateTime now) {
-    insertSchedules(applicationId, workerId, job);
+  private void confirm(
+      Long applicationId,
+      Long workerId,
+      JobPost job,
+      List<LocalDate> workDates,
+      LocalDateTime now) {
+    insertSchedules(applicationId, workerId, workDates);
     mapper.accept(applicationId, now);
-    jobService.increaseAccepted(job);
+    jobService.increaseAccepted(job, workDates);
   }
 
-  private void insertSchedules(Long applicationId, Long workerId, JobPost job) {
+  private void insertSchedules(Long applicationId, Long workerId, List<LocalDate> workDates) {
     try {
       List<NewSchedule> schedules =
-          jobService.workDates(job.getId()).stream()
-              .map(workDate -> new NewSchedule(workDate, newCheckinCode()))
-              .toList();
+          workDates.stream().map(workDate -> new NewSchedule(workDate, newCheckinCode())).toList();
       mapper.insertSchedules(applicationId, workerId, schedules);
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.SCHEDULE_CONFLICT);
@@ -467,14 +480,14 @@ public class ApplicationService {
     return "%06d".formatted(random.nextInt(CHECKIN_CODE_BOUND));
   }
 
-  private static void requireAcceptable(JobPost job, LocalDate today) {
+  private void requireAcceptable(JobPost job, List<LocalDate> workDates, LocalDate today) {
     if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (!today.isBefore(job.getFirstWorkDate())) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    if (job.getAcceptedCount() >= job.getHeadcount()) {
+    if (!jobService.findFullDates(job, workDates).isEmpty()) {
       throw new BusinessException(ErrorCode.HEADCOUNT_FULL);
     }
     if (job.getStatus() == JobStatus.CLOSED) {
@@ -486,9 +499,12 @@ public class ApplicationService {
   public PageResponse<ApplicationItem> listMine(
       Long workerId, ApplicationStatus status, PageRequest page) {
     LocalDate today = today();
+    List<ApplicationRow> rows =
+        mapper.findMineRows(workerId, status, today, page.size(), page.offset());
+    Map<Long, List<LocalDate>> workDates = workDatesOf(rows);
     List<ApplicationItem> content =
-        mapper.findMineRows(workerId, status, today, page.size(), page.offset()).stream()
-            .map(row -> converter.toWorkerItem(row, today))
+        rows.stream()
+            .map(row -> converter.toWorkerItem(row, today, workDates.get(row.id())))
             .toList();
     return PageResponse.of(content, page, mapper.countMine(workerId, status));
   }
@@ -504,9 +520,12 @@ public class ApplicationService {
       throw notParty(jobId, posterId);
     }
     LocalDate today = today();
+    List<ApplicationRow> rows =
+        mapper.findByJobRows(jobId, status, today, page.size(), page.offset());
+    Map<Long, List<LocalDate>> workDates = workDatesOf(rows);
     List<ApplicationItem> content =
-        mapper.findByJobRows(jobId, status, today, page.size(), page.offset()).stream()
-            .map(row -> converter.toPosterItem(row, today))
+        rows.stream()
+            .map(row -> converter.toPosterItem(row, today, workDates.get(row.id())))
             .toList();
     return PageResponse.of(content, page, mapper.countByJob(jobId, status));
   }
@@ -790,6 +809,17 @@ public class ApplicationService {
         .collect(Collectors.toMap(ScheduleDisputeRow::scheduleId, Function.identity()));
   }
 
+  private Map<Long, List<LocalDate>> workDatesOf(List<ApplicationRow> rows) {
+    if (rows.isEmpty()) {
+      return Map.of();
+    }
+    return mapper.findDatesByApplications(rows.stream().map(ApplicationRow::id).toList()).stream()
+        .collect(
+            Collectors.groupingBy(
+                ApplicationDateRow::applicationId,
+                Collectors.mapping(ApplicationDateRow::workDate, Collectors.toList())));
+  }
+
   private LocalDate today() {
     return LocalDate.now(clock);
   }
@@ -919,14 +949,19 @@ public class ApplicationService {
     return new BusinessException(ErrorCode.FORBIDDEN);
   }
 
-  private void lockViewableApplicant(Long jobId, Long posterId, Long workerId) {
-    Viewer viewer = new Viewer(workerId, false);
+  private List<LocalDate> lockViewableApplicant(
+      Long jobId, Long posterId, Long workerId, List<LocalDate> chosen) {
+    BusinessException notActive = null;
     try {
       memberService.lockForShare(List.of(workerId, posterId), workerId);
-    } catch (BusinessException notActive) {
-      jobService.requireViewable(jobId, viewer);
+    } catch (BusinessException e) {
+      notActive = e;
+    }
+    jobService.requireViewable(jobId, new Viewer(workerId, false));
+    List<LocalDate> workDates = jobService.requireWorkDatesOf(jobId, chosen);
+    if (notActive != null) {
       throw notActive;
     }
-    jobService.requireViewable(jobId, viewer);
+    return workDates;
   }
 }

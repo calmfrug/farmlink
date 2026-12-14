@@ -55,6 +55,7 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM job_offer");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM seeker_post_date");
     jdbc.update("DELETE FROM seeker_post");
@@ -82,7 +83,8 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     assertThat(count("SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", jobId)).isZero();
     assertThat(count("SELECT COUNT(*) FROM work_schedule")).isEqualTo(1);
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId)).isZero();
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
+        .isZero();
     assertThat(count("SELECT COUNT(*) FROM job_offer WHERE id = ? AND status = 'OFFERED'", offerId))
         .isEqualTo(1);
     assertThat(count("SELECT COUNT(*) FROM notification WHERE type = 'OFFER_ACCEPTED'")).isZero();
@@ -90,7 +92,7 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @RepeatedTest(5)
   @DisplayName(
-      "[SEK-04] 남은 자리 1인 공고에 서로 다른 구직자의 제안 두 건을 동시에 수락하면 1건만 200이고 나머지는 409 HEADCOUNT_FULL이며 accepted_count는 headcount다")
+      "[SEK-04] 같은 날짜에 자리가 1개인 공고에 그 날짜를 제안한 서로 다른 구직자의 제안 두 건을 동시에 수락하면 1건만 200이고 나머지는 409 HEADCOUNT_FULL이며 그 날짜의 수락 인원은 모집 인원이다")
   void twoOffersOneSlot() throws Exception {
     long posterId = member("oacc-poster@farm.com");
     long workerA = member("oacc-a@farm.com");
@@ -105,7 +107,8 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
             call(accept(login("oacc-b@farm.com"), offerB)));
 
     assertThat(results).containsExactlyInAnyOrder("200", "409 HEADCOUNT_FULL");
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId)).isEqualTo(1);
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
+        .isEqualTo(1);
     assertThat(count("SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", jobId))
         .isEqualTo(1);
   }
@@ -130,7 +133,8 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
                     .session(posterSession)));
 
     assertThat(results).containsExactlyInAnyOrder("200", "409 HEADCOUNT_FULL");
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId)).isEqualTo(1);
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
+        .isEqualTo(1);
     assertThat(count("SELECT COUNT(*) FROM job_application WHERE status = 'ACCEPTED'"))
         .isEqualTo(1);
   }
@@ -152,7 +156,7 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
     List<String> results = race(call(accept(first, offerA)), call(accept(second, offerB)));
 
     assertThat(results).containsExactlyInAnyOrder("200", "409 SCHEDULE_CONFLICT");
-    assertThat(count("SELECT SUM(accepted_count) FROM job_post")).isEqualTo(1);
+    assertThat(count("SELECT SUM(accepted_count) FROM job_post_date")).isEqualTo(2);
     assertThat(count("SELECT COUNT(*) FROM job_application WHERE status = 'ACCEPTED'"))
         .isEqualTo(1);
   }
@@ -178,7 +182,7 @@ class JobOfferAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
     int applications = count("SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", jobId);
     assertThat(state).isIn("ACCEPTED", "CANCELED");
     assertThat(applications).isEqualTo(state.equals("ACCEPTED") ? 1 : 0);
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId))
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
         .isEqualTo(applications);
   }
 

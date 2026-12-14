@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.dto.ApplyRequest;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
@@ -54,6 +56,9 @@ class ApplicationApplyServiceTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
+  private static final List<LocalDate> WORK_DATES =
+      List.of(LocalDate.of(2031, 4, 3), LocalDate.of(2031, 4, 4));
+  private static final ApplyRequest REQUEST = new ApplyRequest(WORK_DATES);
 
   private final ApplicationMapper mapper = mock(ApplicationMapper.class);
   private final JobService jobService = mock(JobService.class);
@@ -92,9 +97,26 @@ class ApplicationApplyServiceTest {
         .when(jobService)
         .requireViewable(JOB_ID, new Viewer(WORKER_ID, false));
 
-    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID, REQUEST))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] 볼 수 있는 공고에 잘못된 workDates를 보내면 SUSPENDED인 지원자여도 400 INVALID_INPUT이다 (검사 1이 2보다 앞)")
+  void invalidWorkDatesBeforeSuspendedApplicant() {
+    givenJob(POSTER_ID, JobStatus.OPEN, TODAY.plusDays(2));
+    givenMembers(MemberStatus.SUSPENDED);
+    when(jobService.requireWorkDatesOf(JOB_ID, WORK_DATES))
+        .thenThrow(new BusinessException(ErrorCode.INVALID_INPUT));
+
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID, REQUEST))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
 
     verify(mapper, never()).insert(any());
   }
@@ -106,13 +128,14 @@ class ApplicationApplyServiceTest {
     givenMembers(MemberStatus.ACTIVE);
 
     when(mapper.findRowById(any(), any())).thenReturn(row(ApplicationStatus.APPLIED));
-    service.apply(JOB_ID, WORKER_ID);
+    service.apply(JOB_ID, WORKER_ID, REQUEST);
 
     InOrder order = inOrder(jobService, memberService, blockPolicy, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID), WORKER_ID);
     order.verify(blockPolicy).isBlocked(WORKER_ID, POSTER_ID);
     order.verify(mapper).insert(any());
+    order.verify(mapper).insertDates(any(), eq(WORK_DATES));
     verify(jobService).lockForUpdate(any());
     verify(memberService).lockForShare(any(), any());
   }
@@ -136,7 +159,7 @@ class ApplicationApplyServiceTest {
     givenMembers(MemberStatus.ACTIVE);
     when(blockPolicy.isBlocked(WORKER_ID, POSTER_ID)).thenReturn(true);
 
-    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID, REQUEST))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED));
 
@@ -151,7 +174,7 @@ class ApplicationApplyServiceTest {
     when(blockPolicy.isBlocked(WORKER_ID, POSTER_ID)).thenReturn(true);
     when(mapper.existsActive(JOB_ID, WORKER_ID)).thenReturn(true);
 
-    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID, REQUEST))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.BLOCKED));
   }
@@ -163,7 +186,7 @@ class ApplicationApplyServiceTest {
     givenMembers(MemberStatus.ACTIVE);
     when(mapper.findRowById(any(), any())).thenReturn(row(ApplicationStatus.APPLIED));
 
-    service.apply(JOB_ID, WORKER_ID);
+    service.apply(JOB_ID, WORKER_ID, REQUEST);
 
     ArgumentCaptor<JobApplication> inserted = ArgumentCaptor.forClass(JobApplication.class);
     verify(mapper).insert(inserted.capture());
@@ -171,7 +194,7 @@ class ApplicationApplyServiceTest {
   }
 
   private void assertInvalidState() {
-    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID))
+    assertThatThrownBy(() -> service.apply(JOB_ID, WORKER_ID, REQUEST))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -184,6 +207,7 @@ class ApplicationApplyServiceTest {
     when(post.getStatus()).thenReturn(status);
     when(post.getFirstWorkDate()).thenReturn(firstWorkDate);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);
+    when(jobService.requireWorkDatesOf(JOB_ID, WORK_DATES)).thenReturn(WORK_DATES);
     when(jobService.requireViewable(JOB_ID, new Viewer(WORKER_ID, false)))
         .thenReturn(new JobView(JOB_ID, posterId, status, firstWorkDate, firstWorkDate));
   }

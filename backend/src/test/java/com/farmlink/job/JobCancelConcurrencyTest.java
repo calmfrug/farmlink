@@ -41,6 +41,7 @@ class JobCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
   void cleanUp() {
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -90,7 +91,9 @@ class JobCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isEqualTo("CANCELED");
     assertThat(
             jdbc.queryForObject(
-                "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId))
+                "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                jobId))
         .isZero();
     assertThat(
             jdbc.queryForObject(

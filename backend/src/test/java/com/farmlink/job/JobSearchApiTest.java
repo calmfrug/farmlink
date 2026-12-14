@@ -412,7 +412,8 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[JOB-03] headcount 3, accepted_count 1인 공고를 검색하면 remainingHeadcount가 2다")
   void searchRemainingHeadcount() throws Exception {
     long id = job(posterId, "OPEN", 1, D, D);
-    jdbc.update("UPDATE job_post SET headcount = 3, accepted_count = 1 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post SET headcount = 3 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", id);
 
     mockMvc
         .perform(get("/api/jobs"))
@@ -422,6 +423,26 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].workDayCount").value(1))
         .andExpect(jsonPath("$.content[0].regionName").value("경북"))
         .andExpect(jsonPath("$.content[0].editable").doesNotExist());
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 날짜별 남은 인원이 다른 공고를 검색하면 remainingHeadcount가 날짜별 남은 인원의 최댓값이다")
+  void searchRemainingHeadcountIsMaxOverDates() throws Exception {
+    long id = job(posterId, "OPEN", 1, D, D.plusDays(1));
+    jdbc.update("UPDATE job_post SET headcount = 3 WHERE id = ?", id);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        id,
+        D);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ? AND work_date = ?",
+        id,
+        D.plusDays(1));
+
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].remainingHeadcount").value(1));
   }
 
   @Test

@@ -114,7 +114,10 @@ class ApplicationRejectApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId))).session(worker))
+            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobIdOf(applicationId)))
+                .session(worker))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
   }

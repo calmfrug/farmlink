@@ -133,7 +133,8 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
       "[JOB-01] (E-04) ACCEPTED 지원만 있는 OPEN 공고에 기존과 같은 headcount를 보내면 409 INVALID_STATE이고 DB가 그대로다")
   void sameHeadcountWithAcceptedApplicationIsConflict() throws Exception {
     long id = job("OPEN");
-    jdbc.update("UPDATE job_post SET headcount = 3, accepted_count = 1 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post SET headcount = 3 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", id);
     ApplicationFixture.insert(jdbc, id, workerId, "ACCEPTED");
 
     update(id, poster, "{\"headcount\":3}")
@@ -357,6 +358,76 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
     update(id, admin, "{\"description\":\"x\"}")
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04) 취소된 지원만 있는 OPEN 공고의 작업일을 바꿔 수정하면 새 job_post_date 행의 수락 인원이 0이고 취소된 지원의 job_application_date는 그대로다")
+  void workDateReplacementKeepsCanceledApplicationDates() throws Exception {
+    LocalDate oldDay = today.plusDays(10);
+    long id = job("OPEN");
+    long applicationId = ApplicationFixture.insert(jdbc, id, workerId, "CANCELED");
+    LocalDate newDay = today.plusDays(12);
+
+    update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(newDay)).andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                id))
+        .containsExactly(0);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM job_post_date WHERE job_post_id = ?", String.class, id))
+        .containsExactly(newDay.toString());
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM job_application_date WHERE application_id = ?",
+                String.class,
+                applicationId))
+        .containsExactly(oldDay.toString());
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04) 첫 작업일 당일의 OPEN 공고에 COMPLETED 지원만 있으면 작업일을 바꾸는 수정은 409 INVALID_STATE이고 수락 인원은 그대로이며 설명만 바꾸면 200이다")
+  void finishedApplicationBlocksWorkDateChange() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
+    ApplicationFixture.insert(jdbc, id, workerId, "COMPLETED");
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", id);
+
+    update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(today.plusDays(3)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    update(id, poster, "{\"description\":\"설명만 바꿉니다\"}").andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                id))
+        .containsExactly(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] (E-04, D250) 첫 작업일 당일의 OPEN 공고에 같은 날짜의 COMPLETED 지원 2건이 있으면 모집 인원을 1로 줄이는 수정은 409 INVALID_STATE이고 모집 인원은 2 그대로이며 3으로 늘리면 200이다")
+  void headcountBelowAcceptedIsConflict() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
+    jdbc.update("UPDATE job_post SET headcount = 2 WHERE id = ?", id);
+    long second = MemberFixture.insert(jdbc, encoder, "jup-worker2@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, id, workerId, "COMPLETED");
+    ApplicationFixture.insert(jdbc, id, second, "COMPLETED");
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", id);
+
+    update(id, poster, "{\"headcount\":1}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    assertThat(column(id, "headcount")).isEqualTo("2");
+
+    update(id, poster, "{\"headcount\":3}").andExpect(status().isOk());
+    assertThat(column(id, "headcount")).isEqualTo("3");
   }
 
   private ResultActions update(long id, MockHttpSession session, String body) throws Exception {

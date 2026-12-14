@@ -133,7 +133,11 @@ class ApplicationApplyBlockApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions apply(long jobId, MockHttpSession session) throws Exception {
-    return mockMvc.perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(session));
+    return mockMvc.perform(
+        withToken(post("/api/jobs/{id}/applications", jobId))
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(ApplicationFixture.applyBody(jdbc, jobId))
+            .session(session));
   }
 
   private MockHttpSession login(String email) throws Exception {

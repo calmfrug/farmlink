@@ -1,6 +1,8 @@
 package com.farmlink.support;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
@@ -32,7 +34,36 @@ public final class ApplicationFixture {
           return ps;
         },
         key);
-    return key.getKey().longValue();
+    long id = key.getKey().longValue();
+    jdbc.update(
+        "INSERT INTO job_application_date (application_id, work_date)"
+            + " SELECT ?, work_date FROM job_post_date WHERE job_post_id = ?",
+        id,
+        jobId);
+    return id;
+  }
+
+  public static long insert(
+      JdbcTemplate jdbc, long jobId, long applicantId, String status, List<LocalDate> workDates) {
+    long id = insert(jdbc, jobId, applicantId, status, APPLIED_AT);
+    jdbc.update("DELETE FROM job_application_date WHERE application_id = ?", id);
+    for (LocalDate workDate : workDates) {
+      jdbc.update(
+          "INSERT INTO job_application_date (application_id, work_date) VALUES (?, ?)",
+          id,
+          workDate);
+    }
+    return id;
+  }
+
+  public static String applyBody(JdbcTemplate jdbc, long jobId) {
+    List<String> dates =
+        jdbc.queryForList(
+            "SELECT work_date FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+            String.class,
+            jobId);
+    return "{\"workDates\":[%s]}"
+        .formatted(String.join(",", dates.stream().map(d -> "\"" + d + "\"").toList()));
   }
 
   public static long insertFinished(

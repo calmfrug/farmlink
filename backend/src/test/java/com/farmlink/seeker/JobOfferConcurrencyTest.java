@@ -90,12 +90,22 @@ class JobOfferConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(1);
   }
 
+  private String offerBody(long jobId) {
+    List<String> dates =
+        jdbc.queryForList(
+            "SELECT work_date FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+            String.class,
+            jobId);
+    return "{\"jobPostId\":%d,\"workDates\":[%s]}"
+        .formatted(jobId, String.join(",", dates.stream().map(d -> "\"" + d + "\"").toList()));
+  }
+
   private MockHttpServletRequestBuilder offerRequest(
       MockHttpSession session, long postId, long jobId) {
     return withToken(post("/api/seeker-posts/{id}/offers", postId))
         .session(session)
         .contentType(MediaType.APPLICATION_JSON)
-        .content("{\"jobPostId\":%d}".formatted(jobId));
+        .content(offerBody(jobId));
   }
 
   private String perform(MockHttpServletRequestBuilder request) throws Exception {

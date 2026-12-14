@@ -17,7 +17,7 @@ public record JobDetailRow(
     LocalTime startTime,
     LocalTime endTime,
     int headcount,
-    int acceptedCount,
+    int remainingHeadcount,
     int dailyWage,
     String description,
     LocalDate firstWorkDate,

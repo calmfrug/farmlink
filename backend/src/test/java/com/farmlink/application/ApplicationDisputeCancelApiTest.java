@@ -57,6 +57,7 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -152,7 +153,7 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     WorkScheduleFixture.attended(jdbc, plain, plainWorker, YESTERDAY, "POSTER");
     WorkScheduleFixture.pending(jdbc, plain, plainWorker, TODAY);
     long disputableWorker = worker();
-    jdbc.update("UPDATE job_post SET accepted_count = 2 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", jobId);
     long disputable = ApplicationFixture.insert(jdbc, jobId, disputableWorker, "ACCEPTED");
     WorkScheduleFixture.attended(jdbc, disputable, disputableWorker, YESTERDAY, "POSTER");
     WorkScheduleFixture.reportedNoShow(jdbc, disputable, disputableWorker, TODAY, "SELF");
@@ -195,7 +196,7 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
   private long accepted(List<LocalDate> workDates, long worker) {
     long jobId =
         JobFixture.insert(jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), workDates);
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     return ApplicationFixture.insert(jdbc, jobId, worker, "ACCEPTED");
   }
 

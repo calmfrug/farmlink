@@ -72,7 +72,7 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
       "[NOT-02] 지원이 APPLIED·ACCEPTED인 작업자와 구인자가 있는 공고를 관리자가 내리면 구인자에게 JOB_HIDDEN 한 건, 그 작업자마다 JOB_CANCELED 한 건이 생기고 JOB_HIDDEN 문구에 제목이 들어간다")
   void hideNotifiesPosterAndWorkers() throws Exception {
     long jobId = job("OPEN", today.plusDays(3));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     ApplicationFixture.insert(jdbc, jobId, askerId, "APPLIED");
     long acceptedId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, acceptedId, workerId, today.plusDays(3));

@@ -3,6 +3,7 @@ package com.farmlink.application;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,6 +21,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -113,7 +116,7 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[APP-01] 없는 공고에 지원하면 404 NOT_FOUND다")
   void unknownJobIsNotFound() throws Exception {
-    apply(999_999L, worker)
+    apply(999_999L, worker, dates(today.plusDays(2)))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -208,7 +211,10 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
     long jobId = job("OPEN", today.plusDays(2));
 
     mockMvc
-        .perform(withToken(post("/api/jobs/{id}/applications", jobId)))
+        .perform(
+            withToken(post("/api/jobs/{id}/applications", jobId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobId)))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
 
@@ -268,6 +274,228 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[?(@.id==%d)].deletable".formatted(without)).value(true));
   }
 
+  @Test
+  @DisplayName(
+      "[APP-01] 작업일 3일 공고에서 그중 2일을 골라 지원하면 201 APPLIED이고 workDates가 고른 2일이며 job_application_date가 2행이다")
+  void appliesWithChosenDates() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(4);
+    long jobId = jobOf("OPEN", d1, d2, d3);
+
+    apply(jobId, worker, dates(d1, d3))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("APPLIED"))
+        .andExpect(jsonPath("$.workDates").value(contains(d1.toString(), d3.toString())));
+
+    assertThat(dateRows(jobId)).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 작업일 전체를 골라 지원하면 201이고 workDates가 전체다")
+  void appliesWithAllDates() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(4);
+    long jobId = jobOf("OPEN", d1, d2, d3);
+
+    apply(jobId, worker, dates(d3, d1, d2))
+        .andExpect(status().isCreated())
+        .andExpect(
+            jsonPath("$.workDates").value(contains(d1.toString(), d2.toString(), d3.toString())));
+
+    assertThat(dateRows(jobId)).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 본문이 없으면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
+  void missingBodyIsInvalid() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+
+    applyWithoutBody(jobId, worker)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"{}", "{\"workDates\":[]}", "{\"workDates\":null}", "{\"workDates\":[null]}"})
+  @DisplayName(
+      "[APP-01] workDates가 없음·빈 배열·null이면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
+  void emptyWorkDatesIsInvalid(String body) throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+
+    apply(jobId, worker, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] workDates에 날짜 형식이 아닌 값이 있으면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
+  void malformedDateIsInvalid() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+
+    apply(jobId, worker, "{\"workDates\":[\"내일\"]}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains("형식이 맞지 않습니다. 값을 확인하세요.")));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[APP-01] 공고의 작업일이 아닌 날짜가 섞이면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
+  void dateOutsideJobIsInvalid() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    long jobId = jobOf("OPEN", d1, today.plusDays(3));
+
+    apply(jobId, worker, dates(d1, today.plusDays(9)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message")
+                .value(contains("공고의 작업일이 아닌 날짜가 있습니다. 날짜를 다시 고르세요.")));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[APP-01] 같은 날짜가 두 번 들어 있으면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
+  void duplicateDateIsInvalid() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    long jobId = jobOf("OPEN", d1, today.plusDays(3));
+
+    apply(jobId, worker, dates(d1, d1))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.")));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[APP-01] 조회할 수 없는 공고에 잘못된 workDates를 보내면 404 NOT_FOUND가 먼저다 (지원 검사 1)")
+  void notFoundBeforeInvalidDates() throws Exception {
+    long jobId = job("HIDDEN", today.plusDays(2));
+
+    apply(jobId, worker, dates(today.plusDays(9)))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[APP-01] 조회할 수 있는 공고면 잘못된 workDates의 400이 OPEN 아님·첫 작업일 경과의 409보다 먼저다 (지원 검사 1)")
+  void invalidDatesBeforeStateErrors() throws Exception {
+    long closed = job("CLOSED", today.plusDays(2));
+    long started = job("OPEN", today);
+
+    for (long jobId : new long[] {closed, started}) {
+      apply(jobId, worker, dates(today.plusDays(9)))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+          .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+          .andExpect(
+              jsonPath("$.fieldErrors[*].message")
+                  .value(contains("공고의 작업일이 아닌 날짜가 있습니다. 날짜를 다시 고르세요.")));
+    }
+  }
+
+  @Test
+  @DisplayName("[APP-01] (E-27) 첫날이 가득 차고 둘째 날은 비어 OPEN인 공고에서 첫날을 골라 지원해도 201 APPLIED다")
+  void appliesToFullDate() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    long jobId = jobOf("OPEN", d1, d2);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        d1);
+
+    apply(jobId, worker, dates(d1))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("APPLIED"))
+        .andExpect(jsonPath("$.workDates").value(contains(d1.toString())));
+  }
+
+  @Test
+  @DisplayName("[APP-01] (D230) 진행 중 지원이 있는 작업자가 다른 날짜를 골라 다시 지원하면 409 DUPLICATE다")
+  void otherDatesWhileActiveIsDuplicate() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    long jobId = jobOf("OPEN", d1, d2);
+    apply(jobId, worker, dates(d1)).andExpect(status().isCreated());
+
+    apply(jobId, worker, dates(d2))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE"));
+
+    assertThat(countOf(jobId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] (E-06) 첫 번째 지원을 작업자가 취소한 뒤 다른 날짜로 다시 지원하면 201이고 두 지원의 workDates가 각자 자기 날짜다")
+  void reapplyWithOtherDatesAfterCancel() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    long jobId = jobOf("OPEN", d1, d2);
+    long first = ApplicationFixture.insert(jdbc, jobId, workerId, "CANCELED", List.of(d1));
+
+    apply(jobId, worker, dates(d2))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workDates").value(contains(d2.toString())));
+
+    mockMvc
+        .perform(get("/api/applications/mine").session(worker))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].workDates[0]".formatted(first)).value(d1.toString()))
+        .andExpect(
+            jsonPath("$.content[?(@.id!=%d)].workDates[0]".formatted(first)).value(d2.toString()));
+  }
+
+  @Test
+  @DisplayName("[APP-01] 날짜가 다른 지원 2건이 있으면 내 지원 목록과 지원자 목록의 항목마다 workDates가 그 지원의 날짜다")
+  void listsShowOwnWorkDates() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    long jobId = jobOf("OPEN", d1, d2);
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long mine = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(d1));
+    long theirs = ApplicationFixture.insert(jdbc, jobId, other, "APPLIED", List.of(d1, d2));
+
+    mockMvc
+        .perform(get("/api/applications/mine").session(worker))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].workDates[*]".formatted(mine))
+                .value(contains(d1.toString())));
+    mockMvc
+        .perform(get("/api/jobs/{id}/applications", jobId).session(poster))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].workDates[*]".formatted(mine))
+                .value(contains(d1.toString())))
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].workDates[*]".formatted(theirs))
+                .value(contains(d1.toString(), d2.toString())));
+  }
+
   private long job(String status, LocalDate firstWorkDate) {
     return JobFixture.insert(
         jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(firstWorkDate));
@@ -279,7 +507,39 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions apply(long jobId, MockHttpSession session) throws Exception {
+    return apply(jobId, session, ApplicationFixture.applyBody(jdbc, jobId));
+  }
+
+  private ResultActions apply(long jobId, MockHttpSession session, String body) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/jobs/{id}/applications", jobId))
+            .session(session)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private ResultActions applyWithoutBody(long jobId, MockHttpSession session) throws Exception {
     return mockMvc.perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(session));
+  }
+
+  private long jobOf(String status, LocalDate... workDates) {
+    return JobFixture.insert(
+        jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDates));
+  }
+
+  private static String dates(LocalDate... workDates) {
+    return "{\"workDates\":[%s]}"
+        .formatted(
+            String.join(
+                ",", java.util.Arrays.stream(workDates).map(d -> "\"" + d + "\"").toList()));
+  }
+
+  private int dateRows(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM job_application_date d JOIN job_application a ON a.id ="
+            + " d.application_id WHERE a.job_post_id = ?",
+        Integer.class,
+        jobId);
   }
 
   private MockHttpSession login(String email) throws Exception {

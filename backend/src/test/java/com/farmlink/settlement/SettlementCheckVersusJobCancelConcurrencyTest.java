@@ -51,6 +51,7 @@ class SettlementCheckVersusJobCancelConcurrencyTest extends SpyBeansIntegrationT
   void cleanUp() {
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -71,7 +72,7 @@ class SettlementCheckVersusJobCancelConcurrencyTest extends SpyBeansIntegrationT
             "OPEN",
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(today.minusDays(1), today.plusDays(1)));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.minusDays(1));
     WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.plusDays(1));

@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -41,6 +42,7 @@ class JobDeleteConcurrencyTest extends SpyBeansIntegrationTestBase {
   @AfterEach
   void cleanUp() {
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_file");
     jdbc.update("DELETE FROM job_post_date");
@@ -67,6 +69,7 @@ class JobDeleteConcurrencyTest extends SpyBeansIntegrationTestBase {
       MemberFixture.insert(jdbc, encoder, email, "USER", "ACTIVE");
       workers.add(login(email));
     }
+    String applyBody = ApplicationFixture.applyBody(jdbc, jobId);
     CountDownLatch start = new CountDownLatch(1);
     List<Callable<String>> calls = new ArrayList<>();
     calls.add(() -> {
@@ -85,7 +88,11 @@ class JobDeleteConcurrencyTest extends SpyBeansIntegrationTestBase {
         start.await();
         return String.valueOf(
             mockMvc
-                .perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(worker))
+                .perform(
+                    withToken(post("/api/jobs/{id}/applications", jobId))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(applyBody)
+                        .session(worker))
                 .andReturn()
                 .getResponse()
                 .getStatus());

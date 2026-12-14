@@ -140,7 +140,8 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[JOB-05] 정원이 찬 CLOSED 공고를 취소하면 CANCELED이고 OPEN으로 재오픈되지 않는다")
   void closedJobIsNotReopened() throws Exception {
     long jobId = job("CLOSED", 3, today.plusDays(2));
-    jdbc.update("UPDATE job_post SET headcount = 1, accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post SET headcount = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     accepted(jobId, workerId, today.plusDays(2));
 
     cancel(jobId, poster, BODY).andExpect(status().isOk());
@@ -242,11 +243,52 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
     assertThat(jobRow(jobId)).containsEntry("status", "OPEN");
   }
 
+  @Test
+  @DisplayName("[APP-02] 날짜가 다른 ACCEPTED 지원 2건이 있는 공고를 구인자가 취소하면 모든 날짜의 수락 인원이 0이다")
+  void cancelResetsEveryDate() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(4);
+    long jobId = job("OPEN", 0, d1, d2, d3);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ? AND work_date = ?",
+        1,
+        jobId,
+        d1);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ? AND work_date = ?",
+        2,
+        jobId,
+        d2);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ? AND work_date = ?",
+        1,
+        jobId,
+        d3);
+    jdbc.update("UPDATE job_post SET headcount = 2 WHERE id = ?", jobId);
+    long first = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED", List.of(d1, d2));
+    long second = ApplicationFixture.insert(jdbc, jobId, worker2Id, "ACCEPTED", List.of(d2, d3));
+    WorkScheduleFixture.pending(jdbc, first, workerId, d1);
+    WorkScheduleFixture.pending(jdbc, first, workerId, d2);
+    WorkScheduleFixture.pending(jdbc, second, worker2Id, d2);
+    WorkScheduleFixture.pending(jdbc, second, worker2Id, d3);
+
+    cancel(jobId, poster, BODY).andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY"
+                    + " work_date",
+                Integer.class,
+                jobId))
+        .containsExactly(0, 0, 0);
+  }
+
   private long job(String status, int acceptedCount, LocalDate... dates) {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
-    jdbc.update("UPDATE job_post SET accepted_count = ? WHERE id = ?", acceptedCount, jobId);
+    JobFixture.setAcceptedCount(jdbc, jobId, acceptedCount);
     return jobId;
   }
 
@@ -269,7 +311,9 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
 
   private Map<String, Object> jobRow(long jobId) {
     return jdbc.queryForMap(
-        "SELECT status, accepted_count, cancel_reason FROM job_post WHERE id = ?", jobId);
+        "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+            + " job_post.id) AS accepted_count, cancel_reason FROM job_post WHERE id = ?",
+        jobId);
   }
 
   private List<Map<String, Object>> schedules(long applicationId) {

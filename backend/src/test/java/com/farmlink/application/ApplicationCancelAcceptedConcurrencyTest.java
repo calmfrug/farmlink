@@ -52,6 +52,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
   void cleanUp() {
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -100,7 +101,9 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
         .isEqualTo("CANCELED");
     assertThat(
             jdbc.queryForObject(
-                "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId))
+                "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                jobId))
         .isZero();
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class)).isZero();
   }
@@ -112,7 +115,8 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
     LocalDate today = LocalDate.now(clock);
     long posterId = MemberFixture.insert(jdbc, encoder, "cax-poster@farm.com", "USER", "ACTIVE");
     long jobId = job(posterId, 3, today.plusDays(3));
-    jdbc.update("UPDATE job_post SET status = 'CLOSED', accepted_count = 3 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post SET status = 'CLOSED' WHERE id = ?", jobId);
+    JobFixture.setAcceptedCount(jdbc, jobId, 3);
     long cancelerId =
         MemberFixture.insert(jdbc, encoder, "cax-canceler@farm.com", "USER", "ACTIVE");
     long cancelTarget = ApplicationFixture.insert(jdbc, jobId, cancelerId, "ACCEPTED");
@@ -148,7 +152,10 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
                 .allMatch(r -> r.equals("409 HEADCOUNT_FULL") || r.equals("409 INVALID_STATE")))
         .isTrue();
     Map<String, Object> job =
-        jdbc.queryForMap("SELECT status, accepted_count FROM job_post WHERE id = ?", jobId);
+        jdbc.queryForMap(
+            "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+                + " job_post.id) AS accepted_count FROM job_post WHERE id = ?",
+            jobId);
     int acceptedCount = ((Number) job.get("accepted_count")).intValue();
     assertThat(acceptedCount).isLessThanOrEqualTo(3);
     assertThat(job.get("status")).isEqualTo(acceptedCount == 3 ? "CLOSED" : "OPEN");

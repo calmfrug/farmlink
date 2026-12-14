@@ -77,7 +77,26 @@ abstract class JobOfferApiBase extends SpyBeansIntegrationTestBase {
   }
 
   MockHttpServletRequestBuilder offerRequest(long seekerPostId, long jobPostId) {
-    return offerRequest(poster, seekerPostId, "{\"jobPostId\":%d}".formatted(jobPostId));
+    return offerRequest(poster, seekerPostId, offerBody(jobPostId));
+  }
+
+  String offerBody(long jobPostId) {
+    return offerBody(jobPostId, null);
+  }
+
+  String offerBody(long jobPostId, String message) {
+    List<String> dates =
+        jdbc.queryForList(
+            "SELECT work_date FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+            String.class,
+            jobPostId);
+    return offerBody(jobPostId, dates, message);
+  }
+
+  static String offerBody(long jobPostId, List<String> workDates, String message) {
+    String dates = String.join(",", workDates.stream().map(d -> "\"" + d + "\"").toList());
+    String tail = message == null ? "" : ",\"message\":\"%s\"".formatted(message);
+    return "{\"jobPostId\":%d,\"workDates\":[%s]%s}".formatted(jobPostId, dates, tail);
   }
 
   MockHttpServletRequestBuilder cancelRequest(MockHttpSession session, long offerId) {

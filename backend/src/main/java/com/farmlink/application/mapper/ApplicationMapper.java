@@ -1,5 +1,6 @@
 package com.farmlink.application.mapper;
 
+import com.farmlink.application.domain.ApplicationDateRow;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
@@ -158,6 +159,14 @@ public interface ApplicationMapper {
       @Param("id") Long id,
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);
+
+  void insertDates(
+      @Param("applicationId") Long applicationId, @Param("dates") Collection<LocalDate> dates);
+
+  List<LocalDate> findWorkDates(@Param("applicationId") Long applicationId);
+
+  List<ApplicationDateRow> findDatesByApplications(
+      @Param("applicationIds") Collection<Long> applicationIds);
 
   int countAttended(@Param("applicationId") Long applicationId);
 

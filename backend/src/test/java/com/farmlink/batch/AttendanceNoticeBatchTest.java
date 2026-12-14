@@ -63,6 +63,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -201,7 +202,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
 
   private long job(List<LocalDate> workDates) {
     long job = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, workDates);
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", job);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", job);
     return job;
   }
 

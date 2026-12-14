@@ -28,9 +28,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
       "[SEK-03] 구인자의 OPEN 공고로 진행 중 구직 글에 제안하면 201 OFFERED이고 worker가 채워지고 poster는 null이며 OFFER_RECEIVED 알림이 한 건 생긴다")
   void offerCreatesOfferedOffer() throws Exception {
     mockMvc
-        .perform(
-            offerRequest(
-                poster, postId, "{\"jobPostId\":%d,\"message\":\"함께 해요.\"}".formatted(jobId)))
+        .perform(offerRequest(poster, postId, offerBody(jobId, "함께 해요.")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value("OFFERED"))
         .andExpect(jsonPath("$.message").value("함께 해요."))
@@ -64,7 +62,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
     mockMvc
-        .perform(offerRequest(postId, 987654321L))
+        .perform(offerRequest(poster, postId, offerBody(987654321L, List.of("2031-01-01"), null)))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -163,10 +161,137 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-03] 작업일 3일 공고에서 2일을 workDates로 제안하면 201 OFFERED이고 응답 workDates가 그 2일이며 job_offer_date가 2행이다")
+  void offersChosenDates() throws Exception {
+    long job = threeDayJob();
+    List<String> chosen = List.of(TODAY.plusDays(5).toString(), TODAY.plusDays(7).toString());
+
+    mockMvc
+        .perform(offerRequest(poster, postId, offerBody(job, chosen, null)))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.status").value("OFFERED"))
+        .andExpect(jsonPath("$.workDates").value(contains(chosen.get(0), chosen.get(1))))
+        .andExpect(jsonPath("$.job.workDates.length()").value(3));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_offer_date d JOIN job_offer o ON o.id = d.offer_id"
+                    + " WHERE o.job_post_id = ?",
+                Integer.class,
+                job))
+        .isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[SEK-03] workDates가 없음이면 400 INVALID_INPUT(field workDates)이다")
+  void missingWorkDatesIsInvalid() throws Exception {
+    mockMvc
+        .perform(offerRequest(poster, postId, "{\"jobPostId\":%d}".formatted(jobId)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-03] workDates가 빈 배열이면 400 INVALID_INPUT(field workDates)이다")
+  void emptyWorkDatesIsInvalid() throws Exception {
+    mockMvc
+        .perform(offerRequest(poster, postId, offerBody(jobId, List.of(), null)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-03] workDates에 null 요소가 있으면 400 INVALID_INPUT(field workDates)이다")
+  void nullElementIsInvalid() throws Exception {
+    mockMvc
+        .perform(
+            offerRequest(
+                poster, postId, "{\"jobPostId\":%d,\"workDates\":[null]}".formatted(jobId)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-03] workDates에 공고의 작업일이 아닌 날짜가 있으면 400 INVALID_INPUT(field workDates)이다")
+  void dateOutsideJobIsInvalid() throws Exception {
+    mockMvc
+        .perform(
+            offerRequest(
+                poster, postId, offerBody(jobId, List.of(TODAY.plusDays(9).toString()), null)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message")
+                .value(contains("공고의 작업일이 아닌 날짜가 있습니다. 날짜를 다시 고르세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-03] workDates에 같은 날짜가 두 번 있으면 400 INVALID_INPUT(field workDates)이다")
+  void duplicateDateIsInvalid() throws Exception {
+    String day = TODAY.plusDays(5).toString();
+
+    mockMvc
+        .perform(offerRequest(poster, postId, offerBody(jobId, List.of(day, day), null)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-03] (E-29) 제안할 날짜 중 하나가 가득 차면 409 HEADCOUNT_FULL이고 그 날짜를 뺀 workDates로 보내면 201이다")
+  void fullDateIsHeadcountFull() throws Exception {
+    long job = threeDayJob();
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        TODAY.plusDays(5));
+    String full = TODAY.plusDays(5).toString();
+    String open = TODAY.plusDays(6).toString();
+
+    mockMvc
+        .perform(offerRequest(poster, postId, offerBody(job, List.of(full, open), null)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
+    assertThat(offerCount(job, "OFFERED")).isZero();
+
+    mockMvc
+        .perform(offerRequest(poster, postId, offerBody(job, List.of(open), null)))
+        .andExpect(status().isCreated());
+  }
+
+  private long threeDayJob() {
+    return JobFixture.insert(
+        jdbc,
+        posterId,
+        "OPEN",
+        CREATED_AT,
+        List.of(TODAY.plusDays(5), TODAY.plusDays(6), TODAY.plusDays(7)));
+  }
+
+  @Test
   @DisplayName("[SEK-03] 정원이 차서 CLOSED인 공고로 제안하면 409 HEADCOUNT_FULL이다")
   void fullClosedJobIsHeadcountFull() throws Exception {
-    jdbc.update(
-        "UPDATE job_post SET status = 'CLOSED', accepted_count = headcount WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post SET status = 'CLOSED' WHERE id = ?", jobId);
+    JobFixture.fill(jdbc, jobId);
 
     mockMvc
         .perform(offerRequest(postId, jobId))
@@ -283,11 +408,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   @DisplayName("[SEK-03] message가 201자면 400 INVALID_INPUT(field message) 하나다")
   void tooLongMessageIsInvalidInput() throws Exception {
     mockMvc
-        .perform(
-            offerRequest(
-                poster,
-                postId,
-                "{\"jobPostId\":%d,\"message\":\"%s\"}".formatted(jobId, "가".repeat(201))))
+        .perform(offerRequest(poster, postId, offerBody(jobId, "가".repeat(201))))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
@@ -299,8 +420,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   @DisplayName("[SEK-03] 공백만 있는 message는 201이고 message가 null로 저장된다")
   void blankMessageIsStoredAsNull() throws Exception {
     mockMvc
-        .perform(
-            offerRequest(poster, postId, "{\"jobPostId\":%d,\"message\":\"   \"}".formatted(jobId)))
+        .perform(offerRequest(poster, postId, offerBody(jobId, "   ")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.message").value(nullValue()));
 
@@ -314,7 +434,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   @DisplayName("[SEK-03] jobPostId가 없으면 400 INVALID_INPUT(field jobPostId) 하나다")
   void missingJobPostIdIsInvalidInput() throws Exception {
     mockMvc
-        .perform(offerRequest(poster, postId, "{}"))
+        .perform(offerRequest(poster, postId, "{\"workDates\":[\"2031-01-01\"]}"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
@@ -327,7 +447,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   @DisplayName("[SEK-03] 관리자가 제안하거나 받은 목록을 조회하면 403 FORBIDDEN이다")
   void adminIsForbidden() throws Exception {
     mockMvc
-        .perform(offerRequest(admin, postId, "{\"jobPostId\":%d}".formatted(jobId)))
+        .perform(offerRequest(admin, postId, offerBody(jobId)))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     mockMvc

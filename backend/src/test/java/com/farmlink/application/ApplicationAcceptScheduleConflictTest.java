@@ -52,6 +52,7 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
   void cleanUp() {
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -81,12 +82,13 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, applicationId))
         .isEqualTo("APPLIED");
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId)).isZero();
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
+        .isZero();
   }
 
   @RepeatedTest(value = 20, name = "{displayName} {currentRepetition}/{totalRepetitions}")
   @DisplayName(
-      "[APP-03] 날짜가 하루 겹치는 공고 A, B의 같은 작업자 지원을 동시에 수락하면 성공 1, SCHEDULE_CONFLICT 1이고 accepted_count 합 1, work_schedule은 성공한 공고 작업일 수와 같다")
+      "[APP-03] 날짜가 하루 겹치는 공고 A, B의 같은 작업자 지원을 동시에 수락하면 성공 1, SCHEDULE_CONFLICT 1이고 수락 인원 합은 성공한 공고의 작업일 수, work_schedule은 성공한 공고 작업일 수와 같다")
   void twoJobsRace() throws Exception {
     LocalDate today = LocalDate.now(clock);
     long workerId = member("conflict-worker@farm.com");
@@ -111,7 +113,7 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
 
     assertThat(results).containsExactlyInAnyOrder("200", "409 SCHEDULE_CONFLICT");
     int expectedRows = results.get(0).equals("200") ? 2 : 3;
-    assertThat(count("SELECT SUM(accepted_count) FROM job_post")).isEqualTo(1);
+    assertThat(count("SELECT SUM(accepted_count) FROM job_post_date")).isEqualTo(expectedRows);
     assertThat(count("SELECT COUNT(*) FROM work_schedule")).isEqualTo(expectedRows);
     assertThat(count("SELECT COUNT(DISTINCT worker_id) FROM work_schedule")).isEqualTo(1);
     assertThat(applicationCount(workerId, "ACCEPTED")).isEqualTo(1);
@@ -154,7 +156,7 @@ class ApplicationAcceptScheduleConflictTest extends SpyBeansIntegrationTestBase 
                 workerId,
                 today.plusDays(5)))
         .isEqualTo(1);
-    assertThat(count("SELECT SUM(accepted_count) FROM job_post")).isEqualTo(1);
+    assertThat(count("SELECT SUM(accepted_count) FROM job_post_date")).isEqualTo(1);
     assertThat(applicationCount(workerId, "ACCEPTED")).isEqualTo(1);
     assertThat(applicationCount(workerId, "APPLIED")).isEqualTo(JOBS - 1);
   }

@@ -61,7 +61,7 @@ class ApplicationDisputeResolveConcurrencyTest extends SpyBeansIntegrationTestBa
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "CLOSED", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(DAY1, DAY2));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
   }
 
@@ -71,6 +71,7 @@ class ApplicationDisputeResolveConcurrencyTest extends SpyBeansIntegrationTestBa
     jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");

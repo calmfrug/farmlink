@@ -20,12 +20,15 @@
         </foreach>
       ) r
       LEFT JOIN (
-        SELECT region_code, COUNT(*) AS posted_count, SUM(headcount) AS headcount_sum,
-               SUM(accepted_count) AS accepted_count
-        FROM job_post
-        WHERE status IN ('OPEN', 'CLOSED', 'COMPLETED')
-          AND first_work_date = #{statDate}
-        GROUP BY region_code
+        SELECT j.region_code, COUNT(*) AS posted_count,
+               SUM(j.headcount * (SELECT COUNT(*) FROM job_post_date d
+                                  WHERE d.job_post_id = j.id)) AS headcount_sum,
+               SUM((SELECT SUM(d.accepted_count) FROM job_post_date d
+                    WHERE d.job_post_id = j.id)) AS accepted_count
+        FROM job_post j
+        WHERE j.status IN ('OPEN', 'CLOSED', 'COMPLETED')
+          AND j.first_work_date = #{statDate}
+        GROUP BY j.region_code
       ) p ON p.region_code = r.region_code
       LEFT JOIN (
         SELECT jp.region_code, COUNT(*) AS application_count

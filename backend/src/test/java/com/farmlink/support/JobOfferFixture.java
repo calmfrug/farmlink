@@ -1,6 +1,8 @@
 package com.farmlink.support;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 
@@ -52,6 +54,28 @@ public final class JobOfferFixture {
           return ps;
         },
         key);
-    return key.getKey().longValue();
+    long id = key.getKey().longValue();
+    jdbc.update(
+        "INSERT INTO job_offer_date (offer_id, work_date)"
+            + " SELECT ?, work_date FROM job_post_date WHERE job_post_id = ?",
+        id,
+        jobId);
+    return id;
+  }
+
+  public static long insert(
+      JdbcTemplate jdbc,
+      long jobId,
+      long seekerPostId,
+      long posterId,
+      long workerId,
+      String status,
+      List<LocalDate> workDates) {
+    long id = insert(jdbc, jobId, seekerPostId, posterId, workerId, status);
+    jdbc.update("DELETE FROM job_offer_date WHERE offer_id = ?", id);
+    for (LocalDate workDate : workDates) {
+      jdbc.update("INSERT INTO job_offer_date (offer_id, work_date) VALUES (?, ?)", id, workDate);
+    }
+    return id;
   }
 }

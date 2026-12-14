@@ -1380,6 +1380,7 @@ export interface components {
             reviewable: boolean;
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+            workDates: string[];
         };
         ApplicationJobSummary: {
             /** Format: int32 */
@@ -1402,6 +1403,9 @@ export interface components {
         };
         ApplicationRejectRequest: {
             reason?: string;
+        };
+        ApplyRequest: {
+            workDates: string[];
         };
         AttendanceDisputeAdminDetail: {
             admin?: components["schemas"]["DisputeMemberRef"] | null;
@@ -1553,6 +1557,14 @@ export interface components {
             headerName?: string;
             token?: string;
         };
+        DateSlot: {
+            /** Format: int32 */
+            acceptedCount: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: date */
+            workDate: string;
+        };
         DisputeJobRef: {
             /** Format: int64 */
             id: number;
@@ -1620,6 +1632,7 @@ export interface components {
             cropName: string;
             /** Format: int32 */
             dailyWage: number;
+            dateSlots: components["schemas"]["DateSlot"][];
             deletable?: boolean | null;
             description?: string | null;
             editable?: boolean | null;
@@ -1690,6 +1703,7 @@ export interface components {
             seekerPostId: number;
             /** @enum {string} */
             status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELED";
+            workDates: string[];
             worker?: components["schemas"]["SeekerSummary"] | null;
         };
         JobOfferJob: {
@@ -1724,6 +1738,7 @@ export interface components {
             /** Format: int64 */
             jobPostId: number;
             message?: string;
+            workDates: string[];
         };
         JobPosterSummary: {
             /** Format: double */
@@ -3830,7 +3845,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ApplyRequest"];
+            };
+        };
         responses: {
             /** @description Created */
             201: {

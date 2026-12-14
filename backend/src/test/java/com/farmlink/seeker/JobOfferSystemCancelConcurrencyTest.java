@@ -53,6 +53,7 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM job_offer");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM seeker_post_date");
     jdbc.update("DELETE FROM seeker_post");
@@ -162,7 +163,8 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
       assertThat(count("SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", jobId))
           .isZero();
     }
-    assertThat(count("SELECT accepted_count FROM job_post WHERE id = ?", jobId)).isZero();
+    assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
+        .isZero();
   }
 
   private MockHttpServletRequestBuilder suspend(MockHttpSession session, long memberId) {

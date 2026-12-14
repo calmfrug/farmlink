@@ -44,6 +44,7 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM review");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -86,7 +87,7 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
     send(get("/api/jobs/{id}", jobId), worker, null).andExpect(status().isOk());
 
     String applied =
-        send(post("/api/jobs/{id}/applications", jobId), worker, null)
+        send(post("/api/jobs/{id}/applications", jobId), worker, "{\"workDates\":[\"2031-04-05\"]}")
             .andExpect(status().isCreated())
             .andExpect(jsonPath("$.status").value("APPLIED"))
             .andReturn()
@@ -144,7 +145,10 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
   }
 
   private Map<String, Object> jobRow(long jobId) {
-    return jdbc.queryForMap("SELECT status, accepted_count FROM job_post WHERE id = ?", jobId);
+    return jdbc.queryForMap(
+        "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+            + " job_post.id) AS accepted_count FROM job_post WHERE id = ?",
+        jobId);
   }
 
   private ResultActions signup(String email, String name) throws Exception {

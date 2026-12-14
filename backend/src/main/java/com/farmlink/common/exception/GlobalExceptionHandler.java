@@ -1,5 +1,6 @@
 package com.farmlink.common.exception;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -38,6 +39,7 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import tools.jackson.databind.exc.InvalidFormatException;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
@@ -117,6 +119,12 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(HttpMessageNotReadableException.class)
   ResponseEntity<ErrorResponse> unreadable(HttpMessageNotReadableException e) {
+    if (e.getCause() instanceof InvalidFormatException format
+        && format.getTargetType() == LocalDate.class
+        && !format.getPath().isEmpty()) {
+      String field = format.getPath().get(0).getPropertyName();
+      return of(ErrorCode.INVALID_INPUT, List.of(new FieldError(field, TYPE_MISMATCH)));
+    }
     return of(ErrorCode.INVALID_INPUT, List.of());
   }
 

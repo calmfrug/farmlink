@@ -5,7 +5,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record ApplicationItem(
     @Schema(requiredMode = REQUIRED) Long id,
@@ -18,6 +20,7 @@ public record ApplicationItem(
     @Schema(nullable = true) OffsetDateTime finishedAt,
     @Schema(nullable = true) String cancelReason,
     @Schema(nullable = true) String rejectReason,
+    @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) ApplicationJobSummary job,
     @Schema(nullable = true) ApplicationPosterSummary poster,
     @Schema(nullable = true) ApplicationApplicantSummary applicant,
