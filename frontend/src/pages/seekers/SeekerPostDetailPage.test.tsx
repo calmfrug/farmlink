@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import {
   json,
   renderAt,
@@ -126,6 +127,46 @@ function failure(status: number, code: string, message: string): () => Response 
 describe('구직 글 상세 /seekers/:id', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('[RPT-01] Given 구직 글 상세를 USER(작성자 아님)가 봄, When [신고하기]에서 제출, Then targetId=작성자 id와 seekerPostId가 요청에 들어가고 토스트 "신고를 접수했어요"가 뜬다', async () => {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(withReportApi(detailApi(), sent));
+
+    await user.click(await screen.findByRole('button', { name: '신고하기' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.selectOptions(
+      await dialog.findByRole('combobox', { name: '사유 유형' }),
+      'BAD_POST',
+    );
+    await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    expect(await screen.findByText('신고를 접수했어요')).toBeVisible();
+    expect(sent.map(({ body }) => body)).toEqual([
+      { targetId: 7, seekerPostId: 5, reasonType: 'BAD_POST', content: REPORT_CONTENT },
+    ]);
+  });
+
+  it.each([
+    ['작성자', 'USER', { ...POST, mine: true, offerable: false }],
+    ['관리자', 'ADMIN', POST],
+  ] as const)(
+    '[RPT-01] Given 구직 글 상세를 %s이 봄, When 화면을 그림, Then [신고하기]가 없다',
+    async (_label, session, post) => {
+      enter(detailApi({ post }), session);
+
+      await screen.findByRole('heading', { name: POST.title });
+      expect(screen.queryByRole('button', { name: '신고하기' })).toBeNull();
+    },
+  );
+
+  it('[RPT-01] Given 구직 글 상세를 비로그인이 봄, When 화면을 그림, Then [신고하기]가 없다', async () => {
+    enter(detailApi(), 'guest');
+
+    await screen.findByLabelText('이메일');
+    expect(screen.queryByRole('button', { name: '신고하기' })).toBeNull();
   });
 
   it('[SEK-02] Given inProgress가 false인 OPEN 글, When 상세, Then "날짜가 모두 지난 구직 글이에요." 안내가 보이고 [일 제안 보내기]가 없다', async () => {

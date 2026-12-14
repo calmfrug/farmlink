@@ -17,6 +17,11 @@ const DETAIL = {
   jobPostId: 101,
   jobTitle: '사과 수확 일손 구합니다',
   applicationId: null,
+  seekerPostId: null,
+  seekerPostTitle: null,
+  postStatus: 'OPEN',
+  postHiddenReason: null,
+  postLastWorkDate: '2099-12-31',
   status: 'RECEIVED',
   adminComment: null,
   admin: null,
@@ -45,6 +50,18 @@ const DETAIL = {
   ],
   pastReports: [],
 };
+
+function SEEKER_DETAIL(postStatus: string) {
+  return {
+    ...DETAIL,
+    jobPostId: null,
+    jobTitle: null,
+    seekerPostId: 5,
+    seekerPostTitle: '주말 사과 수확 가능해요',
+    postStatus,
+    postLastWorkDate: null,
+  };
+}
 
 const PAST = {
   id: 20,
@@ -90,6 +107,13 @@ function detailApi({
       sent.push(request);
       return Promise.resolve(dismiss());
     }
+    if (
+      method === 'POST' &&
+      (url === '/api/admin/jobs/101/hide' || url === '/api/admin/seeker-posts/5/hide')
+    ) {
+      sent.push(request);
+      return Promise.resolve(json(200, {}));
+    }
     if (method === 'GET' && url.startsWith('/api/admin/reports?')) {
       return Promise.resolve(json(200, { content: [], totalElements: 0, totalPages: 0 }));
     }
@@ -132,10 +156,6 @@ describe('관리자 신고 상세 표시', () => {
     expect(parties.getByText('노쇼')).toBeVisible();
     expect(parties.getByText('약속한 날 나오지 않았고 연락이 없었습니다.')).toBeVisible();
     expect(parties.getByText('2026-12-05')).toBeVisible();
-    expect(parties.getByRole('link', { name: '사과 수확 일손 구합니다' })).toHaveAttribute(
-      'href',
-      '/admin/jobs/101',
-    );
   });
 
   it('[RPT-04] Given jobPostId 없음, When 렌더, Then jobTitle 링크가 없다', async () => {
@@ -222,13 +242,122 @@ describe('관리자 신고 상세 표시', () => {
     },
   );
 
-  it('[RPT-04] Given jobPostId와 jobTitle이 null, When 렌더, Then 관련 공고는 "-"이고 /admin/jobs 링크가 없다', async () => {
-    enter(detailApi({ detail: () => json(200, { ...DETAIL, jobPostId: null, jobTitle: null }) }));
+  it('[RPT-04] Given 글이 없는 신고(회원만 신고), When 상세를 엶, Then "신고한 글" 카드와 [글 내리기]가 없다', async () => {
+    enter(
+      detailApi({
+        detail: () =>
+          json(200, {
+            ...DETAIL,
+            jobPostId: null,
+            jobTitle: null,
+            postStatus: null,
+            postLastWorkDate: null,
+          }),
+      }),
+    );
 
-    const summary = within(await screen.findByRole('region', { name: '신고 내용' }));
-    expect(summary.queryByRole('link', { name: /사과 수확|null/ })).toBeNull();
-    expect(summary.getByText('관련 공고').nextElementSibling).toHaveTextContent('-');
-    expect(summary.queryByRole('link')).toBeNull();
+    await screen.findByRole('heading', { name: /신고 #31/ });
+    expect(screen.queryByRole('region', { name: '신고한 글' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '글 내리기' })).toBeNull();
+  });
+
+  it('[RPT-04] Given 공고 신고 상세에서 공고가 OPEN이고 마지막 작업일 전, When 열기, Then "신고한 글" 카드에 제목 링크(/admin/jobs/:id)와 상태 배지, [글 내리기]가 보인다', async () => {
+    enter();
+
+    const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+    expect(card.getByRole('link', { name: '사과 수확 일손 구합니다' })).toHaveAttribute(
+      'href',
+      '/admin/jobs/101',
+    );
+    expect(card.getByText('모집중')).toBeVisible();
+    expect(card.getByRole('button', { name: '글 내리기' })).toBeVisible();
+  });
+
+  it.each(['OPEN', 'CLOSED'])(
+    '[RPT-04] Given 구직 글 신고 상세(%s), When 열기, Then 카드의 제목 링크는 /seekers/:id이고 [글 내리기]가 보인다',
+    async (postStatus) => {
+      enter(detailApi({ detail: () => json(200, SEEKER_DETAIL(postStatus)) }));
+
+      const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+      expect(card.getByRole('link', { name: '주말 사과 수확 가능해요' })).toHaveAttribute(
+        'href',
+        '/seekers/5',
+      );
+      expect(card.getByRole('button', { name: '글 내리기' })).toBeVisible();
+    },
+  );
+
+  it.each([
+    ['공고 HIDDEN', { postStatus: 'HIDDEN' }],
+    ['공고 COMPLETED', { postStatus: 'COMPLETED' }],
+    ['공고 CANCELED', { postStatus: 'CANCELED' }],
+    ['공고의 마지막 작업일이 지남', { postLastWorkDate: '2000-01-01' }],
+  ])('[RPT-04] Given %s, When 신고 상세를 엶, Then [글 내리기]가 없다', async (_label, patch) => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, ...patch }) }));
+
+    await screen.findByRole('region', { name: '신고한 글' });
+    expect(screen.queryByRole('button', { name: '글 내리기' })).toBeNull();
+  });
+
+  it('[RPT-04] Given 구직 글이 HIDDEN, When 신고 상세를 엶, Then [글 내리기]가 없고 "내린 사유: …"가 보인다', async () => {
+    enter(
+      detailApi({
+        detail: () =>
+          json(200, {
+            ...SEEKER_DETAIL('HIDDEN'),
+            postHiddenReason: '허위 내용이 확인되었습니다.',
+          }),
+      }),
+    );
+
+    expect(await screen.findByText('내린 사유: 허위 내용이 확인되었습니다.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '글 내리기' })).toBeNull();
+  });
+
+  it('[RPT-04] Given 공고 신고 상세에서 [글 내리기], When 사유를 적고 "내리기", Then 모달 제목 "공고를 내릴까요?"로 POST /api/admin/jobs/{id}/hide를 보내고 토스트 뒤 상세를 새로고침하며 신고 status와 [승인]·[기각]은 그대로다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(detailApi({ sent }));
+
+    await user.click(await screen.findByRole('button', { name: '글 내리기' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('공고를 내릴까요?')).toBeVisible();
+    await user.type(dialog.getByRole('textbox', { name: '내린 사유' }), '부적절한 내용입니다.');
+    await user.click(dialog.getByRole('button', { name: '내리기' }));
+
+    expect(await screen.findByText('공고를 내렸어요')).toBeVisible();
+    expect(sent).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        url: '/api/admin/jobs/101/hide',
+        body: { reason: '부적절한 내용입니다.' },
+      }),
+    ]);
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+    expect(screen.getByRole('heading', { name: /신고 #31/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: '승인' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '기각' })).toBeVisible();
+  });
+
+  it('[RPT-04] Given 구직 글 신고 상세에서 [글 내리기], When 사유를 적고 "내리기", Then 모달 제목 "구직 글을 내릴까요?"로 POST /api/admin/seeker-posts/{id}/hide를 보내고 토스트 "구직 글을 내렸어요"가 뜬다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(detailApi({ detail: () => json(200, SEEKER_DETAIL('OPEN')), sent }));
+
+    await user.click(await screen.findByRole('button', { name: '글 내리기' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('구직 글을 내릴까요?')).toBeVisible();
+    await user.type(dialog.getByRole('textbox', { name: '내리는 사유' }), '허위 내용입니다.');
+    await user.click(dialog.getByRole('button', { name: '내리기' }));
+
+    expect(await screen.findByText('구직 글을 내렸어요')).toBeVisible();
+    expect(sent).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        url: '/api/admin/seeker-posts/5/hide',
+        body: { reason: '허위 내용입니다.' },
+      }),
+    ]);
   });
 
   it('[RPT-04] (E-12) Given reporter와 target이 모두 ACTIVE, When 렌더, Then 탈퇴 안내가 없다', async () => {

@@ -470,11 +470,12 @@ describe('공고 상세 /jobs/:id 신고', () => {
     });
   });
 
-  it('[RPT-01] Given 공고 상세에서 myApplication이 null, When 제출, Then 본문에 targetId=poster.id만 있고 jobPostId가 없다', async () => {
+  it('[RPT-01] Given 지원 이력이 없는 USER가 공고 상세를 봄(myApplication null), When 사유와 내용을 적어 제출, Then POST /api/reports 본문에 targetId=poster.id와 jobPostId가 들어간다', async () => {
     const sent = await submitReport(DETAIL);
 
     expect(sent[0]?.body).toEqual({
       targetId: 12,
+      jobPostId: 101,
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });

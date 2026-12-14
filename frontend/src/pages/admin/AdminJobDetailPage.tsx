@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Callout } from '../../../seed-design/ui/callout';
 import { Link, useParams } from 'react-router-dom';
@@ -22,8 +23,16 @@ import { canHideJob } from './jobActions';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/jobs';
-function HideModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
-  const hide = useHideJob(jobId);
+export function HideModal({
+  jobId,
+  refreshKeys,
+  onClose,
+}: {
+  jobId: number;
+  refreshKeys?: readonly QueryKey[];
+  onClose: () => void;
+}) {
+  const hide = useHideJob(jobId, refreshKeys);
   return (
     <ReasonModal
       title="공고를 내릴까요?"

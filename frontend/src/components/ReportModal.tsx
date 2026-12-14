@@ -25,6 +25,7 @@ type ReportModalProps = {
   targetId: number;
   jobPostId?: number;
   applicationId?: number;
+  seekerPostId?: number;
   onClose: () => void;
 };
 
@@ -36,7 +37,13 @@ function serverMessageOutsideForm(error: unknown): string | null {
   return outside.length === 0 ? null : outside.map(({ message }) => message).join(' ');
 }
 
-export function ReportModal({ targetId, jobPostId, applicationId, onClose }: ReportModalProps) {
+export function ReportModal({
+  targetId,
+  jobPostId,
+  applicationId,
+  seekerPostId,
+  onClose,
+}: ReportModalProps) {
   const formId = useId();
   const reasons = useCodes('REPORT_REASON');
   const create = useCreateReport();
@@ -53,6 +60,7 @@ export function ReportModal({ targetId, jobPostId, applicationId, onClose }: Rep
         targetId,
         ...(jobPostId === undefined ? {} : { jobPostId }),
         ...(applicationId === undefined ? {} : { applicationId }),
+        ...(seekerPostId === undefined ? {} : { seekerPostId }),
         reasonType: form.values.reasonType,
         content: form.values.content,
       },

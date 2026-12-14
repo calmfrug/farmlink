@@ -4,6 +4,7 @@ import {
   useAcceptReport,
   useAdminReport,
   useDismissReport,
+  reportKey,
   type Dealing,
   type PastReport,
   type ReportDetail,
@@ -20,19 +21,25 @@ import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
 import { Modal } from '../../components/Modal';
-import { formatDate } from '../../lib/date';
+import { formatDate, todayKst } from '../../lib/date';
 import { errorView, showsInForm } from '../../lib/errors';
 import {
   APPLICATION_STATUS,
+  JOB_STATUS,
   MEMBER_STATUS,
   REPORT_DIRECTION,
   REPORT_STATUS,
   REPORTER_ROLE,
+  SEEKER_POST_STATUS,
   gradeBadge,
+  type BadgeLabel,
 } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
 import { isEntityId } from '../../lib/ids';
+import { canHideJob } from './jobActions';
+import { HideModal as JobHideModal } from './AdminJobDetailPage';
+import { HideModal as SeekerHideModal } from './AdminSeekerPostsPage';
 
 const LIST_PATH = '/admin/reports';
 const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
@@ -73,18 +80,66 @@ function Summary({ report }: { report: ReportDetail }) {
           ['사유 유형', report.reasonName],
           ['접수일', formatDate(report.createdAt)],
           ['내용', report.content],
-          [
-            '관련 공고',
-            report.jobPostId == null ? (
-              '-'
-            ) : (
-              <Link key="job" to={`/admin/jobs/${report.jobPostId}`} className={LINK}>
-                {report.jobTitle ?? report.jobPostId}
-              </Link>
-            ),
-          ],
         ]}
       />
+    </section>
+  );
+}
+
+function postBadge(isJob: boolean, status: string): BadgeLabel | undefined {
+  const labels: Readonly<Record<string, BadgeLabel>> = isJob ? JOB_STATUS : SEEKER_POST_STATUS;
+  return Object.hasOwn(labels, status) ? labels[status] : undefined;
+}
+
+function PostCard({ report }: { report: ReportDetail }) {
+  const [hiding, setHiding] = useState(false);
+  const jobPostId = report.jobPostId ?? null;
+  const seekerPostId = report.seekerPostId ?? null;
+  if (jobPostId === null && seekerPostId === null) {
+    return null;
+  }
+  const status = report.postStatus ?? '';
+  const badge = postBadge(jobPostId !== null, status);
+  const hideable =
+    jobPostId === null
+      ? status === 'OPEN' || status === 'CLOSED'
+      : canHideJob({ status, lastWorkDate: report.postLastWorkDate ?? '' }, todayKst());
+  const title =
+    jobPostId === null
+      ? { to: `/seekers/${seekerPostId}`, text: report.seekerPostTitle ?? String(seekerPostId) }
+      : { to: `/admin/jobs/${jobPostId}`, text: report.jobTitle ?? String(jobPostId) };
+  const refreshKeys = [reportKey(report.id)];
+  return (
+    <section aria-label="신고한 글" className={`${CARD} flex flex-col gap-3`}>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-text-muted">신고한 글</span>
+        <Link to={title.to} className={LINK}>
+          {title.text}
+        </Link>
+        {badge !== undefined && <Badge {...badge} />}
+        {hideable && (
+          <Button variant="outline" size="sm" className="ml-auto" onClick={() => setHiding(true)}>
+            글 내리기
+          </Button>
+        )}
+      </div>
+      {status === 'HIDDEN' && (
+        <p className="text-sm text-fg-critical">{`내린 사유: ${report.postHiddenReason ?? ''}`}</p>
+      )}
+      {hiding &&
+        (jobPostId === null ? (
+          <SeekerHideModal
+            postId={seekerPostId ?? 0}
+            refreshKeys={refreshKeys}
+            onClose={() => setHiding(false)}
+          />
+        ) : (
+          <JobHideModal
+            jobId={jobPostId}
+            refreshKeys={refreshKeys}
+            onClose={() => setHiding(false)}
+          />
+        ))}
     </section>
   );
 }
@@ -270,6 +325,7 @@ function ReportView({ report }: { report: ReportDetail }) {
         badge={<Badge {...REPORT_STATUS[report.status]} />}
       />
       <Summary report={report} />
+      <PostCard report={report} />
       <History report={report} />
       {report.status === 'RECEIVED' ? <ProcessForm report={report} /> : <Result report={report} />}
     </>

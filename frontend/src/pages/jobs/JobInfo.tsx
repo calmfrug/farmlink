@@ -100,11 +100,7 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
         </div>
       )}
       {reporting && (
-        <ReportModal
-          targetId={poster.id}
-          {...(job.myApplication === null ? {} : { jobPostId: job.id })}
-          onClose={() => setReporting(false)}
-        />
+        <ReportModal targetId={poster.id} jobPostId={job.id} onClose={() => setReporting(false)} />
       )}
     </section>
   );
