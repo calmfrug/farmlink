@@ -5,6 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,6 +18,7 @@ import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -333,6 +335,63 @@ class ApplicationBackfillApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.applicant.phone").value("010-3333-4444"));
     assertThat(schedules(b)).hasSize(1);
     assertThat((String) schedules(b).get(0).get("checkin_code")).matches("\\d{6}");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] (E-28) 승계된 지원은 근무 당일 checkin_code로 출근을 신고하고 구인자가 ATTENDED로 처리하면 일반 수락과 같이 COMPLETED와 UNPAID 정산이 생긴다")
+  void backfilledApplicationChecksInAndSettles() throws Exception {
+    long jobId = job(1, d1);
+    long a = acceptedOn(jobId, aId, d1);
+    long b = applied(jobId, bId, EARLY, d1);
+    cancel(a, workerA).andExpect(status().isOk());
+    String code = (String) schedules(b).get(0).get("checkin_code");
+    doReturn(d1.atTime(3, 0).toInstant(ZoneOffset.UTC)).when(clock).instant();
+    long scheduleId = WorkScheduleFixture.idOf(jdbc, b, d1);
+
+    mockMvc
+        .perform(
+            withToken(post("/api/schedules/{id}/check-in", scheduleId))
+                .session(workerB)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"code\":\"%s\"}".formatted(code)))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(
+            withToken(patch("/api/schedules/{id}/attendance", scheduleId))
+                .session(poster)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"attendance\":\"ATTENDED\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applicationStatus").value("COMPLETED"))
+        .andExpect(jsonPath("$.settlementId").isNumber());
+
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT attendance, checkin_type FROM work_schedule WHERE id = ?", scheduleId))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checkin_type", "CODE");
+    assertThat(statusOf(b)).isEqualTo("COMPLETED");
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT status, work_days, amount = work_days * daily_wage AS exact FROM settlement"
+                    + " WHERE application_id = ?",
+                b))
+        .containsEntry("status", "UNPAID")
+        .containsEntry("work_days", 1)
+        .containsEntry("exact", 1L);
+  }
+
+  @Test
+  @DisplayName("[NOT-02] (E-19) 승계 후보가 아예 없는 ACCEPTED 취소는 BACKFILL 알림이 없고 취소 알림만 생긴다")
+  void noCandidateCreatesNoBackfillNotification() throws Exception {
+    long jobId = job(1, d1);
+    long a = acceptedOn(jobId, aId, d1);
+
+    cancel(a, workerA).andExpect(status().isOk());
+
+    assertThat(backfillNotifications()).isZero();
+    assertThat(notifications(posterId)).hasSize(1);
   }
 
   @Test
