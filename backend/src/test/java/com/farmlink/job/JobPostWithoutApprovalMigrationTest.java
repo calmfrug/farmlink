@@ -17,10 +17,10 @@ class JobPostWithoutApprovalMigrationTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-04] V18까지 적용한 DB에 V20을 적용하면 PENDING은 OPEN, REJECTED는 HIDDEN(옛 사유·updated_at·hidden_by NULL)이 되고 OPEN은 그대로이며 JOB_APPROVED·JOB_REJECTED 알림만 지워진다")
+      "[JOB-04] V19까지 적용한 DB에 V20을 적용하면 PENDING은 OPEN, REJECTED는 HIDDEN(옛 사유·updated_at·hidden_by NULL)이 되고 OPEN은 그대로이며 JOB_APPROVED·JOB_REJECTED 알림만 지워진다")
   void convertsRowsAndDeletesNotifications() {
     String url = recreateDatabase("farmlink_v20");
-    flyway(url, "18").migrate();
+    flyway(url, "19").migrate();
     JdbcTemplate jdbc =
         new JdbcTemplate(new DriverManagerDataSource(url, dbUsername(), dbPassword()));
     jdbc.update(

@@ -184,6 +184,15 @@ class DemoSeederTest {
   void demoDataCoversStates() {
     assertThat(distinct("SELECT DISTINCT status FROM job_post"))
         .containsExactlyInAnyOrder("OPEN", "CLOSED", "COMPLETED", "CANCELED", "HIDDEN");
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_post JOIN member ON member.id = job_post.hidden_by"
+                    + " WHERE job_post.status = 'HIDDEN' AND member.member_type = 'ADMIN'"
+                    + " AND member.email = '"
+                    + ADMIN_EMAIL
+                    + "'"))
+        .isEqualTo(count("SELECT COUNT(*) FROM job_post WHERE status = 'HIDDEN'"))
+        .isPositive();
     assertThat(distinct("SELECT DISTINCT status FROM job_application"))
         .containsExactlyInAnyOrder(
             "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW");

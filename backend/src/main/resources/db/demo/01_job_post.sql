@@ -35,11 +35,12 @@ SET @job_open3 = LAST_INSERT_ID();
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
      headcount, accepted_count, daily_wage, description, first_work_date, last_work_date, status,
-     hidden_reason, hidden_at, created_at, updated_at)
+     hidden_reason, hidden_at, hidden_by, created_at, updated_at)
 VALUES
     (@p2, '딸기 포장 작업', '44', 'STRAWBERRY', 'PACKING', '충남 데모군', '09:00', '18:00',
      2, 0, 100000, NULL, @today + INTERVAL 8 DAY, @today + INTERVAL 8 DAY,
-     'HIDDEN', '작업 장소 주소를 자세히 적어 주세요.', @now - INTERVAL 1 DAY, @now - INTERVAL 2 DAY,
+     'HIDDEN', '작업 장소 주소를 자세히 적어 주세요.', @now - INTERVAL 1 DAY, @demo_admin_id,
+     @now - INTERVAL 2 DAY,
      @now - INTERVAL 1 DAY);
 SET @job_hidden = LAST_INSERT_ID();
 

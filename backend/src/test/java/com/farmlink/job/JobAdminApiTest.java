@@ -110,6 +110,20 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].editable").doesNotExist());
   }
 
+  @Test
+  @DisplayName("[JOB-04] 사유가 1자면 내리기는 400 INVALID_INPUT이고 field reason이다")
+  void hideRejectsTooShortReason() throws Exception {
+    long id = job("OPEN", 1);
+
+    act("hide", id, admin, body("가"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
+
+    assertThat(statusOf(id)).isEqualTo("OPEN");
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"PENDING", "REJECTED"})
   @DisplayName("[JOB-03] 없어진 상태값으로 관리자 목록을 조회하면 400 INVALID_INPUT이다")
