@@ -2154,6 +2154,7 @@ export interface components {
             postHiddenReason?: string | null;
             /** Format: date */
             postLastWorkDate?: string | null;
+            postOwnedByTarget?: boolean | null;
             postStatus?: string | null;
             /** Format: date-time */
             processedAt?: string | null;

@@ -113,7 +113,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[RPT-01] 두 회원 모두 구인자가 아닌 공고나 상대의 지원 이력이 없는 공고를 jobPostId로 지정하면 403 FORBIDDEN이고 신고 행이 없다 (판정 6, D62)")
+      "[RPT-01] 두 회원 모두 구인자가 아닌 공고나 상대의 지원 이력이 없는 공고를 jobPostId로 지정하면 403 FORBIDDEN이고 신고 행이 없다 (판정 7, D62)")
   void jobOutsideDealingIsForbidden() throws Exception {
     long othersJob = JobFixture.insert(jdbc, cId, "OPEN");
     ApplicationFixture.insert(jdbc, othersJob, bId, "APPLIED");
@@ -130,7 +130,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 applicationId로 지정하면 403 FORBIDDEN이다 (판정 6)")
+  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 applicationId로 지정하면 403 FORBIDDEN이다 (판정 7)")
   void applicationOutsideDealingIsForbidden() throws Exception {
     long othersJob = JobFixture.insert(jdbc, cId, "OPEN");
     long applicationId = ApplicationFixture.insert(jdbc, othersJob, bId, "APPLIED");
@@ -184,7 +184,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[RPT-01] 두 회원 사이 거래가 아닌 지원과 그 지원의 공고가 아닌 공고를 함께 지정하면 400 INVALID_INPUT(field applicationId)이다 (판정 5가 6보다 앞)")
+      "[RPT-01] 두 회원 사이 거래가 아닌 지원과 그 지원의 공고가 아닌 공고를 함께 지정하면 400 INVALID_INPUT(field applicationId)이다 (판정 5가 7보다 앞)")
   void mismatchComesBeforeDealing() throws Exception {
     long othersJob = JobFixture.insert(jdbc, cId, "OPEN");
     long applicationId = ApplicationFixture.insert(jdbc, othersJob, bId, "APPLIED");
@@ -243,7 +243,7 @@ class ReportCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[RPT-01] A가 B에 낸 RECEIVED 신고가 있을 때 두 회원 사이 거래가 아닌 공고를 지정해 다시 신고하면 403 FORBIDDEN이다 (판정 6이 7보다 앞)")
+      "[RPT-01] A가 B에 낸 RECEIVED 신고가 있을 때 두 회원 사이 거래가 아닌 공고를 지정해 다시 신고하면 403 FORBIDDEN이다 (판정 7이 8보다 앞)")
   void dealingComesBeforeDuplicate() throws Exception {
     ReportFixture.insert(jdbc, aId, bId, LocalDateTime.of(2031, 3, 30, 9, 0));
     long othersJob = JobFixture.insert(jdbc, cId, "OPEN");

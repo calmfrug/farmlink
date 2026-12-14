@@ -307,6 +307,24 @@ class ReportPostApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[RPT-04] 공고 작성자 신고, 구직 글 작성자 신고, 구인자가 자기 공고로 작업자를 낸 거래 신고를 관리자가 상세 조회하면 postOwnedByTarget이 각각 true, true, false다")
+  void adminDetailShowsPostOwnedByTarget() throws Exception {
+    long jobId = openJob();
+    long jobReport =
+        ReportFixture.insert(jdbc, reporterId, posterId, "FAKE_POST", jobId, null, CREATED);
+    long seekerPostId = seekerPost("OPEN");
+    long seekerReport =
+        ReportFixture.insertForSeekerPost(jdbc, otherId, posterId, seekerPostId, CREATED);
+    long dealingReport =
+        ReportFixture.insert(jdbc, posterId, reporterId, "ABUSE", jobId, null, CREATED);
+
+    detail(jobReport).andExpect(jsonPath("$.postOwnedByTarget").value(true));
+    detail(seekerReport).andExpect(jsonPath("$.postOwnedByTarget").value(true));
+    detail(dealingReport).andExpect(jsonPath("$.postOwnedByTarget").value(false));
+  }
+
+  @Test
   @DisplayName("[RPT-04] 내려진 공고나 구직 글의 신고를 관리자가 상세 조회하면 postStatus HIDDEN이고 postHiddenReason이 있다")
   void adminDetailShowsHiddenReason() throws Exception {
     long jobId = JobFixture.insert(jdbc, posterId, "HIDDEN");

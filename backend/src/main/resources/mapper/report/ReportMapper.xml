@@ -113,6 +113,8 @@
            COALESCE(jp.status, sp.status) AS post_status,
            COALESCE(jp.hidden_reason, sp.hidden_reason) AS post_hidden_reason,
            jp.last_work_date AS post_last_work_date,
+           CASE WHEN jp.id IS NOT NULL THEN jp.poster_id = r.target_id
+                WHEN sp.id IS NOT NULL THEN sp.member_id = r.target_id END AS post_owned_by_target,
            r.status, r.admin_comment, r.admin_id, am.name AS admin_name, r.block_id,
            r.created_at, r.processed_at
     FROM report r

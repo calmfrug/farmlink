@@ -22,6 +22,7 @@ const DETAIL = {
   postStatus: 'OPEN',
   postHiddenReason: null,
   postLastWorkDate: '2099-12-31',
+  postOwnedByTarget: true,
   status: 'RECEIVED',
   adminComment: null,
   admin: null,
@@ -287,6 +288,21 @@ describe('관리자 신고 상세 표시', () => {
     },
   );
 
+  it('[RPT-04] Given 공고 신고 상세에서 공고가 CLOSED이고 마지막 작업일 전, When 열기, Then [글 내리기]가 보인다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, postStatus: 'CLOSED' }) }));
+
+    const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+    expect(card.getByRole('button', { name: '글 내리기' })).toBeVisible();
+  });
+
+  it('[RPT-04] Given postOwnedByTarget이 false인 거래 신고(공고 OPEN), When 상세를 엶, Then "신고한 글" 카드는 보이고 [글 내리기]는 없다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, postOwnedByTarget: false }) }));
+
+    const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+    expect(card.getByRole('link', { name: '사과 수확 일손 구합니다' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '글 내리기' })).toBeNull();
+  });
+
   it.each([
     ['공고 HIDDEN', { postStatus: 'HIDDEN' }],
     ['공고 COMPLETED', { postStatus: 'COMPLETED' }],
@@ -342,7 +358,9 @@ describe('관리자 신고 상세 표시', () => {
   it('[RPT-04] Given 구직 글 신고 상세에서 [글 내리기], When 사유를 적고 "내리기", Then 모달 제목 "구직 글을 내릴까요?"로 POST /api/admin/seeker-posts/{id}/hide를 보내고 토스트 "구직 글을 내렸어요"가 뜬다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ detail: () => json(200, SEEKER_DETAIL('OPEN')), sent }));
+    const { fetchMock } = enter(
+      detailApi({ detail: () => json(200, SEEKER_DETAIL('OPEN')), sent }),
+    );
 
     await user.click(await screen.findByRole('button', { name: '글 내리기' }));
     const dialog = within(await screen.findByRole('dialog'));
@@ -358,6 +376,7 @@ describe('관리자 신고 상세 표시', () => {
         body: { reason: '허위 내용입니다.' },
       }),
     ]);
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });
 
   it('[RPT-04] (E-12) Given reporter와 target이 모두 ACTIVE, When 렌더, Then 탈퇴 안내가 없다', async () => {

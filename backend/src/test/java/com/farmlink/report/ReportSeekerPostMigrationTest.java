@@ -34,10 +34,10 @@ class ReportSeekerPostMigrationTest extends IntegrationTestBase {
     assertThat(jdbc.queryForObject("SELECT seeker_post_id FROM report", Long.class)).isNull();
     assertThat(
             jdbc.queryForList(
-                "SELECT code FROM common_code WHERE group_code = 'REPORT_REASON'"
-                    + " ORDER BY sort_order",
+                "SELECT CONCAT(code, ':', sort_order) FROM common_code"
+                    + " WHERE group_code = 'REPORT_REASON' ORDER BY sort_order",
                 String.class))
-        .containsExactly("NO_SHOW", "UNPAID", "ABUSE", "FAKE_POST", "BAD_POST", "ETC");
+        .containsExactly("NO_SHOW:1", "UNPAID:2", "ABUSE:3", "FAKE_POST:4", "BAD_POST:5", "ETC:6");
     assertThat(
             jdbc.queryForObject(
                 "SELECT code_name FROM common_code WHERE code = 'BAD_POST'", String.class))

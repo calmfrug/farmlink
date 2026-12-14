@@ -261,6 +261,7 @@ public class ReportService {
         row.postStatus(),
         row.postHiddenReason(),
         row.postLastWorkDate(),
+        row.postOwnedByTarget(),
         row.status(),
         row.adminComment(),
         admin,

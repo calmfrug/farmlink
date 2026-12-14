@@ -101,9 +101,10 @@ function PostCard({ report }: { report: ReportDetail }) {
   const status = report.postStatus ?? '';
   const badge = postBadge(jobPostId !== null, status);
   const hideable =
-    jobPostId === null
+    report.postOwnedByTarget === true &&
+    (jobPostId === null
       ? status === 'OPEN' || status === 'CLOSED'
-      : canHideJob({ status, lastWorkDate: report.postLastWorkDate ?? '' }, todayKst());
+      : canHideJob({ status, lastWorkDate: report.postLastWorkDate ?? '' }, todayKst()));
   const title =
     jobPostId === null
       ? { to: `/seekers/${seekerPostId}`, text: report.seekerPostTitle ?? String(seekerPostId) }

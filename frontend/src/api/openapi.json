@@ -2114,6 +2114,9 @@
             "format" : "date",
             "type" : [ "string", "null" ]
           },
+          "postOwnedByTarget" : {
+            "type" : [ "boolean", "null" ]
+          },
           "postStatus" : {
             "type" : [ "string", "null" ]
           },

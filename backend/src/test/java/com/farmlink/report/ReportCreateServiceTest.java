@@ -133,7 +133,7 @@ class ReportCreateServiceTest {
   }
 
   @Test
-  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 지정하면 잠근 뒤 403 FORBIDDEN이고 저장하지 않는다 (판정 6)")
+  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 지정하면 잠근 뒤 403 FORBIDDEN이고 저장하지 않는다 (판정 7)")
   void applicationOfStrangerIsForbidden() {
     givenApplicationPostedBy(STRANGER_ID);
 
