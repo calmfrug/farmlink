@@ -27,6 +27,7 @@ import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileContent;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.job.dto.JobSearchLocation;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
@@ -183,6 +184,11 @@ public class JobService {
       JobSearchRequest request, Long viewerId, PageRequest page) {
     String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
     String searchType = request.searchType().name();
+    JobSearchLocation location =
+        request.hasBasePoint()
+            ? JobSearchLocation.of(
+                request.lat().doubleValue(), request.lng().doubleValue(), request.radiusKm())
+            : null;
     List<JobSummary> content =
         mapper
             .search(
@@ -195,6 +201,7 @@ public class JobService {
                 request.dateTo(),
                 request.minWage(),
                 viewerId,
+                location,
                 request.sort().orderBy(),
                 today(),
                 page.size(),
@@ -212,7 +219,8 @@ public class JobService {
             request.dateFrom(),
             request.dateTo(),
             request.minWage(),
-            viewerId);
+            viewerId,
+            location);
     return PageResponse.of(content, page, total);
   }
 

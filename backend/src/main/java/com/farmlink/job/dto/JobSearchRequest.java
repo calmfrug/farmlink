@@ -5,10 +5,12 @@ import com.farmlink.job.domain.JobSearchType;
 import com.farmlink.job.domain.JobSort;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
 @JobSearchPeriod
+@JobSearchBasePoint
 public record JobSearchRequest(
     @Size(max = JobInputRules.KEYWORD_MAX, message = JobInputRules.KEYWORD_MESSAGE) String keyword,
     JobSearchType searchType,
@@ -18,6 +20,9 @@ public record JobSearchRequest(
     LocalDate dateFrom,
     LocalDate dateTo,
     @Min(value = 0, message = JobInputRules.MIN_WAGE_MESSAGE) Integer minWage,
+    BigDecimal lat,
+    BigDecimal lng,
+    Integer radiusKm,
     JobSort sort)
     implements SearchPeriod {
 
@@ -28,6 +33,11 @@ public record JobSearchRequest(
     cropCode = codes(cropCode);
     workTypeCode = codes(workTypeCode);
     if (sort == null) sort = JobSort.latest;
+    if (radiusKm == null) radiusKm = JobSearchLocation.DEFAULT_RADIUS_KM;
+  }
+
+  public boolean hasBasePoint() {
+    return lat != null && lng != null;
   }
 
   public static List<String> codes(List<String> values) {

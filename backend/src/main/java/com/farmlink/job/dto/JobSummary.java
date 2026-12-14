@@ -29,6 +29,7 @@ public record JobSummary(
     @Schema(nullable = true) Double posterAvgRating,
     @Schema(nullable = true) Long thumbnailFileId,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
+    @Schema(nullable = true) Double distanceKm,
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,
     @Schema(nullable = true) String hiddenReason) {}

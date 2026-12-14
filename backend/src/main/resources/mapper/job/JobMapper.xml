@@ -86,6 +86,8 @@
     j.created_at, j.hidden_reason
   </sql>
 
+  <sql id="noDistance">CAST(NULL AS DOUBLE) AS distance_m</sql>
+
   <sql id="summaryJoins">
     JOIN member m ON m.id = j.poster_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
@@ -99,7 +101,7 @@
   </sql>
 
   <select id="findMine" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
     FROM job_post j
     <include refid="summaryJoins"/>
     <include refid="mineWhere"/>
@@ -153,11 +155,23 @@
     <if test="minWage != null">AND j.daily_wage >= #{minWage}</if>
     <if test="dateFrom != null">AND j.last_work_date >= #{dateFrom}</if>
     <if test="dateTo != null">AND j.first_work_date &lt;= #{dateTo}</if>
+    <if test="location != null">
+      AND j.latitude BETWEEN #{location.minLat} AND #{location.maxLat}
+      AND j.longitude BETWEEN #{location.minLng} AND #{location.maxLng}
+      AND ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(#{location.lng}, #{location.lat}))
+          &lt;= #{location.radiusKm} * 1000
+    </if>
   </sql>
 
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
     SELECT <if test="keyword != null">/*+ JOIN_ORDER(j, m) */</if>
     <include refid="summaryColumns"/>
+    <choose>
+      <when test="location != null">
+        , ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(#{location.lng}, #{location.lat})) AS distance_m
+      </when>
+      <otherwise>, <include refid="noDistance"/></otherwise>
+    </choose>
     FROM job_post j
     <include refid="summaryJoins"/>
     <include refid="searchWhere"/>
@@ -179,7 +193,7 @@
   </sql>
 
   <select id="findForAdmin" resultType="com.farmlink.job.domain.JobSummaryRow">
-    SELECT <include refid="summaryColumns"/>
+    SELECT <include refid="summaryColumns"/>, <include refid="noDistance"/>
     FROM job_post j
     <include refid="summaryJoins"/>
     <include refid="adminWhere"/>

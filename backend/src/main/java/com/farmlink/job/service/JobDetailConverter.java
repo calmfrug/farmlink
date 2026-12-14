@@ -10,6 +10,8 @@ import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobPosterSummary;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -105,6 +107,13 @@ public class JobDetailConverter {
         row, editable, editable && !jobIdsWithApplication.contains(row.id()), row.hiddenReason());
   }
 
+  private static double kilometers(double meters) {
+    return BigDecimal.valueOf(meters)
+        .movePointLeft(3)
+        .setScale(1, RoundingMode.HALF_UP)
+        .doubleValue();
+  }
+
   private JobSummary toSummary(
       JobSummaryRow row, Boolean editable, Boolean deletable, String hiddenReason) {
     return new JobSummary(
@@ -129,6 +138,7 @@ public class JobDetailConverter {
         RatingAverage.of(row.posterRatingSum(), row.posterReviewCount()),
         row.thumbnailFileId(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
+        row.distanceM() == null ? null : kilometers(row.distanceM()),
         editable,
         deletable,
         hiddenReason);
