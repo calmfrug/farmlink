@@ -105,7 +105,7 @@ function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/reports/31');
 }
 
-const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소됩니다.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
 const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 

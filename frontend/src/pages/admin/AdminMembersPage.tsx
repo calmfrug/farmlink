@@ -206,7 +206,6 @@ export function AdminMembersPage() {
         action={
           <div className="flex gap-2">
             <DownloadButton
-              size="sm"
               label="엑셀"
               request={{
                 path: '/api/admin/members/excel',
@@ -217,9 +216,7 @@ export function AdminMembersPage() {
                 setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
               }
             />
-            <Button size="sm" onClick={() => setCreating(true)}>
-              회원 등록
-            </Button>
+            <Button onClick={() => setCreating(true)}>회원 등록</Button>
           </div>
         }
       />

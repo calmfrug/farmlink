@@ -35,7 +35,7 @@ import { reasonRule } from '../../lib/validation';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/reports';
-const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소됩니다.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
 const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
 const DEALING_COLUMNS = ['공고', '신고자 역할', '지원일', '지원 상태', '노쇼 날수'] as const;
 const PAST_COLUMNS = ['방향', '사유 유형', '상태', '접수일'] as const;

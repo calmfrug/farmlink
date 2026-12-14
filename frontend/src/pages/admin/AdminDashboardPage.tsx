@@ -201,7 +201,6 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
         action={
           <div className="flex gap-2">
             <DownloadButton
-              size="sm"
               label="통계 엑셀"
               request={{ path: '/api/admin/stats/excel', params: statsParams }}
               disabled={statsInvalid}
@@ -211,7 +210,6 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
               }
             />
             <DownloadButton
-              size="sm"
               label="정산 엑셀"
               request={{
                 path: '/api/admin/settlements/excel',
