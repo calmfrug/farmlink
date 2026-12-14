@@ -77,6 +77,7 @@ class AdminMemberDismissPasswordResetServiceTest {
     InOrder order = inOrder(mapper, historyMapper);
     order.verify(mapper).lockRowForShare(ADMIN_ID);
     order.verify(mapper).lockRowForUpdate(TARGET_ID);
+    order.verify(mapper).findById(TARGET_ID);
     order.verify(mapper).clearPasswordResetRequested(TARGET_ID);
     order
         .verify(historyMapper)
