@@ -20,6 +20,7 @@ import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
@@ -45,6 +46,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -131,7 +133,8 @@ public class JobService {
             now);
     mapper.insert(post);
     mapper.insertWorkDates(post.getId(), workDates);
-    return converter.toPosterView(mapper.findDetailRow(post.getId(), today()), workDates);
+    return converter.toPosterView(
+        mapper.findDetailRow(post.getId(), today()), mapper.findDateSlots(post.getId()));
   }
 
   @Transactional(readOnly = true)
@@ -149,14 +152,14 @@ public class JobService {
     Viewer viewer = new Viewer(viewerId, admin);
     JobView view = requireViewable(jobId, viewer);
     JobDetailRow row = mapper.findDetailRow(view.id(), today());
-    List<LocalDate> workDates = mapper.findWorkDates(view.id());
-    if (row == null || workDates.isEmpty()) {
+    List<DateSlot> dateSlots = mapper.findDateSlots(view.id());
+    if (row == null || dateSlots.isEmpty()) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     boolean ownerOrAdmin = admin || viewer.isMember(view.posterId());
     Long applicantId = viewerId != null && !admin ? viewerId : null;
     return converter.toDetail(
-        row, workDates, mapper.findFiles(view.id()), ownerOrAdmin, applicantId);
+        row, dateSlots, mapper.findFiles(view.id()), ownerOrAdmin, applicantId);
   }
 
   @Transactional(readOnly = true)
@@ -313,19 +316,26 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void increaseAccepted(JobPost job) {
-    int accepted = job.getAcceptedCount() + 1;
-    JobStatus status = accepted >= job.getHeadcount() ? JobStatus.CLOSED : job.getStatus();
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.updateAccepted(job.getId(), accepted, status, now);
+  public List<LocalDate> findFullDates(JobPost job, Collection<LocalDate> dates) {
+    return mapper.findFullDates(job.getId(), job.getHeadcount(), dates);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void decreaseAccepted(JobPost job, LocalDate today) {
-    boolean reopen = job.getStatus() == JobStatus.CLOSED && today.isBefore(job.getFirstWorkDate());
-    JobStatus status = reopen ? JobStatus.OPEN : job.getStatus();
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.updateAccepted(job.getId(), job.getAcceptedCount() - 1, status, now);
+  public void increaseAccepted(JobPost job, Collection<LocalDate> dates) {
+    mapper.addAccepted(job.getId(), dates, 1);
+    if (!mapper.existsVacantDate(job.getId(), job.getHeadcount())) {
+      LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+      mapper.updateStatus(job.getId(), JobStatus.CLOSED, now);
+    }
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void decreaseAccepted(JobPost job, Collection<LocalDate> dates, LocalDate today) {
+    mapper.addAccepted(job.getId(), dates, -1);
+    if (job.getStatus() == JobStatus.CLOSED && today.isBefore(job.getFirstWorkDate())) {
+      LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+      mapper.updateStatus(job.getId(), JobStatus.OPEN, now);
+    }
   }
 
   @Transactional
@@ -355,6 +365,24 @@ public class JobService {
     return mapper.findWorkDates(jobId);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<LocalDate> requireWorkDatesOf(Long jobId, List<LocalDate> chosen) {
+    if (new HashSet<>(chosen).size() != chosen.size()) {
+      throw workDatesError(JobInputRules.WORK_DATES_DUPLICATE_MESSAGE);
+    }
+    if (!new HashSet<>(mapper.findWorkDates(jobId)).containsAll(chosen)) {
+      throw workDatesError(JobInputRules.WORK_DATES_NOT_OF_JOB_MESSAGE);
+    }
+    return chosen.stream().sorted().toList();
+  }
+
+  private static BusinessException workDatesError(String message) {
+    return new BusinessException(
+        ErrorCode.INVALID_INPUT,
+        ErrorCode.INVALID_INPUT.message(),
+        List.of(new FieldError("workDates", message)));
+  }
+
   @Transactional
   public JobDetail update(Long jobId, Long posterId, JobUpdateRequest request) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
@@ -363,6 +391,9 @@ public class JobService {
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireEditable(post.getStatus(), jobId, request.touchesRestricted());
+    if (!request.workDates().isAbsent() && mapper.existsFinishedApplication(jobId)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
     List<LocalDate> workDates = null;
     if (request.workDates().isValue()) {
       workDates = validWorkDates(request.workDates().value(), now.toLocalDate());

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -218,6 +219,56 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/jobs/{id}", 999999))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] 작업일 3일 공고에 날짜별 수락 인원이 다르면 비로그인이 조회해도 dateSlots가 작업일 순서로 날짜별 acceptedCount와 remaining을 준다")
+  void dateSlotsPerWorkDate() throws Exception {
+    LocalDate d1 = LocalDate.of(2031, 4, 1);
+    LocalDate d2 = LocalDate.of(2031, 4, 2);
+    LocalDate d3 = LocalDate.of(2031, 4, 3);
+    long id =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(d3, d1, d2));
+    setAccepted(id, d1, 3);
+    setAccepted(id, d2, 1);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.dateSlots[*].workDate")
+                .value(contains("2031-04-01", "2031-04-02", "2031-04-03")))
+        .andExpect(jsonPath("$.dateSlots[*].acceptedCount").value(contains(3, 1, 0)))
+        .andExpect(jsonPath("$.dateSlots[*].remaining").value(contains(0, 2, 3)))
+        .andExpect(jsonPath("$.remainingHeadcount").value(3));
+  }
+
+  @Test
+  @DisplayName("[APP-02] (D233) 지원이 COMPLETED가 되어도 그 날짜의 수락 인원은 그대로 센다")
+  void completedApplicationStillCounts() throws Exception {
+    LocalDate d1 = LocalDate.of(2031, 4, 1);
+    long id =
+        JobFixture.insert(
+            jdbc, posterId, "COMPLETED", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(d1));
+    long workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, id, workerId, "COMPLETED");
+    setAccepted(id, d1, 1);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dateSlots[0].acceptedCount").value(1))
+        .andExpect(jsonPath("$.dateSlots[0].remaining").value(2));
+  }
+
+  private void setAccepted(long jobId, LocalDate date, int count) {
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ? AND work_date = ?",
+        count,
+        jobId,
+        date);
   }
 
   private MockHttpSession login(String email) throws Exception {

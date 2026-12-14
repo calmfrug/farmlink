@@ -90,6 +90,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -163,7 +164,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
         .containsExactly(
             Map.of(
                 "posted_count", 2,
-                "headcount_sum", 8,
+                "headcount_sum", 11,
                 "accepted_count", 2,
                 "application_count", 1));
   }
@@ -251,11 +252,9 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
 
   private long job(String status, List<LocalDate> workDates, int headcount, int acceptedCount) {
     long id = JobFixture.insert(jdbc, poster, status, CREATED_AT, workDates);
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, id);
     jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        acceptedCount,
-        id);
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", acceptedCount, id);
     return id;
   }
 

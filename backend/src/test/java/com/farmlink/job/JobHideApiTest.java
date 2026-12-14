@@ -212,7 +212,7 @@ class JobHideApiTest extends SpyBeansIntegrationTestBase {
     long applied = ApplicationFixture.insert(jdbc, id, workerId, "APPLIED");
     long accepted = ApplicationFixture.insert(jdbc, id, worker2Id, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, accepted, worker2Id, today.plusDays(3));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", id);
 
     hide(id, admin, BODY).andExpect(status().isOk());
 
@@ -275,7 +275,7 @@ class JobHideApiTest extends SpyBeansIntegrationTestBase {
             "OPEN",
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(today.minusDays(1), today.plusDays(1)));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", id);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", id);
     ApplicationFixture.insert(jdbc, id, appliedWorkerId, "APPLIED");
     long accepted = ApplicationFixture.insert(jdbc, id, acceptedWorker, "ACCEPTED");
     jdbc.update(
@@ -291,7 +291,9 @@ class JobHideApiTest extends SpyBeansIntegrationTestBase {
     return Map.of(
         "job",
         jdbc.queryForObject(
-            "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId),
+            "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+            Integer.class,
+            jobId),
         "applications",
         jdbc.queryForList(
             "SELECT status, canceled_by, cancel_reason, canceled_at FROM job_application"

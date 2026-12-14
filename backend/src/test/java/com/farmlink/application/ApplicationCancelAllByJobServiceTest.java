@@ -40,6 +40,8 @@ class ApplicationCancelAllByJobServiceTest {
   private static final long JOB_ID = 5L;
   private static final long POSTER_ID = 7L;
   private static final String REASON = "비가 와서 취소합니다.";
+  private static final List<LocalDate> DATES =
+      List.of(LocalDate.of(2031, 4, 3), LocalDate.of(2031, 4, 4));
   private static final LocalDate TODAY = LocalDate.of(2031, 4, 1);
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final Clock CLOCK =
@@ -63,13 +65,13 @@ class ApplicationCancelAllByJobServiceTest {
   @Test
   @DisplayName("[JOB-05] 정원이 찬 공고를 취소해도 재오픈하지 않는다: 공고가 CANCELED로 읽혀 accepted_count만 줄인다")
   void doesNotReopen() {
-    JobPost canceled = job(JobStatus.CANCELED, 2);
+    JobPost canceled = job(JobStatus.CANCELED);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(canceled);
     stubActive(List.of(application(11, 21, ApplicationStatus.ACCEPTED)));
 
     service.cancelAllByJob(JOB_ID, NOW, REASON);
 
-    verify(jobService).decreaseAccepted(canceled, TODAY);
+    verify(jobService).decreaseAccepted(canceled, DATES, TODAY);
     verify(mapper).cancel(11L, CanceledBy.POSTER, NOW, REASON);
   }
 
@@ -77,7 +79,7 @@ class ApplicationCancelAllByJobServiceTest {
   @DisplayName(
       "[JOB-05] 잠금 순서: job FOR UPDATE, member FOR SHARE(한 번에 id 오름차순), 지원 FOR UPDATE, PENDING 근무 FOR UPDATE, 근무 처리")
   void locksInOrder() {
-    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN, 1));
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
     List<JobApplication> active =
         List.of(
             application(11, 30, ApplicationStatus.APPLIED),
@@ -118,7 +120,7 @@ class ApplicationCancelAllByJobServiceTest {
                 .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
             new ApplicationItemConverter(),
             passedMidnight);
-    JobPost job = job(JobStatus.CANCELED, 1);
+    JobPost job = job(JobStatus.CANCELED);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
     stubActive(
         List.of(
@@ -132,13 +134,13 @@ class ApplicationCancelAllByJobServiceTest {
     verify(mapper).cancel(12L, CanceledBy.POSTER, beforeMidnight, REASON);
     verify(mapper).attendPendingBefore(12L, TODAY, beforeMidnight);
     verify(mapper).deletePendingFrom(12L, TODAY);
-    verify(jobService).decreaseAccepted(job, TODAY);
+    verify(jobService).decreaseAccepted(job, DATES, TODAY);
   }
 
   @Test
   @DisplayName("[JOB-05] APPLIED 지원은 근무와 accepted_count를 건드리지 않고 CANCELED(POSTER)로 바꾼다")
   void appliedOnlyChangesApplication() {
-    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN, 0));
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
     stubActive(List.of(application(11, 30, ApplicationStatus.APPLIED)));
 
     service.cancelAllByJob(JOB_ID, NOW, REASON);
@@ -146,20 +148,20 @@ class ApplicationCancelAllByJobServiceTest {
     verify(mapper).cancel(11L, CanceledBy.POSTER, NOW, REASON);
     verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
-    verify(jobService, never()).decreaseAccepted(any(), any());
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
   private void stubActive(List<JobApplication> active) {
+    active.forEach(a -> when(mapper.findWorkDates(a.getId())).thenReturn(DATES));
     when(mapper.findActiveByJob(JOB_ID)).thenReturn(active);
     when(mapper.findActiveByJobForUpdate(JOB_ID)).thenReturn(active);
   }
 
-  private static JobPost job(JobStatus status, int acceptedCount) {
+  private static JobPost job(JobStatus status) {
     JobPost post = new JobPost();
     ReflectionTestUtils.setField(post, "id", JOB_ID);
     ReflectionTestUtils.setField(post, "posterId", POSTER_ID);
     ReflectionTestUtils.setField(post, "status", status);
-    ReflectionTestUtils.setField(post, "acceptedCount", acceptedCount);
     return post;
   }
 

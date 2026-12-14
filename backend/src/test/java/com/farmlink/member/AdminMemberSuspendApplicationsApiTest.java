@@ -90,9 +90,9 @@ class AdminMemberSuspendApplicationsApiTest extends IntegrationTestBase {
       "[MEM-06] (E-05) 정지 대상의 ACCEPTED 지원과 정지 대상 공고의 ACCEPTED 지원은 ACCEPTED로 남고 accepted_count도 그대로다")
   void keepsAccepted() throws Exception {
     long ownJob = openJobOf(targetId);
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", ownJob);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", ownJob);
     long othersJob = openJobOf(otherId);
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", othersJob);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", othersJob);
     long onOwnJob = ApplicationFixture.insert(jdbc, ownJob, thirdId, "ACCEPTED");
     long asWorker = ApplicationFixture.insert(jdbc, othersJob, targetId, "ACCEPTED");
 
@@ -142,7 +142,10 @@ class AdminMemberSuspendApplicationsApiTest extends IntegrationTestBase {
 
     mockMvc
         .perform(
-            withToken(post("/api/jobs/{id}/applications", job)).session(login("other@farm.com")))
+            withToken(post("/api/jobs/{id}/applications", job))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, job))
+                .session(login("other@farm.com")))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -173,7 +176,9 @@ class AdminMemberSuspendApplicationsApiTest extends IntegrationTestBase {
 
   private int acceptedCount(long jobId) {
     return jdbc.queryForObject(
-        "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId);
+        "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+        Integer.class,
+        jobId);
   }
 
   private ResultActions suspend(long id) throws Exception {

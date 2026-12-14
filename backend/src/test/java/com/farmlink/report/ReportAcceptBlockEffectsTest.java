@@ -85,7 +85,7 @@ class ReportAcceptBlockEffectsTest extends SpyBeansIntegrationTestBase {
       "[RPT-06] (E-11) A가 B의 공고에 ACCEPTED 지원과 PENDING 근무를 가진 채 차단이 생기면 지원은 ACCEPTED, 근무는 PENDING, 공고 accepted_count는 1 그대로다")
   void acceptKeepsAcceptedWork() {
     long jobId = job(bId);
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long accepted = ApplicationFixture.insert(jdbc, jobId, aId, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, accepted, aId, workDate);
 
@@ -100,7 +100,9 @@ class ReportAcceptBlockEffectsTest extends SpyBeansIntegrationTestBase {
         .containsExactly("PENDING");
     assertThat(
             jdbc.queryForObject(
-                "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId))
+                "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                jobId))
         .isEqualTo(1);
   }
 

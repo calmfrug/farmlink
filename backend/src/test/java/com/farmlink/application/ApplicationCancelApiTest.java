@@ -116,7 +116,10 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId))).session(worker))
+            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobIdOf(applicationId)))
+                .session(worker))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value("APPLIED"));
   }
@@ -129,7 +132,10 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId))).session(worker))
+            withToken(post("/api/jobs/{id}/applications", jobIdOf(applicationId)))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobIdOf(applicationId)))
+                .session(worker))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value("APPLIED"));
   }

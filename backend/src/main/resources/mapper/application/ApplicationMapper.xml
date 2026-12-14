@@ -7,6 +7,26 @@
     VALUES (#{jobPostId}, #{applicantId}, #{status}, #{appliedAt})
   </insert>
 
+  <insert id="insertDates">
+    INSERT INTO job_application_date (application_id, work_date)
+    VALUES
+    <foreach collection="dates" item="d" separator=",">(#{applicationId}, #{d})</foreach>
+  </insert>
+
+  <select id="findWorkDates" resultType="java.time.LocalDate">
+    SELECT work_date FROM job_application_date
+    WHERE application_id = #{applicationId}
+    ORDER BY work_date
+  </select>
+
+  <select id="findDatesByApplications"
+          resultType="com.farmlink.application.domain.ApplicationDateRow">
+    SELECT application_id, work_date FROM job_application_date
+    WHERE application_id IN
+    <foreach collection="applicationIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY application_id, work_date
+  </select>
+
   <select id="existsActive" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_application

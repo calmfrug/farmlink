@@ -65,6 +65,7 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
     Mockito.reset(memberMapper);
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -98,7 +99,11 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
               for (MockHttpSession worker : workers) {
                 applies.add(
                     call(
-                        () -> withToken(post("/api/jobs/{id}/applications", jobId)).session(worker),
+                        () ->
+                            withToken(post("/api/jobs/{id}/applications", jobId))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(ApplicationFixture.applyBody(jdbc, jobId))
+                                .session(worker),
                         start));
               }
               return applies;
@@ -116,7 +121,11 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
     assertThat(count("job_post_id = ? AND canceled_by = 'SYSTEM'", jobId))
         .isEqualTo(results.stream().filter(r -> r.equals("201")).count());
     mockMvc
-        .perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(workers.get(0)))
+        .perform(
+            withToken(post("/api/jobs/{id}/applications", jobId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobId))
+                .session(workers.get(0)))
         .andExpect(status().isNotFound());
   }
 
@@ -290,6 +299,8 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
                     call(
                         () ->
                             withToken(post("/api/jobs/{id}/applications", jobId))
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content(ApplicationFixture.applyBody(jdbc, jobId))
                                 .session(copyOf(worker)),
                         start));
               }

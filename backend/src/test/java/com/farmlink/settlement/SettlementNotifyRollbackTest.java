@@ -38,6 +38,7 @@ class SettlementNotifyRollbackTest extends SpyBeansIntegrationTestBase {
         "DELETE FROM notification WHERE member_id IN"
             + " (SELECT id FROM member WHERE email LIKE 'notify-paid-%@farm.com')");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");

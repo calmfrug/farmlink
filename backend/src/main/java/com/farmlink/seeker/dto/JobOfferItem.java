@@ -5,7 +5,9 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import com.farmlink.seeker.domain.OfferCanceledBy;
 import com.farmlink.seeker.domain.OfferStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.List;
 
 public record JobOfferItem(
     @Schema(requiredMode = REQUIRED) Long id,
@@ -17,6 +19,7 @@ public record JobOfferItem(
     @Schema(nullable = true) OffsetDateTime canceledAt,
     @Schema(requiredMode = REQUIRED) Long seekerPostId,
     @Schema(nullable = true) Long applicationId,
+    @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) JobOfferJob job,
     @Schema(nullable = true) JobOfferPoster poster,
     @Schema(nullable = true) SeekerSummary worker,

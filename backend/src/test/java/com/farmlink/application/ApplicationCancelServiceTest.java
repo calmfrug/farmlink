@@ -44,6 +44,8 @@ class ApplicationCancelServiceTest {
   private static final long JOB_ID = 5L;
   private static final long POSTER_ID = 7L;
   private static final long WORKER_ID = 9L;
+  private static final List<LocalDate> DATES =
+      List.of(LocalDate.of(2031, 4, 1), LocalDate.of(2031, 4, 2));
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 
@@ -93,15 +95,16 @@ class ApplicationCancelServiceTest {
     verify(mapper, never()).cancel(any(), any(), any(), any());
     verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
-    verify(jobService, never()).decreaseAccepted(any(), any());
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
   @Test
   @DisplayName(
-      "[APP-02] (E-16) ACCEPTED 취소는 오늘 이전 PENDING을 ATTENDED로, 오늘 이후를 삭제하고 accepted_count를 줄인다")
+      "[APP-02] (E-16) ACCEPTED 취소는 오늘 이전 PENDING을 ATTENDED로, 오늘 이후를 삭제하고 고른 날짜의 수락 인원을 줄인다")
   void acceptedCancelProcessesSchedules() {
     JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
     when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
+    when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
 
     service.cancel(APPLICATION_ID, WORKER_ID, null);
 
@@ -109,7 +112,7 @@ class ApplicationCancelServiceTest {
     verify(mapper).attendPendingBefore(APPLICATION_ID, LocalDate.of(2031, 4, 1), now);
     verify(mapper).deletePendingFrom(APPLICATION_ID, LocalDate.of(2031, 4, 1));
     verify(mapper).cancel(APPLICATION_ID, CanceledBy.APPLICANT, now, null);
-    verify(jobService).decreaseAccepted(post, LocalDate.of(2031, 4, 1));
+    verify(jobService).decreaseAccepted(post, DATES, LocalDate.of(2031, 4, 1));
   }
 
   @Test
@@ -122,7 +125,7 @@ class ApplicationCancelServiceTest {
     verify(mapper, never()).lockPendingScheduleIds(any());
     verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
-    verify(jobService, never()).decreaseAccepted(any(), any());
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
   @Test

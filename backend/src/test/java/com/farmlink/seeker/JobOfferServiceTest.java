@@ -64,6 +64,8 @@ class JobOfferServiceTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-03-10T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDate TODAY = LocalDate.of(2031, 3, 10);
+  private static final List<LocalDate> WORK_DATES =
+      List.of(LocalDate.of(2031, 3, 15), LocalDate.of(2031, 3, 16));
 
   private final JobOfferMapper mapper = mock(JobOfferMapper.class);
   private final SeekerPostMapper seekerPostMapper = mock(SeekerPostMapper.class);
@@ -89,7 +91,7 @@ class JobOfferServiceTest {
   void offerLocksInOrder() {
     givenOfferableState();
 
-    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null));
+    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null));
 
     InOrder order = inOrder(jobService, memberService, seekerPostMapper, blockPolicy, mapper);
     order.verify(jobService).lockOwnedForUpdate(JOB_ID, POSTER_ID);
@@ -97,6 +99,7 @@ class JobOfferServiceTest {
     order.verify(seekerPostMapper).findByIdForShare(POST_ID);
     order.verify(blockPolicy).isBlocked(POSTER_ID, WORKER_ID);
     order.verify(mapper).insert(any());
+    order.verify(mapper).insertDates(any(), eq(WORK_DATES));
   }
 
   @Test
@@ -104,7 +107,7 @@ class JobOfferServiceTest {
   void offerRecordsFixedClockTime() {
     givenOfferableState();
 
-    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null));
+    service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null));
 
     ArgumentCaptor<JobOffer> inserted = ArgumentCaptor.forClass(JobOffer.class);
     verify(mapper).insert(inserted.capture());
@@ -125,7 +128,8 @@ class JobOfferServiceTest {
           return job;
         });
 
-    assertThatThrownBy(() -> crossing.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+    assertThatThrownBy(
+            () -> crossing.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -144,7 +148,8 @@ class JobOfferServiceTest {
         .when(memberService)
         .lockForShare(any(), any());
 
-    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+    assertThatThrownBy(
+            () -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> {
@@ -162,7 +167,8 @@ class JobOfferServiceTest {
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
         .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
 
-    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+    assertThatThrownBy(
+            () -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
@@ -175,7 +181,8 @@ class JobOfferServiceTest {
     givenOfferableState();
     when(blockPolicy.isBlocked(POSTER_ID, WORKER_ID)).thenReturn(true);
 
-    assertThatThrownBy(() -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, null)))
+    assertThatThrownBy(
+            () -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> {
@@ -190,7 +197,7 @@ class JobOfferServiceTest {
   @DisplayName("[SEK-03] 받은 목록에서 OPEN 공고이고 첫 작업일 전인 OFFERED 제안은 acceptable이 true다")
   void openJobBeforeFirstWorkDateIsAcceptable() {
     when(mapper.findReceivedRows(WORKER_ID, null, TODAY, 20, 0))
-        .thenReturn(List.of(row(JobStatus.OPEN, 1, TODAY.plusDays(3))));
+        .thenReturn(List.of(row(JobStatus.OPEN, 0, TODAY.plusDays(3))));
 
     JobOfferItem item = firstReceived();
 
@@ -199,10 +206,10 @@ class JobOfferServiceTest {
   }
 
   @Test
-  @DisplayName("[SEK-03] 받은 목록에서 정원이 차서 CLOSED인 공고의 OFFERED 제안은 acceptable이 false다")
+  @DisplayName("[SEK-03] 받은 목록에서 제안한 날짜가 가득 차 CLOSED인 공고의 OFFERED 제안은 acceptable이 false다")
   void fullClosedJobIsNotAcceptable() {
     when(mapper.findReceivedRows(WORKER_ID, null, TODAY, 20, 0))
-        .thenReturn(List.of(row(JobStatus.CLOSED, 3, TODAY.plusDays(3))));
+        .thenReturn(List.of(row(JobStatus.CLOSED, 1, TODAY.plusDays(3))));
 
     JobOfferItem item = firstReceived();
 
@@ -417,7 +424,8 @@ class JobOfferServiceTest {
     LocalDateTime acceptedAt = LocalDateTime.of(2031, 3, 10, 12, 0);
     JobPost job = mock(JobPost.class);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
-    when(applicationService.acceptOffered(job, WORKER_ID, acceptedAt)).thenReturn(88L);
+    when(mapper.findWorkDates(OFFER_ID)).thenReturn(WORK_DATES);
+    when(applicationService.acceptOffered(job, WORKER_ID, WORK_DATES, acceptedAt)).thenReturn(88L);
     when(mapper.acceptByWorker(OFFER_ID, 88L, acceptedAt)).thenReturn(1);
 
     service.accept(OFFER_ID, WORKER_ID);
@@ -425,7 +433,7 @@ class JobOfferServiceTest {
     InOrder order = inOrder(jobService, memberService, applicationService, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID), WORKER_ID);
-    order.verify(applicationService).acceptOffered(job, WORKER_ID, acceptedAt);
+    order.verify(applicationService).acceptOffered(job, WORKER_ID, WORK_DATES, acceptedAt);
     order.verify(mapper).acceptByWorker(OFFER_ID, 88L, acceptedAt);
   }
 
@@ -485,7 +493,8 @@ class JobOfferServiceTest {
     when(job.getStatus()).thenReturn(JobStatus.OPEN);
     when(job.getFirstWorkDate()).thenReturn(TODAY.plusDays(5));
     when(job.getHeadcount()).thenReturn(3);
-    when(job.getAcceptedCount()).thenReturn(0);
+    when(jobService.requireWorkDatesOf(JOB_ID, WORK_DATES)).thenReturn(WORK_DATES);
+    when(jobService.findFullDates(job, WORK_DATES)).thenReturn(List.of());
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(job);
     when(memberService.lockForShare(any(), any()))
         .thenAnswer(
@@ -497,7 +506,7 @@ class JobOfferServiceTest {
     when(mapper.findRowById(any(), any())).thenReturn(row(JobStatus.OPEN, 0, TODAY.plusDays(5)));
   }
 
-  private static JobOfferRow row(JobStatus jobStatus, int acceptedCount, LocalDate firstWorkDate) {
+  private static JobOfferRow row(JobStatus jobStatus, int fullDateCount, LocalDate firstWorkDate) {
     LocalDateTime at = LocalDateTime.of(2031, 3, 5, 9, 0);
     return new JobOfferRow(
         1L,
@@ -519,7 +528,9 @@ class JobOfferServiceTest {
         firstWorkDate.toString(),
         120000,
         3,
-        acceptedCount,
+        fullDateCount > 0 ? 0 : 2,
+        firstWorkDate.toString(),
+        fullDateCount,
         POSTER_ID,
         "구인자",
         null,

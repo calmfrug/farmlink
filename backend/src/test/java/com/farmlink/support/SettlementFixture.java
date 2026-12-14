@@ -51,6 +51,13 @@ public final class SettlementFixture {
               .toArray());
     }
     jdbc.update(
+        "INSERT INTO job_application_date (application_id, work_date)"
+            + " SELECT a.id, d.work_date FROM job_application a"
+            + " JOIN job_post_date d ON d.job_post_id = a.job_post_id"
+            + " WHERE a.job_post_id = ? AND NOT EXISTS ("
+            + "SELECT 1 FROM job_application_date x WHERE x.application_id = a.id)",
+        jobId);
+    jdbc.update(
         "INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days,"
             + " amount, status, created_at)"
             + " SELECT a.id, ?, ?, 100000, 1, 100000, 'UNPAID', ? FROM job_application a"

@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
+import com.farmlink.admin.dto.StatsRequest;
 import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
@@ -74,6 +75,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
     jdbc.update("UPDATE common_code SET use_yn = 'Y' WHERE group_code = 'REGION' AND code = '50'");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -226,7 +228,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
                 .containsEntry("posted_count", 1)
                 .containsEntry("application_count", 0)
                 .containsEntry("settlement_amount", 0L));
-    jdbc.update("UPDATE job_post SET accepted_count = 3 WHERE id = ?", first);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ?", first);
     long second = job("COMPLETED", TARGET, 5, 2);
     ApplicationFixture.insert(jdbc, second, worker(), "APPLIED", TARGET.atTime(10, 0));
     settlement(second, 120000, 1, TARGET.atTime(18, 0));
@@ -275,17 +277,47 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
         .satisfies(row -> assertThat(row).containsEntry("posted_count", 1));
   }
 
+  @Test
+  @DisplayName(
+      "[ADM-02] 작업일 3일·모집 인원 2인 공고에서 날짜별 수락 인원이 2, 1, 0이면 집계 뒤 통계의 headcountSum은 6, acceptedCount는 3, matchRate는 50.0이다")
+  void statsCountHeadcountAndAcceptedPerDate() {
+    long id =
+        JobFixture.insert(
+            jdbc,
+            poster,
+            "OPEN",
+            CREATED_AT,
+            List.of(TARGET, TARGET.plusDays(1), TARGET.plusDays(2)));
+    jdbc.update("UPDATE job_post SET headcount = 2 WHERE id = ?", id);
+    int accepted = 2;
+    for (LocalDate date : List.of(TARGET, TARGET.plusDays(1), TARGET.plusDays(2))) {
+      jdbc.update(
+          "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ? AND work_date = ?",
+          accepted--,
+          id,
+          date);
+    }
+
+    adminStatsService.aggregate(TARGET);
+
+    assertThat(adminStatsService.getStats(new StatsRequest(TARGET, TARGET, "47")))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.headcountSum()).isEqualTo(6);
+          assertThat(row.acceptedCount()).isEqualTo(3);
+          assertThat(row.matchRate()).isEqualTo(50.0);
+        });
+  }
+
   private AdminStatsService spiedAdminStatsService() {
     return AopTestUtils.getUltimateTargetObject(adminStatsService);
   }
 
   private long job(String status, LocalDate workDate, int headcount, int acceptedCount) {
     long id = JobFixture.insert(jdbc, poster, status, CREATED_AT, List.of(workDate));
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, id);
     jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        acceptedCount,
-        id);
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", acceptedCount, id);
     return id;
   }
 

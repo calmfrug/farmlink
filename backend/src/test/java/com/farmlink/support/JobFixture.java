@@ -47,6 +47,24 @@ public final class JobFixture {
     return id;
   }
 
+  public static void setAcceptedCount(JdbcTemplate jdbc, long jobId, int count) {
+    jdbc.update("UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", count, jobId);
+  }
+
+  public static void fill(JdbcTemplate jdbc, long jobId) {
+    jdbc.update(
+        "UPDATE job_post_date d JOIN job_post j ON j.id = d.job_post_id"
+            + " SET d.accepted_count = j.headcount WHERE j.id = ?",
+        jobId);
+  }
+
+  public static int acceptedCount(JdbcTemplate jdbc, long jobId) {
+    return jdbc.queryForObject(
+        "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+        Integer.class,
+        jobId);
+  }
+
   public static long insert(JdbcTemplate jdbc, long posterId, String status) {
     return insert(
         jdbc,

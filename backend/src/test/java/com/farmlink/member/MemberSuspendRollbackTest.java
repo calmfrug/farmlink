@@ -37,6 +37,7 @@ class MemberSuspendRollbackTest extends IntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");

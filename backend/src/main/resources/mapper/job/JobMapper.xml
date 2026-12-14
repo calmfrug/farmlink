@@ -24,7 +24,8 @@
   <select id="findDetailRow" resultType="com.farmlink.job.domain.JobDetailRow">
     SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
            c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
-           j.address, j.start_time, j.end_time, j.headcount, j.accepted_count, j.daily_wage,
+           j.address, j.start_time, j.end_time, j.headcount,
+           (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount, j.daily_wage,
            j.description, j.first_work_date, j.last_work_date, j.status, j.hidden_reason,
            j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
            m.grade_code AS poster_grade_code,
@@ -41,6 +42,14 @@
 
   <select id="findWorkDates" resultType="java.time.LocalDate">
     SELECT work_date FROM job_post_date WHERE job_post_id = #{jobPostId} ORDER BY work_date
+  </select>
+
+  <select id="findDateSlots" resultType="com.farmlink.job.dto.DateSlot">
+    SELECT d.work_date, d.accepted_count, j.headcount - d.accepted_count AS remaining
+    FROM job_post_date d
+    JOIN job_post j ON j.id = d.job_post_id
+    WHERE d.job_post_id = #{jobPostId}
+    ORDER BY d.work_date
   </select>
 
   <select id="findViewRow" resultType="com.farmlink.job.domain.JobViewRow">
@@ -67,7 +76,9 @@
     c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
     j.first_work_date, j.last_work_date,
     (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
-    j.daily_wage, j.headcount, j.accepted_count, j.status, j.poster_id,
+    j.daily_wage, j.headcount,
+    (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount,
+    j.status, j.poster_id,
     m.name AS poster_name, m.grade_code AS poster_grade_code,
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
     <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
@@ -190,7 +201,7 @@
 
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, accepted_count, daily_wage, description, first_work_date,
+           end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
@@ -199,7 +210,7 @@
 
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, accepted_count, daily_wage, description, first_work_date,
+           end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
@@ -260,11 +271,30 @@
     WHERE id = #{id}
   </update>
 
-  <update id="updateAccepted">
-    UPDATE job_post
-    SET accepted_count = #{acceptedCount}, status = #{status}, updated_at = #{now}
-    WHERE id = #{id}
+  <update id="updateStatus">
+    UPDATE job_post SET status = #{status}, updated_at = #{now} WHERE id = #{id}
   </update>
+
+  <update id="addAccepted">
+    UPDATE job_post_date
+    SET accepted_count = accepted_count + #{delta}
+    WHERE job_post_id = #{jobPostId} AND work_date IN
+    <foreach collection="dates" item="d" open="(" separator="," close=")">#{d}</foreach>
+  </update>
+
+  <select id="findFullDates" resultType="java.time.LocalDate">
+    SELECT work_date FROM job_post_date
+    WHERE job_post_id = #{jobPostId} AND accepted_count &gt;= #{headcount}
+      AND work_date IN
+      <foreach collection="dates" item="d" open="(" separator="," close=")">#{d}</foreach>
+    ORDER BY work_date
+  </select>
+
+  <select id="existsVacantDate" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_post_date
+      WHERE job_post_id = #{jobPostId} AND accepted_count &lt; #{headcount})
+  </select>
 
   <select id="findStoredNames" resultType="string">
     SELECT stored_name FROM job_post_file WHERE job_post_id = #{jobPostId} ORDER BY id
@@ -312,6 +342,12 @@
       SELECT 1 FROM job_application
       WHERE job_post_id = #{jobPostId} AND status = 'ACCEPTED'
     )
+  </select>
+
+  <select id="existsFinishedApplication" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application
+      WHERE job_post_id = #{jobPostId} AND status IN ('COMPLETED', 'NO_SHOW'))
   </select>
 
   <update id="complete">

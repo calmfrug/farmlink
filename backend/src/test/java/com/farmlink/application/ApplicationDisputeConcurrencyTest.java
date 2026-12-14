@@ -51,6 +51,7 @@ class ApplicationDisputeConcurrencyTest extends SpyBeansIntegrationTestBase {
   void cleanUp() {
     jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -66,7 +67,7 @@ class ApplicationDisputeConcurrencyTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.reportedNoShow(jdbc, applicationId, workerId, today, "SELF");
     long scheduleId = WorkScheduleFixture.idOf(jdbc, applicationId, today);

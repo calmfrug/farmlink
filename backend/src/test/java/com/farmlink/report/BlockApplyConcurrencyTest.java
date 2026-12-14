@@ -2,6 +2,7 @@ package com.farmlink.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.dto.ApplyRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.report.dto.ProcessRequest;
@@ -39,6 +40,7 @@ class BlockApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
     jdbc.update("UPDATE report SET block_id = NULL");
     jdbc.update("DELETE FROM member_block");
     jdbc.update("DELETE FROM report");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -52,18 +54,14 @@ class BlockApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
     long aId = MemberFixture.insert(jdbc, encoder, "bac-a@farm.com", "USER", "ACTIVE");
     long bId = MemberFixture.insert(jdbc, encoder, "bac-b@farm.com", "USER", "ACTIVE");
     long adminId = MemberFixture.insert(jdbc, encoder, "bac-admin@farm.com", "ADMIN", "ACTIVE");
+    LocalDate workDate = LocalDate.now(clock).plusDays(5);
     long jobId =
-        JobFixture.insert(
-            jdbc,
-            bId,
-            "OPEN",
-            LocalDateTime.of(2031, 3, 1, 9, 0),
-            List.of(LocalDate.now(clock).plusDays(5)));
+        JobFixture.insert(jdbc, bId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDate));
     long reportId = ReportFixture.insert(jdbc, aId, bId, LocalDateTime.of(2031, 3, 30, 9, 0));
 
     List<ErrorCode> outcomes =
         runTogether(
-            () -> applicationService.apply(jobId, aId),
+            () -> applicationService.apply(jobId, aId, new ApplyRequest(List.of(workDate))),
             () -> reportService.accept(reportId, new ProcessRequest(COMMENT), adminId));
 
     ErrorCode applyOutcome = outcomes.get(0);

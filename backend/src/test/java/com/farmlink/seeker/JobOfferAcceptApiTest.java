@@ -2,6 +2,7 @@ package com.farmlink.seeker;
 
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -307,13 +308,133 @@ class JobOfferAcceptApiTest extends JobOfferApiBase {
                 "OFFER_DECLINED", "\"사과 수확 일손\" 공고로 보낸 제안을 구직자가 거절했어요."));
   }
 
+  @Test
+  @DisplayName(
+      "[SEK-04] 2일을 제안한 OFFERED 제안을 수락하면 지원 ACCEPTED의 workDates가 그 2일이고 근무 2행이며 그 2일의 수락 인원만 1씩 늘고 구인자에게 OFFER_ACCEPTED 알림이 생긴다")
+  void acceptUsesOfferedDatesOnly() throws Exception {
+    List<LocalDate> dates = List.of(TODAY.plusDays(5), TODAY.plusDays(6), TODAY.plusDays(7));
+    long job = jobWith(3, 0, dates);
+    long offerId =
+        JobOfferFixture.insert(
+            jdbc, job, postId, posterId, workerId, "OFFERED", List.of(dates.get(0), dates.get(2)));
+
+    mockMvc
+        .perform(acceptRequest(worker, offerId))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.workDates")
+                .value(contains(dates.get(0).toString(), dates.get(2).toString())));
+
+    long applicationId = applicationIdOf(offerId);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM job_application_date WHERE application_id = ? ORDER BY"
+                    + " work_date",
+                String.class,
+                applicationId))
+        .containsExactly(dates.get(0).toString(), dates.get(2).toString());
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM work_schedule WHERE application_id = ?",
+                Integer.class,
+                applicationId))
+        .isEqualTo(2);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY"
+                    + " work_date",
+                Integer.class,
+                job))
+        .containsExactly(1, 0, 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id = ? AND type = 'OFFER_ACCEPTED'"
+                    + " AND application_id = ?",
+                Integer.class,
+                posterId,
+                applicationId))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[SEK-04] 제안한 날짜 중 하나가 그사이 가득 차면 409 HEADCOUNT_FULL이고 제안은 OFFERED이며 지원·근무가 생기지 않는다")
+  void offeredDateFilledMeanwhile() throws Exception {
+    List<LocalDate> dates = List.of(TODAY.plusDays(5), TODAY.plusDays(6));
+    long job = jobWith(3, 0, dates);
+    long offerId = JobOfferFixture.insert(jdbc, job, postId, posterId, workerId, "OFFERED", dates);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        dates.get(1));
+
+    mockMvc
+        .perform(acceptRequest(worker, offerId))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("HEADCOUNT_FULL"));
+
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId))
+        .isEqualTo("OFFERED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ?", Integer.class, job))
+        .isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class)).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-04] 제안한 날짜가 구직자의 다른 수락 근무와 겹치면 409 SCHEDULE_CONFLICT이고 수락 인원이 그대로이며 제안은 OFFERED다")
+  void offeredDateConflictsWithOtherSchedule() throws Exception {
+    List<LocalDate> dates = List.of(TODAY.plusDays(5), TODAY.plusDays(6));
+    long job = jobWith(3, 0, dates);
+    long otherJob = jobWith(3, 1, List.of(dates.get(1)));
+    long accepted = ApplicationFixture.insert(jdbc, otherJob, workerId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, accepted, workerId, dates.get(1));
+    long offerId = JobOfferFixture.insert(jdbc, job, postId, posterId, workerId, "OFFERED", dates);
+
+    mockMvc
+        .perform(acceptRequest(worker, offerId))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("SCHEDULE_CONFLICT"));
+
+    assertThat(acceptedCount(job)).isZero();
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId))
+        .isEqualTo("OFFERED");
+  }
+
+  @Test
+  @DisplayName("[SEK-04] 받은 제안 목록에서 제안한 날짜가 모두 열린 제안은 acceptable이 true, 하나가 가득 찬 제안은 false다")
+  void acceptableFollowsOfferedDates() throws Exception {
+    List<LocalDate> dates = List.of(TODAY.plusDays(5), TODAY.plusDays(6));
+    long openJob = jobWith(3, 0, dates);
+    long fullDateJob = jobWith(3, 0, dates);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        fullDateJob,
+        dates.get(1));
+    long openOffer =
+        JobOfferFixture.insert(
+            jdbc, openJob, postId, posterId, workerId, "OFFERED", List.of(dates.get(0)));
+    long fullOffer =
+        JobOfferFixture.insert(jdbc, fullDateJob, postId, posterId, workerId, "OFFERED", dates);
+
+    mockMvc
+        .perform(get("/api/offers/received").session(worker))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].acceptable".formatted(openOffer))
+                .value(contains(true)))
+        .andExpect(
+            jsonPath("$.content[?(@.id==%d)].acceptable".formatted(fullOffer))
+                .value(contains(false)));
+  }
+
   private long jobWith(int headcount, int accepted, List<LocalDate> dates) {
     long job = JobFixture.insert(jdbc, posterId, "OPEN", CREATED_AT, dates);
-    jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        accepted,
-        job);
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, job);
+    jdbc.update("UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", accepted, job);
     return job;
   }
 
@@ -324,7 +445,7 @@ class JobOfferAcceptApiTest extends JobOfferApiBase {
 
   private int acceptedCount(long job) {
     return jdbc.queryForObject(
-        "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, job);
+        "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", Integer.class, job);
   }
 
   private String jobStatus(long job) {

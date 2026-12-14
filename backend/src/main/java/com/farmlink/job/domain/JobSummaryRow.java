@@ -17,7 +17,7 @@ public record JobSummaryRow(
     int workDayCount,
     int dailyWage,
     int headcount,
-    int acceptedCount,
+    int remainingHeadcount,
     JobStatus status,
     Long posterId,
     String posterName,

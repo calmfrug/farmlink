@@ -218,21 +218,45 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
     assertThat(schedules(applicationId)).hasSize(1);
   }
 
+  @Test
+  @DisplayName(
+      "[APP-02] (E-02) 모든 날짜가 차서 CLOSED인 공고에서 고른 날짜가 둘인 ACCEPTED 지원을 취소하면 공고는 OPEN이고 그 두 날짜의 수락 인원만 1씩 줄고 나머지 날짜는 그대로다")
+  void cancelDecreasesOnlyChosenDates() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(4);
+    long jobId = closedJob(1, d1, d2, d3);
+    long applicationId =
+        ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED", List.of(d1, d2));
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, d1);
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, d2);
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    assertThat(jobRow(jobId)).containsEntry("status", "OPEN");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY"
+                    + " work_date",
+                Integer.class,
+                jobId))
+        .containsExactly(0, 0, 1);
+  }
+
   private long openJob(LocalDate... dates) {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     return jobId;
   }
 
   private long closedJob(int headcount, LocalDate... dates) {
     long jobId = openJob(dates);
     jdbc.update(
-        "UPDATE job_post SET status = 'CLOSED', headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        headcount,
-        jobId);
+        "UPDATE job_post SET status = 'CLOSED', headcount = ? WHERE id = ?", headcount, jobId);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", headcount, jobId);
     return jobId;
   }
 
@@ -254,7 +278,10 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private Map<String, Object> jobRow(long jobId) {
-    return jdbc.queryForMap("SELECT status, accepted_count FROM job_post WHERE id = ?", jobId);
+    return jdbc.queryForMap(
+        "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+            + " job_post.id) AS accepted_count FROM job_post WHERE id = ?",
+        jobId);
   }
 
   private List<Map<String, Object>> schedules(long applicationId) {

@@ -92,7 +92,7 @@ class SettlementCancelApiTest extends SpyBeansIntegrationTestBase {
     long jobId = job(today.minusDays(1), today.plusDays(1));
     long a1 = accepted(jobId, workerId, today.minusDays(1), today.plusDays(1));
     long a2 = accepted(jobId, worker2, today.minusDays(1), today.plusDays(1));
-    jdbc.update("UPDATE job_post SET accepted_count = 2 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", jobId);
 
     mockMvc
         .perform(
@@ -117,7 +117,9 @@ class SettlementCancelApiTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
-    jdbc.update("UPDATE job_post SET accepted_count = accepted_count + 1 WHERE id = ?", jobId);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = accepted_count + 1 WHERE job_post_id = ?",
+        jobId);
     return jobId;
   }
 

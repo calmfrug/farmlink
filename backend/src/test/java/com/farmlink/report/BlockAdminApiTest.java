@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BlockFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -212,7 +213,10 @@ class BlockAdminApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            withToken(post("/api/jobs/{id}/applications", bJob)).session(login("ba-a@farm.com")))
+            withToken(post("/api/jobs/{id}/applications", bJob))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, bJob))
+                .session(login("ba-a@farm.com")))
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.status").value("APPLIED"));
   }

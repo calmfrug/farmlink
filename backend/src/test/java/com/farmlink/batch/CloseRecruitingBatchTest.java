@@ -73,6 +73,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     Mockito.reset(spiedApplicationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     BatchFixture.deleteExecutionsAndStats(jdbc);
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -186,7 +187,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[BAT-01] (E-14) 정원이 차서 이미 CLOSED이고 첫 작업일이 지난 공고의 APPLIED 지원도 배치 실행 뒤 SYSTEM 취소된다")
   void appliedOfStartedClosedJobIsCanceledBySystem() {
     long job = job("CLOSED", TARGET.minusDays(1));
-    jdbc.update("UPDATE job_post SET accepted_count = headcount WHERE id = ?", job);
+    JobFixture.fill(jdbc, job);
     long applied = ApplicationFixture.insert(jdbc, job, worker, "APPLIED");
 
     JobExecution execution = runAndWait(TARGET);
@@ -219,7 +220,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[BAT-01] (E-14) 마감된 공고의 accepted_count는 배치 실행 전과 같다")
   void closingKeepsAcceptedCount() {
     long job = job("OPEN", TARGET);
-    jdbc.update("UPDATE job_post SET accepted_count = 2 WHERE id = ?", job);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", job);
     ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
     ApplicationFixture.insert(jdbc, job, otherWorker, "ACCEPTED");
     long applied =
@@ -391,12 +392,14 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
   private int acceptedCount(long id) {
     return jdbc.queryForObject(
-        "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, id);
+        "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", Integer.class, id);
   }
 
   private Map<String, Object> jobRow(long id) {
     return jdbc.queryForMap(
-        "SELECT status, accepted_count, updated_at FROM job_post WHERE id = ?", id);
+        "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+            + " job_post.id) AS accepted_count, updated_at FROM job_post WHERE id = ?",
+        id);
   }
 
   private Map<String, Object> application(long id) {

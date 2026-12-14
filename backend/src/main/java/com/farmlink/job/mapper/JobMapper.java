@@ -7,10 +7,12 @@ import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobView;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -92,11 +94,24 @@ public interface JobMapper {
 
   JobPost findPostForShare(@Param("id") Long id);
 
-  int updateAccepted(
-      @Param("id") Long id,
-      @Param("acceptedCount") int acceptedCount,
-      @Param("status") JobStatus status,
-      @Param("now") LocalDateTime now);
+  int updateStatus(
+      @Param("id") Long id, @Param("status") JobStatus status, @Param("now") LocalDateTime now);
+
+  int addAccepted(
+      @Param("jobPostId") Long jobPostId,
+      @Param("dates") Collection<LocalDate> dates,
+      @Param("delta") int delta);
+
+  List<LocalDate> findFullDates(
+      @Param("jobPostId") Long jobPostId,
+      @Param("headcount") int headcount,
+      @Param("dates") Collection<LocalDate> dates);
+
+  boolean existsVacantDate(@Param("jobPostId") Long jobPostId, @Param("headcount") int headcount);
+
+  List<DateSlot> findDateSlots(@Param("jobPostId") Long jobPostId);
+
+  boolean existsFinishedApplication(@Param("jobPostId") Long jobPostId);
 
   int updatePost(JobPost post);
 

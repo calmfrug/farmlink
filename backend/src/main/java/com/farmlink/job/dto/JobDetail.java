@@ -39,6 +39,7 @@ public record JobDetail(
     @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     @Schema(nullable = true) String description,
     @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
+    @Schema(requiredMode = REQUIRED) List<DateSlot> dateSlots,
     @Schema(requiredMode = REQUIRED) List<JobFileItem> files,
     @Schema(requiredMode = REQUIRED) JobPosterSummary poster,
     @Schema(nullable = true) String hiddenReason,

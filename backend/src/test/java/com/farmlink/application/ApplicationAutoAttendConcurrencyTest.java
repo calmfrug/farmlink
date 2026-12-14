@@ -59,6 +59,7 @@ class ApplicationAutoAttendConcurrencyTest extends SpyBeansIntegrationTestBase {
   void cleanUp() {
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -80,7 +81,7 @@ class ApplicationAutoAttendConcurrencyTest extends SpyBeansIntegrationTestBase {
             "CLOSED",
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(LAST_DAY.minusDays(1), LAST_DAY));
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.attended(jdbc, applicationId, workerId, LAST_DAY.minusDays(1), "POSTER");
     WorkScheduleFixture.pending(jdbc, applicationId, workerId, LAST_DAY);

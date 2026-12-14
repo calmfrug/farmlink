@@ -11,22 +11,26 @@ import com.farmlink.common.rating.RatingAverage;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.util.List;
 import org.springframework.stereotype.Component;
 
 @Component
 public class ApplicationItemConverter {
 
-  public ApplicationItem toWorkerItem(ApplicationRow row, LocalDate today) {
+  public ApplicationItem toWorkerItem(
+      ApplicationRow row, LocalDate today, List<LocalDate> workDates) {
     return toItem(
         row,
         new ApplicationPosterSummary(row.posterId(), row.posterName(), row.posterPhone()),
         null,
         row.applicantReviewWritten(),
         ReviewEligibility.mayReview(row.status(), false),
-        today);
+        today,
+        workDates);
   }
 
-  public ApplicationItem toPosterItem(ApplicationRow row, LocalDate today) {
+  public ApplicationItem toPosterItem(
+      ApplicationRow row, LocalDate today, List<LocalDate> workDates) {
     return toItem(
         row,
         null,
@@ -40,7 +44,8 @@ public class ApplicationItemConverter {
             row.applicantNoShowCount90d()),
         row.posterReviewWritten(),
         ReviewEligibility.mayReview(row.status(), true),
-        today);
+        today,
+        workDates);
   }
 
   private ApplicationItem toItem(
@@ -49,7 +54,8 @@ public class ApplicationItemConverter {
       ApplicationApplicantSummary applicant,
       boolean reviewWritten,
       boolean mayReview,
-      LocalDate today) {
+      LocalDate today,
+      List<LocalDate> workDates) {
     boolean reviewable =
         mayReview && !reviewWritten && ReviewEligibility.isWindowOpen(row.finishedAt(), today);
     return new ApplicationItem(
@@ -63,6 +69,7 @@ public class ApplicationItemConverter {
         offset(row.finishedAt()),
         row.cancelReason(),
         row.rejectReason(),
+        workDates,
         new ApplicationJobSummary(
             row.jobId(),
             row.jobTitle(),

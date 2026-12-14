@@ -204,7 +204,7 @@ class OpenApiExportTest extends IntegrationTestBase {
 
     assertThat(required(schemas, "ApplicationItem"))
         .containsExactlyInAnyOrder(
-            "id", "status", "appliedAt", "job", "reviewable", "myReviewWritten");
+            "id", "status", "appliedAt", "job", "reviewable", "myReviewWritten", "workDates");
     assertThat(required(schemas, "ApplicationJobSummary"))
         .containsExactlyInAnyOrder(
             "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage");

@@ -14,7 +14,7 @@ FROM seq;
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
-     headcount, accepted_count, daily_wage, first_work_date, last_work_date, status,
+     headcount, daily_wage, first_work_date, last_work_date, status,
      completed_at, created_at, updated_at)
 WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10000),
      post AS (
@@ -36,7 +36,7 @@ SELECT (SELECT MIN(id) FROM member WHERE email LIKE 'perf-poster%') + n % 1000,
            'ONION', 'RICE', 'ETC'),
        ELT(n % 6 + 1, 'HARVEST', 'SOW_PLANT', 'THINNING', 'WEEDING', 'PACKING', 'ETC'),
        '성능 확인용 주소', '08:00:00', '17:00:00',
-       n % 10 + 1, 0, 100000 + (n % 50) * 1000,
+       n % 10 + 1, 100000 + (n % 50) * 1000,
        CASE WHEN status IN ('CLOSED', 'COMPLETED') THEN CURDATE() - INTERVAL (n % 60 + 3) DAY
             ELSE CURDATE() + INTERVAL (n % 60 + 1) DAY END,
        CASE WHEN status IN ('CLOSED', 'COMPLETED') THEN CURDATE() - INTERVAL (n % 60 + 3 - n % 3) DAY

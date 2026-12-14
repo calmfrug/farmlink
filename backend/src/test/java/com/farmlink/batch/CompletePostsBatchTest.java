@@ -66,6 +66,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -271,7 +272,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
 
   private long accepted(long job, List<LocalDate> workDates) {
     long worker = worker();
-    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", job);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", job);
     long application = ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
     for (LocalDate date : workDates) {
       WorkScheduleFixture.pending(jdbc, application, worker, date);
@@ -289,7 +290,9 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
 
   private Map<String, Object> jobRow(long id) {
     return jdbc.queryForMap(
-        "SELECT status, accepted_count, completed_at, updated_at FROM job_post WHERE id = ?", id);
+        "SELECT status, (SELECT MAX(accepted_count) FROM job_post_date d WHERE d.job_post_id ="
+            + " job_post.id) AS accepted_count, completed_at, updated_at FROM job_post WHERE id = ?",
+        id);
   }
 
   private String applicationStatus(long id) {

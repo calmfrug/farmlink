@@ -73,7 +73,11 @@ class ApplicationNotificationApiTest extends SpyBeansIntegrationTestBase {
     long jobId = job("OPEN", 3, 0);
 
     mockMvc
-        .perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(worker))
+        .perform(
+            withToken(post("/api/jobs/{id}/applications", jobId))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(ApplicationFixture.applyBody(jdbc, jobId))
+                .session(worker))
         .andExpect(status().isCreated());
 
     long applicationId =
@@ -247,11 +251,9 @@ class ApplicationNotificationApiTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today.plusDays(3)));
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, jobId);
     jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        acceptedCount,
-        jobId);
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", acceptedCount, jobId);
     return jobId;
   }
 

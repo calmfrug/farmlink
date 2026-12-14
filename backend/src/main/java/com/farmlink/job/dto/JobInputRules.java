@@ -14,6 +14,7 @@ public final class JobInputRules {
   public static final String WORK_DATES_EMPTY_MESSAGE = "작업일을 1일 이상 고르세요.";
   public static final String WORK_DATES_TOO_MANY_MESSAGE = "작업일은 최대 14일까지 고르세요.";
   public static final String WORK_DATES_RANGE_MESSAGE = "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.";
+  public static final String WORK_DATES_NOT_OF_JOB_MESSAGE = "공고의 작업일이 아닌 날짜가 있습니다. 날짜를 다시 고르세요.";
   public static final String WORK_DATES_DUPLICATE_MESSAGE = "같은 날짜가 두 번 들어 있습니다. 중복을 지우세요.";
 
   public static final String SEARCH_DATE_RANGE_MESSAGE = PeriodRules.PERIOD_ORDER_MESSAGE;

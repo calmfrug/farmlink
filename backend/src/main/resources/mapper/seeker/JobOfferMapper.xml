@@ -9,6 +9,16 @@
       (#{jobPostId}, #{seekerPostId}, #{posterId}, #{workerId}, #{status}, #{message}, #{offeredAt})
   </insert>
 
+  <insert id="insertDates">
+    INSERT INTO job_offer_date (offer_id, work_date)
+    VALUES
+    <foreach collection="dates" item="d" separator=",">(#{offerId}, #{d})</foreach>
+  </insert>
+
+  <select id="findWorkDates" resultType="java.time.LocalDate">
+    SELECT work_date FROM job_offer_date WHERE offer_id = #{offerId} ORDER BY work_date
+  </select>
+
   <sql id="offerColumns">
     id, job_post_id, seeker_post_id, poster_id, worker_id, status, message, offered_at
   </sql>
@@ -103,7 +113,12 @@
     j.id AS job_id, j.title AS job_title, j.status AS job_status, j.region_code,
     r.code_name AS region_name, j.first_work_date, j.last_work_date,
     GROUP_CONCAT(d.work_date ORDER BY d.work_date) AS work_dates, j.daily_wage, j.headcount,
-    j.accepted_count,
+    MAX(j.headcount - d.accepted_count) AS remaining_headcount,
+    (SELECT GROUP_CONCAT(od.work_date ORDER BY od.work_date)
+     FROM job_offer_date od WHERE od.offer_id = o.id) AS offer_dates,
+    (SELECT COUNT(*) FROM job_offer_date od
+     JOIN job_post_date fd ON fd.job_post_id = j.id AND fd.work_date = od.work_date
+     WHERE od.offer_id = o.id AND fd.accepted_count >= j.headcount) AS full_offer_date_count,
     m.id AS party_id, m.name AS party_name, m.grade_code AS party_grade_code,
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS party_rating_sum,
     <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="m.id"/></include> AS party_review_count,

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -38,6 +39,7 @@ class ApplicationApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
   @AfterEach
   void cleanUp() {
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -88,7 +90,11 @@ class ApplicationApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
       start.await();
       var response =
           mockMvc
-              .perform(withToken(post("/api/jobs/{id}/applications", jobId)).session(worker))
+              .perform(
+                  withToken(post("/api/jobs/{id}/applications", jobId))
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(ApplicationFixture.applyBody(jdbc, jobId))
+                      .session(worker))
               .andReturn()
               .getResponse();
       String body = response.getContentAsString();

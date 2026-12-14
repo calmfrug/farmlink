@@ -89,6 +89,7 @@ public class JobOfferService {
   public JobOfferItem offer(Long seekerPostId, Long posterId, JobOfferRequest request) {
     Long workerId = requireViewablePost(seekerPostId, posterId).getMemberId();
     JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
+    List<LocalDate> workDates = jobService.requireWorkDatesOf(job.getId(), request.workDates());
     LocalDateTime now = now();
     LocalDate today = now.toLocalDate();
     List<MemberLock> locks = memberService.lockForShare(List.of(posterId, workerId), posterId);
@@ -99,7 +100,7 @@ public class JobOfferService {
     if (!post.isInProgress(today) || !isActive(locks, workerId)) {
       throw invalidState(NOT_ACCEPTING);
     }
-    requireOfferable(job, today);
+    requireOfferable(job, workDates, today);
     if (blockPolicy.isBlocked(posterId, workerId)) {
       throw new BusinessException(ErrorCode.BLOCKED, BLOCKED);
     }
@@ -108,6 +109,7 @@ public class JobOfferService {
         JobOffer.offer(
             job.getId(), seekerPostId, posterId, workerId, blankToNull(request.message()), now);
     mapper.insert(offer);
+    mapper.insertDates(offer.getId(), workDates);
     notificationService.notify(
         workerId, NotificationType.OFFER_RECEIVED, job.getId(), null, job.getTitle());
     return toItem(mapper.findRowById(offer.getId(), today), today, false);
@@ -143,7 +145,8 @@ public class JobOfferService {
     if (mapper.findById(offerId).getStatus() != OfferStatus.OFFERED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    Long applicationId = applicationService.acceptOffered(job, workerId, now);
+    Long applicationId =
+        applicationService.acceptOffered(job, workerId, mapper.findWorkDates(offerId), now);
     if (mapper.acceptByWorker(offerId, applicationId, now) == 0) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
@@ -271,14 +274,14 @@ public class JobOfferService {
         .anyMatch(lock -> lock.id().equals(memberId) && lock.status() == MemberStatus.ACTIVE);
   }
 
-  private static void requireOfferable(JobPost job, LocalDate today) {
+  private void requireOfferable(JobPost job, List<LocalDate> workDates, LocalDate today) {
     if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (!today.isBefore(job.getFirstWorkDate())) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    if (job.getAcceptedCount() >= job.getHeadcount()) {
+    if (!jobService.findFullDates(job, workDates).isEmpty()) {
       throw new BusinessException(ErrorCode.HEADCOUNT_FULL);
     }
     if (job.getStatus() == JobStatus.CLOSED) {
@@ -320,7 +323,7 @@ public class JobOfferService {
             row.lastWorkDate(),
             workDates(row.workDates()),
             row.dailyWage(),
-            row.headcount() - row.acceptedCount());
+            row.remainingHeadcount());
     JobOfferPoster poster =
         viewerIsWorker
             ? new JobOfferPoster(
@@ -344,7 +347,8 @@ public class JobOfferService {
         viewerIsWorker
             && row.status() == OfferStatus.OFFERED
             && row.jobStatus() == JobStatus.OPEN
-            && today.isBefore(row.firstWorkDate());
+            && today.isBefore(row.firstWorkDate())
+            && row.fullOfferDateCount() == 0;
     return new JobOfferItem(
         row.id(),
         row.status(),
@@ -355,6 +359,7 @@ public class JobOfferService {
         toOffset(row.canceledAt()),
         row.seekerPostId(),
         row.applicationId(),
+        workDates(row.offerDates()),
         job,
         poster,
         worker,

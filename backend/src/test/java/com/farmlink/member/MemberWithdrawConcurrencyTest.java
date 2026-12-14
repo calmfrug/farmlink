@@ -74,6 +74,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     Mockito.reset(expirer, jobMapper, memberMapper);
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");

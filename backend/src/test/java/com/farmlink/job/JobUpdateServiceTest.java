@@ -21,6 +21,7 @@ import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
@@ -108,6 +109,7 @@ class JobUpdateServiceTest {
                 TODAY.plusDays(10),
                 MemberStatus.ACTIVE));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    when(mapper.findDateSlots(JOB_ID)).thenReturn(List.of(new DateSlot(TODAY.plusDays(10), 0, 1)));
     when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
   }
 
@@ -125,7 +127,7 @@ class JobUpdateServiceTest {
     order.verify(mapper).updatePost(post);
     verifyApplied();
     verify(memberService, never()).lockForShare(any(), any());
-    verify(mapper, times(1)).findWorkDates(JOB_ID);
+    verify(mapper, times(1)).findDateSlots(JOB_ID);
   }
 
   @ParameterizedTest(name = "{0}")
@@ -178,7 +180,7 @@ class JobUpdateServiceTest {
 
     verifyApplied();
     verify(memberService, never()).lockForShare(any(), any());
-    verify(mapper, times(1)).findWorkDates(JOB_ID);
+    verify(mapper, times(1)).findDateSlots(JOB_ID);
   }
 
   @Test

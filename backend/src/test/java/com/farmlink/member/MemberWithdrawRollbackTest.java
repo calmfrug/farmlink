@@ -39,6 +39,10 @@ class MemberWithdrawRollbackTest extends IntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update(
+        "DELETE FROM job_application_date WHERE application_id IN (SELECT id FROM"
+            + " job_application WHERE applicant_id = ?)",
+        memberId);
     jdbc.update("DELETE FROM job_application WHERE applicant_id = ?", memberId);
     jdbc.update(
         "DELETE FROM job_post_date WHERE job_post_id IN"

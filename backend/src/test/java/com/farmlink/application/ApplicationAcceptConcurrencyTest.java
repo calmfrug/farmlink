@@ -43,6 +43,7 @@ class ApplicationAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
   void cleanUp() {
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
@@ -79,7 +80,9 @@ class ApplicationAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
     }
     assertThat(
             jdbc.queryForObject(
-                "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId))
+                "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                jobId))
         .isEqualTo(5);
     assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
         .isEqualTo("CLOSED");
@@ -89,6 +92,89 @@ class ApplicationAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE status = 'ACCEPTED'", Integer.class))
         .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] 같은 날짜에 자리가 1개이고 그 날짜를 고른 APPLIED 지원 100건을 동시에 수락하면 1건 성공, 99건 HEADCOUNT_FULL이고 그 날짜의 수락 인원은 모집 인원과 같다")
+  void sameDateRace() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, encoder, POSTER_EMAIL, "USER", "ACTIVE");
+    LocalDate day = LocalDate.now(clock).plusDays(3);
+    long jobId = openJob(posterId, 5, 4, day, day.plusDays(1));
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 0 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        day.plusDays(1));
+    List<Long> applicationIds = new ArrayList<>();
+    for (int i = 0; i < APPLICANTS; i++) {
+      long workerId =
+          MemberFixture.insert(jdbc, encoder, "accept-w" + i + "@farm.com", "USER", "ACTIVE");
+      applicationIds.add(ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(day)));
+    }
+    MockHttpSession poster = login(POSTER_EMAIL);
+
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<String>> futures = new ArrayList<>();
+    try (var executor = Executors.newFixedThreadPool(APPLICANTS)) {
+      for (long applicationId : applicationIds) {
+        futures.add(executor.submit(call("accept", applicationId, poster, "ACCEPTED", start)));
+      }
+      start.countDown();
+      List<String> results = new ArrayList<>();
+      for (var f : futures) results.add(f.get());
+
+      assertThat(results.stream().filter(r -> r.equals("200 ACCEPTED")).count()).isEqualTo(1);
+      assertThat(results.stream().filter(r -> r.equals("409 HEADCOUNT_FULL")).count())
+          .isEqualTo(APPLICANTS - 1);
+    }
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY"
+                    + " work_date",
+                Integer.class,
+                jobId))
+        .containsExactly(5, 0);
+    assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
+        .isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[APP-02] 서로 다른 날짜를 고른 APPLIED 지원 2건(각 날짜 자리 1개)을 동시에 수락하면 둘 다 성공한다")
+  void differentDatesBothSucceed() throws Exception {
+    long posterId = MemberFixture.insert(jdbc, encoder, POSTER_EMAIL, "USER", "ACTIVE");
+    LocalDate first = LocalDate.now(clock).plusDays(3);
+    LocalDate second = first.plusDays(1);
+    long jobId = openJob(posterId, 1, 0, first, second);
+    List<Long> applicationIds = new ArrayList<>();
+    int index = 0;
+    for (LocalDate day : List.of(first, second)) {
+      long workerId =
+          MemberFixture.insert(jdbc, encoder, "accept-w" + index++ + "@farm.com", "USER", "ACTIVE");
+      applicationIds.add(ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(day)));
+    }
+    MockHttpSession poster = login(POSTER_EMAIL);
+
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<String>> futures = new ArrayList<>();
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      for (long applicationId : applicationIds) {
+        futures.add(executor.submit(call("accept", applicationId, poster, "ACCEPTED", start)));
+      }
+      start.countDown();
+      List<String> results = new ArrayList<>();
+      for (var f : futures) results.add(f.get());
+
+      assertThat(results).containsExactly("200 ACCEPTED", "200 ACCEPTED");
+    }
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY"
+                    + " work_date",
+                Integer.class,
+                jobId))
+        .containsExactly(1, 1);
+    assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
+        .isEqualTo("CLOSED");
   }
 
   @Test
@@ -124,7 +210,9 @@ class ApplicationAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
       int expectedCount = winner.equals("ACCEPTED") ? 1 : 0;
       assertThat(
               jdbc.queryForObject(
-                  "SELECT accepted_count FROM job_post WHERE id = ?", Integer.class, jobId))
+                  "SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?",
+                  Integer.class,
+                  jobId))
           .isEqualTo(expectedCount);
       assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM work_schedule", Integer.class))
           .isEqualTo(expectedCount);
@@ -132,18 +220,16 @@ class ApplicationAcceptConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   private long openJob(long posterId, int headcount, int accepted) {
+    return openJob(posterId, headcount, accepted, LocalDate.now(clock).plusDays(3));
+  }
+
+  private long openJob(long posterId, int headcount, int accepted, LocalDate... dates) {
     long jobId =
         JobFixture.insert(
-            jdbc,
-            posterId,
-            "OPEN",
-            LocalDateTime.of(2031, 3, 1, 9, 0),
-            List.of(LocalDate.now(clock).plusDays(3)));
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, jobId);
     jdbc.update(
-        "UPDATE job_post SET headcount = ?, accepted_count = ? WHERE id = ?",
-        headcount,
-        accepted,
-        jobId);
+        "UPDATE job_post_date SET accepted_count = ? WHERE job_post_id = ?", accepted, jobId);
     return jobId;
   }
 

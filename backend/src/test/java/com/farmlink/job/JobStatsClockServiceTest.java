@@ -12,6 +12,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
@@ -94,6 +95,7 @@ class JobStatsClockServiceTest {
                 JOB_ID, POSTER_ID, JobStatus.OPEN, workDate, workDate, MemberStatus.ACTIVE));
     when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(detailRow(workDate));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(workDate));
+    when(mapper.findDateSlots(JOB_ID)).thenReturn(List.of(new DateSlot(workDate, 0, 1)));
     when(mapper.findFiles(JOB_ID)).thenReturn(List.of());
 
     service().get(JOB_ID, null, false);
