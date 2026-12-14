@@ -342,6 +342,50 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(await dialog.findByText('겹치는 날 0일 / 작업일 1일')).toBeVisible();
   });
 
+  it('[SEK-03] Given 고른 공고의 상세가 실패한 상태, When 모달, Then [제안 보내기]는 비활성이고 요청이 없으며 다시 불러오면 모든 열린 날짜로 보낼 수 있다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    let broken = true;
+    enter(
+      detailApi({
+        sent,
+        offer: () => json(201, { id: 1 }),
+        jobDetail: (id) =>
+          id === 101 && broken
+            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
+            : json(200, {
+                id,
+                workDates: WORK_DATES[id],
+                dateSlots: WORK_DATES[id].map((workDate) => ({
+                  workDate,
+                  acceptedCount: 0,
+                  remaining: 1,
+                })),
+              }),
+      }),
+    );
+    const dialog = within(await openModal(user));
+    const radio = await dialog.findByRole('radio', { name: /^겹치는 공고/ });
+    const row = radio.closest('li');
+    if (row === null) {
+      throw new Error('공고 줄이 없습니다.');
+    }
+
+    await user.click(radio);
+    const retry = await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
+
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+    expect(sent).toEqual([]);
+
+    broken = false;
+    await user.click(retry);
+    await waitFor(() => expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeEnabled());
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: WORK_DATES[101] });
+  });
+
   it('[SEK-03] Given 내 OPEN 공고가 0건, When 모달, Then 안내와 [공고 등록] 링크가 보이고 [제안 보내기]가 비활성이다', async () => {
     const user = userEvent.setup();
     enter(detailApi({ jobs: [] }));

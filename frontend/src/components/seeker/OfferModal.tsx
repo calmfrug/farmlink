@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useJobDetail } from '../../api/hooks/useJobs';
@@ -36,13 +36,25 @@ function JobOption({
   availableDates,
   selected,
   onSelect,
+  onDates,
 }: {
   job: MyJob;
   availableDates: readonly string[];
   selected: boolean;
-  onSelect: (workDates: string[]) => void;
+  onSelect: () => void;
+  onDates: (workDates: string[] | null) => void;
 }) {
   const detail = useJobDetail(job.id);
+  const slots = detail.data?.dateSlots;
+  useEffect(() => {
+    if (selected) {
+      onDates(
+        slots === undefined
+          ? null
+          : slots.filter((slot) => slot.remaining > 0).map((slot) => slot.workDate),
+      );
+    }
+  }, [selected, slots, onDates]);
   const workDates = detail.data?.workDates ?? [];
   const overlap = workDates.filter((date) => availableDates.includes(date)).length;
   return (
@@ -53,13 +65,7 @@ function JobOption({
           name="jobPostId"
           className="mt-1"
           checked={selected}
-          onChange={() =>
-            onSelect(
-              (detail.data?.dateSlots ?? [])
-                .filter((slot) => slot.remaining > 0)
-                .map((slot) => slot.workDate),
-            )
-          }
+          onChange={onSelect}
         />
         <span className="flex flex-col gap-1">
           <span className="font-semibold">{job.title}</span>
@@ -85,13 +91,13 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
   const send = useSendOffer(post.id);
   const form = useForm<OfferValues>({ message: '' }, RULES);
   const [jobPostId, setJobPostId] = useState<number | null>(null);
-  const [workDates, setWorkDates] = useState<string[]>([]);
+  const [workDates, setWorkDates] = useState<string[] | null>(null);
   const empty = jobs.isSuccess && jobs.data.content.length === 0;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const element = event.currentTarget;
-    if (jobPostId === null || !form.validateForSubmit(element)) {
+    if (jobPostId === null || workDates === null || !form.validateForSubmit(element)) {
       return;
     }
     const message = form.values.message.trim();
@@ -122,7 +128,9 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
           type="submit"
           form={formId}
           className="flex-1"
-          disabled={send.isPending || jobPostId === null}
+          disabled={
+            send.isPending || jobPostId === null || workDates === null || workDates.length === 0
+          }
         >
           제안 보내기
         </Button>
@@ -149,10 +157,11 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
                   job={job}
                   availableDates={post.availableDates}
                   selected={jobPostId === job.id}
-                  onSelect={(dates) => {
+                  onSelect={() => {
                     setJobPostId(job.id);
-                    setWorkDates(dates);
+                    setWorkDates(null);
                   }}
+                  onDates={setWorkDates}
                 />
               ))}
             </ul>
