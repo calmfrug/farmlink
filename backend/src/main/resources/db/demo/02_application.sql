@@ -87,21 +87,21 @@ SET d.accepted_count = (
 SET @part_first = (SELECT first_work_date FROM job_post WHERE id = @job_open3);
 
 INSERT INTO job_application (job_post_id, applicant_id, status, applied_at, decided_at, accepted_at)
-VALUES (@job_open3, @w2, 'ACCEPTED', @now - INTERVAL 20 HOUR, @now - INTERVAL 10 HOUR,
-        @now - INTERVAL 10 HOUR);
+VALUES (@job_open3, @w2, 'ACCEPTED', @now - INTERVAL 100 MINUTE, @now - INTERVAL 80 MINUTE,
+        @now - INTERVAL 80 MINUTE);
 SET @app_part_w2 = LAST_INSERT_ID();
 
 INSERT INTO job_application (job_post_id, applicant_id, status, applied_at, decided_at, accepted_at)
-VALUES (@job_open3, @w3, 'ACCEPTED', @now - INTERVAL 20 HOUR, @now - INTERVAL 9 HOUR,
-        @now - INTERVAL 9 HOUR);
+VALUES (@job_open3, @w3, 'ACCEPTED', @now - INTERVAL 90 MINUTE, @now - INTERVAL 70 MINUTE,
+        @now - INTERVAL 70 MINUTE);
 SET @app_part_w3 = LAST_INSERT_ID();
 
 INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
-VALUES (@job_open3, @w1, 'APPLIED', @now - INTERVAL 5 HOUR);
+VALUES (@job_open3, @w1, 'APPLIED', @now - INTERVAL 60 MINUTE);
 SET @app_waiting = LAST_INSERT_ID();
 
 INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
-VALUES (@job_open3, @w5, 'APPLIED', @now - INTERVAL 3 HOUR);
+VALUES (@job_open3, @w4, 'APPLIED', @now - INTERVAL 30 MINUTE);
 SET @app_partial = LAST_INSERT_ID();
 
 INSERT INTO job_application_date (application_id, work_date)
