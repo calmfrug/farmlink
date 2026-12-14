@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminDisputes, type DisputeRow } from '../../api/hooks/useAdminDisputes';
 import { AreaError } from '../../components/AreaError';
@@ -8,7 +9,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { DISPUTE_STATUS } from '../../lib/labels';
@@ -92,7 +93,7 @@ function DisputeList({
     return <AreaError error={disputes.error} onRetry={() => void disputes.refetch()} />;
   }
   if (disputes.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 이의가 없습니다." />;
+    return <EmptyState message="조건에 맞는 이의가 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -135,8 +136,8 @@ export function DisputesPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">출근 이의 목록</h1>
+    <div className={PAGE}>
+      <PageHeader title="출근 이의 목록" />
       <StatusFilter key={status} initial={status} onSearch={changeStatus} />
       {request.kind === 'ready' && (
         <DisputeList

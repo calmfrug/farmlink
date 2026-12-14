@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminReports, type ReportRow } from '../../api/hooks/useAdminReports';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
@@ -10,7 +11,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
@@ -170,7 +171,7 @@ function ReportList({
     return <AreaError error={reports.error} onRetry={() => void reports.refetch()} />;
   }
   if (reports.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 신고가 없습니다." />;
+    return <EmptyState message="조건에 맞는 신고가 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -224,8 +225,8 @@ function Reports({ reasons }: { reasons: readonly CodeOption[] }) {
 export function AdminReportsPage() {
   const reasons = useCodes('REPORT_REASON');
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">신고 목록</h1>
+    <div className={PAGE}>
+      <PageHeader title="신고 목록" />
       {reasons.isPending && <SkeletonRows />}
       {reasons.isError && (
         <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />

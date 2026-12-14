@@ -6,11 +6,12 @@ import {
   type DisputeDetail,
 } from '../../api/hooks/useAdminDisputes';
 import { AreaError } from '../../components/AreaError';
+import { PageHeader } from '../../components/PageHeader';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { CARD, LINK, PAGE } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
@@ -24,7 +25,6 @@ import { ScheduleNotes } from '../my/ScheduleNotes';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/disputes';
-const CARD = 'rounded-3xl bg-surface p-6';
 const TIME_LENGTH = 5;
 const SCHEDULE_COLUMNS = ['작업일', '출근', '기록'] as const;
 
@@ -33,12 +33,12 @@ type Action = 'accept' | 'dismiss';
 const CONFIRM = {
   accept: {
     title: '이의를 인정할까요?',
-    description: '근무가 출근으로 바뀌고 구인자에게 감점이 하나 붙습니다.',
+    description: '근무가 출근으로 바뀌고 구인자에게 감점이 하나 붙어요.',
     label: '인정',
   },
   dismiss: {
     title: '이의를 기각할까요?',
-    description: '노쇼가 확정되고 작업자에게 감점이 하나 더 붙습니다.',
+    description: '노쇼가 확정되고 작업자에게 감점이 하나 더 붙어요.',
     label: '기각',
   },
 } as const;
@@ -210,10 +210,10 @@ function DisputeView({ dispute }: { dispute: DisputeDetail }) {
       <Link to={LIST_PATH} className={`self-start ${LINK}`}>
         목록으로
       </Link>
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-text">출근 이의 #{dispute.id}</h1>
-        <Badge {...DISPUTE_STATUS[dispute.status]} />
-      </div>
+      <PageHeader
+        title={`출근 이의 #${dispute.id}`}
+        badge={<Badge {...DISPUTE_STATUS[dispute.status]} />}
+      />
       <Summary dispute={dispute} />
       <Schedules dispute={dispute} />
       {dispute.status === 'RECEIVED' ? (
@@ -248,7 +248,7 @@ function DisputeContent({ id }: { id: number }) {
 export function DisputeDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? (
         <DisputeContent id={Number(id)} />
       ) : (

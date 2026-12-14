@@ -59,7 +59,7 @@ const STATUS_TEXT = {
   resume: { title: '정지를 해제할까요?', label: '해제 사유', confirm: '해제' },
   withdraw: {
     title: '회원을 탈퇴 처리할까요?',
-    description: '탈퇴 처리하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없습니다.',
+    description: '탈퇴 처리하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요.',
     label: '탈퇴 처리 사유',
     confirm: '탈퇴 처리',
   },
@@ -320,8 +320,8 @@ export function GradeModal({ member, onClose }: ModalProps) {
 }
 
 const TEMPORARY_NOTICE =
-  '이 창을 닫으면 다시 볼 수 없습니다. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내하세요.';
-const COPY_FAILED = '복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요.';
+  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내해 주세요.';
+const COPY_FAILED = '복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요.';
 
 export function ResetPasswordModal({ member, onClose }: ModalProps) {
   const toast = useToast();
@@ -338,7 +338,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
     };
     return (
       <Modal
-        title="임시 비밀번호를 발급했습니다"
+        title="임시 비밀번호를 발급했어요"
         description={TEMPORARY_NOTICE}
         cancelLabel="닫기"
         onClose={onClose}

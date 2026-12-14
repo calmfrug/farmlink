@@ -188,12 +188,10 @@ describe('관리자 대시보드', () => {
     expect(excelRequests(fetchMock)).toEqual([]);
   });
 
-  it('[ADM-02] Given 0건, When 렌더, Then "기간에 맞는 통계가 없습니다. 기간을 바꿔 보세요."다', async () => {
+  it('[ADM-02] Given 0건, When 렌더, Then "기간에 맞는 통계가 없어요. 기간을 바꿔 보세요."다', async () => {
     enter(dashboardApi({ rows: [] }));
 
-    expect(
-      await screen.findByText('기간에 맞는 통계가 없습니다. 기간을 바꿔 보세요.'),
-    ).toBeVisible();
+    expect(await screen.findByText('기간에 맞는 통계가 없어요. 기간을 바꿔 보세요.')).toBeVisible();
   });
 
   it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT, When 렌더, Then INVALID_INPUT 폼 상단 문구다', async () => {

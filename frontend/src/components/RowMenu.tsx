@@ -3,14 +3,14 @@ import { Button } from './Button';
 
 export type RowMenuItem = { label: string; critical?: boolean; onSelect: () => void };
 
-export function RowMenu({ items }: { items: RowMenuItem[] }) {
+export function RowMenu({ items, size = 'sm' }: { items: RowMenuItem[]; size?: 'sm' | 'md' }) {
   if (items.length === 0) {
     return null;
   }
   return (
     <MenuRoot>
       <MenuTrigger asChild>
-        <Button variant="secondary" size="sm">
+        <Button variant="secondary" size={size}>
           더보기
         </Button>
       </MenuTrigger>

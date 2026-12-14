@@ -176,14 +176,14 @@ describe('관리자 공고 상세 표시', () => {
     );
 
     expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled();
-    expect(screen.getByText('첫 작업일이 지나 승인할 수 없습니다. 반려하세요.')).toBeVisible();
+    expect(screen.getByText('첫 작업일이 지나 승인할 수 없어요. 반려해 주세요.')).toBeVisible();
     expect(screen.getByRole('button', { name: '반려' })).toBeEnabled();
   });
 
   it('[JOB-04] Given 상세 404, When 렌더, Then 3절 NOT_FOUND 빈 상태와 /admin/jobs 링크다', async () => {
     enter(detailApi({ detail: failure(404, 'NOT_FOUND') }));
 
-    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' })).toBeVisible();
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/admin/jobs');
   });
 });
@@ -201,7 +201,7 @@ describe('관리자 공고 승인·반려', () => {
     await user.click(await screen.findByRole('button', { name: '승인' }));
     await user.click(dialog().getByRole('button', { name: '승인' }));
 
-    expect(await screen.findByText('승인했습니다.')).toBeVisible();
+    expect(await screen.findByText('승인했어요')).toBeVisible();
     await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));
     expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'POST /api/admin/jobs/101/approve',
@@ -245,7 +245,7 @@ describe('관리자 공고 승인·반려', () => {
     );
     await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
 
-    expect(await screen.findByText('반려했습니다.')).toBeVisible();
+    expect(await screen.findByText('반려했어요')).toBeVisible();
     await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));
     expect(sent).toEqual([
       expect.objectContaining({
@@ -287,7 +287,7 @@ describe('관리자 공고 상세 문의', () => {
     expect(screen.queryByRole('button', { name: /^답변/ })).toBeNull();
   });
 
-  it('[JOB-06] Given [삭제], When 단순 확인, Then DELETE 뒤 토스트 "문의를 삭제했습니다."와 목록 새로고침이고 화면에 머문다', async () => {
+  it('[JOB-06] Given [삭제], When 단순 확인, Then DELETE 뒤 토스트 "문의를 삭제했어요"와 목록 새로고침이고 화면에 머문다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     const { fetchMock } = enter(detailApi({ sent }));
@@ -300,7 +300,7 @@ describe('관리자 공고 상세 문의', () => {
     await user.click(first);
     await user.click(dialog().getByRole('button', { name: '삭제' }));
 
-    expect(await screen.findByText('문의를 삭제했습니다.')).toBeVisible();
+    expect(await screen.findByText('문의를 삭제했어요')).toBeVisible();
     expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
       'DELETE /api/admin/jobs/101/questions/7',
     ]);
@@ -320,7 +320,7 @@ describe('관리자 공고 상세 문의', () => {
     };
     enter(detailApi({ detail, list: failure(404, 'NOT_FOUND') }));
 
-    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없습니다.' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' })).toBeVisible();
     expect(detailCalls).toBe(2);
   });
 

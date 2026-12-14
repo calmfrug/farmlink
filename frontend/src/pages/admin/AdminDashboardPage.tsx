@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
+import { PAGE } from '../../components/styles';
 import { useSearchParams } from 'react-router-dom';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
@@ -172,7 +174,7 @@ function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
     );
   }
   if (stats.data.length === 0) {
-    return <EmptyState message="기간에 맞는 통계가 없습니다. 기간을 바꿔 보세요." />;
+    return <EmptyState message="기간에 맞는 통계가 없어요. 기간을 바꿔 보세요." />;
   }
   return (
     <Table columns={COLUMNS}>
@@ -194,6 +196,34 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
 
   return (
     <>
+      <PageHeader
+        title="대시보드"
+        action={
+          <div className="flex gap-2">
+            <DownloadButton
+              label="통계 엑셀"
+              request={{ path: '/api/admin/stats/excel', params: statsParams }}
+              disabled={statsInvalid}
+              onStart={() => setHighlightedFor(null)}
+              onError={(error) =>
+                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
+              }
+            />
+            <DownloadButton
+              label="정산 엑셀"
+              request={{
+                path: '/api/admin/settlements/excel',
+                params: { from: period.from, to: period.to },
+              }}
+              disabled={settlementInvalid}
+              onStart={() => setHighlightedFor(null)}
+              onError={(error) =>
+                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
+              }
+            />
+          </div>
+        }
+      />
       <FilterBar
         key={JSON.stringify(period)}
         regions={regions}
@@ -205,25 +235,6 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
           setSearch(changeFilters(search, values));
         }}
       />
-      <div className="flex gap-2">
-        <DownloadButton
-          label="통계 엑셀"
-          request={{ path: '/api/admin/stats/excel', params: statsParams }}
-          disabled={statsInvalid}
-          onStart={() => setHighlightedFor(null)}
-          onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
-        />
-        <DownloadButton
-          label="정산 엑셀"
-          request={{
-            path: '/api/admin/settlements/excel',
-            params: { from: period.from, to: period.to },
-          }}
-          disabled={settlementInvalid}
-          onStart={() => setHighlightedFor(null)}
-          onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
-        />
-      </div>
       {!statsInvalid && <StatsTable stats={stats} />}
     </>
   );
@@ -232,8 +243,8 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
 export function AdminDashboardPage() {
   const regions = useCodes('REGION');
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">대시보드</h1>
+    <div className={PAGE}>
+      {!regions.isSuccess && <PageHeader title="대시보드" />}
       {regions.isPending && <SkeletonRows />}
       {regions.isError && (
         <AreaError error={regions.error} onRetry={() => void regions.refetch()} />

@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminSeekerPosts, useHideSeekerPost } from '../../api/hooks/useAdminSeekerPosts';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
@@ -11,7 +12,7 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
@@ -113,7 +114,7 @@ function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: numbe
       <Td>{formatDate(post.createdAt)}</Td>
       <Td>
         {post.status !== 'HIDDEN' && (
-          <Button variant="danger" onClick={() => onHide(post.id)}>
+          <Button variant="outline" size="sm" onClick={() => onHide(post.id)}>
             내리기
           </Button>
         )}
@@ -190,8 +191,8 @@ export function AdminSeekerPostsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">구직 글 목록</h1>
+    <div className={PAGE}>
+      <PageHeader title="구직 글 목록" />
       <FilterForm
         key={`${query.values['status'] ?? ''}|${query.values['keyword'] ?? ''}`}
         initial={{ keyword: query.values['keyword'] ?? '', status: query.values['status'] ?? ALL }}

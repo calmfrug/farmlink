@@ -85,9 +85,9 @@ describe('관리자 공고 목록', () => {
     );
   });
 
-  it('[JOB-04] Given 0건, When 렌더, Then "조건에 맞는 공고가 없습니다."다', async () => {
+  it('[JOB-04] Given 0건, When 렌더, Then "조건에 맞는 공고가 없어요."다', async () => {
     enter('/admin/jobs', []);
 
-    expect(await screen.findByText('조건에 맞는 공고가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
   });
 });

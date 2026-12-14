@@ -110,7 +110,7 @@ export function useMemberHistory(id: number, params: AdminListParams) {
 }
 
 export function useCreateMember() {
-  const result = useActionResult('회원을 등록했습니다.', 'form');
+  const result = useActionResult('회원을 등록했어요', 'form');
   const keys = [MEMBERS_KEY];
   return useMutation({
     mutationFn: async (body: CreateMemberRequest) =>
@@ -123,7 +123,7 @@ export function useCreateMember() {
   });
 }
 
-const PROCESSED = '처리했습니다.';
+const PROCESSED = '처리했어요';
 
 function changeKeys(id: number): readonly QueryKey[] {
   return [MEMBERS_KEY, memberKey(id), historyKey(id)];

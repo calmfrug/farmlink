@@ -78,18 +78,13 @@ describe('AppRoutes', () => {
     );
   });
 
-  it('(ID 없음) Given ADMIN, When 관리자 레이아웃 렌더, Then 사이드바의 너비·높이·sticky는 sm 이상에만 걸려 모바일에서 1열로 접힌다', async () => {
+  it('(ID 없음) Given ADMIN, When 관리자 레이아웃 렌더, Then 사이드바의 너비·높이·sticky는 md 이상에만 걸려 모바일에서 1열로 접힌다', async () => {
     enter('/admin', 'ADMIN');
 
     const sidebar = await screen.findByRole('complementary');
 
-    expect(sidebar).toHaveClass(
-      'sm:sticky',
-      'sm:top-[4.5rem]',
-      'sm:h-[calc(100vh-5rem)]',
-      'sm:w-56',
-    );
-    const unprefixed = ['sticky', 'top-[4.5rem]', 'h-[calc(100vh-5rem)]', 'w-56'];
+    expect(sidebar).toHaveClass('md:sticky', 'md:top-16', 'md:h-[calc(100vh-4rem)]', 'md:w-60');
+    const unprefixed = ['sticky', 'top-16', 'h-[calc(100vh-4rem)]', 'w-60'];
     expect(sidebar.className.split(' ').filter((name) => unprefixed.includes(name))).toEqual([]);
   });
 

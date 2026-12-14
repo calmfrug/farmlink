@@ -91,10 +91,10 @@ describe('관리자 출근 이의 목록', () => {
     expect(other.getByRole('link', { name: '11' })).toHaveAttribute('href', '/admin/disputes/11');
   });
 
-  it('[APP-04] Given 0건, When 렌더, Then "조건에 맞는 이의가 없습니다."다', async () => {
+  it('[APP-04] Given 0건, When 렌더, Then "조건에 맞는 이의가 없어요."다', async () => {
     enter('/admin/disputes', []);
 
-    expect(await screen.findByText('조건에 맞는 이의가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 이의가 없어요.')).toBeVisible();
   });
 
   it('[APP-04] Given URL page=2, When 렌더, Then page=1을 보낸다', async () => {

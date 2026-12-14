@@ -132,7 +132,7 @@ describe('관리자 배치', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: '실행' }),
     );
 
-    expect(await screen.findByText('배치를 실행했습니다.')).toBeVisible();
+    expect(await screen.findByText('배치를 실행했어요')).toBeVisible();
     expect(sent).toHaveLength(1);
     expect(sent[0]?.body).toEqual({ targetDate: '2026-12-11' });
     const keys = invalidate.mock.calls.map(([filter]) => filter?.queryKey);
@@ -203,10 +203,10 @@ describe('관리자 배치', () => {
     ).toBeVisible();
   });
 
-  it('[BAT-01] Given 이력 0건, When 렌더, Then "실행 이력이 없습니다."다', async () => {
+  it('[BAT-01] Given 이력 0건, When 렌더, Then "실행 이력이 없어요."다', async () => {
     enter(batchApi({ content: [] }));
 
-    expect(await screen.findByText('실행 이력이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('실행 이력이 없어요.')).toBeVisible();
   });
 
   it('[BAT-01] Given URL page=2, When 렌더, Then GET /api/admin/batch/executions에 page=1이다', async () => {

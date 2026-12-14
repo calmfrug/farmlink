@@ -24,7 +24,7 @@ export function useAdminBlocks(params: AdminListParams) {
 }
 
 export function useReleaseBlock() {
-  const result = useActionResult('해제했습니다.', 'form');
+  const result = useActionResult('해제했어요', 'form');
   const keys = [BLOCKS_KEY];
   return useMutation({
     mutationFn: ({ id, reason }: { id: number; reason: string }) =>

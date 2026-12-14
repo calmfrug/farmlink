@@ -10,6 +10,9 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { PageHeader } from '../../components/PageHeader';
+import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
+import { CARD, PAGE } from '../../components/styles';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -36,13 +39,12 @@ const HISTORY_COLUMNS = ['일시', '처리자', '처리', '변경 내용', '사�
 
 type Dialog = keyof MemberActions;
 
-const ACTION_BUTTONS: readonly { action: Dialog; label: string; danger?: true }[] = [
-  { action: 'edit', label: '수정' },
-  { action: 'suspend', label: '정지', danger: true },
+const MENU_ITEMS: readonly { action: Dialog; label: string; critical?: true }[] = [
+  { action: 'suspend', label: '정지' },
   { action: 'resume', label: '해제' },
-  { action: 'withdraw', label: '탈퇴 처리', danger: true },
   { action: 'grade', label: '등급 지정' },
   { action: 'resetPassword', label: '임시 비밀번호 발급' },
+  { action: 'withdraw', label: '탈퇴 처리', critical: true },
 ];
 
 type FieldItem = readonly [label: string, value: ReactNode];
@@ -97,7 +99,7 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
 
 function Fields({ title, items }: { title: string; items: readonly FieldItem[] }) {
   return (
-    <section aria-label={title} className="rounded-3xl bg-surface p-6">
+    <section aria-label={title} className={CARD}>
       <h2 className="text-lg font-bold tracking-tight text-text">{title}</h2>
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
         {items.map(([label, value]) => (
@@ -155,7 +157,7 @@ function HistorySection({ id }: { id: number }) {
       return <AreaError error={history.error} onRetry={() => void history.refetch()} />;
     }
     if (history.data.totalElements === 0) {
-      return <EmptyState message="변경 이력이 없습니다." />;
+      return <EmptyState message="변경 이력이 없어요." />;
     }
     return (
       <>
@@ -211,6 +213,13 @@ function ActionDialog({
 function MemberDetail({ member }: { member: AdminMember }) {
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const actions = memberActions(member);
+  const menuItems: RowMenuItem[] = MENU_ITEMS.filter((item) => actions[item.action]).map(
+    (item) => ({
+      label: item.label,
+      critical: item.critical === true,
+      onSelect: () => setDialog(item.action),
+    }),
+  );
   return (
     <>
       {member.status === 'SUSPENDED' && (
@@ -219,20 +228,19 @@ function MemberDetail({ member }: { member: AdminMember }) {
           description="정지된 회원이에요. 로그인할 수 없고, 모집 중인 공고는 검색에 보이지 않아요."
         />
       )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">{textOrDash(member.name)}</h1>
-        <div className="flex flex-wrap gap-2">
-          {ACTION_BUTTONS.filter((button) => actions[button.action]).map((button) => (
-            <Button
-              key={button.action}
-              variant={button.danger === true ? 'danger' : 'secondary'}
-              onClick={() => setDialog(button.action)}
-            >
-              {button.label}
-            </Button>
-          ))}
-        </div>
-      </div>
+      <PageHeader
+        title={textOrDash(member.name)}
+        action={
+          <div className="flex items-center gap-2">
+            {actions.edit && (
+              <Button variant="secondary" onClick={() => setDialog('edit')}>
+                수정
+              </Button>
+            )}
+            <RowMenu items={menuItems} size="md" />
+          </div>
+        }
+      />
       <Fields title="기본 정보" items={basicFields(member)} />
       {member.activity !== undefined && member.activity !== null && (
         <Fields title="활동" items={activityFields(member.activity)} />
@@ -271,7 +279,7 @@ function MemberContent({ id }: { id: number }) {
 export function AdminMemberDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
     </div>
   );

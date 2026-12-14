@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useAdminMembers,
@@ -14,7 +15,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
@@ -115,7 +116,9 @@ function FilterForm({
           ))}
         </Select>
       ))}
-      <Button type="submit">검색</Button>
+      <Button type="submit" variant="secondary">
+        검색
+      </Button>
     </form>
   );
 }
@@ -163,7 +166,7 @@ function MemberList({
     return <AreaError error={members.error} onRetry={() => void members.refetch()} />;
   }
   if (members.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요." />;
+    return <EmptyState message="조건에 맞는 회원이 없어요. 조건을 바꿔 보세요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -197,22 +200,26 @@ export function AdminMembersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">회원 목록</h1>
-        <div className="flex gap-2">
-          <DownloadButton
-            label="엑셀"
-            request={{
-              path: '/api/admin/members/excel',
-              params: query.values,
-            }}
-            onStart={() => setHighlightedFor(null)}
-            onError={(error) => setHighlightedFor(isTooManyRows(error) ? search.toString() : null)}
-          />
-          <Button onClick={() => setCreating(true)}>회원 등록</Button>
-        </div>
-      </div>
+    <div className={PAGE}>
+      <PageHeader
+        title="회원 목록"
+        action={
+          <div className="flex gap-2">
+            <DownloadButton
+              label="엑셀"
+              request={{
+                path: '/api/admin/members/excel',
+                params: query.values,
+              }}
+              onStart={() => setHighlightedFor(null)}
+              onError={(error) =>
+                setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
+              }
+            />
+            <Button onClick={() => setCreating(true)}>회원 등록</Button>
+          </div>
+        }
+      />
       <FilterForm
         key={JSON.stringify(filters)}
         initial={filters}

@@ -1,5 +1,12 @@
-import { NavLink, Outlet } from 'react-router-dom';
-import { TRANSITION } from '../components/styles';
+import { Link, Outlet, useMatch } from 'react-router-dom';
+import {
+  SideNavigationContent,
+  SideNavigationHeader,
+  SideNavigationItem,
+  SideNavigationItemLabel,
+  SideNavigationProvider,
+  SideNavigationRoot,
+} from '../../seed-design/ui/side-navigation';
 import { TopBar } from './TopBar';
 
 const ADMIN_MENU = [
@@ -14,29 +21,37 @@ const ADMIN_MENU = [
   { to: '/admin/batch', label: '배치' },
 ] as const;
 
-const ITEM = `flex h-10 items-center rounded-xl px-3 text-sm text-text-sub hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION}`;
-const CURRENT = 'bg-accent-soft font-semibold text-accent';
+function MenuItem({ to, label }: { to: string; label: string }) {
+  const current = useMatch({ path: to, end: to === '/admin' }) !== null;
+  return (
+    <SideNavigationItem asChild current={current} className="max-md:w-auto max-md:shrink-0">
+      <Link to={to}>
+        <SideNavigationItemLabel>{label}</SideNavigationItemLabel>
+      </Link>
+    </SideNavigationItem>
+  );
+}
 
 export function AdminLayout() {
   return (
     <>
       <TopBar />
-      <div className="flex flex-col sm:flex-row">
-        <aside className="m-2 rounded-3xl bg-surface p-4 sm:sticky sm:top-[4.5rem] sm:h-[calc(100vh-5rem)] sm:w-56">
-          <nav aria-label="관리자 메뉴" className="flex flex-col gap-1">
-            {ADMIN_MENU.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === '/admin'}
-                className={({ isActive }) => (isActive ? `${ITEM} ${CURRENT}` : ITEM)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
+      <div className="flex flex-col md:flex-row">
+        <aside className="bg-bg-layer-default shadow-[0_1px_0_var(--seed-color-stroke-neutral-muted)] md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-60 md:shrink-0 md:shadow-[1px_0_0_var(--seed-color-stroke-neutral-muted)]">
+          <SideNavigationProvider>
+            <SideNavigationRoot aria-label="관리자 메뉴" className="max-md:h-auto max-md:w-full">
+              <SideNavigationHeader className="flex items-center text-lg font-bold text-fg-neutral max-md:hidden">
+                관리자
+              </SideNavigationHeader>
+              <SideNavigationContent className="gap-0.5 max-md:flex-row max-md:overflow-x-auto max-md:overflow-y-hidden max-md:pb-2 max-md:[mask-image:none]">
+                {ADMIN_MENU.map((item) => (
+                  <MenuItem key={item.to} to={item.to} label={item.label} />
+                ))}
+              </SideNavigationContent>
+            </SideNavigationRoot>
+          </SideNavigationProvider>
         </aside>
-        <main className="mx-auto w-full max-w-6xl px-4 sm:px-6">
+        <main className="w-full min-w-0 max-w-[1152px] flex-1 px-4 md:px-6">
           <Outlet />
         </main>
       </div>

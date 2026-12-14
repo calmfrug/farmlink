@@ -1,4 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
+import { PAGE } from '../../components/styles';
 import { useSearchParams } from 'react-router-dom';
 import {
   useBatchExecutions,
@@ -70,7 +72,7 @@ function ExecutionList({
     return <AreaError error={executions.error} onRetry={() => void executions.refetch()} />;
   }
   if (executions.data.totalElements === 0) {
-    return <EmptyState message="실행 이력이 없습니다." />;
+    return <EmptyState message="실행 이력이 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -100,7 +102,7 @@ function ConfirmModal({
   return (
     <Modal
       title="배치를 실행할까요?"
-      description={`${targetDate} 기준으로 일 배치를 실행합니다.`}
+      description={`${targetDate} 기준으로 일 배치를 실행해요.`}
       cancelLabel="닫기"
       closeDisabled={pending}
       onClose={onClose}
@@ -189,8 +191,8 @@ export function AdminBatchPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">배치</h1>
+    <div className={PAGE}>
+      <PageHeader title="배치" />
       <RunForm />
       {request.kind === 'ready' && (
         <ExecutionList

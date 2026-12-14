@@ -105,8 +105,8 @@ function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/reports/31');
 }
 
-const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소됩니다.';
-const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않습니다.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
+const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 
 describe('관리자 신고 상세 표시', () => {
@@ -354,7 +354,7 @@ describe('관리자 신고 처리', () => {
 
     await user.click(screen.getByRole('button', { name: '기각' }));
 
-    expect(await screen.findByText('기각했습니다.')).toBeVisible();
+    expect(await screen.findByText('기각했어요')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'reports'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'report', 31] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'blocks'] });
@@ -382,7 +382,7 @@ describe('관리자 신고 처리', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: '승인' }),
     );
 
-    expect(await screen.findByText('승인했습니다.')).toBeVisible();
+    expect(await screen.findByText('승인했어요')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'blocks'] });
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
     expect(await screen.findByRole('region', { name: '처리 결과' })).toBeVisible();

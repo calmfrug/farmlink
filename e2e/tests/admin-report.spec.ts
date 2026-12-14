@@ -17,7 +17,7 @@ test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
       .getByRole('alertdialog', { name: '공고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
-    await expect(page.getByText('승인했습니다.')).toBeVisible();
+    await expect(page.getByText('승인했어요')).toBeVisible();
     await expect(page).toHaveURL(/\/admin\/jobs(\?|$)/);
 
     await page.goto('/jobs');
@@ -34,7 +34,7 @@ test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
       .getByRole('alertdialog', { name: '신고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
-    await expect(page.getByText('승인했습니다.')).toBeVisible();
+    await expect(page.getByText('승인했어요')).toBeVisible();
     const result = page.getByRole('region', { name: '처리 결과' });
     await expect(result).toContainText(/차단 번호\s*\d+/);
   });

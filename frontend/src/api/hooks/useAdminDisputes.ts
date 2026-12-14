@@ -37,7 +37,7 @@ export function useAdminDispute(id: number) {
 }
 
 function useResolve(id: number, action: 'accept' | 'dismiss') {
-  const result = useActionResult('처리했습니다.', 'form');
+  const result = useActionResult('처리했어요', 'form');
   const keys = [DISPUTES_KEY, disputeKey(id)] as const;
   return useMutation({
     mutationFn: (comment: string) =>

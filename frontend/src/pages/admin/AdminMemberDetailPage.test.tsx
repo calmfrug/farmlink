@@ -113,9 +113,9 @@ const MESSAGES = {
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const LOCKED_UNTIL_MESSAGE = '만료일은 오늘 다음 날 이후로 고르세요.';
 const TEMPORARY_NOTICE =
-  '이 창을 닫으면 다시 볼 수 없습니다. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내하세요.';
+  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내해 주세요.';
 const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
-const COPY_FAILED = '복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요.';
+const COPY_FAILED = '복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요.';
 
 type Answer = () => Response;
 type Sent = { method: string; url: string; body: unknown };
@@ -227,10 +227,38 @@ function fieldValue(label: string): string | null {
   return term.nextElementSibling?.textContent ?? null;
 }
 
+async function chooseFromMenu(user: ReturnType<typeof userEvent.setup>, item: string) {
+  const more = screen.getByRole('button', { name: '더보기' });
+  await user.click(more);
+  expect(more).toHaveAttribute('aria-expanded', 'true');
+  const menu = screen
+    .getAllByRole('menu')
+    .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
+  if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
+  await user.click(within(menu).getByRole('menuitem', { name: item }));
+}
+
+async function openMenuItems(user: ReturnType<typeof userEvent.setup>): Promise<string[]> {
+  const more = screen.getByRole('button', { name: '더보기' });
+  await user.click(more);
+  expect(more).toHaveAttribute('aria-expanded', 'true');
+  const menu = screen
+    .getAllByRole('menu')
+    .find((candidate) => candidate.id === more.getAttribute('aria-controls'));
+  if (!menu) throw new Error('더보기가 여는 메뉴가 없다');
+  return within(menu)
+    .getAllByRole('menuitem')
+    .map((item) => item.textContent ?? '');
+}
+
 async function openModal(button: string) {
   const user = userEvent.setup();
   await loaded();
-  await user.click(screen.getByRole('button', { name: button }));
+  if (button === '수정') {
+    await user.click(screen.getByRole('button', { name: button }));
+  } else {
+    await chooseFromMenu(user, button);
+  }
   const dialog = within(await screen.findByRole('dialog'));
   return { user, dialog };
 }
@@ -327,10 +355,10 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     },
   );
 
-  it('[MEM-06] Given 변경 이력 0건, When 렌더, Then "변경 이력이 없습니다."다', async () => {
+  it('[MEM-06] Given 변경 이력 0건, When 렌더, Then "변경 이력이 없어요."다', async () => {
     enter(detailApi({ history: [] }));
 
-    expect(await screen.findByText('변경 이력이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('변경 이력이 없어요.')).toBeVisible();
   });
 
   it('[MEM-06] Given URL page=2, When 렌더, Then GET /api/admin/members/{id}/history에 page=1이다', async () => {
@@ -345,6 +373,40 @@ describe('회원 상세 /admin/members/:id 표시', () => {
 describe('회원 상세 /admin/members/:id 처리', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given ACTIVE USER 회원 상세, When "더보기"를 누름, Then 정지, 등급 지정, 임시 비밀번호 발급, 탈퇴 처리가 이 순서로 있고 [수정]은 머리의 버튼이다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi());
+    await loaded();
+
+    expect(await openMenuItems(user)).toEqual([
+      '정지',
+      '등급 지정',
+      '임시 비밀번호 발급',
+      '탈퇴 처리',
+    ]);
+    expect(screen.getByRole('button', { name: '수정' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '정지' })).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given SUSPENDED USER 회원 상세, When "더보기"를 누름, Then 정지 대신 해제가 있다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ detail: () => json(200, { ...KIM, status: 'SUSPENDED' }) }));
+    await loaded();
+
+    const items = await openMenuItems(user);
+
+    expect(items).toContain('해제');
+    expect(items).not.toContain('정지');
+  });
+
+  it('(ID 없음) Given WITHDRAWN 회원 상세, When 렌더, Then [수정]과 "더보기"가 없다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...KIM, status: 'WITHDRAWN' }) }));
+    await loaded();
+
+    expect(screen.queryByRole('button', { name: '수정' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
   it('[MEM-06] Given [수정], When name만 바꾸고 reason을 넣어 저장, Then PATCH /api/admin/members/{id} 본문에 name과 reason만 있다. reason이 없으면 요청하지 않는다', async () => {
@@ -418,13 +480,13 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       },
     ],
   ])(
-    '[MEM-06] Given %s 성공, When 확인, Then 토스트 "처리했습니다." 뒤 상세와 이력이 새로고침된다',
+    '[MEM-06] Given %s 성공, When 확인, Then 토스트 "처리했어요" 뒤 상세와 이력이 새로고침된다',
     async (_action, detail, act) => {
       const { fetchMock } = enter(detailApi({ detail: () => json(200, detail) }));
 
       await act();
 
-      expect(await screen.findByRole('status')).toHaveTextContent('처리했습니다.');
+      expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
       await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
       await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
@@ -547,7 +609,7 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
 
     await user.click(dialog.getByRole('button', { name: '지정' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('처리했습니다.');
+    expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
     expect(posts(sent, 'PUT')[0]?.body).toEqual({
       gradeCode: 'BEST',
       lockedUntil,
@@ -614,7 +676,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
     await screen.findByText(TEMPORARY_PASSWORD);
 
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '닫기' }));
-    await user.click(screen.getByRole('button', { name: '임시 비밀번호 발급' }));
+    await chooseFromMenu(user, '임시 비밀번호 발급');
 
     const dialog = within(await screen.findByRole('dialog'));
     expect(dialog.getByLabelText('발급 사유')).toHaveValue('');
@@ -675,7 +737,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
       },
     ],
   ])(
-    '[MEM-11] Given 결과 모달에서 %s, When [복사], Then "복사하지 못했습니다. 임시 비밀번호를 직접 선택해 복사하세요." 토스트다',
+    '[MEM-11] Given 결과 모달에서 %s, When [복사], Then "복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요." 토스트다',
     async (_case, breakClipboard) => {
       const user = userEvent.setup();
       enter(detailApi());
