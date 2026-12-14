@@ -160,6 +160,28 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(currentLocation()).toBe('/jobs/102'));
   });
 
+  it.each([
+    [
+      'BACKFILL_ACCEPTED_TO_WORKER',
+      '"배 적과" 공고에 자리가 나서 지원이 자동으로 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요.',
+      '/my/applications',
+    ],
+    [
+      'BACKFILL_ACCEPTED_TO_POSTER',
+      '"배 적과" 공고에서 취소된 자리에 대기 지원 2건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요.',
+      '/my/jobs/7/applicants',
+    ],
+  ])(
+    '[NOT-02] Given type이 %s인 알림(공고 id 7), When 행 클릭, Then 저장된 문구가 보이고 %s 경로로 이동한다',
+    async (type, message, path) => {
+      enter(notificationsApi({ items: [{ ...READ_ITEM, id: 3, type, message, jobPostId: 7 }] }));
+
+      await userEvent.click(await rowOf(message));
+
+      await waitFor(() => expect(currentLocation()).toBe(path));
+    },
+  );
+
   it.each([403, 404, 500])(
     '[NOT-01] Given 읽음 요청이 %i, When 행 클릭, Then 토스트 없이 알림 경로로 이동한다',
     async (status) => {
