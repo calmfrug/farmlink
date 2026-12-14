@@ -1786,6 +1786,8 @@ export interface components {
             /** Format: int32 */
             dailyWage: number;
             deletable?: boolean | null;
+            /** Format: double */
+            distanceKm?: number | null;
             editable?: boolean | null;
             /** Format: date */
             firstWorkDate: string;
@@ -3681,7 +3683,10 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 minWage?: number;
-                sort?: "latest" | "wageDesc" | "workDateAsc";
+                lat?: number;
+                lng?: number;
+                radiusKm?: number;
+                sort?: "latest" | "wageDesc" | "workDateAsc" | "distanceAsc";
                 page?: number;
                 size?: number;
             };
