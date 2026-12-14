@@ -59,8 +59,8 @@ export function AppRoutes() {
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>
+      <Route index element={<HomeRedirect />} />
       <Route element={<AppLayout />}>
-        <Route index element={<HomeRedirect />} />
         <Route element={<GuestOnly />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />

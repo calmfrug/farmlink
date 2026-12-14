@@ -40,6 +40,16 @@ export default {
       letterSpacing: {
         tight: '-0.02em',
       },
+      keyframes: {
+        trail: {
+          '0%': { opacity: '0' },
+          '17%, 33%': { opacity: '1' },
+          '100%': { opacity: '0' },
+        },
+      },
+      animation: {
+        trail: 'trail 1200ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
+      },
     },
   },
   plugins: [seedPlugin],

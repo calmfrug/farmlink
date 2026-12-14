@@ -1,0 +1,46 @@
+import { Link } from 'react-router-dom';
+
+export type Tone = 'dark' | 'light';
+
+const MENU = [
+  { to: '/jobs', label: '공고 검색' },
+  { to: '/login', label: '로그인' },
+  { to: '/signup', label: '가입' },
+] as const;
+
+const TONE_CLASS: Record<Tone, string> = {
+  dark: 'bg-bg-brand-solid-pressed text-fg-on-brand-solid',
+  light: 'bg-bg-layer-basement text-fg-brand shadow-[0_1px_0_rgb(64_79_29/0.14)]',
+};
+
+const LEAF_CLASS: Record<Tone, string> = {
+  dark: 'bg-[#d4de72]',
+  light: 'bg-[#889e39]',
+};
+
+export function LandingTopBar({ tone }: { tone: Tone }) {
+  return (
+    <header
+      className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-4 px-4 transition-[color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.35,0,0.35,1)] motion-reduce:transition-none md:h-16 md:px-8 ${TONE_CLASS[tone]}`}
+    >
+      <Link to="/" className="inline-flex items-center gap-2 text-xl font-bold">
+        farmlink
+        <i
+          aria-hidden="true"
+          className={`size-2.5 rounded-[999px_0_999px_0] ${LEAF_CLASS[tone]}`}
+        />
+      </Link>
+      <nav aria-label="주 메뉴" className="flex gap-1">
+        {MENU.map((item) => (
+          <Link
+            key={item.to}
+            to={item.to}
+            className="inline-flex h-10 items-center rounded-lg px-4 text-sm font-bold hover:bg-[rgb(128_128_128/0.14)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4de72]"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+    </header>
+  );
+}
