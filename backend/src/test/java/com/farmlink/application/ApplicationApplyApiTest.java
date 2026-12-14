@@ -323,7 +323,8 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"{}", "{\"workDates\":[]}", "{\"workDates\":null}"})
+  @ValueSource(
+      strings = {"{}", "{\"workDates\":[]}", "{\"workDates\":null}", "{\"workDates\":[null]}"})
   @DisplayName(
       "[APP-01] workDates가 없음·빈 배열·null이면 400 INVALID_INPUT(field workDates)이고 지원 행이 생기지 않는다")
   void emptyWorkDatesIsInvalid(String body) throws Exception {

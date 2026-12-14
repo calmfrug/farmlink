@@ -210,6 +210,21 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-03] workDates에 null 요소가 있으면 400 INVALID_INPUT(field workDates)이다")
+  void nullElementIsInvalid() throws Exception {
+    mockMvc
+        .perform(
+            offerRequest(
+                poster, postId, "{\"jobPostId\":%d,\"workDates\":[null]}".formatted(jobId)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("workDates")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
   @DisplayName("[SEK-03] workDates에 공고의 작업일이 아닌 날짜가 있으면 400 INVALID_INPUT(field workDates)이다")
   void dateOutsideJobIsInvalid() throws Exception {
     mockMvc

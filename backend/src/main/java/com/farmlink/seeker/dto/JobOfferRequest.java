@@ -10,8 +10,15 @@ import java.util.List;
 
 public record JobOfferRequest(
     @NotNull(message = REQUIRED) Long jobPostId,
-    @NotEmpty(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> workDates,
+    @NotEmpty(message = REQUIRED) List<LocalDate> workDates,
     @Size(
             max = SeekerPostInputRules.OFFER_MESSAGE_MAX,
             message = SeekerPostInputRules.OFFER_MESSAGE_MESSAGE)
-        String message) {}
+        String message) {
+
+  public JobOfferRequest {
+    if (workDates != null && workDates.stream().anyMatch(java.util.Objects::isNull)) {
+      workDates = List.of();
+    }
+  }
+}
