@@ -167,7 +167,7 @@ describe('받은 제안 /my/offers', () => {
     },
   );
 
-  it('[SEK-04] Given OFFERED 제안, When [거절] 모달 확인, Then 거절 요청 후 토스트 "제안을 거절했어요."다', async () => {
+  it('[SEK-04] Given OFFERED 제안, When [거절] 모달 확인, Then 거절 요청 후 토스트 "제안을 거절했어요"다', async () => {
     const sent: Sent[] = [];
     enter(offersApi({ sent }));
     const user = userEvent.setup();
@@ -176,7 +176,7 @@ describe('받은 제안 /my/offers', () => {
     expect(dialog.getByText('거절하면 이 공고로는 다시 제안을 받지 않아요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    expect(await screen.findByText('제안을 거절했어요.')).toBeVisible();
+    expect(await screen.findByText('제안을 거절했어요')).toBeVisible();
     expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
       '/api/offers/61/decline',
     ]);

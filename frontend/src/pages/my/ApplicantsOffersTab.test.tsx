@@ -117,10 +117,9 @@ describe('지원자 관리 보낸 제안 탭', () => {
     const cells = within(await row('이영희'));
 
     expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: '지원자' })).not.toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(screen.getByRole('tab', { name: '지원자' })).not.toHaveAttribute('aria-selected');
+    const panelId = screen.getByRole('tab', { name: '보낸 제안' }).getAttribute('aria-controls');
+    expect(document.getElementById(panelId ?? '')).toContainElement(screen.getByRole('table'));
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('4.7')).toBeVisible();
     expect(cells.getByText('15')).toBeVisible();
@@ -140,7 +139,7 @@ describe('지원자 관리 보낸 제안 탭', () => {
     ).toHaveAttribute('href', '/seekers');
   });
 
-  it('[SEK-03] Given OFFERED 행, When [철회] 모달 확인, Then 철회 요청 후 토스트 "제안을 철회했어요."이고 행이 CANCELED다', async () => {
+  it('[SEK-03] Given OFFERED 행, When [철회] 모달 확인, Then 철회 요청 후 토스트 "제안을 철회했어요"이고 행이 CANCELED다', async () => {
     const sent: Sent[] = [];
     enter(offersApi({ sent }));
     const user = userEvent.setup();
@@ -149,7 +148,7 @@ describe('지원자 관리 보낸 제안 탭', () => {
     expect(dialog.getByText('철회한 제안은 되돌릴 수 없어요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '철회' }));
 
-    expect(await screen.findByText('제안을 철회했어요.')).toBeVisible();
+    expect(await screen.findByText('제안을 철회했어요')).toBeVisible();
     await waitFor(() => expect(within(screen.getByRole('table')).getByText('취소')).toBeVisible());
     expect(within(screen.getByRole('table')).queryByRole('button', { name: '철회' })).toBeNull();
     expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([

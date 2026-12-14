@@ -279,7 +279,7 @@ function NewSeekerPost() {
       onSubmit={(values, { onError, leave }) =>
         create.mutate(createBody(values), {
           onSuccess: () => {
-            toast.show('구직 글을 올렸어요.');
+            toast.show('구직 글을 올렸어요');
             leave();
           },
           onError,
@@ -304,7 +304,7 @@ function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
       onSubmit={(values, { onError, leave }) =>
         update.mutate(changedFields(values, initial), {
           onSuccess: () => {
-            toast.show('구직 글을 고쳤어요.');
+            toast.show('구직 글을 고쳤어요');
             leave();
           },
           onError,

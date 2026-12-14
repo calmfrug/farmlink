@@ -109,7 +109,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요."다', async () => {
+  it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
     await loaded();
@@ -117,7 +117,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await fillRequired(user);
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
-    expect(await screen.findByText('구직 글을 올렸어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 올렸어요')).toBeVisible();
     expect(currentLocation()).toBe('/my/seeker-posts');
     expect(sentOf(fetchMock, 'POST')[0]?.body).toEqual({
       title: '주말 사과 수확 가능합니다',
@@ -243,7 +243,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await user.selectOptions(screen.getByLabelText('작업 종류'), '');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('구직 글을 고쳤어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
     expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({ workTypeCode: null });
     expect(currentLocation()).toBe('/my/seeker-posts');
   });

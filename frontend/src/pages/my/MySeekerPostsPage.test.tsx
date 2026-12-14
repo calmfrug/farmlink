@@ -87,7 +87,11 @@ describe('내 구직 글 /my/seeker-posts', () => {
     enter(mineApi([OPEN]));
     const cells = within(await row(OPEN.title));
 
+    const more = cells.getByRole('button', { name: '더보기' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
     const menu = await openMore(user, cells);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(menu).toBeVisible();
 
     expect(
       within(menu)
@@ -120,7 +124,7 @@ describe('내 구직 글 /my/seeker-posts', () => {
     expect(screen.getByText('관리자가 내렸어요. 사유: 부적절한 소개 문구입니다.')).toBeVisible();
   });
 
-  it('[SEK-01] Given OPEN 글, When [마감] 모달 확인, Then POST /api/seeker-posts/{id}/close 후 토스트 "구직 글을 마감했어요."와 목록 새로고침이다', async () => {
+  it('[SEK-01] Given OPEN 글, When [마감] 모달 확인, Then POST /api/seeker-posts/{id}/close 후 토스트 "구직 글을 마감했어요"와 목록 새로고침이다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(mineApi([OPEN]));
     const cells = within(await row(OPEN.title));
@@ -131,7 +135,7 @@ describe('내 구직 글 /my/seeker-posts', () => {
     expect(dialog.getByText('마감해도 이미 받은 제안에는 응답할 수 있어요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '마감' }));
 
-    expect(await screen.findByText('구직 글을 마감했어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 마감했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('POST /api/seeker-posts/1/close');
     await waitFor(() =>
       expect(

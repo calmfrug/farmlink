@@ -127,7 +127,7 @@ export function useUpdateSeekerPost(id: number) {
 }
 
 export function useCloseSeekerPost() {
-  const result = useActionResult('구직 글을 마감했어요.');
+  const result = useActionResult('구직 글을 마감했어요');
   const keys = [ROOT_KEY];
   return useMutation({
     mutationFn: (id: number) =>
