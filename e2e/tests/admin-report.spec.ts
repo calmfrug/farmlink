@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './support';
 
 const JOB_TITLE = '시드 검색 공고';
+const OTHER_OPEN_TITLE = '시드 모집 중 공고';
 const REPORTER = '제보자시드';
 const TARGET = '피신고자시드';
 
@@ -22,6 +23,7 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ pa
     await expect(page.getByText('공고를 내렸어요')).toBeVisible();
 
     await page.goto('/jobs');
+    await expect(page.getByText(OTHER_OPEN_TITLE)).toBeVisible();
     await expect(page.getByText(JOB_TITLE)).toHaveCount(0);
   });
 
