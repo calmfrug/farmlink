@@ -88,7 +88,7 @@ describe('가입 화면', () => {
     enter(signupAnswering().handle);
 
     const form = await screen.findByRole('form', { name: '가입' });
-    expect(within(form).getAllByText('선택')).toHaveLength(1);
+    expect(within(form).getAllByText('(선택)')).toHaveLength(1);
     expect(within(form).getByLabelText(/^지역/)).toBeVisible();
     expect(form.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(0);
   });
@@ -228,7 +228,7 @@ describe('가입 화면', () => {
     const user = userEvent.setup();
     await fillValid(user);
     await user.selectOptions(
-      screen.getByLabelText(/^지역(선택)?$/),
+      screen.getByLabelText(/^지역(\(선택\))?$/),
       await screen.findByRole('option', { name: '경북' }),
     );
 
@@ -241,7 +241,7 @@ describe('가입 화면', () => {
   it('[MEM-01] Given 가입 화면, When 지역 선택 열기, Then GET /api/codes/REGION의 코드가 보인다', async () => {
     const { fetchMock } = enter(signupAnswering().handle);
 
-    const select = await screen.findByLabelText(/^지역(선택)?$/);
+    const select = await screen.findByLabelText(/^지역(\(선택\))?$/);
 
     await waitFor(() =>
       expect(
@@ -272,7 +272,7 @@ describe('가입 화면', () => {
     expect(screen.getByLabelText('이메일')).toBeEnabled();
     await user.click(retry);
 
-    const select = screen.getByLabelText(/^지역(선택)?$/);
+    const select = screen.getByLabelText(/^지역(\(선택\))?$/);
     await waitFor(() =>
       expect(
         within(select)

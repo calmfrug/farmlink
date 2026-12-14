@@ -94,7 +94,7 @@ function ReviewForm({
   const locked = effective !== 'form' || create.isPending;
   const [leaving, setLeaving] = useState(false);
   const leaveGuard = useLeaveGuard(
-    (form.values.rating !== 0 || form.values.comment !== '') && !leaving,
+    effective === 'form' && (form.values.rating !== 0 || form.values.comment !== '') && !leaving,
   );
 
   function submit(event: FormEvent<HTMLFormElement>): void {

@@ -146,8 +146,8 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await loaded();
 
     await fillRequired(user);
-    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), 'HARVEST');
-    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), '');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류/), 'HARVEST');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류/), '');
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
     await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
@@ -161,14 +161,14 @@ describe('구직 글 쓰기 /seekers/new', () => {
 
     await user.type(screen.getByLabelText('희망 일당'), '10500');
     await user.tab();
-    await user.click(screen.getByLabelText(/^소개(선택)?$/));
-    fireEvent.change(screen.getByLabelText(/^소개(선택)?$/), {
+    await user.click(screen.getByLabelText(/^소개(\(선택\))?$/));
+    fireEvent.change(screen.getByLabelText(/^소개(\(선택\))?$/), {
       target: { value: '가'.repeat(1001) },
     });
     await user.tab();
 
     expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription(WAGE_MESSAGE);
-    expect(screen.getByLabelText(/^소개(선택)?$/)).toHaveAccessibleDescription(INTRO_MESSAGE);
+    expect(screen.getByLabelText(/^소개(\(선택\))?$/)).toHaveAccessibleDescription(INTRO_MESSAGE);
   });
 
   it('[SEK-01] Given 날짜를 최대 개수만큼 고름, When 달력 확인, Then 남은 날짜가 비활성이다', async () => {
@@ -206,8 +206,73 @@ describe('구직 글 쓰기 /seekers/new', () => {
 });
 
 describe('구직 글 수정 /seekers/:id/edit', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('[SEK-01] Given 지난 날짜와 오늘이 섞인 글, When 날짜를 하나 더 골라 저장, Then 목록에 지난 날짜가 없고 PATCH availableDates에는 내일 이후 날짜만 있다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      '/seekers/7/edit',
+      formApi({
+        detail: ok(200, { ...DETAIL, availableDates: ['2026-12-10', '2026-12-12', '2026-12-15'] }),
+      }),
+    );
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    expect(screen.getByRole('list', { name: '선택한 날짜 (1)' })).toBeVisible();
+    await user.click(dateButton('2026-12-20'));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
+    expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({
+      availableDates: ['2026-12-15', '2026-12-20'],
+    });
+  });
+
+  it('[SEK-01] Given 지난 날짜뿐인 글, When 날짜를 새로 골라 저장, Then PATCH availableDates는 새 날짜뿐이다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      '/seekers/7/edit',
+      formApi({ detail: ok(200, { ...DETAIL, availableDates: ['2026-12-10'] }) }),
+    );
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    expect(screen.getByRole('list', { name: '선택한 날짜 (0)' })).toBeVisible();
+    await user.click(dateButton('2026-12-20'));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
+    expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({ availableDates: ['2026-12-20'] });
+  });
+
+  it('[SEK-01] Given 목록에 없는(비활성) 지역·작업 종류 코드의 글, When 수정 화면 렌더, Then 선택 값이 그 이름으로 보인다', async () => {
+    enter(
+      '/seekers/7/edit',
+      formApi({
+        detail: ok(200, {
+          ...DETAIL,
+          regionCode: '11',
+          regionName: '서울',
+          workTypeCode: 'PRUNE',
+          workTypeName: '전정',
+        }),
+      }),
+    );
+    await loaded();
+
+    await waitFor(() => expect(screen.getByLabelText('지역')).toHaveValue('11'));
+    expect(screen.getByRole('option', { name: '서울' })).toBeInTheDocument();
+    expect(screen.getByLabelText(/^작업 종류/)).toHaveValue('PRUNE');
+    expect(screen.getByRole('option', { name: '전정' })).toBeInTheDocument();
   });
 
   it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
@@ -242,7 +307,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await loaded();
     await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
 
-    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), '');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류/), '');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();

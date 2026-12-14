@@ -50,8 +50,9 @@ export function JobCalendar({
       aria-invalid={invalid || undefined}
     >
       <legend className={LABEL}>{label}</legend>
-      <div className="grid gap-4 sm:grid-cols-[auto_1fr]">
+      <div className="flex flex-col gap-4">
         <DatePicker
+          className="max-w-sm"
           selectionMode="multiple"
           locale="ko-KR"
           today={dateOf(today)}

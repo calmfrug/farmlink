@@ -197,12 +197,10 @@ describe('내 지원 /my/applications 표시', () => {
     expect(written.queryByRole('link', { name: '평가' })).not.toBeInTheDocument();
   });
 
-  it('[APP-01] Given 0건, When 렌더, Then "지원한 공고가 없어요. 공고를 찾아 지원해 보세요."와 /jobs 링크다', async () => {
+  it('[APP-01] Given 0건, When 렌더, Then "지원한 공고가 없어요."와 /jobs 링크다', async () => {
     enter(myApi({ items: [] }));
 
-    expect(
-      await screen.findByText('지원한 공고가 없어요. 공고를 찾아 지원해 보세요.'),
-    ).toBeVisible();
+    expect(await screen.findByText('지원한 공고가 없어요.')).toBeVisible();
     expect(screen.getByRole('link', { name: '공고 찾기' })).toHaveAttribute('href', '/jobs');
   });
 
@@ -376,6 +374,43 @@ describe('내 지원 /my/applications 근무일 펼치기', () => {
     expect(autoNoShow.getByText('노쇼')).toBeVisible();
     expect(autoNoShow.getByText('자동 처리')).toBeVisible();
     expect(pending.getByText('미처리')).toBeVisible();
+  });
+
+  it('[APP-04] Given 근무일을 펼친 ACCEPTED 행, When 지원을 취소, Then 근무일 목록도 함께 사라진다', async () => {
+    const user = userEvent.setup();
+    const base = myApi();
+    let canceled = false;
+    enter((request) => {
+      if (request.method === 'POST' && request.url === '/api/applications/31/cancel') {
+        canceled = true;
+        return Promise.resolve(json(200, { ...ACCEPTED, status: 'CANCELED' }));
+      }
+      if (
+        canceled &&
+        request.method === 'GET' &&
+        request.url.startsWith('/api/applications/mine?')
+      ) {
+        return Promise.resolve(json(200, page([APPLIED, { ...ACCEPTED, status: 'CANCELED' }])));
+      }
+      return base(request);
+    });
+    const cells = within(await row('배 수확 일손'));
+
+    await user.click(cells.getByRole('button', { name: '근무일' }));
+    await screen.findByRole('list', { name: '근무일' });
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
+    );
+
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('row', { name: /배 수확 일손/ })).queryByRole('button', {
+          name: '근무일',
+        }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.queryByRole('list', { name: '근무일' })).not.toBeInTheDocument();
   });
 
   it.each(['APPLIED', 'REJECTED', 'CANCELED'])(
@@ -680,7 +715,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await expand();
 
     expect(
-      screen.getByText('근무 당일 출근을 신고해 두면 노쇼로 처리됐을 때 이의를 제기할 수 있어요.'),
+      screen.getByText('근무 당일에 출근을 신고하면 노쇼 처리에 이의를 제기할 수 있어요.'),
     ).toBeVisible();
   });
 

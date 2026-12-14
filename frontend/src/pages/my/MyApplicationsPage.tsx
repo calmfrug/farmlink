@@ -35,7 +35,7 @@ const SCHEMA: ListSchema = {
 
 const COLUMNS = ['공고', '구인자', '작업 기간', '일당', '상태', '지원 시각', '처리'] as const;
 
-const SCHEDULE_NOTICE = '근무 당일 출근을 신고해 두면 노쇼로 처리됐을 때 이의를 제기할 수 있어요.';
+const SCHEDULE_NOTICE = '근무 당일에 출근을 신고하면 노쇼 처리에 이의를 제기할 수 있어요.';
 
 const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.';
 
@@ -239,7 +239,7 @@ function ApplicationRow({
           </div>
         </Td>
       </tr>
-      {open && (
+      {open && actions.schedules && (
         <tr>
           <Td colSpan={COLUMNS.length}>
             <Schedules applicationId={item.id} />
@@ -273,10 +273,7 @@ function ApplicationList({
     return filtered ? (
       <EmptyState message="조건에 맞는 지원이 없어요." />
     ) : (
-      <EmptyState
-        message="지원한 공고가 없어요. 공고를 찾아 지원해 보세요."
-        link={{ to: '/jobs', label: '공고 찾기' }}
-      />
+      <EmptyState message="지원한 공고가 없어요." link={{ to: '/jobs', label: '공고 찾기' }} />
     );
   }
   const pastLastPage = applications.data.content.length === 0;
@@ -316,6 +313,7 @@ export function MyApplicationsPage() {
       <Select
         label="상태"
         name="status"
+        size="medium"
         className="w-48"
         value={query.values.status ?? ''}
         onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}

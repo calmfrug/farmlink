@@ -7,3 +7,36 @@
     @apply text-base bg-bg-layer-basement text-text;
   }
 }
+
+.seed-date-picker__root
+  .seed-date-picker__dateButton:is([aria-selected='true'], [data-selected])::before {
+  background-color: var(--seed-color-bg-brand-solid);
+}
+
+.seed-date-picker__root .seed-date-picker__dateButton:is([aria-selected='true'], [data-selected]) {
+  color: var(--seed-color-fg-on-brand-solid);
+}
+
+.seed-date-picker__root .seed-date-picker__dateButton[data-unavailable] [data-date-picker-day] {
+  text-decoration: none;
+}
+
+.seed-date-picker__root .seed-date-picker__dateButton[aria-disabled='true'] {
+  cursor: default;
+  color: var(--seed-color-fg-placeholder);
+}
+
+.seed-date-picker__root
+  .seed-date-picker__dateButton[aria-disabled='true']:is(
+    :hover,
+    :active,
+    [data-hover],
+    [data-active]
+  )::before {
+  background-color: transparent !important;
+}
+
+.seed-date-picker__root .seed-date-picker__dateButton[data-today][aria-disabled='true']::before {
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px var(--seed-color-bg-neutral-weak-pressed);
+}
