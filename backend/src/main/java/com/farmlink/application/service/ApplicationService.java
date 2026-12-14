@@ -1,5 +1,6 @@
 package com.farmlink.application.service;
 
+import com.farmlink.application.domain.ApplicantSort;
 import com.farmlink.application.domain.ApplicationDateRow;
 import com.farmlink.application.domain.ApplicationPolicy;
 import com.farmlink.application.domain.ApplicationRow;
@@ -570,7 +571,7 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public PageResponse<ApplicationItem> listByJob(
-      Long jobId, Long posterId, ApplicationStatus status, PageRequest page) {
+      Long jobId, Long posterId, ApplicationStatus status, ApplicantSort sort, PageRequest page) {
     Long jobPosterId = mapper.findPosterIdOfJob(jobId);
     if (jobPosterId == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -580,7 +581,7 @@ public class ApplicationService {
     }
     LocalDate today = today();
     List<ApplicationRow> rows =
-        mapper.findByJobRows(jobId, status, today, page.size(), page.offset());
+        mapper.findByJobRows(jobId, status, today, sort.orderBy(), page.size(), page.offset());
     Map<Long, List<LocalDate>> workDates = workDatesOf(rows);
     List<ApplicationItem> content =
         rows.stream()

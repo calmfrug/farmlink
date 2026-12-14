@@ -107,6 +107,7 @@ public interface ApplicationMapper {
       @Param("jobId") Long jobId,
       @Param("status") ApplicationStatus status,
       @Param("today") LocalDate today,
+      @Param("orderBy") String orderBy,
       @Param("limit") int limit,
       @Param("offset") long offset);
 

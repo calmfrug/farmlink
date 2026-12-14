@@ -232,7 +232,7 @@
     <include refid="rowJoins"/>
     WHERE a.job_post_id = #{jobId}
     <if test="status != null">AND a.status = #{status}</if>
-    ORDER BY a.applied_at ASC, a.id ASC
+    ORDER BY ${orderBy}
     LIMIT #{limit} OFFSET #{offset}
   </select>
 

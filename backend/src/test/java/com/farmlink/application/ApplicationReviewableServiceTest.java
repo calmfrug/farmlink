@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.application.domain.ApplicantSort;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.dto.ApplicationItem;
@@ -92,7 +93,7 @@ class ApplicationReviewableServiceTest {
   @DisplayName("[REV-01] 공고별 지원자 목록에서 구인자의 reviewable은 구인자가 쓴 평가로 판정한다")
   void posterListUsesPosterWrittenFlag() {
     when(mapper.findPosterIdOfJob(5L)).thenReturn(POSTER_ID);
-    when(mapper.findByJobRows(eq(5L), isNull(), any(), eq(20), eq(0L)))
+    when(mapper.findByJobRows(eq(5L), isNull(), any(), any(), eq(20), eq(0L)))
         .thenReturn(
             List.of(
                 row(ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 3, 31, 9, 0), false, true),
@@ -104,7 +105,9 @@ class ApplicationReviewableServiceTest {
     when(mapper.countByJob(5L, null)).thenReturn(2L);
 
     List<ApplicationItem> items =
-        service.listByJob(5L, POSTER_ID, null, new PageRequest(0, 20)).content();
+        service
+            .listByJob(5L, POSTER_ID, null, ApplicantSort.appliedAt, new PageRequest(0, 20))
+            .content();
 
     assertThat(items)
         .extracting(ApplicationItem::reviewable, ApplicationItem::myReviewWritten)
