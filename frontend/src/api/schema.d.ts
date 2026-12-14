@@ -3816,6 +3816,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+                sort?: "appliedAt" | "reliability";
                 page?: number;
                 size?: number;
             };
