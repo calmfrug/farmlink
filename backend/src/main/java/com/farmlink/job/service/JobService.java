@@ -74,6 +74,7 @@ public class JobService {
   private final JobDetailConverter converter;
   private final ApplicationActivityChecker activityChecker;
   private final OfferActivityChecker offerChecker;
+  private final ReportedJobChecker reportChecker;
   private final FileStorage fileStorage;
   private final ApplicationEventPublisher eventPublisher;
   private final NotificationService notificationService;
@@ -86,6 +87,7 @@ public class JobService {
       JobDetailConverter converter,
       ObjectProvider<ApplicationActivityChecker> activityChecker,
       ObjectProvider<OfferActivityChecker> offerChecker,
+      ObjectProvider<ReportedJobChecker> reportChecker,
       FileStorage fileStorage,
       ApplicationEventPublisher eventPublisher,
       NotificationService notificationService,
@@ -96,6 +98,7 @@ public class JobService {
     this.converter = converter;
     this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
     this.offerChecker = offerChecker.getIfAvailable(NoOfferActivityChecker::new);
+    this.reportChecker = reportChecker.getIfAvailable(NoReportedJobChecker::new);
     this.fileStorage = fileStorage;
     this.eventPublisher = eventPublisher;
     this.notificationService = notificationService;
@@ -164,6 +167,7 @@ public class JobService {
     Set<Long> jobIdsWithApplication =
         new HashSet<>(activityChecker.jobIdsWithAnyApplication(jobIds));
     jobIdsWithApplication.addAll(offerChecker.jobIdsWithOfferedOffer(jobIds));
+    jobIdsWithApplication.addAll(reportChecker.jobIdsWithReport(jobIds));
     List<JobSummary> content =
         rows.stream().map(row -> converter.toMineSummary(row, jobIdsWithApplication)).toList();
     return PageResponse.of(content, page, mapper.countMine(posterId, status));
@@ -449,7 +453,9 @@ public class JobService {
   @Transactional
   public void delete(Long jobId, Long posterId) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
-    if (!post.getStatus().isEditable() || activityChecker.hasAnyApplication(jobId)) {
+    if (!post.getStatus().isEditable()
+        || activityChecker.hasAnyApplication(jobId)
+        || reportChecker.hasReport(jobId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (offerChecker.hasOfferedOffer(jobId)) {

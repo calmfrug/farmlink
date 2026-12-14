@@ -90,6 +90,24 @@ describe('관리자 신고 목록', () => {
     expect(other.getByRole('link', { name: '30' })).toHaveAttribute('href', '/admin/reports/30');
   });
 
+  it('[RPT-03] Given 공고 신고·구직 글 신고·글 없는 신고, When 목록을 그림, Then 글 제목 열에 각각 공고 제목, 구직 글 제목, "-"가 보인다', async () => {
+    const seekerReport = {
+      ...DISMISSED,
+      id: 32,
+      target: { id: 10, name: '김구직' },
+      seekerPostId: 5,
+      seekerPostTitle: '주말 사과 수확 가능해요',
+    };
+    enter('/admin/reports', [REPORT, seekerReport, DISMISSED]);
+    await screen.findByRole('link', { name: '31' });
+
+    const titleOf = (name: RegExp) =>
+      within(screen.getByRole('row', { name })).getAllByRole('cell')[3];
+    expect(titleOf(/최민수/)).toHaveTextContent(/^사과 수확 일손 구합니다$/);
+    expect(titleOf(/김구직/)).toHaveTextContent(/^주말 사과 수확 가능해요$/);
+    expect(titleOf(/박일꾼/)).toHaveTextContent(/^-$/);
+  });
+
   it('[RPT-04] Given URL status=RECEIVED&reasonType=R1&from=2026-12-01&to=2026-12-31&page=2, When 렌더, Then GET /api/admin/reports에 같은 키와 page=1이다', async () => {
     const { fetchMock } = enter(
       '/admin/reports?status=RECEIVED&reasonType=R1&from=2026-12-01&to=2026-12-31&page=2',

@@ -10,6 +10,7 @@ import com.farmlink.report.domain.ReportRow;
 import com.farmlink.report.domain.ReportStatus;
 import com.farmlink.report.dto.ReportSearchRequest;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -20,6 +21,12 @@ public interface ReportMapper {
   MemberType findMemberType(@Param("memberId") Long memberId);
 
   boolean existsJobPost(@Param("jobPostId") Long jobPostId);
+
+  Long findSeekerPostAuthorId(@Param("seekerPostId") Long seekerPostId);
+
+  boolean existsByJobPost(@Param("jobPostId") Long jobPostId);
+
+  List<Long> findJobIdsWithReport(@Param("jobPostIds") Collection<Long> jobPostIds);
 
   boolean existsApplicationOf(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);

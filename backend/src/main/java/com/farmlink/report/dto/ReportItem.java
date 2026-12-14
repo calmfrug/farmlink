@@ -15,6 +15,8 @@ public record ReportItem(
     @Schema(nullable = true) Long jobPostId,
     @Schema(nullable = true) String jobTitle,
     @Schema(nullable = true) Long applicationId,
+    @Schema(nullable = true) Long seekerPostId,
+    @Schema(nullable = true) String seekerPostTitle,
     @Schema(requiredMode = REQUIRED) ReportStatus status,
     @Schema(nullable = true) String adminComment,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,

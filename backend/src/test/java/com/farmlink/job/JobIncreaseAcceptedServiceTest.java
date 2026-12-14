@@ -11,6 +11,7 @@ import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
+import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -36,6 +37,7 @@ class JobIncreaseAcceptedServiceTest {
           mock(JobDetailConverter.class),
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
           OfferCheckers.none(),
+          ReportCheckers.none(),
           null,
           null,
           mock(NotificationService.class),

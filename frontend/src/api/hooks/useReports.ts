@@ -12,6 +12,7 @@ export type MyReportView = {
   target: { id: number; name: string };
   reasonName: string;
   jobTitle: string | null;
+  seekerPostTitle: string | null;
   status: ReportItemResponse['status'];
   createdAt: string;
   adminComment: string | null;
@@ -39,6 +40,7 @@ function parseReport(item: ReportItemResponse): MyReportView {
     target: { id: target.id, name: target.name },
     reasonName,
     jobTitle: item.jobTitle ?? null,
+    seekerPostTitle: item.seekerPostTitle ?? null,
     status,
     createdAt,
     adminComment: item.adminComment ?? null,

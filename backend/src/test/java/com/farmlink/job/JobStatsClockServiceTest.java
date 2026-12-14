@@ -20,6 +20,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
+import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -112,6 +113,7 @@ class JobStatsClockServiceTest {
         new JobDetailConverter(provider, OfferCheckers.none()),
         provider,
         OfferCheckers.none(),
+        ReportCheckers.none(),
         null,
         null,
         mock(NotificationService.class),

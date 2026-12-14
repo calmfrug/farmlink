@@ -25,6 +25,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
+import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -67,6 +68,7 @@ class JobCancelServiceTest {
                 new StaticListableBeanFactory()
                     .getBeanProvider(com.farmlink.job.service.ApplicationActivityChecker.class),
                 OfferCheckers.none(),
+                ReportCheckers.none(),
                 null,
                 publisher,
                 mock(NotificationService.class),

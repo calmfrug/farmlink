@@ -96,6 +96,22 @@ describe('내 신고 /my/reports', () => {
     expect(cells[2]).toHaveTextContent(/^-$/);
   });
 
+  it('[RPT-03] Given 공고 신고·구직 글 신고·글 없는 신고, When 목록을 그림, Then 글 제목 열에 각각 공고 제목, 구직 글 제목, "-"가 보인다', async () => {
+    const seekerReport = {
+      ...ACCEPTED,
+      id: 4,
+      target: { id: 15, name: '김구직' },
+      seekerPostId: 5,
+      seekerPostTitle: '주말 사과 수확 가능해요',
+    };
+    enter(reportsApi([RECEIVED, seekerReport, ACCEPTED]));
+
+    const cellOf = async (name: string) => within(await row(name)).getAllByRole('cell')[2];
+    expect(await cellOf('최농부')).toHaveTextContent(/^사과 수확 일손 구합니다$/);
+    expect(await cellOf('김구직')).toHaveTextContent(/^주말 사과 수확 가능해요$/);
+    expect(await cellOf('이영희')).toHaveTextContent(/^-$/);
+  });
+
   it('[RPT-03] Given 행, When 렌더, Then 버튼이 없다', async () => {
     enter(reportsApi([RECEIVED]));
     const cells = within(await row('최농부'));

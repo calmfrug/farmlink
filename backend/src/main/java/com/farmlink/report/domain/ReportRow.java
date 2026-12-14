@@ -13,6 +13,8 @@ public record ReportRow(
     Long jobPostId,
     String jobTitle,
     Long applicationId,
+    Long seekerPostId,
+    String seekerPostTitle,
     ReportStatus status,
     String adminComment,
     LocalDateTime createdAt,

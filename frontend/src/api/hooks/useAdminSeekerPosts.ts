@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { ApiError, api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
@@ -22,10 +22,10 @@ export function useAdminSeekerPosts(params: SeekerSearchParams) {
   });
 }
 
-export function useHideSeekerPost(id: number) {
+export function useHideSeekerPost(id: number, extraKeys: readonly QueryKey[] = []) {
   const result = useActionResult('구직 글을 내렸어요', 'form');
   const client = useQueryClient();
-  const keys = [ROOT_KEY, ['seekerPosts']];
+  const keys = [ROOT_KEY, ['seekerPosts'], ...extraKeys];
   return useMutation({
     mutationFn: (reason: string) =>
       api<unknown>(`/api/admin/seeker-posts/${id}/hide`, postReason(reason)),

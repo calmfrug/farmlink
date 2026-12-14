@@ -20,7 +20,7 @@ function reportApi({
   return withReportApi(() => undefined, sent, create, reasons);
 }
 
-type Ids = { targetId: number; jobPostId?: number; applicationId?: number };
+type Ids = { targetId: number; jobPostId?: number; applicationId?: number; seekerPostId?: number };
 
 function Host({ ids }: { ids: Ids }) {
   const [open, setOpen] = useState(true);
@@ -101,6 +101,53 @@ describe('신고 모달', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
+  });
+
+  it('[RPT-01] Given 구직 글 상세 진입(targetId, seekerPostId), When 제출, Then 본문에 seekerPostId가 있고 jobPostId와 applicationId는 없다', async () => {
+    const user = userEvent.setup();
+    const sent: SentReport[] = [];
+    enter(reportApi({ sent }), { targetId: 7, seekerPostId: 5 });
+    const dialog = await fill(user);
+
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({
+      targetId: 7,
+      seekerPostId: 5,
+      reasonType: 'NO_SHOW',
+      content: REPORT_CONTENT,
+    });
+  });
+
+  it('[RPT-01] Given 신고 모달, When 사유 목록 조회, Then "부적절한 글"이 "기타" 앞에 보인다', async () => {
+    enter(reportApi());
+    const dialog = within(await screen.findByRole('dialog'));
+
+    await dialog.findByRole('option', { name: '부적절한 글' });
+    const names = dialog.getAllByRole('option').map((option) => option.textContent);
+    expect(names.indexOf('부적절한 글')).toBeGreaterThan(-1);
+    expect(names.indexOf('부적절한 글')).toBeLessThan(names.indexOf('기타'));
+  });
+
+  it('[RPT-01] Given 서버가 400(field seekerPostId)을 돌려줌, When 제출, Then 모달 상단 오류 박스에 서버 메시지가 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      reportApi({
+        create: failure(400, 'INVALID_INPUT', [
+          { field: 'seekerPostId', message: '선택할 수 없는 값입니다. 목록에서 다시 고르세요.' },
+        ]),
+      }),
+      { targetId: 7, seekerPostId: 5 },
+    );
+    const dialog = await fill(user);
+
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    expect(
+      await dialog.findByText('선택할 수 없는 값입니다. 목록에서 다시 고르세요.'),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('[RPT-01] Given targetId만 있음, When 제출, Then 본문에 jobPostId와 applicationId가 없다', async () => {

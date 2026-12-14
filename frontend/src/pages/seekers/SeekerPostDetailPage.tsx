@@ -6,6 +6,8 @@ import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { PageHeader } from '../../components/PageHeader';
 import { NotFound } from '../../components/NotFound';
+import { useAuth } from '../../auth/useAuth';
+import { ReportModal } from '../../components/ReportModal';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { OfferModal } from '../../components/seeker/OfferModal';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
@@ -18,9 +20,9 @@ import { isEntityId } from '../../lib/ids';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
 import { Facts } from '../jobs/JobInfo';
 
-type Modal = 'offer' | 'close' | null;
+type Modal = 'offer' | 'close' | 'report' | null;
 
-function SeekerPostView({ post }: { post: SeekerPostDetail }) {
+function SeekerPostView({ post, reportable }: { post: SeekerPostDetail; reportable: boolean }) {
   const [modal, setModal] = useState<Modal>(null);
   const today = todayKst();
   const ownerActions = post.mine && post.status === 'OPEN';
@@ -44,6 +46,11 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
                   마감
                 </Button>
               </>
+            )}
+            {reportable && (
+              <Button variant="outline" onClick={() => setModal('report')}>
+                신고하기
+              </Button>
             )}
             {post.offerable && (
               <Button size="lg" onClick={() => setModal('offer')}>
@@ -85,6 +92,13 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
         <h2 className="text-base font-bold text-fg-neutral">구직자</h2>
         <SeekerStats seeker={post.seeker} linkName />
       </section>
+      {modal === 'report' && (
+        <ReportModal
+          targetId={post.seeker.id}
+          seekerPostId={post.id}
+          onClose={() => setModal(null)}
+        />
+      )}
       {modal === 'offer' && <OfferModal post={post} onClose={() => setModal(null)} />}
       {modal === 'close' && (
         <CloseSeekerPostModal postId={post.id} onClose={() => setModal(null)} />
@@ -95,6 +109,7 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
 
 function SeekerPostContent({ id }: { id: number }) {
   const detail = useSeekerPostDetail(id);
+  const auth = useAuth();
   if (detail.isPending) {
     return <SkeletonRows rows={5} />;
   }
@@ -105,7 +120,12 @@ function SeekerPostContent({ id }: { id: number }) {
       <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
     );
   }
-  return <SeekerPostView post={detail.data} />;
+  return (
+    <SeekerPostView
+      post={detail.data}
+      reportable={auth.status === 'member' && auth.me.memberType === 'USER' && !detail.data.mine}
+    />
+  );
 }
 
 export function SeekerPostDetailPage() {

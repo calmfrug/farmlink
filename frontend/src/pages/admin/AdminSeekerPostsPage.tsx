@@ -1,3 +1,4 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -79,8 +80,16 @@ function FilterForm({
   );
 }
 
-function HideModal({ postId, onClose }: { postId: number; onClose: () => void }) {
-  const hide = useHideSeekerPost(postId);
+export function HideModal({
+  postId,
+  refreshKeys,
+  onClose,
+}: {
+  postId: number;
+  refreshKeys?: readonly QueryKey[];
+  onClose: () => void;
+}) {
+  const hide = useHideSeekerPost(postId, refreshKeys);
   return (
     <ReasonModal
       title="구직 글을 내릴까요?"

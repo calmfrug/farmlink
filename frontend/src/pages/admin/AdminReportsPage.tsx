@@ -24,7 +24,7 @@ import {
 } from '../../lib/listParams';
 import { periodRule } from '../../lib/validation';
 
-const COLUMNS = ['번호', '피신고자', '사유 유형', '공고', '상태', '접수일'] as const;
+const COLUMNS = ['번호', '피신고자', '사유 유형', '공고·구직 글', '상태', '접수일'] as const;
 
 type FilterValues = { status: string; reasonType: string; from: string; to: string };
 
@@ -145,7 +145,7 @@ function ReportRowView({ report }: { report: ReportRow }) {
       </Td>
       <Td>{report.target.name}</Td>
       <Td>{report.reasonName}</Td>
-      <Td>{report.jobTitle ?? '-'}</Td>
+      <Td>{report.jobTitle ?? report.seekerPostTitle ?? '-'}</Td>
       <Td>
         <Badge {...REPORT_STATUS[report.status]} />
       </Td>

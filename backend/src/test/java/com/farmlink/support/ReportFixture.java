@@ -42,6 +42,17 @@ public final class ReportFixture {
     return key.getKey().longValue();
   }
 
+  public static long insertForSeekerPost(
+      JdbcTemplate jdbc,
+      long reporterId,
+      long targetId,
+      long seekerPostId,
+      LocalDateTime createdAt) {
+    long id = insert(jdbc, reporterId, targetId, createdAt);
+    jdbc.update("UPDATE report SET seeker_post_id = ? WHERE id = ?", seekerPostId, id);
+    return id;
+  }
+
   public static long insertProcessed(
       JdbcTemplate jdbc,
       long reporterId,

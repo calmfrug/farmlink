@@ -31,6 +31,7 @@ import com.farmlink.report.dto.ReportItem;
 import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import com.farmlink.report.service.ReportService;
+import com.farmlink.seeker.service.SeekerPostService;
 import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
@@ -72,6 +73,7 @@ class ReportCreateServiceTest {
           commonCodeService,
           applicationService,
           jobService,
+          mock(SeekerPostService.class),
           memberService,
           CLOCK,
           mock(ApplicationEventPublisher.class));
@@ -100,6 +102,8 @@ class ReportCreateServiceTest {
                 JOB_ID,
                 "사과 수확 일손",
                 APPLICATION_ID,
+                null,
+                null,
                 ReportStatus.RECEIVED,
                 null,
                 NOW,
@@ -129,7 +133,7 @@ class ReportCreateServiceTest {
   }
 
   @Test
-  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 지정하면 잠근 뒤 403 FORBIDDEN이고 저장하지 않는다 (판정 6)")
+  @DisplayName("[RPT-01] 두 회원 사이의 거래가 아닌 지원을 지정하면 잠근 뒤 403 FORBIDDEN이고 저장하지 않는다 (판정 7)")
   void applicationOfStrangerIsForbidden() {
     givenApplicationPostedBy(STRANGER_ID);
 
@@ -202,6 +206,6 @@ class ReportCreateServiceTest {
   }
 
   private static ReportCreateRequest request(Long jobPostId, Long applicationId) {
-    return new ReportCreateRequest(TARGET_ID, "NO_SHOW", CONTENT, jobPostId, applicationId);
+    return new ReportCreateRequest(TARGET_ID, "NO_SHOW", CONTENT, jobPostId, applicationId, null);
   }
 }

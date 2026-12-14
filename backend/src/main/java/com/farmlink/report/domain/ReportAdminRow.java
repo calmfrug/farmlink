@@ -1,6 +1,7 @@
 package com.farmlink.report.domain;
 
 import com.farmlink.member.domain.MemberStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public record ReportAdminRow(
@@ -18,6 +19,12 @@ public record ReportAdminRow(
     Long jobPostId,
     String jobTitle,
     Long applicationId,
+    Long seekerPostId,
+    String seekerPostTitle,
+    String postStatus,
+    String postHiddenReason,
+    LocalDate postLastWorkDate,
+    Boolean postOwnedByTarget,
     ReportStatus status,
     String adminComment,
     Long adminId,

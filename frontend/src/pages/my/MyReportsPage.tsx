@@ -17,7 +17,7 @@ const SCHEMA: ListSchema = { fields: {} };
 const COLUMNS = [
   '피신고자',
   '사유 유형',
-  '공고',
+  '공고·구직 글',
   '상태',
   '접수 일시',
   '처리 사유',
@@ -29,7 +29,7 @@ function ReportRow({ item }: { item: MyReportView }) {
     <tr>
       <Td>{item.target.name}</Td>
       <Td>{item.reasonName}</Td>
-      <Td>{item.jobTitle ?? '-'}</Td>
+      <Td>{item.jobTitle ?? item.seekerPostTitle ?? '-'}</Td>
       <Td>
         <Badge {...REPORT_STATUS[item.status]} />
       </Td>

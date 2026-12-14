@@ -2151,11 +2151,19 @@ export interface components {
             jobPostId?: number | null;
             jobTitle?: string | null;
             pastReports: components["schemas"]["PastReport"][];
+            postHiddenReason?: string | null;
+            /** Format: date */
+            postLastWorkDate?: string | null;
+            postOwnedByTarget?: boolean | null;
+            postStatus?: string | null;
             /** Format: date-time */
             processedAt?: string | null;
             reasonName: string;
             reasonType: string;
             reporter: components["schemas"]["ReportPartySummary"];
+            /** Format: int64 */
+            seekerPostId?: number | null;
+            seekerPostTitle?: string | null;
             /** @enum {string} */
             status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
             target: components["schemas"]["ReportPartySummary"];
@@ -2172,6 +2180,8 @@ export interface components {
             /** Format: int64 */
             jobPostId?: number;
             reasonType: string;
+            /** Format: int64 */
+            seekerPostId?: number;
             /** Format: int64 */
             targetId: number;
         };
@@ -2206,6 +2216,9 @@ export interface components {
             processedAt?: string | null;
             reasonName: string;
             reasonType: string;
+            /** Format: int64 */
+            seekerPostId?: number | null;
+            seekerPostTitle?: string | null;
             /** @enum {string} */
             status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
             target: components["schemas"]["ReportTarget"];
