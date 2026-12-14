@@ -48,6 +48,25 @@ class ApplicationBackfillServiceTest {
   private final JobPost job = mock(JobPost.class);
 
   @Test
+  @DisplayName("[APP-05] 지원자가 ACTIVE여도 재확인 때 지원이 APPLIED가 아니면 근무를 만들지 않고 수락하지 않고 알리지 않는다")
+  void skipsCandidateNoLongerApplied() {
+    when(job.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 3));
+    JobApplication canceled = new JobApplication();
+    ReflectionTestUtils.setField(canceled, "status", ApplicationStatus.CANCELED);
+    when(mapper.findByIdForUpdate(1L)).thenReturn(canceled);
+    when(memberService.lockMixed(List.of(), List.of(11L)))
+        .thenReturn(List.of(new MemberLock(11L, MemberType.USER, MemberStatus.ACTIVE)));
+
+    int accepted = service.acceptWaiting(job, List.of(new WaitingApplication(1L, 11L)), TODAY, NOW);
+
+    assertThat(accepted).isZero();
+    verify(mapper, never()).insertSchedules(any(), any(), any());
+    verify(mapper, never()).accept(any(), any());
+    verify(notificationService, never()).notify(any(), any(), any(), any(), any());
+    verify(notificationService, never()).notify(any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("[APP-05] 후보의 지원자가 ACTIVE가 아니면 오류 없이 건너뛰고 다음 후보를 수락한다")
   void skipsInactiveApplicant() {
     when(job.getId()).thenReturn(JOB_ID);
