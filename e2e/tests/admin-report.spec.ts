@@ -2,26 +2,27 @@ import { statSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './support';
 
-const JOB_TITLE = '시드 승인 대기 공고';
+const JOB_TITLE = '시드 검색 공고';
 const REPORTER = '제보자시드';
 const TARGET = '피신고자시드';
 
-test('[RPT-04] 관리자 승인과 신고 처리', async ({ page }) => {
+test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ page }) => {
   await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
 
-  await test.step('PENDING 공고를 승인하면 검색에 보인다', async () => {
-    await page.goto('/admin/jobs');
-    await page.getByRole('link', { name: JOB_TITLE }).click();
-    await page.getByRole('button', { name: '승인', exact: true }).click();
-    await page
-      .getByRole('alertdialog', { name: '공고를 승인할까요?' })
-      .getByRole('button', { name: '승인' })
-      .click();
-    await expect(page.getByText('승인했어요')).toBeVisible();
-    await expect(page).toHaveURL(/\/admin\/jobs(\?|$)/);
-
+  await test.step('공고를 내리면 검색에서 사라진다', async () => {
     await page.goto('/jobs');
     await expect(page.getByText(JOB_TITLE)).toBeVisible();
+
+    await page.goto('/admin/jobs');
+    await page.getByRole('link', { name: JOB_TITLE }).click();
+    await page.getByRole('button', { name: '내리기', exact: true }).click();
+    const modal = page.getByRole('dialog', { name: '공고를 내릴까요?' });
+    await modal.getByLabel('내린 사유').fill('E2E 내린 사유');
+    await modal.getByRole('button', { name: '내리기' }).click();
+    await expect(page.getByText('공고를 내렸어요')).toBeVisible();
+
+    await page.goto('/jobs');
+    await expect(page.getByText(JOB_TITLE)).toHaveCount(0);
   });
 
   await test.step('RECEIVED 신고를 승인하면 차단이 생긴다', async () => {

@@ -1,7 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
 import {
-  ADMIN_EMAIL,
-  ADMIN_PASSWORD,
   isoDate,
   login,
   logout,
@@ -39,26 +37,13 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByLabel('종료 시간').fill('17:00');
     await page.getByLabel('모집 인원').fill('1');
     await page.getByLabel('일당').fill('100000');
-    await page.getByRole('button', { name: '등록 요청' }).click();
-    await expect(page.getByText('공고를 등록했어요. 관리자 승인 후 검색에 보여요.')).toBeVisible();
+    await page.getByRole('button', { name: '등록', exact: true }).click();
+    await expect(page.getByText('공고를 올렸어요')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs/);
     await logout(page);
   });
 
-  await test.step('관리자가 공고를 승인한다', async () => {
-    await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
-    await page.goto('/admin/jobs');
-    await page.getByRole('link', { name: title }).click();
-    await page.getByRole('button', { name: '승인', exact: true }).click();
-    await page
-      .getByRole('alertdialog', { name: '공고를 승인할까요?' })
-      .getByRole('button', { name: '승인' })
-      .click();
-    await expect(page).toHaveURL(/\/admin\/jobs(\?|$)/);
-    await logout(page);
-  });
-
-  await test.step('작업자가 가입하고 지원한다', async () => {
+  await test.step('작업자가 가입하고 검색에서 공고를 찾아 지원한다', async () => {
     await signup(page, workerEmail, '흐름작업자');
     await login(page, workerEmail, SEED_PASSWORD);
     await page.goto('/jobs');
