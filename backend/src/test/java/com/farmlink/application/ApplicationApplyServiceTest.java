@@ -17,6 +17,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.dto.ApplyRequest;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.block.MemberBlockPolicy;
@@ -71,6 +72,7 @@ class ApplicationApplyServiceTest {
           memberService,
           mock(SettlementService.class),
           mock(NotificationService.class),
+          mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
               .getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),

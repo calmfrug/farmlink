@@ -16,6 +16,7 @@ import com.farmlink.application.domain.DisputeRow;
 import com.farmlink.application.domain.DisputeStatus;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.block.MemberBlockPolicy;
@@ -66,6 +67,7 @@ class ApplicationDisputeResolveLockOrderTest {
           memberService,
           mock(SettlementService.class),
           notificationService,
+          mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
           CLOCK);

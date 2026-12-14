@@ -12,6 +12,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.application.service.JobCanceledListener;
@@ -57,6 +58,7 @@ class ApplicationCancelAllByJobServiceTest {
           memberService,
           mock(SettlementService.class),
           mock(NotificationService.class),
+          mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
@@ -116,6 +118,7 @@ class ApplicationCancelAllByJobServiceTest {
             memberService,
             mock(SettlementService.class),
             mock(NotificationService.class),
+            mock(ApplicationBackfillService.class),
             new StaticListableBeanFactory(Map.of())
                 .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
             new ApplicationItemConverter(),

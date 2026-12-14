@@ -14,7 +14,9 @@ import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.exception.BusinessException;
@@ -52,6 +54,7 @@ class ApplicationCancelServiceTest {
   private final ApplicationMapper mapper = mock(ApplicationMapper.class);
   private final JobService jobService = mock(JobService.class);
   private final MemberService memberService = mock(MemberService.class);
+  private final ApplicationBackfillService backfillService = mock(ApplicationBackfillService.class);
   private final ApplicationService service =
       new ApplicationService(
           mapper,
@@ -59,6 +62,7 @@ class ApplicationCancelServiceTest {
           memberService,
           mock(SettlementService.class),
           mock(NotificationService.class),
+          backfillService,
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
@@ -159,6 +163,31 @@ class ApplicationCancelServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "[APP-05] ACCEPTED 취소는 job_post FOR UPDATE, 승계 후보 SELECT, member FOR SHARE, 지원 FOR UPDATE(id 오름차순), 근무 처리 순서로 호출한다")
+  void acceptedCancelWithWaitingLocksInOrder() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 10));
+    when(post.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 5));
+    when(mapper.findWorkDates(APPLICATION_ID)).thenReturn(DATES);
+    when(jobService.findFullDates(post, DATES)).thenReturn(DATES);
+    when(backfillService.findWaiting(JOB_ID, DATES))
+        .thenReturn(List.of(new WaitingApplication(2L, 11L), new WaitingApplication(8L, 12L)));
+
+    service.cancel(APPLICATION_ID, WORKER_ID, null);
+
+    InOrder order = inOrder(jobService, backfillService, memberService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(backfillService).findWaiting(JOB_ID, DATES);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID, 11L, 12L));
+    order.verify(mapper).findByIdForUpdate(2L);
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).findByIdForUpdate(8L);
+    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
+    order.verify(backfillService).acceptWaiting(eq(post), any(), any(), any());
+  }
+
+  @Test
   @DisplayName("[APP-01] 당사자가 아닌 회원이 취소하면 403 FORBIDDEN이고 갱신하지 않는다")
   void strangerIsForbidden() {
     givenApplication(ApplicationStatus.APPLIED);
@@ -201,6 +230,7 @@ class ApplicationCancelServiceTest {
     JobPost post = mock(JobPost.class);
     when(post.getId()).thenReturn(JOB_ID);
     when(post.getPosterId()).thenReturn(POSTER_ID);
+    when(post.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);

@@ -14,6 +14,7 @@ import com.farmlink.application.dto.AttendanceChoice;
 import com.farmlink.application.dto.AttendanceRequest;
 import com.farmlink.application.dto.AttendanceResult;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.exception.BusinessException;
@@ -112,6 +113,7 @@ class ApplicationNoShowTimeServiceTest {
             mock(MemberService.class),
             mock(SettlementService.class),
             mock(NotificationService.class),
+            mock(ApplicationBackfillService.class),
             new StaticListableBeanFactory(Map.of())
                 .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
             new ApplicationItemConverter(),

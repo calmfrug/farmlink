@@ -110,7 +110,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
 
   @Test
   @DisplayName(
-      "[APP-02] 정원 3이 찬 CLOSED 공고에서 ACCEPTED 취소 1건과 수락 99건을 동시에 보내면 수락 성공은 0 또는 1이고 최종 accepted_count <= headcount이며 가득 차면 CLOSED, 아니면 OPEN이다")
+      "[APP-02] 정원 3이 찬 CLOSED 공고에서 ACCEPTED 취소 1건과 수락 99건을 동시에 보내면 수락 성공은 0이고 취소로 난 자리를 대기 지원 하나가 승계해 accepted_count 3, CLOSED다")
   void reopenRace() throws Exception {
     LocalDate today = LocalDate.now(clock);
     long posterId = MemberFixture.insert(jdbc, encoder, "cax-poster@farm.com", "USER", "ACTIVE");
@@ -145,7 +145,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
     }
 
     assertThat(cancels).containsExactly("200");
-    assertThat(accepts.stream().filter(r -> r.equals("200")).count()).isBetween(0L, 1L);
+    assertThat(accepts.stream().filter(r -> r.equals("200")).count()).isZero();
     assertThat(
             accepts.stream()
                 .filter(r -> !r.equals("200"))
@@ -157,10 +157,8 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
                 + " job_post.id) AS accepted_count FROM job_post WHERE id = ?",
             jobId);
     int acceptedCount = ((Number) job.get("accepted_count")).intValue();
-    assertThat(acceptedCount).isLessThanOrEqualTo(3);
-    assertThat(job.get("status")).isEqualTo(acceptedCount == 3 ? "CLOSED" : "OPEN");
-    assertThat(acceptedCount)
-        .isEqualTo(2 + (int) accepts.stream().filter(r -> r.equals("200")).count());
+    assertThat(acceptedCount).isEqualTo(3);
+    assertThat(job.get("status")).isEqualTo("CLOSED");
   }
 
   private long job(long posterId, int headcount, LocalDate... dates) {
