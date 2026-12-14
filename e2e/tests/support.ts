@@ -44,3 +44,77 @@ export async function logout(page: Page): Promise<void> {
   await page.getByRole('menuitem', { name: '로그아웃' }).click();
   await expect(page.getByRole('link', { name: '로그인' }).first()).toBeVisible();
 }
+
+export const STUB_LATITUDE = 36.567891;
+export const STUB_LONGITUDE = 128.725678;
+
+const KAKAO_STUB = `
+(() => {
+  class LatLng {
+    constructor(lat, lng) { this.lat = lat; this.lng = lng; }
+    getLat() { return this.lat; }
+    getLng() { return this.lng; }
+  }
+  class Map {
+    constructor(container, options) {
+      this.element = document.createElement('div');
+      this.element.dataset.testid = 'kakao-map-stub';
+      container.append(this.element);
+      this.setCenter(options.center);
+    }
+    setCenter(center) {
+      this.element.dataset.lat = String(center.getLat());
+      this.element.dataset.lng = String(center.getLng());
+    }
+    setLevel() {}
+  }
+  class Marker {
+    constructor(options) {
+      this.map = options.map;
+      this.position = options.position;
+      this.setPosition(options.position);
+    }
+    setPosition(position) {
+      this.position = position;
+      this.map.element.dataset.lat = String(position.getLat());
+      this.map.element.dataset.lng = String(position.getLng());
+    }
+    getPosition() { return this.position; }
+    setMap() {}
+    setDraggable() {}
+  }
+  class Geocoder {
+    addressSearch(query, callback) {
+      callback(
+        [{
+          address_name: query,
+          x: '${STUB_LONGITUDE}',
+          y: '${STUB_LATITUDE}',
+          road_address: { address_name: '경북 영주시 테스트로 1' },
+          address: null,
+        }],
+        'OK',
+      );
+    }
+  }
+  class Places {
+    keywordSearch(query, callback) { callback([], 'ZERO_RESULT'); }
+  }
+  window.kakao = {
+    maps: {
+      load: (callback) => callback(),
+      LatLng,
+      Map,
+      Marker,
+      event: { addListener: () => {} },
+      services: { Geocoder, Places, Status: { OK: 'OK', ZERO_RESULT: 'ZERO_RESULT', ERROR: 'ERROR' } },
+    },
+  };
+})();
+`;
+
+export async function stubKakao(page: Page): Promise<void> {
+  await page.route('https://dapi.kakao.com/v2/maps/sdk.js*', (route) =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', body: KAKAO_STUB }),
+  );
+}
