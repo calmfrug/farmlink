@@ -1,6 +1,6 @@
 import type { CodeOption } from '../../api/hooks/useCodes';
 import { formatWon } from '../../lib/format';
-import { codesOf } from '../../lib/listParams';
+import { codesOf, type ListQuery } from '../../lib/listParams';
 
 export const SEARCH_SCOPES = [
   { value: 'all', label: '전체' },
@@ -25,6 +25,24 @@ export type FilterValues = Record<
   string
 >;
 
+export const RADIUS_OPTIONS = ['1', '3', '5', '10', '20', '50'] as const;
+export const DEFAULT_RADIUS = '10';
+export const LATITUDE_RANGE = { min: 33.0, max: 38.7 } as const;
+export const LONGITUDE_RANGE = { min: 124.5, max: 132.0 } as const;
+
+const BASE_POINT_KEYS = ['lat', 'lng', 'radiusKm'];
+
+export function withBasePoint(query: ListQuery): ListQuery {
+  if (query.values.lat !== undefined && query.values.lng !== undefined) {
+    return query;
+  }
+  const kept = Object.entries(query.values).filter(
+    ([key, value]) =>
+      !BASE_POINT_KEYS.includes(key) && !(key === 'sort' && value === 'distanceAsc'),
+  );
+  return { page: query.page, values: Object.fromEntries(kept) };
+}
+
 export type Chip = { text: string; changes: Readonly<Record<string, string | null>> };
 
 function periodText(from: string, to: string): string {
@@ -44,6 +62,17 @@ export function chipsOf(applied: Readonly<Record<string, string>>, codes: Loaded
   const to = applied.dateTo ?? '';
   if (from !== '' || to !== '') {
     chips.push({ text: periodText(from, to), changes: { dateFrom: null, dateTo: null } });
+  }
+  if (applied.lat !== undefined) {
+    chips.push({
+      text: `반경: ${applied.radiusKm ?? DEFAULT_RADIUS}km 이내`,
+      changes: {
+        lat: null,
+        lng: null,
+        radiusKm: null,
+        ...(applied.sort === 'distanceAsc' ? { sort: null } : {}),
+      },
+    });
   }
   if (applied.minWage !== undefined) {
     chips.push({

@@ -10,15 +10,18 @@ import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
+import { BasePointModal } from '../../components/map/BasePointModal';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { MultiChips, MultiChipsMenu } from '../../components/FilterChips';
 import { SkeletonRows } from '../../components/Skeleton';
 import { CARD, PAGE, TRANSITION } from '../../components/styles';
+import { useToast } from '../../components/Toast';
 import { PageHeader } from '../../components/PageHeader';
 import { ButtonChip, ChipLabel, ChipSuffixIcon } from '../../../seed-design/ui/chip';
 import { IconXmarkLine } from '@karrotmarket/react-monochrome-icon';
 import { formatRating, formatWon } from '../../lib/format';
+import { GeolocationError, getCurrentPosition } from '../../lib/geolocation';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import {
   changeFilters,
@@ -35,6 +38,10 @@ import { useForm } from '../../lib/useForm';
 import { dateRangeRule, minWageRule, validate, type Rules } from '../../lib/validation';
 import {
   CODE_LABELS,
+  DEFAULT_RADIUS,
+  LATITUDE_RANGE,
+  LONGITUDE_RANGE,
+  RADIUS_OPTIONS,
   SCOPED_TYPES,
   SEARCH_SCOPES,
   chipsOf,
@@ -43,13 +50,19 @@ import {
   type Chip,
   type FilterValues,
   type LoadedCodes,
+  withBasePoint,
 } from './jobSearchFilters';
 
 const SORTS = [
   { value: 'latest', label: '최신순' },
   { value: 'wageDesc', label: '일당 높은순' },
   { value: 'workDateAsc', label: '작업일 빠른순' },
+  { value: 'distanceAsc', label: '가까운순' },
 ] as const;
+
+const PERMISSION_DENIED_MESSAGE =
+  '위치 권한이 없어요. 브라우저 설정에서 허용하거나 지도에서 위치를 골라 주세요.';
+const POSITION_FAILED_MESSAGE = '현재 위치를 가져오지 못했어요. 지도에서 위치를 골라 주세요.';
 
 const DEFAULT_SORT = 'latest';
 
@@ -71,6 +84,9 @@ function listSchema(codes: LoadedCodes): ListSchema {
       dateTo: { kind: 'date' },
       minWage: { kind: 'nonNegativeInt' },
       sort: { kind: 'oneOf', values: SORTS.map((sort) => sort.value) },
+      lat: { kind: 'coordinate', ...LATITUDE_RANGE },
+      lng: { kind: 'coordinate', ...LONGITUDE_RANGE },
+      radiusKm: { kind: 'oneOf', values: RADIUS_OPTIONS },
     },
     ranges: [['dateFrom', 'dateTo']],
   };
@@ -107,8 +123,18 @@ function useLoadedCodes() {
   return { status: 'ready', codes } as const;
 }
 
+type BasePointControls = {
+  radius: string;
+  hasPoint: boolean;
+  locating: boolean;
+  onLocate: () => void;
+  onPickOnMap: () => void;
+  onRadius: (radius: string) => void;
+};
+
 type FilterBarProps = {
   codes: LoadedCodes;
+  basePoint: BasePointControls;
   initial: FilterValues;
   selected: Readonly<Record<CodeKey, string[]>>;
   chips: readonly Chip[];
@@ -127,8 +153,13 @@ function isRegionChip(chip: Chip): boolean {
   return 'regionCode' in chip.changes;
 }
 
+function isBasePointChip(chip: Chip): boolean {
+  return 'lat' in chip.changes;
+}
+
 function FilterBar({
   codes,
+  basePoint,
   initial,
   selected,
   chips,
@@ -151,7 +182,9 @@ function FilterBar({
     form.reset();
     setRangeError(urlRangeError);
   }
-  const conditionCount = chips.filter((chip) => !isRegionChip(chip)).length;
+  const conditionCount = chips.filter(
+    (chip) => !isRegionChip(chip) && !isBasePointChip(chip),
+  ).length;
 
   function changeDate(key: 'dateFrom' | 'dateTo', value: string): void {
     form.change(key, value);
@@ -231,6 +264,29 @@ function FilterBar({
           selected={selected.regionCode}
           onChange={(next) => onCodes('regionCode', next)}
         />
+        <div className="flex flex-wrap items-end gap-2">
+          <Button variant="outline" disabled={basePoint.locating} onClick={basePoint.onLocate}>
+            {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
+          </Button>
+          <Button variant="outline" onClick={basePoint.onPickOnMap}>
+            지도에서 위치 고르기
+          </Button>
+          <Select
+            label="반경"
+            name="radiusKm"
+            size="medium"
+            className="w-32 shrink-0"
+            disabled={!basePoint.hasPoint}
+            value={basePoint.radius}
+            onChange={(event) => basePoint.onRadius(event.target.value)}
+          >
+            {RADIUS_OPTIONS.map((radius) => (
+              <option key={radius} value={radius}>
+                {radius}km
+              </option>
+            ))}
+          </Select>
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <ButtonChip
             type="button"
@@ -351,6 +407,11 @@ function JobCardItem({ job }: { job: JobCard }) {
             남은 {job.remainingHeadcount ?? 0} / {job.headcount ?? 0}명
           </span>
           <span className="text-sm text-text-sub">{workDaysOf(job)}</span>
+          {typeof job.distanceKm === 'number' && (
+            <span className="text-sm text-text-sub tabular-nums">
+              약 {job.distanceKm.toFixed(1)} km
+            </span>
+          )}
         </p>
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-sub">
           <span>구인자 {job.posterName ?? '-'}</span>
@@ -413,7 +474,11 @@ function JobResults({
 function JobSearch({ codes }: { codes: LoadedCodes }) {
   const [search, setSearch] = useSearchParams();
   const schema = listSchema(codes);
-  const query = parseListQuery(search, schema);
+  const query = withBasePoint(parseListQuery(search, schema));
+  const hasPoint = query.values.lat !== undefined;
+  const toast = useToast();
+  const [locating, setLocating] = useState(false);
+  const [picking, setPicking] = useState(false);
   const request = toApiRequest(query, schema);
   const filters = filterValuesOf(query);
   const chips = chipsOf(query.values, codes);
@@ -440,6 +505,21 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   }
   const widens = query.values.keyword !== undefined && query.values.searchType !== undefined;
 
+  function locate(): void {
+    setLocating(true);
+    getCurrentPosition()
+      .then((point) => setBasePoint(point.lat, point.lng))
+      .catch((error: unknown) => {
+        const denied = error instanceof GeolocationError && error.reason === 'denied';
+        toast.show(denied ? PERMISSION_DENIED_MESSAGE : POSITION_FAILED_MESSAGE, 'error');
+      })
+      .finally(() => setLocating(false));
+  }
+
+  function setBasePoint(lat: number, lng: number): void {
+    setSearch((current) => changeFilters(current, { lat: String(lat), lng: String(lng) }));
+  }
+
   function changePage(next: number): void {
     setSearch((current) => {
       const params = new URLSearchParams(current);
@@ -453,6 +533,14 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
       <FilterBar
         key={resetCount}
         codes={codes}
+        basePoint={{
+          radius: query.values.radiusKm ?? DEFAULT_RADIUS,
+          hasPoint,
+          locating,
+          onLocate: locate,
+          onPickOnMap: () => setPicking(true),
+          onRadius: (radius) => setSearch(changeFilters(search, { radiusKm: radius })),
+        }}
         initial={filters}
         selected={selected}
         chips={chips}
@@ -478,7 +566,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           value={query.values.sort ?? DEFAULT_SORT}
           onChange={(event) => setSearch(changeFilters(search, { sort: event.target.value }))}
         >
-          {SORTS.map((sort) => (
+          {SORTS.filter((sort) => hasPoint || sort.value !== 'distanceAsc').map((sort) => (
             <option key={sort.value} value={sort.value}>
               {sort.label}
             </option>
@@ -497,6 +585,18 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           />
         )}
       </section>
+      {picking && (
+        <BasePointModal
+          current={
+            hasPoint ? { lat: Number(query.values.lat), lng: Number(query.values.lng) } : null
+          }
+          onApply={(point) => {
+            setPicking(false);
+            setBasePoint(point.lat, point.lng);
+          }}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </>
   );
 }
