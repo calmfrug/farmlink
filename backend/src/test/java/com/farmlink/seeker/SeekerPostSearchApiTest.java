@@ -22,12 +22,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -82,41 +83,169 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[SEK-02] date 조건은 그 날짜가 seeker_post_date에 있는 글만 고른다")
-  void dateFilterUsesAvailableDates() throws Exception {
-    LocalDate target = TODAY.plusDays(3);
-    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, TODAY.plusDays(1), TODAY.plusDays(5));
-    long match = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, target);
-    seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, TODAY.plusDays(2));
+  @DisplayName("[SEK-02] 날짜가 3/1·3/20인 글과 3/12인 글에 dateFrom=3/10, dateTo=3/15면 3/12인 글만 온다")
+  void periodMatchesOnlyPostWithDateInside() throws Exception {
+    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
+    long inside = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
 
     mockMvc
-        .perform(get("/api/seeker-posts").param("date", target.toString()).session(viewer))
+        .perform(
+            get("/api/seeker-posts")
+                .param("dateFrom", day(10).toString())
+                .param("dateTo", day(15).toString())
+                .session(viewer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) match)));
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) inside)));
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"+10000-01-01", "0999-12-31", "-0001-01-01"})
-  @DisplayName(
-      "[SEK-02] date가 1000-01-01~9999-12-31 밖이면 400 INVALID_INPUT(field date)이고 문구는 날짜 범위 문구다")
-  void dateOutOfRangeIsRejected(String date) throws Exception {
+  @Test
+  @DisplayName("[SEK-02] 날짜가 3/1·3/20인 글과 3/12인 글에 dateFrom만 3/15면 3/20이 있는 글만 온다")
+  void periodDateFromOnly() throws Exception {
+    long later = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
+    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+
     mockMvc
-        .perform(get("/api/seeker-posts").param("date", date).session(viewer))
+        .perform(get("/api/seeker-posts").param("dateFrom", day(15).toString()).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) later)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 오늘이 3/10이고 날짜가 3/12·3/20인 글과 3/10인 글에 dateTo만 3/15면 3/12·3/10이 있는 글만 온다")
+  void periodDateToOnly() throws Exception {
+    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(20), day(25));
+    long inside = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12), day(20));
+    long today = seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(10));
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("dateTo", day(15).toString()).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) today, (int) inside)));
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-02] 오늘이 3/10이고 날짜가 3/1·3/20인 진행 중 글에 dateTo=3/9면 나오지 않고 dateFrom=3/1&dateTo=3/20이면 나온다")
+  void periodIgnoresPastDates() throws Exception {
+    long post = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("dateTo", day(9).toString()).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content.length()").value(0));
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("dateFrom", day(1).toString())
+                .param("dateTo", day(20).toString())
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) post)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 양 끝이 날짜와 같은 기간(3/12~3/12, 3/20~3/20)은 그 날짜를 가진 글을 포함한다")
+  void periodBoundsAreInclusive() throws Exception {
+    long both = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12), day(20));
+    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(15));
+
+    for (int day : new int[] {12, 20}) {
+      mockMvc
+          .perform(
+              get("/api/seeker-posts")
+                  .param("dateFrom", day(day).toString())
+                  .param("dateTo", day(day).toString())
+                  .session(viewer))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(1))
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) both)));
+    }
+  }
+
+  @Test
+  @DisplayName("[SEK-02] dateFrom이 dateTo보다 늦으면 400 INVALID_INPUT이고 field dateTo의 문구는 공고 검색과 같다")
+  void reversedPeriodIsRejected() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("dateFrom", day(15).toString())
+                .param("dateTo", day(10).toString())
+                .session(viewer))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("date"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 날짜입니다. 날짜를 다시 고르세요."));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("dateTo"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("시작일이 종료일보다 늦습니다. 기간을 다시 고르세요."));
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"1000-01-01", "9999-12-31"})
-  @DisplayName("[SEK-02] date가 1000-01-01, 9999-12-31이면 범위 안이라 200이다")
-  void dateBoundsAreAccepted(String date) throws Exception {
+  @CsvSource({
+    "+10000-01-01, , dateFrom",
+    ", +10000-01-01, dateTo",
+    "0999-12-31, , dateFrom",
+    "0999-12-31, +10000-01-01, dateFrom",
+    "+10000-01-01, 2031-03-01, dateFrom"
+  })
+  @DisplayName("[SEK-02] dateFrom·dateTo가 MySQL DATE 범위 밖이면 400이고 둘 다 밖이면 field dateFrom 하나만 온다")
+  void periodOutOfRangeIsRejected(String dateFrom, String dateTo, String field) throws Exception {
+    MockHttpServletRequestBuilder request = get("/api/seeker-posts").session(viewer);
+    if (dateFrom != null) {
+      request.param("dateFrom", dateFrom);
+    }
+    if (dateTo != null) {
+      request.param("dateTo", dateTo);
+    }
     mockMvc
-        .perform(get("/api/seeker-posts").param("date", date).session(viewer))
+        .perform(request)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("선택할 수 없는 날짜입니다. 날짜를 다시 고르세요."));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] dateFrom=1000-01-01, dateTo=9999-12-31이면 범위 안이라 200이다")
+  void periodBoundsAreAccepted() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("dateFrom", "1000-01-01")
+                .param("dateTo", "9999-12-31")
+                .session(viewer))
         .andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[SEK-02] keyword와 지역·기간을 함께 주면 모두 AND고, 지역이 다르거나 기간 밖·차단·정지 회원의 글은 건수에도 없다")
+  void keywordCombinesWithOtherFilters() throws Exception {
+    long match = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+    seed("ACTIVE", "OPEN", 2, "41", "HARVEST", 100000, day(12));
+    seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(25));
+    long blocked = seed("ACTIVE", "OPEN", 4, "47", "HARVEST", 100000, day(12));
+    seed("SUSPENDED", "OPEN", 5, "47", "HARVEST", 100000, day(12));
+    long admin = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    long viewerId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = 'viewer@farm.com'", Long.class);
+    BlockFixture.active(jdbc, viewerId, ownerOf(blocked), admin);
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("keyword", "사과")
+                .param("regionCode", "47")
+                .param("dateFrom", day(10).toString())
+                .param("dateTo", day(15).toString())
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].id").value((int) match));
   }
 
   @Test
@@ -154,7 +283,8 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
             get("/api/seeker-posts")
                 .param("regionCode", "47")
                 .param("workTypeCode", "HARVEST")
-                .param("date", target.toString())
+                .param("dateFrom", target.toString())
+                .param("dateTo", target.toString())
                 .param("maxWage", "120000")
                 .session(viewer))
         .andExpect(status().isOk())
@@ -188,6 +318,10 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[*].id").value(containsInAnyOrder((int) blocked, (int) other)));
+  }
+
+  private static LocalDate day(int dayOfMonth) {
+    return LocalDate.of(2031, 3, dayOfMonth);
   }
 
   private long ownerOf(long postId) {

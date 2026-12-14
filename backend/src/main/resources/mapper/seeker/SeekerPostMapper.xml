@@ -126,10 +126,24 @@
     </if>
     <if test="regionCode != null">AND p.region_code = #{regionCode}</if>
     <if test="workTypeCode != null">AND (p.work_type_code = #{workTypeCode} OR p.work_type_code IS NULL)</if>
-    <if test="date != null">
+    <if test="keyword != null">
+      <choose>
+        <when test="searchType == 'title'">AND p.title LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'content'">AND p.intro LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'seeker'">AND m.name LIKE CONCAT('%', #{keyword}, '%')</when>
+        <otherwise>
+          AND (p.title LIKE CONCAT('%', #{keyword}, '%')
+            OR p.intro LIKE CONCAT('%', #{keyword}, '%')
+            OR m.name LIKE CONCAT('%', #{keyword}, '%'))
+        </otherwise>
+      </choose>
+    </if>
+    <if test="dateFrom != null or dateTo != null">
       AND EXISTS (
         SELECT 1 FROM seeker_post_date d
-        WHERE d.seeker_post_id = p.id AND d.available_date = #{date})
+        WHERE d.seeker_post_id = p.id AND d.available_date &gt;= #{today}
+        <if test="dateFrom != null">AND d.available_date &gt;= #{dateFrom}</if>
+        <if test="dateTo != null">AND d.available_date &lt;= #{dateTo}</if>)
     </if>
     <if test="maxWage != null">AND p.desired_wage &lt;= #{maxWage}</if>
   </sql>
