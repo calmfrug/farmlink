@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.common.limits.LocationLimits;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -340,6 +341,91 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.activity.appliedCount").value(0));
   }
 
+  @Test
+  @DisplayName("[JOB-08] 올바른 좌표로 등록하면 201이고 응답과 상세의 latitude·longitude가 보낸 값이다")
+  void storesLocation() throws Exception {
+    String response =
+        create(body())
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.latitude").value(36.56789))
+            .andExpect(jsonPath("$.longitude").value(128.725678))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = com.jayway.jsonpath.JsonPath.read(response, "$.id").toString();
+
+    mockMvc
+        .perform(get("/api/jobs/" + id))
+        .andExpect(jsonPath("$.latitude").value(36.56789))
+        .andExpect(jsonPath("$.longitude").value(128.725678));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"latitude,longitude", "longitude,latitude"})
+  @DisplayName("[JOB-08] 좌표를 빠뜨리거나 한쪽만 넣으면 400 INVALID_INPUT이고 field는 없는 쪽이다")
+  void missingLocation(String missing, String kept) throws Exception {
+    Map<String, Object> both = fields();
+    both.remove(missing);
+    create(json.writeValueAsString(both))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(missing)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(JobInputRules.REQUIRED)));
+
+    Map<String, Object> none = fields();
+    none.remove("latitude");
+    none.remove("longitude");
+    create(json.writeValueAsString(none))
+        .andExpect(status().isBadRequest())
+        .andExpect(
+            jsonPath("$.fieldErrors[*].field")
+                .value(org.hamcrest.Matchers.containsInAnyOrder("latitude", "longitude")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message")
+                .value(
+                    org.hamcrest.Matchers.everyItem(
+                        org.hamcrest.Matchers.is(JobInputRules.REQUIRED))));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "latitude,32.999999",
+    "latitude,38.700001",
+    "longitude,124.499999",
+    "longitude,132.000001"
+  })
+  @DisplayName("[JOB-08] 범위 밖 좌표는 400 INVALID_INPUT이고 field는 그 필드다")
+  void outOfRangeLocation(String field, String value) throws Exception {
+    String message =
+        "latitude".equals(field)
+            ? LocationLimits.LATITUDE_MESSAGE
+            : LocationLimits.LONGITUDE_MESSAGE;
+    create(body(field, new java.math.BigDecimal(value)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"latitude,33.0", "latitude,38.7", "longitude,124.5", "longitude,132.0"})
+  @DisplayName("[JOB-08] 좌표 경계값은 201이다")
+  void boundaryLocation(String field, String value) throws Exception {
+    create(body(field, new java.math.BigDecimal(value))).andExpect(status().isCreated());
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 소수 여덟째 자리까지 쓴 좌표는 여섯째 자리로 반올림해 저장한다")
+  void roundsLocation() throws Exception {
+    create(body("latitude", new java.math.BigDecimal("36.12345650")))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.latitude").value(36.123457));
+  }
+
   private void insertJob(String status) {
     jdbc.update(
         "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address,"
@@ -367,6 +453,8 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     fields.put("cropCode", "APPLE");
     fields.put("workTypeCode", "HARVEST");
     fields.put("address", "경북 안동시 임동면 사과로 12");
+    fields.put("latitude", 36.567890);
+    fields.put("longitude", 128.725678);
     fields.put("startTime", "08:00");
     fields.put("endTime", "17:00");
     fields.put("headcount", 3);

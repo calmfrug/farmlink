@@ -50,6 +50,18 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-08] 좌표가 NULL인 공고를 조회하면 latitude·longitude는 null이다")
+  void legacyJobHasNullLocation() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN");
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.longitude").value(org.hamcrest.Matchers.nullValue()));
+  }
+
+  @Test
   @DisplayName(
       "[JOB-03] OPEN 공고를 비로그인이 조회하면 200이고 hiddenReason, cancelReason, hasActiveApplications, myApplication은 null이다")
   void anonymousSeesPublicFieldsOnly() throws Exception {

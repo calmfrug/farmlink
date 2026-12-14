@@ -790,6 +790,16 @@
             "minimum" : 1,
             "type" : "integer"
           },
+          "latitude" : {
+            "maximum" : 38.7,
+            "minimum" : 33.0,
+            "type" : "number"
+          },
+          "longitude" : {
+            "maximum" : 132.0,
+            "minimum" : 124.5,
+            "type" : "number"
+          },
           "regionCode" : {
             "minLength" : 1,
             "type" : "string"
@@ -815,7 +825,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "cropCode", "dailyWage", "endTime", "headcount", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
+        "required" : [ "address", "cropCode", "dailyWage", "endTime", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
         "type" : "object"
       },
       "JobDetail" : {
@@ -886,6 +896,12 @@
           "lastWorkDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "latitude" : {
+            "type" : [ "number", "null" ]
+          },
+          "longitude" : {
+            "type" : [ "number", "null" ]
           },
           "myApplication" : {
             "$ref" : "#/components/schemas/MyApplicationRef"
@@ -1326,6 +1342,12 @@
           "headcount" : {
             "format" : "int32",
             "type" : [ "integer", "null" ]
+          },
+          "latitude" : {
+            "type" : [ "number", "null" ]
+          },
+          "longitude" : {
+            "type" : [ "number", "null" ]
           },
           "regionCode" : {
             "type" : [ "string", "null" ]

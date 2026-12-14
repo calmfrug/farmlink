@@ -133,6 +133,8 @@ class JobStatsClockServiceTest {
         "HARVEST",
         "수확",
         "경북 안동시",
+        null,
+        null,
         LocalTime.of(8, 0),
         LocalTime.of(17, 0),
         3,

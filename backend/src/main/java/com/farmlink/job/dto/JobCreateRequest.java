@@ -2,12 +2,16 @@ package com.farmlink.job.dto;
 
 import static com.farmlink.job.dto.JobInputRules.REQUIRED;
 
+import com.farmlink.common.limits.LocationLimits;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
@@ -26,6 +30,18 @@ public record JobCreateRequest(
     @NotBlank(message = REQUIRED)
         @Size(max = JobInputRules.ADDRESS_MAX, message = JobInputRules.ADDRESS_MESSAGE)
         String address,
+    @NotNull(message = REQUIRED)
+        @DecimalMin(value = LocationLimits.LATITUDE_MIN, message = LocationLimits.LATITUDE_MESSAGE)
+        @DecimalMax(value = LocationLimits.LATITUDE_MAX, message = LocationLimits.LATITUDE_MESSAGE)
+        BigDecimal latitude,
+    @NotNull(message = REQUIRED)
+        @DecimalMin(
+            value = LocationLimits.LONGITUDE_MIN,
+            message = LocationLimits.LONGITUDE_MESSAGE)
+        @DecimalMax(
+            value = LocationLimits.LONGITUDE_MAX,
+            message = LocationLimits.LONGITUDE_MESSAGE)
+        BigDecimal longitude,
     @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
     @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     @NotNull(message = REQUIRED)
