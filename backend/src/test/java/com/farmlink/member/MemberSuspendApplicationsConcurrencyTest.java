@@ -96,13 +96,14 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
             start -> suspendCall(posterId, admin, start),
             start -> {
               List<Callable<String>> applies = new ArrayList<>();
+              String applyBody = ApplicationFixture.applyBody(jdbc, jobId);
               for (MockHttpSession worker : workers) {
                 applies.add(
                     call(
                         () ->
                             withToken(post("/api/jobs/{id}/applications", jobId))
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(ApplicationFixture.applyBody(jdbc, jobId))
+                                .content(applyBody)
                                 .session(worker),
                         start));
               }
@@ -295,12 +296,13 @@ class MemberSuspendApplicationsConcurrencyTest extends SpyBeansIntegrationTestBa
             start -> {
               List<Callable<String>> applies = new ArrayList<>();
               for (long jobId : jobIds) {
+                String applyBody = ApplicationFixture.applyBody(jdbc, jobId);
                 applies.add(
                     call(
                         () ->
                             withToken(post("/api/jobs/{id}/applications", jobId))
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content(ApplicationFixture.applyBody(jdbc, jobId))
+                                .content(applyBody)
                                 .session(copyOf(worker)),
                         start));
               }

@@ -86,6 +86,7 @@ class ApplicationApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   private Callable<String> apply(long jobId, MockHttpSession worker, CountDownLatch start) {
+    String requestBody = ApplicationFixture.applyBody(jdbc, jobId);
     return () -> {
       start.await();
       var response =
@@ -93,7 +94,7 @@ class ApplicationApplyConcurrencyTest extends SpyBeansIntegrationTestBase {
               .perform(
                   withToken(post("/api/jobs/{id}/applications", jobId))
                       .contentType(MediaType.APPLICATION_JSON)
-                      .content(ApplicationFixture.applyBody(jdbc, jobId))
+                      .content(requestBody)
                       .session(worker))
               .andReturn()
               .getResponse();
