@@ -1,4 +1,4 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
@@ -13,14 +13,24 @@ import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
+import { SELECT, Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { CARD, CARD_BASE, PAGE, TRANSITION } from '../../components/styles';
 import { formatWon } from '../../lib/format';
+import { LIMITS } from '../../lib/limits';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
-import { maxWageRule, type Rules } from '../../lib/validation';
+import { dateRangeRule, maxWageRule, type Rules } from '../../lib/validation';
+
+const SEARCH_SCOPES = [
+  { value: 'all', label: '전체' },
+  { value: 'title', label: '제목' },
+  { value: 'content', label: '소개' },
+  { value: 'seeker', label: '작성자' },
+] as const;
+
+const SCOPED_TYPES = ['title', 'content', 'seeker'] as const;
 
 type LoadedCodes = { regionCode: CodeOption[]; workTypeCode: CodeOption[] };
 
@@ -29,17 +39,35 @@ function listSchema(codes: LoadedCodes): ListSchema {
     ({ kind: 'oneOf', values: options.map((option) => option.code) }) as const;
   return {
     fields: {
+      keyword: { kind: 'text', max: LIMITS.KEYWORD_MAX },
+      searchType: { kind: 'oneOf', values: SCOPED_TYPES },
       regionCode: oneOf(codes.regionCode),
       workTypeCode: oneOf(codes.workTypeCode),
-      date: { kind: 'date' },
+      dateFrom: { kind: 'date' },
+      dateTo: { kind: 'date' },
       maxWage: { kind: 'nonNegativeInt' },
     },
+    ranges: [['dateFrom', 'dateTo']],
   };
 }
 
-type FilterValues = { regionCode: string; workTypeCode: string; date: string; maxWage: string };
+type FilterValues = {
+  keyword: string;
+  searchType: string;
+  regionCode: string;
+  workTypeCode: string;
+  dateFrom: string;
+  dateTo: string;
+  maxWage: string;
+};
 
 const FILTER_RULES: Rules<FilterValues> = { maxWage: [maxWageRule] };
+
+function queryChangesOf(values: FilterValues): Record<string, string> {
+  const keyword = values.keyword.trim();
+  const scoped = keyword !== '' && values.searchType !== 'all';
+  return { ...values, keyword, searchType: scoped ? values.searchType : '' };
+}
 
 function useLoadedCodes() {
   const region = useCodes('REGION');
@@ -89,17 +117,30 @@ function CodeFilter({
 function FilterBar({
   codes,
   initial,
+  urlRangeError,
   onSearch,
 }: {
   codes: LoadedCodes;
   initial: FilterValues;
+  urlRangeError: string | null;
   onSearch: (values: FilterValues) => void;
 }) {
   const form = useForm(initial, FILTER_RULES);
+  const [rangeError, setRangeError] = useState(urlRangeError);
+
+  function changeDate(key: 'dateFrom' | 'dateTo', value: string): void {
+    form.change(key, value);
+    setRangeError(null);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    if (form.validateForSubmit(event.currentTarget)) {
+    if (!form.validateForSubmit(event.currentTarget)) {
+      return;
+    }
+    const message = dateRangeRule(form.values.dateFrom, form.values.dateTo);
+    setRangeError(message);
+    if (message === null) {
       onSearch(form.values);
     }
   }
@@ -107,7 +148,31 @@ function FilterBar({
   return (
     <div className={`${CARD} sticky top-20 z-20`}>
       <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
-        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-4">
+        <div className="flex flex-wrap items-end gap-2">
+          <select
+            aria-label="검색 범위"
+            name="searchType"
+            className={`${SELECT} w-32`}
+            value={form.values.searchType}
+            onChange={(event) => form.change('searchType', event.target.value)}
+          >
+            {SEARCH_SCOPES.map((scope) => (
+              <option key={scope.value} value={scope.value}>
+                {scope.label}
+              </option>
+            ))}
+          </select>
+          <Input
+            label="검색어"
+            name="keyword"
+            type="search"
+            maxLength={LIMITS.KEYWORD_MAX}
+            className="min-w-48 flex-1"
+            value={form.values.keyword}
+            onChange={(event) => form.change('keyword', event.target.value)}
+          />
+        </div>
+        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-5">
           <CodeFilter
             options={codes.regionCode}
             label="지역"
@@ -123,12 +188,21 @@ function FilterBar({
             onChange={(value) => form.change('workTypeCode', value)}
           />
           <Input
-            label="날짜"
-            name="date"
+            label="날짜 시작"
+            name="dateFrom"
             type="date"
             size="medium"
-            value={form.values.date}
-            onChange={(event) => form.change('date', event.target.value)}
+            value={form.values.dateFrom}
+            onChange={(event) => changeDate('dateFrom', event.target.value)}
+          />
+          <Input
+            label="날짜 종료"
+            name="dateTo"
+            type="date"
+            size="medium"
+            value={form.values.dateTo}
+            onChange={(event) => changeDate('dateTo', event.target.value)}
+            error={rangeError ?? undefined}
           />
           <Input
             label="희망 일당"
@@ -222,9 +296,12 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
   const applied: FilterValues = {
+    keyword: query.values.keyword ?? '',
+    searchType: query.values.searchType ?? 'all',
     regionCode: query.values.regionCode ?? '',
     workTypeCode: query.values.workTypeCode ?? '',
-    date: query.values.date ?? '',
+    dateFrom: query.values.dateFrom ?? '',
+    dateTo: query.values.dateTo ?? '',
     maxWage: query.values.maxWage ?? '',
   };
 
@@ -242,7 +319,8 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
         key={JSON.stringify(applied)}
         codes={codes}
         initial={applied}
-        onSearch={(values) => setSearch(changeFilters(search, values))}
+        urlRangeError={request.kind === 'invalidRange' ? request.message : null}
+        onSearch={(values) => setSearch(changeFilters(search, queryChangesOf(values)))}
       />
       {request.kind === 'ready' && (
         <SeekerResults

@@ -180,13 +180,17 @@ public class SeekerPostService {
       SeekerPostSearchRequest request, Viewer viewer, PageRequest page) {
     LocalDate today = LocalDate.now(clock);
     Long blockViewerId = viewer.admin() ? null : viewer.memberId();
+    String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
     List<SeekerPostSummary> content =
         mapper
             .search(
                 blockViewerId,
+                likeKeyword,
+                request.searchType().name(),
                 request.regionCode(),
                 request.workTypeCode(),
-                request.date(),
+                request.dateFrom(),
+                request.dateTo(),
                 request.maxWage(),
                 today,
                 page.size(),
@@ -197,9 +201,12 @@ public class SeekerPostService {
     long total =
         mapper.countSearch(
             blockViewerId,
+            likeKeyword,
+            request.searchType().name(),
             request.regionCode(),
             request.workTypeCode(),
-            request.date(),
+            request.dateFrom(),
+            request.dateTo(),
             request.maxWage(),
             today);
     return PageResponse.of(content, page, total);

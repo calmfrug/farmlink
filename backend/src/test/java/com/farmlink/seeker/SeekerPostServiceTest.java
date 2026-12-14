@@ -191,7 +191,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
 
     PageResponse<SeekerPostSummary> page =
         service.search(
-            new SeekerPostSearchRequest(null, null, null, null),
+            new SeekerPostSearchRequest(null, null, null, null, null, null, null),
             new Viewer(memberId, false),
             new PageRequest(0, 20));
 

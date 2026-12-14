@@ -1,6 +1,7 @@
 package com.farmlink.job.dto;
 
 import com.farmlink.common.validation.PeriodRules;
+import com.farmlink.common.validation.SearchPeriod;
 import jakarta.validation.Constraint;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorContext;
@@ -23,9 +24,9 @@ public @interface JobSearchPeriod {
 
   Class<? extends Payload>[] payload() default {};
 
-  class Validator implements ConstraintValidator<JobSearchPeriod, JobSearchRequest> {
+  class Validator implements ConstraintValidator<JobSearchPeriod, SearchPeriod> {
     @Override
-    public boolean isValid(JobSearchRequest value, ConstraintValidatorContext context) {
+    public boolean isValid(SearchPeriod value, ConstraintValidatorContext context) {
       if (value == null) {
         return true;
       }
