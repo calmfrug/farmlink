@@ -127,26 +127,104 @@ describe('구직자 찾기 /seekers', () => {
     expect(second.getByText(/노쇼 2/)).toBeVisible();
   });
 
-  it('[SEK-02] Given 필터 변경, When 지역·날짜·희망 일당을 바꿈, Then URL 키가 바뀌고 page가 0이 되며 같은 조건으로 다시 조회한다', async () => {
+  it('[SEK-02] Given 필터 변경, When 지역·날짜 시작·날짜 종료·희망 일당을 바꿈, Then URL 키가 바뀌고 page가 0이 되며 같은 조건으로 다시 조회한다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
     await user.selectOptions(screen.getByLabelText('지역'), '47');
-    fireEvent.change(screen.getByLabelText('날짜'), { target: { value: '2099-12-12' } });
+    fireEvent.change(screen.getByLabelText('날짜 시작'), { target: { value: '2099-12-10' } });
+    fireEvent.change(screen.getByLabelText('날짜 종료'), { target: { value: '2099-12-15' } });
     await user.type(screen.getByLabelText('희망 일당'), '100000');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     await waitFor(() => {
-      expect(currentLocation()).toBe('/seekers?regionCode=47&date=2099-12-12&maxWage=100000');
+      expect(currentLocation()).toBe(
+        '/seekers?regionCode=47&dateFrom=2099-12-10&dateTo=2099-12-15&maxWage=100000',
+      );
     });
     await waitFor(() => {
       const last = searchRequests(fetchMock).at(-1);
       expect(last?.get('page')).toBe('0');
       expect(last?.get('regionCode')).toBe('47');
-      expect(last?.get('date')).toBe('2099-12-12');
+      expect(last?.get('dateFrom')).toBe('2099-12-10');
+      expect(last?.get('dateTo')).toBe('2099-12-15');
       expect(last?.get('maxWage')).toBe('100000');
+      expect(last?.has('date')).toBe(false);
     });
+  });
+
+  it('[SEK-02] Given 검색 화면, When 범위 "작성자"를 고르고 검색어를 넣은 뒤 Enter, Then URL에 keyword, searchType=seeker가 쓰이고 page 0으로 같은 값을 요청한다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers?page=3');
+    await card(FIRST.title);
+
+    await user.selectOptions(screen.getByRole('combobox', { name: '검색 범위' }), '작성자');
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '김철수{Enter}');
+
+    await waitFor(() => {
+      expect(currentLocation()).toBe(
+        '/seekers?keyword=%EA%B9%80%EC%B2%A0%EC%88%98&searchType=seeker',
+      );
+    });
+    await waitFor(() => {
+      const last = searchRequests(fetchMock).at(-1);
+      expect(last?.get('page')).toBe('0');
+      expect(last?.get('keyword')).toBe('김철수');
+      expect(last?.get('searchType')).toBe('seeker');
+    });
+  });
+
+  it('[SEK-02] Given 날짜 시작 > 날짜 종료, When [검색], Then 요청하지 않고 "날짜 종료" 아래에 기간 문구가 보인다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers');
+    await card(FIRST.title);
+    const before = searchRequests(fetchMock).length;
+
+    fireEvent.change(screen.getByLabelText('날짜 시작'), { target: { value: '2099-12-15' } });
+    fireEvent.change(screen.getByLabelText('날짜 종료'), { target: { value: '2099-12-10' } });
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    expect(
+      await screen.findByText('시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('날짜 종료')).toHaveAccessibleDescription(
+      '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.',
+    );
+    expect(searchRequests(fetchMock)).toHaveLength(before);
+    expect(currentLocation()).toBe('/seekers');
+  });
+
+  it('[SEK-02] Given URL에 dateFrom·dateTo, When 렌더, Then 두 입력에 값이 채워지고 같은 값으로 요청한다', async () => {
+    const { fetchMock } = enter('/seekers?dateFrom=2099-12-10&dateTo=2099-12-15');
+    await card(FIRST.title);
+
+    expect(screen.getByLabelText('날짜 시작')).toHaveValue('2099-12-10');
+    expect(screen.getByLabelText('날짜 종료')).toHaveValue('2099-12-15');
+    const last = searchRequests(fetchMock).at(-1);
+    expect(last?.get('dateFrom')).toBe('2099-12-10');
+    expect(last?.get('dateTo')).toBe('2099-12-15');
+  });
+
+  it('[SEK-02] Given URL searchType=bad, 51자 keyword, When 렌더, Then 둘을 무시하고 요청한다', async () => {
+    const { fetchMock } = enter(`/seekers?searchType=bad&keyword=${'가'.repeat(51)}`);
+    await card(FIRST.title);
+
+    const requests = searchRequests(fetchMock);
+    expect(requests.length).toBeGreaterThan(0);
+    for (const request of requests) {
+      expect(request.has('searchType')).toBe(false);
+      expect(request.has('keyword')).toBe(false);
+    }
+  });
+
+  it('[SEK-02] Given URL 기간이 dateFrom > dateTo, When 렌더, Then 요청하지 않고 "날짜 종료" 아래에 기간 문구가 보인다', async () => {
+    const { fetchMock } = enter('/seekers?dateFrom=2099-12-15&dateTo=2099-12-10');
+
+    expect(
+      await screen.findByText('시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.'),
+    ).toBeVisible();
+    expect(searchRequests(fetchMock)).toHaveLength(0);
   });
 
   it('[SEK-02] Given URL regionCode·workTypeCode가 코드 목록에 없음, When /seekers 진입, Then 코드 조회가 끝난 뒤 그 키 없이 조회하고 카드가 보인다', async () => {

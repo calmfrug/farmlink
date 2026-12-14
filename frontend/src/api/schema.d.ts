@@ -4441,9 +4441,12 @@ export interface operations {
     search: {
         parameters: {
             query?: {
+                keyword?: string;
+                searchType?: "all" | "title" | "content" | "seeker";
                 regionCode?: string;
                 workTypeCode?: string;
-                date?: string;
+                dateFrom?: string;
+                dateTo?: string;
                 maxWage?: number;
                 page?: number;
                 size?: number;

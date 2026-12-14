@@ -5841,6 +5841,23 @@
         "operationId" : "search",
         "parameters" : [ {
           "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "searchType",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "all", "title", "content", "seeker" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "regionCode",
           "required" : false,
           "schema" : {
@@ -5855,7 +5872,15 @@
           }
         }, {
           "in" : "query",
-          "name" : "date",
+          "name" : "dateFrom",
+          "required" : false,
+          "schema" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "dateTo",
           "required" : false,
           "schema" : {
             "format" : "date",
