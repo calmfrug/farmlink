@@ -113,25 +113,48 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[SEK-02] 날짜가 3/1·3/20인 글과 3/12인 글에 dateTo만 3/10이면 3/1이 있는 글만 온다")
+  @DisplayName("[SEK-02] 오늘이 3/10이고 날짜가 3/12·3/20인 글과 3/10인 글에 dateTo만 3/15면 3/12·3/10이 있는 글만 온다")
   void periodDateToOnly() throws Exception {
-    long earlier = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
-    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(20), day(25));
+    long inside = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12), day(20));
+    long today = seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(10));
 
     mockMvc
-        .perform(get("/api/seeker-posts").param("dateTo", day(10).toString()).session(viewer))
+        .perform(get("/api/seeker-posts").param("dateTo", day(15).toString()).session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) earlier)));
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) today, (int) inside)));
   }
 
   @Test
-  @DisplayName("[SEK-02] 양 끝이 날짜와 같은 기간(3/1~3/1, 3/20~3/20)은 그 날짜를 가진 글을 포함한다")
-  void periodBoundsAreInclusive() throws Exception {
-    long both = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
-    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+  @DisplayName(
+      "[SEK-02] 오늘이 3/10이고 날짜가 3/1·3/20인 진행 중 글에 dateTo=3/9면 나오지 않고 dateFrom=3/1&dateTo=3/20이면 나온다")
+  void periodIgnoresPastDates() throws Exception {
+    long post = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(1), day(20));
 
-    for (int day : new int[] {1, 20}) {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("dateTo", day(9).toString()).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content.length()").value(0));
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("dateFrom", day(1).toString())
+                .param("dateTo", day(20).toString())
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) post)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 양 끝이 날짜와 같은 기간(3/12~3/12, 3/20~3/20)은 그 날짜를 가진 글을 포함한다")
+  void periodBoundsAreInclusive() throws Exception {
+    long both = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12), day(20));
+    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(15));
+
+    for (int day : new int[] {12, 20}) {
       mockMvc
           .perform(
               get("/api/seeker-posts")

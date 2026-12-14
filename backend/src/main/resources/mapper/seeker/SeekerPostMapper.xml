@@ -141,7 +141,7 @@
     <if test="dateFrom != null or dateTo != null">
       AND EXISTS (
         SELECT 1 FROM seeker_post_date d
-        WHERE d.seeker_post_id = p.id
+        WHERE d.seeker_post_id = p.id AND d.available_date &gt;= #{today}
         <if test="dateFrom != null">AND d.available_date &gt;= #{dateFrom}</if>
         <if test="dateTo != null">AND d.available_date &lt;= #{dateTo}</if>)
     </if>
