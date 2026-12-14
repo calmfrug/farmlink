@@ -431,6 +431,21 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] 좌표가 있는 공고의 제목만 PATCH하면 200이고 좌표는 응답과 행에서 그대로다")
+  void keepsLocationWhenOnlyTitleChanges() throws Exception {
+    long id = job("OPEN");
+    jdbc.update("UPDATE job_post SET latitude = 35.1, longitude = 127.6 WHERE id = ?", id);
+
+    update(id, poster, "{\"title\":\"제목만 바꿉니다\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(35.1))
+        .andExpect(jsonPath("$.longitude").value(127.6));
+
+    assertThat(column(id, "latitude")).isEqualTo("35.100000");
+    assertThat(column(id, "longitude")).isEqualTo("127.600000");
+  }
+
+  @Test
   @DisplayName("[JOB-01] 지원이 없는 OPEN 공고에 좌표 두 값만 PATCH하면 200이고 새 좌표가 응답에 있다")
   void updatesLocation() throws Exception {
     long id = job("OPEN");

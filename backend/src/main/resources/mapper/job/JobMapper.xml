@@ -200,8 +200,8 @@
   </select>
 
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, daily_wage, description, first_work_date,
+    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
+           longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
@@ -209,8 +209,8 @@
   </select>
 
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, daily_wage, description, first_work_date,
+    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
+           longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
