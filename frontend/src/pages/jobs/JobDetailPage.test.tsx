@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
@@ -550,6 +551,54 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     expect(await screen.findByText(message)).toBeVisible();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+  });
+});
+
+describe('공고 상세 /jobs/:id 공고 전환', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 첫 공고에서 날짜를 해제함, When 다른 공고 상세로 이동, Then 그 공고의 모든 날짜가 골라져 있다', async () => {
+    const user = userEvent.setup();
+    const other = {
+      ...DETAIL,
+      id: 102,
+      title: '배 적과 도와주세요',
+      dateSlots: [
+        { workDate: '2099-12-20', acceptedCount: 0, remaining: 3 },
+        { workDate: '2099-12-21', acceptedCount: 0, remaining: 3 },
+      ],
+    };
+    const base = detailApi();
+    renderAt({
+      path: '/jobs/101',
+      session: 'USER',
+      routes: (
+        <>
+          <Link to="/jobs/102">다른 공고</Link>
+          <AppRoutes />
+        </>
+      ),
+      handle: (request) => {
+        if (request.method === 'GET' && request.url === '/api/jobs/102') {
+          return Promise.resolve(json(200, other));
+        }
+        if (request.method === 'GET' && request.url.startsWith('/api/jobs/102/questions')) {
+          return Promise.resolve(
+            json(200, { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+          );
+        }
+        return base(request);
+      },
+    });
+    await loaded();
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+
+    await user.click(screen.getByRole('link', { name: '다른 공고' }));
+    await screen.findByRole('heading', { name: other.title });
+
+    expect(dateBoxes().map((box) => box.checked)).toEqual([true, true]);
   });
 });
 
