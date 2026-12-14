@@ -208,6 +208,52 @@ describe('회원 목록 /admin/members', () => {
     expect(listParams(sent)[0]).toEqual({ page: '2' });
   });
 
+  it('[MEM-12] Given 관리자 회원 목록, When "재설정 요청만 보기"를 체크하고 [검색], Then URL에 resetRequested=true이고 요청이 resetRequested=true를 보낸다. 해제하면 키가 빠진다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(membersApi({ sent }));
+    await row('김농부');
+    const filters = within(screen.getByRole('form', { name: '회원 검색' }));
+
+    await user.click(filters.getByLabelText('재설정 요청만 보기'));
+    await user.click(filters.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin/members?resetRequested=true'));
+    await waitFor(() =>
+      expect(listParams(sent).at(-1)).toEqual({ resetRequested: 'true', page: '0' }),
+    );
+    const checked = screen.getByLabelText('재설정 요청만 보기');
+    expect(checked).toBeChecked();
+
+    await user.click(checked);
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin/members'));
+    await waitFor(() => expect(listParams(sent).at(-1)).toEqual({ page: '0' }));
+  });
+
+  it('[MEM-12] Given passwordResetRequestedAt이 있는 행과 null인 행, When 렌더, Then 앞의 행은 "요청" 배지와 YYYY-MM-DD HH:mm, 뒤의 행은 "-"다', async () => {
+    enter(
+      membersApi({
+        members: [
+          { ...KIM, passwordResetRequestedAt: '2026-12-06T15:30:00+09:00' },
+          { ...OPERATOR, passwordResetRequestedAt: null },
+        ],
+      }),
+    );
+
+    const requested = within(await row('김농부'));
+    const none = within(await row('운영자'));
+
+    expect(screen.getByRole('columnheader', { name: '재설정 요청' })).toBeVisible();
+    expect(requested.getByText('요청')).toBeVisible();
+    expect(requested.getByText('2026-12-06 15:30')).toBeVisible();
+    expect(none.queryByText('요청')).not.toBeInTheDocument();
+    expect(none.getAllByText('-').length).toBeGreaterThan(0);
+    const cells = none.getAllByRole('cell');
+    expect(cells.at(-1)).toHaveTextContent('-');
+  });
+
   it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없어요. 조건을 바꿔 보세요."다', async () => {
     enter(membersApi({ members: [] }));
 
@@ -443,6 +489,19 @@ describe('관리자 회원 엑셀', () => {
     expect(Object.fromEntries(new URLSearchParams(line?.split('?')[1] ?? ''))).toEqual({
       keyword: 'kim',
       status: 'ACTIVE',
+    });
+  });
+
+  it('[MEM-12] Given resetRequested=true인 URL, When 엑셀 링크 확인, Then 같은 resetRequested=true가 쿼리에 있다', async () => {
+    const { fetchMock } = enter(withExcel(okExcel), '/admin/members?resetRequested=true');
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '엑셀' }));
+
+    await waitFor(() => expect(saved).toHaveLength(1));
+    const line = requestsOf(fetchMock).find((request) => request.includes('/members/excel'));
+    expect(Object.fromEntries(new URLSearchParams(line?.split('?')[1] ?? ''))).toEqual({
+      resetRequested: 'true',
     });
   });
 

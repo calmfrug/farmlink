@@ -17,7 +17,7 @@ import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
-import { formatDate } from '../../lib/date';
+import { formatDate, formatDateTime } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
 import { GRADE, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
 import {
@@ -35,10 +35,11 @@ const SCHEMA: ListSchema = {
     status: { kind: 'oneOf', values: Object.keys(MEMBER_STATUS) },
     gradeCode: { kind: 'oneOf', values: Object.keys(GRADE) },
     memberType: { kind: 'oneOf', values: Object.keys(MEMBER_TYPE) },
+    resetRequested: { kind: 'oneOf', values: ['true'] },
   },
 };
 
-const COLUMNS = ['ID', '이메일', '이름', '유형', '상태', '등급', '가입일'] as const;
+const COLUMNS = ['ID', '이메일', '이름', '유형', '상태', '등급', '가입일', '재설정 요청'] as const;
 
 type Option = { value: string; label: string };
 
@@ -55,7 +56,10 @@ const SELECT_FILTERS = [
   { key: 'memberType', label: '회원 유형', options: optionsOf(MEMBER_TYPE) },
 ] as const;
 
-type FilterValues = Record<'keyword' | 'status' | 'gradeCode' | 'memberType', string>;
+type FilterValues = Record<
+  'keyword' | 'status' | 'gradeCode' | 'memberType' | 'resetRequested',
+  string
+>;
 
 function filterValuesOf(query: ListQuery): FilterValues {
   const value = (key: keyof FilterValues) => query.values[key] ?? '';
@@ -64,6 +68,7 @@ function filterValuesOf(query: ListQuery): FilterValues {
     status: value('status'),
     gradeCode: value('gradeCode'),
     memberType: value('memberType'),
+    resetRequested: value('resetRequested'),
   };
 }
 
@@ -116,6 +121,18 @@ function FilterForm({
           ))}
         </Select>
       ))}
+      <label className="flex h-12 items-center gap-2 text-sm text-fg-neutral">
+        <input
+          type="checkbox"
+          name="resetRequested"
+          checked={values.resetRequested === 'true'}
+          onChange={(event) =>
+            setValues({ ...values, resetRequested: event.target.checked ? 'true' : '' })
+          }
+          className="h-5 w-5 accent-[var(--seed-color-bg-brand-solid)]"
+        />
+        재설정 요청만 보기
+      </label>
       <Button type="submit" variant="secondary">
         검색
       </Button>
@@ -145,6 +162,17 @@ function MemberRow({ member }: { member: AdminMember }) {
         )}
       </Td>
       <Td>{member.createdAt === undefined ? '-' : formatDate(member.createdAt)}</Td>
+      <Td>
+        {member.passwordResetRequestedAt === undefined ||
+        member.passwordResetRequestedAt === null ? (
+          '-'
+        ) : (
+          <span className="flex items-center gap-2">
+            <Badge label="요청" tone="warning" />
+            {formatDateTime(member.passwordResetRequestedAt)}
+          </span>
+        )}
+      </Td>
     </tr>
   );
 }

@@ -141,6 +141,7 @@ function detailApi({
   actions = {},
   update = () => json(200, KIM),
   grade = () => json(200, KIM),
+  dismiss = () => new Response(null, { status: 204 }),
   sent = [],
 }: {
   detail?: Answer;
@@ -148,10 +149,15 @@ function detailApi({
   actions?: Partial<Record<ActionPath, Answer>>;
   update?: Answer;
   grade?: Answer;
+  dismiss?: Answer;
   sent?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
+    if (method === 'DELETE' && url === '/api/admin/members/12/password-reset-request') {
+      sent.push(request);
+      return Promise.resolve(dismiss());
+    }
     if (method === 'GET' && url === '/api/admin/members/12') {
       return Promise.resolve(detail());
     }
@@ -761,4 +767,164 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(COPY_FAILED);
     },
   );
+});
+
+describe('회원 상세 /admin/members/:id 재설정 요청', () => {
+  const REQUESTED = { ...KIM, passwordResetRequestedAt: '2026-12-06T15:30:00+09:00' };
+  const BANNER =
+    '비밀번호 재설정을 요청했어요. 2026-12-06 15:30에 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.';
+  const DISMISS_NOTICE = '무시하면 요청 표시가 사라져요. 회원이 다시 요청할 수 있어요.';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function requested(sent: Sent[] = []) {
+    return detailApi({ detail: () => json(200, REQUESTED), sent });
+  }
+
+  async function openDismiss() {
+    const user = userEvent.setup();
+    await loaded();
+    await user.click(screen.getByRole('button', { name: '요청 무시' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    return { user, dialog };
+  }
+
+  async function dismissWith(reason: string) {
+    const { user, dialog } = await openDismiss();
+    await user.type(dialog.getByLabelText('무시 사유'), reason);
+    await user.click(dialog.getByRole('button', { name: '무시' }));
+  }
+
+  it('[MEM-12] Given passwordResetRequestedAt이 있는 회원 상세, When 렌더, Then 배너와 [임시 비밀번호 발급], [요청 무시]가 보인다', async () => {
+    enter(requested());
+    await loaded();
+
+    expect(screen.getByText(BANNER)).toBeVisible();
+    expect(screen.getByRole('button', { name: '임시 비밀번호 발급' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '요청 무시' })).toBeVisible();
+  });
+
+  it('[MEM-12] Given passwordResetRequestedAt이 null인 회원 상세, When 렌더, Then 배너와 [요청 무시]가 없다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...KIM, passwordResetRequestedAt: null }) }));
+    await loaded();
+
+    expect(screen.queryByText(/비밀번호 재설정을 요청했어요/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '요청 무시' })).not.toBeInTheDocument();
+  });
+
+  it('[MEM-12] Given 요청이 있는 SUSPENDED 회원 상세, When 렌더, Then 정지 배너가 먼저, 재설정 요청 배너가 그 아래에 있다', async () => {
+    enter(
+      detailApi({
+        detail: () => json(200, { ...REQUESTED, status: 'SUSPENDED' }),
+      }),
+    );
+    await loaded();
+
+    const suspended = screen.getByText(/정지된 회원이에요/);
+    const reset = screen.getByText(BANNER);
+    expect(
+      suspended.compareDocumentPosition(reset) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('[MEM-12] Given 배너의 [임시 비밀번호 발급], When 누름, Then 4.21의 기존 발급 모달이 열리고 사유 없이 확인하면 요청하지 않고 필수 문구다', async () => {
+    const sent: Sent[] = [];
+    enter(requested(sent));
+    const user = userEvent.setup();
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '임시 비밀번호 발급' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByText('임시 비밀번호를 발급할까요?')).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '발급' }));
+
+    expect(dialog.getByLabelText('발급 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(posts(sent)).toHaveLength(0);
+  });
+
+  it('[MEM-12] Given [요청 무시], When 사유 없이 확인, Then 요청하지 않고 필수 문구다', async () => {
+    const sent: Sent[] = [];
+    enter(requested(sent));
+    const { user, dialog } = await openDismiss();
+
+    await user.click(dialog.getByRole('button', { name: '무시' }));
+
+    expect(dialog.getByLabelText('무시 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(posts(sent, 'DELETE')).toHaveLength(0);
+  });
+
+  it('[MEM-12] Given 사유를 넣고 확인, When 성공, Then DELETE /api/admin/members/{id}/password-reset-request 본문에 reason이 있고 토스트 "처리했어요"가 뜬다', async () => {
+    const sent: Sent[] = [];
+    enter(requested(sent));
+
+    await dismissWith('본인 확인 실패');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
+    expect(posts(sent, 'DELETE')[0]).toMatchObject({
+      url: '/api/admin/members/12/password-reset-request',
+      body: { reason: '본인 확인 실패' },
+    });
+  });
+
+  it('[MEM-12] Given [요청 무시] 모달, When 렌더, Then 제목, 안내, 사유 라벨, 버튼 [무시]가 보인다', async () => {
+    enter(requested());
+    const { dialog } = await openDismiss();
+
+    expect(dialog.getByText('재설정 요청을 무시할까요?')).toBeVisible();
+    expect(dialog.getByText(DISMISS_NOTICE)).toBeVisible();
+    expect(dialog.getByLabelText('무시 사유')).toBeVisible();
+    expect(dialog.getByRole('button', { name: '무시' })).toBeVisible();
+  });
+
+  it('[MEM-12] Given 요청 무시가 409 INVALID_STATE, When 응답, Then 3절 문구 토스트 뒤 상세가 새로고침된다', async () => {
+    const { fetchMock } = enter(
+      detailApi({
+        detail: () => json(200, REQUESTED),
+        dismiss: failure(409, 'INVALID_STATE'),
+      }),
+    );
+
+    await dismissWith('본인 확인 실패');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+  });
+
+  it("[MEM-12] Given 요청 무시 성공, When 응답, Then ['admin', 'members'], ['admin', 'member', id], ['admin', 'memberHistory', id]가 무효화된다", async () => {
+    const { client } = enter(requested());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await dismissWith('본인 확인 실패');
+
+    await screen.findByRole('status');
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
+  });
+
+  it("[MEM-12] Given 임시 비밀번호 발급 성공, When 응답, Then ['admin', 'members']도 무효화된다", async () => {
+    const { client } = enter(detailApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
+
+    await screen.findByText(TEMPORARY_PASSWORD);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
+  });
+
+  it('[MEM-12] Given 회원 상세, When 렌더, Then 기본 정보에 "재설정 요청" 라벨이 있고 값이 없으면 "-"다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    expect(fieldValue('재설정 요청')).toBe('-');
+  });
+
+  it('[MEM-12] Given passwordResetRequestedAt이 있는 회원, When 렌더, Then 기본 정보의 "재설정 요청"이 YYYY-MM-DD HH:mm이다', async () => {
+    enter(requested());
+    await loaded();
+
+    expect(fieldValue('재설정 요청')).toBe('2026-12-06 15:30');
+  });
 });
