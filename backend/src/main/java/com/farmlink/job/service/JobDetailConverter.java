@@ -79,7 +79,7 @@ public class JobDetailConverter {
             row.posterGradeCode(),
             posterAvgRating,
             row.posterCompletedCount()),
-        ownerOrAdmin ? row.rejectReason() : null,
+        ownerOrAdmin ? row.hiddenReason() : null,
         ownerOrAdmin ? row.cancelReason() : null,
         myApplication,
         ownerOrAdmin
@@ -89,15 +89,21 @@ public class JobDetailConverter {
   }
 
   JobSummary toSearchSummary(JobSummaryRow row) {
-    return toSummary(row, null, null);
+    return toSummary(row, null, null, null);
+  }
+
+  JobSummary toAdminSummary(JobSummaryRow row) {
+    return toSummary(row, null, null, row.hiddenReason());
   }
 
   JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
     boolean editable = row.status().isEditable();
-    return toSummary(row, editable, editable && !jobIdsWithApplication.contains(row.id()));
+    return toSummary(
+        row, editable, editable && !jobIdsWithApplication.contains(row.id()), row.hiddenReason());
   }
 
-  private JobSummary toSummary(JobSummaryRow row, Boolean editable, Boolean deletable) {
+  private JobSummary toSummary(
+      JobSummaryRow row, Boolean editable, Boolean deletable, String hiddenReason) {
     return new JobSummary(
         row.id(),
         row.title(),
@@ -121,6 +127,7 @@ public class JobDetailConverter {
         row.thumbnailFileId(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         editable,
-        deletable);
+        deletable,
+        hiddenReason);
   }
 }

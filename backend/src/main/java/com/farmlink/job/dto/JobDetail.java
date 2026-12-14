@@ -41,7 +41,7 @@ public record JobDetail(
     @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) List<JobFileItem> files,
     @Schema(requiredMode = REQUIRED) JobPosterSummary poster,
-    @Schema(nullable = true) String rejectReason,
+    @Schema(nullable = true) String hiddenReason,
     @Schema(nullable = true) String cancelReason,
     MyApplicationRef myApplication,
     @Schema(nullable = true) Boolean hasActiveApplications) {}
