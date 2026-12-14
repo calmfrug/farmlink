@@ -22,6 +22,7 @@ public class Member {
   private int loginFailCount;
   private LocalDateTime loginLockedUntil;
   private LocalDateTime withdrawnAt;
+  private LocalDateTime passwordResetRequestedAt;
   private LocalDateTime termsAgreedAt;
   private LocalDateTime privacyAgreedAt;
   private LocalDateTime createdAt;
@@ -70,6 +71,10 @@ public class Member {
     member.createdAt = now;
     member.updatedAt = now;
     return member;
+  }
+
+  public LocalDateTime getPasswordResetRequestedAt() {
+    return passwordResetRequestedAt;
   }
 
   public Long getId() {

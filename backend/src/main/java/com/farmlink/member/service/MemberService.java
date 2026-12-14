@@ -15,6 +15,7 @@ import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
+import com.farmlink.member.dto.PasswordResetRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.dto.WithdrawRequest;
@@ -183,6 +184,18 @@ public class MemberService {
     }
     deidentify(memberId);
     events.publishEvent(new MemberWithdrawnEvent(memberId));
+  }
+
+  @Transactional
+  public void requestPasswordReset(PasswordResetRequest request) {
+    Long id = mapper.findIdByEmail(request.email());
+    if (id == null) {
+      return;
+    }
+    MemberLock lock = mapper.lockRowForUpdate(id);
+    if (lock.memberType() == MemberType.USER && lock.status() != MemberStatus.WITHDRAWN) {
+      mapper.requestPasswordReset(id, now());
+    }
   }
 
   void resetPassword(Long memberId, String rawPassword, LocalDateTime now) {

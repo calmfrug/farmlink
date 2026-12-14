@@ -66,6 +66,12 @@ public interface MemberMapper {
       @Param("name") String name,
       @Param("withdrawnAt") LocalDateTime withdrawnAt);
 
+  Long findIdByEmail(@Param("email") String email);
+
+  void requestPasswordReset(@Param("id") Long id, @Param("requestedAt") LocalDateTime requestedAt);
+
+  void clearPasswordResetRequested(@Param("id") Long id);
+
   Member findByEmail(@Param("email") String email);
 
   MemberStatus findStatusById(@Param("id") Long id);

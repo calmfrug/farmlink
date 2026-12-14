@@ -120,6 +120,7 @@ export const ADMIN_ACTION = {
   WITHDRAW: '탈퇴 처리',
   GRADE: '등급 지정',
   PASSWORD_RESET: '임시 비밀번호 발급',
+  RESET_DISMISS: '재설정 요청 무시',
 } as const;
 
 export const MEMBER_TYPE = {

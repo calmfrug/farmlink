@@ -14,6 +14,7 @@ import { AdminReportsPage } from '../pages/admin/AdminReportsPage';
 import { AdminMemberDetailPage } from '../pages/admin/AdminMemberDetailPage';
 import { AdminMembersPage } from '../pages/admin/AdminMembersPage';
 import { LoginPage } from '../pages/auth/LoginPage';
+import { PasswordResetPage } from '../pages/auth/PasswordResetPage';
 import { SignupPage } from '../pages/auth/SignupPage';
 import { JobDetailPage } from '../pages/jobs/JobDetailPage';
 import { JobEditPage } from '../pages/jobs/JobEditPage';
@@ -64,6 +65,7 @@ export function AppRoutes() {
         <Route element={<GuestOnly />}>
           <Route path="login" element={<LoginPage />} />
           <Route path="signup" element={<SignupPage />} />
+          <Route path="password-reset" element={<PasswordResetPage />} />
         </Route>
         <Route path="jobs" element={<JobSearchPage />} />
         <Route path="jobs/:id" element={<JobDetailPage />} />

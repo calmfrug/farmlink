@@ -4,6 +4,7 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.common.security.LoginSessionHandler;
 import com.farmlink.member.dto.LoginRequest;
 import com.farmlink.member.dto.MemberMe;
+import com.farmlink.member.dto.PasswordResetRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.service.AuthService;
 import com.farmlink.member.service.MemberService;
@@ -36,6 +37,12 @@ public class AuthController {
   @ResponseStatus(HttpStatus.CREATED)
   MemberMe signup(@Valid @RequestBody SignupRequest request) {
     return memberService.signup(request);
+  }
+
+  @PostMapping("/api/auth/password-reset-request")
+  @ResponseStatus(HttpStatus.NO_CONTENT)
+  void requestPasswordReset(@Valid @RequestBody PasswordResetRequest request) {
+    memberService.requestPasswordReset(request);
   }
 
   @PostMapping("/api/auth/login")

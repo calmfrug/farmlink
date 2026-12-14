@@ -7,5 +7,6 @@ public enum MemberHistoryAction {
   RESUME,
   WITHDRAW,
   GRADE,
-  PASSWORD_RESET
+  PASSWORD_RESET,
+  RESET_DISMISS
 }

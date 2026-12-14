@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from 'react';
 import {
   useAssignGrade,
+  useDismissPasswordReset,
   useResetPassword,
   useResumeMember,
   useSuspendMember,
@@ -104,6 +105,22 @@ export function ResumeModal({ member, onClose }: ModalProps) {
 export function WithdrawModal({ member, onClose }: ModalProps) {
   const withdraw = useWithdrawMember(member.id);
   return <StatusReasonModal text={STATUS_TEXT.withdraw} mutation={withdraw} onClose={onClose} />;
+}
+
+export function DismissResetModal({ member, onClose }: ModalProps) {
+  const dismiss = useDismissPasswordReset(member.id);
+  return (
+    <ReasonModal
+      title="재설정 요청을 무시할까요?"
+      description="무시하면 요청 표시가 사라져요. 회원이 다시 요청할 수 있어요."
+      label="무시 사유"
+      mode="required"
+      confirmLabel="무시"
+      pending={dismiss.isPending}
+      onConfirm={(reason, options) => dismiss.mutate(reason, options)}
+      onClose={onClose}
+    />
+  );
 }
 
 type EditValues = { name: string; phone: string; regionCode: string; reason: string };

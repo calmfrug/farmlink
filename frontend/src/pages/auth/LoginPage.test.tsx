@@ -209,16 +209,17 @@ describe('로그인 화면', () => {
     expect(screen.queryByText('가입했어요. 로그인해 주세요.')).not.toBeInTheDocument();
   });
 
-  it('[MEM-02] Given 로그인 화면, When 렌더, Then 폼 아래에 4.2의 임시 비밀번호 안내 문구가 보인다', async () => {
+  it('[MEM-12] Given 로그인 화면, When 렌더, Then "비밀번호를 잊으셨나요?" 링크가 /password-reset을 가리키고 옛 안내 문구는 없다', async () => {
     enter('/login');
 
     const form = await screen.findByRole('form', { name: '로그인' });
-    const notice = screen.getByText(
-      '비밀번호를 잊었다면 관리자에게 임시 비밀번호 발급을 요청해 주세요.',
-    );
+    const link = screen.getByRole('link', { name: '비밀번호를 잊으셨나요?' });
 
-    expect(notice).toBeVisible();
-    expect(notice.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(link).toHaveAttribute('href', '/password-reset');
+    expect(link.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(
+      screen.queryByText('비밀번호를 잊었다면 관리자에게 임시 비밀번호 발급을 요청해 주세요.'),
+    ).not.toBeInTheDocument();
   });
 
   it('[MEM-02] Given 로그인 상태 USER, When /login 진입, Then /jobs로 이동한다 (GuestOnly)', async () => {
