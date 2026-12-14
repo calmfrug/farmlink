@@ -164,10 +164,10 @@ describe('관리자 차단 목록', () => {
     },
   );
 
-  it('[RPT-07] Given 0건, When 렌더, Then "조건에 맞는 차단이 없습니다."다', async () => {
+  it('[RPT-07] Given 0건, When 렌더, Then "조건에 맞는 차단이 없어요."다', async () => {
     enter(blocksApi({ content: [] }));
 
-    expect(await screen.findByText('조건에 맞는 차단이 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 차단이 없어요.')).toBeVisible();
   });
 });
 
@@ -212,7 +212,7 @@ describe('관리자 차단 해제', () => {
     await user.type(modal.getByLabelText('해제 사유'), '오해가 풀렸습니다.');
     await user.click(modal.getByRole('button', { name: '해제' }));
 
-    expect(await screen.findByText('해제했습니다.')).toBeVisible();
+    expect(await screen.findByText('해제했어요')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'blocks'] });
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     expect(queryAnyDialog()).toBeNull();

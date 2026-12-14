@@ -50,7 +50,7 @@ function json(method: 'POST' | 'PATCH', body: CreateCodeRequest | UpdateCodeRequ
 }
 
 export function useCreateCode(group: CodeGroup) {
-  const result = useActionResult('코드를 추가했습니다.', 'form');
+  const result = useActionResult('코드를 추가했어요', 'form');
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: (body: CreateCodeRequest) =>
@@ -63,7 +63,7 @@ export function useCreateCode(group: CodeGroup) {
 export type UpdateCode = { code: string; changes: UpdateCodeRequest };
 
 export function useUpdateCode(group: CodeGroup) {
-  const result = useActionResult('코드를 수정했습니다.', 'form');
+  const result = useActionResult('코드를 수정했어요', 'form');
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: ({ code, changes }: UpdateCode) =>

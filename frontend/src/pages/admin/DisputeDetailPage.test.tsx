@@ -105,8 +105,8 @@ function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/attendance-disputes/12');
 }
 
-const ACCEPT_NOTICE = '근무가 출근으로 바뀌고 구인자에게 감점이 하나 붙습니다.';
-const DISMISS_NOTICE = '노쇼가 확정되고 작업자에게 감점이 하나 더 붙습니다.';
+const ACCEPT_NOTICE = '근무가 출근으로 바뀌고 구인자에게 감점이 하나 붙어요.';
+const DISMISS_NOTICE = '노쇼가 확정되고 작업자에게 감점이 하나 더 붙어요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 
 describe('관리자 출근 이의 상세 표시', () => {
@@ -184,7 +184,7 @@ describe('관리자 출근 이의 상세 표시', () => {
     expect(sent).toHaveLength(0);
     await user.click(modal.getByRole('button', { name: '인정' }));
 
-    expect(await screen.findByText('처리했습니다.')).toBeVisible();
+    expect(await screen.findByText('처리했어요')).toBeVisible();
     expect(sent[0]).toMatchObject({
       url: '/api/admin/attendance-disputes/12/accept',
       body: { comment: '출근 기록이 확인되었습니다.' },

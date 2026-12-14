@@ -10,11 +10,12 @@ import {
   type ReportParty,
 } from '../../api/hooks/useAdminReports';
 import { AreaError } from '../../components/AreaError';
+import { PageHeader } from '../../components/PageHeader';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { CARD, LINK, PAGE } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
@@ -34,9 +35,8 @@ import { reasonRule } from '../../lib/validation';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/reports';
-const CARD = 'rounded-3xl bg-surface p-6';
 const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소됩니다.';
-const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않습니다.';
+const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
 const DEALING_COLUMNS = ['공고', '신고자 역할', '지원일', '지원 상태', '노쇼 날수'] as const;
 const PAST_COLUMNS = ['방향', '사유 유형', '상태', '접수일'] as const;
 
@@ -265,10 +265,10 @@ function ReportView({ report }: { report: ReportDetail }) {
       <Link to={LIST_PATH} className={`self-start ${LINK}`}>
         목록으로
       </Link>
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold tracking-tight text-text">신고 #{report.id}</h1>
-        <Badge {...REPORT_STATUS[report.status]} />
-      </div>
+      <PageHeader
+        title={`신고 #${report.id}`}
+        badge={<Badge {...REPORT_STATUS[report.status]} />}
+      />
       <Summary report={report} />
       <History report={report} />
       {report.status === 'RECEIVED' ? <ProcessForm report={report} /> : <Result report={report} />}
@@ -299,7 +299,7 @@ function ReportContent({ id }: { id: number }) {
 export function AdminReportDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <ReportContent id={Number(id)} /> : <ReportNotFound />}
     </div>
   );

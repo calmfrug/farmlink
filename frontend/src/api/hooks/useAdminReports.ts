@@ -65,9 +65,9 @@ function useProcessReport(id: number, action: 'accept' | 'dismiss', message: str
 }
 
 export function useAcceptReport(id: number) {
-  return useProcessReport(id, 'accept', '승인했습니다.');
+  return useProcessReport(id, 'accept', '승인했어요');
 }
 
 export function useDismissReport(id: number) {
-  return useProcessReport(id, 'dismiss', '기각했습니다.');
+  return useProcessReport(id, 'dismiss', '기각했어요');
 }

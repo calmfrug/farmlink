@@ -15,7 +15,10 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
+import { PageHeader } from '../../components/PageHeader';
+import { Segmented } from '../../components/Segmented';
 import { Select } from '../../components/Select';
+import { PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { showsInForm } from '../../lib/errors';
@@ -28,6 +31,13 @@ const DEFAULT_GROUP: CodeGroup = 'REGION';
 const SCHEMA: ListSchema = {
   fields: { group: { kind: 'oneOf', values: Object.keys(CODE_GROUPS) } },
 };
+
+const GROUP_OPTIONS: readonly { value: CodeGroup; label: string }[] = [
+  { value: 'REGION', label: CODE_GROUPS.REGION },
+  { value: 'CROP', label: CODE_GROUPS.CROP },
+  { value: 'WORK_TYPE', label: CODE_GROUPS.WORK_TYPE },
+  { value: 'REPORT_REASON', label: CODE_GROUPS.REPORT_REASON },
+];
 
 const USE_YN: Readonly<Record<UseYn, string>> = { Y: '사용', N: '사용 안 함' };
 const READ_ONLY_COLUMNS = ['코드', '코드 이름', '정렬 순서', '사용'] as const;
@@ -238,13 +248,16 @@ function EditRow({
           <Button
             pending={update.isPending}
             type="submit"
+            variant="secondary"
+            size="sm"
             className="mt-7"
             disabled={update.isPending}
           >
             저장
           </Button>
           <Button
-            variant="secondary"
+            variant="outline"
+            size="sm"
             className="mt-7"
             disabled={update.isPending}
             onClick={onClose}
@@ -278,7 +291,7 @@ function CodeRow({
       <Td>{USE_YN[item.useYn]}</Td>
       {editable && (
         <Td>
-          <Button variant="secondary" onClick={() => setEditing(true)}>
+          <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
             수정
           </Button>
         </Td>
@@ -299,7 +312,7 @@ function CodeList({ group }: { group: CodeGroup }) {
   return (
     <div className="flex flex-col gap-4">
       {codes.data.length === 0 ? (
-        <EmptyState message="등록된 코드가 없습니다." />
+        <EmptyState message="등록된 코드가 없어요." />
       ) : (
         <Table columns={editable ? EDITABLE_COLUMNS : READ_ONLY_COLUMNS}>
           {codes.data.map((item) => (
@@ -317,21 +330,14 @@ export function AdminCodesPage() {
   const group = groupOf(search);
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">공통코드</h1>
-      <Select
+    <div className={PAGE}>
+      <PageHeader title="공통코드" />
+      <Segmented
         label="그룹"
-        name="group"
-        className="w-48"
+        options={GROUP_OPTIONS}
         value={group}
-        onChange={(event) => setSearch({ group: event.target.value })}
-      >
-        {Object.entries(CODE_GROUPS).map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+        onChange={(next) => setSearch({ group: next })}
+      />
       <CodeList key={group} group={group} />
     </div>
   );

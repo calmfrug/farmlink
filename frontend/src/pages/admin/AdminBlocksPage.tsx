@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
 import { AreaError } from '../../components/AreaError';
@@ -10,7 +11,7 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { BLOCK_ACTIVE } from '../../lib/labels';
@@ -141,7 +142,7 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
       <Td>{block.releaseReason ?? '-'}</Td>
       <Td>
         {block.active && (
-          <Button variant="danger" onClick={onRelease}>
+          <Button variant="outline" size="sm" onClick={onRelease}>
             해제
           </Button>
         )}
@@ -168,7 +169,7 @@ function BlockList({
     return <AreaError error={blocks.error} onRetry={() => void blocks.refetch()} />;
   }
   if (blocks.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 차단이 없습니다." />;
+    return <EmptyState message="조건에 맞는 차단이 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -200,8 +201,8 @@ export function AdminBlocksPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">차단 목록</h1>
+    <div className={PAGE}>
+      <PageHeader title="차단 목록" />
       <FilterForm
         key={`${query.values['memberId'] ?? ''}|${query.values['active'] ?? ''}`}
         initial={{ memberId: query.values['memberId'] ?? '', active: query.values['active'] ?? '' }}

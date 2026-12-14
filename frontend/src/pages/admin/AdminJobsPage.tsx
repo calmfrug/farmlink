@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { PageHeader } from '../../components/PageHeader';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useAdminJobs } from '../../api/hooks/useAdminJobs';
 import type { JobCard } from '../../api/hooks/useJobs';
@@ -10,7 +11,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { JOB_STATUS } from '../../lib/labels';
@@ -113,7 +114,7 @@ function JobList({
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
   }
   if (jobs.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 공고가 없습니다." />;
+    return <EmptyState message="조건에 맞는 공고가 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">
@@ -150,8 +151,8 @@ export function AdminJobsPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">공고 목록</h1>
+    <div className={PAGE}>
+      <PageHeader title="공고 목록" />
       <FilterForm
         key={`${status}|${query.values['keyword'] ?? ''}`}
         initial={{ keyword: query.values['keyword'] ?? '', status }}

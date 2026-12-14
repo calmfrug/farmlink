@@ -2,7 +2,13 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 
 const SEOUL = { code: 'SEOUL', codeName: '서울', groupCode: 'REGION', sortOrder: 1, useYn: 'Y' };
 const BUSAN = { code: 'BUSAN', codeName: '부산', groupCode: 'REGION', sortOrder: 2, useYn: 'N' };
@@ -90,10 +96,10 @@ describe('관리자 공통코드', () => {
     expect(screen.queryByRole('navigation', { name: /페이지/ })).toBeNull();
   });
 
-  it('[ADM-01] Given 0건, When 렌더, Then "등록된 코드가 없습니다."다', async () => {
+  it('[ADM-01] Given 0건, When 렌더, Then "등록된 코드가 없어요."다', async () => {
     enter(codesApi({ items: [] }));
 
-    expect(await screen.findByText('등록된 코드가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('등록된 코드가 없어요.')).toBeVisible();
   });
 
   it('[ADM-01] Given group REGION, When 렌더, Then [추가] 입력 줄과 행 [수정]이 보인다', async () => {
@@ -300,17 +306,31 @@ describe('관리자 공통코드', () => {
     }, '/admin/codes?group=WORK_TYPE');
     await screen.findByText('기타 작업');
 
-    await user.selectOptions(screen.getByRole('combobox', { name: '그룹' }), 'CROP');
+    await user.click(screen.getByRole('radio', { name: '작물' }));
     await screen.findByText('기타 작물');
     await user.click(rowOf('ETC').getByRole('button', { name: '수정' }));
     const edit = within(screen.getByRole('form', { name: 'ETC 수정' }));
     await user.clear(edit.getByRole('textbox', { name: '코드 이름' }));
     await user.type(edit.getByRole('textbox', { name: '코드 이름' }), '기타작물');
-    await user.selectOptions(screen.getByRole('combobox', { name: '그룹' }), 'WORK_TYPE');
+    await user.click(screen.getByRole('radio', { name: '작업 종류' }));
 
     expect(await screen.findByText('기타 작업')).toBeVisible();
     expect(screen.queryByRole('form', { name: 'ETC 수정' })).not.toBeInTheDocument();
     expect(sent).toEqual([]);
+  });
+
+  it('(ID 없음) Given 공통코드, When Segmented의 "작물"을 누름, Then URL이 group=CROP이고 열려 있던 수정 줄이 닫힌다', async () => {
+    const user = userEvent.setup();
+    enter(codesApi());
+    await screen.findByText('SEOUL');
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    expect(screen.getByRole('form', { name: 'SEOUL 수정' })).toBeVisible();
+
+    await user.click(screen.getByRole('radio', { name: '작물' }));
+
+    expect(currentLocation()).toContain('group=CROP');
+    expect(screen.getByRole('radio', { name: '작물' })).toBeChecked();
+    expect(screen.queryByRole('form', { name: 'SEOUL 수정' })).not.toBeInTheDocument();
   });
 
   it('[ADM-01] Given 수정 저장이 500, When 저장, Then 토스트만 보이고 수정 줄과 입력값이 그대로다', async () => {

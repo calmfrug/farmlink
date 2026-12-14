@@ -26,7 +26,7 @@ export function useBatchExecutions(params: AdminListParams) {
 }
 
 export function useRunBatch() {
-  const result = useActionResult('배치를 실행했습니다.', 'form');
+  const result = useActionResult('배치를 실행했어요', 'form');
   const keys = [BATCH_KEY, STATS_KEY];
   return useMutation({
     mutationFn: (body: BatchRunRequest) =>

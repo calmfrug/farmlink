@@ -141,9 +141,9 @@ describe('관리자 신고 목록', () => {
     expect(screen.queryByText(MAX_MESSAGE)).toBeNull();
   });
 
-  it('[RPT-04] Given 0건, When 렌더, Then "조건에 맞는 신고가 없습니다."다', async () => {
+  it('[RPT-04] Given 0건, When 렌더, Then "조건에 맞는 신고가 없어요."다', async () => {
     enter('/admin/reports', []);
 
-    expect(await screen.findByText('조건에 맞는 신고가 없습니다.')).toBeVisible();
+    expect(await screen.findByText('조건에 맞는 신고가 없어요.')).toBeVisible();
   });
 });

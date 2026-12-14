@@ -54,7 +54,7 @@ const OPERATOR = {
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
-const EMPTY_MESSAGE = '조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요.';
+const EMPTY_MESSAGE = '조건에 맞는 회원이 없어요. 조건을 바꿔 보세요.';
 const DUPLICATE_EMAIL = '이미 가입된 이메일입니다.';
 const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
@@ -208,7 +208,7 @@ describe('회원 목록 /admin/members', () => {
     expect(listParams(sent)[0]).toEqual({ page: '2' });
   });
 
-  it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없습니다. 조건을 바꿔 보세요."다', async () => {
+  it('[MEM-06] Given 0건, When 렌더, Then "조건에 맞는 회원이 없어요. 조건을 바꿔 보세요."다', async () => {
     enter(membersApi({ members: [] }));
 
     expect(await screen.findByText(EMPTY_MESSAGE)).toBeVisible();
@@ -227,12 +227,12 @@ describe('관리자 사이드바 /admin/members', () => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 사이드바에 sm:sticky sm:top-[4.5rem] sm:h-[calc(100vh-5rem)] 클래스가 있다 (UI_GUIDE 사이드바 행)', async () => {
+  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 사이드바에 md:sticky md:top-16 md:h-[calc(100vh-4rem)] 클래스가 있다 (UI_GUIDE 사이드바 행)', async () => {
     enter(membersApi());
 
     const sidebar = await screen.findByRole('complementary');
 
-    expect(sidebar).toHaveClass('sm:sticky', 'sm:top-[4.5rem]', 'sm:h-[calc(100vh-5rem)]');
+    expect(sidebar).toHaveClass('md:sticky', 'md:top-16', 'md:h-[calc(100vh-4rem)]');
     expect(within(sidebar).getByRole('link', { name: '회원 목록' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -298,14 +298,14 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(dialog.getByLabelText('이메일')).toHaveAccessibleDescription(EMAIL_MESSAGE);
   });
 
-  it("[MEM-07] Given 등록 성공(응답 id 7), When 제출, Then 모달이 닫히고 토스트 \"회원을 등록했습니다.\" 뒤 /admin/members/7로 이동하고 ['admin', 'members']가 무효화된다", async () => {
+  it("[MEM-07] Given 등록 성공(응답 id 7), When 제출, Then 모달이 닫히고 토스트 \"회원을 등록했어요\" 뒤 /admin/members/7로 이동하고 ['admin', 'members']가 무효화된다", async () => {
     const { client } = enter(membersApi());
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const { user, dialog } = await fillCreate();
 
     await user.click(dialog.getByRole('button', { name: '등록' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('회원을 등록했습니다.');
+    expect(await screen.findByRole('status')).toHaveTextContent('회원을 등록했어요');
     await waitFor(() => expect(currentLocation()).toBe('/admin/members/7'));
     expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });

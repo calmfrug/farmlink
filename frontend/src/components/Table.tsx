@@ -4,7 +4,7 @@ type TableProps = { columns: readonly string[]; children: ReactNode };
 
 export function Table({ columns, children }: TableProps) {
   return (
-    <div className="overflow-x-auto rounded-3xl bg-surface px-2">
+    <div className="overflow-x-auto rounded-2xl bg-bg-layer-default px-2">
       <table className="table w-full text-sm">
         <thead>
           <tr className="text-left text-xs font-medium text-text-muted">

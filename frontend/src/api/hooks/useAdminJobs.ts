@@ -42,7 +42,7 @@ function decisionKeys(id: number): readonly QueryKey[] {
 }
 
 export function useApproveJob(id: number) {
-  const result = useActionResult('승인했습니다.');
+  const result = useActionResult('승인했어요');
   return useMutation({
     mutationFn: () => api<unknown>(`/api/admin/jobs/${id}/approve`, postReason(undefined)),
     onSuccess: () => result.succeeded(decisionKeys(id)),
@@ -51,7 +51,7 @@ export function useApproveJob(id: number) {
 }
 
 export function useRejectJob(id: number) {
-  const result = useActionResult('반려했습니다.', 'form');
+  const result = useActionResult('반려했어요', 'form');
   return useMutation({
     mutationFn: (reason: string) =>
       api<unknown>(`/api/admin/jobs/${id}/reject`, postReason(reason)),
@@ -61,7 +61,7 @@ export function useRejectJob(id: number) {
 }
 
 export function useDeleteQuestionByAdmin(jobId: number) {
-  const result = useActionResult('문의를 삭제했습니다.');
+  const result = useActionResult('문의를 삭제했어요');
   const keys = [questionsQueryKey(jobId)];
   return useMutation({
     mutationFn: (questionId: number) =>

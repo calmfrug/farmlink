@@ -5,6 +5,7 @@ type DownloadButtonProps = {
   label: string;
   request: DownloadRequest;
   disabled?: boolean;
+  size?: 'sm' | 'md';
   onStart?: () => void;
   onError?: (error: unknown) => void;
 };
@@ -13,6 +14,7 @@ export function DownloadButton({
   label,
   request,
   disabled = false,
+  size = 'md',
   onStart,
   onError,
 }: DownloadButtonProps) {
@@ -21,6 +23,7 @@ export function DownloadButton({
     <Button
       pending={download.isPending}
       variant="secondary"
+      size={size}
       disabled={disabled || download.isPending}
       onClick={() => {
         onStart?.();

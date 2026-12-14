@@ -126,7 +126,7 @@ describe('관리자 구직 글 목록', () => {
     await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
     await user.click(dialog().getByRole('button', { name: '내리기' }));
 
-    expect(await screen.findByText('구직 글을 내렸어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 내렸어요')).toBeVisible();
     expect(sent).toEqual([
       expect.objectContaining({
         url: '/api/admin/seeker-posts/301/hide',

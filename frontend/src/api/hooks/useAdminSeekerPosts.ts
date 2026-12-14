@@ -23,7 +23,7 @@ export function useAdminSeekerPosts(params: SeekerSearchParams) {
 }
 
 export function useHideSeekerPost(id: number) {
-  const result = useActionResult('구직 글을 내렸어요.', 'form');
+  const result = useActionResult('구직 글을 내렸어요', 'form');
   const client = useQueryClient();
   const keys = [ROOT_KEY, ['seekerPosts']];
   return useMutation({

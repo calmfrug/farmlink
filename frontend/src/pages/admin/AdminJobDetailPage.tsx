@@ -13,7 +13,7 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
@@ -24,7 +24,7 @@ import { jobActions } from './jobActions';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/jobs';
-const LATE_APPROVAL = '첫 작업일이 지나 승인할 수 없습니다. 반려하세요.';
+const LATE_APPROVAL = '첫 작업일이 지나 승인할 수 없어요. 반려해 주세요.';
 
 function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
   const navigate = useNavigate();
@@ -173,15 +173,13 @@ function JobDetailContent({ id }: { id: number }) {
 }
 
 function NotFoundJob() {
-  return (
-    <StatusPage title="공고를 찾을 수 없습니다." link={{ to: LIST_PATH, label: '목록으로' }} />
-  );
+  return <StatusPage title="공고를 찾을 수 없어요." link={{ to: LIST_PATH, label: '목록으로' }} />;
 }
 
 export function AdminJobDetailPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={PAGE}>
       {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <NotFoundJob />}
     </div>
   );
