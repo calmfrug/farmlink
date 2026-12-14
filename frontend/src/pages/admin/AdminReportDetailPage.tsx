@@ -42,8 +42,8 @@ import { HideModal as JobHideModal } from './AdminJobDetailPage';
 import { HideModal as SeekerHideModal } from './AdminSeekerPostsPage';
 
 const LIST_PATH = '/admin/reports';
-const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
-const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이의 신청 상태 지원은 취소돼요.';
+const WITHDRAWN_NOTICE = '탈퇴한 회원이 있으면 승인해도 차단하지 않아요.';
 const DEALING_COLUMNS = ['공고', '신고자 역할', '지원일', '지원 상태', '노쇼 날수'] as const;
 const PAST_COLUMNS = ['방향', '사유 유형', '상태', '접수일'] as const;
 
@@ -59,7 +59,7 @@ function Party({ party }: { party: ReportParty }) {
 
 function Fields({ items }: { items: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
-    <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map(([label, value]) => (
         <div key={label} className="flex flex-col gap-1">
           <dt className="text-xs font-medium text-text-muted">{label}</dt>

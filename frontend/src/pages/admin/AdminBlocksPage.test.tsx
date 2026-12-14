@@ -186,6 +186,16 @@ describe('관리자 차단 해제', () => {
     return within(screen.getByRole('dialog'));
   }
 
+  it('[RPT-07] Given [해제] 모달, When 렌더, Then 확인 버튼이 danger 색이 아니다', async () => {
+    const user = userEvent.setup();
+    enter(blocksApi());
+    const modal = await openRelease(user);
+
+    expect(modal.getByRole('button', { name: '해제' })).not.toHaveClass(
+      'seed-action-button--variant_criticalSolid',
+    );
+  });
+
   it('[RPT-07] Given [해제], When 사유 없이 확인, Then 요청하지 않는다. 사유를 넣으면 POST release 본문에 reason이 있다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

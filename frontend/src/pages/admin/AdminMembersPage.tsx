@@ -94,11 +94,12 @@ function FilterForm({
       noValidate
       onSubmit={submit}
       data-highlighted={highlighted ? 'true' : undefined}
-      className={`flex flex-wrap items-end gap-2 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
+      className={`flex flex-wrap items-end gap-3 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
     >
       <Input
         label="검색어"
         name="keyword"
+        size="medium"
         className="w-56"
         placeholder="이름 또는 이메일"
         value={values.keyword}
@@ -109,6 +110,7 @@ function FilterForm({
           key={filter.key}
           label={filter.label}
           name={filter.key}
+          size="medium"
           className="w-40"
           value={values[filter.key]}
           onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
@@ -121,7 +123,7 @@ function FilterForm({
           ))}
         </Select>
       ))}
-      <label className="flex h-12 items-center gap-2 text-sm text-fg-neutral">
+      <label className="flex h-10 items-center gap-2 text-sm text-fg-neutral">
         <input
           type="checkbox"
           name="resetRequested"
@@ -194,7 +196,7 @@ function MemberList({
     return <AreaError error={members.error} onRetry={() => void members.refetch()} />;
   }
   if (members.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 회원이 없어요. 조건을 바꿔 보세요." />;
+    return <EmptyState message="조건에 맞는 회원이 없어요." />;
   }
   return (
     <div className="flex flex-col gap-4">

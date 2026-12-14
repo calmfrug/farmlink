@@ -107,13 +107,13 @@ const MESSAGES = {
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
   CONFLICT_RETRY: '다른 요청과 겹쳐 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
   WITHDRAW_BLOCKED:
-    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.',
+    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
 } as const;
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const LOCKED_UNTIL_MESSAGE = '만료일은 오늘 다음 날 이후로 고르세요.';
 const TEMPORARY_NOTICE =
-  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내해 주세요.';
+  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달해 주세요. 로그인한 뒤 마이페이지에서 비밀번호를 바꾸게 해 주세요.';
 const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
 const COPY_FAILED = '복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요.';
 
@@ -465,6 +465,31 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     });
   });
 
+  it.each<[string, string, Record<string, unknown>, boolean]>([
+    ['정지', '정지', KIM, true],
+    ['탈퇴 처리', '탈퇴 처리', KIM, true],
+    ['해제', '해제', { ...KIM, status: 'SUSPENDED' }, false],
+  ])(
+    '[MEM-06] Given [%s] 모달, When 렌더, Then [%s] 버튼의 danger 색 여부는 %s다 (5절 확인 모달)',
+    async (button, confirm, member, danger) => {
+      enter(detailApi({ detail: () => json(200, member) }));
+      const { dialog } = await openModal(button);
+
+      const critical = 'seed-action-button--variant_criticalSolid';
+      const confirmButton = dialog.getByRole('button', { name: confirm });
+      expect(confirmButton.classList.contains(critical)).toBe(danger);
+    },
+  );
+
+  it('[MEM-11] Given 임시 비밀번호 발급 모달, When 렌더, Then 확인 버튼이 danger 색이 아니다', async () => {
+    enter(detailApi());
+    const { dialog } = await openModal('임시 비밀번호 발급');
+
+    expect(dialog.getByRole('button', { name: '발급' })).not.toHaveClass(
+      'seed-action-button--variant_criticalSolid',
+    );
+  });
+
   it.each<[string, Record<string, unknown>, () => Promise<void>]>([
     [
       '정지',
@@ -528,7 +553,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(dialog.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: '경북' });
+    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
@@ -772,7 +797,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
 describe('회원 상세 /admin/members/:id 재설정 요청', () => {
   const REQUESTED = { ...KIM, passwordResetRequestedAt: '2026-12-06T15:30:00+09:00' };
   const BANNER =
-    '비밀번호 재설정을 요청했어요. 2026-12-06 15:30에 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.';
+    '2026-12-06 15:30에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.';
   const DISMISS_NOTICE = '무시하면 요청 표시가 사라져요. 회원이 다시 요청할 수 있어요.';
 
   afterEach(() => {
@@ -876,6 +901,9 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
     expect(dialog.getByText(DISMISS_NOTICE)).toBeVisible();
     expect(dialog.getByLabelText('무시 사유')).toBeVisible();
     expect(dialog.getByRole('button', { name: '무시' })).toBeVisible();
+    expect(dialog.getByRole('button', { name: '무시' })).not.toHaveClass(
+      'seed-action-button--variant_criticalSolid',
+    );
   });
 
   it('[MEM-12] Given 요청 무시가 409 INVALID_STATE, When 응답, Then 3절 문구 토스트 뒤 상세가 새로고침된다', async () => {

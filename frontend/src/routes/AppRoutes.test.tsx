@@ -16,13 +16,32 @@ describe('AppRoutes', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each<[Session, string]>([
-    ['USER', '/jobs'],
-    ['ADMIN', '/admin'],
-  ])('(ID 없음) Given %s, When / 진입, Then %s로 이동한다', async (session, expected) => {
-    enter('/', session);
+  it.each<[Session, string[], string]>([
+    ['USER', ['일자리 찾기', '마이페이지'], '/jobs'],
+    ['ADMIN', ['관리자', '마이페이지'], '/admin'],
+  ])(
+    '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 회원 메뉴 %j로 그리고 가입 버튼 대신 %s로 가는 [내 화면으로]가 있다',
+    async (session, menu, home) => {
+      enter('/', session);
 
-    await waitFor(() => expect(currentLocation()).toBe(expected));
+      expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
+      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+      await waitFor(() => expect(itemsOf(nav)).toEqual(menu));
+      expect(currentLocation()).toBe('/');
+      const main = within(screen.getByRole('main'));
+      expect(main.queryByRole('link', { name: '가입하기' })).toBeNull();
+      const entries = main.getAllByRole('link', { name: '내 화면으로' });
+      expect(entries.map((link) => link.getAttribute('href'))).toEqual([home, home]);
+    },
+  );
+
+  it('(ID 없음) Given USER, When /admin/members 진입, Then 상단 바와 권한 없음 화면이 보이고 관리자 사이드바는 없다', async () => {
+    enter('/admin/members', 'USER');
+
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'farmlink' })).toBeVisible();
+    expect(screen.getByRole('navigation', { name: '주 메뉴' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
   });
 
   it('(ID 없음) Given guest, When / 진입, Then 이동하지 않고 랜딩을 그린다', async () => {
@@ -42,8 +61,8 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string, string[]]>([
-    ['guest', '/jobs', ['공고 검색', '로그인', '가입']],
-    ['USER', '/jobs', ['공고 검색', '구직자 찾기', '공고 등록', '알림', '김농부', '메뉴']],
+    ['guest', '/jobs', ['일자리 찾기', '로그인', '가입']],
+    ['USER', '/jobs', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부', '메뉴']],
     ['ADMIN', '/admin', ['관리자']],
   ])(
     '(ID 없음) Given %s, When 레이아웃 렌더, Then 상단 바 항목이 6절 "라우트 가드"의 상단 바 메뉴와 같다',

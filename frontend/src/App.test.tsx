@@ -42,7 +42,7 @@ describe('App', () => {
 
     await act(() => queryClient.invalidateQueries({ queryKey: meQueryKey }));
 
-    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fmy');
+    expect(navigate).toHaveBeenCalledWith('/login?next=%2Fmy&expired=1');
     expect(queryClient.getQueryData(['jobs', 'mine', {}])).toBeUndefined();
   });
 });

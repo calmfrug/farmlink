@@ -136,7 +136,7 @@ describe('관리자 구직 글 목록', () => {
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
   });
 
-  it('[SEK-05] Given 서버 409 INVALID_STATE, When 내리기, Then 모달 안에 서버 message가 보인다', async () => {
+  it('[SEK-05] Given 서버 409 INVALID_STATE, When 내리기, Then 모달이 닫히고 3절 표준 토스트가 뜨며 서버 message는 보이지 않는다', async () => {
     const user = userEvent.setup();
     enter('/admin/seeker-posts', {
       hide: () =>
@@ -152,40 +152,12 @@ describe('관리자 구직 글 목록', () => {
     await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
     await user.click(dialog().getByRole('button', { name: '내리기' }));
 
-    expect(await dialog().findByText('이미 내려간 구직 글이에요.')).toBeVisible();
+    expect(
+      await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.'),
+    ).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.queryByText('이미 내려간 구직 글이에요.')).toBeNull();
   });
-
-  it.each([
-    ['0건', () => json(200, page([])), '조건에 맞는 구직 글이 없어요.'],
-    [
-      '오류',
-      () => json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
-      '다시 시도',
-    ],
-  ])(
-    '[SEK-05] Given 409 뒤 다시 조회가 %s, When 내리기, Then 모달과 서버 message가 그대로 보인다',
-    async (_name, refetch, settled) => {
-      const user = userEvent.setup();
-      enter('/admin/seeker-posts?status=OPEN', {
-        list: (call) => (call === 1 ? json(200, page([OPEN])) : refetch()),
-        hide: () =>
-          json(409, {
-            code: 'INVALID_STATE',
-            message: '이미 내려간 구직 글이에요.',
-            fieldErrors: [],
-          }),
-      });
-
-      const row = within(await screen.findByRole('row', { name: /사과 따기 가능합니다/ }));
-      await user.click(row.getByRole('button', { name: '내리기' }));
-      await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
-      await user.click(dialog().getByRole('button', { name: '내리기' }));
-
-      expect(await dialog().findByText('이미 내려간 구직 글이에요.')).toBeVisible();
-      await screen.findByText(settled, undefined, { timeout: 3000 });
-      expect(dialog().getByText('이미 내려간 구직 글이에요.')).toBeVisible();
-    },
-  );
 
   it('[SEK-05] Given 409 INVALID_STATE, When 내리기, Then 성공과 같은 ["admin","seekerPosts"], ["seekerPosts"]를 무효화한다', async () => {
     const user = userEvent.setup();
@@ -204,7 +176,7 @@ describe('관리자 구직 글 목록', () => {
     await user.type(dialog().getByRole('textbox', { name: '내리는 사유' }), '허위 정보입니다.');
     await user.click(dialog().getByRole('button', { name: '내리기' }));
 
-    await dialog().findByText('이미 내려간 구직 글이에요.');
+    await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'seekerPosts'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['seekerPosts'] });
   });

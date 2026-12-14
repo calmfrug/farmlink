@@ -56,13 +56,14 @@ function formHandlers<T extends object>(
 }
 
 const STATUS_TEXT = {
-  suspend: { title: '회원을 정지할까요?', label: '정지 사유', confirm: '정지' },
-  resume: { title: '정지를 해제할까요?', label: '해제 사유', confirm: '해제' },
+  suspend: { title: '회원을 정지할까요?', label: '정지 사유', confirm: '정지', destructive: true },
+  resume: { title: '정지를 해제할까요?', label: '해제 사유', confirm: '해제', destructive: false },
   withdraw: {
     title: '회원을 탈퇴 처리할까요?',
-    description: '탈퇴 처리하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요.',
+    description: '탈퇴 처리하면 이메일, 이름, 연락처를 지워요. 되돌릴 수 없어요.',
     label: '탈퇴 처리 사유',
     confirm: '탈퇴 처리',
+    destructive: true,
   },
 } as const;
 
@@ -86,6 +87,7 @@ function StatusReasonModal({
       mode="required"
       confirmLabel={text.confirm}
       pending={mutation.isPending}
+      destructive={text.destructive}
       onConfirm={(reason, options) => mutation.mutate(reason, options)}
       onClose={onClose}
     />
@@ -117,6 +119,7 @@ export function DismissResetModal({ member, onClose }: ModalProps) {
       mode="required"
       confirmLabel="무시"
       pending={dismiss.isPending}
+      destructive={false}
       onConfirm={(reason, options) => dismiss.mutate(reason, options)}
       onClose={onClose}
     />
@@ -339,7 +342,7 @@ export function GradeModal({ member, onClose }: ModalProps) {
 }
 
 const TEMPORARY_NOTICE =
-  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달하고, 로그인한 뒤 마이페이지에서 비밀번호를 바꾸도록 안내해 주세요.';
+  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달해 주세요. 로그인한 뒤 마이페이지에서 비밀번호를 바꾸게 해 주세요.';
 const COPY_FAILED = '복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요.';
 
 export function ResetPasswordModal({ member, onClose }: ModalProps) {
@@ -381,6 +384,7 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
       mode="required"
       confirmLabel="발급"
       pending={reset.isPending}
+      destructive={false}
       onConfirm={(reason, options) => reset.mutate(reason, { onError: options.onError })}
       onClose={onClose}
     />

@@ -93,8 +93,15 @@ function detailApi({
   detail = () => json(200, DETAIL),
   accept = () => json(200, PROCESSED),
   dismiss = () => json(200, { ...PROCESSED, status: 'DISMISSED', blockId: null }),
+  hide = () => json(200, {}),
   sent = [],
-}: { detail?: Answer; accept?: Answer; dismiss?: Answer; sent?: Sent[] } = {}): ApiHandler {
+}: {
+  detail?: Answer;
+  accept?: Answer;
+  dismiss?: Answer;
+  hide?: Answer;
+  sent?: Sent[];
+} = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
     if (method === 'GET' && url === '/api/admin/reports/31') {
@@ -113,7 +120,7 @@ function detailApi({
       (url === '/api/admin/jobs/101/hide' || url === '/api/admin/seeker-posts/5/hide')
     ) {
       sent.push(request);
-      return Promise.resolve(json(200, {}));
+      return Promise.resolve(hide());
     }
     if (method === 'GET' && url.startsWith('/api/admin/reports?')) {
       return Promise.resolve(json(200, { content: [], totalElements: 0, totalPages: 0 }));
@@ -130,8 +137,8 @@ function detailRequests(fetchMock: Parameters<typeof requestsOf>[0]): string[] {
   return requestsOf(fetchMock).filter((line) => line === 'GET /api/admin/reports/31');
 }
 
-const ACCEPT_NOTICE = '두 회원이 서로 차단되고 둘 사이의 APPLIED 지원이 취소돼요.';
-const WITHDRAWN_NOTICE = '탈퇴 회원이 있어 승인해도 차단은 생성하지 않아요.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이의 신청 상태 지원은 취소돼요.';
+const WITHDRAWN_NOTICE = '탈퇴한 회원이 있으면 승인해도 차단하지 않아요.';
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 
 describe('관리자 신고 상세 표시', () => {
@@ -376,6 +383,32 @@ describe('관리자 신고 상세 표시', () => {
         body: { reason: '허위 내용입니다.' },
       }),
     ]);
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+  });
+
+  it('[RPT-04] Given 구직 글 [글 내리기]가 409 INVALID_STATE, When 확인, Then 모달이 닫히고 3절 토스트 뒤 상세를 새로고침한다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      detailApi({
+        detail: () => json(200, SEEKER_DETAIL('OPEN')),
+        hide: () =>
+          json(409, {
+            code: 'INVALID_STATE',
+            message: '이미 내려간 구직 글이에요.',
+            fieldErrors: [],
+          }),
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: '글 내리기' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    await user.type(dialog.getByRole('textbox', { name: '내리는 사유' }), '허위 내용입니다.');
+    await user.click(dialog.getByRole('button', { name: '내리기' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });
 

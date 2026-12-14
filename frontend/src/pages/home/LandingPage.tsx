@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import type { Me } from '../../auth/AuthContext';
 import { LinkButton } from '../../components/Button';
+import { homePath } from '../../routes/safeNext';
 import { MotionProvider, Ramp, Reveal, SplitTitle } from './landingMotion';
 import { LandingTopBar, type Tone } from './LandingTopBar';
 import { CalendarPanel, PostPreview, WorkerPanel } from './LandingPreviews';
@@ -20,11 +22,11 @@ const STEPS = [
     body: '남은 자리와 구인자 평점을 먼저 봐요.',
     delay: 200,
   },
-  { n: '02', title: '지원하고 수락 기다리기', body: '수락되면 알림으로 알려 드려요.', delay: 350 },
+  { n: '02', title: '지원하고 수락 기다리기', body: '수락되면 알림이 와요.', delay: 350 },
   {
     n: '03',
     title: '출근 알리고 정산 받기',
-    body: '일한 날짜와 정산 내역이 기록으로 남아요.',
+    body: '일한 날짜와 정산 금액을 확인해요.',
     delay: 500,
   },
 ] as const;
@@ -66,12 +68,16 @@ function useHeaderTone(): { rootRef: React.RefObject<HTMLDivElement | null>; ton
   return { rootRef, tone };
 }
 
-export function LandingPage() {
+export function LandingPage({ member }: { member?: Me }) {
   const { rootRef, tone } = useHeaderTone();
+  const start =
+    member === undefined
+      ? { to: '/signup', label: '가입하기' }
+      : { to: homePath(member), label: '내 화면으로' };
   return (
     <MotionProvider>
       <div ref={rootRef}>
-        <LandingTopBar tone={tone} />
+        <LandingTopBar tone={tone} {...(member === undefined ? {} : { member })} />
         <main>
           <TrailHost
             aria-label="첫 화면"
@@ -91,16 +97,14 @@ export function LandingPage() {
                 className="mt-8 flex flex-col gap-2 border-t border-[rgb(244_237_230/0.35)] pt-4 text-sm leading-[19px] md:flex-row md:justify-between md:gap-6"
               >
                 <p className="max-w-[340px]">농업 일손 중개</p>
-                <p className="max-w-[340px]">
-                  공고 등록부터 출근 확인, 정산 기록까지 한 계정으로 다 할 수 있어요.
-                </p>
+                <p className="max-w-[340px]">공고 등록부터 정산 확인까지 이어서 처리해요.</p>
               </Reveal>
               <Reveal
                 delay={600}
                 className="mt-16 flex flex-wrap items-end justify-between gap-6 self-end"
               >
                 <p className="max-w-[420px] text-lg leading-6">
-                  달력으로 날짜를 고르고, 지역과 작물로 일을 찾고, 일한 날은 기록으로 남겨요.
+                  달력으로 작업일을 골라 공고를 올려요.
                 </p>
                 <div className="flex w-full gap-2 md:w-auto">
                   <LinkButton
@@ -111,12 +115,12 @@ export function LandingPage() {
                     공고 둘러보기
                   </LinkButton>
                   <LinkButton
-                    to="/signup"
+                    to={start.to}
                     variant="outline"
                     size="lg"
                     className={`${ON_DARK_OUTLINE} flex-1 md:flex-none`}
                   >
-                    가입하기
+                    {start.label}
                   </LinkButton>
                 </div>
               </Reveal>
@@ -144,8 +148,8 @@ export function LandingPage() {
                   delay={200}
                   className="mt-auto max-w-[420px] pt-12 text-base leading-[22px] text-fg-neutral-muted"
                 >
-                  달력에서 일할 날을 고르고 일당과 인원만 적으세요. 올리면 바로 게시되고, 지원자의
-                  평점과 노쇼 기록을 보고 함께할 사람을 고를 수 있어요.
+                  작업일, 일당, 인원을 적으면 공고가 바로 게시돼요. 지원자의 평점과 노쇼 기록을 보고
+                  수락할 수 있어요.
                 </Reveal>
               </div>
               <CalendarPanel />
@@ -209,15 +213,15 @@ export function LandingPage() {
               <SplitTitle
                 as="h2"
                 id="landing-closing"
-                lines={['이번 주 일손,', '지금 찾아보세요']}
+                lines={['일손을 구하거나', '일을 찾아요']}
                 className={SECTION_TITLE.replace('mt-3 ', '')}
               />
               <Reveal as="p" delay={300} className="max-w-[440px] text-lg leading-6">
-                구인자와 작업자 모두 한 계정으로 시작해요.
+                가입할 때 구인자와 작업자를 나누지 않아요.
               </Reveal>
               <Reveal delay={400}>
-                <LinkButton to="/signup" size="lg" className={ON_DARK_FILLED}>
-                  가입하기
+                <LinkButton to={start.to} size="lg" className={ON_DARK_FILLED}>
+                  {start.label}
                 </LinkButton>
               </Reveal>
               <div className="flex flex-wrap gap-3">
@@ -239,7 +243,7 @@ export function LandingPage() {
         </main>
         <footer className="bg-bg-brand-solid-pressed text-fg-on-brand-solid">
           <div className="mx-auto max-w-[1280px] px-4 py-7 text-sm md:px-8">
-            farmlink · 포트폴리오용 데모 서비스예요.
+            farmlink는 포트폴리오용 데모 서비스예요.
           </div>
         </footer>
       </div>

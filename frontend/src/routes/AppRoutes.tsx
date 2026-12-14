@@ -35,32 +35,34 @@ import { SeekerPostDetailPage } from '../pages/seekers/SeekerPostDetailPage';
 import { SeekerPostFormPage } from '../pages/seekers/SeekerPostFormPage';
 import { SeekerSearchPage } from '../pages/seekers/SeekerSearchPage';
 import { ReviewPage } from '../pages/review/ReviewPage';
-import { AdminLayout } from './AdminLayout';
+import { AdminLayout, AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
-import { GuestOnly, HomeRedirect, RequireAdmin, RequireAuth, RequireUser } from './guards';
+import { GuestOnly, Home, RequireAdmin, RequireAuth, RequireUser } from './guards';
 
 export function AppRoutes() {
   return (
     <Routes>
-      <Route path="admin" element={<RequireAdmin />}>
-        <Route element={<AdminLayout />}>
-          <Route index element={<AdminDashboardPage />} />
-          <Route path="batch" element={<AdminBatchPage />} />
-          <Route path="members" element={<AdminMembersPage />} />
-          <Route path="members/:id" element={<AdminMemberDetailPage />} />
-          <Route path="jobs" element={<AdminJobsPage />} />
-          <Route path="jobs/:id" element={<AdminJobDetailPage />} />
-          <Route path="seeker-posts" element={<AdminSeekerPostsPage />} />
-          <Route path="blocks" element={<AdminBlocksPage />} />
-          <Route path="reports" element={<AdminReportsPage />} />
-          <Route path="reports/:id" element={<AdminReportDetailPage />} />
-          <Route path="disputes" element={<DisputesPage />} />
-          <Route path="disputes/:id" element={<DisputeDetailPage />} />
-          <Route path="codes" element={<AdminCodesPage />} />
-          <Route path="*" element={<NotFound />} />
+      <Route path="admin" element={<AdminShell />}>
+        <Route element={<RequireAdmin />}>
+          <Route element={<AdminLayout />}>
+            <Route index element={<AdminDashboardPage />} />
+            <Route path="batch" element={<AdminBatchPage />} />
+            <Route path="members" element={<AdminMembersPage />} />
+            <Route path="members/:id" element={<AdminMemberDetailPage />} />
+            <Route path="jobs" element={<AdminJobsPage />} />
+            <Route path="jobs/:id" element={<AdminJobDetailPage />} />
+            <Route path="seeker-posts" element={<AdminSeekerPostsPage />} />
+            <Route path="blocks" element={<AdminBlocksPage />} />
+            <Route path="reports" element={<AdminReportsPage />} />
+            <Route path="reports/:id" element={<AdminReportDetailPage />} />
+            <Route path="disputes" element={<DisputesPage />} />
+            <Route path="disputes/:id" element={<DisputeDetailPage />} />
+            <Route path="codes" element={<AdminCodesPage />} />
+            <Route path="*" element={<NotFound />} />
+          </Route>
         </Route>
       </Route>
-      <Route index element={<HomeRedirect />} />
+      <Route index element={<Home />} />
       <Route element={<AppLayout />}>
         <Route element={<GuestOnly />}>
           <Route path="login" element={<LoginPage />} />

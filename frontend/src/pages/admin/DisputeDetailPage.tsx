@@ -45,7 +45,7 @@ const CONFIRM = {
 
 function Fields({ items }: { items: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
-    <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
       {items.map(([label, value]) => (
         <div key={label} className="flex flex-col gap-1">
           <dt className="text-xs font-medium text-text-muted">{label}</dt>

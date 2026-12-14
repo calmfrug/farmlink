@@ -12,6 +12,7 @@ import {
 import type { CodeGroup } from '../../api/hooks/useCodes';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
+import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -111,47 +112,49 @@ function CreateRow({ group }: { group: CodeGroup }) {
   }
 
   return (
-    <form
-      aria-label="코드 추가"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-wrap items-start gap-2"
-    >
+    <form aria-label="코드 추가" noValidate onSubmit={submit} className="flex flex-col gap-2">
       {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <Input
-        label="코드"
-        name="code"
-        className="w-48"
-        value={form.values.code}
-        disabled={create.isPending}
-        onChange={(event) => form.change('code', event.target.value)}
-        onBlur={() => form.blur('code')}
-        error={form.errors.code}
-      />
-      <Input
-        label="코드 이름"
-        name="codeName"
-        className="w-48"
-        value={form.values.codeName}
-        disabled={create.isPending}
-        onChange={(event) => form.change('codeName', event.target.value)}
-        onBlur={() => form.blur('codeName')}
-        error={form.errors.codeName}
-      />
-      <Input
-        label="정렬 순서"
-        name="sortOrder"
-        inputMode="numeric"
-        className="w-32"
-        value={form.values.sortOrder}
-        disabled={create.isPending}
-        onChange={(event) => form.change('sortOrder', event.target.value)}
-        onBlur={() => form.blur('sortOrder')}
-        error={form.errors.sortOrder}
-      />
-      <Button pending={create.isPending} type="submit" className="mt-7" disabled={create.isPending}>
-        추가
-      </Button>
+      <div className="flex flex-wrap items-start gap-3">
+        <Input
+          label="코드"
+          name="code"
+          size="medium"
+          className="w-48"
+          value={form.values.code}
+          disabled={create.isPending}
+          onChange={(event) => form.change('code', event.target.value)}
+          onBlur={() => form.blur('code')}
+          error={form.errors.code}
+        />
+        <Input
+          label="코드 이름"
+          name="codeName"
+          size="medium"
+          className="w-48"
+          value={form.values.codeName}
+          disabled={create.isPending}
+          onChange={(event) => form.change('codeName', event.target.value)}
+          onBlur={() => form.blur('codeName')}
+          error={form.errors.codeName}
+        />
+        <Input
+          label="정렬 순서"
+          name="sortOrder"
+          inputMode="numeric"
+          size="medium"
+          className="w-32"
+          value={form.values.sortOrder}
+          disabled={create.isPending}
+          onChange={(event) => form.change('sortOrder', event.target.value)}
+          onBlur={() => form.blur('sortOrder')}
+          error={form.errors.sortOrder}
+        />
+        <FieldAction>
+          <Button pending={create.isPending} type="submit" disabled={create.isPending}>
+            추가
+          </Button>
+        </FieldAction>
+      </div>
     </form>
   );
 }
@@ -210,60 +213,60 @@ function EditRow({
           aria-label={`${item.code} 수정`}
           noValidate
           onSubmit={submit}
-          className="flex flex-wrap items-start gap-2"
+          className="flex flex-col gap-2"
         >
           {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <Input
-            label="코드 이름"
-            name="codeName"
-            className="w-48"
-            value={form.values.codeName}
-            disabled={update.isPending}
-            onChange={(event) => form.change('codeName', event.target.value)}
-            onBlur={() => form.blur('codeName')}
-            error={form.errors.codeName}
-          />
-          <Input
-            label="정렬 순서"
-            name="sortOrder"
-            inputMode="numeric"
-            className="w-32"
-            value={form.values.sortOrder}
-            disabled={update.isPending}
-            onChange={(event) => form.change('sortOrder', event.target.value)}
-            onBlur={() => form.blur('sortOrder')}
-            error={form.errors.sortOrder}
-          />
-          <Select
-            label="사용 여부"
-            name="useYn"
-            className="w-40"
-            value={form.values.useYn}
-            disabled={update.isPending}
-            onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
-          >
-            <option value="Y">{USE_YN.Y}</option>
-            <option value="N">{USE_YN.N}</option>
-          </Select>
-          <Button
-            pending={update.isPending}
-            type="submit"
-            variant="secondary"
-            size="sm"
-            className="mt-7"
-            disabled={update.isPending}
-          >
-            저장
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            className="mt-7"
-            disabled={update.isPending}
-            onClick={onClose}
-          >
-            닫기
-          </Button>
+          <div className="flex flex-wrap items-start gap-3">
+            <Input
+              label="코드 이름"
+              name="codeName"
+              size="medium"
+              className="w-48"
+              value={form.values.codeName}
+              disabled={update.isPending}
+              onChange={(event) => form.change('codeName', event.target.value)}
+              onBlur={() => form.blur('codeName')}
+              error={form.errors.codeName}
+            />
+            <Input
+              label="정렬 순서"
+              name="sortOrder"
+              inputMode="numeric"
+              size="medium"
+              className="w-32"
+              value={form.values.sortOrder}
+              disabled={update.isPending}
+              onChange={(event) => form.change('sortOrder', event.target.value)}
+              onBlur={() => form.blur('sortOrder')}
+              error={form.errors.sortOrder}
+            />
+            <Select
+              label="사용 여부"
+              name="useYn"
+              size="medium"
+              className="w-40"
+              value={form.values.useYn}
+              disabled={update.isPending}
+              onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
+            >
+              <option value="Y">{USE_YN.Y}</option>
+              <option value="N">{USE_YN.N}</option>
+            </Select>
+            <FieldAction>
+              <Button
+                pending={update.isPending}
+                type="submit"
+                variant="secondary"
+                size="sm"
+                disabled={update.isPending}
+              >
+                저장
+              </Button>
+              <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
+                닫기
+              </Button>
+            </FieldAction>
+          </div>
         </form>
       </td>
     </tr>

@@ -51,11 +51,12 @@ function FilterForm({
       aria-label="구직 글 검색"
       noValidate
       onSubmit={submit}
-      className="flex flex-wrap items-end gap-2"
+      className="flex flex-wrap items-end gap-3"
     >
       <Input
         label="검색어"
         name="keyword"
+        size="medium"
         className="w-56"
         placeholder="제목"
         value={values.keyword}
@@ -64,6 +65,7 @@ function FilterForm({
       <Select
         label="상태"
         name="status"
+        size="medium"
         className="w-40"
         value={values.status}
         onChange={(event) => setValues({ ...values, status: event.target.value })}
@@ -93,12 +95,11 @@ export function HideModal({
   return (
     <ReasonModal
       title="구직 글을 내릴까요?"
-      description="내리면 검색과 상세에서 빠지고 되돌릴 수 없어요. 이미 보낸 제안은 그대로 남아요."
+      description="내리면 검색과 상세에서 빠져요. 이미 보낸 제안은 그대로 남아요. 되돌릴 수 없어요."
       label="내리는 사유"
       mode="required"
       confirmLabel="내리기"
       pending={hide.isPending}
-      showMessageFor={['INVALID_STATE']}
       onConfirm={(reason, options) =>
         void hide.mutateAsync(reason).then(options.onSuccess, options.onError)
       }

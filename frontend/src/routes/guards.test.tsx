@@ -86,6 +86,12 @@ describe('라우트 가드', () => {
     expect(screen.queryByText('회원 목록 화면')).not.toBeInTheDocument();
   });
 
+  it('(ID 없음) Given 로그인한 USER, When /login?next=/\\t/example.com 진입, Then 기본 경로 /jobs로 이동한다', async () => {
+    enter('/login?next=%2F%09%2Fexample.com', 'USER');
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
   it.each<Session>(['USER', 'ADMIN'])(
     '(ID 없음) Given %s, When RequireAuth 경로(/my) 진입, Then 통과한다',
     async (session) => {

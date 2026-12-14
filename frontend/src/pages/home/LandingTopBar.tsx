@@ -1,12 +1,24 @@
 import { Link } from 'react-router-dom';
+import type { Me } from '../../auth/AuthContext';
 
 export type Tone = 'dark' | 'light';
 
-const MENU = [
-  { to: '/jobs', label: '공고 검색' },
+const GUEST_MENU = [
+  { to: '/jobs', label: '일자리 찾기' },
   { to: '/login', label: '로그인' },
   { to: '/signup', label: '가입' },
 ] as const;
+
+const MY_PAGE = { to: '/my', label: '마이페이지' } as const;
+
+function menuOf(member: Me | undefined) {
+  if (member === undefined) {
+    return GUEST_MENU;
+  }
+  return member.memberType === 'ADMIN'
+    ? ([{ to: '/admin', label: '관리자' }, MY_PAGE] as const)
+    : ([{ to: '/jobs', label: '일자리 찾기' }, MY_PAGE] as const);
+}
 
 const TONE_CLASS: Record<Tone, string> = {
   dark: 'bg-bg-brand-solid-pressed text-fg-on-brand-solid',
@@ -23,7 +35,7 @@ const LEAF_CLASS: Record<Tone, string> = {
   light: 'bg-[#889e39]',
 };
 
-export function LandingTopBar({ tone }: { tone: Tone }) {
+export function LandingTopBar({ tone, member }: { tone: Tone; member?: Me }) {
   return (
     <header
       className={`sticky top-0 z-30 flex h-14 items-center justify-between gap-4 px-4 transition-[color,background-color,box-shadow] duration-300 ease-[cubic-bezier(0.35,0,0.35,1)] motion-reduce:transition-none md:h-16 md:px-8 ${TONE_CLASS[tone]}`}
@@ -39,7 +51,7 @@ export function LandingTopBar({ tone }: { tone: Tone }) {
         />
       </Link>
       <nav aria-label="주 메뉴" className="flex gap-1">
-        {MENU.map((item) => (
+        {menuOf(member).map((item) => (
           <Link
             key={item.to}
             to={item.to}

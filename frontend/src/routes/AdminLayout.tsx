@@ -32,10 +32,18 @@ function MenuItem({ to, label }: { to: string; label: string }) {
   );
 }
 
-export function AdminLayout() {
+export function AdminShell() {
   return (
     <>
       <TopBar />
+      <Outlet />
+    </>
+  );
+}
+
+export function AdminLayout() {
+  return (
+    <>
       <div className="flex flex-col md:flex-row">
         <aside className="bg-bg-layer-default shadow-[0_1px_0_var(--seed-color-stroke-neutral-muted)] md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-60 md:shrink-0 md:shadow-[1px_0_0_var(--seed-color-stroke-neutral-muted)]">
           <SideNavigationProvider>
