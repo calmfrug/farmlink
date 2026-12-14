@@ -188,7 +188,9 @@ function ApplicantRow({
       <Td>
         {item.workDates
           .map((date) =>
-            closedDates.has(date) ? `${formatMonthDay(date)} (마감)` : formatMonthDay(date),
+            item.status === 'APPLIED' && closedDates.has(date)
+              ? `${formatMonthDay(date)} (마감)`
+              : formatMonthDay(date),
           )
           .join(', ')}
       </Td>

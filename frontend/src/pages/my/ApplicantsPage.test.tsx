@@ -220,6 +220,16 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     ]);
   });
 
+  it('[APP-02] Given ACCEPTED 행이 마감한 날짜를 가짐, When 렌더, Then 그 날짜에 "(마감)"이 붙지 않는다', async () => {
+    enter(
+      applicantsApi({ applicants: [{ ...ACCEPTED, workDates: ['2099-12-10', '2099-12-12'] }] }),
+    );
+    const cells = within(await row('최민수'));
+
+    expect(cells.getByText('12/10, 12/12')).toBeVisible();
+    expect(cells.queryByText(/마감/)).not.toBeInTheDocument();
+  });
+
   it('[APP-02] Given APPLIED 지원 둘 중 하나는 마감한 날짜를 고름, When 렌더, Then 그 행의 날짜 옆에 "마감"이 있고 [수락]이 비활성이며 "마감한 날짜가 있어요."가 보이고 다른 행의 [수락]은 활성이다', async () => {
     const full = {
       ...APPLIED,
