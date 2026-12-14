@@ -1,5 +1,6 @@
 package com.farmlink.application.controller;
 
+import com.farmlink.application.domain.ApplicantSort;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.dto.ApplicationCancelRequest;
 import com.farmlink.application.dto.ApplicationItem;
@@ -63,8 +64,9 @@ public class ApplicationController {
       @PathVariable Long id,
       @AuthenticationPrincipal LoginMember login,
       @RequestParam(required = false) ApplicationStatus status,
+      @RequestParam(defaultValue = "appliedAt") ApplicantSort sort,
       @Valid PageRequest page) {
-    return applicationService.listByJob(id, login.id(), status, page);
+    return applicationService.listByJob(id, login.id(), status, sort, page);
   }
 
   @GetMapping("/api/applications/mine")

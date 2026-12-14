@@ -5030,6 +5030,15 @@
           }
         }, {
           "in" : "query",
+          "name" : "sort",
+          "required" : false,
+          "schema" : {
+            "default" : "appliedAt",
+            "enum" : [ "appliedAt", "reliability" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
