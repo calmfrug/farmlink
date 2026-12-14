@@ -83,3 +83,39 @@ UPDATE job_post_date d
 SET d.accepted_count = (
     SELECT COUNT(*) FROM job_application a
     WHERE a.job_post_id = d.job_post_id AND a.status IN ('ACCEPTED', 'COMPLETED', 'NO_SHOW'));
+
+SET @part_first = (SELECT first_work_date FROM job_post WHERE id = @job_open3);
+
+INSERT INTO job_application (job_post_id, applicant_id, status, applied_at, decided_at, accepted_at)
+VALUES (@job_open3, @w2, 'ACCEPTED', @now - INTERVAL 20 HOUR, @now - INTERVAL 10 HOUR,
+        @now - INTERVAL 10 HOUR);
+SET @app_part_w2 = LAST_INSERT_ID();
+
+INSERT INTO job_application (job_post_id, applicant_id, status, applied_at, decided_at, accepted_at)
+VALUES (@job_open3, @w3, 'ACCEPTED', @now - INTERVAL 20 HOUR, @now - INTERVAL 9 HOUR,
+        @now - INTERVAL 9 HOUR);
+SET @app_part_w3 = LAST_INSERT_ID();
+
+INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
+VALUES (@job_open3, @w1, 'APPLIED', @now - INTERVAL 5 HOUR);
+SET @app_waiting = LAST_INSERT_ID();
+
+INSERT INTO job_application (job_post_id, applicant_id, status, applied_at)
+VALUES (@job_open3, @w5, 'APPLIED', @now - INTERVAL 3 HOUR);
+SET @app_partial = LAST_INSERT_ID();
+
+INSERT INTO job_application_date (application_id, work_date)
+VALUES
+    (@app_part_w2, @part_first),
+    (@app_part_w3, @part_first),
+    (@app_waiting, @part_first),
+    (@app_partial, @part_first + INTERVAL 1 DAY);
+
+INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checkin_code)
+VALUES
+    (@app_part_w2, @w2, @part_first, 'PENDING', LPAD(FLOOR(RAND() * 1000000), 6, '0')),
+    (@app_part_w3, @w3, @part_first, 'PENDING', LPAD(FLOOR(RAND() * 1000000), 6, '0'));
+
+UPDATE job_post_date
+SET accepted_count = 2
+WHERE job_post_id = @job_open3 AND work_date = @part_first;

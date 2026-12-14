@@ -62,6 +62,27 @@ const WORK_DATES: Record<number, string[]> = {
   102: ['2099-12-20'],
 };
 
+const OVERLAP_101 = ['2099-12-11', '2099-12-12'];
+
+const SLOT_DATES: Record<number, string[]> = {
+  101: ['2099-12-11', '2099-12-12', '2099-12-13'],
+  102: ['2099-12-20', '2099-12-21', '2099-12-22'],
+};
+
+function slotted(id: number, remainings: readonly number[]): Response {
+  const workDates = SLOT_DATES[id] ?? [];
+  return json(200, {
+    id,
+    headcount: 3,
+    workDates,
+    dateSlots: workDates.map((workDate, index) => ({
+      workDate,
+      acceptedCount: 3 - (remainings[index] ?? 0),
+      remaining: remainings[index] ?? 0,
+    })),
+  });
+}
+
 type Sent = { method: string; url: string; body: unknown };
 
 function page(content: unknown[]) {
@@ -102,6 +123,7 @@ function detailApi(
       return Promise.resolve(
         json(200, {
           id: Number(jobId),
+          headcount: 3,
           workDates: WORK_DATES[Number(jobId)],
           dateSlots: WORK_DATES[Number(jobId)].map((workDate) => ({
             workDate,
@@ -235,6 +257,60 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(dialog.getAllByRole('radio')).toHaveLength(2);
   });
 
+  it('[SEK-03] Given 제안 모달에서 공고를 고름, When 구직 글 날짜와 겹치는 작업일이 있음, Then 그 날짜만 처음 골라져 있고 마감한 날짜는 비활성이다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ jobDetail: (id) => slotted(id, [2, 1, 0]) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+
+    const first = await dialog.findByRole('checkbox', { name: /^12\/11 남은 2\/3명/ });
+    expect(first).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12\/12 남은 1\/3명/ })).toBeChecked();
+    const full = dialog.getByRole('checkbox', { name: /^12\/13 마감 3\/3명/ });
+    expect(full).toBeDisabled();
+    expect(full).not.toBeChecked();
+    expect(dialog.getAllByText('일할 수 있는 날')).toHaveLength(2);
+  });
+
+  it('[SEK-03] Given 제안 모달에서 공고를 고름, When 겹치는 날이 없음, Then 마감하지 않은 날짜가 모두 골라져 있다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ jobDetail: (id) => slotted(id, [1, 0, 2]) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
+
+    expect(await dialog.findByRole('checkbox', { name: /^12\/20 남은 1\/3명/ })).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12\/21 마감 3\/3명/ })).toBeDisabled();
+    expect(dialog.getByRole('checkbox', { name: /^12\/22 남은 2\/3명/ })).toBeChecked();
+  });
+
+  it('[SEK-03] Given 날짜를 하나도 고르지 않음, When 화면, Then [제안 보내기]가 비활성이다. 날짜를 고르고 보내면 본문에 jobPostId와 workDates가 들어간다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(
+      detailApi({
+        sent,
+        offer: () => json(201, { id: 1 }),
+        jobDetail: (id) => slotted(id, [1, 1, 1]),
+      }),
+    );
+    const dialog = within(await openModal(user));
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+
+    await user.click(await dialog.findByRole('checkbox', { name: /^12\/11/ }));
+    await user.click(dialog.getByRole('checkbox', { name: /^12\/12/ }));
+
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+    expect(sent).toEqual([]);
+
+    await user.click(dialog.getByRole('checkbox', { name: /^12\/13/ }));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: ['2099-12-13'] });
+  });
+
   it('[SEK-03] Given 겹치는 날이 0인 공고, When 고르고 [제안 보내기], Then 막지 않고 본문이 { jobPostId, message? }다. 성공하면 모달이 닫히고 토스트가 보인다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
@@ -266,7 +342,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.body).toEqual({
       jobPostId: 101,
-      workDates: WORK_DATES[101],
+      workDates: OVERLAP_101,
       message: '함께 일해요',
     });
   });
@@ -321,6 +397,7 @@ describe('구직 글 상세 /seekers/:id', () => {
             ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
             : json(200, {
                 id,
+                headcount: 3,
                 workDates: WORK_DATES[id],
                 dateSlots: WORK_DATES[id].map((workDate) => ({
                   workDate,
@@ -355,6 +432,7 @@ describe('구직 글 상세 /seekers/:id', () => {
             ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
             : json(200, {
                 id,
+                headcount: 3,
                 workDates: WORK_DATES[id],
                 dateSlots: WORK_DATES[id].map((workDate) => ({
                   workDate,
@@ -383,7 +461,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: WORK_DATES[101] });
+    expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: OVERLAP_101 });
   });
 
   it('[SEK-03] Given 내 OPEN 공고가 0건, When 모달, Then 안내와 [공고 등록] 링크가 보이고 [제안 보내기]가 비활성이다', async () => {

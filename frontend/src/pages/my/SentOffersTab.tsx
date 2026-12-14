@@ -10,7 +10,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime } from '../../lib/date';
+import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { CANCELED_BY, OFFER_STATUS, gradeBadge } from '../../lib/labels';
 import { parseListQuery, toApiRequest } from '../../lib/listParams';
@@ -22,6 +22,7 @@ const COLUMNS = [
   '완료',
   '노쇼',
   '남긴 말',
+  '제안한 날짜',
   '제안 시각',
   '상태',
   '처리',
@@ -71,6 +72,7 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
       <Td>{worker?.completedCount ?? 0}</Td>
       <Td>{worker?.noShowCount90d ?? 0}</Td>
       <Td>{item.message ?? '-'}</Td>
+      <Td>{formatMonthDays(item.workDates)}</Td>
       <Td>{formatDateTime(item.offeredAt)}</Td>
       <Td>
         <Badge {...OFFER_STATUS[item.status]} />

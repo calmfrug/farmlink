@@ -17,10 +17,10 @@ const DETAIL = {
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   firstWorkDate: '2099-12-10',
-  lastWorkDate: '2099-12-14',
+  lastWorkDate: '2099-12-15',
   workDayCount: 3,
   dailyWage: 120000,
-  headcount: 5,
+  headcount: 3,
   remainingHeadcount: 2,
   status: 'OPEN',
   posterId: MY_ID,
@@ -35,7 +35,12 @@ const DETAIL = {
   startTime: '08:00',
   endTime: '17:00',
   description: null,
-  workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
+  workDates: ['2099-12-10', '2099-12-12', '2099-12-15'],
+  dateSlots: [
+    { workDate: '2099-12-10', acceptedCount: 2, remaining: 1 },
+    { workDate: '2099-12-12', acceptedCount: 3, remaining: 0 },
+    { workDate: '2099-12-15', acceptedCount: 0, remaining: 3 },
+  ],
   files: [],
   poster: { id: MY_ID, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   rejectReason: null,
@@ -58,6 +63,7 @@ const APPLIED = {
   status: 'APPLIED',
   canceledBy: null,
   appliedAt: '2099-12-02T10:15:00+09:00',
+  workDates: ['2099-12-10', '2099-12-15'],
   job: JOB_REF,
   poster: null,
   applicant: {
@@ -199,7 +205,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-02] Given JobDetail, When 렌더, Then 상단에 title, status 배지, "수락 {headcount - remainingHeadcount} / 모집 {headcount}명"이 보인다', async () => {
+  it('[APP-02] Given dateSlots가 2/3, 3/3, 0/3, When 렌더, Then 상단에 title, status 배지와 날짜별 수락 현황이 작업일 순서로 보인다', async () => {
     enter(applicantsApi());
 
     const heading = await screen.findByRole('heading', { name: DETAIL.title });
@@ -207,7 +213,30 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
 
     expect(heading).toBeVisible();
     expect(top.getByText('모집중')).toBeVisible();
-    expect(top.getByText('수락 3 / 모집 5명')).toBeVisible();
+    expect(top.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      '12/10 수락 2 / 모집 3명',
+      '12/12 수락 3 / 모집 3명 (마감)',
+      '12/15 수락 0 / 모집 3명',
+    ]);
+  });
+
+  it('[APP-02] Given APPLIED 지원 둘 중 하나는 마감한 날짜를 고름, When 렌더, Then 그 행의 날짜 옆에 "마감"이 있고 [수락]이 비활성이며 "마감한 날짜가 있어요."가 보이고 다른 행의 [수락]은 활성이다', async () => {
+    const full = {
+      ...APPLIED,
+      id: 33,
+      workDates: ['2099-12-10', '2099-12-12'],
+      applicant: { ...APPLIED.applicant, id: 23, name: '정수진' },
+    };
+    enter(applicantsApi({ applicants: [APPLIED, full] }));
+    const open = within(await row('이영희'));
+    const closed = within(await row('정수진'));
+
+    expect(open.getByText('12/10, 12/15')).toBeVisible();
+    expect(open.getByRole('button', { name: '수락' })).toBeEnabled();
+    expect(open.queryByText('마감한 날짜가 있어요.')).not.toBeInTheDocument();
+    expect(closed.getByText('12/10, 12/12 (마감)')).toBeVisible();
+    expect(closed.getByRole('button', { name: '수락' })).toBeDisabled();
+    expect(closed.getByText('마감한 날짜가 있어요.')).toBeVisible();
   });
 
   it('[APP-02] Given poster.id가 내 id가 아님, When 렌더, Then 권한 없음 화면이다', async () => {
@@ -328,7 +357,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락해요. {workDates} 근무가 확정돼요."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
+  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락해요. {지원이 고른 날짜} 근무가 확정돼요."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(applicantsApi());
     const cells = within(await row('이영희'));
@@ -337,7 +366,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     const dialog = screen.getByRole('alertdialog');
 
     expect(dialog).toHaveAccessibleDescription(
-      '이영희님을 수락해요. 2099-12-10, 2099-12-12, 2099-12-14 근무가 확정돼요.',
+      '이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요.',
     );
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/accept');
 

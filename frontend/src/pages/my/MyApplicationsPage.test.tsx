@@ -21,6 +21,7 @@ const APPLIED = {
   job: JOB,
   poster: { id: 7, name: '김농부', phone: null },
   applicant: null,
+  workDates: ['2099-12-10'],
   reviewable: false,
   myReviewWritten: false,
 };
@@ -31,6 +32,7 @@ const ACCEPTED = {
   status: 'ACCEPTED',
   job: { ...JOB, id: 102, title: '배 수확 일손' },
   poster: { id: 8, name: '박과수', phone: '010-0000-0008' },
+  workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
 };
 
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
@@ -134,6 +136,13 @@ function itemOf(cell: HTMLElement): HTMLElement {
 describe('내 지원 /my/applications 표시', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 날짜를 일부만 고른 지원과 전체를 고른 지원, When 렌더, Then 각 행에 고른 날짜가 M/d로 보인다', async () => {
+    enter(myApi());
+
+    expect(within(await row('사과 수확 일손 구합니다')).getByText('12/10')).toBeVisible();
+    expect(within(await row('배 수확 일손')).getByText('12/10, 12/12, 12/14')).toBeVisible();
   });
 
   it('[APP-01] Given ApplicationItem 목록, When 렌더, Then 4.11 행 필드가 보인다', async () => {

@@ -26,6 +26,7 @@ const DETAIL = {
   remainingHeadcount: 2,
   dailyWage: 120000,
   workDates: ['2099-12-10'],
+  dateSlots: [{ workDate: '2099-12-10', acceptedCount: 0, remaining: 5 }],
   files: [],
   poster: { id: 12, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   myApplication: null,

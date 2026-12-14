@@ -22,6 +22,11 @@ const DETAIL = {
   posterName: '김농부',
   createdAt: '2099-12-01T09:40:00+09:00',
   workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
+  dateSlots: [
+    { workDate: '2099-12-10', acceptedCount: 0, remaining: 5 },
+    { workDate: '2099-12-12', acceptedCount: 0, remaining: 5 },
+    { workDate: '2099-12-14', acceptedCount: 0, remaining: 5 },
+  ],
   files: [],
   poster: { id: MY_ID, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   hasActiveApplications: false,
@@ -46,6 +51,7 @@ const OFFERED = {
   status: 'OFFERED',
   acceptable: true,
   message: '와 주세요.',
+  workDates: ['2099-12-10', '2099-12-12'],
   offeredAt: '2099-12-02T10:15:00+09:00',
   job: JOB,
   poster: null,
@@ -126,6 +132,13 @@ describe('지원자 관리 보낸 제안 탭', () => {
     expect(cells.getByText('2')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
     expect(sent.map((request) => request.url)).toContain('/api/jobs/101/offers?page=0');
+  });
+
+  it('[SEK-03] Given 보낸 제안 탭, When 제안 행을 그림, Then 제안한 날짜가 보인다', async () => {
+    enter(offersApi());
+    const cells = within(await row('이영희'));
+
+    expect(cells.getByText('12/10, 12/12')).toBeVisible();
   });
 
   it('[SEK-03] Given 보낸 제안 0건, When 탭 진입, Then 빈 상태 문구와 [작업자 찾기] 링크가 보인다', async () => {

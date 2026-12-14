@@ -167,7 +167,7 @@ const RESTRICTED_LABELS = [
   '주소',
   '시작 시간',
   '종료 시간',
-  '모집 인원',
+  '날짜별 모집 인원',
   '일당',
 ];
 
@@ -193,7 +193,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByLabelText('주소')).toHaveValue(DETAIL.address);
     expect(screen.getByLabelText('시작 시간')).toHaveValue('08:00');
     expect(screen.getByLabelText('종료 시간')).toHaveValue('17:00');
-    expect(screen.getByLabelText('모집 인원')).toHaveValue('3');
+    expect(screen.getByLabelText('날짜별 모집 인원')).toHaveValue('3');
     expect(screen.getByLabelText('일당')).toHaveValue('120000');
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공');
     expect(dateButton('2026-12-15')).toHaveAttribute('data-selected', '');

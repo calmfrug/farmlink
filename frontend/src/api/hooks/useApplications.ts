@@ -5,7 +5,12 @@ import { ApiError, api, type ErrorCode } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
 function refreshesData(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 409 || error.status === 404);
+  return (
+    error instanceof ApiError &&
+    (error.status === 409 ||
+      error.status === 404 ||
+      error.fieldErrors.some((fieldError) => fieldError.field === 'workDates'))
+  );
 }
 
 type ActionTrigger = Exclude<ErrorTrigger, 'query'>;
@@ -50,7 +55,7 @@ export function useActionResult(
 }
 
 export function useApply(jobId: number) {
-  const result = useActionResult('지원했어요');
+  const result = useActionResult('지원했어요', 'form');
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
     mutationFn: (workDates: readonly string[]) =>
