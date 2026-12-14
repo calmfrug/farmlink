@@ -160,6 +160,22 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(currentLocation()).toBe('/jobs/102'));
   });
 
+  it('[APP-07] Given 알림 목록에 APPLICATION_EXPIRED 알림, When 알림을 누름, Then 읽음 처리 뒤 /my/applications로 이동한다', async () => {
+    const expired = {
+      ...UNREAD_ITEM,
+      id: 4,
+      type: 'APPLICATION_EXPIRED',
+      message: '"배 적과" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다.',
+      jobPostId: 7,
+    };
+    const { fetchMock } = enter(notificationsApi({ items: [expired] }));
+
+    await userEvent.click(await rowOf(expired.message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
+    expect(requestsOf(fetchMock)).toContain('POST /api/notifications/4/read');
+  });
+
   it.each([
     [
       'BACKFILL_ACCEPTED_TO_WORKER',

@@ -1377,6 +1377,8 @@ export interface components {
             myReviewWritten: boolean;
             poster?: components["schemas"]["ApplicationPosterSummary"] | null;
             rejectReason?: string | null;
+            /** Format: date */
+            responseDeadline?: string | null;
             reviewable: boolean;
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
@@ -1487,7 +1489,7 @@ export interface components {
         };
         BatchStepItem: {
             /** @enum {string} */
-            name: "CLOSE_RECRUITING" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
+            name: "CLOSE_RECRUITING" | "EXPIRE_APPLICATIONS" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
             /** Format: int64 */
             readCount: number;
             /** @enum {string} */
@@ -1960,7 +1962,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "JOB_CANCELED" | "JOB_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];

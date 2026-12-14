@@ -99,6 +99,11 @@ function StatusNote({ item }: { item: ApplicationView }) {
     const reason = item.cancelReason ? `: ${item.cancelReason}` : '';
     return <p className="text-text-sub">{`${CANCELED_BY[item.canceledBy]} 취소${reason}`}</p>;
   }
+  if (item.status === 'APPLIED' && item.responseDeadline != null) {
+    const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
+    const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
+    return <p className="text-sm text-text-sub">{`${until}까지 답이 없으면 취소돼요`}</p>;
+  }
   return null;
 }
 

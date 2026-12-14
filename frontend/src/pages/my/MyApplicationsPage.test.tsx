@@ -136,6 +136,50 @@ function itemOf(cell: HTMLElement): HTMLElement {
 describe('내 지원 /my/applications 표시', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  function today(date: string) {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(`${date}T03:00:00Z`));
+  }
+
+  it('[APP-07] Given 내 지원에 responseDeadline 2026-05-04인 APPLIED 지원(오늘 2026-05-02), When 목록을 그림, Then 그 행에 "5월 4일까지 답이 없으면 취소돼요"가 보인다', async () => {
+    today('2026-05-02');
+    enter(myApi({ items: [{ ...APPLIED, responseDeadline: '2026-05-04' }] }));
+
+    expect(
+      within(await row(JOB.title)).getByText('5월 4일까지 답이 없으면 취소돼요'),
+    ).toBeVisible();
+  });
+
+  it('[APP-07] Given responseDeadline이 오늘인 APPLIED 지원, When 목록을 그림, Then "오늘까지 답이 없으면 취소돼요"가 보인다', async () => {
+    today('2026-05-04');
+    enter(myApi({ items: [{ ...APPLIED, responseDeadline: '2026-05-04' }] }));
+
+    expect(within(await row(JOB.title)).getByText('오늘까지 답이 없으면 취소돼요')).toBeVisible();
+  });
+
+  it('[APP-07] Given ACCEPTED·REJECTED·CANCELED 지원과 대기 APPLIED 지원(responseDeadline null), When 목록을 그림, Then 응답 기한 문구가 없다', async () => {
+    today('2026-05-02');
+    const rejected = {
+      ...ACCEPTED,
+      id: 32,
+      status: 'REJECTED',
+      job: { ...JOB, id: 103, title: 'R' },
+    };
+    const canceled = {
+      ...ACCEPTED,
+      id: 33,
+      status: 'CANCELED',
+      canceledBy: 'APPLICANT',
+      job: { ...JOB, id: 104, title: 'C' },
+    };
+    enter(myApi({ items: [APPLIED, ACCEPTED, rejected, canceled] }));
+
+    await row(JOB.title);
+
+    expect(screen.queryByText(/답이 없으면 취소돼요/)).not.toBeInTheDocument();
   });
 
   it('[APP-01] Given 날짜를 일부만 고른 지원과 전체를 고른 지원, When 렌더, Then 각 행에 고른 날짜가 M/d로 보인다', async () => {

@@ -50,9 +50,19 @@ const COLUMNS = [
   '고른 날짜',
   '지원 상태',
   '지원 시각',
+  '답변 기한',
   '연락처',
   '처리',
 ] as const;
+
+function responseDeadlineText(item: ApplicantItem): string {
+  if (item.status !== 'APPLIED' || item.responseDeadline == null) {
+    return '-';
+  }
+  return item.responseDeadline === todayKst()
+    ? '오늘까지'
+    : `${formatMonthDay(item.responseDeadline)}까지`;
+}
 
 const CONTACT_NOTICE = '수락한 작업자의 연락처는 정산이 끝날 때까지 보여요.';
 
@@ -198,6 +208,7 @@ function ApplicantRow({
         <Badge {...APPLICATION_STATUS[item.status]} />
       </Td>
       <Td>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
+      <Td>{responseDeadlineText(item)}</Td>
       <Td>
         <Contact item={item} />
       </Td>
