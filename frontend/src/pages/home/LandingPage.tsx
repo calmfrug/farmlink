@@ -6,9 +6,9 @@ import { CalendarPanel, PostPreview, WorkerPanel } from './LandingPreviews';
 import { TrailHost } from './LandingTrail';
 
 const ON_DARK_FILLED =
-  '[--seed-color-bg-brand-solid:#f4ede6] [--seed-color-bg-brand-solid-pressed:#ffffff] [--seed-color-fg-on-brand-solid:#404f1d]';
+  '[--seed-color-bg-brand-solid:#f4ede6] [--seed-color-bg-brand-solid-pressed:#ffffff] [--seed-color-fg-on-brand-solid:#404f1d] [--seed-color-stroke-focus-ring:#d4de72]';
 const ON_DARK_OUTLINE =
-  '[--seed-color-fg-neutral:#f4ede6] [--seed-color-stroke-neutral-weak:rgb(244_237_230/0.4)] [--seed-color-bg-transparent-pressed:rgb(244_237_230/0.1)]';
+  '[--seed-color-fg-neutral:#f4ede6] [--seed-color-stroke-neutral-weak:rgb(244_237_230/0.4)] [--seed-color-bg-transparent-pressed:rgb(244_237_230/0.1)] [--seed-color-stroke-focus-ring:#d4de72]';
 
 const HERO_TITLE = 'text-[32px] font-bold leading-[42px] md:text-5xl md:leading-[60px]';
 const SECTION_TITLE = 'mt-3 text-[28px] font-bold leading-[38px] md:text-[40px] md:leading-[52px]';
