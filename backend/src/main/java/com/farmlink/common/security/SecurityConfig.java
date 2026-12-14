@@ -82,7 +82,11 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.HEAD, PUBLIC_GET)
                 .permitAll()
                 .requestMatchers(
-                    HttpMethod.POST, "/api/auth/signup", "/api/auth/login", "/api/auth/logout")
+                    HttpMethod.POST,
+                    "/api/auth/signup",
+                    "/api/auth/login",
+                    "/api/auth/password-reset-request",
+                    "/api/auth/logout")
                 .permitAll()
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)

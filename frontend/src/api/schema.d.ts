@@ -324,6 +324,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/members/{id}/password-reset-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["dismissPasswordReset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/members/{id}/reset-password": {
         parameters: {
             query?: never;
@@ -670,6 +686,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/password-reset-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestPasswordReset"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1847,6 +1879,8 @@ export interface components {
             /** @enum {string} */
             memberType?: "USER" | "ADMIN";
             name?: string;
+            /** Format: date-time */
+            passwordResetRequestedAt?: string;
             phone?: string;
             /** Format: date-time */
             privacyAgreedAt?: string;
@@ -1861,7 +1895,7 @@ export interface components {
         };
         MemberHistoryItem: {
             /** @enum {string} */
-            action?: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE" | "PASSWORD_RESET";
+            action?: "CREATE" | "UPDATE" | "SUSPEND" | "RESUME" | "WITHDRAW" | "GRADE" | "PASSWORD_RESET" | "RESET_DISMISS";
             /** Format: int64 */
             adminId?: number;
             adminName?: string;
@@ -2092,6 +2126,10 @@ export interface components {
             totalElements?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        PasswordResetRequest: {
+            /** Format: email */
+            email: string;
         };
         PastReport: {
             /** Format: date-time */
@@ -2814,6 +2852,7 @@ export interface operations {
                 status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
                 gradeCode?: string;
                 memberType?: "USER" | "ADMIN";
+                resetRequested?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -2865,6 +2904,7 @@ export interface operations {
                 status?: "ACTIVE" | "SUSPENDED" | "WITHDRAWN";
                 gradeCode?: string;
                 memberType?: "USER" | "ADMIN";
+                resetRequested?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -2979,6 +3019,30 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["PageResponseMemberHistoryItem"];
                 };
+            };
+        };
+    };
+    dismissPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -3514,6 +3578,28 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MemberMe"];
                 };
+            };
+        };
+    };
+    requestPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasswordResetRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -76,6 +76,7 @@ describe('labels', () => {
     ['관리자 처리', 'WITHDRAW', '탈퇴 처리', ADMIN_ACTION],
     ['관리자 처리', 'GRADE', '등급 지정', ADMIN_ACTION],
     ['관리자 처리', 'PASSWORD_RESET', '임시 비밀번호 발급', ADMIN_ACTION],
+    ['관리자 처리', 'RESET_DISMISS', '재설정 요청 무시', ADMIN_ACTION],
     ['출근 처리 주체', 'SYSTEM', '자동 처리', CHECKED_BY],
     ['출근 처리 주체', 'ADMIN', '관리자 판정', CHECKED_BY],
     ['출근 신고 방식', 'SELF', '코드 없음', CHECKIN_TYPE],

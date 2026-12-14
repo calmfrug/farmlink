@@ -222,6 +222,17 @@ public class MemberAdminService {
     return new TemporaryPassword(temporaryPassword);
   }
 
+  @Transactional
+  public void dismissPasswordReset(Long memberId, ReasonRequest request, Long adminId) {
+    lockTarget(memberId, adminId);
+    if (mapper.findById(memberId).getPasswordResetRequestedAt() == null) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    mapper.clearPasswordResetRequested(memberId);
+    historyMapper.insert(
+        memberId, adminId, MemberHistoryAction.RESET_DISMISS, null, request.reason(), now());
+  }
+
   private MemberLock lockTarget(Long memberId, Long adminId) {
     return memberService.lockMixed(List.of(memberId), List.of(adminId)).stream()
         .filter(lock -> lock.id().equals(memberId))
@@ -319,6 +330,7 @@ public class MemberAdminService {
     return MemberAdminDetail.of(
         memberService.toMemberMe(member),
         toOffset(member.getWithdrawnAt()),
+        toOffset(member.getPasswordResetRequestedAt()),
         toOffset(member.getTermsAgreedAt()),
         toOffset(member.getPrivacyAgreedAt()),
         member.getLoginFailCount(),

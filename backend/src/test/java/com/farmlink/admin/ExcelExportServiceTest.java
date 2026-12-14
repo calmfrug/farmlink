@@ -36,11 +36,11 @@ class ExcelExportServiceTest {
   @Test
   @DisplayName("회원 조회가 한도 + 1건을 돌려주면 TOO_MANY_ROWS이고 아무것도 쓰지 않는다")
   void membersOverLimitWritesNothing() {
-    AdminMemberSearchRequest request = new AdminMemberSearchRequest(null, null, null, null);
+    AdminMemberSearchRequest request = new AdminMemberSearchRequest(null, null, null, null, null);
     MemberAdminDetail member =
         new MemberAdminDetail(
             1L, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            0, null, null);
+            null, 0, null, null);
     when(memberAdminService.searchAll(any(), eq(MAX_ROWS + 1)))
         .thenReturn(Collections.nCopies(MAX_ROWS + 1, member));
     ByteArrayOutputStream out = new ByteArrayOutputStream();

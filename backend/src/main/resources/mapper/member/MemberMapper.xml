@@ -27,7 +27,8 @@
   <sql id="memberRowColumns">
     m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status, m.grade_code,
     m.grade_locked_until, m.login_fail_count, m.login_locked_until, m.withdrawn_at,
-    m.terms_agreed_at, m.privacy_agreed_at, m.created_at, m.updated_at
+    m.password_reset_requested_at, m.terms_agreed_at, m.privacy_agreed_at, m.created_at,
+    m.updated_at
   </sql>
 
   <sql id="memberColumns">
@@ -74,7 +75,7 @@
   <update id="resetPassword">
     UPDATE member
     SET password = #{password}, login_fail_count = 0, login_locked_until = NULL,
-        updated_at = #{updatedAt}
+        password_reset_requested_at = NULL, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
 
@@ -93,8 +94,23 @@
   <update id="withdraw">
     UPDATE member
     SET email = #{email}, name = #{name}, phone = NULL, status = 'WITHDRAWN',
-        withdrawn_at = #{withdrawnAt}, updated_at = #{withdrawnAt}
+        withdrawn_at = #{withdrawnAt}, password_reset_requested_at = NULL,
+        updated_at = #{withdrawnAt}
     WHERE id = #{id}
+  </update>
+
+  <update id="requestPasswordReset">
+    UPDATE member
+    SET password_reset_requested_at = #{requestedAt}
+    WHERE id = #{id}
+  </update>
+
+  <select id="findIdByEmail" resultType="long">
+    SELECT id FROM member WHERE email = #{email}
+  </select>
+
+  <update id="clearPasswordResetRequested">
+    UPDATE member SET password_reset_requested_at = NULL WHERE id = #{id}
   </update>
 
   <select id="findByEmail" resultType="com.farmlink.member.domain.Member">
@@ -199,6 +215,8 @@
       <if test="condition.status != null">AND m.status = #{condition.status}</if>
       <if test="condition.gradeCode != null">AND m.grade_code = #{condition.gradeCode}</if>
       <if test="condition.memberType != null">AND m.member_type = #{condition.memberType}</if>
+      <if test="condition.resetRequested == true">AND m.password_reset_requested_at IS NOT NULL</if>
+      <if test="condition.resetRequested == false">AND m.password_reset_requested_at IS NULL</if>
     </where>
   </sql>
 

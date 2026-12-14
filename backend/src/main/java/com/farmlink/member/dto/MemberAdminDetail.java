@@ -19,6 +19,7 @@ public record MemberAdminDetail(
     LocalDate gradeLockedUntil,
     OffsetDateTime createdAt,
     OffsetDateTime withdrawnAt,
+    OffsetDateTime passwordResetRequestedAt,
     OffsetDateTime termsAgreedAt,
     OffsetDateTime privacyAgreedAt,
     int loginFailCount,
@@ -28,6 +29,7 @@ public record MemberAdminDetail(
   public static MemberAdminDetail of(
       MemberMe me,
       OffsetDateTime withdrawnAt,
+      OffsetDateTime passwordResetRequestedAt,
       OffsetDateTime termsAgreedAt,
       OffsetDateTime privacyAgreedAt,
       int loginFailCount,
@@ -47,6 +49,7 @@ public record MemberAdminDetail(
         me.gradeLockedUntil(),
         me.createdAt(),
         withdrawnAt,
+        passwordResetRequestedAt,
         termsAgreedAt,
         privacyAgreedAt,
         loginFailCount,
