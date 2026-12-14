@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import com.farmlink.job.domain.JobStatus;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -35,6 +36,8 @@ public record JobDetail(
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,
     @Schema(requiredMode = REQUIRED) String address,
+    @Schema(nullable = true) BigDecimal latitude,
+    @Schema(nullable = true) BigDecimal longitude,
     @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
     @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     @Schema(nullable = true) String description,

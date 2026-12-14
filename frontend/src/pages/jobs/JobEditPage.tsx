@@ -26,8 +26,8 @@ import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { photoErrors } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
+  JOB_EDIT_FORM_RULES,
   JOB_FORM_DEPENDENTS,
-  JOB_FORM_RULES,
   JobFormFields,
   type CurrentCodes,
   type JobFormValues,
@@ -66,6 +66,8 @@ function valuesOf(job: JobDetail): JobFormValues {
     cropCode: job.cropCode ?? '',
     workTypeCode: job.workTypeCode ?? '',
     address: job.address ?? '',
+    latitude: job.latitude ?? null,
+    longitude: job.longitude ?? null,
     workDates: [...(job.workDates ?? [])].sort(),
     startTime: job.startTime ?? '',
     endTime: job.endTime ?? '',
@@ -108,6 +110,14 @@ function changedFields(
   if (values.dailyWage !== initial.dailyWage) {
     body.dailyWage = Number(values.dailyWage);
   }
+  if (
+    values.latitude !== null &&
+    values.longitude !== null &&
+    (values.latitude !== initial.latitude || values.longitude !== initial.longitude)
+  ) {
+    body.latitude = values.latitude;
+    body.longitude = values.longitude;
+  }
   if (values.workDates.join() !== initial.workDates.join()) {
     body.workDates = values.workDates;
   }
@@ -141,7 +151,7 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const form = useForm(initial, JOB_FORM_RULES, JOB_FORM_DEPENDENTS);
+  const form = useForm(initial, JOB_EDIT_FORM_RULES, JOB_FORM_DEPENDENTS);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
   const remove = useDeleteJobFile(job.id);

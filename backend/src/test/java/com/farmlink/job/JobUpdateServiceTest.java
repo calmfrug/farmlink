@@ -34,6 +34,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -207,8 +208,8 @@ class JobUpdateServiceTest {
   private void verifyApplied() {
     verify(post)
         .applyEdit(
-            any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(), any(),
-            any(), eq(NOW));
+            any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
+            any(), any(), any(), eq(NOW));
   }
 
   private void assertInvalidState(JobUpdateRequest request) {
@@ -225,6 +226,8 @@ class JobUpdateServiceTest {
         Arguments.of("cropCode", "PEAR"),
         Arguments.of("workTypeCode", "WEEDING"),
         Arguments.of("address", "경북 영주시"),
+        Arguments.of("latitude", new BigDecimal("35.1")),
+        Arguments.of("longitude", new BigDecimal("127.6")),
         Arguments.of("startTime", LocalTime.of(7, 0)),
         Arguments.of("endTime", LocalTime.of(18, 0)),
         Arguments.of("headcount", 4),
@@ -239,6 +242,8 @@ class JobUpdateServiceTest {
     PatchField<String> crop = PatchField.absent();
     PatchField<String> workType = PatchField.absent();
     PatchField<String> address = PatchField.absent();
+    PatchField<BigDecimal> latitude = PatchField.absent();
+    PatchField<BigDecimal> longitude = PatchField.absent();
     PatchField<LocalTime> start = PatchField.absent();
     PatchField<LocalTime> end = PatchField.absent();
     PatchField<Integer> headcount = PatchField.absent();
@@ -251,6 +256,8 @@ class JobUpdateServiceTest {
       case "cropCode" -> crop = PatchField.of((String) value);
       case "workTypeCode" -> workType = PatchField.of((String) value);
       case "address" -> address = PatchField.of((String) value);
+      case "latitude" -> latitude = PatchField.of((BigDecimal) value);
+      case "longitude" -> longitude = PatchField.of((BigDecimal) value);
       case "startTime" -> start = PatchField.of((LocalTime) value);
       case "endTime" -> end = PatchField.of((LocalTime) value);
       case "headcount" -> headcount = PatchField.of((Integer) value);
@@ -265,6 +272,8 @@ class JobUpdateServiceTest {
         crop,
         workType,
         address,
+        latitude,
+        longitude,
         start,
         end,
         headcount,

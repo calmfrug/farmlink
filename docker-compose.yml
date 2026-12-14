@@ -55,6 +55,8 @@ services:
   nginx:
     build:
       context: ./frontend
+      args:
+        VITE_KAKAO_MAP_KEY: ${KAKAO_MAP_KEY:-}
     restart: unless-stopped
     depends_on:
       backend:

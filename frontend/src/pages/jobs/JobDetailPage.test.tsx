@@ -1,8 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router-dom';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import {
   currentLocation,
@@ -14,7 +16,17 @@ import {
   queryAnyDialog,
 } from '../../testing/session';
 
+vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
+
 const MY_ID = 1;
+const MAP_LOAD_FAILED = '지도를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+
+let fake: KakaoFake;
+
+beforeEach(() => {
+  vi.mocked(loadKakaoMaps).mockReset();
+  fake = installKakaoFake();
+});
 
 const DETAIL = {
   id: 101,
@@ -41,6 +53,8 @@ const DETAIL = {
   editable: null,
   deletable: null,
   address: '경북 영주시 풍기읍 사과로 1',
+  latitude: 36.8,
+  longitude: 128.5,
   startTime: '08:00',
   endTime: '17:00',
   description: '사다리 작업이 있습니다.',
@@ -164,6 +178,42 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(poster.getByText('평점 ★4.6')).toBeVisible();
     expect(poster.getByText('완료 12건')).toBeVisible();
     expect(requestsOf(fetchMock).filter((request) => request.includes('/profile'))).toEqual([]);
+  });
+
+  it('[JOB-08] Given 좌표가 있는 공고 상세, When 열기, Then 작업 장소 위치 지도 카드와 그 좌표의 핀이 보이고 지도를 눌러도 핀이 움직이지 않는다', async () => {
+    enter(detailApi(), 'guest');
+    await loaded();
+
+    const card = screen.getByRole('region', { name: '작업 장소 위치' });
+    const pin = await within(card).findByTestId('kakao-pin');
+    expect(pin).toHaveAttribute('data-lat', '36.8');
+    expect(pin).toHaveAttribute('data-lng', '128.5');
+
+    act(() => fake.clickMap(35, 127));
+
+    expect(pin).toHaveAttribute('data-lat', '36.8');
+    expect(pin).toHaveAttribute('data-lng', '128.5');
+  });
+
+  it('[JOB-08] Given 좌표가 없는 공고 상세, When 열기, Then 지도 카드가 없고 주소 글은 보이며 SDK를 불러오지 않는다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, latitude: null, longitude: null }) }), 'guest');
+    await loaded();
+
+    expect(screen.queryByRole('region', { name: '작업 장소 위치' })).toBeNull();
+    expect(screen.getByText(DETAIL.address)).toBeVisible();
+    expect(loadKakaoMaps).not.toHaveBeenCalled();
+  });
+
+  it('[JOB-08] Given 공고 상세의 SDK 로드 실패, When 열기, Then 카드 안에만 오류와 [다시 시도]가 보이고 나머지 정보와 지원 버튼은 그대로다', async () => {
+    vi.mocked(loadKakaoMaps).mockRejectedValue(new Error('load failed'));
+    enter(detailApi());
+    await loaded();
+
+    const card = screen.getByRole('region', { name: '작업 장소 위치' });
+    expect(await within(card).findByText(MAP_LOAD_FAILED)).toBeVisible();
+    expect(within(card).getByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(screen.getByText(DETAIL.address)).toBeVisible();
+    expect(await screen.findByRole('button', { name: '지원하기' })).toBeVisible();
   });
 
   it('[JOB-03] Given 상세가 404, When 렌더, Then "공고를 찾을 수 없어요."와 /jobs 링크가 보인다', async () => {

@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
   currentLocation,
   json,
@@ -18,6 +20,15 @@ const FILE_INVALID =
   '올리지 못한 사진이에요. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인해 주세요.';
 const PAYLOAD_TOO_LARGE = '파일이 너무 커요. 5MB 이하로 올려 주세요.';
 const GENERIC = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
+
+vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
+
+let fake: KakaoFake;
+
+beforeEach(() => {
+  vi.mocked(loadKakaoMaps).mockReset();
+  fake = installKakaoFake();
+});
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [
@@ -53,6 +64,8 @@ const DETAIL = {
   editable: null,
   deletable: null,
   address: '경북 안동시 임동면 사과로 12',
+  latitude: 36.5,
+  longitude: 128.7,
   startTime: '08:00',
   endTime: '17:00',
   description: '점심 제공',
@@ -251,6 +264,70 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toBeEnabled();
     expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled();
+  });
+
+  it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 열기, Then 핀이 그 좌표에서 시작하고 제목만 바꾸면 좌표는 PATCH 본문에 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    const pin = await screen.findByTestId('kakao-pin');
+    expect(pin).toHaveAttribute('data-lat', '36.5');
+    expect(pin).toHaveAttribute('data-lng', '128.7');
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({ title: '배 수확 일손 구합니다' });
+  });
+
+  it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 핀을 옮겨 [저장], Then PATCH 본문에 latitude·longitude가 함께 있다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await screen.findByTestId('kakao-pin');
+
+    act(() => fake.dragPin(35.25, 127.5));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(patchBodies(fetchMock)).toEqual([{ latitude: 35.25, longitude: 127.5 }]),
+    );
+  });
+
+  it('[JOB-01] Given 좌표가 없는 옛 공고의 수정 화면, When 제목만 바꿔 [저장], Then 비어 있는 지도로 열리고 요청이 성공하며 본문에 좌표가 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: ok(200, { ...DETAIL, latitude: null, longitude: null }) }),
+    );
+    await loaded();
+    expect(await screen.findByTestId('kakao-map')).toBeVisible();
+    expect(screen.queryByTestId('kakao-pin')).toBeNull();
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(patchBodies(fetchMock)).toEqual([{ title: '배 수확 일손 구합니다' }]),
+    );
+    expect(currentLocation()).toBe('/my/jobs');
+  });
+
+  it('[JOB-01] (E-04) Given hasActiveApplications가 true인 공고의 수정 화면, When 열기, Then 주소 검색 입력과 [검색]이 비활성이고 지도를 눌러도 좌표가 바뀌지 않으며 본문에 좌표가 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: ok(200, { ...DETAIL, status: 'OPEN', hasActiveApplications: true }) }),
+    );
+    await loaded();
+    const pin = await screen.findByTestId('kakao-pin');
+    expect(screen.getByLabelText('주소 검색')).toBeDisabled();
+    expect(screen.getByRole('button', { name: '검색' })).toBeDisabled();
+
+    act(() => fake.clickMap(35, 127));
+    await user.clear(screen.getByLabelText(/^설명(\(선택\))?$/));
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(pin).toHaveAttribute('data-lat', '36.5');
+    await waitFor(() => expect(patchBodies(fetchMock)).toEqual([{ description: null }]));
   });
 
   it('[JOB-01] Given title만 바꿈, When [저장], Then PATCH /api/jobs/{id} 본문에 title만 있다', async () => {

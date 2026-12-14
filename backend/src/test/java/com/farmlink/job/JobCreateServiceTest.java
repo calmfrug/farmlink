@@ -20,6 +20,7 @@ import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -194,6 +195,8 @@ class JobCreateServiceTest extends IntegrationTestBase {
         "APPLE",
         "HARVEST",
         "경북 안동시",
+        new BigDecimal("36.567890"),
+        new BigDecimal("128.725678"),
         LocalTime.of(8, 0),
         LocalTime.of(17, 0),
         3,

@@ -6,7 +6,9 @@ import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.limits.LocationLimits;
 import com.fasterxml.jackson.annotation.JsonFormat;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -18,6 +20,8 @@ public record JobUpdateRequest(
     PatchField<String> cropCode,
     PatchField<String> workTypeCode,
     PatchField<String> address,
+    PatchField<BigDecimal> latitude,
+    PatchField<BigDecimal> longitude,
     @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> startTime,
     @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> endTime,
     PatchField<Integer> headcount,
@@ -33,6 +37,8 @@ public record JobUpdateRequest(
     cropCode = cropCode == null ? PatchField.absent() : cropCode;
     workTypeCode = workTypeCode == null ? PatchField.absent() : workTypeCode;
     address = address == null ? PatchField.absent() : address;
+    latitude = latitude == null ? PatchField.absent() : latitude;
+    longitude = longitude == null ? PatchField.absent() : longitude;
     startTime = startTime == null ? PatchField.absent() : startTime;
     endTime = endTime == null ? PatchField.absent() : endTime;
     headcount = headcount == null ? PatchField.absent() : headcount;
@@ -55,6 +61,8 @@ public record JobUpdateRequest(
         && cropCode.isAbsent()
         && workTypeCode.isAbsent()
         && address.isAbsent()
+        && latitude.isAbsent()
+        && longitude.isAbsent()
         && startTime.isAbsent()
         && endTime.isAbsent()
         && headcount.isAbsent()
@@ -79,6 +87,14 @@ public record JobUpdateRequest(
         && !address.value().isBlank()
         && address.value().length() > JobInputRules.ADDRESS_MAX) {
       errors.add(new FieldError("address", JobInputRules.ADDRESS_MESSAGE));
+    }
+    requireValue(latitude, "latitude", errors);
+    if (latitude.isValue() && !LocationLimits.latitudeInRange(latitude.value())) {
+      errors.add(new FieldError("latitude", LocationLimits.LATITUDE_MESSAGE));
+    }
+    requireValue(longitude, "longitude", errors);
+    if (longitude.isValue() && !LocationLimits.longitudeInRange(longitude.value())) {
+      errors.add(new FieldError("longitude", LocationLimits.LONGITUDE_MESSAGE));
     }
     requireValue(startTime, "startTime", errors);
     requireValue(endTime, "endTime", errors);

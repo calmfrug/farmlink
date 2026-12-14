@@ -226,6 +226,23 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[JOB-08] demo 프로필로 기동하면 모든 공고에 범위 안의 좌표가 있고 지역이 다른 공고의 좌표는 서로 다르다")
+  void demoJobsHaveLocations() {
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_post WHERE latitude IS NULL OR longitude IS NULL"
+                    + " OR latitude NOT BETWEEN 33.0 AND 38.7"
+                    + " OR longitude NOT BETWEEN 124.5 AND 132.0"))
+        .isZero();
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_post a JOIN job_post b ON a.id < b.id"
+                    + " WHERE a.region_code <> b.region_code AND a.latitude = b.latitude"
+                    + " AND a.longitude = b.longitude"))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-06] demo 프로필로 기동하면 OPEN 공고에 답변이 있는 문의와 답변이 없는 문의가 있다")
   void demoQuestionsOnOpenJobs() {
     String onOpen =

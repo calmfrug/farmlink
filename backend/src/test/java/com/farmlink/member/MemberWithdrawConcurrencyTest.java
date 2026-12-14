@@ -410,7 +410,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static String jobBody(LocalDate workDate) {
     return """
     {"title":"사과 수확 일손 구합니다","regionCode":"47","cropCode":"APPLE",\
-    "workTypeCode":"HARVEST","address":"경북 안동시 임동면 사과로 12","startTime":"08:00",\
+    "workTypeCode":"HARVEST","address":"경북 안동시 임동면 사과로 12","latitude":36.5,"longitude":128.7,"startTime":"08:00",\
     "endTime":"17:00","headcount":3,"dailyWage":120000,"workDates":["%s"]}\
     """
         .formatted(workDate);

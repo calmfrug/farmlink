@@ -430,6 +430,87 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
     assertThat(column(id, "headcount")).isEqualTo("3");
   }
 
+  @Test
+  @DisplayName("[JOB-01] 좌표가 있는 공고의 제목만 PATCH하면 200이고 좌표는 응답과 행에서 그대로다")
+  void keepsLocationWhenOnlyTitleChanges() throws Exception {
+    long id = job("OPEN");
+    jdbc.update("UPDATE job_post SET latitude = 35.1, longitude = 127.6 WHERE id = ?", id);
+
+    update(id, poster, "{\"title\":\"제목만 바꿉니다\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(35.1))
+        .andExpect(jsonPath("$.longitude").value(127.6));
+
+    assertThat(column(id, "latitude")).isEqualTo("35.100000");
+    assertThat(column(id, "longitude")).isEqualTo("127.600000");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 지원이 없는 OPEN 공고에 좌표 두 값만 PATCH하면 200이고 새 좌표가 응답에 있다")
+  void updatesLocation() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"latitude\":35.123456,\"longitude\":127.654321}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(35.123456))
+        .andExpect(jsonPath("$.longitude").value(127.654321));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] latitude만 PATCH하면 400 INVALID_INPUT(field longitude)이고 latitude를 null로 보내면 field latitude다")
+  void rejectsHalfOrNullLocation() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"latitude\":35.1}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("longitude")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(JobInputRules.REQUIRED)));
+    update(id, poster, "{\"latitude\":null,\"longitude\":127.6}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("latitude")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(JobInputRules.REQUIRED)));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] APPLIED 지원이 있는 공고와 OFFERED 제안이 있는 공고에 같은 좌표를 PATCH하면 409 INVALID_STATE이고 설명만 PATCH하면 200이다")
+  void locationIsRestricted() throws Exception {
+    long applied = job("OPEN");
+    jdbc.update("UPDATE job_post SET latitude = 35.1, longitude = 127.6 WHERE id IN (?)", applied);
+    ApplicationFixture.insert(jdbc, applied, workerId, "APPLIED");
+    long offered = job("OPEN");
+    jdbc.update("UPDATE job_post SET latitude = 35.1, longitude = 127.6 WHERE id = ?", offered);
+    long seekerPostId =
+        SeekerPostFixture.insert(jdbc, workerId, "OPEN", created(), List.of(today.plusDays(10)));
+    JobOfferFixture.insert(jdbc, offered, seekerPostId, posterId, workerId, "OFFERED");
+
+    for (long id : new long[] {applied, offered}) {
+      update(id, poster, "{\"latitude\":35.1,\"longitude\":127.6}")
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+      update(id, poster, "{\"description\":\"설명만\"}").andExpect(status().isOk());
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 좌표가 NULL인 옛 공고의 제목만 PATCH하면 200이고 좌표는 NULL이며 두 좌표를 함께 PATCH하면 채워진다")
+  void legacyJobWithoutLocation() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"title\":\"제목만 바꿉니다\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(org.hamcrest.Matchers.nullValue()))
+        .andExpect(jsonPath("$.longitude").value(org.hamcrest.Matchers.nullValue()));
+    assertThat(column(id, "latitude")).isNull();
+
+    update(id, poster, "{\"latitude\":35.1,\"longitude\":127.6}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.latitude").value(35.1));
+    assertThat(column(id, "longitude")).isEqualTo("127.600000");
+  }
+
   private ResultActions update(long id, MockHttpSession session, String body) throws Exception {
     return mockMvc.perform(
         withToken(patch("/api/jobs/{id}", id))

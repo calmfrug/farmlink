@@ -123,6 +123,8 @@ public class JobService {
             request.cropCode(),
             request.workTypeCode(),
             request.address(),
+            request.latitude(),
+            request.longitude(),
             request.startTime(),
             request.endTime(),
             request.headcount(),
@@ -410,6 +412,13 @@ public class JobService {
           ErrorCode.INVALID_INPUT.message(),
           List.of(new FieldError("endTime", JobInputRules.END_TIME_MESSAGE)));
     }
+    if (request.latitude().isAbsent() != request.longitude().isAbsent()) {
+      String missing = request.latitude().isAbsent() ? "latitude" : "longitude";
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT,
+          ErrorCode.INVALID_INPUT.message(),
+          List.of(new FieldError(missing, JobInputRules.REQUIRED)));
+    }
     String regionCode = pick(request.regionCode(), post.getRegionCode());
     String cropCode = pick(request.cropCode(), post.getCropCode());
     String workTypeCode = pick(request.workTypeCode(), post.getWorkTypeCode());
@@ -423,6 +432,8 @@ public class JobService {
         cropCode,
         workTypeCode,
         pick(request.address(), post.getAddress()),
+        pick(request.latitude(), post.getLatitude()),
+        pick(request.longitude(), post.getLongitude()),
         startTime,
         endTime,
         pick(request.headcount(), post.getHeadcount()),

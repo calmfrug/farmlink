@@ -1,5 +1,8 @@
 package com.farmlink.job.domain;
 
+import com.farmlink.common.limits.LocationLimits;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -13,6 +16,8 @@ public class JobPost {
   private String cropCode;
   private String workTypeCode;
   private String address;
+  private BigDecimal latitude;
+  private BigDecimal longitude;
   private LocalTime startTime;
   private LocalTime endTime;
   private int headcount;
@@ -33,6 +38,8 @@ public class JobPost {
       String cropCode,
       String workTypeCode,
       String address,
+      BigDecimal latitude,
+      BigDecimal longitude,
       LocalTime startTime,
       LocalTime endTime,
       int headcount,
@@ -48,6 +55,8 @@ public class JobPost {
     post.cropCode = cropCode;
     post.workTypeCode = workTypeCode;
     post.address = address;
+    post.latitude = scaled(latitude);
+    post.longitude = scaled(longitude);
     post.startTime = startTime;
     post.endTime = endTime;
     post.headcount = headcount;
@@ -67,6 +76,8 @@ public class JobPost {
       String cropCode,
       String workTypeCode,
       String address,
+      BigDecimal latitude,
+      BigDecimal longitude,
       LocalTime startTime,
       LocalTime endTime,
       int headcount,
@@ -80,6 +91,8 @@ public class JobPost {
     this.cropCode = cropCode;
     this.workTypeCode = workTypeCode;
     this.address = address;
+    this.latitude = scaled(latitude);
+    this.longitude = scaled(longitude);
     this.startTime = startTime;
     this.endTime = endTime;
     this.headcount = headcount;
@@ -88,6 +101,10 @@ public class JobPost {
     this.firstWorkDate = firstWorkDate;
     this.lastWorkDate = lastWorkDate;
     this.updatedAt = now;
+  }
+
+  private static BigDecimal scaled(BigDecimal value) {
+    return value == null ? null : value.setScale(LocationLimits.SCALE, RoundingMode.HALF_UP);
   }
 
   public Long getId() {
@@ -132,6 +149,14 @@ public class JobPost {
 
   public String getAddress() {
     return address;
+  }
+
+  public BigDecimal getLatitude() {
+    return latitude;
+  }
+
+  public BigDecimal getLongitude() {
+    return longitude;
   }
 
   public LocalTime getStartTime() {

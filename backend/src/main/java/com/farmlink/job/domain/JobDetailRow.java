@@ -1,5 +1,6 @@
 package com.farmlink.job.domain;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -14,6 +15,8 @@ public record JobDetailRow(
     String workTypeCode,
     String workTypeName,
     String address,
+    BigDecimal latitude,
+    BigDecimal longitude,
     LocalTime startTime,
     LocalTime endTime,
     int headcount,

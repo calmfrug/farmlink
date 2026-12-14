@@ -68,6 +68,8 @@ public class JobDetailConverter {
         null,
         null,
         row.address(),
+        row.latitude(),
+        row.longitude(),
         row.startTime(),
         row.endTime(),
         row.description(),

@@ -1618,6 +1618,8 @@ export interface components {
             endTime: string;
             /** Format: int32 */
             headcount: number;
+            latitude: number;
+            longitude: number;
             regionCode: string;
             /** Format: time-local */
             startTime: string;
@@ -1651,6 +1653,8 @@ export interface components {
             id: number;
             /** Format: date */
             lastWorkDate: string;
+            latitude?: number | null;
+            longitude?: number | null;
             myApplication?: components["schemas"]["MyApplicationRef"];
             poster: components["schemas"]["JobPosterSummary"];
             /** Format: double */
@@ -1822,6 +1826,8 @@ export interface components {
             endTime?: string | null;
             /** Format: int32 */
             headcount?: number | null;
+            latitude?: number | null;
+            longitude?: number | null;
             regionCode?: string | null;
             /** Format: time-local */
             startTime?: string | null;

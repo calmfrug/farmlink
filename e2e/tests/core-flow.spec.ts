@@ -5,6 +5,9 @@ import {
   logout,
   SEED_PASSWORD,
   signup,
+  STUB_LATITUDE,
+  STUB_LONGITUDE,
+  stubKakao,
   uniqueSuffix,
 } from './support';
 
@@ -16,12 +19,14 @@ async function pickDate(page: Page, date: string): Promise<void> {
   await button.click();
 }
 
-test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
+test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
   const suffix = uniqueSuffix();
   const posterEmail = `e2e-poster-${suffix}@example.com`;
   const workerEmail = `e2e-worker-${suffix}@example.com`;
   const title = `E2E 사과 수확 ${suffix}`;
   const workDate = isoDate(3 + (Date.now() % 20));
+
+  await stubKakao(page);
 
   await test.step('구인자가 가입하고 공고를 등록한다', async () => {
     await signup(page, posterEmail, '흐름구인자');
@@ -31,7 +36,10 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByLabel('지역').selectOption({ label: '경북' });
     await page.getByLabel('작물').selectOption({ label: '사과' });
     await page.getByLabel('작업 종류').selectOption({ label: '수확' });
-    await page.getByLabel('주소').fill('경북 영주시 테스트로 1');
+    await page.getByLabel('주소', { exact: true }).fill('경북 영주시 테스트로 1');
+    await page.getByLabel('주소 검색').fill('영주 테스트로');
+    await page.getByRole('button', { name: '검색', exact: true }).click();
+    await page.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
     await pickDate(page, workDate);
     await page.getByLabel('시작 시간').fill('08:00');
     await page.getByLabel('종료 시간').fill('17:00');
@@ -48,6 +56,9 @@ test('[APP-02] 구인·구직 전체 흐름', async ({ page }) => {
     await login(page, workerEmail, SEED_PASSWORD);
     await page.goto('/jobs');
     await page.getByRole('link', { name: title }).click();
+    const map = page.getByTestId('kakao-map-stub');
+    await expect(map).toHaveAttribute('data-lat', String(STUB_LATITUDE));
+    await expect(map).toHaveAttribute('data-lng', String(STUB_LONGITUDE));
     await page.getByRole('button', { name: '지원하기' }).click();
     await expect(page.getByText('지원했어요')).toBeVisible();
     await page.goto('/my/applications');

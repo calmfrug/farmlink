@@ -4,12 +4,12 @@
 
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO job_post
-      (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
-       headcount, daily_wage, description, first_work_date, last_work_date, status,
+      (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,
+       start_time, end_time, headcount, daily_wage, description, first_work_date, last_work_date, status,
        created_at, updated_at)
     VALUES
       (#{posterId}, #{title}, #{regionCode}, #{cropCode}, #{workTypeCode}, #{address},
-       #{startTime}, #{endTime}, #{headcount}, #{dailyWage}, #{description}, #{firstWorkDate},
+       #{latitude}, #{longitude}, #{startTime}, #{endTime}, #{headcount}, #{dailyWage}, #{description}, #{firstWorkDate},
        #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt})
   </insert>
 
@@ -24,7 +24,7 @@
   <select id="findDetailRow" resultType="com.farmlink.job.domain.JobDetailRow">
     SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
            c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
-           j.address, j.start_time, j.end_time, j.headcount,
+           j.address, j.latitude, j.longitude, j.start_time, j.end_time, j.headcount,
            (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount, j.daily_wage,
            j.description, j.first_work_date, j.last_work_date, j.status, j.hidden_reason,
            j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
@@ -200,8 +200,8 @@
   </select>
 
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, daily_wage, description, first_work_date,
+    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
+           longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
@@ -209,8 +209,8 @@
   </select>
 
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-           end_time, headcount, daily_wage, description, first_work_date,
+    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
+           longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
            last_work_date, status, created_at, updated_at
     FROM job_post
     WHERE id = #{id}
@@ -247,7 +247,8 @@
   <update id="updatePost">
     UPDATE job_post
     SET title = #{title}, region_code = #{regionCode}, crop_code = #{cropCode},
-        work_type_code = #{workTypeCode}, address = #{address}, start_time = #{startTime},
+        work_type_code = #{workTypeCode}, address = #{address}, latitude = #{latitude},
+        longitude = #{longitude}, start_time = #{startTime},
         end_time = #{endTime}, headcount = #{headcount}, daily_wage = #{dailyWage},
         description = #{description}, first_work_date = #{firstWorkDate},
         last_work_date = #{lastWorkDate}, updated_at = #{updatedAt}
