@@ -19,14 +19,14 @@ type LocationPickerProps = {
 
 type SearchItem = { key: string; address: string; place: string | null; point: MapPoint };
 
-const DEFAULT_CENTER: MapPoint = { lat: 36.5, lng: 127.8 };
-const COUNTRY_LEVEL = 13;
-const NEIGHBORHOOD_LEVEL = 4;
+export const DEFAULT_CENTER: MapPoint = { lat: 36.5, lng: 127.8 };
+export const COUNTRY_LEVEL = 13;
+export const NEIGHBORHOOD_LEVEL = 4;
 const COORDINATE_SCALE = 1e6;
 const NO_RESULT =
   '검색 결과가 없어요. 다른 주소나 장소 이름으로 찾거나 지도를 눌러 위치를 정하세요.';
 
-function round6(value: number): number {
+export function round6(value: number): number {
   return Math.round(value * COORDINATE_SCALE) / COORDINATE_SCALE;
 }
 

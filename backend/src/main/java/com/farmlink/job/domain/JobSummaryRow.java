@@ -26,4 +26,5 @@ public record JobSummaryRow(
     int posterReviewCount,
     Long thumbnailFileId,
     LocalDateTime createdAt,
-    String hiddenReason) {}
+    String hiddenReason,
+    Double distanceM) {}

@@ -27,7 +27,7 @@ INSERT INTO job_post
      headcount, daily_wage, description, first_work_date, last_work_date, status,
      created_at, updated_at)
 VALUES
-    (@p1, '배 적과 도와주실 분', '47', 'PEAR', 'THINNING', '경북 데모군 배밭길 3', 36.545600, 128.801200, '08:00', '15:00',
+    (@p1, '배 적과 도와주실 분', '11', 'PEAR', 'THINNING', '서울 데모구 배밭길 3', 37.556000, 126.940000, '08:00', '15:00',
      2, 110000, NULL, @today + INTERVAL 10 DAY, @today + INTERVAL 11 DAY,
      'OPEN', @now - INTERVAL 2 HOUR, @now - INTERVAL 2 HOUR);
 SET @job_open3 = LAST_INSERT_ID();

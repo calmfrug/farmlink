@@ -1249,6 +1249,10 @@
           "deletable" : {
             "type" : [ "boolean", "null" ]
           },
+          "distanceKm" : {
+            "format" : "double",
+            "type" : [ "number", "null" ]
+          },
           "editable" : {
             "type" : [ "boolean", "null" ]
           },
@@ -4838,10 +4842,32 @@
           }
         }, {
           "in" : "query",
+          "name" : "lat",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "lng",
+          "required" : false,
+          "schema" : {
+            "type" : "number"
+          }
+        }, {
+          "in" : "query",
+          "name" : "radiusKm",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
           "name" : "sort",
           "required" : false,
           "schema" : {
-            "enum" : [ "latest", "wageDesc", "workDateAsc" ],
+            "enum" : [ "latest", "wageDesc", "workDateAsc", "distanceAsc" ],
             "type" : "string"
           }
         }, {

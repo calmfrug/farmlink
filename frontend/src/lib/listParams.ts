@@ -6,6 +6,7 @@ export type FieldRule =
   | { kind: 'anyOf'; values: readonly string[] }
   | { kind: 'date' }
   | { kind: 'nonNegativeInt' }
+  | { kind: 'coordinate'; min: number; max: number }
   | { kind: 'text'; max?: number };
 
 export type ListSchema = {
@@ -21,6 +22,7 @@ export type ApiRequest =
   | { kind: 'invalidRange'; field: string; message: string };
 
 const PAGE = /^[1-9]\d*$/;
+const COORDINATE = /^-?\d+(\.\d+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 function isDate(value: string): boolean {
@@ -47,6 +49,10 @@ function accepted(rule: FieldRule, value: string): string | null {
       return isDate(value) ? value : null;
     case 'nonNegativeInt':
       return isNonNegativeInt(value) ? value : null;
+    case 'coordinate':
+      return COORDINATE.test(value) && Number(value) >= rule.min && Number(value) <= rule.max
+        ? value
+        : null;
     case 'text':
       return value.trim() !== '' && value.trim().length <= (rule.max ?? Infinity)
         ? value.trim()

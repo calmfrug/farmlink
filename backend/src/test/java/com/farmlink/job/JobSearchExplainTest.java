@@ -91,6 +91,39 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[JOB-08] 1만 건 시드에서 기준 위치·기본 반경 목록·건수 쿼리의 j 행은 (status, latitude, longitude) 인덱스의 range다")
+  void radiusQueriesUseLocationIndexRange() throws SQLException {
+    Map<String, Object> list = listParams(null, null, null);
+    list.put("location", location());
+    Map<String, Object> count = params(null, null, null);
+    count.put("location", location());
+
+    for (List<Map<String, Object>> plan :
+        List.of(explain("search", list), explain("countSearch", count))) {
+      assertThat(table(plan, "j"))
+          .as(plan.toString())
+          .containsEntry("type", "range")
+          .containsEntry("key", "idx_job_post_status_location");
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 1만 건 시드에서 distanceAsc 목록 쿼리의 j 행도 위치 인덱스의 range다")
+  void distanceAscListUsesLocationIndexRange() throws SQLException {
+    Map<String, Object> list = listParams(null, null, null);
+    list.put("location", location());
+    list.put("orderBy", "distance_m ASC, j.id DESC");
+
+    List<Map<String, Object>> plan = explain("search", list);
+
+    assertThat(table(plan, "j"))
+        .as(plan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+  }
+
+  @Test
   @DisplayName("1만 건 시드에서 지역+기간 목록 쿼리는 지역 + 기간 조건 인덱스를 쓴다")
   void regionPeriodListUsesRegionIndex() throws SQLException {
     List<Map<String, Object>> plan =
@@ -139,6 +172,22 @@ class JobSearchExplainTest extends IntegrationTestBase {
     }
   }
 
+  private static Map<String, Object> location() {
+    double lat = 37.5;
+    double lng = 127.0;
+    double dLat = 10 / 110.0;
+    double dLng = 10 / (110.0 * Math.cos(Math.toRadians(lat)));
+    Map<String, Object> location = new HashMap<>();
+    location.put("lat", lat);
+    location.put("lng", lng);
+    location.put("radiusKm", 10);
+    location.put("minLat", lat - dLat);
+    location.put("maxLat", lat + dLat);
+    location.put("minLng", lng - dLng);
+    location.put("maxLng", lng + dLng);
+    return location;
+  }
+
   private static Map<String, Object> params(
       String regionCode, LocalDate dateFrom, LocalDate dateTo) {
     Map<String, Object> params = new HashMap<>();
@@ -175,7 +224,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
             i + 1,
             bound.hasAdditionalParameter(property)
                 ? bound.getAdditionalParameter(property)
-                : params.get(property));
+                : sqlSessionFactory.getConfiguration().newMetaObject(params).getValue(property));
       }
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {

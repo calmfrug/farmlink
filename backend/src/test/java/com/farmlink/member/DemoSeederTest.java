@@ -243,6 +243,17 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[JOB-08] demo 프로필로 기동하면 서울 근처 기준의 기본 반경 검색에 1건 이상 있고 제주 공고는 없다")
+  void demoRadiusSearchFindsSeoulNotJeju() {
+    String near =
+        "SELECT COUNT(*) FROM job_post j WHERE j.status = 'OPEN' AND ST_Distance_Sphere("
+            + "POINT(j.longitude, j.latitude), POINT(126.9780, 37.5665)) <= 10 * 1000";
+
+    assertThat(count(near)).isPositive();
+    assertThat(count(near + " AND j.region_code = '50'")).isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-06] demo 프로필로 기동하면 OPEN 공고에 답변이 있는 문의와 답변이 없는 문의가 있다")
   void demoQuestionsOnOpenJobs() {
     String onOpen =

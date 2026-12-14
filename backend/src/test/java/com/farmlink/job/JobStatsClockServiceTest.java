@@ -49,10 +49,14 @@ class JobStatsClockServiceTest {
   void searchPassesTodayFromClock() {
     service()
         .search(
-            new JobSearchRequest(null, null, null, null, null, null, null, null, null), null, PAGE);
+            new JobSearchRequest(
+                null, null, null, null, null, null, null, null, null, null, null, null),
+            null,
+            PAGE);
 
     verify(mapper)
         .search(
+            any(),
             any(),
             any(),
             any(),

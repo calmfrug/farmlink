@@ -63,3 +63,17 @@
 | title | 7.4 | 6.1 |
 | content | 6.3 | 5.7 |
 | poster | 27.1 | 4.5 |
+
+## 반경 검색 (lat, lng, radiusKm)
+기준 위치(37.5, 127.0)와 기본 반경 10km로 `search`(정렬 latest)와 `countSearch`를 EXPLAIN한다(`JobSearchExplainTest`). 시드는 공고의 90%에 PRD 6절 범위 안의 임의 좌표를 넣고 10%는 NULL로 둔다. 조건은 위도·경도 경계 상자(`BETWEEN`)와 `ST_Distance_Sphere`다. 컬럼에 함수를 씌우지 않는다.
+
+| 쿼리 | 기대 인덱스 (ERD `job_post`) | table | type | key | rows | Extra |
+|---|---|---|---|---|---|---|
+| 목록 `search` | `idx_job_post_status_location (status, latitude, longitude)` | j | range | `idx_job_post_status_location` | 149 | Using index condition; Using where; Using filesort |
+| 목록 `search` 정렬 `distanceAsc` | 같음 | j | range | `idx_job_post_status_location` | 134 | Using index condition; Using where; Using filesort |
+| 건수 `countSearch` | 같음 | j | range | `idx_job_post_status_location` | 149 | Using index condition |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+
+- 기대와 같다. `j`는 위치 인덱스의 range로 상자 안 후보 약 150행만 읽고 거리는 그 행에서 가린다.
+- 목록의 filesort는 후보 행을 `created_at DESC`(또는 `distance_m`)로 정렬하는 것이다. 후보가 적어 기본 목록의 인덱스 역방향 읽기(위 표)보다 읽는 양이 작다.
+- 응답 시간: 1만 건 시드, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다. 목록(latest) 8.4ms, 목록(`distanceAsc`) 4.3ms, 건수 5.9ms. `distanceAsc`는 후보 약 130행을 `distance_m`로 정렬(filesort)하며 위치 인덱스 range는 그대로다. rows는 시드를 넣을 때마다 표본이 달라 실행마다 조금 다르다.

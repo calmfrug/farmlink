@@ -9,6 +9,7 @@ import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobFileItem;
+import com.farmlink.job.dto.JobSearchLocation;
 import com.farmlink.job.dto.JobView;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -54,6 +55,7 @@ public interface JobMapper {
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
       @Param("viewerId") Long viewerId,
+      @Param("location") JobSearchLocation location,
       @Param("orderBy") String orderBy,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
@@ -68,7 +70,8 @@ public interface JobMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
-      @Param("viewerId") Long viewerId);
+      @Param("viewerId") Long viewerId,
+      @Param("location") JobSearchLocation location);
 
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,
