@@ -196,7 +196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/admin/jobs/{id}/approve": {
+    "/api/admin/jobs/{id}/hide": {
         parameters: {
             query?: never;
             header?: never;
@@ -205,7 +205,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["approve"];
+        post: operations["hide_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -223,22 +223,6 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["deleteQuestion"];
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/admin/jobs/{id}/reject": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post: operations["reject_1"];
-        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1375,7 +1359,7 @@ export interface components {
             /** Format: date */
             lastWorkDate: string;
             /** @enum {string} */
-            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             title: string;
         };
         ApplicationPosterSummary: {
@@ -1615,6 +1599,7 @@ export interface components {
             hasActiveApplications?: boolean | null;
             /** Format: int32 */
             headcount: number;
+            hiddenReason?: string | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -1629,13 +1614,12 @@ export interface components {
             posterName: string;
             regionCode: string;
             regionName: string;
-            rejectReason?: string | null;
             /** Format: int32 */
             remainingHeadcount: number;
             /** Format: time-local */
             startTime: string;
             /** @enum {string} */
-            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             /** Format: int64 */
             thumbnailFileId?: number | null;
             title: string;
@@ -1690,7 +1674,7 @@ export interface components {
             /** Format: int32 */
             remainingHeadcount: number;
             /** @enum {string} */
-            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             title: string;
             workDates: string[];
         };
@@ -1754,6 +1738,7 @@ export interface components {
             firstWorkDate: string;
             /** Format: int32 */
             headcount: number;
+            hiddenReason?: string | null;
             /** Format: int64 */
             id: number;
             /** Format: date */
@@ -1769,7 +1754,7 @@ export interface components {
             /** Format: int32 */
             remainingHeadcount: number;
             /** @enum {string} */
-            status: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+            status: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
             /** Format: int64 */
             thumbnailFileId?: number | null;
             title: string;
@@ -1926,7 +1911,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "JOB_CANCELED" | "JOB_APPROVED" | "JOB_REJECTED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "JOB_CANCELED" | "JOB_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
@@ -2694,7 +2679,7 @@ export interface operations {
     list_4: {
         parameters: {
             query?: {
-                status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+                status?: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
                 keyword?: string;
                 page?: number;
                 size?: number;
@@ -2738,7 +2723,7 @@ export interface operations {
             };
         };
     };
-    approve: {
+    hide_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -2747,7 +2732,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReasonRequest"];
+            };
+        };
         responses: {
             /** @description OK */
             200: {
@@ -2778,32 +2767,6 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
-            };
-        };
-    };
-    reject_1: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: number;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReasonRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["JobDetail"];
-                };
             };
         };
     };
@@ -3644,7 +3607,7 @@ export interface operations {
     mine_1: {
         parameters: {
             query?: {
-                status?: "PENDING" | "REJECTED" | "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED";
+                status?: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
                 page?: number;
                 size?: number;
             };

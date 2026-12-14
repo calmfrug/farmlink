@@ -18,7 +18,7 @@ import { CARD, JobHeading, JobInfo, PosterRow } from './JobInfo';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
 
-const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['PENDING', 'OPEN', 'REJECTED'];
+const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['OPEN'];
 
 function CancelModal({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
   const cancel = useCancelApplication();
@@ -113,19 +113,34 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
   );
 }
 
+function ownerNotices(job: JobDetail): { tone: 'critical' | 'neutral'; text: string }[] {
+  if (job.status === 'HIDDEN') {
+    return [
+      { tone: 'critical', text: '관리자가 내린 공고예요.' },
+      { tone: 'critical', text: `내린 사유: ${job.hiddenReason ?? '-'}` },
+    ];
+  }
+  if (job.status === 'CANCELED') {
+    return [{ tone: 'neutral', text: `취소 사유: ${job.cancelReason ?? '-'}` }];
+  }
+  return [];
+}
+
 function OwnerGuide({ job }: { job: JobDetail }) {
-  const reason =
-    job.status === 'REJECTED'
-      ? { tone: 'critical' as const, text: `반려 사유: ${job.rejectReason ?? '-'}` }
-      : job.status === 'CANCELED'
-        ? { tone: 'neutral' as const, text: `취소 사유: ${job.cancelReason ?? '-'}` }
-        : null;
-  if (reason === null) {
+  const notices = ownerNotices(job);
+  if (notices.length === 0) {
     return null;
   }
   return (
     <section aria-label="작성자 안내" className={`${CARD} flex flex-col items-start gap-3`}>
-      <Callout tone={reason.tone} description={reason.text} className="self-stretch" />
+      {notices.map((notice) => (
+        <Callout
+          key={notice.text}
+          tone={notice.tone}
+          description={notice.text}
+          className="self-stretch"
+        />
+      ))}
     </section>
   );
 }

@@ -41,20 +41,10 @@ function decisionKeys(id: number): readonly QueryKey[] {
   return [JOBS_KEY, jobKey(id), ['jobs']];
 }
 
-export function useApproveJob(id: number) {
-  const result = useActionResult('승인했어요');
+export function useHideJob(id: number) {
+  const result = useActionResult('공고를 내렸어요', 'form');
   return useMutation({
-    mutationFn: () => api<unknown>(`/api/admin/jobs/${id}/approve`, postReason(undefined)),
-    onSuccess: () => result.succeeded(decisionKeys(id)),
-    onError: (error) => result.failed(error, decisionKeys(id)),
-  });
-}
-
-export function useRejectJob(id: number) {
-  const result = useActionResult('반려했어요', 'form');
-  return useMutation({
-    mutationFn: (reason: string) =>
-      api<unknown>(`/api/admin/jobs/${id}/reject`, postReason(reason)),
+    mutationFn: (reason: string) => api<unknown>(`/api/admin/jobs/${id}/hide`, postReason(reason)),
     onSuccess: () => result.succeeded(decisionKeys(id)),
     onError: (error) => result.failed(error, decisionKeys(id)),
   });

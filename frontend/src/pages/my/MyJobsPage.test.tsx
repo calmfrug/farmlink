@@ -180,19 +180,40 @@ describe('내 공고 /my/jobs 표시', () => {
     expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
-  it('(ID 없음) Given 내 공고, When "승인 대기" 칩을 누름, Then URL이 status=PENDING이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
+  it('[JOB-03] Given 내 공고 목록의 HIDDEN 행, When 열기, Then 배지 "내림"과 "관리자가 내린 공고예요. 사유: …"가 보이고 [수정] [삭제] [취소] 메뉴가 없다', async () => {
+    enter(
+      myJobsApi({
+        jobs: [
+          {
+            ...JOB,
+            status: 'HIDDEN',
+            editable: false,
+            deletable: false,
+            hiddenReason: '부적절한 내용입니다.',
+          },
+        ],
+      }),
+    );
+    const cells = within(await row());
+
+    expect(cells.getByText('내림')).toBeVisible();
+    expect(screen.getByText('관리자가 내린 공고예요. 사유: 부적절한 내용입니다.')).toBeVisible();
+    expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 내 공고, When "내림" 칩을 누름, Then URL이 status=HIDDEN이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
     const user = userEvent.setup();
     const { visited } = enter(myJobsApi(), '/my/jobs?page=2');
     await row();
     const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
     expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
 
-    await user.click(filter.getByRole('radio', { name: '승인 대기' }));
+    await user.click(filter.getByRole('radio', { name: '내림' }));
 
-    await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=PENDING'));
-    expect(filter.getByRole('radio', { name: '승인 대기' })).toBeChecked();
+    await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=HIDDEN'));
+    expect(filter.getByRole('radio', { name: '내림' })).toBeChecked();
     expect(filter.getByRole('radio', { name: '전체' })).not.toBeChecked();
-    expect(filter.getByText('승인 대기')).toHaveAttribute('data-checked');
+    expect(filter.getByText('내림')).toHaveAttribute('data-checked');
     expect(filter.getByText('전체')).not.toHaveAttribute('data-checked');
   });
 

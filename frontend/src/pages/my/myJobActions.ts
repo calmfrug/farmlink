@@ -13,14 +13,12 @@ const APPLICANT_STATUSES: readonly JobStatus[] = ['OPEN', 'CLOSED', 'COMPLETED',
 
 function cancelable(job: MyJobTarget, today: string): boolean {
   switch (job.status) {
-    case 'PENDING':
-      return true;
     case 'OPEN':
     case 'CLOSED':
       return today <= job.lastWorkDate;
     case 'COMPLETED':
     case 'CANCELED':
-    case 'REJECTED':
+    case 'HIDDEN':
       return false;
   }
 }

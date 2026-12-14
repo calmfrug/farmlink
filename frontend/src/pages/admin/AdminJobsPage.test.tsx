@@ -3,20 +3,20 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
-const PENDING = {
+const OPEN = {
   id: 101,
   title: '사과 수확 일손 구합니다',
-  status: 'PENDING',
+  status: 'OPEN',
   posterName: '김농부',
   firstWorkDate: '2026-12-20',
   createdAt: '2026-12-10T09:30:00+09:00',
 };
 
-const REJECTED = {
-  ...PENDING,
+const HIDDEN = {
+  ...OPEN,
   id: 102,
   title: '배 포장 도우미',
-  status: 'REJECTED',
+  status: 'HIDDEN',
   posterName: '이농부',
 };
 
@@ -24,7 +24,7 @@ function page(content: readonly unknown[]) {
   return { content, page: 0, size: 20, totalElements: content.length, totalPages: 1 };
 }
 
-function listApi(content: readonly unknown[] = [PENDING, REJECTED]): ApiHandler {
+function listApi(content: readonly unknown[] = [OPEN, HIDDEN]): ApiHandler {
   return ({ method, url }) =>
     method === 'GET' && url.startsWith('/api/admin/jobs?')
       ? Promise.resolve(json(200, page(content)))
@@ -45,11 +45,22 @@ describe('관리자 공고 목록', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-04] Given URL에 status 없음, When 렌더, Then GET /api/admin/jobs에 status=PENDING을 보낸다', async () => {
+  it('[JOB-04] Given URL에 status 없음, When 렌더, Then 상태 필터가 전체이고 status를 보내지 않는다', async () => {
     const { fetchMock } = enter('/admin/jobs');
     await screen.findByText('사과 수확 일손 구합니다');
 
-    expect(listRequest(fetchMock).get('status')).toBe('PENDING');
+    expect(listRequest(fetchMock).has('status')).toBe(false);
+    expect(screen.getByRole('combobox', { name: '상태' })).toHaveValue('ALL');
+  });
+
+  it('[JOB-04] Given 관리자 공고 목록, When 열기, Then 상태 선택지에 "내림"이 있고 "승인 대기"와 "반려"는 없다', async () => {
+    enter('/admin/jobs');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    const options = within(screen.getByRole('combobox', { name: '상태' }))
+      .getAllByRole('option')
+      .map((option) => option.textContent);
+    expect(options).toEqual(['전체', '모집중', '마감', '완료', '취소', '내림']);
   });
 
   it('[JOB-04] Given URL status=ALL, When 렌더, Then status를 보내지 않는다', async () => {
@@ -74,7 +85,7 @@ describe('관리자 공고 목록', () => {
 
     expect(link).toHaveAttribute('href', '/admin/jobs/101');
     const row = within(screen.getByRole('row', { name: /사과 수확 일손 구합니다/ }));
-    expect(row.getByText('승인 대기')).toBeVisible();
+    expect(row.getByText('모집중')).toBeVisible();
     expect(row.getByText('김농부')).toBeVisible();
     expect(row.getByText('2026-12-20')).toBeVisible();
     expect(row.getByText('2026-12-10')).toBeVisible();

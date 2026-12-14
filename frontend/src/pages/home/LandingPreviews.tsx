@@ -81,7 +81,7 @@ export function PostPreview() {
         <PreviewRow label="모집 인원">
           <span className="flex items-center gap-2">
             <b className="tabular-nums">3명</b>
-            <Badge {...JOB_STATUS.PENDING} />
+            <Badge {...JOB_STATUS.OPEN} />
           </span>
         </PreviewRow>
         <div className="mt-1 flex items-center gap-2 text-sm font-bold text-fg-brand">

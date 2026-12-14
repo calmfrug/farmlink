@@ -16,7 +16,7 @@ const FIRST_WORK_DATE = addDays(todayKst(), 5);
 const DETAIL = {
   id: 101,
   title: '사과 수확 일손 구합니다',
-  status: 'PENDING',
+  status: 'OPEN',
   regionName: '경북',
   cropName: '사과',
   workTypeName: '수확',
@@ -32,7 +32,7 @@ const DETAIL = {
   workDates: [FIRST_WORK_DATE],
   files: [],
   poster: { id: 12, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
-  rejectReason: null,
+  hiddenReason: null,
   cancelReason: null,
   myApplication: null,
 };
@@ -75,16 +75,14 @@ function questionPage(content: readonly unknown[]) {
 
 function detailApi({
   detail = () => json(200, DETAIL),
-  approve = () => json(200, { ...DETAIL, status: 'OPEN' }),
-  reject = () => json(200, { ...DETAIL, status: 'REJECTED' }),
+  hide = () => json(200, { ...DETAIL, status: 'HIDDEN', hiddenReason: '부적절한 내용입니다.' }),
   questions = [QUESTION, ANSWERED],
   list,
   remove = () => new Response(null, { status: 204 }),
   sent = [],
 }: {
   detail?: Answer;
-  approve?: Answer;
-  reject?: Answer;
+  hide?: Answer;
   questions?: readonly unknown[];
   list?: Answer;
   remove?: Answer;
@@ -101,13 +99,9 @@ function detailApi({
     if (method === 'GET' && url.startsWith('/api/admin/jobs?')) {
       return Promise.resolve(json(200, questionPage([])));
     }
-    if (method === 'POST' && url === '/api/admin/jobs/101/approve') {
+    if (method === 'POST' && url === '/api/admin/jobs/101/hide') {
       sent.push(request);
-      return Promise.resolve(approve());
-    }
-    if (method === 'POST' && url === '/api/admin/jobs/101/reject') {
-      sent.push(request);
-      return Promise.resolve(reject());
+      return Promise.resolve(hide());
     }
     if (method === 'DELETE' && url === '/api/admin/jobs/101/questions/7') {
       sent.push(request);
@@ -134,11 +128,11 @@ describe('관리자 공고 상세 표시', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-04] Given JobDetail, When 렌더, Then 4.5 표시 필드와 rejectReason, cancelReason이 보인다', async () => {
+  it('[JOB-04] Given status HIDDEN인 JobDetail, When 렌더, Then 4.5 표시 필드와 "내린 사유" 줄이 보이고 [내리기]는 없다', async () => {
     enter(
       detailApi({
         detail: () =>
-          json(200, { ...DETAIL, status: 'REJECTED', rejectReason: '사진이 없습니다.' }),
+          json(200, { ...DETAIL, status: 'HIDDEN', hiddenReason: '부적절한 내용입니다.' }),
       }),
     );
 
@@ -146,10 +140,11 @@ describe('관리자 공고 상세 표시', () => {
     expect(screen.getByText('경북 안동시 길안면 1')).toBeVisible();
     expect(screen.getByText('사과 따기')).toBeVisible();
     expect(screen.getByText('김농부')).toBeVisible();
-    expect(screen.getByText(/반려 사유.*사진이 없습니다\./)).toBeVisible();
+    expect(screen.getByText('내린 사유: 부적절한 내용입니다.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
   });
 
-  it('[JOB-04] Given status CANCELED, When 렌더, Then cancelReason이 보인다', async () => {
+  it('[JOB-04] Given status CANCELED, When 렌더, Then cancelReason이 보이고 [내리기] [승인] [반려]가 없다', async () => {
     enter(
       detailApi({
         detail: () => json(200, { ...DETAIL, status: 'CANCELED', cancelReason: '일정 변경' }),
@@ -157,27 +152,49 @@ describe('관리자 공고 상세 표시', () => {
     );
 
     expect(await screen.findByText(/취소 사유.*일정 변경/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
     expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
     expect(screen.queryByRole('button', { name: '반려' })).toBeNull();
   });
 
-  it('[JOB-04] Given status PENDING이고 첫 작업일 전, When 렌더, Then [승인]과 [반려]가 활성이다', async () => {
-    enter(detailApi());
+  it.each(['OPEN', 'CLOSED'])(
+    '[JOB-04] Given status %s이고 마지막 작업일 전, When 렌더, Then [내리기]가 있고 [승인] [반려]는 없다',
+    async (status) => {
+      enter(detailApi({ detail: () => json(200, { ...DETAIL, status }) }));
 
-    expect(await screen.findByRole('button', { name: '승인' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '반려' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: '내리기' })).toBeEnabled();
+      expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
+      expect(screen.queryByRole('button', { name: '반려' })).toBeNull();
+    },
+  );
+
+  it('[JOB-04] Given status COMPLETED, When 렌더, Then [내리기]가 없다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, status: 'COMPLETED' }) }));
+
+    await screen.findByRole('heading', { name: '사과 수확 일손 구합니다' });
+    expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
   });
 
-  it('[JOB-04] Given status PENDING이고 오늘이 firstWorkDate와 같음, When 렌더, Then [승인]이 비활성이고 안내가 보인다 (PRD 10절 D9)', async () => {
+  it('[JOB-04] Given 마지막 작업일이 어제인 OPEN 공고, When 렌더, Then [내리기]가 없다', async () => {
+    const yesterday = addDays(todayKst(), -1);
     enter(
       detailApi({
-        detail: () => json(200, { ...DETAIL, firstWorkDate: todayKst(), workDates: [todayKst()] }),
+        detail: () => json(200, { ...DETAIL, firstWorkDate: yesterday, lastWorkDate: yesterday }),
       }),
     );
 
-    expect(await screen.findByRole('button', { name: '승인' })).toBeDisabled();
-    expect(screen.getByText('첫 작업일이 지나 승인할 수 없어요. 반려해 주세요.')).toBeVisible();
-    expect(screen.getByRole('button', { name: '반려' })).toBeEnabled();
+    await screen.findByRole('heading', { name: '사과 수확 일손 구합니다' });
+    expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
+  });
+
+  it('[JOB-04] Given 마지막 작업일이 오늘인 OPEN 공고, When 렌더, Then [내리기]가 있다', async () => {
+    enter(
+      detailApi({
+        detail: () => json(200, { ...DETAIL, firstWorkDate: todayKst(), lastWorkDate: todayKst() }),
+      }),
+    );
+
+    expect(await screen.findByRole('button', { name: '내리기' })).toBeEnabled();
   });
 
   it('[JOB-04] Given 상세 404, When 렌더, Then 3절 NOT_FOUND 빈 상태와 /admin/jobs 링크다', async () => {
@@ -188,81 +205,81 @@ describe('관리자 공고 상세 표시', () => {
   });
 });
 
-describe('관리자 공고 승인·반려', () => {
+describe('관리자 공고 내리기', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-04] Given [승인], When 단순 확인 모달에서 확인, Then POST approve 뒤 토스트와 /admin/jobs 이동이다', async () => {
+  it('[JOB-04] Given [내리기], When 모달을 열고 사유를 적어 "내리기", Then 모달 문구가 보이고 POST hide에 reason을 보내며 토스트 뒤 상세를 새로고침한다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
-    enter(detailApi({ sent }));
+    const { client, fetchMock } = enter(detailApi({ sent }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-    await user.click(await screen.findByRole('button', { name: '승인' }));
-    await user.click(dialog().getByRole('button', { name: '승인' }));
+    await user.click(await screen.findByRole('button', { name: '내리기' }));
+    expect(dialog('dialog').getByText('공고를 내릴까요?')).toBeVisible();
+    expect(
+      dialog('dialog').getByText(
+        '내리면 작성자 말고는 볼 수 없고, 진행 중인 지원과 제안은 모두 취소돼요. 되돌릴 수 없어요.',
+      ),
+    ).toBeVisible();
+    await user.type(
+      dialog('dialog').getByRole('textbox', { name: '내린 사유' }),
+      '부적절한 내용입니다.',
+    );
+    await user.click(dialog('dialog').getByRole('button', { name: '내리기' }));
 
-    expect(await screen.findByText('승인했어요')).toBeVisible();
-    await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));
-    expect(sent.map(({ method, url }) => `${method} ${url}`)).toEqual([
-      'POST /api/admin/jobs/101/approve',
+    expect(await screen.findByText('공고를 내렸어요')).toBeVisible();
+    expect(sent).toEqual([
+      expect.objectContaining({
+        method: 'POST',
+        url: '/api/admin/jobs/101/hide',
+        body: { reason: '부적절한 내용입니다.' },
+      }),
     ]);
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+    for (const queryKey of [['admin', 'jobs'], ['admin', 'job', 101], ['jobs']]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey });
+    }
+    expect(currentLocation()).toBe('/admin/jobs/101');
   });
 
-  it('[JOB-04] Given [반려], When 사유 없이 확인, Then 요청하지 않고 필수 문구다', async () => {
+  it('[JOB-04] Given 사유 입력이 비어 있음, When "내리기", Then 요청하지 않고 필드 아래에 필수 문구가 보인다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     enter(detailApi({ sent }));
 
-    await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
+    await user.click(await screen.findByRole('button', { name: '내리기' }));
+    await user.click(dialog('dialog').getByRole('button', { name: '내리기' }));
 
     expect(await dialog('dialog').findByText(REQUIRED)).toBeVisible();
     expect(sent).toEqual([]);
   });
 
-  it('[JOB-04] Given [반려], When 사유가 처리 사유 길이 밖, Then 요청하지 않고 5절 reason 문구다', async () => {
+  it('[JOB-04] Given 사유가 처리 사유 길이 밖, When "내리기", Then 요청하지 않고 reason 문구가 보인다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     enter(detailApi({ sent }));
 
-    await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.type(dialog('dialog').getByRole('textbox', { name: '반려 사유' }), '가');
-    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
+    await user.click(await screen.findByRole('button', { name: '내리기' }));
+    await user.type(dialog('dialog').getByRole('textbox', { name: '내린 사유' }), '가');
+    await user.click(dialog('dialog').getByRole('button', { name: '내리기' }));
 
     expect(await dialog('dialog').findByText(REASON_MESSAGE)).toBeVisible();
     expect(sent).toEqual([]);
   });
 
-  it('[JOB-04] Given [반려], When 사유를 넣고 확인, Then POST reject 본문에 reason이 있고 토스트와 /admin/jobs 이동이다', async () => {
+  it('[JOB-04] Given 내리기가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 [admin, job, id]가 무효화되고 이동하지 않는다', async () => {
     const user = userEvent.setup();
-    const sent: Sent[] = [];
-    enter(detailApi({ sent }));
-
-    await user.click(await screen.findByRole('button', { name: '반려' }));
-    await user.type(
-      dialog('dialog').getByRole('textbox', { name: '반려 사유' }),
-      '사진이 없습니다.',
-    );
-    await user.click(dialog('dialog').getByRole('button', { name: '반려' }));
-
-    expect(await screen.findByText('반려했어요')).toBeVisible();
-    await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));
-    expect(sent).toEqual([
-      expect.objectContaining({
-        method: 'POST',
-        url: '/api/admin/jobs/101/reject',
-        body: { reason: '사진이 없습니다.' },
-      }),
-    ]);
-  });
-
-  it('[JOB-04] Given 승인이 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 [admin, job, id]가 무효화되고 이동하지 않는다', async () => {
-    const user = userEvent.setup();
-    const { client, fetchMock } = enter(detailApi({ approve: failure(409, 'INVALID_STATE') }));
+    const { client, fetchMock } = enter(detailApi({ hide: failure(409, 'INVALID_STATE') }));
     const invalidate = vi.spyOn(client, 'invalidateQueries');
 
-    await user.click(await screen.findByRole('button', { name: '승인' }));
-    await user.click(dialog().getByRole('button', { name: '승인' }));
+    await user.click(await screen.findByRole('button', { name: '내리기' }));
+    await user.type(
+      dialog('dialog').getByRole('textbox', { name: '내린 사유' }),
+      '부적절한 내용입니다.',
+    );
+    await user.click(dialog('dialog').getByRole('button', { name: '내리기' }));
 
     expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));

@@ -23,8 +23,8 @@ const UNREAD_ITEM = {
 
 const READ_ITEM = {
   id: 2,
-  type: 'JOB_APPROVED',
-  message: '"배 적과" 공고가 승인되어 모집을 시작했습니다.',
+  type: 'JOB_HIDDEN',
+  message: '"배 적과" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요.',
   jobPostId: 102,
   read: true,
   createdAt: '2099-12-14T08:00:00+09:00',
@@ -151,6 +151,15 @@ describe('알림 /my/notifications', () => {
     expect(requestsOf(fetchMock).filter((request) => request.startsWith('POST'))).toEqual([]);
   });
 
+  it('[NOT-02] Given type이 JOB_HIDDEN인 알림, When 알림 목록, Then 내림 문구가 보이고 행을 누르면 /jobs/{jobPostId}로 이동한다', async () => {
+    enter(notificationsApi());
+
+    const row = await rowOf('"배 적과" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요.');
+    await userEvent.click(row);
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs/102'));
+  });
+
   it.each([403, 404, 500])(
     '[NOT-01] Given 읽음 요청이 %i, When 행 클릭, Then 토스트 없이 알림 경로로 이동한다',
     async (status) => {
@@ -221,7 +230,7 @@ describe('알림 /my/notifications', () => {
     const other = {
       ...UNREAD_ITEM,
       id: 3,
-      type: 'JOB_APPROVED',
+      type: 'JOB_HIDDEN',
       jobPostId: 102,
       message: '다른 알림',
     };

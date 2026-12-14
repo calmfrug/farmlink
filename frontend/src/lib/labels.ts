@@ -2,12 +2,11 @@ export type Tone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
 export type BadgeLabel = { label: string; tone: Tone };
 
 export const JOB_STATUS = {
-  PENDING: { label: '승인 대기', tone: 'warning' },
   OPEN: { label: '모집중', tone: 'success' },
   CLOSED: { label: '마감', tone: 'neutral' },
   COMPLETED: { label: '완료', tone: 'accent' },
-  REJECTED: { label: '반려', tone: 'danger' },
   CANCELED: { label: '취소', tone: 'neutral' },
+  HIDDEN: { label: '내림', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
 export const SEEKER_POST_STATUS = {

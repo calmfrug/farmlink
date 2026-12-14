@@ -16,16 +16,12 @@ describe('myJobActions', () => {
     },
   );
 
-  it.each<JobStatus>(['PENDING', 'REJECTED'])(
+  it.each<JobStatus>(['HIDDEN'])(
     '[JOB-01] Given status %s, When 판정, Then [지원자 관리]가 없다',
     (status) => {
       expect(myJobActions(job({ status }), '2026-12-01').applicants).toBe(false);
     },
   );
-
-  it('[JOB-05] Given status PENDING, When 판정, Then [취소]가 보인다', () => {
-    expect(myJobActions(job({ status: 'PENDING' }), '2026-12-30').cancel).toBe(true);
-  });
 
   it('[JOB-05] (E-16) Given status OPEN이고 todayKst()가 lastWorkDate와 같음, When 판정, Then [취소]가 보이고 다음 날이면 없다', () => {
     expect(myJobActions(job({ status: 'OPEN' }), LAST).cancel).toBe(true);
@@ -38,7 +34,7 @@ describe('myJobActions', () => {
     expect(myJobActions(job({ status: 'CLOSED' }), '2026-12-25').cancel).toBe(false);
   });
 
-  it.each<JobStatus>(['COMPLETED', 'CANCELED', 'REJECTED'])(
+  it.each<JobStatus>(['COMPLETED', 'CANCELED', 'HIDDEN'])(
     '[JOB-05] Given status %s이고 todayKst() <= lastWorkDate, When 판정, Then [취소]가 없다',
     (status) => {
       expect(myJobActions(job({ status }), '2026-12-01').cancel).toBe(false);
