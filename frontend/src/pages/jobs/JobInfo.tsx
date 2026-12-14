@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
+import { KakaoMap } from '../../components/map/KakaoMap';
 import { PageHeader } from '../../components/PageHeader';
 import { ReportModal } from '../../components/ReportModal';
 import { CARD as CARD_BASE } from '../../components/styles';
@@ -60,6 +61,17 @@ export function JobInfo({ job, children }: { job: JobDetail; children?: ReactNod
             ['설명', <span className="whitespace-pre-line">{job.description ?? '-'}</span>],
           ]}
         />
+        {job.latitude != null && job.longitude != null && (
+          <section aria-label="작업 장소 위치" className="flex flex-col gap-2">
+            <h2 className="text-sm text-fg-neutral-subtle">작업 장소 위치</h2>
+            <KakaoMap
+              center={{ lat: job.latitude, lng: job.longitude }}
+              level={4}
+              marker={{ lat: job.latitude, lng: job.longitude }}
+              readOnly
+            />
+          </section>
+        )}
       </section>
       <section aria-label="근무 조건" className={`${CARD} flex flex-col gap-4`}>
         <Facts

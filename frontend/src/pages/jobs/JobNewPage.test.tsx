@@ -1,7 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { addressResult, installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
   currentLocation,
   json,
@@ -11,6 +13,21 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
+
+vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
+
+const LOCATION_REQUIRED = '작업 장소 위치를 정하세요. 주소를 검색하거나 지도에서 핀을 고르세요.';
+const NO_RESULT =
+  '검색 결과가 없어요. 다른 주소나 장소 이름으로 찾거나 지도를 눌러 위치를 정하세요.';
+const FOUND = addressResult('경북 안동시 임동면 사과로 12', 128.725678, 36.56789);
+
+let fake: KakaoFake;
+
+beforeEach(() => {
+  vi.mocked(loadKakaoMaps).mockReset();
+  fake = installKakaoFake();
+  fake.addressResults = [FOUND];
+});
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const END_TIME = '종료 시간은 시작 시간보다 늦어야 합니다.';
@@ -106,7 +123,27 @@ async function loaded(): Promise<void> {
   await screen.findByRole('option', { name: '수확' });
 }
 
+async function searchAndPick(user: UserEvent, query = '안동 사과로'): Promise<void> {
+  await user.type(screen.getByLabelText('주소 검색'), query);
+  await user.click(screen.getByRole('button', { name: '검색' }));
+  const results = await screen.findByRole('list', { name: '검색 결과' });
+  await user.click(within(results).getByRole('button'));
+}
+
+function pin(): HTMLElement {
+  return screen.getByTestId('kakao-pin');
+}
+
+function locationGroup(): HTMLElement {
+  return screen.getByRole('group', { name: '작업 장소 위치' });
+}
+
 async function fillAllButDates(user: UserEvent): Promise<void> {
+  await fillWithoutLocation(user);
+  await searchAndPick(user);
+}
+
+async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), CREATED.title);
   await user.selectOptions(screen.getByLabelText('지역'), '47');
   await user.selectOptions(screen.getByLabelText('작물'), 'APPLE');
@@ -202,6 +239,8 @@ describe('공고 등록 /jobs/new', () => {
       cropCode: 'APPLE',
       workTypeCode: 'HARVEST',
       address: CREATED.address,
+      latitude: 36.56789,
+      longitude: 128.725678,
       workDates: ['2026-12-15', '2026-12-17'],
       startTime: '08:00',
       endTime: '17:00',
@@ -209,6 +248,116 @@ describe('공고 등록 /jobs/new', () => {
       dailyWage: 120000,
       description: '점심 제공',
     });
+  });
+
+  it('[JOB-01] Given 공고 등록 폼, When 주소 검색어를 넣고 [검색]해 결과를 고름, Then 핀과 좌표가 그 점이고 address 입력이 비어 있었다면 그 주소로 채워진다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+
+    await searchAndPick(user);
+
+    expect(pin()).toHaveAttribute('data-lat', '36.56789');
+    expect(pin()).toHaveAttribute('data-lng', '128.725678');
+    expect(screen.getByLabelText('주소')).toHaveValue('경북 안동시 임동면 사과로 12');
+    expect(fake.addressQueries).toEqual(['안동 사과로']);
+  });
+
+  it('[JOB-01] Given address에 이미 글을 쓴 폼, When 검색 결과를 고름, Then address는 그대로이고 좌표만 바뀐다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await user.type(screen.getByLabelText('주소'), '내가 쓴 주소');
+
+    await searchAndPick(user);
+
+    expect(screen.getByLabelText('주소')).toHaveValue('내가 쓴 주소');
+    expect(pin()).toHaveAttribute('data-lat', '36.56789');
+  });
+
+  it('[JOB-01] Given 주소 검색 결과가 없는 검색어, When [검색], Then 장소 이름 검색을 한 번 더 부르고 둘 다 없으면 안내 문구가 보인다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    fake.addressResults = [];
+
+    await user.type(screen.getByLabelText('주소 검색'), '없는 곳');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    expect(await screen.findByText(NO_RESULT)).toBeVisible();
+    expect(fake.addressQueries).toEqual(['없는 곳']);
+    expect(fake.placeQueries).toEqual(['없는 곳']);
+  });
+
+  it('[JOB-01] Given 주소 검색 결과가 없고 장소 이름 결과가 있음, When [검색], Then 장소 결과를 골라 위치를 정한다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    fake.addressResults = [];
+    fake.placeResults = [
+      {
+        place_name: '임동 사과농원',
+        address_name: '경북 안동시 임동면 1',
+        road_address_name: '',
+        x: '128.7',
+        y: '36.5',
+      },
+    ];
+
+    await user.type(screen.getByLabelText('주소 검색'), '사과농원');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    await user.click(await screen.findByRole('button', { name: /임동 사과농원/ }));
+
+    expect(pin()).toHaveAttribute('data-lat', '36.5');
+    expect(screen.getByLabelText('주소')).toHaveValue('경북 안동시 임동면 1');
+  });
+
+  it('[JOB-01] Given 핀이 정해진 폼, When 지도를 누르거나 핀을 끎, Then 좌표만 바뀌고 address 입력은 그대로다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await searchAndPick(user);
+
+    act(() => fake.clickMap(35.1234567, 127.5));
+    expect(pin()).toHaveAttribute('data-lat', '35.123457');
+    expect(pin()).toHaveAttribute('data-lng', '127.5');
+    act(() => fake.dragPin(34.5, 126.25));
+
+    expect(screen.getByLabelText('주소')).toHaveValue('경북 안동시 임동면 사과로 12');
+    expect(pin()).toHaveAttribute('data-lat', '34.5');
+    expect(pin()).toHaveAttribute('data-lng', '126.25');
+  });
+
+  it('[JOB-01] Given 핀을 정하지 않은 폼, When [등록], Then 위치 묶음 아래에 위치 필수 문구가 보이고 요청을 보내지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillWithoutLocation(user);
+    await user.click(dateButton('2026-12-15'));
+
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    expect(locationGroup()).toHaveAccessibleDescription(LOCATION_REQUIRED);
+    expect(createBodies(fetchMock)).toHaveLength(0);
+  });
+
+  it('[JOB-01] Given 서버가 400(field latitude)을 돌려줌, When 등록, Then 위치 묶음 아래에 서버 메시지가 보인다', async () => {
+    const user = setupUser();
+    enter(
+      newJobApi({
+        create: failure(400, 'INVALID_INPUT', [
+          { field: 'latitude', message: '위도는 33.0~38.7 사이로 입력하세요.' },
+        ]),
+      }),
+    );
+    await loaded();
+
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() =>
+      expect(locationGroup()).toHaveAccessibleDescription('위도는 33.0~38.7 사이로 입력하세요.'),
+    );
   });
 
   it('[JOB-01] Given 올바르게 입력하고 사진 없음, When [등록], Then 토스트 "공고를 올렸어요"가 뜨고 /my/jobs로 이동한다', async () => {
@@ -244,6 +393,7 @@ describe('공고 등록 /jobs/new', () => {
       expect(screen.getByLabelText(label)).toHaveAccessibleDescription(REQUIRED);
     }
     expect(screen.getByLabelText('제목')).toHaveFocus();
+    expect(locationGroup()).toHaveAccessibleDescription(LOCATION_REQUIRED);
     expect(createBodies(fetchMock)).toHaveLength(0);
   });
 

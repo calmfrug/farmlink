@@ -173,6 +173,12 @@ export const workDatesRule: Rule<readonly string[]> = (value) => {
     : null;
 };
 
+export const LOCATION_REQUIRED_MESSAGE =
+  '작업 장소 위치를 정하세요. 주소를 검색하거나 지도에서 핀을 고르세요.';
+
+export const locationRule: Rule<number | null> = (value) =>
+  value === null ? LOCATION_REQUIRED_MESSAGE : null;
+
 export const desiredWageRule: Rule<string> = (value) =>
   intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
     ? null

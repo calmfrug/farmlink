@@ -4,6 +4,7 @@ import type { CodeGroup, CodeOption } from '../../api/hooks/useCodes';
 import { CodeSelectField } from '../../components/CodeSelectField';
 import { Input } from '../../components/Input';
 import { JobCalendar } from '../../components/JobCalendar';
+import { LocationPicker } from '../../components/map/LocationPicker';
 import { Textarea } from '../../components/Textarea';
 import { LIMITS } from '../../lib/limits';
 import type { Dependents, Form } from '../../lib/useForm';
@@ -13,6 +14,7 @@ import {
   descriptionRule,
   endTimeRule,
   headcountRule,
+  locationRule,
   required,
   titleRule,
   workDatesRule,
@@ -25,6 +27,8 @@ export type JobFormValues = {
   cropCode: string;
   workTypeCode: string;
   address: string;
+  latitude: number | null;
+  longitude: number | null;
   workDates: string[];
   startTime: string;
   endTime: string;
@@ -42,6 +46,8 @@ export const EMPTY_JOB_FORM: JobFormValues = {
   cropCode: '',
   workTypeCode: '',
   address: '',
+  latitude: null,
+  longitude: null,
   workDates: [],
   startTime: '',
   endTime: '',
@@ -56,6 +62,8 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
   cropCode: [required],
   workTypeCode: [required],
   address: [addressRule],
+  latitude: [locationRule],
+  longitude: [locationRule],
   workDates: [workDatesRule],
   startTime: [required],
   endTime: [required, endTimeRule],
@@ -64,15 +72,27 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
   description: [descriptionRule],
 };
 
+export const JOB_EDIT_FORM_RULES: Rules<JobFormValues> = {
+  ...JOB_FORM_RULES,
+  latitude: [],
+  longitude: [],
+};
+
 export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = { startTime: ['endTime'] };
 
 export function createBody(values: JobFormValues): JobCreateRequest {
+  const { latitude, longitude } = values;
+  if (latitude === null || longitude === null) {
+    throw new Error('위치를 정한 뒤에만 공고를 만들 수 있습니다.');
+  }
   const body: JobCreateRequest = {
     title: values.title,
     regionCode: values.regionCode,
     cropCode: values.cropCode,
     workTypeCode: values.workTypeCode,
     address: values.address,
+    latitude,
+    longitude,
     workDates: values.workDates,
     startTime: values.startTime,
     endTime: values.endTime,
@@ -121,7 +141,7 @@ function CodeSelect({
 }
 
 export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
-  const text = (key: Exclude<keyof JobFormValues, 'workDates'>) => ({
+  const text = (key: Exclude<keyof JobFormValues, 'workDates' | 'latitude' | 'longitude'>) => ({
     name: key,
     disabled: restricted,
     value: form.values[key],
@@ -146,6 +166,19 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
         ))}
       </div>
       <Input label="주소" {...text('address')} />
+      <LocationPicker
+        name="latitude"
+        latitude={form.values.latitude}
+        longitude={form.values.longitude}
+        address={form.values.address}
+        disabled={restricted}
+        error={form.errors.latitude ?? form.errors.longitude}
+        onLocate={(latitude, longitude) => {
+          form.change('latitude', latitude);
+          form.change('longitude', longitude);
+        }}
+        onAddress={(address) => form.change('address', address)}
+      />
       <JobCalendar
         name="workDates"
         selected={form.values.workDates}
