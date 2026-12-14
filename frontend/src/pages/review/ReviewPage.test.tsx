@@ -126,7 +126,7 @@ describe('평가 /applications/:id/review 표시', () => {
     enter(reviewApi());
 
     const form = await screen.findByRole('form', { name: '평가 작성' });
-    expect(within(form).getAllByText('*')).toHaveLength(1);
+    expect(form.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
     expect(within(form).getByRole('radiogroup', { name: '별점' })).toBeVisible();
     expect(within(form).queryByText('선택')).not.toBeInTheDocument();
   });

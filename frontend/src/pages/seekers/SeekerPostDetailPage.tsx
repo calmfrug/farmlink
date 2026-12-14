@@ -4,6 +4,7 @@ import { useSeekerPostDetail, type SeekerPostDetail } from '../../api/hooks/useS
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
+import { PageHeader } from '../../components/PageHeader';
 import { NotFound } from '../../components/NotFound';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { OfferModal } from '../../components/seeker/OfferModal';
@@ -28,29 +29,30 @@ function SeekerPostView({ post }: { post: SeekerPostDetail }) {
       <Link to="/seekers" className={`self-start text-sm ${LINK}`}>
         목록으로
       </Link>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col items-start gap-2">
-          <Badge {...SEEKER_POST_STATUS[post.status]} />
-          <h1 className="text-[26px] font-bold leading-[35px] text-fg-neutral">{post.title}</h1>
-        </div>
-        <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
-          {ownerActions && (
-            <>
-              <LinkButton to={`/seekers/${post.id}/edit`} variant="outline">
-                수정
-              </LinkButton>
-              <Button variant="secondary" onClick={() => setModal('close')}>
-                마감
+      <PageHeader
+        title={post.title}
+        badge={<Badge {...SEEKER_POST_STATUS[post.status]} />}
+        badgeAbove
+        action={
+          <div className="flex gap-2 max-md:w-full max-md:[&>*]:flex-1">
+            {ownerActions && (
+              <>
+                <LinkButton to={`/seekers/${post.id}/edit`} variant="outline">
+                  수정
+                </LinkButton>
+                <Button variant="secondary" onClick={() => setModal('close')}>
+                  마감
+                </Button>
+              </>
+            )}
+            {post.offerable && (
+              <Button size="lg" onClick={() => setModal('offer')}>
+                일 제안 보내기
               </Button>
-            </>
-          )}
-          {post.offerable && (
-            <Button size="lg" onClick={() => setModal('offer')}>
-              일 제안 보내기
-            </Button>
-          )}
-        </div>
-      </div>
+            )}
+          </div>
+        }
+      />
       {post.status === 'OPEN' && !post.inProgress && (
         <p className="rounded-xl bg-bg-neutral-weak px-4 py-3 text-sm text-fg-neutral">
           날짜가 모두 지난 구직 글이에요.

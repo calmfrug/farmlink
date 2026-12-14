@@ -90,7 +90,7 @@ describe('가입 화면', () => {
     const form = await screen.findByRole('form', { name: '가입' });
     expect(within(form).getAllByText('선택')).toHaveLength(1);
     expect(within(form).getByLabelText(/^지역/)).toBeVisible();
-    expect(within(form).queryByText('*')).not.toBeInTheDocument();
+    expect(form.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(0);
   });
   it('[MEM-01] Given 가입 화면에서 동의 체크박스 두 개를 체크, When 유효한 email, password, name, phone 제출, Then POST /api/auth/signup 뒤 /login?signup=1로 이동하고 me 캐시는 그대로 비로그인이다', async () => {
     const { handle, bodies } = signupAnswering();

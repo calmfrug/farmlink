@@ -409,6 +409,17 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(screen.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
+  it('[MEM-06] Given [수정]의 이름, 연락처, 지역, 수정 사유 중 필수는 이름과 수정 사유(연락처는 비우면 null이라 선택), When 모달 렌더, Then 이름과 수정 사유에만 *가 붙고 "선택"은 없다', async () => {
+    enter(detailApi());
+    const { dialog } = await openModal('수정');
+
+    expect(dialog.getByLabelText('이름')).toBeRequired();
+    expect(dialog.getByLabelText('수정 사유')).toBeRequired();
+    expect(dialog.getByLabelText('연락처')).not.toBeRequired();
+    expect(screen.getByRole('dialog').querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
+    expect(dialog.queryByText('선택')).not.toBeInTheDocument();
+  });
+
   it('[MEM-06] Given [수정], When name만 바꾸고 reason을 넣어 저장, Then PATCH /api/admin/members/{id} 본문에 name과 reason만 있다. reason이 없으면 요청하지 않는다', async () => {
     const sent: Sent[] = [];
     enter(detailApi({ sent }));

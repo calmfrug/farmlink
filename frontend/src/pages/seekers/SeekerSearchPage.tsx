@@ -16,7 +16,7 @@ import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
-import { CARD, PAGE, TRANSITION } from '../../components/styles';
+import { CARD, CARD_BASE, PAGE, TRANSITION } from '../../components/styles';
 import { formatWon } from '../../lib/format';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
@@ -152,7 +152,7 @@ function FilterBar({
 
 function SeekerPostCard({ post }: { post: SeekerPostSummary }) {
   return (
-    <li className={`${CARD} relative gap-1.5 hover:bg-bg-neutral-weak ${TRANSITION}`}>
+    <li className={`${CARD_BASE} relative gap-1.5 hover:bg-bg-neutral-weak ${TRANSITION}`}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-lg font-semibold text-fg-neutral">
           <Link

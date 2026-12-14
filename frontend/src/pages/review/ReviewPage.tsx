@@ -11,7 +11,7 @@ import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
 import { PageHeader } from '../../components/PageHeader';
-import { RequiredMark } from '../../components/RequiredMark';
+import { RequiredGroup } from '../../components/RequiredGroup';
 import { FORM_PAGE } from '../../components/styles';
 import { StarRating } from '../../components/StarRating';
 import { StatusPage } from '../../components/StatusPage';
@@ -123,18 +123,14 @@ function ReviewForm({
     <form aria-label="평가 작성" noValidate onSubmit={submit} className="flex flex-col gap-6">
       {effective !== 'form' && <FormErrorBox message={NOTICE[effective]} />}
       {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <div className="flex flex-col gap-2">
-        <p className="text-sm font-medium text-fg-neutral">
-          별점
-          <RequiredMark />
-        </p>
+      <RequiredGroup label="별점" className="flex flex-col gap-2">
         <StarRating
           value={form.values.rating}
           onChange={(rating) => form.change('rating', rating)}
           disabled={locked}
           error={form.errors.rating}
         />
-      </div>
+      </RequiredGroup>
       <Textarea
         label="평가 내용"
         name="comment"

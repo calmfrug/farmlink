@@ -80,6 +80,7 @@ export function ProfileForm({
       <Input label="이메일" name="email" type="email" readOnly value={me.email ?? ''} />
       <Input
         label="이름"
+        mark="required"
         name="name"
         autoComplete="name"
         value={form.values.name}
@@ -98,7 +99,6 @@ export function ProfileForm({
       <div className="flex flex-col gap-4">
         <Select
           label="지역"
-          mark="optional"
           name="regionCode"
           value={form.values.regionCode}
           onChange={(event) => form.change('regionCode', event.target.value)}

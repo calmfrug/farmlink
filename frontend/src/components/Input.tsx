@@ -34,8 +34,18 @@ export function Input({
     >
       {(control) => (
         <TextField.Root size={size} variant="outline">
-          <TextField.Input {...rest} {...control} />
-          {suffix !== undefined && <TextField.SuffixText>{suffix}</TextField.SuffixText>}
+          <TextField.Input
+            {...rest}
+            {...control}
+            aria-describedby={
+              suffix === undefined
+                ? control['aria-describedby']
+                : [control['aria-describedby'], `${control.id}-suffix`].filter(Boolean).join(' ')
+            }
+          />
+          {suffix !== undefined && (
+            <TextField.SuffixText id={`${control.id}-suffix`}>{suffix}</TextField.SuffixText>
+          )}
         </TextField.Root>
       )}
     </Field>

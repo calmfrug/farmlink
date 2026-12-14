@@ -162,6 +162,13 @@ describe('구직자 찾기 /seekers', () => {
     }
   });
 
+  it('[SEK-02] Given 희망 일당 입력, When 포커스, Then 보조기술에 "원 이하"가 설명으로 전달된다', async () => {
+    enter('/seekers');
+    await card(FIRST.title);
+
+    expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription('원 이하');
+  });
+
   it('[SEK-02] Given 희망 일당이 음수, When 검색, Then 5절 maxWage 문구가 보이고 URL이 바뀌지 않는다', async () => {
     const user = userEvent.setup();
     enter('/seekers');

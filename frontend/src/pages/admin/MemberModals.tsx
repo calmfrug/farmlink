@@ -183,6 +183,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Input
           label="이름"
+          mark="required"
           name="name"
           value={form.values.name}
           disabled={update.isPending}
@@ -202,7 +203,6 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
         <div className="flex flex-col gap-4">
           <Select
             label="지역"
-            mark="optional"
             name="regionCode"
             value={form.values.regionCode}
             disabled={update.isPending}
@@ -225,6 +225,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
         </div>
         <Textarea
           label="수정 사유"
+          mark="required"
           name="reason"
           value={form.values.reason}
           disabled={update.isPending}
