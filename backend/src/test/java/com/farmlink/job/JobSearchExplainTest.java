@@ -109,6 +109,21 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-08] 1만 건 시드에서 distanceAsc 목록 쿼리의 j 행도 위치 인덱스의 range다")
+  void distanceAscListUsesLocationIndexRange() throws SQLException {
+    Map<String, Object> list = listParams(null, null, null);
+    list.put("location", location());
+    list.put("orderBy", "distance_m ASC, j.id DESC");
+
+    List<Map<String, Object>> plan = explain("search", list);
+
+    assertThat(table(plan, "j"))
+        .as(plan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+  }
+
+  @Test
   @DisplayName("1만 건 시드에서 지역+기간 목록 쿼리는 지역 + 기간 조건 인덱스를 쓴다")
   void regionPeriodListUsesRegionIndex() throws SQLException {
     List<Map<String, Object>> plan =
