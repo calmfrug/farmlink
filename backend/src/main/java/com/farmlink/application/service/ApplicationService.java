@@ -16,6 +16,7 @@ import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
+import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicantHistory;
 import com.farmlink.application.dto.ApplicationItem;
@@ -51,7 +52,6 @@ import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.dto.SettlementItem;
 import com.farmlink.settlement.service.SettlementService;
-import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -84,7 +84,6 @@ public class ApplicationService {
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int NOTICE_BEFORE_DAYS = 2;
-  private static final int CHECKIN_CODE_BOUND = 1_000_000;
   private static final DateTimeFormatter WORK_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d");
 
   private final ApplicationMapper mapper;
@@ -92,10 +91,10 @@ public class ApplicationService {
   private final MemberService memberService;
   private final SettlementService settlementService;
   private final NotificationService notificationService;
+  private final ApplicationBackfillService backfillService;
   private final MemberBlockPolicy blockPolicy;
   private final ApplicationItemConverter converter;
   private final Clock clock;
-  private final SecureRandom random = new SecureRandom();
 
   public ApplicationService(
       ApplicationMapper mapper,
@@ -103,6 +102,7 @@ public class ApplicationService {
       MemberService memberService,
       SettlementService settlementService,
       NotificationService notificationService,
+      ApplicationBackfillService backfillService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       ApplicationItemConverter converter,
       Clock clock) {
@@ -111,6 +111,7 @@ public class ApplicationService {
     this.memberService = memberService;
     this.settlementService = settlementService;
     this.notificationService = notificationService;
+    this.backfillService = backfillService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
     this.converter = converter;
     this.clock = clock;
@@ -199,15 +200,19 @@ public class ApplicationService {
     }
     JobPost job = jobService.lockForUpdate(found.getJobPostId());
     canceledBy(found, job, actorId);
-    memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
-    JobApplication application = mapper.findByIdForUpdate(applicationId);
-    CanceledBy canceledBy = canceledBy(application, job, actorId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<WaitingApplication> waiting = findWaiting(applicationId, job, now.toLocalDate());
+    List<Long> memberIds = new ArrayList<>(List.of(found.getApplicantId(), job.getPosterId()));
+    waiting.forEach(candidate -> memberIds.add(candidate.applicantId()));
+    memberService.lockForShare(memberIds);
+    JobApplication application = lockApplications(applicationId, waiting);
+    CanceledBy canceledBy = canceledBy(application, job, actorId);
     if (application.getStatus() == ApplicationStatus.ACCEPTED) {
       if (now.toLocalDate().isAfter(job.getLastWorkDate())) {
         throw new BusinessException(ErrorCode.INVALID_STATE);
       }
       cancelAccepted(application, job, canceledBy, reason, now);
+      backfillService.acceptWaiting(job, waiting, now.toLocalDate(), now);
     } else if (application.getStatus() == ApplicationStatus.APPLIED) {
       mapper.cancel(applicationId, canceledBy, now, reason);
     } else {
@@ -219,6 +224,30 @@ public class ApplicationService {
     return canceledBy == CanceledBy.APPLICANT
         ? converter.toWorkerItem(row, today(), workDates)
         : converter.toPosterItem(row, today(), workDates);
+  }
+
+  private List<WaitingApplication> findWaiting(Long applicationId, JobPost job, LocalDate today) {
+    JobApplication current = mapper.findById(applicationId);
+    if (current.getStatus() != ApplicationStatus.ACCEPTED
+        || !today.isBefore(job.getFirstWorkDate())) {
+      return List.of();
+    }
+    List<LocalDate> freedDates = jobService.findFullDates(job, mapper.findWorkDates(applicationId));
+    return freedDates.isEmpty() ? List.of() : backfillService.findWaiting(job.getId(), freedDates);
+  }
+
+  private JobApplication lockApplications(Long applicationId, List<WaitingApplication> waiting) {
+    Set<Long> ids = new TreeSet<>();
+    ids.add(applicationId);
+    waiting.forEach(candidate -> ids.add(candidate.id()));
+    JobApplication application = null;
+    for (Long id : ids) {
+      JobApplication locked = mapper.findByIdForUpdate(id);
+      if (id.equals(applicationId)) {
+        application = locked;
+      }
+    }
+    return application;
   }
 
   private void notifyCanceled(JobApplication application, JobPost job, CanceledBy canceledBy) {
@@ -468,16 +497,10 @@ public class ApplicationService {
 
   private void insertSchedules(Long applicationId, Long workerId, List<LocalDate> workDates) {
     try {
-      List<NewSchedule> schedules =
-          workDates.stream().map(workDate -> new NewSchedule(workDate, newCheckinCode())).toList();
-      mapper.insertSchedules(applicationId, workerId, schedules);
+      mapper.insertSchedules(applicationId, workerId, NewSchedule.forDates(workDates));
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.SCHEDULE_CONFLICT);
     }
-  }
-
-  private String newCheckinCode() {
-    return "%06d".formatted(random.nextInt(CHECKIN_CODE_BOUND));
   }
 
   private void requireAcceptable(JobPost job, List<LocalDate> workDates, LocalDate today) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.block.MemberBlockPolicy;
@@ -85,6 +86,7 @@ class ApplicationCancelAppliedOfWorkerServiceTest extends IntegrationTestBase {
         memberService,
         settlementService,
         mock(NotificationService.class),
+        mock(ApplicationBackfillService.class),
         new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
         new ApplicationItemConverter(),
         FIXED);

@@ -1,0 +1,267 @@
+package com.farmlink.application;
+
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.web.servlet.MockMvc;
+
+class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
+
+  private static final int ROUNDS = 10;
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+
+  @Autowired MockMvc mockMvc;
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder encoder;
+
+  private long posterId;
+  private long aId;
+  private long bId;
+  private long cId;
+  private LocalDate today;
+  private MockHttpSession poster;
+  private MockHttpSession workerA;
+  private MockHttpSession admin;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    doReturn(NOW).when(clock).instant();
+    today = LocalDate.now(clock);
+    posterId = MemberFixture.insert(jdbc, encoder, "bf-poster@farm.com", "USER", "ACTIVE");
+    aId = MemberFixture.insert(jdbc, encoder, "bf-a@farm.com", "USER", "ACTIVE");
+    bId = MemberFixture.insert(jdbc, encoder, "bf-b@farm.com", "USER", "ACTIVE");
+    cId = MemberFixture.insert(jdbc, encoder, "bf-c@farm.com", "USER", "ACTIVE");
+    MemberFixture.insert(jdbc, encoder, "bf-admin@farm.com", "ADMIN", "ACTIVE");
+    poster = login("bf-poster@farm.com");
+    workerA = login("bf-a@farm.com");
+    admin = login("bf-admin@farm.com");
+  }
+
+  @AfterEach
+  void cleanUp() {
+    jdbc.update("DELETE FROM notification");
+    jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application_date");
+    jdbc.update("DELETE FROM job_application");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update(
+        "DELETE FROM member_history WHERE member_id IN (SELECT id FROM member WHERE email LIKE"
+            + " 'bf-%@farm.com') OR admin_id IN (SELECT id FROM member WHERE email LIKE"
+            + " 'bf-%@farm.com')");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'bf-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] 취소로 난 자리를 대기 지원 B와 구인자가 직접 수락하는 C가 함께 노리면 수락 인원은 모집 인원을 넘지 않고 정확히 하나만 그 자리를 얻는다")
+  void backfillVersusDirectAccept() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      LocalDate d1 = today.plusDays(2L + 2 * round);
+      LocalDate d2 = d1.plusDays(1);
+      long jobId = job(1, d1, d2);
+      long a = accepted(jobId, aId, d1);
+      long b = applied(jobId, bId, d1);
+      long c = applied(jobId, cId, d1);
+
+      List<String> results = race(call("cancel", a, workerA), call("accept", c, poster));
+
+      assertThat(results.get(0)).isEqualTo("200");
+      assertThat(results.get(1)).isIn("200", "409 HEADCOUNT_FULL", "409 INVALID_STATE");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? AND work_date = ?",
+                  Integer.class,
+                  jobId,
+                  d1))
+          .isEqualTo(1);
+      List<String> statuses = List.of(statusOf(b), statusOf(c));
+      assertThat(statuses.stream().filter("ACCEPTED"::equals).count()).isEqualTo(1);
+      assertThat(statuses).contains("APPLIED");
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] 후보 B의 지원자 정지와 A의 취소를 동시에 보내면 교착 없이 B는 ACCEPTED 아니면 CANCELED(SYSTEM)이고 근무가 B의 상태와 맞는다")
+  void backfillVersusSuspend() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      jdbc.update("UPDATE member SET status = 'ACTIVE' WHERE id = ?", bId);
+      LocalDate d1 = today.plusDays(2L + 2 * round);
+      long jobId = job(1, d1);
+      long a = accepted(jobId, aId, d1);
+      long b = applied(jobId, bId, d1);
+
+      List<String> results = race(call("cancel", a, workerA), suspend(bId));
+
+      assertThat(results).containsExactly("200", "200");
+      int schedules =
+          jdbc.queryForObject(
+              "SELECT COUNT(*) FROM work_schedule WHERE application_id = ?", Integer.class, b);
+      String status = statusOf(b);
+      assertThat(status).isIn("ACCEPTED", "CANCELED");
+      assertThat(schedules).isEqualTo(status.equals("ACCEPTED") ? 1 : 0);
+      if (status.equals("CANCELED")) {
+        assertThat(
+                jdbc.queryForObject(
+                    "SELECT canceled_by FROM job_application WHERE id = ?", String.class, b))
+            .isEqualTo("SYSTEM");
+      }
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] 후보 B가 같은 날짜의 다른 공고 수락과 A의 취소를 동시에 받으면 B의 근무는 한 공고에만 있고 다른 쪽은 SCHEDULE_CONFLICT 또는 건너뜀이다")
+  void backfillVersusOtherJobAccept() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      LocalDate d1 = today.plusDays(2L + 2 * round);
+      long jobId = job(1, d1);
+      long a = accepted(jobId, aId, d1);
+      long b = applied(jobId, bId, d1);
+      long otherJob = job(1, d1);
+      long otherApplication = applied(otherJob, bId, d1);
+
+      List<String> results =
+          race(call("cancel", a, workerA), call("accept", otherApplication, poster));
+
+      assertThat(results.get(0)).isEqualTo("200");
+      assertThat(results.get(1)).isIn("200", "409 SCHEDULE_CONFLICT");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM work_schedule WHERE worker_id = ? AND work_date = ?",
+                  Integer.class,
+                  bId,
+                  d1))
+          .isEqualTo(1);
+      assertThat(
+              List.of(statusOf(b), statusOf(otherApplication)).stream()
+                  .filter("ACCEPTED"::equals)
+                  .count())
+          .isEqualTo(1);
+    }
+  }
+
+  private List<String> race(Callable<String> first, Callable<String> second) throws Exception {
+    CountDownLatch start = new CountDownLatch(1);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<String> one =
+          executor.submit(() -> {
+            start.await();
+            return first.call();
+          });
+      Future<String> two =
+          executor.submit(() -> {
+            start.await();
+            return second.call();
+          });
+      start.countDown();
+      return List.of(one.get(), two.get());
+    }
+  }
+
+  private Callable<String> call(String action, long applicationId, MockHttpSession session) {
+    return () -> result(post("/api/applications/{id}/" + action, applicationId), session, null);
+  }
+
+  private Callable<String> suspend(long memberId) {
+    return () ->
+        result(
+            post("/api/admin/members/" + memberId + "/suspend"),
+            admin,
+            "{\"reason\":\"허위 정보로 가입한 사실이 확인됨\"}");
+  }
+
+  private String result(
+      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder,
+      MockHttpSession session,
+      String body)
+      throws Exception {
+    var request = withToken(builder).session(session);
+    if (body != null) {
+      request.contentType(MediaType.APPLICATION_JSON).content(body);
+    }
+    var response = mockMvc.perform(request).andReturn().getResponse();
+    if (response.getStatus() == 200) {
+      return "200";
+    }
+    String content = response.getContentAsString();
+    for (String code : List.of("INVALID_STATE", "HEADCOUNT_FULL", "SCHEDULE_CONFLICT")) {
+      if (content.contains(code)) {
+        return response.getStatus() + " " + code;
+      }
+    }
+    return response.getStatus() + " " + content;
+  }
+
+  private long job(int headcount, LocalDate... dates) {
+    long jobId =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(dates));
+    jdbc.update("UPDATE job_post SET headcount = ? WHERE id = ?", headcount, jobId);
+    return jobId;
+  }
+
+  private long accepted(long jobId, long workerId, LocalDate date) {
+    long id = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED", List.of(date));
+    jdbc.update(
+        "UPDATE job_application SET accepted_at = '2031-03-25 10:00:00', decided_at ="
+            + " '2031-03-25 10:00:00' WHERE id = ?",
+        id);
+    WorkScheduleFixture.pending(jdbc, id, workerId, date);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        date);
+    return id;
+  }
+
+  private long applied(long jobId, long workerId, LocalDate date) {
+    return ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", List.of(date));
+  }
+
+  private String statusOf(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT status FROM job_application WHERE id = ?", String.class, applicationId);
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+}

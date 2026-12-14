@@ -512,6 +512,49 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     expect(detailRequests(fetchMock)).toBe(2);
   });
 
+  it('[APP-05] Given ACCEPTED [수락 취소] 성공, When 응답, Then 지원자 목록과 상단 수락 현황이 다시 요청되고 새 응답의 ACCEPTED 행이 보인다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const before = applicantsApi({ sent });
+    const after = applicantsApi({
+      sent,
+      detail: {
+        ...DETAIL,
+        dateSlots: [
+          { workDate: '2099-12-10', acceptedCount: 3, remaining: 0 },
+          { workDate: '2099-12-12', acceptedCount: 3, remaining: 0 },
+          { workDate: '2099-12-15', acceptedCount: 0, remaining: 3 },
+        ],
+      },
+      applicants: [
+        {
+          ...APPLIED,
+          status: 'ACCEPTED',
+          applicant: { ...APPLIED.applicant, phone: '010-0000-0006' },
+        },
+      ],
+    });
+    let canceled = false;
+    const { fetchMock } = enter((request) => {
+      if (request.method === 'POST' && request.url === '/api/applications/31/cancel') {
+        canceled = true;
+      }
+      return (canceled ? after : before)(request);
+    });
+    const cells = within(await row('최민수'));
+
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    const dialog = within(screen.getByRole('dialog', { name: '수락을 취소할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '수락 취소' }));
+
+    const promoted = within(await row('이영희'));
+    expect(promoted.getByRole('link', { name: '출근 체크' })).toBeVisible();
+    expect(listRequests(fetchMock)).toBe(2);
+    expect(detailRequests(fetchMock)).toBe(2);
+    const top = within(screen.getByRole('region', { name: '공고 요약' }));
+    expect(top.getByText('12/10 수락 3 / 모집 3명 (마감)')).toBeVisible();
+  });
+
   it('[APP-02] Given [거절] 모달에서 사유를 넣고 확인, When 400 INVALID_INPUT(fieldErrors field reason), Then 모달이 열린 채 사유가 남고 입력 아래에 서버 메시지가 보인다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(

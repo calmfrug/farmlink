@@ -67,6 +67,9 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   const [picked, setPicked] = useState<string[]>(allDates);
   const button = decideApplyButton(job, me, todayKst());
   const selected = picked.filter((date) => allDates.includes(date));
+  const closedPicked = job.dateSlots.some(
+    (slot) => slot.remaining === 0 && selected.includes(slot.workDate),
+  );
 
   function action(): ReactNode {
     switch (button.kind) {
@@ -131,6 +134,11 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
       />
       {button.kind === 'apply' && (
         <p className="text-sm text-fg-neutral-subtle">일할 수 있는 날짜를 골라 지원해요.</p>
+      )}
+      {button.kind === 'apply' && closedPicked && (
+        <p className="text-sm text-fg-neutral-subtle">
+          마감한 날짜는 자리가 나면 자동으로 수락돼요.
+        </p>
       )}
       {action()}
       {confirmingId !== null && (

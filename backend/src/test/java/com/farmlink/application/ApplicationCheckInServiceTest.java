@@ -22,6 +22,7 @@ import com.farmlink.application.dto.CheckInRequest;
 import com.farmlink.application.dto.CheckInResult;
 import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.exception.BusinessException;
@@ -70,6 +71,7 @@ class ApplicationCheckInServiceTest {
           memberService,
           mock(SettlementService.class),
           mock(NotificationService.class),
+          mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),

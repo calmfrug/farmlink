@@ -45,7 +45,17 @@ public final class ApplicationFixture {
 
   public static long insert(
       JdbcTemplate jdbc, long jobId, long applicantId, String status, List<LocalDate> workDates) {
-    long id = insert(jdbc, jobId, applicantId, status, APPLIED_AT);
+    return insert(jdbc, jobId, applicantId, status, APPLIED_AT, workDates);
+  }
+
+  public static long insert(
+      JdbcTemplate jdbc,
+      long jobId,
+      long applicantId,
+      String status,
+      LocalDateTime appliedAt,
+      List<LocalDate> workDates) {
+    long id = insert(jdbc, jobId, applicantId, status, appliedAt);
     jdbc.update("DELETE FROM job_application_date WHERE application_id = ?", id);
     for (LocalDate workDate : workDates) {
       jdbc.update(

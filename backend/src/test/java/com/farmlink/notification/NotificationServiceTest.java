@@ -68,7 +68,13 @@ class NotificationServiceTest {
               "\"%s\" 공고 {workDate} 근무의 이의를 관리자가 {result}."),
           Map.entry(
               NotificationType.AUTO_ATTENDANCE_SOON,
-              "\"%s\" 공고에 처리하지 않은 근무가 있습니다. 하루 뒤 자동으로 출근 처리되니 출근 체크에서 확인해 주세요."));
+              "\"%s\" 공고에 처리하지 않은 근무가 있습니다. 하루 뒤 자동으로 출근 처리되니 출근 체크에서 확인해 주세요."),
+          Map.entry(
+              NotificationType.BACKFILL_ACCEPTED_TO_WORKER,
+              "\"%s\" 공고에 자리가 나서 지원이 자동으로 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요."),
+          Map.entry(
+              NotificationType.BACKFILL_ACCEPTED_TO_POSTER,
+              "\"%s\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요."));
 
   private final NotificationMapper mapper = mock(NotificationMapper.class);
   private final NotificationService service = new NotificationService(mapper, CLOCK);

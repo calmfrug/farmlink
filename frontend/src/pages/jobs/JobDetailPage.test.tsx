@@ -481,6 +481,18 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     expect(screen.getByText('일할 수 있는 날짜를 골라 지원해요.')).toBeVisible();
   });
 
+  it('[APP-05] Given 마감한 날짜를 고른 상태의 공고 상세(지원할 수 있는 USER), When 화면, Then 자동 수락 안내가 보이고 그 날짜를 해제하면 사라진다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ detail: ok(200, MIXED) }));
+    await loaded();
+
+    expect(screen.getByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.')).toBeVisible();
+    await user.click(screen.getByRole('checkbox', { name: /^12\/12/ }));
+    expect(
+      screen.queryByText('마감한 날짜는 자리가 나면 자동으로 수락돼요.'),
+    ).not.toBeInTheDocument();
+  });
+
   it('[APP-01] Given 날짜 하나만 남기고 나머지를 해제, When [지원하기], Then POST 본문 workDates가 고른 날짜 하나이고 토스트 "지원했어요"가 뜬다', async () => {
     const user = userEvent.setup();
     const bodies: unknown[] = [];
