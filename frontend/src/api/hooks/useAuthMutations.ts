@@ -13,8 +13,9 @@ import type { components } from '../schema';
 
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type SignupRequest = components['schemas']['SignupRequest'];
+export type PasswordResetRequest = components['schemas']['PasswordResetRequest'];
 
-function postJson(body: LoginRequest | SignupRequest): RequestInit {
+function postJson(body: LoginRequest | SignupRequest | PasswordResetRequest): RequestInit {
   return {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -73,5 +74,12 @@ export function useLogout() {
 export function useSignup() {
   return useMutation({
     mutationFn: (body: SignupRequest) => api<unknown>('/api/auth/signup', postJson(body)),
+  });
+}
+
+export function useRequestPasswordReset() {
+  return useMutation({
+    mutationFn: (body: PasswordResetRequest) =>
+      api<unknown>('/api/auth/password-reset-request', postJson(body)),
   });
 }
