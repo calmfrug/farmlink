@@ -17,7 +17,7 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string[], string]>([
-    ['USER', ['일자리 찾기', '마이페이지'], '/jobs'],
+    ['USER', ['일자리 찾기', '마이페이지'], '/my'],
     ['ADMIN', ['관리자', '마이페이지'], '/admin'],
   ])(
     '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 회원 메뉴 %j로 그리고 가입 버튼 대신 %s로 가는 [내 화면으로]가 있다',
