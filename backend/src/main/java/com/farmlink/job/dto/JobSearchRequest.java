@@ -1,5 +1,6 @@
 package com.farmlink.job.dto;
 
+import com.farmlink.common.validation.SearchPeriod;
 import com.farmlink.job.domain.JobSearchType;
 import com.farmlink.job.domain.JobSort;
 import jakarta.validation.constraints.Min;
@@ -16,7 +17,8 @@ public record JobSearchRequest(
     LocalDate dateFrom,
     LocalDate dateTo,
     @Min(value = 0, message = JobInputRules.MIN_WAGE_MESSAGE) Integer minWage,
-    JobSort sort) {
+    JobSort sort)
+    implements SearchPeriod {
 
   public JobSearchRequest {
     keyword = blankToNull(keyword == null ? null : keyword.strip());

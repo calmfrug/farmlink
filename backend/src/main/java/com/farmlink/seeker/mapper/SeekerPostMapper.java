@@ -38,9 +38,12 @@ public interface SeekerPostMapper {
 
   List<SeekerPostRow> search(
       @Param("viewerId") Long viewerId,
+      @Param("keyword") String keyword,
+      @Param("searchType") String searchType,
       @Param("regionCode") String regionCode,
       @Param("workTypeCode") String workTypeCode,
-      @Param("date") LocalDate date,
+      @Param("dateFrom") LocalDate dateFrom,
+      @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
@@ -48,9 +51,12 @@ public interface SeekerPostMapper {
 
   long countSearch(
       @Param("viewerId") Long viewerId,
+      @Param("keyword") String keyword,
+      @Param("searchType") String searchType,
       @Param("regionCode") String regionCode,
       @Param("workTypeCode") String workTypeCode,
-      @Param("date") LocalDate date,
+      @Param("dateFrom") LocalDate dateFrom,
+      @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
       @Param("today") LocalDate today);
 
