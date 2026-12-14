@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from './listParams';
+import { ApiError } from '../api/client';
+import {
+  changeFilters,
+  parseListQuery,
+  serverDateErrors,
+  toApiRequest,
+  type ListSchema,
+} from './listParams';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -104,5 +111,43 @@ describe('listParams', () => {
     const request = toApiRequest(query, schema);
     expect(request.kind === 'ready' && request.params.get('keyword')).toBe(keyword);
     expect(parseListQuery(new URLSearchParams('keyword=%C2%A0'), schema).values).toEqual({});
+  });
+
+  it.each([
+    ['regionCode=47', '47'],
+    ['regionCode=47,11', '11,47'],
+    ['regionCode=99,47,47', '47'],
+    ['regionCode=99', undefined],
+    ['regionCode=', undefined],
+  ])(
+    '(ID 없음) Given URL %s와 anyOf 규칙, When 해석, Then 목록 안의 코드만 목록 순서로 남는다',
+    (search, expected) => {
+      const schema: ListSchema = {
+        fields: { regionCode: { kind: 'anyOf', values: ['11', '47'] } },
+      };
+
+      expect(parseListQuery(new URLSearchParams(search), schema).values.regionCode).toBe(expected);
+    },
+  );
+
+  it('(ID 없음) Given INVALID_INPUT의 dateFrom 오류, When 날짜 오류를 뽑음, Then dateFrom 문구만 돌려주고 다른 오류는 빈 객체다', () => {
+    const invalid = new ApiError({
+      status: 400,
+      code: 'INVALID_INPUT',
+      message: '입력값을 확인해 주세요.',
+      fieldErrors: [
+        { field: 'dateFrom', message: '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.' },
+        { field: 'minWage', message: '0 이상의 숫자만 입력하세요.' },
+      ],
+    });
+
+    expect(serverDateErrors(invalid)).toEqual({
+      dateFrom: '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.',
+    });
+    expect(
+      serverDateErrors(
+        new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      ),
+    ).toEqual({});
   });
 });

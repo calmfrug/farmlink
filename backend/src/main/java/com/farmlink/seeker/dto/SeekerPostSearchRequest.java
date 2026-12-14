@@ -3,17 +3,19 @@ package com.farmlink.seeker.dto;
 import com.farmlink.common.validation.SearchPeriod;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchPeriod;
+import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.seeker.domain.SeekerSearchType;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
+import java.util.List;
 
 @JobSearchPeriod
 public record SeekerPostSearchRequest(
     @Size(max = JobInputRules.KEYWORD_MAX, message = JobInputRules.KEYWORD_MESSAGE) String keyword,
     SeekerSearchType searchType,
-    String regionCode,
-    String workTypeCode,
+    List<String> regionCode,
+    List<String> workTypeCode,
     LocalDate dateFrom,
     LocalDate dateTo,
     @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage)
@@ -22,8 +24,8 @@ public record SeekerPostSearchRequest(
   public SeekerPostSearchRequest {
     keyword = blankToNull(keyword == null ? null : keyword.strip());
     if (searchType == null) searchType = SeekerSearchType.all;
-    regionCode = blankToNull(regionCode);
-    workTypeCode = blankToNull(workTypeCode);
+    regionCode = JobSearchRequest.codes(regionCode);
+    workTypeCode = JobSearchRequest.codes(workTypeCode);
   }
 
   private static String blankToNull(String value) {

@@ -1,7 +1,9 @@
+import { ApiError } from '../api/client';
 import { dateRangeRule, isNonNegativeInt, periodRule } from './validation';
 
 export type FieldRule =
   | { kind: 'oneOf'; values: readonly string[] }
+  | { kind: 'anyOf'; values: readonly string[] }
   | { kind: 'date' }
   | { kind: 'nonNegativeInt' }
   | { kind: 'text'; max?: number };
@@ -29,16 +31,26 @@ function isDate(value: string): boolean {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-function allows(rule: FieldRule, value: string): boolean {
+export function codesOf(value: string | undefined): string[] {
+  return value === undefined ? [] : value.split(',');
+}
+
+function accepted(rule: FieldRule, value: string): string | null {
   switch (rule.kind) {
     case 'oneOf':
-      return rule.values.includes(value);
+      return rule.values.includes(value) ? value : null;
+    case 'anyOf': {
+      const picked = rule.values.filter((code) => codesOf(value).includes(code));
+      return picked.length > 0 ? picked.join(',') : null;
+    }
     case 'date':
-      return isDate(value);
+      return isDate(value) ? value : null;
     case 'nonNegativeInt':
-      return isNonNegativeInt(value);
+      return isNonNegativeInt(value) ? value : null;
     case 'text':
-      return value.trim() !== '' && value.trim().length <= (rule.max ?? Infinity);
+      return value.trim() !== '' && value.trim().length <= (rule.max ?? Infinity)
+        ? value.trim()
+        : null;
     default: {
       const exhaustive: never = rule;
       return exhaustive;
@@ -51,11 +63,26 @@ export function parseListQuery(search: URLSearchParams, schema: ListSchema): Lis
   const values: Record<string, string> = {};
   for (const [key, rule] of Object.entries(schema.fields)) {
     const value = search.get(key);
-    if (value !== null && allows(rule, value)) {
-      values[key] = rule.kind === 'text' ? value.trim() : value;
+    const kept = value === null ? null : accepted(rule, value);
+    if (kept !== null) {
+      values[key] = kept;
     }
   }
   return { page: PAGE.test(page) ? Number(page) : 1, values };
+}
+
+export type DateFieldErrors = Partial<Record<'dateFrom' | 'dateTo', string>>;
+
+export function serverDateErrors(error: unknown): DateFieldErrors {
+  const found: DateFieldErrors = {};
+  if (error instanceof ApiError && error.code === 'INVALID_INPUT') {
+    for (const fieldError of error.fieldErrors) {
+      if (fieldError.field === 'dateFrom' || fieldError.field === 'dateTo') {
+        found[fieldError.field] = fieldError.message;
+      }
+    }
+  }
+  return found;
 }
 
 export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {

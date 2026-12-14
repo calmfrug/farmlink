@@ -142,7 +142,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   private static Map<String, Object> params(
       String regionCode, LocalDate dateFrom, LocalDate dateTo) {
     Map<String, Object> params = new HashMap<>();
-    params.put("regionCode", regionCode);
+    params.put("regionCodes", regionCode == null ? null : List.of(regionCode));
     params.put("dateFrom", dateFrom);
     params.put("dateTo", dateTo);
     return params;
@@ -170,7 +170,12 @@ class JobSearchExplainTest extends IntegrationTestBase {
         PreparedStatement ps = connection.prepareStatement("EXPLAIN " + bound.getSql())) {
       List<ParameterMapping> mappings = bound.getParameterMappings();
       for (int i = 0; i < mappings.size(); i++) {
-        ps.setObject(i + 1, params.get(mappings.get(i).getProperty()));
+        String property = mappings.get(i).getProperty();
+        ps.setObject(
+            i + 1,
+            bound.hasAdditionalParameter(property)
+                ? bound.getAdditionalParameter(property)
+                : params.get(property));
       }
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {

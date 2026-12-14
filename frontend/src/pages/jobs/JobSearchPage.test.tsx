@@ -15,7 +15,10 @@ const CODES: Record<string, { code: string; codeName: string }[]> = {
     { code: '46', codeName: '전남' },
     { code: '47', codeName: '경북' },
   ],
-  CROP: [{ code: 'APPLE', codeName: '사과' }],
+  CROP: [
+    { code: 'APPLE', codeName: '사과' },
+    { code: 'PEAR', codeName: '배' },
+  ],
   WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
 };
 
@@ -98,7 +101,7 @@ async function openConditions(user: ReturnType<typeof userEvent.setup>): Promise
   await user.click(screen.getByRole('button', { name: /^조건 검색/ }));
 }
 
-describe('공고 검색 /jobs', () => {
+describe('일자리 찾기 /jobs', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -180,9 +183,10 @@ describe('공고 검색 /jobs', () => {
     enter('/jobs?sort=wageDesc&page=3');
     await card(JOB.title);
 
+    await user.click(screen.getByRole('checkbox', { name: '사과' }));
+    await user.click(screen.getByRole('button', { name: '지역' }));
+    await user.click(screen.getByRole('checkbox', { name: '경북' }));
     await openConditions(user);
-    await user.selectOptions(screen.getByLabelText('지역'), '47');
-    await user.selectOptions(screen.getByLabelText('작물'), 'APPLE');
     fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-10' } });
     await user.type(screen.getByLabelText('최소 일당'), '100000');
     await user.click(screen.getByRole('button', { name: '검색' }));
@@ -289,9 +293,7 @@ describe('공고 검색 /jobs', () => {
 
     const list = await screen.findByRole('region', { name: '공고 목록' });
 
-    expect(
-      await within(list).findByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
-    ).toBeVisible();
+    expect(await within(list).findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
     expect(within(list).getByRole('link', { name: '초기화' })).toHaveAttribute('href', '/jobs');
   });
 
@@ -333,14 +335,12 @@ describe('공고 검색 /jobs', () => {
     await card(JOB.title);
 
     await openConditions(user);
-    await user.selectOptions(screen.getByLabelText('지역'), '47');
     await user.type(screen.getByLabelText('최소 일당'), '100000');
     await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
     await waitFor(() => expect(searchParams().get('sort')).toBe('wageDesc'));
     await user.click(await screen.findByRole('button', { name: '2' }));
     await waitFor(() => expect(searchParams().get('page')).toBe('2'));
 
-    expect(screen.getByLabelText('지역')).toHaveValue('47');
     expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
   });
 
@@ -435,9 +435,7 @@ describe('공고 검색 /jobs', () => {
     const list = within(await screen.findByRole('region', { name: '공고 목록' }));
 
     expect(await list.findByRole('navigation', { name: '페이지' })).toBeVisible();
-    expect(
-      list.queryByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
-    ).not.toBeInTheDocument();
+    expect(list.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
   });
 
   it('[JOB-03] Given 결과가 한 쪽뿐인데 page=2(content 빈 배열, totalPages 1), When 렌더, Then 빈 상태 대신 페이지 이동이 보이고 1을 누르면 page=1이다', async () => {
@@ -452,9 +450,7 @@ describe('공고 검색 /jobs', () => {
     const list = within(await screen.findByRole('region', { name: '공고 목록' }));
     const nav = await list.findByRole('navigation', { name: '페이지' });
 
-    expect(
-      list.queryByText('조건에 맞는 공고가 없어요. 조건을 바꿔 보세요.'),
-    ).not.toBeInTheDocument();
+    expect(list.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
     await user.click(within(nav).getByRole('button', { name: '1' }));
     await waitFor(() => expect(searchParams().get('page')).toBe('1'));
   });
@@ -502,25 +498,25 @@ describe('공고 검색 /jobs', () => {
     const toggle = screen.getByRole('button', { name: '조건 검색' });
 
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByLabelText('지역')).not.toBeVisible();
+    expect(screen.getByLabelText('작업일 시작')).not.toBeVisible();
     expect(screen.getByRole('searchbox', { name: '검색어' })).not.toHaveAttribute('placeholder');
     expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveAttribute('maxlength', '50');
     expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveDisplayValue('전체');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toContainElement(
-      screen.getByLabelText('지역'),
+      screen.getByLabelText('작업일 시작'),
     );
-    expect(screen.getByLabelText('지역')).toBeVisible();
+    expect(screen.getByLabelText('작업일 시작')).toBeVisible();
   });
 
-  it('[JOB-03] Given URL에 regionCode·minWage, When 렌더, Then 칩 "지역: 경북", "최소 일당: 100,000원"과 조건 수 2가 보인다', async () => {
+  it('[JOB-03] Given URL에 regionCode·minWage, When 렌더, Then 칩 "지역: 경북", "최소 일당: 100,000원"이 보이고 조건 수는 지역을 뺀 1이다', async () => {
     enter('/jobs?regionCode=47&minWage=100000');
     await card(JOB.title);
 
     expect(screen.getByText('지역: 경북')).toBeVisible();
     expect(screen.getByText('최소 일당: 100,000원')).toBeVisible();
-    expect(screen.getByRole('button', { name: '조건 검색 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '조건 검색 1' })).toBeVisible();
   });
 
   it('[JOB-03] Given 칩 두 개, When 한 칩의 [x], Then 그 키만 URL에서 빠지고 page 1로 다시 요청한다', async () => {
@@ -538,7 +534,7 @@ describe('공고 검색 /jobs', () => {
       }),
     );
     expect(screen.queryByText('지역: 경북')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('지역')).toHaveValue('');
+    expect(screen.getByRole('button', { name: '지역' })).toBeVisible();
   });
 
   it('[JOB-03] Given searchType=title이고 0건, When 렌더, Then [전체 범위에서 찾기]가 보이고 누르면 searchType만 빠진다', async () => {
@@ -610,7 +606,7 @@ describe('공고 검색 /jobs', () => {
 
   it('[JOB-03] Given 조건 검색 영역이 펼쳐짐, When [초기화], Then 영역이 접히고 쿼리가 지워진다', async () => {
     const user = userEvent.setup();
-    enter('/jobs?keyword=샤인&regionCode=47');
+    enter('/jobs?keyword=샤인&minWage=100000');
     await card(JOB.title);
     await user.click(screen.getByRole('button', { name: '조건 검색 1' }));
 
@@ -676,5 +672,113 @@ describe('공고 검색 /jobs', () => {
     expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
       { page: '0', keyword: '사과' },
     ]);
+  });
+
+  it('[JOB-03] Given 검색어 입력에 포커스, When Enter로 검색, Then 같은 입력에 포커스가 남는다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    const box = screen.getByRole('searchbox', { name: '검색어' });
+
+    await user.type(box, '사과{Enter}');
+    await waitFor(() => expect(searchParams().get('keyword')).toBe('사과'));
+
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toBe(box);
+    expect(box).toHaveFocus();
+  });
+
+  it('[JOB-03] Given 서버가 dateFrom을 INVALID_INPUT으로 거절, When 렌더, Then 작업일 시작 아래에 서버 문구가 보이고 오류 영역과 포커스 이동은 없다', async () => {
+    const message = '선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.';
+    enter(
+      '/jobs?dateFrom=0999-01-01',
+      searchApi(() =>
+        json(400, {
+          code: 'INVALID_INPUT',
+          message: '입력값을 확인해 주세요.',
+          fieldErrors: [{ field: 'dateFrom', message }],
+        }),
+      ),
+    );
+
+    const input = await screen.findByLabelText('작업일 시작');
+
+    await waitFor(() => expect(input).toHaveAccessibleDescription(message));
+    expect(input).toBeVisible();
+    expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
+    expect(input).not.toHaveFocus();
+  });
+
+  it('[JOB-03] Given 검색어가 있고 범위가 제목인 0건, When 렌더, Then [초기화]와 [전체 범위에서 찾기]가 같은 묶음에 나란히 있다', async () => {
+    enter(
+      '/jobs?keyword=샤인&searchType=title',
+      searchApi(() => json(200, page([]))),
+    );
+    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+
+    const reset = await list.findByRole('link', { name: '초기화' });
+    const widen = list.getByRole('link', { name: '전체 범위에서 찾기' });
+
+    expect(reset).toBeVisible();
+    expect(widen).toBeVisible();
+  });
+
+  it('[JOB-03] Given 작물과 작업 종류 칩, When 여러 칩을 켜고 끔, Then 쉼표 목록이 바로 URL에 쓰이고 page가 1이 된다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/jobs?page=3');
+    await card(JOB.title);
+
+    await user.click(screen.getByRole('checkbox', { name: '사과' }));
+    await user.click(screen.getByRole('checkbox', { name: '배' }));
+    await user.click(screen.getByRole('checkbox', { name: '수확' }));
+
+    await waitFor(() =>
+      expect(Object.fromEntries(searchParams())).toEqual({
+        cropCode: 'APPLE,PEAR',
+        workTypeCode: 'HARVEST',
+      }),
+    );
+    await waitFor(() =>
+      expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
+        page: '0',
+        cropCode: 'APPLE,PEAR',
+        workTypeCode: 'HARVEST',
+      }),
+    );
+    await user.click(screen.getByRole('checkbox', { name: '사과' }));
+    await waitFor(() => expect(searchParams().get('cropCode')).toBe('PEAR'));
+  });
+
+  it('[JOB-03] Given 지역 버튼, When 열어 두 지역을 고름, Then 체크 목록이 보이고 URL regionCode에 둘 다 쓰인다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    const toggle = screen.getByRole('button', { name: '지역' });
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await user.click(toggle);
+    await user.click(screen.getByRole('checkbox', { name: '경북' }));
+    await user.click(screen.getByRole('checkbox', { name: '전남' }));
+
+    await waitFor(() => expect(searchParams().get('regionCode')).toBe('46,47'));
+    expect(screen.getByRole('button', { name: '지역 2' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('[JOB-03] Given URL regionCode에 목록 밖 값이 섞임, When 렌더, Then 있는 코드만 요청에 보낸다', async () => {
+    const { fetchMock } = enter('/jobs?regionCode=99,47&cropCode=NOPE');
+
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
+      { page: '0', regionCode: '47' },
+    ]);
+  });
+
+  it('[JOB-03] Given 공고 목록 응답, When 렌더, Then 제목이 공고 목록이고 카드에 공고 배지가 보인다', async () => {
+    enter('/jobs');
+
+    const item = within(await card(JOB.title));
+
+    expect(screen.getByRole('heading', { level: 1, name: '공고 목록' })).toBeVisible();
+    expect(item.getByText('공고')).toBeVisible();
   });
 });

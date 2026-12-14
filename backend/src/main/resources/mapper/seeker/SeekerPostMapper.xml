@@ -124,8 +124,14 @@
           AND b.member_low_id = LEAST(p.member_id, #{viewerId})
           AND b.member_high_id = GREATEST(p.member_id, #{viewerId}))
     </if>
-    <if test="regionCode != null">AND p.region_code = #{regionCode}</if>
-    <if test="workTypeCode != null">AND (p.work_type_code = #{workTypeCode} OR p.work_type_code IS NULL)</if>
+    <if test="regionCodes != null">
+      AND p.region_code IN
+      <foreach collection="regionCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </if>
+    <if test="workTypeCodes != null">
+      AND (p.work_type_code IS NULL OR p.work_type_code IN
+      <foreach collection="workTypeCodes" item="c" open="(" separator="," close=")">#{c}</foreach>)
+    </if>
     <if test="keyword != null">
       <choose>
         <when test="searchType == 'title'">AND p.title LIKE CONCAT('%', #{keyword}, '%')</when>

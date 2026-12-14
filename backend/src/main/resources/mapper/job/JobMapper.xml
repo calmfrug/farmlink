@@ -127,9 +127,18 @@
         </otherwise>
       </choose>
     </if>
-    <if test="regionCode != null">AND j.region_code = #{regionCode}</if>
-    <if test="cropCode != null">AND j.crop_code = #{cropCode}</if>
-    <if test="workTypeCode != null">AND j.work_type_code = #{workTypeCode}</if>
+    <if test="regionCodes != null">
+      AND j.region_code IN
+      <foreach collection="regionCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </if>
+    <if test="cropCodes != null">
+      AND j.crop_code IN
+      <foreach collection="cropCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </if>
+    <if test="workTypeCodes != null">
+      AND j.work_type_code IN
+      <foreach collection="workTypeCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
+    </if>
     <if test="minWage != null">AND j.daily_wage >= #{minWage}</if>
     <if test="dateFrom != null">AND j.last_work_date >= #{dateFrom}</if>
     <if test="dateTo != null">AND j.first_work_date &lt;= #{dateTo}</if>

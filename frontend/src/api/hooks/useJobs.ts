@@ -27,10 +27,11 @@ async function fetchJobSearch(params: JobSearchParams): Promise<JobSearchResult>
   };
 }
 
-export function useJobSearch(params: JobSearchParams) {
+export function useJobSearch(params: JobSearchParams, enabled = true) {
   return useQuery({
     queryKey: ['jobs', 'search', params],
     queryFn: () => fetchJobSearch(params),
+    enabled,
   });
 }
 

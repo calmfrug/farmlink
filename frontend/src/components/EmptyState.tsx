@@ -1,11 +1,13 @@
-import type { MouseEvent, ReactNode } from 'react';
+import type { MouseEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { ResultSection } from '../../seed-design/ui/result-section';
 
+type EmptyLink = { to: string; label: string; onClick?: () => void };
+
 type EmptyStateProps = {
   message: string;
-  link?: { to: string; label: string; onClick?: () => void };
-  children?: ReactNode;
+  link?: EmptyLink;
+  secondaryLink?: EmptyLink;
 };
 
 function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
@@ -19,33 +21,34 @@ function opensInPlace(event: MouseEvent<HTMLAnchorElement>): boolean {
   );
 }
 
-export function EmptyState({ message, link, children }: EmptyStateProps) {
-  const onClick = link?.onClick;
+function actionOf(link: EmptyLink) {
+  return {
+    asChild: true,
+    children: (
+      <Link
+        to={link.to}
+        onClick={(event) => {
+          if (link.onClick && opensInPlace(event)) {
+            link.onClick();
+          }
+        }}
+      >
+        {link.label}
+      </Link>
+    ),
+  } as const;
+}
+
+export function EmptyState({ message, link, secondaryLink }: EmptyStateProps) {
   return (
     <div className="rounded-2xl bg-bg-layer-default py-6">
       <ResultSection
         size="medium"
         title={message}
         titleAs="h2"
-        primaryActionProps={
-          link && {
-            asChild: true,
-            children: (
-              <Link
-                to={link.to}
-                onClick={(event) => {
-                  if (onClick && opensInPlace(event)) {
-                    onClick();
-                  }
-                }}
-              >
-                {link.label}
-              </Link>
-            ),
-          }
-        }
+        primaryActionProps={link && actionOf(link)}
+        secondaryActionProps={secondaryLink && actionOf(secondaryLink)}
       />
-      {children}
     </div>
   );
 }
