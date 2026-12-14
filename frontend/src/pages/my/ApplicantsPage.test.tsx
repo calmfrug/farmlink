@@ -354,6 +354,80 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
   });
 });
 
+describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
+  const NOTICE = '최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function queryOf(sent: Sent[], index: number): URLSearchParams {
+    return new URLSearchParams(sent[index]?.url.split('?')[1]);
+  }
+
+  it('[APP-08] Given 지원자 관리 화면, When "정렬"에서 신뢰도순을 고름, Then API는 sort=reliability와 page 0으로 불리고 URL이 ?sort=reliability가 되며 안내가 보인다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { visited } = enter(applicantsApi({ sent }));
+    await row('이영희');
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByLabelText('정렬'), '신뢰도순');
+
+    await waitFor(() => expect(visited).toContain('/my/jobs/101/applicants?sort=reliability'));
+    await waitFor(() => expect(queryOf(sent, sent.length - 1).get('sort')).toBe('reliability'));
+    expect(queryOf(sent, sent.length - 1).get('page')).toBe('0');
+    expect(screen.getByText(NOTICE)).toBeVisible();
+  });
+
+  it('[APP-08] Given ?status=APPLIED&sort=reliability&page=2, When 정렬을 지원순으로 바꿈, Then URL에서 sort가 사라지고 status는 남으며 API는 page 0으로 불린다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { visited } = enter(
+      applicantsApi({ sent }),
+      '/my/jobs/101/applicants?status=APPLIED&sort=reliability&page=2',
+    );
+    await row('이영희');
+    expect(queryOf(sent, 0).get('page')).toBe('1');
+
+    await user.selectOptions(screen.getByLabelText('정렬'), '지원순');
+
+    await waitFor(() => expect(visited).toContain('/my/jobs/101/applicants?status=APPLIED'));
+    await waitFor(() => expect(queryOf(sent, sent.length - 1).get('page')).toBe('0'));
+    expect(queryOf(sent, sent.length - 1).has('sort')).toBe(false);
+    expect(queryOf(sent, sent.length - 1).get('status')).toBe('APPLIED');
+  });
+
+  it('[APP-08] Given URL이 ?sort=abc, When 화면을 엶, Then 정렬 선택은 지원순이고 API에 sort가 가지 않는다', async () => {
+    const sent: Sent[] = [];
+    enter(applicantsApi({ sent }), '/my/jobs/101/applicants?sort=abc');
+    await row('이영희');
+
+    expect(screen.getByLabelText('정렬')).toHaveValue('');
+    expect(queryOf(sent, 0).has('sort')).toBe(false);
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
+  });
+
+  it('[APP-08] Given 서버가 준 순서 C, B, A, When 표를 그림, Then 행 순서가 C, B, A 그대로다', async () => {
+    const named = (id: number, name: string) => ({
+      ...APPLIED,
+      id,
+      applicant: { ...APPLIED.applicant, id: 100 + id, name },
+    });
+    enter(
+      applicantsApi({ applicants: [named(3, '씨'), named(2, '비'), named(1, '에이')] }),
+      '/my/jobs/101/applicants?sort=reliability',
+    );
+    await row('씨');
+
+    const links = screen
+      .getAllByRole('link')
+      .map((link) => link.textContent)
+      .filter((text) => ['씨', '비', '에이'].includes(text ?? ''));
+    expect(links).toEqual(['씨', '비', '에이']);
+  });
+});
+
 describe('지원자 관리 /my/jobs/:id/applicants 연락처', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

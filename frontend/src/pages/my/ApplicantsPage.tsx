@@ -38,7 +38,10 @@ import { SentOffersTab } from './SentOffersTab';
 import { isEntityId } from '../../lib/ids';
 
 const SCHEMA: ListSchema = {
-  fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
+  fields: {
+    status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) },
+    sort: { kind: 'oneOf', values: ['reliability'] },
+  },
 };
 
 const COLUMNS = [
@@ -347,21 +350,45 @@ function Applicants({ job }: { job: JobDetail }) {
         </TabsContent>
         <TabsContent value="applicants" className="flex flex-col gap-6 pt-6">
           {!offersTab && (
-            <Select
-              label="상태"
-              name="status"
-              size="medium"
-              className="w-48"
-              value={query.values.status ?? ''}
-              onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-            >
-              <option value="">전체</option>
-              {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </Select>
+            <div className="flex flex-wrap items-start gap-4">
+              <Select
+                label="상태"
+                name="status"
+                size="medium"
+                className="w-48"
+                value={query.values.status ?? ''}
+                onChange={(event) =>
+                  setSearch(changeFilters(search, { status: event.target.value }))
+                }
+              >
+                <option value="">전체</option>
+                {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </Select>
+              <div className="flex flex-col gap-2">
+                <Select
+                  label="정렬"
+                  name="sort"
+                  size="medium"
+                  className="w-48"
+                  value={query.values.sort ?? ''}
+                  onChange={(event) =>
+                    setSearch(changeFilters(search, { sort: event.target.value }))
+                  }
+                >
+                  <option value="">지원순</option>
+                  <option value="reliability">신뢰도순</option>
+                </Select>
+                {query.values.sort === 'reliability' && (
+                  <p className="text-sm text-text-sub">
+                    최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.
+                  </p>
+                )}
+              </div>
+            </div>
           )}
           {!offersTab && request.kind === 'ready' && (
             <ApplicantList
