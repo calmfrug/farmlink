@@ -19,6 +19,8 @@ vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 const LOCATION_REQUIRED = '작업 장소 위치를 정하세요. 주소를 검색하거나 지도에서 핀을 고르세요.';
 const NO_RESULT =
   '검색 결과가 없어요. 다른 주소나 장소 이름으로 찾거나 지도를 눌러 위치를 정하세요.';
+const SEARCH_FAILED =
+  '주소를 검색하지 못했어요. 잠시 뒤 다시 시도하거나 지도를 눌러 위치를 정하세요.';
 const FOUND = addressResult('경북 안동시 임동면 사과로 12', 128.725678, 36.56789);
 
 let fake: KakaoFake;
@@ -288,6 +290,48 @@ describe('공고 등록 /jobs/new', () => {
     expect(fake.addressQueries).toEqual(['없는 곳']);
     expect(fake.placeQueries).toEqual(['없는 곳']);
   });
+
+  it.each<[string, () => void, string[]]>([
+    [
+      'SDK 로드 실패',
+      () => {
+        vi.mocked(loadKakaoMaps).mockRejectedValueOnce(new Error('sdk'));
+      },
+      [],
+    ],
+    [
+      'addressSearch의 ERROR',
+      () => {
+        fake.addressResults = [];
+        fake.addressError = true;
+      },
+      [],
+    ],
+    [
+      'keywordSearch의 ERROR',
+      () => {
+        fake.addressResults = [];
+        fake.placeError = true;
+      },
+      ['안동 사과로'],
+    ],
+  ])(
+    '[JOB-01] Given 주소 검색 중 %s, When [검색], Then 검색 실패 문구가 보이고 결과 없음 문구는 보이지 않는다',
+    async (_name, breakSearch, placeQueries) => {
+      const user = setupUser();
+      enter();
+      await loaded();
+      await waitFor(() => expect(fake.mapCount()).toBe(1));
+      breakSearch();
+
+      await user.type(screen.getByLabelText('주소 검색'), '안동 사과로');
+      await user.click(screen.getByRole('button', { name: '검색' }));
+
+      expect(await screen.findByText(SEARCH_FAILED)).toBeVisible();
+      expect(screen.queryByText(NO_RESULT)).toBeNull();
+      expect(fake.placeQueries).toEqual(placeQueries);
+    },
+  );
 
   it('[JOB-01] Given 주소 검색 결과가 없고 장소 이름 결과가 있음, When [검색], Then 장소 결과를 골라 위치를 정한다', async () => {
     const user = setupUser();

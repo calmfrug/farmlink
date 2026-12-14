@@ -18,6 +18,7 @@ type LocationPickerProps = {
 };
 
 type SearchItem = { key: string; address: string; place: string | null; point: MapPoint };
+type SearchOutcome = SearchItem[] | 'failed';
 
 export const DEFAULT_CENTER: MapPoint = { lat: 36.5, lng: 127.8 };
 export const COUNTRY_LEVEL = 13;
@@ -25,6 +26,8 @@ export const NEIGHBORHOOD_LEVEL = 4;
 const COORDINATE_SCALE = 1e6;
 const NO_RESULT =
   '검색 결과가 없어요. 다른 주소나 장소 이름으로 찾거나 지도를 눌러 위치를 정하세요.';
+const SEARCH_FAILED =
+  '주소를 검색하지 못했어요. 잠시 뒤 다시 시도하거나 지도를 눌러 위치를 정하세요.';
 
 export function round6(value: number): number {
   return Math.round(value * COORDINATE_SCALE) / COORDINATE_SCALE;
@@ -49,21 +52,29 @@ function fromPlace(result: kakao.maps.services.PlaceResult, index: number): Sear
   };
 }
 
-function search(query: string, show: (items: SearchItem[]) => void): void {
+function search(query: string, show: (outcome: SearchOutcome) => void): void {
   loadKakaoMaps()
     .then((sdk) => {
       const { Geocoder, Places, Status } = sdk.maps.services;
       new Geocoder().addressSearch(query, (found, status) => {
+        if (status === Status.ERROR) {
+          show('failed');
+          return;
+        }
         if (status === Status.OK && found.length > 0) {
           show(found.map(fromAddress));
           return;
         }
         new Places().keywordSearch(query, (places, placeStatus) => {
+          if (placeStatus === Status.ERROR) {
+            show('failed');
+            return;
+          }
           show(placeStatus === Status.OK ? places.map(fromPlace) : []);
         });
       });
     })
-    .catch(() => show([]));
+    .catch(() => show('failed'));
 }
 
 export function LocationPicker({
@@ -79,7 +90,7 @@ export function LocationPicker({
   const id = useId();
   const marker = latitude === null || longitude === null ? null : { lat: latitude, lng: longitude };
   const [query, setQuery] = useState('');
-  const [items, setItems] = useState<SearchItem[] | null>(null);
+  const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
   const [view, setView] = useState(
     marker === null
       ? { center: DEFAULT_CENTER, level: COUNTRY_LEVEL }
@@ -109,7 +120,7 @@ export function LocationPicker({
   function runSearch(): void {
     const trimmed = query.trim();
     if (trimmed !== '') {
-      search(trimmed, setItems);
+      search(trimmed, setOutcome);
     }
   }
 
@@ -142,12 +153,14 @@ export function LocationPicker({
             </Button>
           </FieldAction>
         </div>
-        {items !== null &&
-          (items.length === 0 ? (
+        {outcome === 'failed' && <p className="text-sm text-fg-critical">{SEARCH_FAILED}</p>}
+        {outcome !== null &&
+          outcome !== 'failed' &&
+          (outcome.length === 0 ? (
             <p className="text-sm text-fg-neutral-subtle">{NO_RESULT}</p>
           ) : (
             <ul aria-label="검색 결과" className="flex flex-col gap-2">
-              {items.map((item) => (
+              {outcome.map((item) => (
                 <li key={item.key}>
                   <Button
                     variant="secondary"

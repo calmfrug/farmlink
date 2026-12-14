@@ -9,6 +9,8 @@ export type KakaoFake = {
   kakao: typeof kakao;
   addressResults: AddressResult[];
   placeResults: PlaceResult[];
+  addressError: boolean;
+  placeError: boolean;
   addressQueries: string[];
   placeQueries: string[];
   mapCount: () => number;
@@ -16,7 +18,10 @@ export type KakaoFake = {
   dragPin: (latitude: number, longitude: number) => void;
 };
 
-function statusOf(found: boolean): kakao.maps.services.Status {
+function statusOf(found: boolean, error: boolean): kakao.maps.services.Status {
+  if (error) {
+    return 'ERROR';
+  }
   return found ? 'OK' : 'ZERO_RESULT';
 }
 
@@ -98,6 +103,8 @@ export function createKakaoFake(): KakaoFake {
   const fake: KakaoFake = {
     addressResults: [],
     placeResults: [],
+    addressError: false,
+    placeError: false,
     addressQueries: [],
     placeQueries: [],
     mapCount: () => maps.length,
@@ -135,7 +142,10 @@ export function createKakaoFake(): KakaoFake {
               callback: (result: AddressResult[], status: kakao.maps.services.Status) => void,
             ): void {
               fake.addressQueries.push(query);
-              callback(fake.addressResults, statusOf(fake.addressResults.length > 0));
+              callback(
+                fake.addressResults,
+                statusOf(fake.addressResults.length > 0, fake.addressError),
+              );
             }
           },
           Places: class {
@@ -144,7 +154,7 @@ export function createKakaoFake(): KakaoFake {
               callback: (result: PlaceResult[], status: kakao.maps.services.Status) => void,
             ): void {
               fake.placeQueries.push(query);
-              callback(fake.placeResults, statusOf(fake.placeResults.length > 0));
+              callback(fake.placeResults, statusOf(fake.placeResults.length > 0, fake.placeError));
             }
           },
         },
