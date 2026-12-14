@@ -577,6 +577,7 @@ describe('공고 상세 /jobs/:id 공고 전환', () => {
       routes: (
         <>
           <Link to="/jobs/102">다른 공고</Link>
+          <Link to="/jobs/101">처음 공고</Link>
           <AppRoutes />
         </>
       ),
@@ -599,6 +600,12 @@ describe('공고 상세 /jobs/:id 공고 전환', () => {
     await screen.findByRole('heading', { name: other.title });
 
     expect(dateBoxes().map((box) => box.checked)).toEqual([true, true]);
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/21/ }));
+    await user.click(screen.getByRole('link', { name: '처음 공고' }));
+    await screen.findByRole('heading', { name: DETAIL.title });
+
+    expect(dateBoxes().map((box) => box.checked)).toEqual([true, true, true]);
   });
 });
 

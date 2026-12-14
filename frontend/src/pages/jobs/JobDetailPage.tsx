@@ -197,7 +197,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       />
       {viewer === 'owner' && <OwnerGuide job={job} />}
       <JobInfo job={job}>
-        <ApplySection job={job} me={me} />
+        <ApplySection key={job.id} job={job} me={me} />
       </JobInfo>
       <PosterRow job={job} showActions={viewer === 'user'} />
       <JobQuestions job={job} me={me} />
