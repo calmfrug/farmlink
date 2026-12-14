@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Me } from '../../auth/AuthContext';
 import { LinkButton } from '../../components/Button';
-import { homePath } from '../../routes/safeNext';
 import { MotionProvider, Ramp, Reveal, SplitTitle } from './landingMotion';
 import { LandingTopBar, type Tone } from './LandingTopBar';
 import { CalendarPanel, PostPreview, WorkerPanel } from './LandingPreviews';
@@ -73,7 +72,7 @@ export function LandingPage({ member }: { member?: Me }) {
   const start =
     member === undefined
       ? { to: '/signup', label: '가입하기' }
-      : { to: homePath(member), label: '내 화면으로' };
+      : { to: member.memberType === 'ADMIN' ? '/admin' : '/my', label: '내 화면으로' };
   return (
     <MotionProvider>
       <div ref={rootRef}>
