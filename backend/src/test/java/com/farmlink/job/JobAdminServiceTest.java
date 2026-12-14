@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,6 +13,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
@@ -21,6 +23,8 @@ import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
+import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
 import java.time.Clock;
@@ -33,7 +37,9 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.context.ApplicationEventPublisher;
 
 class JobAdminServiceTest {
 
@@ -45,82 +51,93 @@ class JobAdminServiceTest {
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
 
   private final JobMapper mapper = mock(JobMapper.class);
+  private final MemberService memberService = mock(MemberService.class);
+  private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+  private final NotificationService notificationService = mock(NotificationService.class);
   private final JobService service =
       new JobService(
           mapper,
-          null,
+          memberService,
           null,
           mock(JobDetailConverter.class),
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
           OfferCheckers.none(),
           null,
-          null,
-          mock(NotificationService.class),
+          publisher,
+          notificationService,
           CLOCK);
 
   @Test
-  @DisplayName("[JOB-04] PENDING 공고를 승인하면 OPEN과 고정 Clock 시각으로 상태를 바꾼다")
-  void approveUpdatesToOpen() {
-    when(mapper.findForUpdate(JOB_ID))
-        .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 10)));
+  @DisplayName(
+      "[JOB-04] 처리 관리자 member FOR SHARE가 job_post FOR UPDATE보다 먼저이고 이어서 상태 변경, 이벤트, 알림 순서다")
+  void locksAdminMemberBeforeJob() {
+    when(mapper.findForUpdate(JOB_ID)).thenReturn(view(JobStatus.OPEN, LocalDate.of(2031, 4, 10)));
+    when(mapper.findTitle(JOB_ID)).thenReturn("사과 수확");
+    stubDetail();
 
-    when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
-    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
+    service.hide(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
 
-    service.approve(JOB_ID, ADMIN_ID);
-
-    verify(mapper).updateStatus(JOB_ID, JobStatus.OPEN, null, NOW);
-  }
-
-  @Test
-  @DisplayName("[JOB-04] PENDING 공고를 반려하면 REJECTED, 사유, 고정 Clock 시각으로 상태를 바꾼다")
-  void rejectUpdatesToRejected() {
-    when(mapper.findForUpdate(JOB_ID))
-        .thenReturn(view(JobStatus.PENDING, LocalDate.of(2031, 4, 1)));
-
-    when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
-    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
-
-    service.reject(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
-
-    verify(mapper).updateStatus(JOB_ID, JobStatus.REJECTED, "사진 부족", NOW);
+    InOrder order = inOrder(memberService, mapper, publisher, notificationService);
+    order.verify(memberService).lockForShare(List.of(ADMIN_ID), ADMIN_ID);
+    order.verify(mapper).findForUpdate(JOB_ID);
+    order.verify(mapper).hidePost(JOB_ID, "사진 부족", ADMIN_ID, NOW);
+    order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, NOW, "사진 부족"));
+    order
+        .verify(notificationService)
+        .notify(7L, NotificationType.JOB_HIDDEN, JOB_ID, null, "사과 수확");
   }
 
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"OPEN", "REJECTED", "CANCELED"})
-  @DisplayName("[JOB-04] OPEN·REJECTED·CANCELED 공고를 승인하면 409 INVALID_STATE이고 상태를 바꾸지 않는다")
-  void approveRejectsNonPending(JobStatus status) {
+      names = {"COMPLETED", "CANCELED", "HIDDEN"})
+  @DisplayName("[JOB-04] COMPLETED·CANCELED·HIDDEN 공고를 내리면 409 INVALID_STATE이고 상태를 바꾸지 않는다")
+  void rejectsNonRecruiting(JobStatus status) {
     when(mapper.findForUpdate(JOB_ID)).thenReturn(view(status, LocalDate.of(2031, 4, 10)));
 
-    assertThatThrownBy(() -> service.approve(JOB_ID, ADMIN_ID))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
-    verify(mapper, never()).updateStatus(any(), any(), any(), any());
+    assertInvalidState();
+
+    verify(mapper, never()).hidePost(any(), any(), any(), any());
+    verify(publisher, never()).publishEvent(any(Object.class));
   }
 
   @Test
-  @DisplayName("[JOB-04] OPEN 공고를 반려하면 409 INVALID_STATE이고 상태를 바꾸지 않는다")
-  void rejectRejectsOpen() {
-    when(mapper.findForUpdate(JOB_ID)).thenReturn(view(JobStatus.OPEN, LocalDate.of(2031, 4, 10)));
+  @DisplayName("[JOB-04] 마지막 작업일이 어제인 OPEN 공고를 내리면 409 INVALID_STATE이고 상태를 바꾸지 않는다")
+  void rejectsAfterLastWorkDate() {
+    when(mapper.findForUpdate(JOB_ID)).thenReturn(view(JobStatus.OPEN, LocalDate.of(2031, 3, 31)));
 
-    assertThatThrownBy(() -> service.reject(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID))
+    assertInvalidState();
+
+    verify(mapper, never()).hidePost(any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[JOB-04] 없는 공고를 내리면 404 NOT_FOUND다")
+  void rejectsUnknownJob() {
+    assertThatThrownBy(() -> service.hide(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  private void assertInvalidState() {
+    assertThatThrownBy(() -> service.hide(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
-    verify(mapper, never()).updateStatus(any(), any(), any(), any());
+  }
+
+  private void stubDetail() {
+    when(mapper.findViewRow(JOB_ID)).thenReturn(viewRow());
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(LocalDate.of(2031, 4, 10)));
   }
 
   private static JobViewRow viewRow() {
     LocalDate first = LocalDate.of(2031, 4, 10);
-    return new JobViewRow(JOB_ID, 7L, JobStatus.PENDING, first, first, MemberStatus.ACTIVE);
+    return new JobViewRow(JOB_ID, 7L, JobStatus.OPEN, first, first, MemberStatus.ACTIVE);
   }
 
-  private static JobView view(JobStatus status, LocalDate first) {
-    return new JobView(JOB_ID, 7L, status, first, first);
+  private static JobView view(JobStatus status, LocalDate last) {
+    return new JobView(JOB_ID, 7L, status, last, last);
   }
 }

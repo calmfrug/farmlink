@@ -240,7 +240,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[REV-01] ADMIN이 조회할 수 없는 공고의 지원을 평가해도 403 FORBIDDEN이고 평가는 없다")
   void adminIsForbidden() throws Exception {
-    long applicationId = finished("PENDING", "COMPLETED", today.minusDays(1));
+    long applicationId = finished("HIDDEN", "COMPLETED", today.minusDays(1));
 
     review(applicationId, admin, "{\"rating\":5}")
         .andExpect(status().isForbidden())

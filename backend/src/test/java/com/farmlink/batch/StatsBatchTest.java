@@ -82,13 +82,12 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] (E-09) 첫 작업일이 targetDate인 OPEN, CLOSED, COMPLETED 공고와 PENDING, REJECTED, CANCELED 공고(지역 47)가 있으면 aggregate(targetDate) 호출 뒤 지역 47 행의 posted_count, headcount_sum, accepted_count는 승인된 세 공고만 합친 값이다")
-  void approvedPostsOnlyAreCounted() {
+      "[BAT-01] (E-09) 첫 작업일이 targetDate인 OPEN, CLOSED, COMPLETED 공고와 HIDDEN, CANCELED 공고(지역 47)가 있으면 aggregate(targetDate) 호출 뒤 지역 47 행의 posted_count, headcount_sum, accepted_count는 OPEN·CLOSED·COMPLETED 세 공고만 합친 값이다")
+  void hiddenAndCanceledPostsAreNotCounted() {
     job("OPEN", TARGET, 3, 1);
     job("CLOSED", TARGET, 4, 4);
     job("COMPLETED", TARGET, 5, 2);
-    job("PENDING", TARGET, 6, 0);
-    job("REJECTED", TARGET, 7, 0);
+    job("HIDDEN", TARGET, 6, 0);
     job("CANCELED", TARGET, 8, 0);
 
     int regions = adminStatsService.aggregate(TARGET);
@@ -101,6 +100,24 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
                 .containsEntry("posted_count", 3)
                 .containsEntry("headcount_sum", 12)
                 .containsEntry("accepted_count", 7));
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 첫 작업일이 targetDate 이전인 HIDDEN 공고는 일 배치(모집 마감·완료·통계) 실행 뒤 HIDDEN 그대로이고 daily_stat.posted_count에 세지 않는다")
+  void hiddenPostIsUntouchedAndNotCounted() {
+    long hidden = job("HIDDEN", TARGET, 3, 0);
+    job("OPEN", TARGET, 5, 0);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, hidden))
+        .isEqualTo("HIDDEN");
+    assertThat(stats(TARGET, "47"))
+        .singleElement()
+        .satisfies(row -> assertThat(row).containsEntry("posted_count", 1));
   }
 
   @Test

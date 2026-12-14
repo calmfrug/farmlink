@@ -182,7 +182,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_post j JOIN member m ON m.id = j.poster_id"
-                    + " WHERE m.status = 'WITHDRAWN' AND j.status = 'PENDING'",
+                    + " WHERE m.status = 'WITHDRAWN' AND j.status = 'OPEN'",
                 Integer.class))
         .isZero();
   }

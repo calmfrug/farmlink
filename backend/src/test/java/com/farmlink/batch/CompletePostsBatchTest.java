@@ -157,18 +157,18 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 마지막 작업일이 지난 PENDING, CANCELED 공고는 배치 실행 뒤 상태가 바뀌지 않는다")
-  void pendingAndCanceledJobsAreNotCompleted() {
+  @DisplayName("[BAT-01] 마지막 작업일이 지난 HIDDEN, CANCELED 공고는 배치 실행 뒤 상태가 바뀌지 않는다")
+  void hiddenAndCanceledJobsAreNotCompleted() {
     long finished = job("CLOSED", List.of(TARGET.minusDays(1)));
-    long pending = job("PENDING", List.of(TARGET.minusDays(1)));
+    long hidden = job("HIDDEN", List.of(TARGET.minusDays(1)));
     long canceled = job("CANCELED", List.of(TARGET.minusDays(1)));
 
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(jobRow(finished)).containsEntry("status", "COMPLETED");
-    assertThat(jobRow(pending))
-        .containsEntry("status", "PENDING")
+    assertThat(jobRow(hidden))
+        .containsEntry("status", "HIDDEN")
         .containsEntry("completed_at", null);
     assertThat(jobRow(canceled))
         .containsEntry("status", "CANCELED")

@@ -160,7 +160,7 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[APP-01] 당사자가 아닌 USER가 조회할 수 없는 공고의 지원을 조회하면 404 NOT_FOUND다 (D12)")
   void strangerGetOfHiddenJobIsNotFound() throws Exception {
-    long jobId = job("PENDING");
+    long jobId = job("HIDDEN");
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
 
     mockMvc
@@ -334,9 +334,9 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-01] 다른 회원의 PENDING 공고의 지원자 목록을 조회하면 404 NOT_FOUND다 (D12)")
+  @DisplayName("[APP-01] 다른 회원의 HIDDEN 공고의 지원자 목록을 조회하면 404 NOT_FOUND다 (D12)")
   void byJobOfOthersPendingIsNotFound() throws Exception {
-    long jobId = job("PENDING");
+    long jobId = job("HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}/applications", jobId).session(stranger))

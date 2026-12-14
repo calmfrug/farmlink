@@ -3,7 +3,11 @@ package com.farmlink.job;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -11,8 +15,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -25,6 +32,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -60,50 +68,53 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-04) PENDING 공고의 title을 수정하면 200이고 PENDING이며 값이 반영된다")
-  void updatesTitleOfPending() throws Exception {
-    long id = job("PENDING");
+  @DisplayName("[JOB-01] OPEN 공고의 설명을 구인자가 수정하면 200이고 status가 OPEN이며 검색에 계속 나온다")
+  void updatingOpenKeepsOpenAndSearchable() throws Exception {
+    long id = job("OPEN");
 
-    update(id, poster, "{\"title\":\"새 제목입니다\"}")
+    update(id, poster, "{\"description\":\"보완한 설명\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("PENDING"))
-        .andExpect(jsonPath("$.title").value("새 제목입니다"));
+        .andExpect(jsonPath("$.status").value("OPEN"))
+        .andExpect(jsonPath("$.description").value("보완한 설명"));
 
-    assertThat(column(id, "title")).isEqualTo("새 제목입니다");
-    assertThat(column(id, "status")).isEqualTo("PENDING");
+    assertThat(column(id, "status")).isEqualTo("OPEN");
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 진행 중 지원이 없는 OPEN 공고의 일당과 작업일을 수정하면 200 OPEN이고 값이 바뀐다")
+  void updatesWageAndWorkDatesOfOpen() throws Exception {
+    long id = job("OPEN");
+    LocalDate day = today.plusDays(4);
+
+    update(id, poster, "{\"dailyWage\":130000,\"workDates\":[\"%s\"]}".formatted(day))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("OPEN"))
+        .andExpect(jsonPath("$.dailyWage").value(130000));
+
+    assertThat(column(id, "status")).isEqualTo("OPEN");
+    assertThat(column(id, "daily_wage")).isEqualTo("130000");
+    assertThat(column(id, "first_work_date")).isEqualTo(day.toString());
   }
 
   @Test
   @DisplayName(
-      "[JOB-01] (E-04) rejectReason이 있는 REJECTED 공고의 description을 수정하면 PENDING이고 rejectReason이 null이다")
-  void updatingRejectedClearsReason() throws Exception {
-    long id = job("REJECTED");
-    assertThat(column(id, "reject_reason")).isNotNull();
+      "[JOB-01] 첫 작업일이 오늘인 OPEN 공고의 일당만 수정하면 요청에 workDates가 없어 기존 작업일을 다시 검사하지 않으므로 200 OPEN이다")
+  void doesNotRecheckExistingWorkDates() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
 
-    update(id, poster, "{\"description\":\"보완한 설명\"}")
+    update(id, poster, "{\"dailyWage\":130000}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("PENDING"))
-        .andExpect(jsonPath("$.rejectReason").doesNotExist())
-        .andExpect(jsonPath("$.description").value("보완한 설명"));
+        .andExpect(jsonPath("$.status").value("OPEN"));
 
-    assertThat(column(id, "status")).isEqualTo("PENDING");
-    assertThat(column(id, "reject_reason")).isNull();
+    assertThat(column(id, "daily_wage")).isEqualTo("130000");
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-04) 진행 중 지원이 없는 OPEN 공고의 description만 수정하면 PENDING이 된다")
-  void descriptionOnlyOnOpenWithoutApplicationBecomesPending() throws Exception {
-    long id = job("OPEN");
-
-    update(id, poster, "{\"description\":\"설명 변경\"}")
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("PENDING"));
-
-    assertThat(column(id, "status")).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-01] (E-04) APPLIED 지원이 있는 OPEN 공고의 description을 수정하면 200이고 OPEN을 유지한다")
+  @DisplayName("[JOB-01] (E-04) APPLIED 지원이 있는 OPEN 공고의 description만 수정하면 200이고 OPEN이다")
   void descriptionOnOpenWithActiveApplicationStaysOpen() throws Exception {
     long id = job("OPEN");
     ApplicationFixture.insert(jdbc, id, workerId, "APPLIED");
@@ -136,7 +147,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] workDates 요소가 null이면 400 INVALID_INPUT, field workDates[0], 문구 REQUIRED다")
   void nullWorkDateElement() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"workDates\":[null]}")
         .andExpect(status().isBadRequest())
@@ -146,21 +157,21 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-04) description을 null로 보내면 값을 지우고 수정으로 본다")
-  void nullDescriptionClearsAndCountsAsEdit() throws Exception {
+  @DisplayName("[JOB-01] (E-04) description을 null로 보내면 값을 지운다")
+  void nullDescriptionClears() throws Exception {
     long id = job("OPEN");
     jdbc.update("UPDATE job_post SET description = '지울 설명' WHERE id = ?", id);
 
     update(id, poster, "{\"description\":null}").andExpect(status().isOk());
 
     assertThat(column(id, "description")).isNull();
-    assertThat(column(id, "status")).isEqualTo("PENDING");
+    assertThat(column(id, "status")).isEqualTo("OPEN");
   }
 
   @Test
   @DisplayName("[JOB-01] (E-04) 빈 본문 {}으로 수정하면 400 INVALID_INPUT이다")
   void emptyBodyIsInvalidInput() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{}")
         .andExpect(status().isBadRequest())
@@ -169,25 +180,9 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[JOB-01] (E-04) 첫 작업일이 오늘인 PENDING 공고를 workDates 없이 title만 수정하면 400 workDates이고 값이 바뀌지 않는다")
-  void firstWorkDateTodayRejectsEditWithoutWorkDates() throws Exception {
-    long id = JobFixture.insert(jdbc, posterId, "PENDING", created(), List.of(today));
-
-    update(id, poster, "{\"title\":\"바뀌면 안 되는 제목\"}")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDates"))
-        .andExpect(
-            jsonPath("$.fieldErrors[0].message").value(JobInputRules.WORK_DATES_RANGE_MESSAGE));
-
-    assertThat(column(id, "title")).isEqualTo("사과 수확 일손");
-  }
-
-  @Test
-  @DisplayName("[JOB-01] (E-08) PENDING 공고를 오늘 날짜가 든 workDates로 수정하면 400 workDates다")
+  @DisplayName("[JOB-01] (E-08) OPEN 공고를 오늘 날짜가 든 workDates로 수정하면 400 workDates다")
   void todayInWorkDatesIsRejected() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(today))
         .andExpect(status().isBadRequest())
@@ -199,9 +194,9 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-01] PENDING 공고의 workDates를 새 3개로 수정하면 job_post_date가 바뀌고 first·last_work_date가 다시 계산된다")
+      "[JOB-01] OPEN 공고의 workDates를 새 3개로 수정하면 job_post_date가 바뀌고 first·last_work_date가 다시 계산된다")
   void replacesWorkDates() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
     LocalDate d1 = today.plusDays(5);
     LocalDate d2 = today.plusDays(3);
     LocalDate d3 = today.plusDays(9);
@@ -229,7 +224,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] PRD 6절 범위를 벗어난 headcount로 수정하면 400 INVALID_INPUT, field headcount다")
   void headcountOutOfRange() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"headcount\":51}")
         .andExpect(status().isBadRequest())
@@ -241,7 +236,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] NULL을 허용하지 않는 title에 null을 주면 400 INVALID_INPUT, field title이다")
   void nullTitleIsInvalid() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"title\":null}")
         .andExpect(status().isBadRequest())
@@ -253,7 +248,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] 요청 시간이 HH:mm이고 endTime이 startTime보다 늦지 않으면 400 endTime이다")
   void endTimeNotAfterStart() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"startTime\":\"18:00\"}")
         .andExpect(status().isBadRequest())
@@ -265,7 +260,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] 활성이 아닌 공통코드로 수정하면 400 INVALID_INPUT, field regionCode다")
   void unknownRegionCode() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"regionCode\":\"ZZ\"}")
         .andExpect(status().isBadRequest())
@@ -277,7 +272,7 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] 일당 단위가 맞지 않으면 400 INVALID_INPUT, field dailyWage다")
   void dailyWageUnit() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, poster, "{\"dailyWage\":120500}")
         .andExpect(status().isBadRequest())
@@ -297,9 +292,9 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (D12) 다른 회원의 PENDING 공고를 수정하면 404 NOT_FOUND다")
-  void othersPendingJobIsNotFound() throws Exception {
-    long id = job("PENDING");
+  @DisplayName("[JOB-01] (D12) 다른 회원의 HIDDEN 공고를 수정하면 404 NOT_FOUND다")
+  void othersHiddenJobIsNotFound() throws Exception {
+    long id = job("HIDDEN");
 
     update(id, other, "{\"description\":\"x\"}")
         .andExpect(status().isNotFound())
@@ -307,9 +302,57 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[JOB-01] 진행 중 지원이나 OFFERED 제안이 있는 OPEN 공고의 설명·사진 외 항목을 수정하면 409 INVALID_STATE이고 설명만 수정하면 200 OPEN이다")
+  void offeredOfferRestrictsEdit() throws Exception {
+    long id = job("OPEN");
+    long seekerPostId =
+        SeekerPostFixture.insert(jdbc, workerId, "OPEN", created(), List.of(today.plusDays(10)));
+    JobOfferFixture.insert(jdbc, id, seekerPostId, posterId, workerId, "OFFERED");
+
+    update(id, poster, "{\"dailyWage\":130000}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    update(id, poster, "{\"description\":\"설명만 수정\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("OPEN"));
+
+    assertThat(column(id, "daily_wage")).isEqualTo("120000");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] HIDDEN 공고를 구인자가 수정·삭제·사진 추가·사진 삭제하면 모두 409 INVALID_STATE다")
+  void hiddenJobCannotBeChanged() throws Exception {
+    long id = job("HIDDEN");
+    long fileId = JobFixture.insertFile(jdbc, id, "hidden-" + id);
+
+    update(id, poster, "{\"description\":\"x\"}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    mockMvc
+        .perform(withToken(delete("/api/jobs/{id}", id)).session(poster))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    mockMvc
+        .perform(
+            withToken(
+                    multipart("/api/jobs/{id}/files", id)
+                        .file(new MockMultipartFile("file", "a.png", "image/png", ImageBytes.PNG)))
+                .session(poster))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    mockMvc
+        .perform(withToken(delete("/api/jobs/{id}/files/{fileId}", id, fileId)).session(poster))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(column(id, "status")).isEqualTo("HIDDEN");
+  }
+
+  @Test
   @DisplayName("[JOB-01] ADMIN 로그인으로 수정하면 403 FORBIDDEN이다")
   void adminIsForbidden() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     update(id, admin, "{\"description\":\"x\"}")
         .andExpect(status().isForbidden())

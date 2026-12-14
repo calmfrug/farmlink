@@ -42,6 +42,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -99,8 +100,8 @@ class JobFileServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"CLOSED", "COMPLETED", "CANCELED"})
-  @DisplayName("[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED 공고에 올리면 409 INVALID_STATE다")
+      names = {"CLOSED", "COMPLETED", "CANCELED", "HIDDEN"})
+  @DisplayName("[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED·HIDDEN 공고에 올리면 409 INVALID_STATE다")
   void uploadToUneditableIsConflict(JobStatus status) {
     locked(status, TODAY.plusDays(10));
 
@@ -114,8 +115,8 @@ class JobFileServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"CLOSED", "COMPLETED", "CANCELED"})
-  @DisplayName("[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED 공고의 사진을 지우면 409 INVALID_STATE다")
+      names = {"CLOSED", "COMPLETED", "CANCELED", "HIDDEN"})
+  @DisplayName("[JOB-02] (E-04) CLOSED·COMPLETED·CANCELED·HIDDEN 공고의 사진을 지우면 409 INVALID_STATE다")
   void deleteFromUneditableIsConflict(JobStatus status) {
     locked(status, TODAY.plusDays(10));
     when(mapper.findFileOfJob(JOB_ID, FILE_ID))
@@ -129,95 +130,54 @@ class JobFileServiceTest {
   }
 
   @Test
-  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 있다고 답하는 대역과 OPEN 공고에 올리면 OPEN을 유지한다")
-  void openJobWithActiveApplicationStaysOpen() {
+  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 있다고 답하는 대역과 OPEN 공고에 올리면 사진만 저장하고 구인자 member를 잠그지 않는다")
+  void openJobWithActiveApplicationKeepsOpen() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
     when(checker.hasActiveApplication(JOB_ID)).thenReturn(true);
     stubValidAndStore();
 
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
-    verify(mapper).updateStatus(JOB_ID, JobStatus.OPEN, null, NOW);
+    verify(mapper).insertFile(any(JobPostFile.class));
     verify(memberService, never()).lockForShare(any(), any());
   }
 
   @Test
-  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 없는 OPEN 공고에 올리면 PENDING으로 바꾼다")
-  void openJobWithoutActiveApplicationBecomesPending() {
-    locked(JobStatus.OPEN, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+  @DisplayName(
+      "[JOB-02] 진행 중 지원이 없는 OPEN 공고에 올려도 구인자 member 잠금이나 작업일 재검사 없이 job_post FOR UPDATE만 잡는다")
+  void addFileLocksOnlyJobPost() {
+    locked(JobStatus.OPEN, TODAY);
     stubValidAndStore();
 
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
-    verify(mapper).updateStatus(JOB_ID, JobStatus.PENDING, null, NOW);
-  }
-
-  @Test
-  @DisplayName("[JOB-02] 사진을 올려 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
-  void addFileLocksJobPostThenPoster() {
-    locked(JobStatus.OPEN, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
-    stubValidAndStore();
-
-    service.addFile(JOB_ID, POSTER_ID, FILE);
-
-    InOrder order = inOrder(mapper, memberService);
+    InOrder order = inOrder(mapper);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).insertFile(any(JobPostFile.class));
-    verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any(), any());
+    verify(memberService, never()).lockForShare(any(), any());
+    verify(mapper, never()).findWorkDates(any());
   }
 
   @Test
-  @DisplayName("[JOB-02] 사진을 지워 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
-  void deleteFileLocksJobPostThenPoster() {
-    locked(JobStatus.OPEN, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+  @DisplayName("[JOB-02] 사진을 지워도 구인자 member 잠금이나 작업일 재검사 없이 job_post FOR UPDATE만 잡는다")
+  void deleteFileLocksOnlyJobPost() {
+    locked(JobStatus.OPEN, TODAY);
     when(mapper.findFileOfJob(JOB_ID, FILE_ID))
         .thenReturn(new JobFileRow(FILE_ID, JOB_ID, "s", "image/png"));
 
     service.deleteFile(JOB_ID, FILE_ID, POSTER_ID);
 
-    InOrder order = inOrder(mapper, memberService);
+    InOrder order = inOrder(mapper);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).deleteFile(FILE_ID);
-    verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any(), any());
-  }
-
-  @Test
-  @DisplayName("[JOB-02] (E-04) 첫 작업일이 오늘인 OPEN 공고(진행 중 지원 없음)에 올리면 400 workDates이고 저장하지 않는다")
-  void firstWorkDateTodayRejectsUpload() {
-    locked(JobStatus.OPEN, TODAY);
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY));
-    stubValidAndStore();
-
-    assertWorkDatesRejected();
-
-    verify(fileStorage, never()).store(any());
-    verify(mapper, never()).insertFile(any(JobPostFile.class));
-  }
-
-  @Test
-  @DisplayName("[JOB-02] 첫 작업일이 오늘인 OPEN 공고에 gif 파일을 올리면 400 workDates다(작업일 재검사가 파일 검사보다 먼저)")
-  void workDatesBeforeFileCheck() {
-    locked(JobStatus.OPEN, TODAY);
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY));
-    when(fileStorage.validate(FILE)).thenThrow(new BusinessException(ErrorCode.FILE_INVALID));
-
-    assertWorkDatesRejected();
-
-    verify(fileStorage, never()).validate(any());
+    verify(memberService, never()).lockForShare(any(), any());
+    verify(mapper, never()).findWorkDates(any());
   }
 
   @Test
   @DisplayName("[JOB-02] 롤백되면 방금 저장한 파일을 지운다")
   void rolledBackUploadDeletesStoredFile() {
-    locked(JobStatus.PENDING, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
     stubValidAndStore();
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
@@ -229,8 +189,7 @@ class JobFileServiceTest {
   @Test
   @DisplayName("[JOB-02] 커밋 여부를 알 수 없으면(STATUS_UNKNOWN) 저장한 파일을 지우지 않는다")
   void unknownCompletionKeepsStoredFile() {
-    locked(JobStatus.PENDING, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
     stubValidAndStore();
     service.addFile(JOB_ID, POSTER_ID, FILE);
 
@@ -248,7 +207,7 @@ class JobFileServiceTest {
   @Test
   @DisplayName("[JOB-02] lockOwnedForUpdate는 조회할 수 없는 남의 공고에 404 NOT_FOUND다")
   void lockOfInvisibleOthersJobIsNotFound() {
-    lockedOthers(JobStatus.PENDING);
+    lockedOthers(JobStatus.HIDDEN);
 
     assertLockFails(ErrorCode.NOT_FOUND);
   }
@@ -262,16 +221,16 @@ class JobFileServiceTest {
   }
 
   @Test
-  @DisplayName("[JOB-02] 사진을 지우면 고정 시계의 시각으로 공고 상태를 갱신한다")
-  void deleteFileRecordsFixedClockTime() {
+  @DisplayName("[JOB-02] 사진을 올리면 고정 시계의 시각을 created_at으로 저장한다")
+  void addFileRecordsFixedClockTime() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
-    when(mapper.findFileOfJob(JOB_ID, FILE_ID))
-        .thenReturn(new JobFileRow(FILE_ID, JOB_ID, "s", "image/png"));
+    stubValidAndStore();
 
-    service.deleteFile(JOB_ID, FILE_ID, POSTER_ID);
+    service.addFile(JOB_ID, POSTER_ID, FILE);
 
-    verify(mapper).updateStatus(JOB_ID, JobStatus.PENDING, null, NOW);
+    ArgumentCaptor<JobPostFile> saved = ArgumentCaptor.forClass(JobPostFile.class);
+    verify(mapper).insertFile(saved.capture());
+    assertThat(saved.getValue().getCreatedAt()).isEqualTo(NOW);
   }
 
   @Test
@@ -285,7 +244,6 @@ class JobFileServiceTest {
 
     verify(fileStorage, never()).store(any());
     verify(mapper, never()).insertFile(any(JobPostFile.class));
-    verify(mapper, never()).updateStatus(any(), any(), any(), any());
   }
 
   @Test
@@ -298,7 +256,6 @@ class JobFileServiceTest {
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
     verify(mapper, never()).deleteFile(any());
-    verify(mapper, never()).updateStatus(any(), any(), any(), any());
   }
 
   private void assertLockFails(ErrorCode expected) {

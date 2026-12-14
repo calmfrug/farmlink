@@ -53,7 +53,7 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("빈 DB에서 가입, 공고, 승인, 지원, 수락, 출근, 정산, 지급 완료, 평가가 단계마다 기대 상태와 HTTP 코드로 이어진다")
+  @DisplayName("빈 DB에서 가입, 공고, 지원, 수락, 출근, 정산, 지급 완료, 평가가 단계마다 기대 상태와 HTTP 코드로 이어진다")
   void coreFlow() throws Exception {
     doReturn(POSTING_DAY).when(clock).instant();
     MemberFixture.insert(jdbc, encoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
@@ -77,17 +77,12 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
                  "headcount":1,"dailyWage":100000,"workDates":["2031-04-05"]}
                 """)
             .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andExpect(jsonPath("$.status").value("OPEN"))
             .andReturn()
             .getResponse()
             .getContentAsString();
     long jobId = JsonPath.parse(created).read("$.id", Long.class);
 
-    send(get("/api/jobs/{id}", jobId), worker, null).andExpect(status().isNotFound());
-
-    send(post("/api/admin/jobs/{id}/approve", jobId), admin, null)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("OPEN"));
     send(get("/api/jobs/{id}", jobId), worker, null).andExpect(status().isOk());
 
     String applied =

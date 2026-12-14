@@ -47,10 +47,10 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] 본인 공고 PENDING·REJECTED·OPEN·CLOSED 각 1건과 다른 회원 공고가 있으면 본인 공고 4건만 최신순이다")
+  @DisplayName("[JOB-01] 본인 공고 HIDDEN·CANCELED·OPEN·CLOSED 각 1건과 다른 회원 공고가 있으면 본인 공고 4건만 최신순이다")
   void mineListsOwnJobsNewestFirst() throws Exception {
-    long pending = insertAt(posterId, "PENDING", 1);
-    long rejected = insertAt(posterId, "REJECTED", 2);
+    long hidden = insertAt(posterId, "HIDDEN", 1);
+    long canceled = insertAt(posterId, "CANCELED", 2);
     long open = insertAt(posterId, "OPEN", 3);
     long closed = insertAt(posterId, "CLOSED", 4);
     insertAt(otherId, "OPEN", 5);
@@ -62,7 +62,7 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content.length()").value(4))
         .andExpect(
             jsonPath("$.content[*].id")
-                .value(contains((int) closed, (int) open, (int) rejected, (int) pending)))
+                .value(contains((int) closed, (int) open, (int) canceled, (int) hidden)))
         .andExpect(jsonPath("$.content[0].workDayCount").value(1))
         .andExpect(jsonPath("$.content[0].regionName").value("경북"));
   }
@@ -70,7 +70,7 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] 본인 공고 여러 상태에서 status=OPEN으로 조회하면 OPEN만 온다")
   void mineFiltersByStatus() throws Exception {
-    insertAt(posterId, "PENDING", 1);
+    insertAt(posterId, "HIDDEN", 1);
     long open = insertAt(posterId, "OPEN", 2);
     insertAt(posterId, "CLOSED", 3);
 
@@ -80,6 +80,20 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) open)))
         .andExpect(jsonPath("$.content[0].status").value("OPEN"));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] HIDDEN 공고는 내 공고 목록에 hiddenReason이 있고 editable은 false다")
+  void mineShowsHiddenReason() throws Exception {
+    long hidden = insertAt(posterId, "HIDDEN", 1);
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(hidden))
+        .andExpect(jsonPath("$.content[0].status").value("HIDDEN"))
+        .andExpect(jsonPath("$.content[0].hiddenReason").value("사진이 부족합니다."))
+        .andExpect(jsonPath("$.content[0].editable").value(false));
   }
 
   @Test

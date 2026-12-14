@@ -68,9 +68,9 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 본인 PENDING 공고에 png 사진을 올리면 201 JobFileItem이고 디스크와 job_post_file에 저장된다")
+  @DisplayName("[JOB-02] 본인 OPEN 공고에 png 사진을 올리면 201 JobFileItem이고 디스크와 job_post_file에 저장된다")
   void uploadsPng() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.png", ImageBytes.PNG)
         .andExpect(status().isCreated())
@@ -90,7 +90,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[JOB-02] 확장자 JPEG인 정상 JPEG 파일을 요청 Content-Type image/png로 올리면 201이고 content_type은 image/jpeg다")
   void contentTypeComesFromSignature() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     mockMvc
         .perform(
@@ -112,7 +112,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] webp 파일을 올리면 400 FILE_INVALID다")
   void rejectsWebp() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.webp", ImageBytes.WEBP)
         .andExpect(status().isBadRequest())
@@ -122,7 +122,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] gif 파일을 올리면 400 FILE_INVALID다")
   void rejectsGif() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.gif", ImageBytes.GIF)
         .andExpect(status().isBadRequest())
@@ -133,7 +133,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 확장자는 jpg이고 시그니처가 png인 파일을 올리면 400 FILE_INVALID다")
   void rejectsPngSignatureWithJpgName() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.jpg", ImageBytes.PNG)
         .andExpect(status().isBadRequest())
@@ -143,7 +143,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 확장자는 jpg이고 내용이 텍스트인 파일을 올리면 400 FILE_INVALID다")
   void rejectsTextWithJpgName() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.jpg", ImageBytes.TEXT)
         .andExpect(status().isBadRequest())
@@ -153,7 +153,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 빈 파일을 올리면 400 FILE_INVALID다")
   void rejectsEmptyFile() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "a.png", new byte[0])
         .andExpect(status().isBadRequest())
@@ -163,7 +163,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 사진 5장이 있는 공고에 6장째를 올리면 400 FILE_INVALID이고 디스크에 새 파일이 생기지 않는다")
   void rejectsSixthPhoto() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
     for (int i = 0; i < 5; i++) {
       upload(id, poster, "p" + i + ".png", ImageBytes.PNG).andExpect(status().isCreated());
     }
@@ -188,9 +188,9 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] (D12) 다른 회원의 PENDING 공고에 올리면 404 NOT_FOUND다")
-  void otherMembersPendingJobIsNotFound() throws Exception {
-    long id = job("PENDING");
+  @DisplayName("[JOB-02] (D12) 다른 회원의 HIDDEN 공고에 올리면 404 NOT_FOUND다")
+  void otherMembersHiddenJobIsNotFound() throws Exception {
+    long id = job("HIDDEN");
 
     upload(id, other, "a.png", ImageBytes.PNG)
         .andExpect(status().isNotFound())
@@ -217,25 +217,26 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 없는 OPEN 공고에 올리면 공고가 PENDING이 된다")
-  void uploadToOpenJobMakesItPending() throws Exception {
+  @DisplayName("[JOB-02] 진행 중 지원이 없는 OPEN 공고에 사진을 올리면 상태는 OPEN 그대로다")
+  void uploadToOpenJobKeepsOpen() throws Exception {
     long id = job("OPEN");
 
     upload(id, poster, "a.png", ImageBytes.PNG).andExpect(status().isCreated());
 
-    assertThat(statusOf(id)).isEqualTo("PENDING");
+    assertThat(statusOf(id)).isEqualTo("OPEN");
   }
 
   @Test
-  @DisplayName("[JOB-02] (E-04) rejectReason이 있는 REJECTED 공고에 올리면 PENDING이고 rejectReason이 지워진다")
-  void uploadToRejectedJobClearsReason() throws Exception {
-    long id = job("REJECTED");
-    assertThat(rejectReasonOf(id)).isNotNull();
+  @DisplayName("[JOB-02] HIDDEN 공고에 작성자가 사진을 올리면 409 INVALID_STATE이고 사진이 늘지 않는다")
+  void uploadToHiddenJobIsConflict() throws Exception {
+    long id = job("HIDDEN");
 
-    upload(id, poster, "a.png", ImageBytes.PNG).andExpect(status().isCreated());
+    upload(id, poster, "a.png", ImageBytes.PNG)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-    assertThat(rejectReasonOf(id)).isNull();
+    assertThat(filesOf(id)).isZero();
+    assertThat(statusOf(id)).isEqualTo("HIDDEN");
   }
 
   @Test
@@ -261,7 +262,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 사진 1장을 작성자가 삭제하면 204이고 행이 지워진다")
   void deletesRow() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
     long fileId = JobFixture.insertFile(jdbc, id, UUID.randomUUID().toString());
 
     deleteFile(id, fileId, poster).andExpect(status().isNoContent());
@@ -272,8 +273,8 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 다른 공고의 fileId로 삭제하면 404 NOT_FOUND다")
   void deleteOfOtherJobsFileIsNotFound() throws Exception {
-    long id = job("PENDING");
-    long otherJob = job("PENDING");
+    long id = job("OPEN");
+    long otherJob = job("OPEN");
     long fileId = JobFixture.insertFile(jdbc, otherJob, UUID.randomUUID().toString());
 
     deleteFile(id, fileId, poster)
@@ -297,9 +298,9 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] PENDING 공고의 사진을 비로그인이 조회하면 404 NOT_FOUND이고 작성자는 200이다")
-  void pendingFileIsOnlyForPoster() throws Exception {
-    long id = job("PENDING");
+  @DisplayName("[JOB-02] HIDDEN 공고의 사진을 비로그인이 조회하면 404 NOT_FOUND이고 작성자는 200이다")
+  void hiddenFileIsOnlyForPoster() throws Exception {
+    long id = job("HIDDEN");
     long fileId = storedPng(id);
 
     mockMvc
@@ -355,20 +356,20 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] (E-04) 진행 중 지원이 없는 OPEN 공고의 사진을 작성자가 삭제하면 공고가 PENDING이 된다")
-  void deleteFromOpenJobMakesItPending() throws Exception {
+  @DisplayName("[JOB-02] 진행 중 지원이 없는 OPEN 공고의 사진을 작성자가 삭제하면 상태는 OPEN 그대로다")
+  void deleteFromOpenJobKeepsOpen() throws Exception {
     long id = job("OPEN");
     long fileId = storedPng(id);
 
     deleteFile(id, fileId, poster).andExpect(status().isNoContent());
 
-    assertThat(statusOf(id)).isEqualTo("PENDING");
+    assertThat(statusOf(id)).isEqualTo("OPEN");
   }
 
   @Test
   @DisplayName("[JOB-02] multipart가 아닌 본문으로 사진을 올리면 415 UNSUPPORTED_MEDIA_TYPE이다")
   void nonMultipartUploadIsUnsupportedMediaType() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     mockMvc
         .perform(
@@ -383,7 +384,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[JOB-02] 원본 이름이 ../../x.png인 업로드는 stored_name이 UUID이고 UPLOAD_DIR 밖에 파일이 생기지 않는다")
   void traversalNameIsNeutralized() throws Exception {
-    long id = job("PENDING");
+    long id = job("OPEN");
 
     upload(id, poster, "../../x.png", ImageBytes.PNG)
         .andExpect(status().isCreated())
@@ -445,10 +446,6 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
 
   private String statusOf(long id) {
     return jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, id);
-  }
-
-  private String rejectReasonOf(long id) {
-    return jdbc.queryForObject("SELECT reject_reason FROM job_post WHERE id = ?", String.class, id);
   }
 
   private MockHttpSession login(String email) throws Exception {

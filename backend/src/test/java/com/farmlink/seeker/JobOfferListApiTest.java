@@ -90,7 +90,7 @@ class JobOfferListApiTest extends JobOfferApiBase {
   @Test
   @DisplayName("[SEK-03] 조회할 수 없는 다른 회원의 공고나 없는 공고의 목록은 404 NOT_FOUND다")
   void listByJobOfHiddenOrMissingJobIsNotFound() throws Exception {
-    long pending = JobFixture.insert(jdbc, posterId, "PENDING");
+    long pending = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}/offers", pending).session(other))

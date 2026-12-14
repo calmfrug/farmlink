@@ -62,8 +62,8 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] 로그인한 USER가 유효한 입력으로 등록하면 201이고 PENDING, 첫·마지막 작업일은 작업일 최소·최대다")
-  void createsPendingJob() throws Exception {
+  @DisplayName("[JOB-01] 로그인한 USER가 유효한 입력으로 등록하면 201이고 OPEN, 첫·마지막 작업일은 작업일 최소·최대다")
+  void createsOpenJob() throws Exception {
     LocalDate first = today.plusDays(3);
     LocalDate last = today.plusDays(10);
     create(
@@ -71,7 +71,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
                 "workDates",
                 List.of(last.toString(), first.toString(), today.plusDays(5).toString())))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.status").value("OPEN"))
         .andExpect(jsonPath("$.firstWorkDate").value(first.toString()))
         .andExpect(jsonPath("$.lastWorkDate").value(last.toString()))
         .andExpect(jsonPath("$.workDayCount").value(3))
@@ -87,9 +87,30 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
     Map<String, Object> row =
         jdbc.queryForMap("SELECT status, first_work_date, last_work_date FROM job_post");
-    assertThat(row.get("status")).isEqualTo("PENDING");
+    assertThat(row.get("status")).isEqualTo("OPEN");
     assertThat(row.get("first_work_date").toString()).isEqualTo(first.toString());
     assertThat(row.get("last_work_date").toString()).isEqualTo(last.toString());
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 유효한 입력으로 등록하면 승인 없이 바로 GET /api/jobs 검색에 나온다")
+  void createdJobIsSearchable() throws Exception {
+    String id =
+        com.jayway.jsonpath.JsonPath.read(
+                create(body("workDates", List.of(today.plusDays(3).toString())))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString(),
+                "$.id")
+            .toString();
+
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[0].id").value(Integer.parseInt(id)))
+        .andExpect(jsonPath("$.content[0].status").value("OPEN"));
   }
 
   @Test
@@ -303,11 +324,11 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-01] 공고 PENDING 1, OPEN 2, REJECTED 1, CANCELED 1건을 가진 회원의 관리자 상세는 openPostCount 2, postedCount 5다")
+      "[JOB-01] 공고 OPEN 2, HIDDEN 1, CANCELED 1, CLOSED 1건을 가진 회원의 관리자 상세는 openPostCount 2, postedCount 5다")
   void adminDetailCountsPosts() throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
     MockHttpSession admin = login("admin@farm.com");
-    for (String status : List.of("PENDING", "OPEN", "OPEN", "REJECTED", "CANCELED")) {
+    for (String status : List.of("OPEN", "OPEN", "HIDDEN", "CANCELED", "CLOSED")) {
       insertJob(status);
     }
 

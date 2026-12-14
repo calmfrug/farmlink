@@ -151,13 +151,21 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-05] 마지막 작업일이 지난 PENDING 공고를 취소하면 200 CANCELED다")
-  void pendingIgnoresLastWorkDate() throws Exception {
-    long jobId = job("PENDING", 0, today.minusDays(5));
+  @DisplayName("[JOB-05] HIDDEN 공고를 구인자가 취소하면 409 INVALID_STATE이고 상태와 사유가 그대로다")
+  void hiddenCannotBeCanceled() throws Exception {
+    long jobId = job("HIDDEN", 0, today.plusDays(2));
 
     cancel(jobId, poster, BODY)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("CANCELED"));
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(jobRow(jobId))
+        .containsEntry("status", "HIDDEN")
+        .containsEntry("cancel_reason", null);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT hidden_reason FROM job_post WHERE id = ?", String.class, jobId))
+        .isEqualTo("사진이 부족합니다.");
   }
 
   @Test
@@ -211,15 +219,15 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-05] (D12) 다른 회원의 PENDING 공고를 취소하면 404 NOT_FOUND다")
-  void otherMemberPendingIsNotFound() throws Exception {
-    long jobId = job("PENDING", 0, today.plusDays(2));
+  @DisplayName("[JOB-05] (D12) 다른 회원의 HIDDEN 공고를 취소하면 404 NOT_FOUND다")
+  void otherMemberHiddenIsNotFound() throws Exception {
+    long jobId = job("HIDDEN", 0, today.plusDays(2));
 
     cancel(jobId, other, BODY)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
-    assertThat(jobRow(jobId)).containsEntry("status", "PENDING");
+    assertThat(jobRow(jobId)).containsEntry("status", "HIDDEN");
   }
 
   @Test

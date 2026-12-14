@@ -57,7 +57,7 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   @Test
   @DisplayName("[SEK-03] 조회할 수 없는 다른 회원의 공고나 없는 공고로 제안하면 404 NOT_FOUND다")
   void othersHiddenOrMissingJobIsNotFound() throws Exception {
-    long pending = JobFixture.insert(jdbc, otherId, "PENDING");
+    long pending = JobFixture.insert(jdbc, otherId, "HIDDEN");
 
     mockMvc
         .perform(offerRequest(postId, pending))
@@ -141,9 +141,9 @@ class JobOfferSendApiTest extends JobOfferApiBase {
   }
 
   @Test
-  @DisplayName("[SEK-03] PENDING 공고로 제안하면 409 INVALID_STATE다")
+  @DisplayName("[SEK-03] HIDDEN 공고로 제안하면 409 INVALID_STATE다")
   void pendingJobIsInvalidState() throws Exception {
-    long pending = JobFixture.insert(jdbc, posterId, "PENDING");
+    long pending = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(offerRequest(postId, pending))

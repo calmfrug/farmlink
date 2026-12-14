@@ -244,8 +244,8 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"PENDING", "OPEN", "CLOSED"})
-  @DisplayName("[MEM-05] 본인의 진행 중 공고(PENDING·OPEN·CLOSED)가 있으면 탈퇴는 409 WITHDRAW_BLOCKED이고 상태가 그대로다")
+  @ValueSource(strings = {"OPEN", "CLOSED"})
+  @DisplayName("[MEM-05] 본인의 진행 중 공고(OPEN·CLOSED)가 있으면 탈퇴는 409 WITHDRAW_BLOCKED이고 상태가 그대로다")
   void blockedByInProgressJob(String jobStatus) throws Exception {
     JobFixture.insert(jdbc, memberId, jobStatus);
 
@@ -257,6 +257,16 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
   void finishedJobsDoNotBlock() throws Exception {
     JobFixture.insert(jdbc, memberId, "COMPLETED");
     JobFixture.insert(jdbc, memberId, "CANCELED");
+
+    withdraw(login(EMAIL), PASSWORD).andExpect(status().isNoContent());
+
+    assertThat(memberStatus()).isEqualTo("WITHDRAWN");
+  }
+
+  @Test
+  @DisplayName("[MEM-05] 본인의 공고가 HIDDEN뿐이면 탈퇴는 204다")
+  void hiddenJobsDoNotBlock() throws Exception {
+    JobFixture.insert(jdbc, memberId, "HIDDEN");
 
     withdraw(login(EMAIL), PASSWORD).andExpect(status().isNoContent());
 

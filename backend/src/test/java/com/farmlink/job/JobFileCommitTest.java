@@ -61,7 +61,7 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
         JobFixture.insert(
             jdbc,
             posterId,
-            "PENDING",
+            "OPEN",
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(LocalDate.now(clock).plusDays(10)));
     poster = login();
@@ -119,9 +119,7 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[JOB-02] 삭제 트랜잭션이 롤백되면 디스크 파일이 남는다")
   void rolledBackDeleteKeepsDiskFile() throws Exception {
     long fileId = storedFile();
-    doThrow(new IllegalStateException("상태 변경 실패"))
-        .when(jobMapper)
-        .updateStatus(any(), any(), any(), any());
+    doThrow(new IllegalStateException("사진 행 삭제 실패")).when(jobMapper).deleteFile(any());
 
     mockMvc.perform(deleteRequest(fileId)).andExpect(status().isInternalServerError());
 

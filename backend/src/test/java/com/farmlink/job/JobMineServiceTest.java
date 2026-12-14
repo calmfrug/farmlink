@@ -35,28 +35,34 @@ class JobMineServiceTest {
   private final ApplicationActivityChecker checker = mock(ApplicationActivityChecker.class);
 
   @Test
-  @DisplayName("[JOB-01] 본인 공고 PENDING·REJECTED·OPEN과 CLOSED를 내 공고로 조회하면 editable은 앞의 셋만 true다")
-  void editableOnlyForPendingRejectedOpen() {
-    stubRows(
-        row(1, JobStatus.PENDING),
-        row(2, JobStatus.REJECTED),
-        row(3, JobStatus.OPEN),
-        row(4, JobStatus.CLOSED));
+  @DisplayName("[JOB-01] 본인 공고 OPEN·CLOSED·HIDDEN을 내 공고로 조회하면 editable은 OPEN만 true다")
+  void editableOnlyForOpen() {
+    stubRows(row(1, JobStatus.OPEN), row(2, JobStatus.CLOSED), row(3, JobStatus.HIDDEN));
 
     List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
 
-    assertThat(content).extracting(JobSummary::id).containsExactly(1L, 2L, 3L, 4L);
-    assertThat(content).extracting(JobSummary::editable).containsExactly(true, true, true, false);
+    assertThat(content).extracting(JobSummary::id).containsExactly(1L, 2L, 3L);
+    assertThat(content).extracting(JobSummary::editable).containsExactly(true, false, false);
   }
 
   @Test
-  @DisplayName("[JOB-01] 지원 이력이 없으면 PENDING·REJECTED·OPEN의 deletable이 true고 CLOSED는 false다")
+  @DisplayName("[JOB-01] 지원 이력이 없으면 OPEN의 deletable이 true고 CLOSED·HIDDEN은 false다")
   void deletableWithoutApplications() {
-    stubRows(row(1, JobStatus.PENDING), row(2, JobStatus.OPEN), row(3, JobStatus.CLOSED));
+    stubRows(row(1, JobStatus.OPEN), row(2, JobStatus.CLOSED), row(3, JobStatus.HIDDEN));
 
     List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
 
-    assertThat(content).extracting(JobSummary::deletable).containsExactly(true, true, false);
+    assertThat(content).extracting(JobSummary::deletable).containsExactly(true, false, false);
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 내 공고 목록에서 HIDDEN 항목은 hiddenReason이 있고 OPEN 항목은 null이다")
+  void hiddenReasonOfMine() {
+    stubRows(row(1, JobStatus.OPEN), row(2, JobStatus.HIDDEN));
+
+    List<JobSummary> content = service().listMine(POSTER_ID, null, PAGE).content();
+
+    assertThat(content).extracting(JobSummary::hiddenReason).containsExactly(null, "내린 사유");
   }
 
   @Test
@@ -116,6 +122,7 @@ class JobMineServiceTest {
         0L,
         0,
         null,
-        LocalDateTime.of(2031, 3, 1, 9, 0));
+        LocalDateTime.of(2031, 3, 1, 9, 0),
+        status == JobStatus.HIDDEN ? "내린 사유" : null);
   }
 }

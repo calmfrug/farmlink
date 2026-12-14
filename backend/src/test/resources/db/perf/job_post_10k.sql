@@ -23,9 +23,9 @@ WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10
                     WHEN n % 10 < 6 THEN 'OPEN'
                     WHEN n % 10 = 6 THEN 'CLOSED'
                     WHEN n % 10 = 7 THEN 'COMPLETED'
-                    WHEN n % 10 = 8 THEN 'PENDING'
+                    WHEN n % 10 = 8 THEN 'HIDDEN'
                     WHEN n % 20 = 9 THEN 'CANCELED'
-                    ELSE 'REJECTED'
+                    ELSE 'HIDDEN'
                 END AS status
          FROM seq)
 SELECT (SELECT MIN(id) FROM member WHERE email LIKE 'perf-poster%') + n % 1000,

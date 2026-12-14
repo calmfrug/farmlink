@@ -183,8 +183,7 @@ class DemoSeederTest {
   @DisplayName("시연 데이터의 지원·정산·신고·차단 값은 PRD 4절 상태 안이고 active_key 유니크를 어기지 않으며 화면 상태가 한 건 이상씩 있다")
   void demoDataCoversStates() {
     assertThat(distinct("SELECT DISTINCT status FROM job_post"))
-        .containsExactlyInAnyOrder(
-            "PENDING", "REJECTED", "OPEN", "CLOSED", "COMPLETED", "CANCELED");
+        .containsExactlyInAnyOrder("OPEN", "CLOSED", "COMPLETED", "CANCELED", "HIDDEN");
     assertThat(distinct("SELECT DISTINCT status FROM job_application"))
         .containsExactlyInAnyOrder(
             "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW");

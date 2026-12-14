@@ -4,8 +4,6 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
-import static org.hamcrest.Matchers.hasItem;
-import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -22,6 +20,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -35,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 class JobAdminApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
-  private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final String REASON = "사진이 부족합니다.";
 
   @Autowired MockMvc mockMvc;
@@ -57,134 +56,17 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
     user = login("poster@farm.com");
   }
 
-  @Test
-  @DisplayName("[JOB-04] 첫 작업일이 내일인 PENDING 공고를 관리자가 승인하면 200이고 OPEN이다")
-  void approvesTomorrow() throws Exception {
-    long id = pending(today.plusDays(1));
+  @ParameterizedTest
+  @ValueSource(strings = {"approve", "reject"})
+  @DisplayName("[JOB-04] 승인·반려 경로를 호출하면 404 NOT_FOUND다(경로가 없다)")
+  void approveAndRejectPathsAreGone(String action) throws Exception {
+    long id = job("OPEN", 1);
 
-    act("approve", id, admin, null)
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.id").value(id))
-        .andExpect(jsonPath("$.status").value("OPEN"));
-
-    assertThat(statusOf(id)).isEqualTo("OPEN");
-    assertThat(updatedAtOf(id)).isEqualTo(NOW_KST);
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 첫 작업일이 오늘인 PENDING 공고를 승인하면 409 INVALID_STATE이고 PENDING 유지다")
-  void approveOnFirstWorkDateIsRejected() throws Exception {
-    long id = pending(today);
-
-    act("approve", id, admin, null)
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 첫 작업일이 오늘인 PENDING 공고를 사유와 함께 반려하면 200이고 REJECTED, rejectReason이 저장된다")
-  void rejectsOnFirstWorkDate() throws Exception {
-    long id = pending(today);
-
-    act("reject", id, admin, body(REASON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("REJECTED"))
-        .andExpect(jsonPath("$.rejectReason").value(REASON));
-
-    assertThat(statusOf(id)).isEqualTo("REJECTED");
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT reject_reason FROM job_post WHERE id = ?", String.class, id))
-        .isEqualTo(REASON);
-    assertThat(updatedAtOf(id)).isEqualTo(NOW_KST);
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 첫 작업일이 어제인 PENDING 공고를 사유와 함께 반려하면 200이고 REJECTED다")
-  void rejectsPastPending() throws Exception {
-    long id = pending(today.minusDays(1));
-
-    act("reject", id, admin, body(REASON))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("REJECTED"));
-
-    assertThat(statusOf(id)).isEqualTo("REJECTED");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 첫 작업일이 어제인 PENDING 공고는 검색 결과에 없고 PENDING 그대로다")
-  void pastPendingIsNotSearchable() throws Exception {
-    long id = pending(today.minusDays(1));
-
-    mockMvc
-        .perform(get("/api/jobs"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0))
-        .andExpect(jsonPath("$.content[*].id").value(not(hasItem((int) id))));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 사유가 없으면 반려는 400 INVALID_INPUT이고 field reason이다")
-  void rejectRequiresReason() throws Exception {
-    long id = pending(today.plusDays(1));
-
-    act("reject", id, admin, "{}")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 사유가 1자면 반려는 400 INVALID_INPUT이고 field reason이다")
-  void rejectRejectsTooShortReason() throws Exception {
-    long id = pending(today.plusDays(1));
-
-    act("reject", id, admin, body("가"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("reason"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("사유는 2~500자로 입력하세요."));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] 없는 공고 id를 승인하면 404 NOT_FOUND다")
-  void approveUnknownJob() throws Exception {
-    act("approve", 999_999L, admin, null)
+    act(action, id, admin, body(REASON))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
-  }
 
-  @Test
-  @DisplayName("[JOB-04] USER로 로그인해 승인을 호출하면 403 FORBIDDEN이고 PENDING 유지다")
-  void userCannotApprove() throws Exception {
-    long id = pending(today.plusDays(1));
-
-    act("approve", id, user, null)
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
-  }
-
-  @Test
-  @DisplayName("[JOB-04] USER로 로그인해 반려를 호출하면 403 FORBIDDEN이고 PENDING 유지다")
-  void userCannotReject() throws Exception {
-    long id = pending(today.plusDays(1));
-
-    act("reject", id, user, body(REASON))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-
-    assertThat(statusOf(id)).isEqualTo("PENDING");
+    assertThat(statusOf(id)).isEqualTo("OPEN");
   }
 
   @Test
@@ -197,10 +79,10 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-04] PENDING·OPEN 공고와 작성자가 SUSPENDED인 공고를 status 없이 조회하면 모두 최신순으로 온다")
+  @DisplayName("[JOB-04] OPEN·HIDDEN 공고와 작성자가 SUSPENDED인 공고를 status 없이 조회하면 모두 최신순으로 온다")
   void listsAllStatusesNewestFirst() throws Exception {
     long suspended = MemberFixture.insert(jdbc, encoder, "sus@farm.com", "USER", "SUSPENDED");
-    long first = jobAt(posterId, "PENDING", 1);
+    long first = jobAt(posterId, "HIDDEN", 1);
     long second = jobAt(posterId, "OPEN", 2);
     long third = jobAt(suspended, "OPEN", 3);
 
@@ -213,22 +95,38 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-04] status를 주면 그 상태의 공고만 온다")
-  void listFiltersByStatus() throws Exception {
-    long pending = jobAt(posterId, "PENDING", 1);
+  @DisplayName(
+      "[JOB-03] 여러 상태의 공고에서 status=HIDDEN으로 조회하면 내린 공고만 오고 hiddenReason이 있으며 editable은 false다")
+  void listFiltersHidden() throws Exception {
+    long hidden = jobAt(posterId, "HIDDEN", 1);
     jobAt(posterId, "OPEN", 2);
+    jobAt(posterId, "CANCELED", 3);
 
     mockMvc
-        .perform(get("/api/admin/jobs").param("status", "PENDING").session(admin))
+        .perform(get("/api/admin/jobs").param("status", "HIDDEN").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) pending)));
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) hidden)))
+        .andExpect(jsonPath("$.content[0].hiddenReason").value("사진이 부족합니다."))
+        .andExpect(jsonPath("$.content[0].editable").doesNotExist());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"PENDING", "REJECTED"})
+  @DisplayName("[JOB-03] 없어진 상태값으로 관리자 목록을 조회하면 400 INVALID_INPUT이다")
+  void listRejectsRemovedStatus(String removed) throws Exception {
+    mockMvc
+        .perform(get("/api/admin/jobs").param("status", removed).session(admin))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("status"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("형식이 맞지 않습니다. 값을 확인하세요."));
   }
 
   @Test
   @DisplayName("[JOB-04] 제목이 다른 공고를 keyword로 조회하면 제목에 keyword가 든 공고만 온다")
   void listFiltersByKeyword() throws Exception {
-    long apple = jobAt(posterId, "PENDING", 1);
-    long pear = jobAt(posterId, "PENDING", 2);
+    long apple = jobAt(posterId, "OPEN", 1);
+    long pear = jobAt(posterId, "OPEN", 2);
     jdbc.update("UPDATE job_post SET title = '배 수확 100%' WHERE id = ?", pear);
     jdbc.update("UPDATE job_post SET title = '배 수확 1000' WHERE id = ?", apple);
 
@@ -243,31 +141,31 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-04] PENDING 공고를 관리자가 상세 조회하면 200 JobDetail이다")
-  void adminGetsPendingDetail() throws Exception {
-    long id = pending(today.plusDays(1));
+  @DisplayName("[JOB-03] HIDDEN 공고를 관리자가 상세 조회하면 200이고 hiddenReason이 있다")
+  void adminGetsHiddenDetail() throws Exception {
+    long id = job("HIDDEN", 1);
 
     mockMvc
         .perform(get("/api/admin/jobs/{id}", id).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(id))
-        .andExpect(jsonPath("$.status").value("PENDING"))
+        .andExpect(jsonPath("$.status").value("HIDDEN"))
+        .andExpect(jsonPath("$.hiddenReason").value("사진이 부족합니다."))
         .andExpect(jsonPath("$.workDates.length()").value(1));
   }
 
-  private long pending(LocalDate firstWorkDate) {
+  private long job(String status, int daysFromToday) {
     return JobFixture.insert(
-        jdbc, posterId, "PENDING", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(firstWorkDate));
+        jdbc,
+        posterId,
+        status,
+        LocalDateTime.of(2031, 3, 1, 9, 0),
+        List.of(today.plusDays(daysFromToday)));
   }
 
   private long jobAt(long poster, String status, int minute) {
     return JobFixture.insert(
         jdbc, poster, status, LocalDateTime.of(2031, 3, 1, 9, minute), List.of(today.plusDays(3)));
-  }
-
-  private LocalDateTime updatedAtOf(long id) {
-    return jdbc.queryForObject(
-        "SELECT updated_at FROM job_post WHERE id = ?", LocalDateTime.class, id);
   }
 
   private String statusOf(long id) {

@@ -70,12 +70,12 @@ class JobCreateServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-08) 내일과 오늘 + 60일 작업일은 PENDING 공고가 만들어진다")
+  @DisplayName("[JOB-01] (E-08) 내일과 오늘 + 60일 작업일은 OPEN 공고가 만들어진다")
   void acceptsWindowBoundaries() {
     JobDetail created =
         service.create(posterId, request(List.of(TODAY.plusDays(60), TODAY.plusDays(1))));
 
-    assertThat(created.status().name()).isEqualTo("PENDING");
+    assertThat(created.status().name()).isEqualTo("OPEN");
     assertThat(created.firstWorkDate()).isEqualTo(TODAY.plusDays(1));
     assertThat(created.lastWorkDate()).isEqualTo(TODAY.plusDays(60));
     assertThat(created.workDates()).containsExactly(TODAY.plusDays(1), TODAY.plusDays(60));
@@ -142,11 +142,11 @@ class JobCreateServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-08) 작업일 14개는 PENDING 공고가 만들어진다")
+  @DisplayName("[JOB-01] (E-08) 작업일 14개는 OPEN 공고가 만들어진다")
   void acceptsFourteenWorkDates() {
     JobDetail created = service.create(posterId, request(days(14)));
 
-    assertThat(created.status().name()).isEqualTo("PENDING");
+    assertThat(created.status().name()).isEqualTo("OPEN");
     assertThat(created.workDayCount()).isEqualTo(14);
   }
 
