@@ -197,11 +197,7 @@ describe('받은 제안 /my/offers', () => {
   it('[SEK-03] Given 받은 제안 0건, When 목록, Then 빈 상태 문구가 보인다', async () => {
     enter(offersApi({ items: [] }));
 
-    expect(
-      await screen.findByText(
-        '받은 제안이 없어요. 구직 글을 올리면 구인자가 일을 제안할 수 있어요.',
-      ),
-    ).toBeVisible();
+    expect(await screen.findByText('받은 제안이 없어요.')).toBeVisible();
   });
 
   it('[SEK-03] Given 받은 제안, When 렌더, Then 공고·구인자·메시지·상태 배지가 보인다', async () => {

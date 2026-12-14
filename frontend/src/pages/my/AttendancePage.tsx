@@ -22,11 +22,9 @@ import { isEntityId } from '../../lib/ids';
 const COLUMNS = ['작업일', '결과', '처리'] as const;
 
 const NOTICE = '처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리돼요.';
-const DISPUTE_NOTICE =
-  '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있고 관리자가 판정해요.';
-const CODE_NOTICE = '작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.';
-const AFTER_NO_SHOW_NOTICE =
-  '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.';
+const DISPUTE_NOTICE = '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있어요.';
+const CODE_NOTICE = '작업자가 출근을 신고할 때 입력하는 코드예요.';
+const AFTER_NO_SHOW_NOTICE = '이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.';
 
 type Applicant = NonNullable<ApplicationView['applicant']>;
 
@@ -52,10 +50,10 @@ function NoShowModal({
       title="노쇼로 처리할까요?"
       description={
         <>
-          <span className="block">{`${schedule.workDate} 근무를 노쇼로 처리해요. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.`}</span>
+          <span className="block">{`${schedule.workDate} 근무를 노쇼로 처리해요. 처리한 노쇼는 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.`}</span>
           {schedule.checkinAt != null && (
             <span className="mt-2 block">
-              {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했어요. 노쇼로 처리하면 작업자가 이의를 제기할 수 있고, 이의가 인정되면 구인자 감점이 하나 붙어요.`}
+              {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했어요. 작업자가 이의를 제기해 인정되면 구인자 감점이 하나 붙어요.`}
             </span>
           )}
         </>

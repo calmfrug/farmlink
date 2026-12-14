@@ -1,7 +1,7 @@
 import { StatusPage } from './StatusPage';
 
 const HOME_LINK = {
-  user: { to: '/jobs', label: '공고 검색' },
+  user: { to: '/jobs', label: '일자리 찾기' },
   admin: { to: '/admin', label: '대시보드' },
 } as const;
 

@@ -318,6 +318,7 @@ function Applicants({ job }: { job: JobDetail }) {
             <Select
               label="상태"
               name="status"
+              size="medium"
               className="w-48"
               value={query.values.status ?? ''}
               onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}

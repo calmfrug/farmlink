@@ -82,7 +82,7 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
   return (
     <section
       aria-label="구인자"
-      className={`${CARD} flex-row flex-wrap items-center gap-3 text-sm`}
+      className="flex flex-wrap items-center justify-start gap-3 rounded-2xl bg-bg-layer-default p-5 text-sm"
     >
       <span className="text-text-sub">구인자</span>
       <span className="font-semibold text-text">{poster.name ?? '-'}</span>

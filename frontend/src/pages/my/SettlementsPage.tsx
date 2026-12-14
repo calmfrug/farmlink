@@ -55,7 +55,7 @@ function PaidModal({ item, onClose }: { item: SettlementView; onClose: () => voi
           disabled={markPaid.isPending}
           onClick={() => markPaid.mutate(item.id, { onSettled: onClose })}
         >
-          확인
+          표시
         </Button>
       }
     />
@@ -174,6 +174,7 @@ export function SettlementsPage() {
         <Select
           label="상태"
           name="status"
+          size="medium"
           className="w-48"
           value={query.values.status ?? ''}
           onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}

@@ -10,14 +10,13 @@ import { jobDetailQueryKey, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
-import { LINK } from '../../components/styles';
+import { CARD, LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useForm } from '../../lib/useForm';
 import { answerRule, questionRule } from '../../lib/validation';
 import { answerAction, askBox } from './questionActions';
 import { DeleteModal, QuestionPage, useQuestionPage } from './QuestionPanel';
 
-const CARD = 'rounded-3xl bg-surface p-6';
 function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void }) {
   const create = useCreateQuestion(jobId);
   const form = useForm({ content: '' }, { content: [questionRule] });
@@ -151,7 +150,7 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
   const [page, changePage] = useQuestionPage();
 
   return (
-    <section aria-label="문의" className={`${CARD} flex flex-col gap-4`}>
+    <section aria-label="문의" className={`${CARD} gap-4`}>
       <h2 className="text-lg font-bold text-text">문의</h2>
       <AskArea job={job} me={me} onCreated={() => changePage(1)} />
       <QuestionPage

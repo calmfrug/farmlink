@@ -128,14 +128,12 @@ describe('지원자 관리 보낸 제안 탭', () => {
     expect(sent.map((request) => request.url)).toContain('/api/jobs/101/offers?page=0');
   });
 
-  it('[SEK-03] Given 보낸 제안 0건, When 탭 진입, Then 빈 상태 문구와 [구직자 찾기] 링크가 보인다', async () => {
+  it('[SEK-03] Given 보낸 제안 0건, When 탭 진입, Then 빈 상태 문구와 [작업자 찾기] 링크가 보인다', async () => {
     enter(offersApi({ items: [] }));
 
+    expect(await screen.findByText('보낸 제안이 없어요.')).toBeVisible();
     expect(
-      await screen.findByText('보낸 제안이 없어요. 구직자 찾기에서 일을 제안할 수 있어요.'),
-    ).toBeVisible();
-    expect(
-      within(screen.getByRole('main')).getByRole('link', { name: '구직자 찾기' }),
+      within(screen.getByRole('main')).getByRole('link', { name: '작업자 찾기' }),
     ).toHaveAttribute('href', '/seekers');
   });
 

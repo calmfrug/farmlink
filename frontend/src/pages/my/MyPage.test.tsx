@@ -21,9 +21,9 @@ const MISMATCH = '비밀번호가 일치하지 않습니다.';
 const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.';
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const WITHDRAW_BLOCKED =
-  '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 정리한 뒤 다시 시도해 주세요.';
+  '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.';
 const WITHDRAW_NOTICE =
-  '탈퇴하면 이메일, 이름, 연락처를 지우고 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
+  '탈퇴하면 이메일, 이름, 연락처를 지워요. 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
 
 const REGIONS = [
   { groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' },
@@ -173,7 +173,7 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(within(info).getByLabelText('이름')).toHaveValue('김농부');
     expect(within(info).getByLabelText('연락처')).toHaveValue('010-1234-5678');
     await within(info).findByRole('option', { name: '전남' });
-    expect(within(info).getByLabelText(/^지역(선택)?$/)).toHaveValue('46');
+    expect(within(info).getByLabelText(/^지역(\(선택\))?$/)).toHaveValue('46');
   });
 
   it('[MEM-03] Given 입력 가능한 이름, 연락처, 지역 중 필수는 이름 하나(연락처는 비우면 null이라 선택), When /my 렌더, Then 이름에만 *가 붙고 "선택"은 없다', async () => {
@@ -211,7 +211,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const info = await region('내 정보');
     await user.type(within(info).getByLabelText('이름'), '2');
 
-    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
 
     const dialog = await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' });
     expect(currentLocation()).toBe('/my');
@@ -225,7 +225,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const section = await region('비밀번호 변경');
     await user.type(within(section).getByLabelText('현재 비밀번호'), 'abc12345');
 
-    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
 
     expect(await screen.findByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
   });
@@ -296,7 +296,7 @@ describe('마이페이지 정보·비밀번호', () => {
     await user.click(within(info).getByRole('button', { name: '저장' }));
     await screen.findByText('저장했어요');
 
-    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -307,7 +307,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const user = userEvent.setup();
     await region('내 정보');
 
-    await user.click(screen.getByRole('link', { name: '공고 검색' }));
+    await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
   });
@@ -410,7 +410,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const info = await region('내 정보');
     await within(info).findByRole('option', { name: '전남' });
 
-    const regionSelect = within(info).getByLabelText(/^지역(선택)?$/);
+    const regionSelect = within(info).getByLabelText(/^지역(\(선택\))?$/);
     expect(
       within(regionSelect)
         .getAllByRole('option')

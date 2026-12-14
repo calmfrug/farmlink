@@ -121,7 +121,6 @@ export function ProfileForm({
       <Button
         pending={update.isPending}
         type="submit"
-        size="sm"
         className="self-start"
         disabled={update.isPending}
       >

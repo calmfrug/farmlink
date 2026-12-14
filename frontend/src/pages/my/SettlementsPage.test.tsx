@@ -226,7 +226,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     expect(dialog.getByText(NOTICE)).toBeVisible();
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
 
-    await user.click(dialog.getByRole('button', { name: '확인' }));
+    await user.click(dialog.getByRole('button', { name: '표시' }));
 
     await waitFor(() => expect(sent.some((request) => request.method === 'POST')).toBe(true));
     expect(sent.find((request) => request.method === 'POST')?.url).toBe(
@@ -253,7 +253,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '확인' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '표시' }));
 
     expect(await screen.findByText('지급 완료로 표시했어요')).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
@@ -271,7 +271,7 @@ describe('정산 /my/settlements 지급 완료', () => {
     const cells = within(await row(UNPAID.jobTitle));
 
     await user.click(cells.getByRole('button', { name: '지급 완료' }));
-    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '확인' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '표시' }));
 
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));

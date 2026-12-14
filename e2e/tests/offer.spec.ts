@@ -10,7 +10,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: '일 제안 보내기' });
     await dialog.getByRole('radio', { name: /제안용 모집 공고/ }).check();
     await dialog.getByRole('button', { name: '제안 보내기' }).click();
-    await expect(page.getByText('일을 제안했어요. 구직자가 응답하면 알려 드려요.')).toBeVisible();
+    await expect(page.getByText('일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
     await logout(page);
   });
 

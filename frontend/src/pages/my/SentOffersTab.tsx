@@ -113,10 +113,7 @@ export function SentOffersTab({ jobId }: { jobId: number }) {
   }
   if (offers.data.totalElements === 0) {
     return (
-      <EmptyState
-        message="보낸 제안이 없어요. 구직자 찾기에서 일을 제안할 수 있어요."
-        link={{ to: '/seekers', label: '구직자 찾기' }}
-      />
+      <EmptyState message="보낸 제안이 없어요." link={{ to: '/seekers', label: '작업자 찾기' }} />
     );
   }
   return (

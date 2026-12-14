@@ -332,7 +332,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(dialog.getByRole('heading', { name: '노쇼로 처리할까요?' })).toBeVisible();
     expect(
       dialog.getByText(
-        '2026-12-12 근무를 노쇼로 처리해요. 구인자는 노쇼를 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.',
+        '2026-12-12 근무를 노쇼로 처리해요. 처리한 노쇼는 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.',
       ),
     ).toBeVisible();
     expect(sent.some((request) => request.method === 'PATCH')).toBe(false);
@@ -444,9 +444,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
       throw new Error('코드 행이 없습니다.');
     }
     expect(within(below).getByText('현장 확인 코드 482913')).toBeVisible();
-    expect(
-      within(below).getByText('작업자가 출근 신고할 때 넣도록 이 코드를 보여 주세요.'),
-    ).toBeVisible();
+    expect(within(below).getByText('작업자가 출근을 신고할 때 입력하는 코드예요.')).toBeVisible();
     expect(screen.getAllByText(/현장 확인 코드 /)).toHaveLength(1);
   });
 
@@ -552,7 +550,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     expect(
       await screen.findByText(
-        '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있고 관리자가 판정해요.',
+        '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있어요.',
       ),
     ).toBeVisible();
   });
@@ -568,9 +566,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     expect(
-      await screen.findByText(
-        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.',
-      ),
+      await screen.findByText('이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.'),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
   });
@@ -607,9 +603,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     expect(
-      await screen.findByText(
-        '작업자가 이의를 제기할 수 있는 근무가 있어 이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.',
-      ),
+      await screen.findByText('이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.'),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
   });

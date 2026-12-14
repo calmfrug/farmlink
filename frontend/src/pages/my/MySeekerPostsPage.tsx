@@ -88,7 +88,7 @@ function SeekerPostList({
   if (posts.data.totalElements === 0) {
     return (
       <EmptyState
-        message="올린 구직 글이 없어요. 구직 글을 올리면 구인자가 일을 제안할 수 있어요."
+        message="올린 구직 글이 없어요."
         link={{ to: '/seekers/new', label: '구직 글 쓰기' }}
       />
     );
