@@ -266,7 +266,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled();
   });
 
-  it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 열기, Then 핀이 그 좌표에서 시작하고 핀을 옮겨 [저장]하면 PATCH 본문에 latitude·longitude가 함께 들어가며 제목만 바꾸면 좌표는 본문에 없다', async () => {
+  it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 열기, Then 핀이 그 좌표에서 시작하고 제목만 바꾸면 좌표는 PATCH 본문에 없다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
