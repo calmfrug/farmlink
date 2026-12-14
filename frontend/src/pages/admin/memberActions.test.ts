@@ -69,4 +69,8 @@ describe('회원 상세 버튼 판정', () => {
   it('[MEM-11] Given 변경 이력의 action PASSWORD_RESET, When 렌더, Then 라벨이 "임시 비밀번호 발급"이다', () => {
     expect(ADMIN_ACTION.PASSWORD_RESET).toBe('임시 비밀번호 발급');
   });
+
+  it('[MEM-12] Given 변경 이력의 action RESET_DISMISS, When 렌더, Then 라벨이 "재설정 요청 무시"다', () => {
+    expect(ADMIN_ACTION.RESET_DISMISS).toBe('재설정 요청 무시');
+  });
 });

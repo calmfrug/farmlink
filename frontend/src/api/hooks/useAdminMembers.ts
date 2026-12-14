@@ -163,6 +163,16 @@ export function useWithdrawMember(id: number) {
   return useStatusChange(id, 'withdraw');
 }
 
+export function useDismissPasswordReset(id: number) {
+  return useMemberChange(id, (reason: string) =>
+    api<unknown>(`/api/admin/members/${id}/password-reset-request`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason }),
+    }),
+  );
+}
+
 export function useAssignGrade(id: number) {
   return useMemberChange(id, (body: AssignGradeRequest) =>
     api<unknown>(`/api/admin/members/${id}/grade`, jsonRequest('PUT', body)),
@@ -184,7 +194,7 @@ async function issueTemporaryPassword(id: number, reason: string): Promise<strin
 
 export function useResetPassword(id: number, onIssued: (temporaryPassword: string) => void) {
   const result = useActionResult(null, 'form');
-  const keys = [memberKey(id), historyKey(id)];
+  const keys = changeKeys(id);
   return useMutation({
     mutationFn: async (reason: string): Promise<void> => {
       onIssued(await issueTemporaryPassword(id, reason));

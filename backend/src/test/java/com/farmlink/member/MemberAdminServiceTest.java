@@ -55,7 +55,7 @@ class MemberAdminServiceTest {
 
     PageResponse<MemberAdminDetail> result =
         service.search(
-            new AdminMemberSearchRequest(null, null, null, null), new PageRequest(0, 20));
+            new AdminMemberSearchRequest(null, null, null, null, null), new PageRequest(0, 20));
 
     assertThat(result.content())
         .extracting(MemberAdminDetail::regionName)
