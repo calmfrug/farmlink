@@ -9,9 +9,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.dto.ReasonRequest;
+import com.farmlink.member.service.MemberAdminService;
+import com.farmlink.report.dto.ProcessRequest;
+import com.farmlink.report.service.ReportService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.ReportFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -39,6 +44,8 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
   @Autowired ApplicationService service;
+  @Autowired MemberAdminService memberAdminService;
+  @Autowired ReportService reportService;
 
   private long posterId;
   private long workerId;
@@ -114,12 +121,24 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 지원일 + 3일이 첫 작업일보다 이른 APPLIED 지원은 작업자와 구인자가 조회하면 둘 다 responseDeadline이 지원일 + 3일이고 첫 작업일이 더 이르면 첫 작업일이다. ACCEPTED·CANCELED 지원과 대기 지원은 null이다")
+      "[APP-07] 지원일 + 3일이 첫 작업일보다 이른 APPLIED 지원은 작업자와 구인자가 조회하면 둘 다 responseDeadline이 지원일 + 3일이고 첫 작업일이 더 이르면 첫 작업일이다. ACCEPTED·CANCELED 지원과 고른 날짜 중 하나만 가득 찬 대기 지원은 null이다")
   void responseDeadlineIsSameForBothParties() throws Exception {
+    MockHttpSession worker2 = login("worker2@farm.com");
     long farJob = job("OPEN", today.plusDays(10));
     long nearJob = job("OPEN", today.plusDays(1));
     long fullJob = job("OPEN", today.plusDays(10));
     JobFixture.fill(jdbc, fullJob);
+    long partialJob =
+        JobFixture.insert(
+            jdbc,
+            posterId,
+            "OPEN",
+            LocalDateTime.of(2031, 3, 1, 9, 0),
+            List.of(today.plusDays(10), today.plusDays(11)));
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        partialJob,
+        today.plusDays(10));
     long byApplied =
         ApplicationFixture.insert(jdbc, farJob, workerId, "APPLIED", appliedDaysAgo(1));
     long byFirstWork =
@@ -127,28 +146,48 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
     long accepted = ApplicationFixture.insert(jdbc, farJob, otherWorkerId, "ACCEPTED");
     long canceled = ApplicationFixture.insert(jdbc, nearJob, otherWorkerId, "CANCELED");
     long waiting = ApplicationFixture.insert(jdbc, fullJob, workerId, "APPLIED", appliedDaysAgo(1));
+    long partiallyFull =
+        ApplicationFixture.insert(jdbc, partialJob, workerId, "APPLIED", appliedDaysAgo(1));
+    long onlyFreeDate =
+        ApplicationFixture.insert(
+            jdbc,
+            partialJob,
+            otherWorkerId,
+            "APPLIED",
+            appliedDaysAgo(1),
+            List.of(today.plusDays(11)));
 
-    for (MockHttpSession session : List.of(worker, poster)) {
-      fetch(byApplied, session)
-          .andExpect(jsonPath("$.responseDeadline").value(today.plusDays(2).toString()));
-      fetch(byFirstWork, session)
-          .andExpect(jsonPath("$.responseDeadline").value(today.plusDays(1).toString()));
-      fetch(accepted, session).andExpect(jsonPath("$.responseDeadline").doesNotExist());
-      fetch(canceled, session).andExpect(jsonPath("$.responseDeadline").doesNotExist());
-      fetch(waiting, session).andExpect(jsonPath("$.responseDeadline").doesNotExist());
+    String twoDays = today.plusDays(2).toString();
+    String tomorrow = today.plusDays(1).toString();
+    for (MockHttpSession owner : List.of(worker, poster)) {
+      fetch(byApplied, owner).andExpect(jsonPath("$.responseDeadline").value(twoDays));
+      fetch(byFirstWork, owner).andExpect(jsonPath("$.responseDeadline").value(tomorrow));
+      fetch(waiting, owner).andExpect(jsonPath("$.responseDeadline").doesNotExist());
+      fetch(partiallyFull, owner).andExpect(jsonPath("$.responseDeadline").doesNotExist());
+    }
+    for (MockHttpSession owner : List.of(worker2, poster)) {
+      fetch(accepted, owner).andExpect(jsonPath("$.responseDeadline").doesNotExist());
+      fetch(canceled, owner).andExpect(jsonPath("$.responseDeadline").doesNotExist());
+      fetch(onlyFreeDate, owner).andExpect(jsonPath("$.responseDeadline").value(twoDays));
     }
     mockMvc
         .perform(get("/api/applications/mine").session(worker))
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[?(@.id == %d)].responseDeadline".formatted(byApplied))
-                .value(today.plusDays(2).toString()));
+                .value(twoDays))
+        .andExpect(
+            jsonPath("$.content[?(@.id == %d)].responseDeadline".formatted(partiallyFull))
+                .value(org.hamcrest.Matchers.contains((Object) null)));
     mockMvc
-        .perform(get("/api/jobs/{id}/applications", farJob).session(poster))
+        .perform(get("/api/jobs/{id}/applications", partialJob).session(poster))
         .andExpect(status().isOk())
         .andExpect(
-            jsonPath("$.content[?(@.id == %d)].responseDeadline".formatted(byApplied))
-                .value(today.plusDays(2).toString()));
+            jsonPath("$.content[?(@.id == %d)].responseDeadline".formatted(onlyFreeDate))
+                .value(twoDays))
+        .andExpect(
+            jsonPath("$.content[?(@.id == %d)].responseDeadline".formatted(partiallyFull))
+                .value(org.hamcrest.Matchers.contains((Object) null)));
   }
 
   @Test
@@ -160,6 +199,18 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
     ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", appliedDaysAgo(3));
     ApplicationFixture.insert(jdbc, otherJob, otherWorkerId, "APPLIED", appliedDaysAgo(1));
     service.cancelAppliedOfWorker(otherWorkerId);
+    long suspendedId = MemberFixture.insert(jdbc, encoder, "worker3@farm.com", "USER", "ACTIVE");
+    long reporterId = MemberFixture.insert(jdbc, encoder, "worker4@farm.com", "USER", "ACTIVE");
+    long adminId = MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    long suspendedApplication =
+        ApplicationFixture.insert(jdbc, otherJob, suspendedId, "APPLIED", appliedDaysAgo(1));
+    long blockedApplication =
+        ApplicationFixture.insert(jdbc, otherJob, reporterId, "APPLIED", appliedDaysAgo(1));
+    memberAdminService.suspend(suspendedId, new ReasonRequest("정지 사유입니다."), adminId);
+    reportService.accept(
+        ReportFixture.insert(jdbc, reporterId, posterId, appliedDaysAgo(1)),
+        new ProcessRequest("신고 내용이 일치해 승인합니다."),
+        adminId);
     service.expireUnanswered(today);
 
     mockMvc
@@ -172,6 +223,20 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/notifications").session(login("worker2@farm.com")))
         .andExpect(jsonPath("$.content.length()").value(0));
+    for (long id : List.of(suspendedApplication, blockedApplication)) {
+      org.assertj.core.api.Assertions.assertThat(
+              jdbc.queryForMap("SELECT status, canceled_by FROM job_application WHERE id = ?", id))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+    }
+    org.assertj.core.api.Assertions.assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id IN (?, ?, ?)",
+                Integer.class,
+                otherWorkerId,
+                suspendedId,
+                reporterId))
+        .isZero();
   }
 
   private LocalDateTime appliedDaysAgo(int days) {
@@ -184,7 +249,9 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions fetch(long applicationId, MockHttpSession session) throws Exception {
-    return mockMvc.perform(get("/api/applications/{id}", applicationId).session(session));
+    return mockMvc
+        .perform(get("/api/applications/{id}", applicationId).session(session))
+        .andExpect(status().isOk());
   }
 
   private ResultActions act(String action, long applicationId, String body) throws Exception {

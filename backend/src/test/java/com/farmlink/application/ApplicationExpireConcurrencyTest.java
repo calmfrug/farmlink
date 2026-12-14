@@ -3,6 +3,8 @@ package com.farmlink.application;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.dto.ReasonRequest;
+import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
@@ -35,16 +37,19 @@ class ApplicationExpireConcurrencyTest extends IntegrationTestBase {
   @Autowired ApplicationService applicationService;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
+  @Autowired MemberAdminService memberAdminService;
   @Autowired PasswordEncoder encoder;
 
   private long poster;
   private long worker;
+  private long admin;
 
   @BeforeEach
   void setUp() {
     DeadlockWatch.clear();
     poster = MemberFixture.insert(jdbc, encoder, "aec-poster@farm.com", "USER", "ACTIVE");
     worker = MemberFixture.insert(jdbc, encoder, "aec-worker@farm.com", "USER", "ACTIVE");
+    admin = MemberFixture.insert(jdbc, encoder, "aec-admin@farm.com", "ADMIN", "ACTIVE");
   }
 
   @AfterEach
@@ -55,12 +60,15 @@ class ApplicationExpireConcurrencyTest extends IntegrationTestBase {
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
+    jdbc.update(
+        "DELETE FROM member_history WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'aec-%@farm.com')");
     jdbc.update("DELETE FROM member WHERE email LIKE 'aec-%@farm.com'");
   }
 
   @RepeatedTest(10)
   @DisplayName(
-      "[APP-07] 한 작업자의 응답 기한이 지난 APPLIED 지원 둘이 지원 id와 공고 id 순서가 엇갈린 두 공고에 있을 때 배치의 expireUnanswered와 그 작업자의 정지(cancelAppliedOfWorker)를 동시에 실행해도 교착 없이 끝나고 두 지원은 CANCELED(SYSTEM)이며 APPLICATION_EXPIRED는 배치가 취소한 지원 수만큼만 있다")
+      "[APP-07] 한 작업자의 응답 기한이 지난 APPLIED 지원 둘이 지원 id와 공고 id 순서가 엇갈린 두 공고에 있을 때 배치의 expireUnanswered와 그 작업자의 정지(MemberAdminService.suspend)를 동시에 실행해도 교착 없이 끝나고 두 지원은 CANCELED(SYSTEM)이며 APPLICATION_EXPIRED는 배치가 취소한 지원 수만큼만 있다")
   void expireAndSuspendDoNotDeadlock() throws Exception {
     long lowJob = job();
     long highJob = job();
@@ -83,7 +91,7 @@ class ApplicationExpireConcurrencyTest extends IntegrationTestBase {
           executor.submit(() -> {
             start.await(WAIT_SECONDS, TimeUnit.SECONDS);
             return DeadlockWatch.outcome(
-                () -> tx.execute(s -> applicationService.cancelAppliedOfWorker(worker)));
+                () -> memberAdminService.suspend(worker, new ReasonRequest("정지 사유입니다."), admin));
           });
       assertThat(batch.get(WAIT_SECONDS, TimeUnit.SECONDS)).isEqualTo("OK");
       assertThat(suspend.get(WAIT_SECONDS, TimeUnit.SECONDS)).isEqualTo("OK");

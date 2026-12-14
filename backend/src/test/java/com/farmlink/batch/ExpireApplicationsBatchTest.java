@@ -13,6 +13,7 @@ import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -156,7 +157,10 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
       "[APP-07] (E-27) 고른 날짜 중 가득 찬 날짜가 있는 대기 APPLIED 지원은 기한이 지나도 APPLIED 그대로이고 알림이 없으며 EXPIRE_APPLICATIONS writeCount에 세지 않는다")
   void waitingApplicationStays() {
     long job = job("OPEN", TARGET.plusDays(2));
-    JobFixture.fill(jdbc, job);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        TARGET.plusDays(2));
     long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
 
     JobExecution execution = runAndWait(TARGET);
@@ -169,19 +173,45 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] (E-28) 자동 승계가 건너뛰어 고른 날짜에 자리가 생긴 APPLIED 지원은 기한이 지난 targetDate의 배치 실행 뒤 취소되고 APPLICATION_EXPIRED가 한 건이다")
+      "[APP-07] (E-28) 가득 찬 날짜의 대기 APPLIED 지원이 ACCEPTED 지원의 취소 뒤 자동 승계에서 다른 공고의 ACCEPTED 근무와 날짜가 겹쳐 건너뛰어지면 배치 전에는 APPLIED이고 기한이 지난 targetDate의 배치 실행 뒤 CANCELED(SYSTEM)이며 APPLICATION_EXPIRED가 한 건이다")
   void skippedBySuccessionIsExpired() {
-    long job = job("OPEN", TARGET.plusDays(2));
+    LocalDate date = TARGET.plusDays(2);
+    long job =
+        JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(date, TARGET.plusDays(3)));
+    jdbc.update("UPDATE job_post SET headcount = 1 WHERE id = ?", job);
     jdbc.update(
-        "UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ? AND work_date = ?",
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
         job,
-        TARGET.plusDays(2));
-    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+        date);
+    long accepted =
+        ApplicationFixture.insert(
+            jdbc, job, otherWorker, "ACCEPTED", DEADLINE_APPLIED_AT, List.of(date));
+    WorkScheduleFixture.pending(jdbc, accepted, otherWorker, date);
+    long waiting =
+        ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT, List.of(date));
+    long otherJob = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(date));
+    long conflicting =
+        ApplicationFixture.insert(jdbc, otherJob, worker, "ACCEPTED", DEADLINE_APPLIED_AT);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", otherJob);
+    WorkScheduleFixture.pending(jdbc, conflicting, worker, date);
+
+    applicationService.cancel(accepted, otherWorker, "일정이 바뀌었습니다.");
+
+    assertThat(application(accepted)).containsEntry("status", "CANCELED");
+    assertThat(application(waiting)).containsEntry("status", "APPLIED");
+    assertThat(application(conflicting)).containsEntry("status", "ACCEPTED");
 
     runAndWait(TARGET);
 
-    assertThat(application(application)).containsEntry("status", "CANCELED");
-    assertThat(notifications(worker)).hasSize(1);
+    assertThat(application(waiting))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notifications(worker))
+        .singleElement()
+        .satisfies(n ->
+            assertThat(n)
+                .containsEntry("type", "APPLICATION_EXPIRED")
+                .containsEntry("application_id", waiting));
   }
 
   @Test
@@ -222,9 +252,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 수락된 지원으로 정원이 차 CLOSED인 공고에서 다른 날짜를 고른 APPLIED 지원이 응답 기한으로 취소돼도 공고의 accepted_count와 status가 그대로다")
+      "[APP-07] 한 날짜가 수락된 지원으로 가득 찬 OPEN 공고에서 자리가 있는 날짜만 고른 APPLIED 지원이 응답 기한으로 취소돼도 공고의 날짜별 accepted_count와 status가 그대로다")
   void expireDoesNotChangeAcceptedCount() {
-    long job = job("CLOSED", TARGET.plusDays(2));
+    long job = job("OPEN", TARGET.plusDays(2));
     jdbc.update("UPDATE job_post SET headcount = 1 WHERE id = ?", job);
     jdbc.update(
         "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
@@ -242,7 +272,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(application(applied)).containsEntry("status", "CANCELED");
     assertThat(application(accepted)).containsEntry("status", "ACCEPTED");
     assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, job))
-        .isEqualTo("CLOSED");
+        .isEqualTo("OPEN");
     assertThat(
             jdbc.queryForList(
                 "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
