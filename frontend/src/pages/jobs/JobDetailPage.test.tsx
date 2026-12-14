@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Link } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
@@ -439,6 +440,173 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       expect(queryAnyDialog()).not.toBeInTheDocument();
     },
   );
+});
+
+const MIXED = {
+  ...DETAIL,
+  dateSlots: [
+    { workDate: '2099-12-10', acceptedCount: 3, remaining: 2 },
+    { workDate: '2099-12-12', acceptedCount: 5, remaining: 0 },
+    { workDate: '2099-12-14', acceptedCount: 4, remaining: 1 },
+  ],
+};
+
+function dateBoxes(): HTMLInputElement[] {
+  return screen.queryAllByRole<HTMLInputElement>('checkbox');
+}
+
+function withApplyBodies(handle: ApiHandler, bodies: unknown[]): ApiHandler {
+  return (request) => {
+    if (request.method === 'POST' && request.url === '/api/jobs/101/applications') {
+      bodies.push(request.body);
+    }
+    return handle(request);
+  };
+}
+
+describe('공고 상세 /jobs/:id 날짜 선택', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 작업일 3일 중 하루가 마감한 공고를 지원할 수 있는 USER가 봄, When 그림, Then 날짜 세 줄이 "남은 n/m명"과 "마감 m/m명"으로 보이고 체크 상자가 모두 골라져 있다', async () => {
+    enter(detailApi({ detail: ok(200, MIXED) }));
+    await loaded();
+
+    expect(dateBoxes().map((box) => [box.closest('label')?.textContent, box.checked])).toEqual([
+      ['12/10 남은 2/5명', true],
+      ['12/12 마감 5/5명', true],
+      ['12/14 남은 1/5명', true],
+    ]);
+    expect(screen.getByText('일할 수 있는 날짜를 골라 지원해요.')).toBeVisible();
+  });
+
+  it('[APP-01] Given 날짜 하나만 남기고 나머지를 해제, When [지원하기], Then POST 본문 workDates가 고른 날짜 하나이고 토스트 "지원했어요"가 뜬다', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    enter(withApplyBodies(detailApi({ detail: ok(200, MIXED) }), bodies));
+    await loaded();
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    await user.click(screen.getByRole('checkbox', { name: /^12\/14/ }));
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('지원했어요');
+    expect(bodies).toEqual([{ workDates: ['2099-12-12'] }]);
+  });
+
+  it('[APP-01] Given 모든 날짜를 [전체 해제], When 화면, Then [지원하기]가 비활성이고 요청이 나가지 않는다. [전체 선택]을 누르면 다시 모두 골라진다', async () => {
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    enter(withApplyBodies(detailApi({ detail: ok(200, MIXED) }), bodies));
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '전체 해제' }));
+
+    expect(dateBoxes().every((box) => !box.checked)).toBe(true);
+    expect(screen.getByRole('button', { name: '지원하기' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+    expect(bodies).toEqual([]);
+
+    await user.click(screen.getByRole('button', { name: '전체 선택' }));
+
+    expect(dateBoxes().every((box) => box.checked)).toBe(true);
+    expect(screen.getByRole('button', { name: '지원하기' })).toBeEnabled();
+  });
+
+  it.each([
+    ['비로그인', 'guest', DETAIL],
+    ['관리자', 'ADMIN', DETAIL],
+    ['본인 공고', 'USER', OWN],
+    ['APPLIED 지원 상태', 'USER', { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } }],
+  ] as const)(
+    '[APP-01] Given %s, When 상세를 봄, Then 날짜별 자리는 보이지만 체크 상자는 없다',
+    async (_name, session, detail) => {
+      enter(detailApi({ detail: ok(200, detail) }), session);
+      await loaded();
+
+      expect(screen.getByText('12/10 남은 3/5명')).toBeVisible();
+      expect(screen.getByText('12/14 남은 3/5명')).toBeVisible();
+      expect(dateBoxes()).toEqual([]);
+      expect(screen.queryByRole('button', { name: '전체 해제' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('[APP-01] Given 서버가 400(field workDates)을 돌려줌, When 지원, Then 서버 메시지가 날짜 목록 아래에 보이고 상세가 새로고침된다', async () => {
+    const user = userEvent.setup();
+    const message = '공고의 작업일이 아닌 날짜가 있습니다. 날짜를 다시 고르세요.';
+    const { fetchMock } = enter(
+      detailApi({
+        apply: ok(400, {
+          code: 'INVALID_INPUT',
+          message: '',
+          fieldErrors: [{ field: 'workDates', message }],
+        }),
+      }),
+    );
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+  });
+});
+
+describe('공고 상세 /jobs/:id 공고 전환', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 첫 공고에서 날짜를 해제함, When 다른 공고 상세로 이동, Then 그 공고의 모든 날짜가 골라져 있다', async () => {
+    const user = userEvent.setup();
+    const other = {
+      ...DETAIL,
+      id: 102,
+      title: '배 적과 도와주세요',
+      dateSlots: [
+        { workDate: '2099-12-20', acceptedCount: 0, remaining: 3 },
+        { workDate: '2099-12-21', acceptedCount: 0, remaining: 3 },
+      ],
+    };
+    const base = detailApi();
+    renderAt({
+      path: '/jobs/101',
+      session: 'USER',
+      routes: (
+        <>
+          <Link to="/jobs/102">다른 공고</Link>
+          <Link to="/jobs/101">처음 공고</Link>
+          <AppRoutes />
+        </>
+      ),
+      handle: (request) => {
+        if (request.method === 'GET' && request.url === '/api/jobs/102') {
+          return Promise.resolve(json(200, other));
+        }
+        if (request.method === 'GET' && request.url.startsWith('/api/jobs/102/questions')) {
+          return Promise.resolve(
+            json(200, { content: [], page: 0, size: 10, totalElements: 0, totalPages: 0 }),
+          );
+        }
+        return base(request);
+      },
+    });
+    await loaded();
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+
+    await user.click(screen.getByRole('link', { name: '다른 공고' }));
+    await screen.findByRole('heading', { name: other.title });
+
+    expect(dateBoxes().map((box) => box.checked)).toEqual([true, true]);
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/21/ }));
+    await user.click(screen.getByRole('link', { name: '처음 공고' }));
+    await screen.findByRole('heading', { name: DETAIL.title });
+
+    expect(dateBoxes().map((box) => box.checked)).toEqual([true, true, true]);
+  });
 });
 
 describe('공고 상세 /jobs/:id 신고', () => {

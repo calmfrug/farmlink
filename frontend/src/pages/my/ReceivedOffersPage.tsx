@@ -17,7 +17,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime } from '../../lib/date';
+import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating, formatWon } from '../../lib/format';
 import { OFFER_STATUS, gradeBadge } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
@@ -49,7 +49,7 @@ function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void })
   return (
     <Modal
       title="이 제안을 수락할까요?"
-      description={`${item.job.workDates.join(', ')} 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요.`}
+      description={`${formatMonthDays(item.workDates)} 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요.`}
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}
@@ -114,7 +114,10 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
       </Td>
       <Td>
         <p>{`${job.firstWorkDate}~${job.lastWorkDate}`}</p>
-        <p className="text-fg-neutral-muted">{job.workDates.join(', ')}</p>
+        <p className="text-fg-neutral-muted">{`제안한 날짜 ${formatMonthDays(item.workDates)}`}</p>
+        {item.workDates.join() !== job.workDates.join() && (
+          <p className="text-fg-neutral-muted">{`전체 작업일 ${formatMonthDays(job.workDates)}`}</p>
+        )}
       </Td>
       <Td>{formatWon(job.dailyWage)}</Td>
       <Td>{item.message ?? '-'}</Td>

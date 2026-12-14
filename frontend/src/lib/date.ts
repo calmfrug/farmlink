@@ -41,3 +41,12 @@ export function addDays(isoDate: string, days: number): string {
   const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
   return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }
+
+export function formatMonthDay(isoDate: string): string {
+  const [, month = 1, day = 1] = isoDate.split('-').map(Number);
+  return `${month}/${day}`;
+}
+
+export function formatMonthDays(isoDates: readonly string[]): string {
+  return isoDates.map(formatMonthDay).join(', ');
+}

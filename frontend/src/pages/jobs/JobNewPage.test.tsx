@@ -114,7 +114,7 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
   await user.type(screen.getByLabelText('종료 시간'), '17:00');
-  await user.type(screen.getByLabelText('모집 인원'), '3');
+  await user.type(screen.getByLabelText('날짜별 모집 인원'), '3');
   await user.type(screen.getByLabelText('일당'), '120000');
   await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
 }
@@ -173,6 +173,20 @@ describe('공고 등록 /jobs/new', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[JOB-01] Given 등록 화면, When 그림, Then 입력 라벨이 "날짜별 모집 인원"이고 아래에 "작업일마다 필요한 인원이에요."가 보이며 검증 문구는 그대로다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+
+    const input = screen.getByLabelText('날짜별 모집 인원');
+    expect(input).toHaveAccessibleDescription('작업일마다 필요한 인원이에요.');
+    expect(screen.getByText('작업일마다 필요한 인원이에요.')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    expect(input).toHaveAccessibleDescription(REQUIRED);
+  });
+
   it('[JOB-01] Given 등록 화면, When 4.6 입력을 모두 채우고 [등록], Then POST /api/jobs 본문에 4.6 입력 필드가 있고 workDates는 선택한 날짜 배열이다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
@@ -224,7 +238,7 @@ describe('공고 등록 /jobs/new', () => {
       '주소',
       '시작 시간',
       '종료 시간',
-      '모집 인원',
+      '날짜별 모집 인원',
       '일당',
     ]) {
       expect(screen.getByLabelText(label)).toHaveAccessibleDescription(REQUIRED);

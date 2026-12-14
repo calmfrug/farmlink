@@ -20,7 +20,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime, todayKst } from '../../lib/date';
+import { formatDateTime, formatMonthDays, todayKst } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, CANCELED_BY } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
@@ -33,7 +33,16 @@ const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
 };
 
-const COLUMNS = ['공고', '구인자', '작업 기간', '일당', '상태', '지원 시각', '처리'] as const;
+const COLUMNS = [
+  '공고',
+  '구인자',
+  '작업 기간',
+  '지원한 날짜',
+  '일당',
+  '상태',
+  '지원 시각',
+  '처리',
+] as const;
 
 const SCHEDULE_NOTICE = '근무 당일에 출근을 신고하면 노쇼 처리에 이의를 제기할 수 있어요.';
 
@@ -212,6 +221,7 @@ function ApplicationRow({
           </div>
         </Td>
         <Td>{`${item.job.firstWorkDate}~${item.job.lastWorkDate}`}</Td>
+        <Td>{formatMonthDays(item.workDates)}</Td>
         <Td>{formatWon(item.job.dailyWage)}</Td>
         <Td>
           <Badge {...APPLICATION_STATUS[item.status]} />

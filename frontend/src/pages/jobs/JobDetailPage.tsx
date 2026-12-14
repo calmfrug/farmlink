@@ -7,6 +7,7 @@ import type { Me } from '../../auth/AuthContext';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
+import { DateSlotPicker } from '../../components/DateSlotPicker';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, PAGE } from '../../components/styles';
 import { Modal } from '../../components/Modal';
@@ -44,12 +45,28 @@ function CancelModal({ applicationId, onClose }: { applicationId: number; onClos
   );
 }
 
-function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
+function workDatesMessage(error: unknown): string | undefined {
+  if (error === null) {
+    return undefined;
+  }
+  const view = errorView(error, 'form');
+  if (view.display !== 'field' && view.display !== 'form') {
+    return undefined;
+  }
+  return (
+    view.fieldErrors.find((fieldError) => fieldError.field === 'workDates')?.message ?? view.message
+  );
+}
+
+function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   const navigate = useNavigate();
   const location = useLocation();
   const apply = useApply(job.id);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
+  const allDates = job.dateSlots.map((slot) => slot.workDate);
+  const [picked, setPicked] = useState<string[]>(allDates);
   const button = decideApplyButton(job, me, todayKst());
+  const selected = picked.filter((date) => allDates.includes(date));
 
   function action(): ReactNode {
     switch (button.kind) {
@@ -73,8 +90,8 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
             pending={apply.isPending}
             size="lg"
             className="w-full"
-            disabled={apply.isPending}
-            onClick={() => apply.mutate(job.dateSlots.map((slot) => slot.workDate))}
+            disabled={apply.isPending || selected.length === 0}
+            onClick={() => apply.mutate(selected)}
           >
             지원하기
           </Button>
@@ -105,6 +122,16 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
 
   return (
     <>
+      <DateSlotPicker
+        label="지원할 날짜"
+        dateSlots={job.dateSlots}
+        headcount={job.headcount ?? 0}
+        selection={button.kind === 'apply' ? { selected, onChange: setPicked } : undefined}
+        error={button.kind === 'apply' ? workDatesMessage(apply.error) : undefined}
+      />
+      {button.kind === 'apply' && (
+        <p className="text-sm text-fg-neutral-subtle">일할 수 있는 날짜를 골라 지원해요.</p>
+      )}
       {action()}
       {confirmingId !== null && (
         <CancelModal applicationId={confirmingId} onClose={() => setConfirmingId(null)} />
@@ -170,8 +197,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       />
       {viewer === 'owner' && <OwnerGuide job={job} />}
       <JobInfo job={job}>
-        <p className="text-sm text-fg-neutral-subtle">전체 작업일에 지원해요.</p>
-        <ApplyAction job={job} me={me} />
+        <ApplySection key={job.id} job={job} me={me} />
       </JobInfo>
       <PosterRow job={job} showActions={viewer === 'user'} />
       <JobQuestions job={job} me={me} />

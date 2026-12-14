@@ -26,7 +26,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { formatDateTime, todayKst } from '../../lib/date';
+import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, JOB_STATUS, gradeBadge } from '../../lib/labels';
@@ -47,6 +47,7 @@ const COLUMNS = [
   '평점',
   '완료',
   '노쇼',
+  '고른 날짜',
   '지원 상태',
   '지원 시각',
   '연락처',
@@ -70,7 +71,7 @@ function AcceptModal({
   return (
     <Modal
       title="지원을 수락할까요?"
-      description={`${item.applicant.name}님을 수락해요. ${(job.workDates ?? []).join(', ')} 근무가 확정돼요.`}
+      description={`${item.applicant.name}님을 수락해요. ${formatMonthDays(item.workDates)} 근무가 확정돼요.`}
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}
@@ -126,6 +127,10 @@ function CancelModal({ item, onClose }: { item: ApplicantItem; onClose: () => vo
   );
 }
 
+function closedDatesOf(job: JobDetail): ReadonlySet<string> {
+  return new Set(job.dateSlots.filter((slot) => slot.remaining === 0).map((slot) => slot.workDate));
+}
+
 function Contact({ item }: { item: ApplicantItem }) {
   const contact = contactOf(item.status, item.applicant.phone);
   switch (contact.kind) {
@@ -165,6 +170,8 @@ function ApplicantRow({
 }) {
   const actions = applicantActions(item.status, job, todayKst());
   const { applicant } = item;
+  const closedDates = closedDatesOf(job);
+  const hasClosedDate = item.workDates.some((date) => closedDates.has(date));
   return (
     <tr>
       <Td>
@@ -179,6 +186,15 @@ function ApplicantRow({
       <Td>{applicant.completedCount ?? 0}</Td>
       <Td>{applicant.noShowCount90d ?? 0}</Td>
       <Td>
+        {item.workDates
+          .map((date) =>
+            item.status === 'APPLIED' && closedDates.has(date)
+              ? `${formatMonthDay(date)} (마감)`
+              : formatMonthDay(date),
+          )
+          .join(', ')}
+      </Td>
+      <Td>
         <Badge {...APPLICATION_STATUS[item.status]} />
       </Td>
       <Td>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
@@ -191,11 +207,14 @@ function ApplicantRow({
             <Button
               variant="secondary"
               size="sm"
-              disabled={actions.accept === 'disabled'}
+              disabled={actions.accept === 'disabled' || hasClosedDate}
               onClick={() => onAction({ kind: 'accept', item })}
             >
               수락
             </Button>
+          )}
+          {actions.accept !== 'hidden' && hasClosedDate && (
+            <span className="text-fg-neutral-muted">마감한 날짜가 있어요.</span>
           )}
           {actions.reject && (
             <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
@@ -283,7 +302,6 @@ function Applicants({ job }: { job: JobDetail }) {
   const request = toApiRequest(query, SCHEMA);
   const offersTab = search.get('tab') === 'offers';
   const headcount = job.headcount ?? 0;
-  const accepted = headcount - (job.remainingHeadcount ?? 0);
 
   function changePage(next: number): void {
     setSearch((current) => {
@@ -296,11 +314,14 @@ function Applicants({ job }: { job: JobDetail }) {
   return (
     <>
       <section aria-label="공고 요약">
-        <PageHeader
-          title={job.title}
-          badge={<Badge {...JOB_STATUS[job.status]} />}
-          description={`수락 ${accepted} / 모집 ${headcount}명`}
-        />
+        <PageHeader title={job.title} badge={<Badge {...JOB_STATUS[job.status]} />} />
+        <ul className="mt-2 flex flex-col gap-1 text-sm text-text-sub">
+          {job.dateSlots.map((slot) => (
+            <li key={slot.workDate}>
+              {`${formatMonthDay(slot.workDate)} 수락 ${slot.acceptedCount} / 모집 ${headcount}명${slot.remaining === 0 ? ' (마감)' : ''}`}
+            </li>
+          ))}
+        </ul>
       </section>
       <TabsRoot
         value={offersTab ? 'offers' : 'applicants'}

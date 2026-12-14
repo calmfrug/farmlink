@@ -158,7 +158,12 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
         <Input label="종료 시간" type="time" {...text('endTime')} />
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="모집 인원" inputMode="numeric" {...text('headcount')} />
+        <Input
+          label="날짜별 모집 인원"
+          hint="작업일마다 필요한 인원이에요."
+          inputMode="numeric"
+          {...text('headcount')}
+        />
         <Input label="일당" inputMode="numeric" {...text('dailyWage')} />
       </div>
       <div>

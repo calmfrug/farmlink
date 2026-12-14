@@ -31,6 +31,7 @@ const OFFERED = {
   status: 'OFFERED',
   acceptable: true,
   message: '와 주세요.',
+  workDates: ['2099-12-10', '2099-12-12'],
   offeredAt: '2099-12-02T10:15:00+09:00',
   job: JOB,
   poster: POSTER,
@@ -182,16 +183,43 @@ describe('받은 제안 /my/offers', () => {
     ]);
   });
 
-  it('[SEK-04] Given 수락 모달, When 열림, Then 본문에 job.workDates가 날짜 표시 형식으로 들어 있다', async () => {
-    enter(offersApi());
+  it('[SEK-04] Given 수락 모달, When 열림, Then 본문에 제안한 날짜가 M/d로 들어 있다', async () => {
+    enter(offersApi({ items: [{ ...OFFERED, workDates: ['2099-12-12'] }] }));
     const user = userEvent.setup();
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
 
     expect(
       within(screen.getByRole('alertdialog')).getByText(
-        /2099-12-10, 2099-12-12 근무가 바로 확정돼요\. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요\./,
+        /12\/12 근무가 바로 확정돼요\. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요\./,
       ),
     ).toBeVisible();
+  });
+
+  it('[SEK-04] Given acceptable true인 OFFERED 제안, When 수락 모달에서 수락, Then 토스트 "제안을 수락했어요. 근무가 확정됐어요."가 뜬다', async () => {
+    enter(offersApi());
+    const user = userEvent.setup();
+    await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '수락' }));
+
+    expect(await screen.findByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
+  });
+
+  it('[SEK-04] Given 제안한 날짜가 공고의 작업일 전체와 다름, When 렌더, Then 제안한 날짜와 전체 작업일이 보인다. 같으면 전체 작업일은 없다', async () => {
+    enter(
+      offersApi({
+        items: [
+          { ...OFFERED, workDates: ['2099-12-10'] },
+          { ...OFFERED, id: 62, job: { ...JOB, id: 102, title: '배 수확' } },
+        ],
+      }),
+    );
+    const partial = within(await row(JOB.title));
+    const whole = within(await row('배 수확'));
+
+    expect(partial.getByText('제안한 날짜 12/10')).toBeVisible();
+    expect(partial.getByText('전체 작업일 12/10, 12/12')).toBeVisible();
+    expect(whole.getByText('제안한 날짜 12/10, 12/12')).toBeVisible();
+    expect(whole.queryByText(/전체 작업일/)).not.toBeInTheDocument();
   });
 
   it('[SEK-03] Given 받은 제안 0건, When 목록, Then 빈 상태 문구가 보인다', async () => {

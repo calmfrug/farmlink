@@ -9,7 +9,9 @@ import { formatWon } from '../../lib/format';
 import { useForm } from '../../lib/useForm';
 import { offerMessageRule, type Rules } from '../../lib/validation';
 import { AreaError } from '../AreaError';
+import type { components } from '../../api/schema';
 import { Button } from '../Button';
+import { DateSlotPicker } from '../DateSlotPicker';
 import { FormErrorBox } from '../FormErrorBox';
 import { RequiredGroup } from '../RequiredGroup';
 import { SkeletonRows } from '../Skeleton';
@@ -17,6 +19,8 @@ import { LINK } from '../styles';
 import { Textarea } from '../Textarea';
 import { useToast } from '../Toast';
 import { Modal } from '../Modal';
+
+type DateSlot = components['schemas']['DateSlot'];
 
 type OfferValues = { message: string };
 
@@ -31,32 +35,36 @@ const SERVER_MESSAGE_CODES: readonly (string | null)[] = [
   'INVALID_STATE',
 ];
 
+function initialDates(slots: readonly DateSlot[], availableDates: readonly string[]): string[] {
+  const open = slots.filter((slot) => slot.remaining > 0).map((slot) => slot.workDate);
+  const overlap = open.filter((date) => availableDates.includes(date));
+  return overlap.length > 0 ? overlap : open;
+}
+
 function JobOption({
   job,
   availableDates,
   selected,
+  workDates,
   onSelect,
   onDates,
 }: {
   job: MyJob;
   availableDates: readonly string[];
   selected: boolean;
+  workDates: string[] | null;
   onSelect: () => void;
-  onDates: (workDates: string[] | null) => void;
+  onDates: (workDates: string[]) => void;
 }) {
   const detail = useJobDetail(job.id);
   const slots = detail.data?.dateSlots;
   useEffect(() => {
-    if (selected) {
-      onDates(
-        slots === undefined
-          ? null
-          : slots.filter((slot) => slot.remaining > 0).map((slot) => slot.workDate),
-      );
+    if (selected && slots !== undefined && workDates === null) {
+      onDates(initialDates(slots, availableDates));
     }
-  }, [selected, slots, onDates]);
-  const workDates = detail.data?.workDates ?? [];
-  const overlap = workDates.filter((date) => availableDates.includes(date)).length;
+  }, [selected, slots, workDates, availableDates, onDates]);
+  const jobDates = detail.data?.workDates ?? [];
+  const overlap = jobDates.filter((date) => availableDates.includes(date)).length;
   return (
     <li>
       <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-bg-neutral-weak p-3 text-sm text-fg-neutral">
@@ -74,11 +82,22 @@ function JobOption({
           </span>
           {detail.isSuccess && (
             <span className="text-fg-neutral-muted">
-              {`겹치는 날 ${overlap}일 / 작업일 ${workDates.length}일`}
+              {`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}
             </span>
           )}
         </span>
       </label>
+      {selected && slots !== undefined && workDates !== null && (
+        <div className="mt-2">
+          <DateSlotPicker
+            label="제안할 날짜"
+            dateSlots={slots}
+            headcount={detail.data?.headcount ?? 0}
+            selection={{ selected: workDates, onChange: onDates, disableFull: true }}
+            highlighted={availableDates}
+          />
+        </div>
+      )}
       {detail.isError && <AreaError error={detail.error} onRetry={() => void detail.refetch()} />}
     </li>
   );
@@ -157,6 +176,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
                   job={job}
                   availableDates={post.availableDates}
                   selected={jobPostId === job.id}
+                  workDates={workDates}
                   onSelect={() => {
                     setJobPostId(job.id);
                     setWorkDates(null);
