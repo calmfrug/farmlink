@@ -113,11 +113,16 @@ function ApplyAction({ job, me }: { job: JobDetail; me: Me | null }) {
   );
 }
 
-function ownerNotices(job: JobDetail): { tone: 'critical' | 'neutral'; text: string }[] {
+type OwnerNotice = { tone: 'critical' | 'neutral'; title?: string; text: string };
+
+function ownerNotices(job: JobDetail): OwnerNotice[] {
   if (job.status === 'HIDDEN') {
     return [
-      { tone: 'critical', text: '관리자가 내린 공고예요.' },
-      { tone: 'critical', text: `내린 사유: ${job.hiddenReason ?? '-'}` },
+      {
+        tone: 'critical',
+        title: '관리자가 내린 공고예요.',
+        text: `내린 사유: ${job.hiddenReason ?? '-'}`,
+      },
     ];
   }
   if (job.status === 'CANCELED') {
@@ -137,6 +142,7 @@ function OwnerGuide({ job }: { job: JobDetail }) {
         <Callout
           key={notice.text}
           tone={notice.tone}
+          title={notice.title}
           description={notice.text}
           className="self-stretch"
         />

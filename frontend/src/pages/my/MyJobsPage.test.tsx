@@ -180,7 +180,7 @@ describe('내 공고 /my/jobs 표시', () => {
     expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
-  it('[JOB-03] Given 내 공고 목록의 HIDDEN 행, When 열기, Then 배지 "내림"과 "관리자가 내린 공고예요. 사유: …"가 보이고 [수정] [삭제] [취소] 메뉴가 없다', async () => {
+  it('[JOB-03] Given 내 공고 목록의 HIDDEN 행, When 열기, Then 배지 "내림", [지원자 관리], "관리자가 내린 공고예요. 사유: …"가 보이고 [수정] [삭제] [취소] 메뉴가 없다', async () => {
     enter(
       myJobsApi({
         jobs: [
@@ -197,6 +197,7 @@ describe('내 공고 /my/jobs 표시', () => {
     const cells = within(await row());
 
     expect(cells.getByText('내림')).toBeVisible();
+    expect(cells.getByRole('link', { name: '지원자 관리' })).toBeVisible();
     expect(screen.getByText('관리자가 내린 공고예요. 사유: 부적절한 내용입니다.')).toBeVisible();
     expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });

@@ -9,17 +9,10 @@ function job(overrides: Partial<MyJobTarget> = {}): MyJobTarget {
 }
 
 describe('myJobActions', () => {
-  it.each<JobStatus>(['OPEN', 'CLOSED', 'COMPLETED', 'CANCELED'])(
+  it.each<JobStatus>(['OPEN', 'CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN'])(
     '[JOB-01] Given status %s, When 판정, Then [지원자 관리]가 보인다',
     (status) => {
       expect(myJobActions(job({ status }), '2026-12-01').applicants).toBe(true);
-    },
-  );
-
-  it.each<JobStatus>(['HIDDEN'])(
-    '[JOB-01] Given status %s, When 판정, Then [지원자 관리]가 없다',
-    (status) => {
-      expect(myJobActions(job({ status }), '2026-12-01').applicants).toBe(false);
     },
   );
 

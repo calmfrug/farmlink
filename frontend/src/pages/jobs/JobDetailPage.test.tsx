@@ -207,7 +207,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
 
-  it('[JOB-03] Given 작성자가 보는 HIDDEN 공고, When 렌더, Then "관리자가 내린 공고예요."와 "내린 사유: …"가 보이고 [수정]이 없다', async () => {
+  it('[JOB-03] Given 작성자가 보는 HIDDEN 공고, When 렌더, Then 한 박스에 "관리자가 내린 공고예요."와 "내린 사유: …"가 보이고 [수정]이 없다', async () => {
     enter(
       detailApi({
         detail: ok(200, {
@@ -223,6 +223,9 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
 
     expect(guide.getByText('관리자가 내린 공고예요.')).toBeVisible();
     expect(guide.getByText('내린 사유: 작업 내용을 구체적으로 적어 주세요.')).toBeVisible();
+    expect(guide.getByText('관리자가 내린 공고예요.').parentElement).toContainElement(
+      guide.getByText('내린 사유: 작업 내용을 구체적으로 적어 주세요.'),
+    );
     expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
   });
 
