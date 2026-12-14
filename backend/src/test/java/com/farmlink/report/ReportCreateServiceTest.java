@@ -31,6 +31,7 @@ import com.farmlink.report.dto.ReportItem;
 import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import com.farmlink.report.service.ReportService;
+import com.farmlink.seeker.service.SeekerPostService;
 import com.farmlink.support.MemberLockAnswer;
 import java.time.Clock;
 import java.time.Instant;
@@ -72,6 +73,7 @@ class ReportCreateServiceTest {
           commonCodeService,
           applicationService,
           jobService,
+          mock(SeekerPostService.class),
           memberService,
           CLOCK,
           mock(ApplicationEventPublisher.class));
@@ -100,6 +102,8 @@ class ReportCreateServiceTest {
                 JOB_ID,
                 "사과 수확 일손",
                 APPLICATION_ID,
+                null,
+                null,
                 ReportStatus.RECEIVED,
                 null,
                 NOW,
@@ -202,6 +206,6 @@ class ReportCreateServiceTest {
   }
 
   private static ReportCreateRequest request(Long jobPostId, Long applicationId) {
-    return new ReportCreateRequest(TARGET_ID, "NO_SHOW", CONTENT, jobPostId, applicationId);
+    return new ReportCreateRequest(TARGET_ID, "NO_SHOW", CONTENT, jobPostId, applicationId, null);
   }
 }

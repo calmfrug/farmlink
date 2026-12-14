@@ -2107,6 +2107,16 @@
             },
             "type" : "array"
           },
+          "postHiddenReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "postLastWorkDate" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "postStatus" : {
+            "type" : [ "string", "null" ]
+          },
           "processedAt" : {
             "format" : "date-time",
             "type" : [ "string", "null" ]
@@ -2119,6 +2129,13 @@
           },
           "reporter" : {
             "$ref" : "#/components/schemas/ReportPartySummary"
+          },
+          "seekerPostId" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "seekerPostTitle" : {
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],
@@ -2162,6 +2179,10 @@
           "reasonType" : {
             "minLength" : 1,
             "type" : "string"
+          },
+          "seekerPostId" : {
+            "format" : "int64",
+            "type" : "integer"
           },
           "targetId" : {
             "format" : "int64",
@@ -2240,6 +2261,13 @@
           },
           "reasonType" : {
             "type" : "string"
+          },
+          "seekerPostId" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "seekerPostTitle" : {
+            "type" : [ "string", "null" ]
           },
           "status" : {
             "enum" : [ "RECEIVED", "ACCEPTED", "DISMISSED" ],

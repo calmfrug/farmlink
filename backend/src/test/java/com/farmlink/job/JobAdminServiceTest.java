@@ -27,6 +27,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
+import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -62,6 +63,7 @@ class JobAdminServiceTest {
           mock(JobDetailConverter.class),
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
           OfferCheckers.none(),
+          ReportCheckers.none(),
           null,
           publisher,
           notificationService,

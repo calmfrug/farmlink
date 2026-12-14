@@ -35,7 +35,7 @@ class CommonCodeApiTest extends IntegrationTestBase {
         "REGION|11:서울,26:부산,27:대구,28:인천,29:광주,30:대전,31:울산,36:세종,41:경기,51:강원,43:충북,44:충남,52:전북,46:전남,47:경북,48:경남,50:제주",
         "CROP|APPLE:사과,PEAR:배,TANGERINE:감귤,STRAWBERRY:딸기,PEPPER:고추,CABBAGE:배추,GARLIC:마늘,ONION:양파,RICE:벼,ETC:기타",
         "WORK_TYPE|HARVEST:수확,SOW_PLANT:파종·정식,THINNING:적과·순지르기,WEEDING:제초,PACKING:포장·선별,ETC:기타",
-        "REPORT_REASON|NO_SHOW:노쇼,UNPAID:임금 미지급,ABUSE:폭언,FAKE_POST:허위 공고,ETC:기타"
+        "REPORT_REASON|NO_SHOW:노쇼,UNPAID:임금 미지급,ABUSE:폭언,FAKE_POST:허위 공고,BAD_POST:부적절한 글,ETC:기타"
       })
   @DisplayName("[ADM-01] 비로그인이 코드를 조회하면 초기 데이터가 표 순서대로 온다")
   void anonymousReadsSeedCodes(String groupCode, String expected) throws Exception {

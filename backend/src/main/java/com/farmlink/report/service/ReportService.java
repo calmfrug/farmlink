@@ -10,6 +10,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.job.domain.JobPost;
+import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberLock;
@@ -38,6 +39,9 @@ import com.farmlink.report.dto.ReportSearchRequest;
 import com.farmlink.report.dto.ReportTarget;
 import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
+import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.domain.SeekerPostStatus;
+import com.farmlink.seeker.service.SeekerPostService;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
@@ -59,6 +63,7 @@ public class ReportService {
   private final CommonCodeService commonCodeService;
   private final ApplicationService applicationService;
   private final JobService jobService;
+  private final SeekerPostService seekerPostService;
   private final MemberService memberService;
   private final Clock clock;
   private final ApplicationEventPublisher events;
@@ -69,6 +74,7 @@ public class ReportService {
       CommonCodeService commonCodeService,
       ApplicationService applicationService,
       JobService jobService,
+      SeekerPostService seekerPostService,
       MemberService memberService,
       Clock clock,
       ApplicationEventPublisher events) {
@@ -77,6 +83,7 @@ public class ReportService {
     this.commonCodeService = commonCodeService;
     this.applicationService = applicationService;
     this.jobService = jobService;
+    this.seekerPostService = seekerPostService;
     this.memberService = memberService;
     this.clock = clock;
     this.events = events;
@@ -85,12 +92,22 @@ public class ReportService {
   @Transactional
   public ReportItem create(Long reporterId, ReportCreateRequest request) {
     commonCodeService.requireActive(REPORT_REASON, request.reasonType(), "reasonType");
+    Long seekerPostId = request.seekerPostId();
+    if (seekerPostId != null && (request.jobPostId() != null || request.applicationId() != null)) {
+      throw invalid("seekerPostId");
+    }
     Long targetId = request.targetId();
     requireReportable(reporterId, targetId, mapper.findMemberType(targetId));
     ApplicationParties peeked =
         request.applicationId() == null ? null : peekParties(request.applicationId());
     if (request.jobPostId() != null && !mapper.existsJobPost(request.jobPostId())) {
       throw invalid("jobPostId");
+    }
+    if (seekerPostId != null) {
+      Long authorId = mapper.findSeekerPostAuthorId(seekerPostId);
+      if (authorId == null || !authorId.equals(targetId)) {
+        throw invalid("seekerPostId");
+      }
     }
     if (peeked != null
         && request.jobPostId() != null
@@ -101,10 +118,17 @@ public class ReportService {
     JobPost job = jobId == null ? null : lockJob(jobId);
     List<MemberLock> locks = memberService.lockForShare(List.of(reporterId, targetId), reporterId);
     requireReportable(reporterId, targetId, typeOf(targetId, locks));
+    if (seekerPostId != null) {
+      requireViewableSeekerPost(seekerPostId, reporterId, targetId, locks);
+    } else if (request.applicationId() == null
+        && job != null
+        && job.getPosterId().equals(targetId)) {
+      requireViewableJob(job.getId(), reporterId);
+    }
     if (request.applicationId() != null) {
       ApplicationParties parties = applicationService.getParties(request.applicationId());
       requirePair(parties.posterId(), parties.workerId(), reporterId, targetId);
-    } else if (job != null) {
+    } else if (job != null && !job.getPosterId().equals(targetId)) {
       requireJobDealing(job, reporterId, targetId);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
@@ -114,6 +138,7 @@ public class ReportService {
             targetId,
             jobId,
             request.applicationId(),
+            seekerPostId,
             request.reasonType(),
             request.content(),
             now);
@@ -231,6 +256,11 @@ public class ReportService {
         row.jobPostId(),
         row.jobTitle(),
         row.applicationId(),
+        row.seekerPostId(),
+        row.seekerPostTitle(),
+        row.postStatus(),
+        row.postHiddenReason(),
+        row.postLastWorkDate(),
         row.status(),
         row.adminComment(),
         admin,
@@ -297,6 +327,49 @@ public class ReportService {
     }
   }
 
+  private void requireViewableJob(Long jobId, Long reporterId) {
+    try {
+      jobService.requireViewable(jobId, new Viewer(reporterId, false));
+    } catch (BusinessException e) {
+      if (e.errorCode() == ErrorCode.NOT_FOUND) {
+        throw invalid("jobPostId");
+      }
+      throw e;
+    }
+  }
+
+  private void requireViewableSeekerPost(
+      Long seekerPostId, Long reporterId, Long authorId, List<MemberLock> locks) {
+    SeekerPost post = lockSeekerPost(seekerPostId);
+    boolean blocked =
+        blockMapper.existsActiveForShare(
+            Math.min(reporterId, authorId), Math.max(reporterId, authorId));
+    if (blocked
+        || post.getStatus() != SeekerPostStatus.OPEN
+        || statusOf(authorId, locks) != MemberStatus.ACTIVE) {
+      throw invalid("seekerPostId");
+    }
+  }
+
+  private SeekerPost lockSeekerPost(Long seekerPostId) {
+    try {
+      return seekerPostService.lockForShare(seekerPostId);
+    } catch (BusinessException e) {
+      if (e.errorCode() == ErrorCode.NOT_FOUND) {
+        throw invalid("seekerPostId");
+      }
+      throw e;
+    }
+  }
+
+  private static MemberStatus statusOf(Long memberId, List<MemberLock> locks) {
+    return locks.stream()
+        .filter(lock -> lock.id().equals(memberId))
+        .map(MemberLock::status)
+        .findFirst()
+        .orElse(null);
+  }
+
   private void requireJobDealing(JobPost job, Long reporterId, Long targetId) {
     Long posterId = job.getPosterId();
     Long otherId;
@@ -355,6 +428,8 @@ public class ReportService {
         row.jobPostId(),
         row.jobTitle(),
         row.applicationId(),
+        row.seekerPostId(),
+        row.seekerPostTitle(),
         row.status(),
         row.adminComment(),
         toOffset(row.createdAt()),

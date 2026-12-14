@@ -29,6 +29,7 @@ import com.farmlink.report.dto.ProcessRequest;
 import com.farmlink.report.mapper.BlockMapper;
 import com.farmlink.report.mapper.ReportMapper;
 import com.farmlink.report.service.ReportService;
+import com.farmlink.seeker.service.SeekerPostService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -66,6 +67,7 @@ class ReportProcessServiceTest {
           commonCodeService,
           mock(ApplicationService.class),
           mock(JobService.class),
+          mock(SeekerPostService.class),
           memberService,
           CLOCK,
           events);
@@ -188,6 +190,11 @@ class ReportProcessServiceTest {
         "SPROUT",
         "NO_SHOW",
         "약속한 날에 나오지 않았습니다.",
+        null,
+        null,
+        null,
+        null,
+        null,
         null,
         null,
         null,

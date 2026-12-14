@@ -164,7 +164,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
-    assertThat(reportReasonSnapshot()).hasSize(5).doesNotContain("NEW:새 사유:9:Y");
+    assertThat(reportReasonSnapshot()).hasSize(6).doesNotContain("NEW:새 사유:9:Y");
   }
 
   @ParameterizedTest
@@ -186,7 +186,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/codes/REPORT_REASON").session(session("ADMIN")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$", hasSize(5)));
+        .andExpect(jsonPath("$", hasSize(6)));
   }
 
   @ParameterizedTest

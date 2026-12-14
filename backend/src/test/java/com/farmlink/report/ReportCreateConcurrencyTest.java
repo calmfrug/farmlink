@@ -40,7 +40,7 @@ class ReportCreateConcurrencyTest extends IntegrationTestBase {
     long reporterId = MemberFixture.insert(jdbc, encoder, "rpc-a@farm.com", "USER", "ACTIVE");
     long targetId = MemberFixture.insert(jdbc, encoder, "rpc-b@farm.com", "USER", "ACTIVE");
     ReportCreateRequest request =
-        new ReportCreateRequest(targetId, "NO_SHOW", "약속한 날에 나오지 않았습니다.", null, null);
+        new ReportCreateRequest(targetId, "NO_SHOW", "약속한 날에 나오지 않았습니다.", null, null, null);
 
     CountDownLatch start = new CountDownLatch(1);
     int succeeded = 0;

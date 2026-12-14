@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -12,6 +13,7 @@ import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.ReportFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -62,6 +64,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   @AfterEach
   void cleanUp() {
     emptyUploadDir();
+    jdbc.update("DELETE FROM report");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_file");
@@ -109,6 +112,46 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
     assertThat(count("job_post", "id", id)).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"RECEIVED", "ACCEPTED", "DISMISSED"})
+  @DisplayName(
+      "[JOB-01] (E-13) 신고가 가리키는 OPEN 공고를 처리 상태와 무관하게 삭제하면 409 INVALID_STATE이고 공고와 신고가 남으며 mine의 deletable은 false다")
+  void reportedJobCannotBeDeleted(String reportStatus) throws Exception {
+    long id = job("OPEN");
+    long reportId =
+        ReportFixture.insert(
+            jdbc, workerId, posterId, "FAKE_POST", id, null, LocalDateTime.of(2031, 3, 2, 9, 0));
+    jdbc.update("UPDATE report SET status = ? WHERE id = ?", reportStatus, reportId);
+
+    remove(id, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(count("job_post", "id", id)).isEqualTo(1);
+    assertThat(count("report", "id", reportId)).isEqualTo(1);
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(id))
+        .andExpect(jsonPath("$.content[0].deletable").value(false));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] (E-13) 다른 공고만 신고당했으면 신고가 없는 공고는 삭제할 수 있고 deletable은 true다")
+  void unreportedJobIsDeletable() throws Exception {
+    long reported = job("OPEN");
+    long clean = job("OPEN");
+    ReportFixture.insert(
+        jdbc, workerId, posterId, "FAKE_POST", reported, null, LocalDateTime.of(2031, 3, 2, 9, 0));
+
+    mockMvc
+        .perform(get("/api/jobs/mine").session(poster))
+        .andExpect(jsonPath("$.content[?(@.id==" + clean + ")].deletable").value(true));
+    remove(clean, poster).andExpect(status().isNoContent());
+
+    assertThat(count("job_post", "id", clean)).isZero();
   }
 
   @Test

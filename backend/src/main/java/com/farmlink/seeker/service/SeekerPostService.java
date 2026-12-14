@@ -95,6 +95,15 @@ public class SeekerPostService {
     return detailForAuthor(post.getId(), today);
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public SeekerPost lockForShare(Long postId) {
+    SeekerPost post = mapper.findByIdForShare(postId);
+    if (post == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return post;
+  }
+
   @Transactional
   public SeekerPostDetail update(Long postId, Long memberId, SeekerPostUpdateRequest request) {
     SeekerPost post = lockOwnedForUpdate(postId, memberId);

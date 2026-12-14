@@ -16,4 +16,5 @@ public record ReportCreateRequest(
             message = ReportInputRules.CONTENT_MESSAGE)
         String content,
     Long jobPostId,
-    Long applicationId) {}
+    Long applicationId,
+    Long seekerPostId) {}

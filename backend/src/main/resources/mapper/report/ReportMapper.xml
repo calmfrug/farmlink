@@ -17,17 +17,30 @@
     )
   </select>
 
+  <select id="findSeekerPostAuthorId" resultType="long">
+    SELECT member_id FROM seeker_post WHERE id = #{seekerPostId}
+  </select>
+
+  <select id="existsByJobPost" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM report WHERE job_post_id = #{jobPostId})
+  </select>
+
+  <select id="findJobIdsWithReport" resultType="long">
+    SELECT DISTINCT job_post_id FROM report WHERE job_post_id IN
+    <foreach collection="jobPostIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-    INSERT INTO report (reporter_id, target_id, job_post_id, application_id, reason_type, content,
-                        created_at)
-    VALUES (#{reporterId}, #{targetId}, #{jobPostId}, #{applicationId}, #{reasonType}, #{content},
-            #{createdAt})
+    INSERT INTO report (reporter_id, target_id, job_post_id, application_id,
+                        seeker_post_id, reason_type, content, created_at)
+    VALUES (#{reporterId}, #{targetId}, #{jobPostId}, #{applicationId}, #{seekerPostId},
+            #{reasonType}, #{content}, #{createdAt})
   </insert>
 
   <sql id="rowColumns">
     r.id, r.target_id, m.name AS target_name, m.status AS target_status, r.reason_type,
-    r.content, r.job_post_id, jp.title AS job_title, r.application_id, r.status,
-    r.admin_comment, r.created_at, r.processed_at
+    r.content, r.job_post_id, jp.title AS job_title, r.application_id, r.seeker_post_id,
+    sp.title AS seeker_post_title, r.status, r.admin_comment, r.created_at, r.processed_at
   </sql>
 
   <select id="findRowById" resultType="com.farmlink.report.domain.ReportRow">
@@ -35,6 +48,7 @@
     FROM report r
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
     WHERE r.id = #{id}
   </select>
 
@@ -43,6 +57,7 @@
     FROM report r
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
     WHERE r.reporter_id = #{reporterId}
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT #{limit} OFFSET #{offset}
@@ -65,6 +80,7 @@
     FROM report r
     JOIN member m ON m.id = r.target_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
     <include refid="searchCondition"/>
     ORDER BY r.created_at DESC, r.id DESC
     LIMIT #{limit} OFFSET #{offset}
@@ -93,6 +109,10 @@
            r.target_id, tm.name AS target_name, tm.status AS target_status,
            tm.grade_code AS target_grade_code,
            r.reason_type, r.content, r.job_post_id, jp.title AS job_title, r.application_id,
+           r.seeker_post_id, sp.title AS seeker_post_title,
+           COALESCE(jp.status, sp.status) AS post_status,
+           COALESCE(jp.hidden_reason, sp.hidden_reason) AS post_hidden_reason,
+           jp.last_work_date AS post_last_work_date,
            r.status, r.admin_comment, r.admin_id, am.name AS admin_name, r.block_id,
            r.created_at, r.processed_at
     FROM report r
@@ -100,6 +120,7 @@
     JOIN member tm ON tm.id = r.target_id
     LEFT JOIN member am ON am.id = r.admin_id
     LEFT JOIN job_post jp ON jp.id = r.job_post_id
+    LEFT JOIN seeker_post sp ON sp.id = r.seeker_post_id
     WHERE r.id = #{id}
   </select>
 

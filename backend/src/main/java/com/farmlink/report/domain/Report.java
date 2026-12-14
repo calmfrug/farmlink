@@ -9,6 +9,7 @@ public class Report {
   private Long targetId;
   private Long jobPostId;
   private Long applicationId;
+  private Long seekerPostId;
   private String reasonType;
   private String content;
   private LocalDateTime createdAt;
@@ -20,6 +21,7 @@ public class Report {
       Long targetId,
       Long jobPostId,
       Long applicationId,
+      Long seekerPostId,
       String reasonType,
       String content,
       LocalDateTime now) {
@@ -28,6 +30,7 @@ public class Report {
     report.targetId = targetId;
     report.jobPostId = jobPostId;
     report.applicationId = applicationId;
+    report.seekerPostId = seekerPostId;
     report.reasonType = reasonType;
     report.content = content;
     report.createdAt = now;
@@ -52,6 +55,10 @@ public class Report {
 
   public Long getApplicationId() {
     return applicationId;
+  }
+
+  public Long getSeekerPostId() {
+    return seekerPostId;
   }
 
   public String getReasonType() {

@@ -4,6 +4,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import com.farmlink.report.domain.ReportStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -17,6 +18,11 @@ public record ReportAdminDetail(
     @Schema(nullable = true) Long jobPostId,
     @Schema(nullable = true) String jobTitle,
     @Schema(nullable = true) Long applicationId,
+    @Schema(nullable = true) Long seekerPostId,
+    @Schema(nullable = true) String seekerPostTitle,
+    @Schema(nullable = true) String postStatus,
+    @Schema(nullable = true) String postHiddenReason,
+    @Schema(nullable = true) LocalDate postLastWorkDate,
     @Schema(requiredMode = REQUIRED) ReportStatus status,
     @Schema(nullable = true) String adminComment,
     @Schema(nullable = true) ReportAdminSummary admin,
