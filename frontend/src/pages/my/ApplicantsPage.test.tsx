@@ -429,7 +429,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     const sent: Sent[] = [];
     enter(applicantsApi({ sent }));
     const dialog = within(await openReject());
-    const reason = dialog.getByLabelText('거절 사유 (선택)');
+    const reason = dialog.getByLabelText('거절 사유');
 
     await user.type(reason, '가');
     await user.click(dialog.getByRole('button', { name: '거절' }));
@@ -464,7 +464,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
 
     await user.click(cells.getByRole('button', { name: '취소' }));
     const dialog = within(screen.getByRole('dialog', { name: '수락을 취소할까요?' }));
-    expect(dialog.getByLabelText('취소 사유 (선택)')).toBeVisible();
+    expect(dialog.getByLabelText('취소 사유')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '수락 취소' }));
 
     expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
@@ -481,7 +481,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
       }),
     );
     const dialog = await openReject();
-    const reason = within(dialog).getByLabelText('거절 사유 (선택)');
+    const reason = within(dialog).getByLabelText('거절 사유');
 
     await user.type(reason, '일정이 맞지 않습니다.');
     await user.click(within(dialog).getByRole('button', { name: '거절' }));
@@ -500,7 +500,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     const cells = within(await row('최민수'));
     await user.click(cells.getByRole('button', { name: '취소' }));
     const dialog = screen.getByRole('dialog', { name: '수락을 취소할까요?' });
-    const reason = within(dialog).getByLabelText('취소 사유 (선택)');
+    const reason = within(dialog).getByLabelText('취소 사유');
 
     await user.type(reason, '작업자가 요청했습니다.');
     await user.click(within(dialog).getByRole('button', { name: '수락 취소' }));

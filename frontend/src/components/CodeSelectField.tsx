@@ -13,6 +13,7 @@ type CodeSelectFieldProps = {
   disabled?: boolean;
   current?: CodeOption;
   emptyLabel?: string;
+  mark?: 'required' | 'optional';
 };
 
 export function CodeSelectField({
@@ -26,6 +27,7 @@ export function CodeSelectField({
   disabled = false,
   current,
   emptyLabel = '선택하세요',
+  mark,
 }: CodeSelectFieldProps) {
   const codes = useCodes(group);
   const inactive =
@@ -38,6 +40,7 @@ export function CodeSelectField({
     <div className="flex flex-col gap-4">
       <Select
         label={label}
+        mark={mark}
         name={name}
         disabled={disabled}
         value={value}

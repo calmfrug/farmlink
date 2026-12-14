@@ -197,7 +197,8 @@ export function SignupPage() {
         />
         <div className="flex flex-col gap-4">
           <Select
-            label="지역 (선택)"
+            label="지역"
+            mark="optional"
             name="regionCode"
             value={form.values.regionCode}
             onChange={(event) => form.change('regionCode', event.target.value)}
@@ -216,7 +217,7 @@ export function SignupPage() {
         </div>
         <Agreement
           name="agreeTerms"
-          label="이용약관에 동의합니다 (필수)"
+          label="이용약관에 동의합니다"
           text={TERMS_TEXT}
           checked={form.values.agreeTerms}
           error={form.errors.agreeTerms}
@@ -224,7 +225,7 @@ export function SignupPage() {
         />
         <Agreement
           name="agreePrivacy"
-          label="개인정보 수집·이용에 동의합니다 (필수)"
+          label="개인정보 수집·이용에 동의합니다"
           text={PRIVACY_TEXT}
           checked={form.values.agreePrivacy}
           error={form.errors.agreePrivacy}

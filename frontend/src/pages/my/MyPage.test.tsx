@@ -173,7 +173,18 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(within(info).getByLabelText('이름')).toHaveValue('김농부');
     expect(within(info).getByLabelText('연락처')).toHaveValue('010-1234-5678');
     await within(info).findByRole('option', { name: '전남' });
-    expect(within(info).getByLabelText('지역')).toHaveValue('46');
+    expect(within(info).getByLabelText(/^지역(선택)?$/)).toHaveValue('46');
+  });
+
+  it('[MEM-03] Given 입력 가능한 이름, 연락처, 지역 중 필수는 이름 하나(연락처는 비우면 null이라 선택), When /my 렌더, Then 이름에만 *가 붙고 "선택"은 없다', async () => {
+    enter(myPageApi().handle);
+
+    const info = await region('내 정보');
+
+    expect(within(info).getByLabelText('이름')).toBeRequired();
+    expect(within(info).getByLabelText('연락처')).not.toBeRequired();
+    expect(info.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(within(info).queryByText('선택')).not.toBeInTheDocument();
   });
 
   it('[MEM-03] Given name만 바꿈, When [저장], Then PATCH /api/members/me 본문에 name만 있고 토스트 "저장했어요" 뒤 [\'me\']가 무효화된다', async () => {
@@ -399,7 +410,7 @@ describe('마이페이지 정보·비밀번호', () => {
     const info = await region('내 정보');
     await within(info).findByRole('option', { name: '전남' });
 
-    const regionSelect = within(info).getByLabelText('지역');
+    const regionSelect = within(info).getByLabelText(/^지역(선택)?$/);
     expect(
       within(regionSelect)
         .getAllByRole('option')

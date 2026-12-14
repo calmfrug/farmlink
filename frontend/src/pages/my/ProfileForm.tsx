@@ -80,6 +80,7 @@ export function ProfileForm({
       <Input label="이메일" name="email" type="email" readOnly value={me.email ?? ''} />
       <Input
         label="이름"
+        mark="required"
         name="name"
         autoComplete="name"
         value={form.values.name}

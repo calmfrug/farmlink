@@ -95,7 +95,7 @@ export function ReasonModal({
       <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <Textarea
-          label={mode === 'optional' ? `${label} (선택)` : label}
+          label={label}
           name="reason"
           value={form.values.reason}
           disabled={pending}

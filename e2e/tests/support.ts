@@ -22,8 +22,8 @@ export async function signup(page: Page, email: string, name: string): Promise<v
   await page.getByLabel('비밀번호 확인').fill(SEED_PASSWORD);
   await page.getByLabel('이름').fill(name);
   await page.getByLabel('연락처').fill('010-5555-0000');
-  await page.getByLabel('이용약관에 동의합니다 (필수)').check();
-  await page.getByLabel('개인정보 수집·이용에 동의합니다 (필수)').check();
+  await page.getByLabel('이용약관에 동의합니다').check();
+  await page.getByLabel('개인정보 수집·이용에 동의합니다').check();
   await page.getByRole('button', { name: '가입하기' }).click();
   await expect(page).toHaveURL(/\/login\?signup=1/);
 }

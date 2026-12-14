@@ -151,6 +151,7 @@ export function CreateMemberModal({
         <div className="flex flex-col gap-4">
           <Select
             label="지역"
+            mark="optional"
             name="regionCode"
             value={form.values.regionCode}
             disabled={create.isPending}

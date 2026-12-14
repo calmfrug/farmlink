@@ -53,13 +53,14 @@ const USER_NAME_MENU: readonly MenuGroupOf[] = [
 
 const ADMIN_NAME_MENU: readonly MenuGroupOf[] = [{ items: [{ to: '/my', label: '마이페이지' }] }];
 
-const ITEM = `inline-flex h-10 items-center gap-1 rounded-lg px-3 text-[15px] font-medium text-fg-on-brand-solid hover:bg-[rgb(244_237_230/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4de72] ${TRANSITION}`;
+const ITEM = `inline-flex items-center gap-1 rounded-lg text-[15px] font-medium text-fg-on-brand-solid hover:bg-[rgb(244_237_230/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4de72] ${TRANSITION}`;
 const CURRENT = 'bg-[rgb(244_237_230/0.16)] font-bold';
 const POST = `mr-2 hidden h-9 items-center rounded-lg bg-fg-on-brand-solid px-3 text-sm font-bold text-bg-brand-solid hover:bg-[#e8dfd4] md:inline-flex ${TRANSITION}`;
-const ICON_ITEM = 'relative size-11 justify-center px-0';
+const TEXT_ITEM = 'h-10 px-3';
+const ICON_ITEM = 'relative size-11 justify-center';
 const MOBILE_ROW = `flex h-12 w-full items-center rounded-lg px-3 text-[15px] font-medium hover:bg-tint ${TRANSITION}`;
 
-function itemClass(isActive: boolean, extra = ''): string {
+function itemClass(isActive: boolean, extra = TEXT_ITEM): string {
   return `${ITEM} ${extra} ${isActive ? CURRENT : ''}`;
 }
 
@@ -247,7 +248,7 @@ export function TopBar() {
                 key={item.to}
                 to={item.to}
                 end
-                className={({ isActive }) => itemClass(isActive, 'max-md:hidden')}
+                className={({ isActive }) => itemClass(isActive, `${TEXT_ITEM} max-md:hidden`)}
               >
                 {item.label}
               </NavLink>

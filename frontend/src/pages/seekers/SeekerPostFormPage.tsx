@@ -208,6 +208,7 @@ function SeekerPostForm({
         />
         <CodeSelectField
           label="작업 종류"
+          mark="optional"
           name="workTypeCode"
           group="WORK_TYPE"
           emptyLabel="작업 무관"
@@ -236,6 +237,7 @@ function SeekerPostForm({
       <div>
         <Textarea
           label="소개"
+          mark="optional"
           name="intro"
           value={form.values.intro}
           onChange={(event) => form.change('intro', event.target.value)}
