@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   useCreateSeekerPost,
@@ -17,15 +18,17 @@ import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { JobCalendar } from '../../components/JobCalendar';
+import { PageHeader } from '../../components/PageHeader';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
-import { LINK } from '../../components/styles';
+import { CARD, FORM_PAGE, LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { errorView } from '../../lib/errors';
 import { isEntityId } from '../../lib/ids';
 import { LIMITS } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
+import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import {
   availableDatesRule,
   desiredWageRule,
@@ -124,6 +127,7 @@ function SeekerPostForm({
   submitLabel,
   pending,
   unchanged,
+  mode,
   onSubmit,
 }: {
   initial: SeekerPostFormValues;
@@ -131,11 +135,23 @@ function SeekerPostForm({
   submitLabel: string;
   pending: boolean;
   unchanged: (values: SeekerPostFormValues) => boolean;
-  onSubmit: (values: SeekerPostFormValues, handlers: { onError: (error: unknown) => void }) => void;
+  mode: 'create' | 'edit';
+  onSubmit: (
+    values: SeekerPostFormValues,
+    handlers: { onError: (error: unknown) => void; leave: () => void },
+  ) => void;
 }) {
   const form = useForm(initial, RULES);
   const navigate = useNavigate();
   const [duplicate, setDuplicate] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const dirty = JSON.stringify(form.values) !== JSON.stringify(initial);
+  const leaveGuard = useLeaveGuard(dirty && !leaving, mode);
+
+  function leave(): void {
+    flushSync(() => setLeaving(true));
+    void navigate(MY_POSTS);
+  }
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -145,6 +161,7 @@ function SeekerPostForm({
     }
     setDuplicate(null);
     onSubmit(form.values, {
+      leave,
       onError: (error) => {
         if (
           error instanceof ApiError &&
@@ -160,12 +177,7 @@ function SeekerPostForm({
   }
 
   return (
-    <form
-      aria-label={label}
-      noValidate
-      onSubmit={submit}
-      className="flex max-w-xl flex-col gap-6 rounded-3xl bg-surface p-6"
-    >
+    <form aria-label={label} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
       {duplicate !== null && (
         <div className="flex flex-col gap-2">
           <FormErrorBox message={duplicate} />
@@ -175,7 +187,7 @@ function SeekerPostForm({
         </div>
       )}
       {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <p className="text-sm text-text-sub">{NOTICE}</p>
+      <p className="text-sm text-fg-neutral-muted">{NOTICE}</p>
       <Input
         label="제목"
         name="title"
@@ -230,7 +242,7 @@ function SeekerPostForm({
           onBlur={() => form.blur('intro')}
           error={form.errors.intro}
         />
-        <p className="mt-2 text-right text-xs tabular-nums text-text-muted">
+        <p className="mt-2 text-right text-xs tabular-nums text-fg-neutral-subtle">
           {form.values.intro.length}/{LIMITS.INTRO_MAX}
         </p>
       </div>
@@ -248,13 +260,13 @@ function SeekerPostForm({
           {submitLabel}
         </Button>
       </div>
+      {leaveGuard}
     </form>
   );
 }
 
 function NewSeekerPost() {
   const create = useCreateSeekerPost();
-  const navigate = useNavigate();
   const toast = useToast();
   return (
     <SeekerPostForm
@@ -263,11 +275,12 @@ function NewSeekerPost() {
       submitLabel="올리기"
       pending={create.isPending}
       unchanged={() => false}
-      onSubmit={(values, { onError }) =>
+      mode="create"
+      onSubmit={(values, { onError, leave }) =>
         create.mutate(createBody(values), {
           onSuccess: () => {
-            toast.show('구직 글을 올렸어요.');
-            void navigate(MY_POSTS);
+            toast.show('구직 글을 올렸어요');
+            leave();
           },
           onError,
         })
@@ -279,7 +292,6 @@ function NewSeekerPost() {
 function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
   const [initial] = useState(() => valuesOf(post));
   const update = useUpdateSeekerPost(post.id);
-  const navigate = useNavigate();
   const toast = useToast();
   return (
     <SeekerPostForm
@@ -288,11 +300,12 @@ function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
       submitLabel="저장"
       pending={update.isPending}
       unchanged={(values) => Object.keys(changedFields(values, initial)).length === 0}
-      onSubmit={(values, { onError }) =>
+      mode="edit"
+      onSubmit={(values, { onError, leave }) =>
         update.mutate(changedFields(values, initial), {
           onSuccess: () => {
-            toast.show('구직 글을 고쳤어요.');
-            void navigate(MY_POSTS);
+            toast.show('구직 글을 고쳤어요');
+            leave();
           },
           onError,
         })
@@ -325,7 +338,7 @@ function EditContent({ id }: { id: number }) {
   }
   return (
     <>
-      <h1 className="text-2xl font-bold tracking-tight text-text">구직 글 수정</h1>
+      <PageHeader title="구직 글 수정" />
       <EditSeekerPost post={post} />
     </>
   );
@@ -334,10 +347,10 @@ function EditContent({ id }: { id: number }) {
 export function SeekerPostFormPage() {
   const { id } = useParams();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
+    <div className={FORM_PAGE}>
       {id === undefined && (
         <>
-          <h1 className="text-2xl font-bold tracking-tight text-text">구직 글 쓰기</h1>
+          <PageHeader title="구직 글 쓰기" />
           <NewSeekerPost />
         </>
       )}

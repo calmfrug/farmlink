@@ -167,7 +167,7 @@ describe('받은 제안 /my/offers', () => {
     },
   );
 
-  it('[SEK-04] Given OFFERED 제안, When [거절] 모달 확인, Then 거절 요청 후 토스트 "제안을 거절했어요."다', async () => {
+  it('[SEK-04] Given OFFERED 제안, When [거절] 모달 확인, Then 거절 요청 후 토스트 "제안을 거절했어요"다', async () => {
     const sent: Sent[] = [];
     enter(offersApi({ sent }));
     const user = userEvent.setup();
@@ -176,7 +176,7 @@ describe('받은 제안 /my/offers', () => {
     expect(dialog.getByText('거절하면 이 공고로는 다시 제안을 받지 않아요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    expect(await screen.findByText('제안을 거절했어요.')).toBeVisible();
+    expect(await screen.findByText('제안을 거절했어요')).toBeVisible();
     expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
       '/api/offers/61/decline',
     ]);
@@ -213,5 +213,19 @@ describe('받은 제안 /my/offers', () => {
     expect(cells.getByText('와 주세요.')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
     expect(cells.getByText('120,000원')).toBeVisible();
+  });
+
+  it('(ID 없음) Given 받은 제안, When "응답 대기" 칩을 누름, Then URL이 status=OFFERED이고 page가 지워지며 그 칩이 눌린 상태다', async () => {
+    const user = userEvent.setup();
+    const { visited } = enter(offersApi(), '/my/offers?page=2');
+    await row(JOB.title);
+    const filter = within(screen.getByRole('radiogroup', { name: '상태' }));
+    expect(filter.getByRole('radio', { name: '전체' })).toBeChecked();
+
+    await user.click(filter.getByRole('radio', { name: '응답 대기' }));
+
+    await waitFor(() => expect(visited.at(-1)).toBe('/my/offers?status=OFFERED'));
+    expect(filter.getByRole('radio', { name: '응답 대기' })).toBeChecked();
+    expect(filter.getByText('응답 대기')).toHaveAttribute('data-checked');
   });
 });

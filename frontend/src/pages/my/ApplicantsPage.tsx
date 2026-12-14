@@ -19,6 +19,7 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
 import { PageHeader } from '../../components/PageHeader';
+import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '../../../seed-design/ui/tabs';
 import { RowMenu } from '../../components/RowMenu';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -301,48 +302,45 @@ function Applicants({ job }: { job: JobDetail }) {
           description={`수락 ${accepted} / 모집 ${headcount}명`}
         />
       </section>
-      <div role="group" aria-label="보기" className="flex gap-2">
-        <Button
-          variant={offersTab ? 'secondary' : 'primary'}
-          aria-pressed={!offersTab}
-          onClick={() => setSearch({})}
-        >
-          지원자
-        </Button>
-        <Button
-          variant={offersTab ? 'primary' : 'secondary'}
-          aria-pressed={offersTab}
-          onClick={() => setSearch({ tab: 'offers' })}
-        >
-          보낸 제안
-        </Button>
-      </div>
-      {offersTab && <SentOffersTab jobId={job.id} />}
-      {!offersTab && (
-        <Select
-          label="상태"
-          name="status"
-          className="w-48"
-          value={query.values.status ?? ''}
-          onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-        >
-          <option value="">전체</option>
-          {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-      )}
-      {!offersTab && request.kind === 'ready' && (
-        <ApplicantList
-          job={job}
-          params={Object.fromEntries(request.params)}
-          filtered={query.values.status !== undefined}
-          page={query.page}
-          onPage={changePage}
-        />
-      )}
+      <TabsRoot
+        value={offersTab ? 'offers' : 'applicants'}
+        onValueChange={(value) => setSearch(value === 'offers' ? { tab: 'offers' } : {})}
+      >
+        <TabsList aria-label="보기">
+          <TabsTrigger value="applicants">지원자</TabsTrigger>
+          <TabsTrigger value="offers">보낸 제안</TabsTrigger>
+        </TabsList>
+        <TabsContent value="offers" className="flex flex-col gap-6 pt-6">
+          {offersTab && <SentOffersTab jobId={job.id} />}
+        </TabsContent>
+        <TabsContent value="applicants" className="flex flex-col gap-6 pt-6">
+          {!offersTab && (
+            <Select
+              label="상태"
+              name="status"
+              className="w-48"
+              value={query.values.status ?? ''}
+              onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
+            >
+              <option value="">전체</option>
+              {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          )}
+          {!offersTab && request.kind === 'ready' && (
+            <ApplicantList
+              job={job}
+              params={Object.fromEntries(request.params)}
+              filtered={query.values.status !== undefined}
+              page={query.page}
+              onPage={changePage}
+            />
+          )}
+        </TabsContent>
+      </TabsRoot>
     </>
   );
 }

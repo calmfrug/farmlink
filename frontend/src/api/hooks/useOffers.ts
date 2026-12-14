@@ -55,7 +55,7 @@ export function useAcceptOffer() {
 }
 
 export function useDeclineOffer() {
-  const result = useActionResult('제안을 거절했어요.');
+  const result = useActionResult('제안을 거절했어요');
   return useMutation({
     mutationFn: (offerId: number) => postOffer(offerId, 'decline'),
     onSuccess: () => result.succeeded(OFFER_KEYS),
@@ -64,7 +64,7 @@ export function useDeclineOffer() {
 }
 
 export function useCancelOffer() {
-  const result = useActionResult('제안을 철회했어요.');
+  const result = useActionResult('제안을 철회했어요');
   return useMutation({
     mutationFn: (offerId: number) => postOffer(offerId, 'cancel'),
     onSuccess: () => result.succeeded(OFFER_KEYS),

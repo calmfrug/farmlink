@@ -13,7 +13,7 @@ export function SeekerStats({
   linkName?: boolean;
 }) {
   return (
-    <p className="flex flex-wrap items-center gap-x-2 text-sm text-text">
+    <p className="flex flex-wrap items-center gap-x-2 text-sm text-fg-neutral">
       {linkName ? (
         <Link to={`/members/${seeker.id}`} className={LINK}>
           {seeker.name}

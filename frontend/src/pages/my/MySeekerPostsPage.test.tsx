@@ -1,5 +1,5 @@
-import { screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import { type BoundFunctions, type queries, screen, waitFor, within } from '@testing-library/react';
+import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
@@ -68,7 +68,39 @@ async function row(title: string): Promise<HTMLElement> {
   return tableRow;
 }
 
+async function openMore(
+  user: UserEvent,
+  cells: BoundFunctions<typeof queries>,
+): Promise<HTMLElement> {
+  const more = cells.getByRole('button', { name: '더보기' });
+  await user.click(more);
+  const menu = document.getElementById(more.getAttribute('aria-controls') ?? '');
+  if (menu === null) {
+    throw new Error('더보기 메뉴가 없습니다.');
+  }
+  return menu;
+}
+
 describe('내 구직 글 /my/seeker-posts', () => {
+  it('(ID 없음) Given OPEN 구직 글 행, When "더보기"를 누름, Then 메뉴에 [마감]만 있고 [수정]은 행의 링크 버튼이다', async () => {
+    const user = userEvent.setup();
+    enter(mineApi([OPEN]));
+    const cells = within(await row(OPEN.title));
+
+    const more = cells.getByRole('button', { name: '더보기' });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    const menu = await openMore(user, cells);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(menu).toBeVisible();
+
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.textContent),
+    ).toEqual(['마감']);
+    expect(cells.getByRole('link', { name: '수정' })).toBeVisible();
+  });
+
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -84,25 +116,26 @@ describe('내 구직 글 /my/seeker-posts', () => {
     expect(closed.getByText('마감')).toBeVisible();
     expect(hidden.getByText('내림')).toBeVisible();
     expect(open.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/seekers/1/edit');
-    expect(open.getByRole('button', { name: '마감' })).toBeVisible();
+    expect(open.getByRole('button', { name: '더보기' })).toBeVisible();
     for (const other of [closed, hidden]) {
       expect(other.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
-      expect(other.queryByRole('button', { name: '마감' })).not.toBeInTheDocument();
+      expect(other.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
     }
     expect(screen.getByText('관리자가 내렸어요. 사유: 부적절한 소개 문구입니다.')).toBeVisible();
   });
 
-  it('[SEK-01] Given OPEN 글, When [마감] 모달 확인, Then POST /api/seeker-posts/{id}/close 후 토스트 "구직 글을 마감했어요."와 목록 새로고침이다', async () => {
+  it('[SEK-01] Given OPEN 글, When [마감] 모달 확인, Then POST /api/seeker-posts/{id}/close 후 토스트 "구직 글을 마감했어요"와 목록 새로고침이다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(mineApi([OPEN]));
     const cells = within(await row(OPEN.title));
 
-    await user.click(cells.getByRole('button', { name: '마감' }));
+    const menu = await openMore(user, cells);
+    await user.click(within(menu).getByRole('menuitem', { name: '마감' }));
     const dialog = within(screen.getByRole('alertdialog', { name: '구직 글을 마감할까요?' }));
     expect(dialog.getByText('마감해도 이미 받은 제안에는 응답할 수 있어요.')).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '마감' }));
 
-    expect(await screen.findByText('구직 글을 마감했어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 마감했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('POST /api/seeker-posts/1/close');
     await waitFor(() =>
       expect(

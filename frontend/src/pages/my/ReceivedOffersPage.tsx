@@ -10,10 +10,11 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { FilterChips } from '../../components/FilterChips';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
+import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime } from '../../lib/date';
@@ -24,6 +25,11 @@ import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '..
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(OFFER_STATUS) } },
 };
+
+const STATUS_OPTIONS = [
+  { value: '', label: '전체' },
+  ...Object.entries(OFFER_STATUS).map(([value, { label }]) => ({ value, label })),
+];
 
 const COLUMNS = [
   '공고',
@@ -93,7 +99,7 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
         <Link to={`/jobs/${job.id}`} className={LINK}>
           {job.title}
         </Link>
-        <p className="text-text-sub">{job.regionName}</p>
+        <p className="text-fg-neutral-muted">{job.regionName}</p>
       </Td>
       <Td>
         {poster === null || poster === undefined ? (
@@ -108,7 +114,7 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
       </Td>
       <Td>
         <p>{`${job.firstWorkDate}~${job.lastWorkDate}`}</p>
-        <p className="text-text-sub">{job.workDates.join(', ')}</p>
+        <p className="text-fg-neutral-muted">{job.workDates.join(', ')}</p>
       </Td>
       <Td>{formatWon(job.dailyWage)}</Td>
       <Td>{item.message ?? '-'}</Td>
@@ -121,13 +127,21 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
           {item.status === 'OFFERED' && (
             <>
               <Button
+                variant="secondary"
+                size="sm"
                 disabled={!item.acceptable}
                 onClick={() => onAction({ kind: 'accept', item })}
               >
                 수락
               </Button>
-              {!item.acceptable && <span className="text-text-sub">지금은 수락할 수 없어요.</span>}
-              <Button variant="secondary" onClick={() => onAction({ kind: 'decline', item })}>
+              {!item.acceptable && (
+                <span className="text-fg-neutral-muted">지금은 수락할 수 없어요.</span>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => onAction({ kind: 'decline', item })}
+              >
                 거절
               </Button>
             </>
@@ -204,22 +218,14 @@ export function ReceivedOffersPage() {
   }
 
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <h1 className="text-2xl font-bold tracking-tight text-text">받은 제안</h1>
-      <Select
+    <div className={PAGE}>
+      <PageHeader title="받은 제안" />
+      <FilterChips
         label="상태"
-        name="status"
-        className="w-48"
+        options={STATUS_OPTIONS}
         value={query.values.status ?? ''}
-        onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-      >
-        <option value="">전체</option>
-        {Object.entries(OFFER_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+        onChange={(status) => setSearch(changeFilters(search, { status }))}
+      />
       {request.kind === 'ready' && (
         <OfferList
           params={Object.fromEntries(request.params)}

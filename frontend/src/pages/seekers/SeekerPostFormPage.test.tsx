@@ -109,7 +109,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요."다', async () => {
+  it('[SEK-01] Given 쓰기 화면, When 제목·지역·희망 일당·날짜를 넣고 [올리기], Then POST /api/seeker-posts 본문에 입력한 필드만 있고 intro를 비우면 넣지 않으며, 성공하면 /my/seeker-posts로 이동하고 토스트 "구직 글을 올렸어요"다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
     await loaded();
@@ -117,7 +117,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await fillRequired(user);
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
-    expect(await screen.findByText('구직 글을 올렸어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 올렸어요')).toBeVisible();
     expect(currentLocation()).toBe('/my/seeker-posts');
     expect(sentOf(fetchMock, 'POST')[0]?.body).toEqual({
       title: '주말 사과 수확 가능합니다',
@@ -125,6 +125,19 @@ describe('구직 글 쓰기 /seekers/new', () => {
       desiredWage: 120000,
       availableDates: ['2026-12-15', '2026-12-17'],
     });
+  });
+
+  it('(ID 없음) Given 값을 넣은 쓰기 화면, When [취소], Then "작성을 그만할까요?"가 뜨고 [나가기]는 /my/seeker-posts로 간다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await loaded();
+
+    await user.type(screen.getByLabelText('제목'), '사과');
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.getByRole('alertdialog', { name: '작성을 그만할까요?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '나가기' }));
+
+    expect(currentLocation()).toBe('/my/seeker-posts');
   });
 
   it('[SEK-01] Given 작업 종류 "작업 무관", When 올리기, Then workTypeCode를 보내지 않는다', async () => {
@@ -195,6 +208,32 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     vi.unstubAllGlobals();
   });
 
+  it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.type(screen.getByLabelText('제목'), '!');
+    await user.click(screen.getByRole('button', { name: '취소' }));
+    expect(screen.getByRole('alertdialog', { name: '수정을 그만할까요?' })).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '계속 쓰기' }));
+
+    expect(currentLocation()).toBe('/seekers/7/edit');
+  });
+
+  it('(ID 없음) Given 값을 바꾸지 않은 수정 화면, When [취소], Then 묻지 않고 /my/seeker-posts로 간다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.click(screen.getByRole('button', { name: '취소' }));
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(currentLocation()).toBe('/my/seeker-posts');
+  });
+
   it('[SEK-01] Given 수정 화면(workTypeCode 있음), When 작업 종류를 "작업 무관"으로 바꾸고 제목만 그대로 저장, Then PATCH 본문이 { "workTypeCode": null }이다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter('/seekers/7/edit');
@@ -204,7 +243,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await user.selectOptions(screen.getByLabelText('작업 종류'), '');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByText('구직 글을 고쳤어요.')).toBeVisible();
+    expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
     expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({ workTypeCode: null });
     expect(currentLocation()).toBe('/my/seeker-posts');
   });

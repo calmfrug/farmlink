@@ -11,11 +11,12 @@ import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
+import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
-import { TRANSITION } from '../../components/styles';
+import { CARD, PAGE, TRANSITION } from '../../components/styles';
 import { formatWon } from '../../lib/format';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
@@ -104,7 +105,7 @@ function FilterBar({
   }
 
   return (
-    <div className="sticky top-20 z-20 flex flex-wrap items-center gap-2 rounded-3xl bg-surface px-5 py-4">
+    <div className={`${CARD} sticky top-20 z-20`}>
       <form noValidate onSubmit={submit} className="flex w-full flex-wrap items-start gap-2">
         <CodeFilter
           options={codes.regionCode}
@@ -149,10 +150,8 @@ function FilterBar({
 
 function SeekerPostCard({ post }: { post: SeekerPostSummary }) {
   return (
-    <li
-      className={`relative flex flex-col gap-2 rounded-3xl bg-surface p-6 hover:bg-surface-hover ${TRANSITION}`}
-    >
-      <h2 className="text-lg font-semibold text-text">
+    <li className={`${CARD} relative gap-2 hover:bg-bg-neutral-weak ${TRANSITION}`}>
+      <h2 className="text-lg font-semibold text-fg-neutral">
         <Link
           to={`/seekers/${post.id}`}
           className="rounded-xl after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-accent"
@@ -160,11 +159,11 @@ function SeekerPostCard({ post }: { post: SeekerPostSummary }) {
           {post.title}
         </Link>
       </h2>
-      <p className="flex flex-wrap gap-x-2 text-sm text-text-sub">
+      <p className="flex flex-wrap gap-x-2 text-sm text-fg-neutral-muted">
         <span>{`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}</span>
         <span>{`희망 ${formatWon(post.desiredWage)}`}</span>
       </p>
-      <p className="text-sm text-text-sub">
+      <p className="text-sm text-fg-neutral-muted">
         {`${post.firstAvailableDate} ~ ${post.lastAvailableDate} (${post.availableDayCount}일)`}
       </p>
       <SeekerStats seeker={post.seeker} />
@@ -255,13 +254,15 @@ export function SeekerSearchPage() {
   const auth = useAuth();
   const codes = useLoadedCodes();
   return (
-    <div className="flex flex-col gap-6 pb-10 pt-10">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-bold tracking-tight text-text">구직자 찾기</h1>
-        {auth.status === 'member' && auth.me.memberType === 'USER' && (
-          <LinkButton to="/seekers/new">구직 글 쓰기</LinkButton>
-        )}
-      </div>
+    <div className={PAGE}>
+      <PageHeader
+        title="구직자 찾기"
+        action={
+          auth.status === 'member' && auth.me.memberType === 'USER' ? (
+            <LinkButton to="/seekers/new">구직 글 쓰기</LinkButton>
+          ) : undefined
+        }
+      />
       {codes.status === 'loading' && <SkeletonRows />}
       {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
       {codes.status === 'ready' && <SeekerSearch codes={codes.codes} />}
