@@ -16,6 +16,7 @@ import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
+import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationParties;
 import com.farmlink.job.dto.MyApplicationRef;
@@ -178,6 +179,9 @@ public interface ApplicationMapper {
 
   List<AttendanceNoticeTarget> findAttendanceNoticeTargets(
       @Param("lastWorkDate") LocalDate lastWorkDate);
+
+  List<WaitingApplication> findWaiting(
+      @Param("jobId") Long jobId, @Param("dates") Collection<LocalDate> dates);
 
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
 
