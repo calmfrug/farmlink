@@ -1,4 +1,4 @@
-import { PageBanner } from '../../../seed-design/ui/page-banner';
+import { PageBanner, PageBannerButton } from '../../../seed-design/ui/page-banner';
 import { useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -29,6 +29,7 @@ import {
   EditMemberModal,
   GradeModal,
   ResetPasswordModal,
+  DismissResetModal,
   ResumeModal,
   SuspendModal,
   WithdrawModal,
@@ -37,9 +38,9 @@ import { isEntityId } from '../../lib/ids';
 
 const HISTORY_COLUMNS = ['일시', '처리자', '처리', '변경 내용', '사유'] as const;
 
-type Dialog = keyof MemberActions;
+type Dialog = keyof MemberActions | 'dismissReset';
 
-const MENU_ITEMS: readonly { action: Dialog; label: string; critical?: true }[] = [
+const MENU_ITEMS: readonly { action: keyof MemberActions; label: string; critical?: true }[] = [
   { action: 'suspend', label: '정지' },
   { action: 'resume', label: '해제' },
   { action: 'grade', label: '등급 지정' },
@@ -70,6 +71,7 @@ function basicFields(member: AdminMember): FieldItem[] {
     ['등급 고정 만료일', textOrDash(member.gradeLockedUntil)],
     ['가입일', dateTimeOrDash(member.createdAt)],
     ['탈퇴일', dateTimeOrDash(member.withdrawnAt)],
+    ['재설정 요청', dateTimeOrDash(member.passwordResetRequestedAt)],
     ['이용약관 동의', dateTimeOrDash(member.termsAgreedAt)],
     ['개인정보 동의', dateTimeOrDash(member.privacyAgreedAt)],
     ['로그인 실패 횟수', textOrDash(member.loginFailCount)],
@@ -203,6 +205,8 @@ function ActionDialog({
       return <GradeModal member={member} onClose={onClose} />;
     case 'resetPassword':
       return <ResetPasswordModal member={member} onClose={onClose} />;
+    case 'dismissReset':
+      return <DismissResetModal member={member} onClose={onClose} />;
     default: {
       const exhaustive: never = dialog;
       return exhaustive;
@@ -228,6 +232,23 @@ function MemberDetail({ member }: { member: AdminMember }) {
           description="정지된 회원이에요. 로그인할 수 없고, 모집 중인 공고는 검색에 보이지 않아요."
         />
       )}
+      {member.passwordResetRequestedAt !== undefined &&
+        member.passwordResetRequestedAt !== null && (
+          <PageBanner
+            tone="warning"
+            description={`비밀번호 재설정을 요청했어요. ${formatDateTime(member.passwordResetRequestedAt)}에 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
+            suffix={
+              <div className="flex gap-3">
+                <PageBannerButton onClick={() => setDialog('resetPassword')}>
+                  임시 비밀번호 발급
+                </PageBannerButton>
+                <PageBannerButton onClick={() => setDialog('dismissReset')}>
+                  요청 무시
+                </PageBannerButton>
+              </div>
+            }
+          />
+        )}
       <PageHeader
         title={textOrDash(member.name)}
         action={

@@ -1,5 +1,5 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import type { LoginRequest } from '../../api/hooks/useAuthMutations';
 import { useAuth } from '../../auth/useAuth';
@@ -8,7 +8,7 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Callout } from '../../../seed-design/ui/callout';
 import { Input } from '../../components/Input';
 import { PageHeader } from '../../components/PageHeader';
-import { CARD, FORM_PAGE } from '../../components/styles';
+import { CARD, FORM_PAGE, LINK } from '../../components/styles';
 import { useForm } from '../../lib/useForm';
 import { required, type Rules } from '../../lib/validation';
 
@@ -87,9 +87,9 @@ export function LoginPage() {
           로그인
         </Button>
       </form>
-      <p className="text-sm text-fg-neutral-muted">
-        비밀번호를 잊었다면 관리자에게 임시 비밀번호 발급을 요청해 주세요.
-      </p>
+      <Link to="/password-reset" className={`${LINK} text-sm`}>
+        비밀번호를 잊으셨나요?
+      </Link>
     </section>
   );
 }
