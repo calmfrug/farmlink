@@ -24,7 +24,7 @@ const ADMIN_MENU = [
 function MenuItem({ to, label }: { to: string; label: string }) {
   const current = useMatch({ path: to, end: to === '/admin' }) !== null;
   return (
-    <SideNavigationItem asChild current={current}>
+    <SideNavigationItem asChild current={current} className="max-md:w-auto max-md:shrink-0">
       <Link to={to}>
         <SideNavigationItemLabel>{label}</SideNavigationItemLabel>
       </Link>
