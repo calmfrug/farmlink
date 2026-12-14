@@ -41,14 +41,18 @@ export default {
         tight: '-0.02em',
       },
       keyframes: {
-        trail: {
-          '0%': { opacity: '0' },
-          '17%, 33%': { opacity: '1' },
-          '100%': { opacity: '0' },
+        'trail-in': {
+          from: { opacity: '0' },
+          to: { opacity: '1' },
+        },
+        'trail-out': {
+          from: { opacity: '1' },
+          to: { opacity: '0' },
         },
       },
       animation: {
-        trail: 'trail 1200ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
+        'trail-in': 'trail-in 200ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
+        'trail-out': 'trail-out 800ms cubic-bezier(0.35, 0, 0.35, 1) forwards',
       },
     },
   },

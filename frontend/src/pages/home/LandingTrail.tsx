@@ -1,9 +1,10 @@
-import { useState, type ComponentPropsWithoutRef, type MouseEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentPropsWithoutRef, type MouseEvent } from 'react';
 import { TRAIL_COLOR, TRAIL_LEFT, TRAIL_TOP } from './landingTables';
 
-type Cell = { col: number; row: number; hit: number };
+type Cell = { col: number; row: number; lit: boolean };
 
 const CELL_VW = 5;
+const LIT_HOLD_MS = 200;
 
 function hoversWithFinePointer(): boolean {
   return (
@@ -15,6 +16,12 @@ function hoversWithFinePointer(): boolean {
 
 export function TrailHost({ children, ...rest }: ComponentPropsWithoutRef<'section'>) {
   const [cells, setCells] = useState<Cell[]>([]);
+  const timers = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((timer) => window.clearTimeout(timer));
+  }, []);
 
   function onMouseMove(event: MouseEvent<HTMLElement>): void {
     if (!hoversWithFinePointer()) {
@@ -27,14 +34,35 @@ export function TrailHost({ children, ...rest }: ComponentPropsWithoutRef<'secti
     if (col < 0 || col >= TRAIL_LEFT.length || row < 0 || row >= TRAIL_TOP.length) {
       return;
     }
-    setCells((current) => [
-      ...current.filter((cell) => cell.col !== col || cell.row !== row),
-      { col, row, hit: event.timeStamp },
-    ]);
+    const key = `${col}:${row}`;
+    setCells((current) =>
+      current.some((cell) => cell.col === col && cell.row === row)
+        ? current.map((cell) =>
+            cell.col === col && cell.row === row && !cell.lit ? { ...cell, lit: true } : cell,
+          )
+        : [...current, { col, row, lit: true }],
+    );
+    window.clearTimeout(timers.current.get(key));
+    timers.current.set(
+      key,
+      window.setTimeout(() => {
+        timers.current.delete(key);
+        setCells((current) =>
+          current.map((cell) =>
+            cell.col === col && cell.row === row ? { ...cell, lit: false } : cell,
+          ),
+        );
+      }, LIT_HOLD_MS),
+    );
   }
 
   function onEnd(done: Cell): void {
-    setCells((current) => current.filter((cell) => cell !== done));
+    if (done.lit) {
+      return;
+    }
+    setCells((current) =>
+      current.filter((cell) => cell.lit || cell.col !== done.col || cell.row !== done.row),
+    );
   }
 
   return (
@@ -42,10 +70,11 @@ export function TrailHost({ children, ...rest }: ComponentPropsWithoutRef<'secti
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-0">
         {cells.map((cell) => (
           <b
-            key={`${cell.col}:${cell.row}:${cell.hit}`}
+            key={`${cell.col}:${cell.row}`}
             data-trail-cell
+            data-lit={cell.lit}
             onAnimationEnd={() => onEnd(cell)}
-            className={`absolute size-[5vw] animate-trail opacity-0 ${TRAIL_LEFT[cell.col]} ${TRAIL_TOP[cell.row]} ${TRAIL_COLOR[cell.col]}`}
+            className={`absolute size-[5vw] ${cell.lit ? 'animate-trail-in' : 'animate-trail-out'} opacity-0 ${TRAIL_LEFT[cell.col]} ${TRAIL_TOP[cell.row]} ${TRAIL_COLOR[cell.col]}`}
           />
         ))}
       </div>

@@ -54,6 +54,15 @@ function stubMotion({ reduce }: { reduce: boolean }) {
   };
 }
 
+function stubFinePointer() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('hover: hover') || query.includes('min-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 function hiddenElements() {
   return document.querySelectorAll('[data-reveal="hidden"]');
 }
@@ -98,6 +107,14 @@ describe('LandingPage', () => {
     ]);
     const closing = within(screen.getByRole('region', { name: /이번 주 일손/ }));
     expect(closing.getAllByRole('link').map((link) => link.textContent)).toEqual(['가입하기']);
+    const filled = 'seed-action-button--variant_brandSolid';
+    const outline = 'seed-action-button--variant_neutralOutline';
+    expect(browse).toHaveClass(filled);
+    expect(browse).not.toHaveClass(outline);
+    expect(hero.getByRole('link', { name: '가입하기' })).toHaveClass(outline);
+    expect(hero.getByRole('link', { name: '가입하기' })).not.toHaveClass(filled);
+    expect(closing.getByRole('link', { name: '가입하기' })).toHaveClass(filled);
+    expect(closing.getByRole('link', { name: '가입하기' })).not.toHaveClass(outline);
     expect(within(main).queryAllByRole('button')).toEqual([]);
     expect(within(main).queryByRole('link', { name: '로그인' })).toBeNull();
     for (const preview of main.querySelectorAll('[aria-hidden="true"]')) {
@@ -164,13 +181,8 @@ describe('LandingPage', () => {
     expect(motion.observers.flatMap((observer) => Array.from(observer.targets))).toHaveLength(0);
   });
 
-  it('(ID 없음) Given 정밀 포인터와 넓은 화면, When 히어로 위로 마우스가 지나가면, Then 칸이 나타났다 애니메이션이 끝나면 사라진다', async () => {
-    vi.stubGlobal('matchMedia', (query: string) => ({
-      matches: query.includes('hover: hover') || query.includes('min-width'),
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
+  it('(ID 없음) Given 정밀 포인터와 넓은 화면, When 히어로 위로 마우스가 지나가면, Then 칸이 켜졌다 머문 뒤 꺼지고 애니메이션이 끝나면 사라진다', async () => {
+    stubFinePointer();
     await renderLanding();
     const hero = screen.getByRole('region', { name: '첫 화면' });
 
@@ -178,8 +190,24 @@ describe('LandingPage', () => {
 
     const cells = hero.querySelectorAll('[data-trail-cell]');
     expect(cells).toHaveLength(1);
+    expect(cells[0]).toHaveAttribute('data-lit', 'true');
+    await waitFor(() => expect(cells[0]).toHaveAttribute('data-lit', 'false'));
     fireEvent(cells[0], new Event('webkitAnimationEnd', { bubbles: true }));
     expect(hero.querySelectorAll('[data-trail-cell]')).toHaveLength(0);
+  });
+
+  it('(ID 없음) Given 켜진 칸, When 같은 칸 안에서 마우스가 다시 움직이면, Then 칸을 새로 만들지 않고 그대로 켜 둔다', async () => {
+    stubFinePointer();
+    await renderLanding();
+    const hero = screen.getByRole('region', { name: '첫 화면' });
+    fireEvent.mouseMove(hero, { clientX: 120, clientY: 80 });
+    const first = hero.querySelector('[data-trail-cell]');
+
+    fireEvent.mouseMove(hero, { clientX: 125, clientY: 82 });
+
+    expect(hero.querySelectorAll('[data-trail-cell]')).toHaveLength(1);
+    expect(hero.querySelector('[data-trail-cell]')).toBe(first);
+    expect(first).toHaveAttribute('data-lit', 'true');
   });
 
   it('(ID 없음) Given 터치 같은 기본 환경, When 히어로 위로 마우스가 움직여도, Then 칸이 생기지 않는다', async () => {

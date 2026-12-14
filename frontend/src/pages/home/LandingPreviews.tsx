@@ -19,7 +19,7 @@ function Calendar() {
         {WEEKDAYS.map((weekday) => (
           <span
             key={weekday}
-            className="grid h-[22px] place-items-center text-[11px] text-fg-neutral-subtle"
+            className="grid h-[22px] place-items-center text-[11px] font-bold text-fg-neutral-subtle"
           >
             {weekday}
           </span>
@@ -30,7 +30,7 @@ function Calendar() {
         {DAYS.map((day) => (
           <span
             key={day}
-            className={`grid h-[30px] place-items-center rounded-lg ${SELECTED.has(day) ? 'bg-bg-brand-solid font-bold text-fg-on-brand-solid' : ''}`}
+            className={`grid h-[30px] place-items-center rounded-full ${SELECTED.has(day) ? 'bg-bg-brand-solid font-bold text-fg-on-brand-solid' : ''}`}
           >
             {day}
           </span>

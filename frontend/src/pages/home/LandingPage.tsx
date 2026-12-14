@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { LinkButton } from '../../components/Button';
 import { MotionProvider, Ramp, Reveal, SplitTitle } from './landingMotion';
 import { LandingTopBar, type Tone } from './LandingTopBar';
 import { CalendarPanel, PostPreview, WorkerPanel } from './LandingPreviews';
 import { TrailHost } from './LandingTrail';
 
-const BUTTON =
-  'inline-flex h-[52px] items-center justify-center whitespace-nowrap rounded-xl px-5 text-lg font-bold transition-colors duration-150 motion-reduce:transition-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#d4de72]';
-const ON_DARK_FILLED = `${BUTTON} bg-fg-on-brand-solid text-bg-brand-solid hover:bg-white`;
-const ON_DARK_OUTLINE = `${BUTTON} text-fg-on-brand-solid shadow-[inset_0_0_0_1px_rgb(244_237_230/0.4)] hover:bg-[rgb(244_237_230/0.1)]`;
+const ON_DARK_FILLED =
+  '[--seed-color-bg-brand-solid:#f4ede6] [--seed-color-bg-brand-solid-pressed:#ffffff] [--seed-color-fg-on-brand-solid:#404f1d]';
+const ON_DARK_OUTLINE =
+  '[--seed-color-fg-neutral:#f4ede6] [--seed-color-stroke-neutral-weak:rgb(244_237_230/0.4)] [--seed-color-bg-transparent-pressed:rgb(244_237_230/0.1)]';
 
 const HERO_TITLE = 'text-[32px] font-bold leading-[42px] md:text-5xl md:leading-[60px]';
 const SECTION_TITLE = 'mt-3 text-[28px] font-bold leading-[38px] md:text-[40px] md:leading-[52px]';
@@ -103,12 +103,21 @@ export function LandingPage() {
                   달력으로 날짜를 고르고, 지역과 작물로 일을 찾고, 일한 날은 기록으로 남겨요.
                 </p>
                 <div className="flex w-full gap-2 md:w-auto">
-                  <Link to="/jobs" className={`${ON_DARK_FILLED} flex-1 md:flex-none`}>
+                  <LinkButton
+                    to="/jobs"
+                    size="lg"
+                    className={`${ON_DARK_FILLED} flex-1 md:flex-none`}
+                  >
                     공고 둘러보기
-                  </Link>
-                  <Link to="/signup" className={`${ON_DARK_OUTLINE} flex-1 md:flex-none`}>
+                  </LinkButton>
+                  <LinkButton
+                    to="/signup"
+                    variant="outline"
+                    size="lg"
+                    className={`${ON_DARK_OUTLINE} flex-1 md:flex-none`}
+                  >
                     가입하기
-                  </Link>
+                  </LinkButton>
                 </div>
               </Reveal>
             </div>
@@ -207,9 +216,9 @@ export function LandingPage() {
                 구인자와 작업자 모두 한 계정으로 시작해요.
               </Reveal>
               <Reveal delay={400}>
-                <Link to="/signup" className={ON_DARK_FILLED}>
+                <LinkButton to="/signup" size="lg" className={ON_DARK_FILLED}>
                   가입하기
-                </Link>
+                </LinkButton>
               </Reveal>
               <div className="flex flex-wrap gap-3">
                 {NOTES.map((note) => (
