@@ -107,6 +107,7 @@ public class DailyJobConfig {
             .build();
     return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
         .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
+        .next(steps.tasklet(DailyStep.EXPIRE_APPLICATIONS, tasks::expireApplications))
         .next(autoAttendance)
         .next(steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance))
         .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))

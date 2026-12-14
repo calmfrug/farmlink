@@ -1,6 +1,7 @@
 package com.farmlink.application.service;
 
 import com.farmlink.application.domain.ApplicationDateRow;
+import com.farmlink.application.domain.ApplicationPolicy;
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
@@ -62,6 +63,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -352,6 +354,40 @@ public class ApplicationService {
       return 0;
     }
     return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int expireUnanswered(LocalDate targetDate) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    LocalDateTime appliedBefore =
+        targetDate.minusDays(ApplicationPolicy.RESPONSE_DEADLINE_DAYS - 1).atStartOfDay();
+    Map<Long, Long> jobIdOf = new TreeMap<>();
+    mapper
+        .findExpirableApplications(appliedBefore)
+        .forEach(candidate -> jobIdOf.put(candidate.id(), candidate.jobPostId()));
+    Map<Long, JobPost> jobs = new TreeMap<>();
+    for (Long jobId : new TreeSet<>(jobIdOf.values())) {
+      jobs.put(jobId, jobService.lockForUpdate(jobId));
+    }
+    int expired = 0;
+    for (Map.Entry<Long, Long> candidate : jobIdOf.entrySet()) {
+      Long applicationId = candidate.getKey();
+      JobApplication application = mapper.findByIdForUpdate(applicationId);
+      JobPost job = jobs.get(candidate.getValue());
+      if (application.getStatus() != ApplicationStatus.APPLIED
+          || !jobService.findFullDates(job, mapper.findWorkDates(applicationId)).isEmpty()) {
+        continue;
+      }
+      mapper.cancel(applicationId, CanceledBy.SYSTEM, now, null);
+      notificationService.notify(
+          application.getApplicantId(),
+          NotificationType.APPLICATION_EXPIRED,
+          job.getId(),
+          applicationId,
+          job.getTitle());
+      expired++;
+    }
+    return expired;
   }
 
   @Transactional(readOnly = true)

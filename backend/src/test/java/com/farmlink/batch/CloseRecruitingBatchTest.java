@@ -205,7 +205,8 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     long started = job("OPEN", TARGET);
     long canceled = ApplicationFixture.insert(jdbc, started, worker, "APPLIED");
     long notStarted = job("OPEN", TARGET.plusDays(1));
-    long remaining = ApplicationFixture.insert(jdbc, notStarted, worker, "APPLIED");
+    long remaining =
+        ApplicationFixture.insert(jdbc, notStarted, worker, "APPLIED", TARGET.atStartOfDay());
 
     JobExecution execution = runAndWait(TARGET);
 

@@ -94,7 +94,11 @@
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = w.id)
       AS applicant_review_written,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = p.id)
-      AS poster_review_written
+      AS poster_review_written,
+    EXISTS (
+      SELECT 1 FROM job_application_date d
+      JOIN job_post_date pd ON pd.job_post_id = a.job_post_id AND pd.work_date = d.work_date
+      WHERE d.application_id = a.id AND pd.accepted_count &gt;= j.headcount) AS waiting
   </sql>
 
   <sql id="rowJoins">
@@ -410,6 +414,11 @@
         WHERE d.application_id = a.id AND d.work_date IN
           <foreach collection="dates" item="date" open="(" separator="," close=")">#{date}</foreach>)
     ORDER BY a.applied_at, a.id
+  </select>
+
+  <select id="findExpirableApplications" resultType="com.farmlink.application.domain.ExpirableApplication">
+    SELECT id, job_post_id FROM job_application
+    WHERE status = 'APPLIED' AND applied_at &lt; #{appliedBefore}
   </select>
 
   <select id="findAppliedIdsOfJobs" resultType="long">

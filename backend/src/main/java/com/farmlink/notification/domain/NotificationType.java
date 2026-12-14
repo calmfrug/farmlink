@@ -8,6 +8,7 @@ public enum NotificationType {
   APPLICATION_REJECTED("\"{title}\" 공고 지원이 거절되었습니다."),
   APPLICATION_CANCELED_BY_WORKER("\"{title}\" 공고의 지원을 작업자가 취소했습니다."),
   APPLICATION_CANCELED_BY_POSTER("\"{title}\" 공고 지원을 구인자가 취소했습니다."),
+  APPLICATION_EXPIRED("\"{title}\" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다."),
   JOB_CANCELED("\"{title}\" 공고가 취소되어 지원도 함께 취소되었습니다."),
   JOB_HIDDEN("\"{title}\" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요."),
   QUESTION_RECEIVED("\"{title}\" 공고에 새 문의가 들어왔습니다."),

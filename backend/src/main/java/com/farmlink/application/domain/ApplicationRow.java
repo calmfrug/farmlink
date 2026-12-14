@@ -33,4 +33,5 @@ public record ApplicationRow(
     int applicantCompletedCount,
     int applicantNoShowCount90d,
     boolean applicantReviewWritten,
-    boolean posterReviewWritten) {}
+    boolean posterReviewWritten,
+    boolean waiting) {}

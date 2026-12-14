@@ -11,6 +11,7 @@ import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.DisputeOwner;
 import com.farmlink.application.domain.DisputeRow;
 import com.farmlink.application.domain.DisputeStatus;
+import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
@@ -184,6 +185,9 @@ public interface ApplicationMapper {
       @Param("jobId") Long jobId, @Param("dates") Collection<LocalDate> dates);
 
   List<Long> findAppliedIdsOfJobs(@Param("jobIds") List<Long> jobIds);
+
+  List<ExpirableApplication> findExpirableApplications(
+      @Param("appliedBefore") LocalDateTime appliedBefore);
 
   List<Long> findAppliedIdsOfApplicantInJobs(
       @Param("applicantId") Long applicantId, @Param("jobIds") List<Long> jobIds);

@@ -227,7 +227,7 @@ class ApplicationApplyServiceTest {
         APPLICATION_ID,
         status,
         null,
-        null,
+        LocalDateTime.of(2031, 3, 25, 9, 0),
         null,
         null,
         null,
@@ -237,7 +237,7 @@ class ApplicationApplyServiceTest {
         JOB_ID,
         "공고",
         JobStatus.OPEN,
-        null,
+        LocalDate.of(2031, 4, 1),
         null,
         1,
         POSTER_ID,
@@ -251,6 +251,7 @@ class ApplicationApplyServiceTest {
         0,
         0,
         0,
+        false,
         false,
         false);
   }

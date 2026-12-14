@@ -41,6 +41,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   private static final List<String> STEP_ORDER =
       List.of(
           "CLOSE_RECRUITING",
+          "EXPIRE_APPLICATIONS",
           "AUTO_ATTENDANCE",
           "ATTENDANCE_NOTICE",
           "COMPLETE_POSTS",
@@ -173,6 +174,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
+                        "COMPLETED",
                         "COMPLETED")));
   }
 
@@ -193,7 +195,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 앞 다섯 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
+      "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 앞 여섯 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
   void runWithoutTargetsCountsZero() throws Exception {
     jdbc.update("DELETE FROM member WHERE email = 'batch-user@farm.com'");
     int regions =
@@ -205,9 +207,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
         .andExpect(
-            jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0, regions)))
+            jsonPath("$.content[0].steps[*].readCount").value(contains(0, 0, 0, 0, 0, 0, regions)))
         .andExpect(
-            jsonPath("$.content[0].steps[*].writeCount").value(contains(0, 0, 0, 0, 0, regions)));
+            jsonPath("$.content[0].steps[*].writeCount")
+                .value(contains(0, 0, 0, 0, 0, 0, regions)));
   }
 
   @Test
@@ -220,9 +223,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/batch/executions").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].steps[5].name").value("STATS"))
-        .andExpect(jsonPath("$.content[0].steps[5].readCount").value(3))
-        .andExpect(jsonPath("$.content[0].steps[5].writeCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[6].name").value("STATS"))
+        .andExpect(jsonPath("$.content[0].steps[6].readCount").value(3))
+        .andExpect(jsonPath("$.content[0].steps[6].writeCount").value(3))
         .andExpect(jsonPath("$.content[0].steps[0].readCount").value(0));
   }
 

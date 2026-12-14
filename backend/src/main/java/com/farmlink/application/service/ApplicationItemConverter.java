@@ -1,6 +1,8 @@
 package com.farmlink.application.service;
 
+import com.farmlink.application.domain.ApplicationPolicy;
 import com.farmlink.application.domain.ApplicationRow;
+import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.ReviewEligibility;
 import com.farmlink.application.dto.ApplicationApplicantSummary;
 import com.farmlink.application.dto.ApplicationItem;
@@ -63,6 +65,7 @@ public class ApplicationItemConverter {
         row.status(),
         row.canceledBy(),
         offset(row.appliedAt()),
+        responseDeadline(row),
         offset(row.decidedAt()),
         offset(row.acceptedAt()),
         offset(row.canceledAt()),
@@ -81,6 +84,13 @@ public class ApplicationItemConverter {
         applicant,
         reviewable,
         reviewWritten);
+  }
+
+  private static LocalDate responseDeadline(ApplicationRow row) {
+    if (row.status() != ApplicationStatus.APPLIED || row.waiting()) {
+      return null;
+    }
+    return ApplicationPolicy.responseDeadline(row.appliedAt().toLocalDate(), row.firstWorkDate());
   }
 
   private static OffsetDateTime offset(LocalDateTime value) {

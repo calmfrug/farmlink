@@ -1,0 +1,364 @@
+package com.farmlink.batch;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.dto.BatchExecutionItem;
+import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.support.ApplicationFixture;
+import com.farmlink.support.BatchFixture;
+import com.farmlink.support.JobFixture;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
+import org.springframework.batch.core.BatchStatus;
+import org.springframework.batch.core.job.JobExecution;
+import org.springframework.batch.core.repository.JobRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.AopTestUtils;
+
+class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
+
+  private static final Clock FIXED =
+      Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final Clock NEXT_DAY =
+      Clock.fixed(Instant.parse("2031-04-02T03:00:00Z"), ZoneId.of("Asia/Seoul"));
+  private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
+  private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final LocalDateTime DEADLINE_APPLIED_AT = LocalDateTime.of(2031, 3, 28, 9, 0);
+  private static final LocalDateTime CANCELED_AT = LocalDateTime.of(2031, 4, 1, 12, 0);
+
+  @Autowired DailyBatchLauncher launcher;
+  @Autowired JobRepository jobRepository;
+  @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
+  @Autowired JdbcTemplate jdbc;
+
+  private long poster;
+  private long worker;
+  private long otherWorker;
+
+  @BeforeEach
+  void setUp() {
+    BatchFixture.deleteExecutionsAndStats(jdbc);
+    doReturn(FIXED.instant()).when(clock).instant();
+    poster = MemberFixture.insert(jdbc, passwordEncoder, "eab-poster@farm.com", "USER", "ACTIVE");
+    worker = MemberFixture.insert(jdbc, passwordEncoder, "eab-worker@farm.com", "USER", "ACTIVE");
+    otherWorker =
+        MemberFixture.insert(jdbc, passwordEncoder, "eab-other@farm.com", "USER", "ACTIVE");
+  }
+
+  @AfterEach
+  void tearDown() {
+    Mockito.reset(spiedApplicationService());
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    BatchFixture.deleteExecutionsAndStats(jdbc);
+    jdbc.update("DELETE FROM notification");
+    jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM job_application_date");
+    jdbc.update("DELETE FROM job_application");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'eab-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 지원일 + 3일 = targetDate이고 첫 작업일이 targetDate보다 뒤인 APPLIED 지원은 배치 실행 뒤 CANCELED(SYSTEM, cancel_reason NULL)이고 작업자에게 APPLICATION_EXPIRED가 한 건 생기며 구인자에게는 알림이 없다")
+  void expiresOnDeadline() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(application))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM")
+        .containsEntry("canceled_at", CANCELED_AT)
+        .containsEntry("cancel_reason", null);
+    assertThat(notifications(worker))
+        .singleElement()
+        .satisfies(n ->
+            assertThat(n)
+                .containsEntry("type", "APPLICATION_EXPIRED")
+                .containsEntry("application_id", application)
+                .containsEntry("job_post_id", job)
+                .containsEntry("message", "\"사과 수확 일손\" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다."));
+    assertThat(notifications(poster)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[APP-07] 지원일 + 3일 = targetDate + 1인 APPLIED 지원은 배치 실행 뒤 APPLIED 그대로이고 알림이 없다")
+  void dayBeforeDeadlineStays() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    long application =
+        ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT.plusDays(1));
+
+    runAndWait(TARGET);
+
+    assertThat(application(application)).containsEntry("status", "APPLIED");
+    assertThat(notifications(worker)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[APP-07] 지원일 + 3일 < targetDate인 APPLIED 지원은 배치가 하루 걸러도 취소되고 알림이 한 건이다")
+  void overdueIsExpired() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    long application =
+        ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT.minusDays(2));
+
+    runAndWait(TARGET);
+
+    assertThat(application(application))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notifications(worker)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 같은 날 00:00:00과 23:59:59에 지원한 APPLIED 지원 둘은 취소되고 다음 날 00:00:00에 지원한 지원은 APPLIED로 남는다")
+  void dateBoundaryIsMidnight() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    LocalDate day = TARGET.minusDays(3);
+    long first = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", day.atStartOfDay());
+    long second =
+        ApplicationFixture.insert(jdbc, job, otherWorker, "APPLIED", day.atTime(23, 59, 59));
+    long poster2 = MemberFixture.insert(jdbc, passwordEncoder, "eab-w3@farm.com", "USER", "ACTIVE");
+    long third =
+        ApplicationFixture.insert(jdbc, job, poster2, "APPLIED", day.plusDays(1).atStartOfDay());
+
+    runAndWait(TARGET);
+
+    assertThat(application(first)).containsEntry("status", "CANCELED");
+    assertThat(application(second)).containsEntry("status", "CANCELED");
+    assertThat(application(third)).containsEntry("status", "APPLIED");
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] (E-27) 고른 날짜 중 가득 찬 날짜가 있는 대기 APPLIED 지원은 기한이 지나도 APPLIED 그대로이고 알림이 없으며 EXPIRE_APPLICATIONS writeCount에 세지 않는다")
+  void waitingApplicationStays() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    JobFixture.fill(jdbc, job);
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(application)).containsEntry("status", "APPLIED");
+    assertThat(notifications(worker)).isEmpty();
+    assertThat(expireStep(execution.getId())).containsEntry("WRITE_COUNT", 0L);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] (E-28) 자동 승계가 건너뛰어 고른 날짜에 자리가 생긴 APPLIED 지원은 기한이 지난 targetDate의 배치 실행 뒤 취소되고 APPLICATION_EXPIRED가 한 건이다")
+  void skippedBySuccessionIsExpired() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        TARGET.plusDays(2));
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    runAndWait(TARGET);
+
+    assertThat(application(application)).containsEntry("status", "CANCELED");
+    assertThat(notifications(worker)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 첫 작업일 <= targetDate이고 지원일 + 3일 <= targetDate인 APPLIED 지원은 CANCELED(SYSTEM)이고 알림이 없다(E-14가 먼저 취소한다)")
+  void startedJobIsCanceledByCloseRecruiting() {
+    long job = job("OPEN", TARGET);
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    runAndWait(TARGET);
+
+    assertThat(application(application))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notifications(worker)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 지원일 + 3일 <= targetDate인 ACCEPTED·REJECTED·CANCELED·COMPLETED 지원은 배치 실행 뒤 바뀌지 않고 알림이 없다")
+  void otherStatusesAreUntouched() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    long[] ids = new long[4];
+    String[] statuses = {"ACCEPTED", "REJECTED", "CANCELED", "COMPLETED"};
+    for (int i = 0; i < statuses.length; i++) {
+      long member =
+          MemberFixture.insert(jdbc, passwordEncoder, "eab-s" + i + "@farm.com", "USER", "ACTIVE");
+      ids[i] = ApplicationFixture.insert(jdbc, job, member, statuses[i], DEADLINE_APPLIED_AT);
+    }
+
+    runAndWait(TARGET);
+
+    for (int i = 0; i < statuses.length; i++) {
+      assertThat(application(ids[i])).containsEntry("status", statuses[i]);
+    }
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class)).isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 수락된 지원으로 정원이 차 CLOSED인 공고에서 다른 날짜를 고른 APPLIED 지원이 응답 기한으로 취소돼도 공고의 accepted_count와 status가 그대로다")
+  void expireDoesNotChangeAcceptedCount() {
+    long job = job("CLOSED", TARGET.plusDays(2));
+    jdbc.update("UPDATE job_post SET headcount = 1 WHERE id = ?", job);
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ? AND work_date = ?",
+        job,
+        TARGET.plusDays(2));
+    long accepted =
+        ApplicationFixture.insert(
+            jdbc, job, otherWorker, "ACCEPTED", DEADLINE_APPLIED_AT, List.of(TARGET.plusDays(2)));
+    long applied =
+        ApplicationFixture.insert(
+            jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT, List.of(TARGET.plusDays(1)));
+
+    runAndWait(TARGET);
+
+    assertThat(application(applied)).containsEntry("status", "CANCELED");
+    assertThat(application(accepted)).containsEntry("status", "ACCEPTED");
+    assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, job))
+        .isEqualTo("CLOSED");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+                Integer.class,
+                job))
+        .containsExactly(0, 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 한 번 COMPLETED된 targetDate로 다시 실행하면 APPLICATION_EXPIRED 행 수가 그대로이고 EXPIRE_APPLICATIONS writeCount가 0이다")
+  void rerunIsIdempotent() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    JobExecution first = runAndWait(TARGET);
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution second = runAndWait(TARGET);
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(second.getJobInstance().getId()).isNotEqualTo(first.getJobInstance().getId());
+    assertThat(notifications(worker)).hasSize(1);
+    assertThat(expireStep(second.getId())).containsEntry("WRITE_COUNT", 0L);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
+  void stepOrderAndCounts() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    ApplicationFixture.insert(jdbc, job, otherWorker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "ATTENDANCE_NOTICE",
+            "COMPLETE_POSTS",
+            "GRADE",
+            "STATS");
+    assertThat(expireStep(execution.getId()))
+        .containsEntry("READ_COUNT", 2L)
+        .containsEntry("WRITE_COUNT", 2L);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] EXPIRE_APPLICATIONS가 예외로 실패하면 Job이 FAILED이고 AUTO_ATTENDANCE가 실행되지 않으며 지원과 알림이 롤백되고 정상으로 돌려 다시 실행하면 EXPIRE_APPLICATIONS부터 돈다")
+  void failureRollsBackAndRestarts() {
+    long job = job("OPEN", TARGET.plusDays(2));
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    doAnswer(
+            invocation -> {
+              invocation.callRealMethod();
+              throw new IllegalStateException("E-31 취소 실패");
+            })
+        .doCallRealMethod()
+        .when(spiedApplicationService())
+        .expireUnanswered(any());
+
+    JobExecution failed = runAndWait(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
+        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS");
+    assertThat(application(application)).containsEntry("status", "APPLIED");
+    assertThat(notifications(worker)).isEmpty();
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("EXPIRE_APPLICATIONS");
+    assertThat(application(application)).containsEntry("status", "CANCELED");
+    assertThat(notifications(worker)).hasSize(1);
+  }
+
+  private ApplicationService spiedApplicationService() {
+    return AopTestUtils.getUltimateTargetObject(applicationService);
+  }
+
+  private long job(String status, LocalDate firstWorkDate) {
+    return JobFixture.insert(
+        jdbc, poster, status, CREATED_AT, List.of(firstWorkDate.minusDays(1), firstWorkDate));
+  }
+
+  private JobExecution runAndWait(LocalDate targetDate) {
+    BatchExecutionItem item = launcher.run(targetDate);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    JobExecution execution = jobRepository.getJobExecution(item.id());
+    assertThat(execution).as("run이 시작한 JobExecution").isNotNull();
+    return execution;
+  }
+
+  private Map<String, Object> application(long id) {
+    return jdbc.queryForMap(
+        "SELECT status, canceled_by, canceled_at, cancel_reason FROM job_application WHERE id = ?",
+        id);
+  }
+
+  private List<Map<String, Object>> notifications(long memberId) {
+    return jdbc.queryForList(
+        "SELECT type, message, job_post_id, application_id FROM notification WHERE member_id = ?"
+            + " ORDER BY id",
+        memberId);
+  }
+
+  private Map<String, Object> expireStep(long executionId) {
+    return jdbc.queryForMap(
+        "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+            + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'EXPIRE_APPLICATIONS'",
+        executionId);
+  }
+}
