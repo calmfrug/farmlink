@@ -1,34 +1,23 @@
 import { describe, expect, it } from 'vitest';
-import { jobActions } from './jobActions';
+import { canHideJob } from './jobActions';
 
-describe('관리자 공고 상세 버튼 판정', () => {
-  it('[JOB-04] Given status PENDING이고 todayKst()가 firstWorkDate 전날, When 판정, Then [승인]과 [반려]가 활성이다', () => {
-    expect(jobActions({ status: 'PENDING', firstWorkDate: '2026-12-20' }, '2026-12-19')).toEqual({
-      approve: 'enabled',
-      reject: true,
-    });
-  });
-
-  it.each([
-    ['같은 날', '2026-12-20'],
-    ['지난 날', '2026-12-21'],
-  ])(
-    '[JOB-04] Given status PENDING이고 todayKst()가 firstWorkDate와 %s, When 판정, Then [승인]은 비활성이고 [반려]는 활성이다 (PRD 10절 D9)',
-    (_case, today) => {
-      expect(jobActions({ status: 'PENDING', firstWorkDate: '2026-12-20' }, today)).toEqual({
-        approve: 'disabled',
-        reject: true,
-      });
+describe('관리자 공고 상세 [내리기] 판정', () => {
+  it.each(['OPEN', 'CLOSED'])(
+    '[JOB-04] Given status %s이고 todayKst()가 lastWorkDate 전날, When 판정, Then [내리기]가 보인다',
+    (status) => {
+      expect(canHideJob({ status, lastWorkDate: '2026-12-20' }, '2026-12-19')).toBe(true);
     },
   );
 
-  it.each(['OPEN', 'REJECTED', 'CANCELED', 'CLOSED', 'COMPLETED'])(
-    '[JOB-04] Given status %s, When 판정, Then [승인] [반려]가 없다',
+  it('[JOB-04] (E-16) Given status OPEN이고 todayKst()가 lastWorkDate와 같음, When 판정, Then [내리기]가 보이고 다음 날이면 없다', () => {
+    expect(canHideJob({ status: 'OPEN', lastWorkDate: '2026-12-20' }, '2026-12-20')).toBe(true);
+    expect(canHideJob({ status: 'OPEN', lastWorkDate: '2026-12-20' }, '2026-12-21')).toBe(false);
+  });
+
+  it.each(['HIDDEN', 'COMPLETED', 'CANCELED'])(
+    '[JOB-04] Given status %s, When 판정, Then [내리기]가 없다',
     (status) => {
-      expect(jobActions({ status, firstWorkDate: '2026-12-20' }, '2026-12-19')).toEqual({
-        approve: 'hidden',
-        reject: false,
-      });
+      expect(canHideJob({ status, lastWorkDate: '2026-12-20' }, '2026-12-19')).toBe(false);
     },
   );
 });

@@ -31,8 +31,8 @@ function verifySeed(): void {
     `SELECT
        (SELECT COUNT(*) FROM job_application WHERE status = 'COMPLETED'
           AND DATE(finished_at) >= CURDATE() - INTERVAL 14 DAY) AS finished_in_window,
-       (SELECT COUNT(*) FROM job_post WHERE status = 'PENDING'
-          AND first_work_date > CURDATE()) AS pending_in_future,
+       (SELECT COUNT(*) FROM job_post WHERE status = 'OPEN'
+          AND first_work_date > CURDATE()) AS open_in_future,
        (SELECT COUNT(*) FROM job_post JOIN member ON member.id = job_post.poster_id
           WHERE member.email = 'e2e-seed-owner@example.com' AND job_post.status = 'OPEN'
           AND job_post.first_work_date > CURDATE()) AS withdraw_blocker_open,

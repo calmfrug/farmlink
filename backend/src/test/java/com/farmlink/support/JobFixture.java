@@ -25,7 +25,7 @@ public final class JobFixture {
               con.prepareStatement(
                   "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code,"
                       + " address, start_time, end_time, headcount, daily_wage, first_work_date,"
-                      + " last_work_date, status, reject_reason, cancel_reason, created_at,"
+                      + " last_work_date, status, hidden_reason, cancel_reason, created_at,"
                       + " updated_at) VALUES (?, '사과 수확 일손', '47', 'APPLE', 'HARVEST',"
                       + " '경북 안동시', '08:00', '17:00', 3, 120000, ?, ?, ?, ?, ?, ?, ?)",
                   new String[] {"id"});
@@ -33,7 +33,7 @@ public final class JobFixture {
           ps.setObject(2, first);
           ps.setObject(3, last);
           ps.setString(4, status);
-          ps.setString(5, "REJECTED".equals(status) ? "사진이 부족합니다." : null);
+          ps.setString(5, "HIDDEN".equals(status) ? "사진이 부족합니다." : null);
           ps.setString(6, "CANCELED".equals(status) ? "일정이 바뀌었습니다." : null);
           ps.setObject(7, createdAt);
           ps.setObject(8, createdAt);

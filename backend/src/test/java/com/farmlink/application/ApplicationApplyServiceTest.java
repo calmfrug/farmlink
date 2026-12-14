@@ -86,7 +86,7 @@ class ApplicationApplyServiceTest {
   @Test
   @DisplayName("[APP-01] 볼 수 없는 공고에 잠근 뒤 SUSPENDED인 지원자가 지원하면 404 NOT_FOUND다 (검사 1이 2보다 앞)")
   void notViewableBeforeSuspendedApplicant() {
-    givenJob(POSTER_ID, JobStatus.PENDING, TODAY.plusDays(2));
+    givenJob(POSTER_ID, JobStatus.HIDDEN, TODAY.plusDays(2));
     givenMembers(MemberStatus.SUSPENDED);
     doThrow(new BusinessException(ErrorCode.NOT_FOUND))
         .when(jobService)

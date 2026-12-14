@@ -25,7 +25,7 @@
     SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
            c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
            j.address, j.start_time, j.end_time, j.headcount, j.accepted_count, j.daily_wage,
-           j.description, j.first_work_date, j.last_work_date, j.status, j.reject_reason,
+           j.description, j.first_work_date, j.last_work_date, j.status, j.hidden_reason,
            j.cancel_reason, j.created_at, j.poster_id, m.name AS poster_name,
            m.grade_code AS poster_grade_code,
            <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
@@ -72,7 +72,7 @@
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
     <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
     (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
-    j.created_at
+    j.created_at, j.hidden_reason
   </sql>
 
   <sql id="summaryJoins">
@@ -230,8 +230,7 @@
         work_type_code = #{workTypeCode}, address = #{address}, start_time = #{startTime},
         end_time = #{endTime}, headcount = #{headcount}, daily_wage = #{dailyWage},
         description = #{description}, first_work_date = #{firstWorkDate},
-        last_work_date = #{lastWorkDate}, status = #{status}, reject_reason = NULL,
-        updated_at = #{updatedAt}
+        last_work_date = #{lastWorkDate}, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
 
@@ -239,11 +238,13 @@
     DELETE FROM job_post_date WHERE job_post_id = #{jobPostId}
   </delete>
 
-  <update id="updateStatus">
+  <update id="hidePost">
     UPDATE job_post
-    SET status = #{status}, reject_reason = #{rejectReason}, updated_at = #{now}
+    SET status = 'HIDDEN', hidden_reason = #{reason}, hidden_by = #{adminId},
+        hidden_at = #{now}, updated_at = #{now}
     WHERE id = #{id}
   </update>
+
   <update id="cancelPost">
     UPDATE job_post
     SET status = 'CANCELED', cancel_reason = #{reason}, updated_at = #{now}
@@ -271,7 +272,7 @@
   <select id="existsInProgressByPoster" resultType="boolean">
     SELECT EXISTS (
       SELECT 1 FROM job_post
-      WHERE poster_id = #{posterId} AND status IN ('PENDING', 'OPEN', 'CLOSED')
+      WHERE poster_id = #{posterId} AND status IN ('OPEN', 'CLOSED')
     )
   </select>
 

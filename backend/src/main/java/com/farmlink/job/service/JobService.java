@@ -213,31 +213,24 @@ public class JobService {
     String likeKeyword = stripped.isEmpty() ? null : LikeEscaper.escape(stripped);
     List<JobSummary> content =
         mapper.findForAdmin(status, likeKeyword, today(), page.size(), page.offset()).stream()
-            .map(converter::toSearchSummary)
+            .map(converter::toAdminSummary)
             .toList();
     return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
   }
 
   @Transactional
-  public JobDetail approve(Long jobId, Long adminId) {
-    JobView job = lockPending(jobId);
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    if (!now.toLocalDate().isBefore(job.firstWorkDate())) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
+  public JobDetail hide(Long jobId, ReasonRequest request, Long adminId) {
+    memberService.lockForShare(List.of(adminId), adminId);
+    JobView job = mapper.findForUpdate(jobId);
+    if (job == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    mapper.updateStatus(jobId, JobStatus.OPEN, null, now);
-    notificationService.notify(
-        job.posterId(), NotificationType.JOB_APPROVED, jobId, null, mapper.findTitle(jobId));
-    return get(jobId, adminId, true);
-  }
-
-  @Transactional
-  public JobDetail reject(Long jobId, ReasonRequest request, Long adminId) {
-    JobView job = lockPending(jobId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.updateStatus(jobId, JobStatus.REJECTED, request.reason(), now);
+    requireCancelable(job.status(), job.lastWorkDate(), now.toLocalDate());
+    mapper.hidePost(jobId, request.reason(), adminId, now);
+    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
     notificationService.notify(
-        job.posterId(), NotificationType.JOB_REJECTED, jobId, null, mapper.findTitle(jobId));
+        job.posterId(), NotificationType.JOB_HIDDEN, jobId, null, mapper.findTitle(jobId));
     return get(jobId, adminId, true);
   }
 
@@ -336,7 +329,7 @@ public class JobService {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     LocalDate today = now.toLocalDate();
-    requireCancelable(post, today);
+    requireCancelable(post.getStatus(), post.getLastWorkDate(), today);
     mapper.cancelPost(jobId, request.reason(), now);
     eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
     return get(jobId, posterId, false);
@@ -346,13 +339,9 @@ public class JobService {
     return LocalDate.now(clock);
   }
 
-  private static void requireCancelable(JobPost post, LocalDate today) {
-    JobStatus status = post.getStatus();
-    boolean cancelable =
-        status == JobStatus.PENDING
-            || ((status == JobStatus.OPEN || status == JobStatus.CLOSED)
-                && !today.isAfter(post.getLastWorkDate()));
-    if (!cancelable) {
+  private static void requireCancelable(JobStatus status, LocalDate lastWorkDate, LocalDate today) {
+    boolean recruiting = status == JobStatus.OPEN || status == JobStatus.CLOSED;
+    if (!recruiting || today.isAfter(lastWorkDate)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
   }
@@ -369,11 +358,7 @@ public class JobService {
       throw new BusinessException(ErrorCode.INVALID_INPUT);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    JobStatus next = statusAfterEdit(post.getStatus(), jobId, request.touchesRestricted());
-    boolean reapproval = next == JobStatus.PENDING;
-    if (reapproval) {
-      requireActivePoster(posterId);
-    }
+    requireEditable(post.getStatus(), jobId, request.touchesRestricted());
     List<LocalDate> workDates = null;
     if (request.workDates().isValue()) {
       workDates = validWorkDates(request.workDates().value(), now.toLocalDate());
@@ -390,9 +375,6 @@ public class JobService {
     String cropCode = pick(request.cropCode(), post.getCropCode());
     String workTypeCode = pick(request.workTypeCode(), post.getWorkTypeCode());
     requireActiveCodes(request, regionCode, cropCode, workTypeCode);
-    if (workDates == null && reapproval) {
-      validWorkDates(mapper.findWorkDates(jobId), now.toLocalDate());
-    }
     LocalDate first = workDates == null ? post.getFirstWorkDate() : workDates.get(0);
     LocalDate last =
         workDates == null ? post.getLastWorkDate() : workDates.get(workDates.size() - 1);
@@ -409,7 +391,6 @@ public class JobService {
         pick(request.description(), post.getDescription()),
         first,
         last,
-        next,
         now);
     mapper.updatePost(post);
     if (workDates != null) {
@@ -440,8 +421,7 @@ public class JobService {
   public JobFileItem addFile(Long jobId, Long posterId, MultipartFile file) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    JobStatus next = statusAfterEdit(post.getStatus(), jobId, false);
-    requireReapprovable(next, jobId, posterId, now.toLocalDate());
+    requireEditable(post.getStatus(), jobId, false);
     if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
@@ -449,7 +429,6 @@ public class JobService {
     deleteStoredFileUnlessCommitted(stored.storedName());
     JobPostFile row = JobPostFile.of(jobId, stored, now);
     mapper.insertFile(row);
-    mapper.updateStatus(jobId, next, null, now);
     return new JobFileItem(
         row.getId(), stored.originalName(), stored.contentType(), stored.sizeBytes());
   }
@@ -462,10 +441,8 @@ public class JobService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    JobStatus next = statusAfterEdit(post.getStatus(), jobId, false);
-    requireReapprovable(next, jobId, posterId, now.toLocalDate());
+    requireEditable(post.getStatus(), jobId, false);
     mapper.deleteFile(fileId);
-    mapper.updateStatus(jobId, next, null, now);
     eventPublisher.publishEvent(new JobFilesDeletedEvent(List.of(file.storedName())));
   }
 
@@ -503,30 +480,16 @@ public class JobService {
     }
   }
 
-  private JobStatus statusAfterEdit(JobStatus current, Long jobId, boolean restrictedItemChanged) {
+  private void requireEditable(JobStatus current, Long jobId, boolean restrictedItemChanged) {
     if (!current.isEditable()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    if (current == JobStatus.OPEN) {
-      boolean activeApplication = activityChecker.hasActiveApplication(jobId);
-      if (activeApplication || offerChecker.hasOfferedOffer(jobId)) {
-        if (restrictedItemChanged) {
-          throw activeApplication
-              ? new BusinessException(ErrorCode.INVALID_STATE)
-              : new BusinessException(ErrorCode.INVALID_STATE, OFFERED_EDIT_MESSAGE);
-        }
-        return JobStatus.OPEN;
-      }
+    boolean activeApplication = activityChecker.hasActiveApplication(jobId);
+    if ((activeApplication || offerChecker.hasOfferedOffer(jobId)) && restrictedItemChanged) {
+      throw activeApplication
+          ? new BusinessException(ErrorCode.INVALID_STATE)
+          : new BusinessException(ErrorCode.INVALID_STATE, OFFERED_EDIT_MESSAGE);
     }
-    return JobStatus.PENDING;
-  }
-
-  private void requireReapprovable(JobStatus next, Long jobId, Long posterId, LocalDate today) {
-    if (next != JobStatus.PENDING) {
-      return;
-    }
-    requireActivePoster(posterId);
-    validWorkDates(mapper.findWorkDates(jobId), today);
   }
 
   private void deleteStoredFileUnlessCommitted(String storedName) {
@@ -550,22 +513,11 @@ public class JobService {
         });
   }
 
-  private JobView lockPending(Long jobId) {
-    JobView job = mapper.findForUpdate(jobId);
-    if (job == null) {
-      throw new BusinessException(ErrorCode.NOT_FOUND);
-    }
-    if (job.status() != JobStatus.PENDING) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
-    }
-    return job;
-  }
-
   private static boolean viewable(JobViewRow row, Viewer viewer) {
     if (viewer.admin() || viewer.isMember(row.posterId())) {
       return true;
     }
-    boolean publicStatus = row.status() != JobStatus.PENDING && row.status() != JobStatus.REJECTED;
+    boolean publicStatus = row.status() != JobStatus.HIDDEN;
     return publicStatus && row.posterStatus() == MemberStatus.ACTIVE;
   }
 

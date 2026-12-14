@@ -144,8 +144,8 @@ export function LandingPage() {
                   delay={200}
                   className="mt-auto max-w-[420px] pt-12 text-base leading-[22px] text-fg-neutral-muted"
                 >
-                  달력에서 일할 날을 고르고 일당과 인원만 적으세요. 관리자가 확인하면 게시되고,
-                  지원자의 평점과 노쇼 기록을 보고 함께할 사람을 고를 수 있어요.
+                  달력에서 일할 날을 고르고 일당과 인원만 적으세요. 올리면 바로 게시되고, 지원자의
+                  평점과 노쇼 기록을 보고 함께할 사람을 고를 수 있어요.
                 </Reveal>
               </div>
               <CalendarPanel />

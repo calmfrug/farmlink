@@ -6,9 +6,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -28,7 +31,8 @@ import org.springframework.test.web.servlet.MockMvc;
 
 class JobAdminConcurrencyTest extends SpyBeansIntegrationTestBase {
 
-  private static final int EACH = 50;
+  private static final int ROUNDS = 20;
+  private static final String BODY = "{\"reason\":\"사진이 부족합니다.\"}";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -36,79 +40,89 @@ class JobAdminConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM work_schedule");
+    jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
-    jdbc.update(
-        "DELETE FROM member WHERE email IN ('race-admin@farm.com', 'race-poster@farm.com')");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'race-%@farm.com'");
   }
 
   @Test
   @DisplayName(
-      "[JOB-04] 같은 PENDING 공고에 승인 50건과 반려 50건을 동시에 보내면 성공 1, INVALID_STATE 99이고 최종 상태는 성공한 쪽이다")
-  void approveAndRejectRace() throws Exception {
+      "[JOB-04] 지원이 있는 OPEN 공고에 관리자의 내리기 1건과 구인자의 취소 1건을 동시에 20번 반복해 보내면 교착 없이 성공 1, 늦은 쪽은 409 INVALID_STATE이고 최종 상태는 성공한 쪽이다")
+  void hideAndCancelRace() throws Exception {
     long posterId = MemberFixture.insert(jdbc, encoder, "race-poster@farm.com", "USER", "ACTIVE");
     MemberFixture.insert(jdbc, encoder, "race-admin@farm.com", "ADMIN", "ACTIVE");
-    MockHttpSession admin = login();
-    long jobId =
-        JobFixture.insert(
-            jdbc,
-            posterId,
-            "PENDING",
-            LocalDateTime.of(2031, 3, 1, 9, 0),
-            List.of(LocalDate.now(clock).plusDays(3)));
+    long applied = MemberFixture.insert(jdbc, encoder, "race-w1@farm.com", "USER", "ACTIVE");
+    long accepted = MemberFixture.insert(jdbc, encoder, "race-w2@farm.com", "USER", "ACTIVE");
+    MockHttpSession admin = login("race-admin@farm.com");
+    MockHttpSession poster = login("race-poster@farm.com");
+    LocalDate day = LocalDate.now(clock).plusDays(3);
 
-    CountDownLatch start = new CountDownLatch(1);
-    List<Callable<String>> calls = new ArrayList<>();
-    for (int i = 0; i < EACH; i++) {
-      calls.add(call("approve", jobId, admin, null, start));
-      calls.add(call("reject", jobId, admin, "{\"reason\":\"사진 부족\"}", start));
+    for (int round = 0; round < ROUNDS; round++) {
+      long jobId =
+          JobFixture.insert(
+              jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(day));
+      jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+      ApplicationFixture.insert(jdbc, jobId, applied, "APPLIED");
+      long acceptedId = ApplicationFixture.insert(jdbc, jobId, accepted, "ACCEPTED");
+      WorkScheduleFixture.pending(jdbc, acceptedId, accepted, day);
+
+      CountDownLatch start = new CountDownLatch(1);
+      List<String> results = new ArrayList<>();
+      try (var executor = Executors.newFixedThreadPool(2)) {
+        Future<String> hide =
+            executor.submit(call("/api/admin/jobs/" + jobId + "/hide", admin, start));
+        Future<String> cancel =
+            executor.submit(call("/api/jobs/" + jobId + "/cancel", poster, start));
+        start.countDown();
+        results.add(hide.get());
+        results.add(cancel.get());
+      }
+
+      String finalStatus =
+          jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId);
+      assertThat(results).containsExactlyInAnyOrder("200", "409 INVALID_STATE");
+      assertThat(finalStatus).isEqualTo(results.get(0).equals("200") ? "HIDDEN" : "CANCELED");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status <>"
+                      + " 'CANCELED'",
+                  Integer.class,
+                  jobId))
+          .isZero();
     }
-
-    List<String> results;
-    try (var executor = Executors.newFixedThreadPool(2 * EACH)) {
-      var futures = new ArrayList<java.util.concurrent.Future<String>>();
-      for (var c : calls) futures.add(executor.submit(c));
-      start.countDown();
-      results = new ArrayList<>();
-      for (var f : futures) results.add(f.get());
-    }
-
-    List<String> successes = results.stream().filter(r -> r.startsWith("200")).toList();
-    assertThat(successes).hasSize(1);
-    assertThat(results.stream().filter(r -> r.equals("409 INVALID_STATE")).count())
-        .isEqualTo(2L * EACH - 1);
-    String finalStatus =
-        jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId);
-    assertThat(finalStatus).isEqualTo(successes.get(0).substring(4));
   }
 
-  private Callable<String> call(
-      String action, long jobId, MockHttpSession admin, String body, CountDownLatch start) {
+  private Callable<String> call(String url, MockHttpSession session, CountDownLatch start) {
     return () -> {
       start.await();
-      var request =
-          withToken(post("/api/admin/jobs/{id}/" + action, jobId))
-              .session(admin)
-              .contentType(MediaType.APPLICATION_JSON);
       var response =
-          mockMvc.perform(body == null ? request : request.content(body)).andReturn().getResponse();
-      String content = response.getContentAsString();
+          mockMvc
+              .perform(
+                  withToken(post(url))
+                      .session(session)
+                      .contentType(MediaType.APPLICATION_JSON)
+                      .content(BODY))
+              .andReturn()
+              .getResponse();
       if (response.getStatus() == 200) {
-        return "200 " + (content.contains("\"status\":\"OPEN\"") ? "OPEN" : "REJECTED");
+        return "200";
       }
-      return response.getStatus() + (content.contains("INVALID_STATE") ? " INVALID_STATE" : "");
+      String content = response.getContentAsString();
+      return response.getStatus()
+          + (content.contains("INVALID_STATE") ? " INVALID_STATE" : " " + content);
     };
   }
 
-  private MockHttpSession login() throws Exception {
+  private MockHttpSession login(String email) throws Exception {
     return (MockHttpSession)
         mockMvc
             .perform(
                 withToken(post("/api/auth/login"))
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"email\":\"race-admin@farm.com\",\"password\":\"%s\"}"
-                            .formatted(PASSWORD)))
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
             .andExpect(status().isOk())
             .andReturn()
             .getRequest()

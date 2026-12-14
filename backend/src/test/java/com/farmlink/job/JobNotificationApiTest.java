@@ -6,16 +6,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobQuestionFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -46,6 +47,7 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
 
   private long posterId;
   private long askerId;
+  private long workerId;
   private long adminId;
   private LocalDate today;
   private MockHttpSession poster;
@@ -58,6 +60,7 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
     today = LocalDate.now(clock);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
     askerId = MemberFixture.insert(jdbc, encoder, "asker@farm.com", "USER", "ACTIVE");
+    workerId = MemberFixture.insert(jdbc, encoder, "worker@farm.com", "USER", "ACTIVE");
     adminId = MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
     poster = login("poster@farm.com");
     asker = login("asker@farm.com");
@@ -65,40 +68,35 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-02] PENDING 공고를 관리자가 승인하면 구인자에게 JOB_APPROVED가 한 건 생기고 message에 공고 제목이 있다")
-  void approveNotifiesPoster() throws Exception {
-    long jobId = job("PENDING", today.plusDays(3));
+  @DisplayName(
+      "[NOT-02] 지원이 APPLIED·ACCEPTED인 작업자와 구인자가 있는 공고를 관리자가 내리면 구인자에게 JOB_HIDDEN 한 건, 그 작업자마다 JOB_CANCELED 한 건이 생기고 JOB_HIDDEN 문구에 제목이 들어간다")
+  void hideNotifiesPosterAndWorkers() throws Exception {
+    long jobId = job("OPEN", today.plusDays(3));
+    jdbc.update("UPDATE job_post SET accepted_count = 1 WHERE id = ?", jobId);
+    ApplicationFixture.insert(jdbc, jobId, askerId, "APPLIED");
+    long acceptedId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, acceptedId, workerId, today.plusDays(3));
 
-    adminAct("approve", jobId, null).andExpect(status().isOk());
+    adminAct("hide", jobId, "{\"reason\":\"사진이 부적절합니다.\"}").andExpect(status().isOk());
 
     List<Map<String, Object>> rows = notifications(posterId);
     assertThat(rows).hasSize(1);
     assertThat(rows.get(0))
-        .containsEntry("type", "JOB_APPROVED")
+        .containsEntry("type", "JOB_HIDDEN")
         .containsEntry("job_post_id", jobId)
         .containsEntry("application_id", null);
     assertThat((String) rows.get(0).get("message")).contains(TITLE);
+    assertThat(types(askerId)).containsExactly("JOB_CANCELED");
+    assertThat(types(workerId)).containsExactly("JOB_CANCELED");
     assertThat(notifications(adminId)).isEmpty();
   }
 
   @Test
-  @DisplayName("[NOT-02] PENDING 공고를 관리자가 반려하면 구인자에게 JOB_REJECTED가 한 건 생긴다")
-  void rejectNotifiesPoster() throws Exception {
-    long jobId = job("PENDING", today.plusDays(3));
+  @DisplayName("[NOT-02] 마지막 작업일이 지난 OPEN 공고의 내리기가 409 INVALID_STATE이면 알림이 생기지 않는다")
+  void failedHideCreatesNothing() throws Exception {
+    long jobId = job("OPEN", today.minusDays(1));
 
-    adminAct("reject", jobId, "{\"reason\":\"사진이 부족합니다.\"}").andExpect(status().isOk());
-
-    assertThat(types(posterId)).containsExactly("JOB_REJECTED");
-    assertThat(notifications(posterId).get(0)).containsEntry("job_post_id", jobId);
-    assertThat(notifications(adminId)).isEmpty();
-  }
-
-  @Test
-  @DisplayName("[NOT-02] 첫 작업일이 오늘인 PENDING 공고의 승인이 409 INVALID_STATE이면 알림이 생기지 않는다")
-  void failedApproveCreatesNothing() throws Exception {
-    long jobId = job("PENDING", today);
-
-    adminAct("approve", jobId, null)
+    adminAct("hide", jobId, "{\"reason\":\"사진이 부적절합니다.\"}")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
@@ -164,25 +162,18 @@ class JobNotificationApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-02] 승인 알림을 만든 뒤 구인자가 공고 제목을 수정해도 알림 목록의 message는 만들 때의 제목 그대로다")
-  void messageKeepsTitleAtCreation() throws Exception {
-    long jobId = job("PENDING", today.plusDays(3));
-    adminAct("approve", jobId, null).andExpect(status().isOk());
-
-    mockMvc
-        .perform(
-            withToken(patch("/api/jobs/{id}", jobId))
-                .session(poster)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"title\":\"배 수확 일손\"}"))
-        .andExpect(status().isOk());
+  @DisplayName("[NOT-02] 공고를 내린 뒤 구인자의 알림 목록은 JOB_HIDDEN 문구에 공고 제목을 담는다")
+  void listShowsHiddenMessageWithTitle() throws Exception {
+    long jobId = job("OPEN", today.plusDays(3));
+    adminAct("hide", jobId, "{\"reason\":\"사진이 부적절합니다.\"}").andExpect(status().isOk());
 
     mockMvc
         .perform(get("/api/notifications").session(poster))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].type").value("JOB_APPROVED"))
+        .andExpect(jsonPath("$.content[0].type").value("JOB_HIDDEN"))
         .andExpect(
-            jsonPath("$.content[0].message").value("\"" + TITLE + "\" 공고가 승인되어 모집을 시작했습니다."));
+            jsonPath("$.content[0].message")
+                .value("\"" + TITLE + "\" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요."));
   }
 
   private ResultActions adminAct(String action, long jobId, String body) throws Exception {

@@ -29,18 +29,20 @@ INSERT INTO job_post
 VALUES
     (@p1, '배 적과 도와주실 분', '47', 'PEAR', 'THINNING', '경북 데모군 배밭길 3', '08:00', '15:00',
      2, 0, 110000, NULL, @today + INTERVAL 10 DAY, @today + INTERVAL 11 DAY,
-     'PENDING', @now - INTERVAL 2 HOUR, @now - INTERVAL 2 HOUR);
-SET @job_pending = LAST_INSERT_ID();
+     'OPEN', @now - INTERVAL 2 HOUR, @now - INTERVAL 2 HOUR);
+SET @job_open3 = LAST_INSERT_ID();
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
      headcount, accepted_count, daily_wage, description, first_work_date, last_work_date, status,
-     reject_reason, created_at, updated_at)
+     hidden_reason, hidden_at, hidden_by, created_at, updated_at)
 VALUES
     (@p2, '딸기 포장 작업', '44', 'STRAWBERRY', 'PACKING', '충남 데모군', '09:00', '18:00',
      2, 0, 100000, NULL, @today + INTERVAL 8 DAY, @today + INTERVAL 8 DAY,
-     'REJECTED', '작업 장소 주소를 자세히 적어 주세요.', @now - INTERVAL 2 DAY, @now - INTERVAL 1 DAY);
-SET @job_rejected = LAST_INSERT_ID();
+     'HIDDEN', '작업 장소 주소를 자세히 적어 주세요.', @now - INTERVAL 1 DAY, @demo_admin_id,
+     @now - INTERVAL 2 DAY,
+     @now - INTERVAL 1 DAY);
+SET @job_hidden = LAST_INSERT_ID();
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
@@ -78,5 +80,5 @@ SELECT id, first_work_date + INTERVAL d.n DAY
 FROM job_post
 JOIN (SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2) d
   ON first_work_date + INTERVAL d.n DAY <= last_work_date
-WHERE id IN (@job_open, @job_open2, @job_pending, @job_rejected, @job_closed, @job_completed,
+WHERE id IN (@job_open, @job_open2, @job_open3, @job_hidden, @job_closed, @job_completed,
              @job_canceled);

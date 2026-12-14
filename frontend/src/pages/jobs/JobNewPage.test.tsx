@@ -14,7 +14,6 @@ import { dateButton } from '../../testing/calendar';
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const END_TIME = '종료 시간은 시작 시간보다 늦어야 합니다.';
-const PENDING_TOAST = '공고를 등록했어요. 관리자 승인 후 검색에 보여요.';
 const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
@@ -38,7 +37,7 @@ const CREATED = {
   dailyWage: 120000,
   headcount: 3,
   remainingHeadcount: 3,
-  status: 'PENDING',
+  status: 'OPEN',
   posterId: 1,
   posterName: '김농부',
   posterGradeCode: 'SPROUT',
@@ -54,7 +53,7 @@ const CREATED = {
   workDates: ['2026-12-15', '2026-12-17'],
   files: [],
   poster: { id: 1, name: '김농부', gradeCode: 'SPROUT', avgRating: null, completedCount: 0 },
-  rejectReason: null,
+  hiddenReason: null,
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: false,
@@ -174,13 +173,13 @@ describe('공고 등록 /jobs/new', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-01] Given 등록 화면, When 4.6 입력을 모두 채우고 [등록 요청], Then POST /api/jobs 본문에 4.6 입력 필드가 있고 workDates는 선택한 날짜 배열이다', async () => {
+  it('[JOB-01] Given 등록 화면, When 4.6 입력을 모두 채우고 [등록], Then POST /api/jobs 본문에 4.6 입력 필드가 있고 workDates는 선택한 날짜 배열이다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
 
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
     expect(createBodies(fetchMock)[0]).toEqual({
@@ -198,37 +197,24 @@ describe('공고 등록 /jobs/new', () => {
     });
   });
 
-  it('[JOB-01] Given 응답 status PENDING이고 사진 없음, When 등록 성공, Then /my/jobs로 이동하고 토스트 "공고를 등록했어요. 관리자 승인 후 검색에 보여요."다', async () => {
+  it('[JOB-01] Given 올바르게 입력하고 사진 없음, When [등록], Then 토스트 "공고를 올렸어요"가 뜨고 /my/jobs로 이동한다', async () => {
     const user = setupUser();
     enter();
     await loaded();
 
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
-    expect(await screen.findByText(PENDING_TOAST)).toBeVisible();
+    expect(await screen.findByText('공고를 올렸어요')).toBeVisible();
     expect(currentLocation()).toBe('/my/jobs');
   });
 
-  it('[JOB-01] Given 응답 status OPEN, When 등록 성공, Then 토스트 "공고를 등록했어요"다', async () => {
-    const user = setupUser();
-    enter(newJobApi({ create: ok(201, { ...CREATED, status: 'OPEN' }) }));
-    await loaded();
-
-    await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
-
-    expect(await screen.findByText('공고를 등록했어요')).toBeVisible();
-    expect(screen.queryByText(PENDING_TOAST)).not.toBeInTheDocument();
-    expect(currentLocation()).toBe('/my/jobs');
-  });
-
-  it('[JOB-01] Given 필수 입력이 비어 있음, When [등록 요청], Then 요청하지 않고 필드 아래 필수 문구가 보이고 첫 오류 필드에 포커스가 간다', async () => {
+  it('[JOB-01] Given 필수 입력이 비어 있음, When [등록], Then 요청하지 않고 필드 아래 필수 문구가 보이고 첫 오류 필드에 포커스가 간다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
 
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     for (const label of [
       '제목',
@@ -247,31 +233,31 @@ describe('공고 등록 /jobs/new', () => {
     expect(createBodies(fetchMock)).toHaveLength(0);
   });
 
-  it('[JOB-01] (E-08) Given 작업일 0개, When [등록 요청], Then 달력 아래 "작업일을 1일 이상 고르세요."다', async () => {
+  it('[JOB-01] (E-08) Given 작업일 0개, When [등록], Then 달력 아래 "작업일을 1일 이상 고르세요."다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
 
     await fillAllButDates(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(calendar()).toHaveAccessibleDescription('작업일을 1일 이상 고르세요.');
     expect(createBodies(fetchMock)).toHaveLength(0);
   });
 
-  it('[JOB-01] (E-08) Given 작업일만 비어 있음, When [등록 요청], Then 달력 묶음에 포커스가 간다', async () => {
+  it('[JOB-01] (E-08) Given 작업일만 비어 있음, When [등록], Then 달력 묶음에 포커스가 간다', async () => {
     const user = setupUser();
     enter();
     await loaded();
 
     await fillAllButDates(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(calendar()).toHaveAccessibleDescription('작업일을 1일 이상 고르세요.');
     expect(calendar()).toHaveFocus();
   });
 
-  it('[JOB-01] Given 설명만 길이 한도를 넘음, When [등록 요청], Then 설명에 포커스가 간다', async () => {
+  it('[JOB-01] Given 설명만 길이 한도를 넘음, When [등록], Then 설명에 포커스가 간다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
@@ -280,7 +266,7 @@ describe('공고 등록 /jobs/new', () => {
     await user.clear(screen.getByLabelText(/^설명(선택)?$/));
     await user.click(screen.getByLabelText(/^설명(선택)?$/));
     await user.paste('가'.repeat(2001));
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveAccessibleDescription(
       '설명은 2,000자 이하로 입력하세요.',
@@ -289,7 +275,7 @@ describe('공고 등록 /jobs/new', () => {
     expect(screen.getByLabelText(/^설명(선택)?$/)).toHaveFocus();
   });
 
-  it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 fieldErrors에 workDates, When [등록 요청], Then 달력 아래 서버 문구가 보이고 입력값이 유지된다', async () => {
+  it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 fieldErrors에 workDates, When [등록], Then 달력 아래 서버 문구가 보이고 입력값이 유지된다', async () => {
     const user = setupUser();
     const serverMessage = '작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.';
     enter(
@@ -300,7 +286,7 @@ describe('공고 등록 /jobs/new', () => {
     await loaded();
 
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     await waitFor(() => expect(calendar()).toHaveAccessibleDescription(serverMessage));
     expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
@@ -308,7 +294,7 @@ describe('공고 등록 /jobs/new', () => {
     expect(currentLocation()).toBe('/jobs/new');
   });
 
-  it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 화면에 없는 field, When [등록 요청], Then 폼 상단 오류 박스 "입력값을 확인해 주세요."다', async () => {
+  it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 화면에 없는 field, When [등록], Then 폼 상단 오류 박스 "입력값을 확인해 주세요."다', async () => {
     const user = setupUser();
     enter(
       newJobApi({
@@ -318,7 +304,7 @@ describe('공고 등록 /jobs/new', () => {
     await loaded();
 
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
     expect(screen.queryByText('서버 문구')).not.toBeInTheDocument();
@@ -360,15 +346,15 @@ describe('공고 등록 /jobs/new', () => {
     expect(end).toHaveAccessibleDescription(END_TIME);
   });
 
-  it('[JOB-01] Given 입력을 모두 채움, When [등록 요청]이 진행 중, Then [등록 요청]과 [취소]가 비활성이다', async () => {
+  it('[JOB-01] Given 입력을 모두 채움, When [등록]이 진행 중, Then [등록]과 [취소]가 비활성이다', async () => {
     const user = setupUser();
     enter(newJobApi({ create: () => new Promise<Response>(() => {}) }));
     await loaded();
 
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '등록 요청' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: '등록' })).toBeDisabled());
     expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
   });
 
@@ -426,7 +412,7 @@ describe('공고 등록 /jobs/new 사진', () => {
       'jpg, jpeg, png 파일을 고르세요(확장자 대소문자 무관).',
     );
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
     expect(uploadedNames(fetchMock)).toEqual(['orchard.jpg']);
@@ -471,7 +457,7 @@ describe('공고 등록 /jobs/new 사진', () => {
 
     await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     await waitFor(() => expect(uploadedNames(fetchMock)).toEqual(['a.jpg']));
     expect(currentLocation()).toBe('/jobs/new');
@@ -479,7 +465,7 @@ describe('공고 등록 /jobs/new 사진', () => {
 
     await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
     expect(uploadedNames(fetchMock)).toEqual(['a.jpg', 'b.png']);
-    expect(screen.getByText(PENDING_TOAST)).toBeVisible();
+    expect(screen.getByText('공고를 올렸어요')).toBeVisible();
   });
 
   it('[JOB-02] Given 사진 2장 중 두 번째가 400 FILE_INVALID, When 업로드, Then 첫 사진은 그대로 두고 토스트 "사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요." 뒤 /jobs/:id/edit로 이동한다', async () => {
@@ -491,7 +477,7 @@ describe('공고 등록 /jobs/new 사진', () => {
 
     await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(await screen.findByText(PHOTO_FAILED_TOAST)).toBeVisible();
     expect(currentLocation()).toBe('/jobs/101/edit');
@@ -506,7 +492,7 @@ describe('공고 등록 /jobs/new 사진', () => {
 
     await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('a.jpg'), photo('b.png')]);
     await fillAll(user);
-    await user.click(screen.getByRole('button', { name: '등록 요청' }));
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(await screen.findByText(PHOTO_FAILED_TOAST)).toBeVisible();
     expect(currentLocation()).toBe('/jobs/101/edit');

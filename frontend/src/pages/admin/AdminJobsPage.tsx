@@ -18,7 +18,7 @@ import { JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 
 const ALL = 'ALL';
-const DEFAULT_STATUS = 'PENDING';
+const DEFAULT_STATUS = ALL;
 
 const SCHEMA: ListSchema = {
   fields: {

@@ -20,7 +20,6 @@ import { CARD, FORM_PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
-import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
@@ -37,8 +36,12 @@ import { JobNotFound } from './JobNotFound';
 import { isEntityId } from '../../lib/ids';
 
 const MY_JOBS = '/my/jobs';
-const LOCKED_STATUSES: readonly JobDetail['status'][] = ['CLOSED', 'COMPLETED', 'CANCELED'];
-const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않아요.';
+const LOCKED_STATUSES: readonly JobDetail['status'][] = [
+  'CLOSED',
+  'COMPLETED',
+  'CANCELED',
+  'HIDDEN',
+];
 const TEXT_FIELDS = [
   'title',
   'regionCode',
@@ -146,11 +149,9 @@ function JobEditForm({
   const toast = useToast();
   const formRef = useRef<HTMLFormElement>(null);
   const nextKey = useRef(0);
-  const [pending, setPending] = useState<PendingAction | null>(null);
   const [failed, setFailed] = useState<FailedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
-  const needsConfirm = job.status === 'OPEN' && job.hasActiveApplications !== true;
   const files = serverFiles(job);
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
@@ -220,14 +221,6 @@ function JobEditForm({
     }
   }
 
-  function request(action: PendingAction): void {
-    if (needsConfirm) {
-      setPending(action);
-      return;
-    }
-    run(action);
-  }
-
   function pick(picked: File[]): void {
     const errors = photoErrors(picked, files.length);
     picked.forEach((file, index) => {
@@ -238,7 +231,7 @@ function JobEditForm({
     });
     const valid = picked.filter((_file, index) => errors[index] === null);
     if (valid.length > 0) {
-      request({ kind: 'upload', files: valid });
+      run({ kind: 'upload', files: valid });
     }
   }
 
@@ -247,7 +240,7 @@ function JobEditForm({
     if (unchanged || !form.validateForSubmit(event.currentTarget)) {
       return;
     }
-    request({ kind: 'save', body });
+    run({ kind: 'save', body });
   }
 
   const items: AttachmentItem[] = [
@@ -266,7 +259,7 @@ function JobEditForm({
       setFailed((current) => current.filter((item) => item.key !== key));
       return;
     }
-    request({ kind: 'delete', fileId: file.id });
+    run({ kind: 'delete', fileId: file.id });
   }
 
   return (
@@ -305,23 +298,6 @@ function JobEditForm({
         </div>
       </form>
       {leaveGuard}
-      {pending !== null && (
-        <Modal
-          title={REAPPROVAL}
-          onClose={() => setPending(null)}
-          actions={
-            <Button
-              className="flex-1"
-              onClick={() => {
-                setPending(null);
-                run(pending);
-              }}
-            >
-              확인
-            </Button>
-          }
-        />
-      )}
     </>
   );
 }

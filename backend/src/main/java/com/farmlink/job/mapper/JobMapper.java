@@ -79,10 +79,10 @@ public interface JobMapper {
 
   JobView findForUpdate(@Param("id") Long id);
 
-  int updateStatus(
+  int hidePost(
       @Param("id") Long id,
-      @Param("status") JobStatus status,
-      @Param("rejectReason") String rejectReason,
+      @Param("reason") String reason,
+      @Param("adminId") Long adminId,
       @Param("now") LocalDateTime now);
 
   int cancelPost(

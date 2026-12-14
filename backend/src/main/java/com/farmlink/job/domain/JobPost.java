@@ -56,7 +56,7 @@ public class JobPost {
     post.description = description;
     post.firstWorkDate = firstWorkDate;
     post.lastWorkDate = lastWorkDate;
-    post.status = JobStatus.PENDING;
+    post.status = JobStatus.OPEN;
     post.createdAt = now;
     post.updatedAt = now;
     return post;
@@ -75,7 +75,6 @@ public class JobPost {
       String description,
       LocalDate firstWorkDate,
       LocalDate lastWorkDate,
-      JobStatus status,
       LocalDateTime now) {
     this.title = title;
     this.regionCode = regionCode;
@@ -89,7 +88,6 @@ public class JobPost {
     this.description = description;
     this.firstWorkDate = firstWorkDate;
     this.lastWorkDate = lastWorkDate;
-    this.status = status;
     this.updatedAt = now;
   }
 

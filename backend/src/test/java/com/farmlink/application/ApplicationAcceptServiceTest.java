@@ -71,8 +71,8 @@ class ApplicationAcceptServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"PENDING", "COMPLETED", "CANCELED"})
-  @DisplayName("[APP-02] PENDING·COMPLETED·CANCELED 공고의 지원을 수락하면 409 INVALID_STATE다")
+      names = {"HIDDEN", "COMPLETED", "CANCELED"})
+  @DisplayName("[APP-02] HIDDEN·COMPLETED·CANCELED 공고의 지원을 수락하면 409 INVALID_STATE다")
   void notAcceptableJobStatus(JobStatus jobStatus) {
     given(jobStatus, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
 

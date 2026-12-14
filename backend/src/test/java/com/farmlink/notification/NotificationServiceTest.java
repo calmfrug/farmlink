@@ -46,8 +46,7 @@ class NotificationServiceTest {
           Map.entry(NotificationType.APPLICATION_CANCELED_BY_WORKER, "\"%s\" 공고의 지원을 작업자가 취소했습니다."),
           Map.entry(NotificationType.APPLICATION_CANCELED_BY_POSTER, "\"%s\" 공고 지원을 구인자가 취소했습니다."),
           Map.entry(NotificationType.JOB_CANCELED, "\"%s\" 공고가 취소되어 지원도 함께 취소되었습니다."),
-          Map.entry(NotificationType.JOB_APPROVED, "\"%s\" 공고가 승인되어 모집을 시작했습니다."),
-          Map.entry(NotificationType.JOB_REJECTED, "\"%s\" 공고가 반려되었습니다. 사유를 확인하고 수정해 주세요."),
+          Map.entry(NotificationType.JOB_HIDDEN, "\"%s\" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요."),
           Map.entry(NotificationType.QUESTION_RECEIVED, "\"%s\" 공고에 새 문의가 들어왔습니다."),
           Map.entry(NotificationType.QUESTION_ANSWERED, "\"%s\" 공고 문의에 답변이 달렸습니다."),
           Map.entry(NotificationType.SETTLEMENT_PAID, "\"%s\" 공고의 정산이 지급 완료로 표시되었습니다."),
@@ -204,6 +203,6 @@ class NotificationServiceTest {
 
   private static NotificationRow row(long id, long memberId, LocalDateTime readAt) {
     return new NotificationRow(
-        id, memberId, NotificationType.JOB_APPROVED, "문구", 11L, null, readAt, NOW.minusDays(2));
+        id, memberId, NotificationType.JOB_CANCELED, "문구", 11L, null, readAt, NOW.minusDays(2));
   }
 }

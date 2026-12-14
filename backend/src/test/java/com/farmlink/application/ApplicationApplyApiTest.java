@@ -86,9 +86,9 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-01] PENDING 공고에 지원하면 404 NOT_FOUND다 (검사 1)")
+  @DisplayName("[APP-01] HIDDEN 공고에 지원하면 404 NOT_FOUND다 (검사 1)")
   void pendingJobIsNotFound() throws Exception {
-    long jobId = job("PENDING", today.plusDays(2));
+    long jobId = job("HIDDEN", today.plusDays(2));
 
     apply(jobId, worker)
         .andExpect(status().isNotFound())

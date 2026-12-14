@@ -50,7 +50,7 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-03] OPEN 공고를 비로그인이 조회하면 200이고 rejectReason, cancelReason, hasActiveApplications, myApplication은 null이다")
+      "[JOB-03] OPEN 공고를 비로그인이 조회하면 200이고 hiddenReason, cancelReason, hasActiveApplications, myApplication은 null이다")
   void anonymousSeesPublicFieldsOnly() throws Exception {
     long id = JobFixture.insert(jdbc, posterId, "OPEN");
 
@@ -59,16 +59,16 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(id))
         .andExpect(jsonPath("$.status").value("OPEN"))
-        .andExpect(jsonPath("$.rejectReason").value(nullValue()))
+        .andExpect(jsonPath("$.hiddenReason").value(nullValue()))
         .andExpect(jsonPath("$.cancelReason").value(nullValue()))
         .andExpect(jsonPath("$.hasActiveApplications").value(nullValue()))
         .andExpect(jsonPath("$.myApplication").value(nullValue()));
   }
 
   @Test
-  @DisplayName("[JOB-03] PENDING 공고를 작성자가 아닌 USER가 조회하면 404 NOT_FOUND다")
-  void pendingHiddenFromOtherUser() throws Exception {
-    long id = JobFixture.insert(jdbc, posterId, "PENDING");
+  @DisplayName("[JOB-03] HIDDEN 공고를 작성자가 아닌 USER가 조회하면 404 NOT_FOUND다")
+  void hiddenNotVisibleToOtherUser() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}", id).session(other))
@@ -77,9 +77,9 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] REJECTED 공고를 비로그인이 조회하면 404 NOT_FOUND다")
-  void rejectedHiddenFromAnonymous() throws Exception {
-    long id = JobFixture.insert(jdbc, posterId, "REJECTED");
+  @DisplayName("[JOB-03] HIDDEN 공고를 비로그인이 조회하면 404 NOT_FOUND다")
+  void hiddenNotVisibleToAnonymous() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}", id))
@@ -88,25 +88,26 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] PENDING 공고를 작성자가 조회하면 200이다")
-  void pendingVisibleToPoster() throws Exception {
-    long id = JobFixture.insert(jdbc, posterId, "PENDING");
+  @DisplayName("[JOB-03] HIDDEN 공고를 작성자가 조회하면 200이고 hiddenReason이 있다")
+  void hiddenVisibleToPoster() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}", id).session(poster))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("PENDING"));
+        .andExpect(jsonPath("$.status").value("HIDDEN"))
+        .andExpect(jsonPath("$.hiddenReason").value("사진이 부족합니다."));
   }
 
   @Test
-  @DisplayName("[JOB-03] REJECTED 공고를 관리자가 조회하면 200이고 rejectReason이 채워진다")
-  void rejectedVisibleToAdminWithReason() throws Exception {
-    long id = JobFixture.insert(jdbc, posterId, "REJECTED");
+  @DisplayName("[JOB-03] HIDDEN 공고를 관리자가 조회하면 200이고 hiddenReason이 채워진다")
+  void hiddenVisibleToAdminWithReason() throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}", id).session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.rejectReason").value("사진이 부족합니다."));
+        .andExpect(jsonPath("$.hiddenReason").value("사진이 부족합니다."));
   }
 
   @Test

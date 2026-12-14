@@ -90,8 +90,8 @@ class JobDeleteServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"CLOSED", "COMPLETED", "CANCELED"})
-  @DisplayName("[JOB-01] (E-13) CLOSED·COMPLETED·CANCELED 공고를 삭제하면 409 INVALID_STATE다")
+      names = {"CLOSED", "COMPLETED", "CANCELED", "HIDDEN"})
+  @DisplayName("[JOB-01] (E-13) CLOSED·COMPLETED·CANCELED·HIDDEN 공고를 삭제하면 409 INVALID_STATE다")
   void nonDeletableStatusIsConflict(JobStatus status) {
     when(post.getStatus()).thenReturn(status);
 
@@ -103,8 +103,8 @@ class JobDeleteServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"PENDING", "REJECTED", "OPEN"})
-  @DisplayName("[JOB-01] (E-13) 지원 이력이 없는 PENDING·REJECTED·OPEN 공고는 사진 이름을 읽고 행을 지운 뒤 이벤트를 발행한다")
+      names = {"OPEN"})
+  @DisplayName("[JOB-01] (E-13) 지원 이력이 없는 OPEN 공고는 사진 이름을 읽고 행을 지운 뒤 이벤트를 발행한다")
   void deletesAndPublishes(JobStatus status) {
     when(post.getStatus()).thenReturn(status);
     when(checker.hasAnyApplication(JOB_ID)).thenReturn(false);

@@ -20,12 +20,11 @@ import {
 
 describe('labels', () => {
   it.each([
-    ['공고', 'PENDING', '승인 대기', 'warning', JOB_STATUS],
     ['공고', 'OPEN', '모집중', 'success', JOB_STATUS],
     ['공고', 'CLOSED', '마감', 'neutral', JOB_STATUS],
     ['공고', 'COMPLETED', '완료', 'accent', JOB_STATUS],
-    ['공고', 'REJECTED', '반려', 'danger', JOB_STATUS],
     ['공고', 'CANCELED', '취소', 'neutral', JOB_STATUS],
+    ['공고', 'HIDDEN', '내림', 'danger', JOB_STATUS],
     ['지원', 'APPLIED', '신청', 'warning', APPLICATION_STATUS],
     ['지원', 'ACCEPTED', '수락', 'success', APPLICATION_STATUS],
     ['지원', 'REJECTED', '거절', 'danger', APPLICATION_STATUS],
@@ -60,6 +59,10 @@ describe('labels', () => {
       expect(map[value]).toEqual({ label, tone });
     },
   );
+
+  it('[JOB-03] Given 공고 상태 배지 목록, When 라벨 표를 확인, Then PENDING·REJECTED 공고 라벨은 없다', () => {
+    expect(Object.keys(JOB_STATUS)).toEqual(['OPEN', 'CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN']);
+  });
 
   it.each([
     ['지원 취소 주체', 'APPLICANT', '본인', CANCELED_BY],

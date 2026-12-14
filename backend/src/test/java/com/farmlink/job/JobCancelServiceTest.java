@@ -90,7 +90,7 @@ class JobCancelServiceTest {
     InOrder order = inOrder(mapper, publisher);
     order.verify(mapper).cancelPost(JOB_ID, REASON, NOW);
     order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, NOW, REASON));
-    verify(mapper, never()).updateStatus(any(), any(), any(), any());
+    verify(mapper, never()).hidePost(any(), any(), any(), any());
   }
 
   @ParameterizedTest
@@ -111,8 +111,8 @@ class JobCancelServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"REJECTED", "COMPLETED", "CANCELED"})
-  @DisplayName("[JOB-05] REJECTED·COMPLETED·CANCELED 공고를 취소하면 409 INVALID_STATE다")
+      names = {"HIDDEN", "COMPLETED", "CANCELED"})
+  @DisplayName("[JOB-05] HIDDEN·COMPLETED·CANCELED 공고를 취소하면 409 INVALID_STATE다")
   void nonCancelableStatusIsConflict(JobStatus status) {
     when(post.getStatus()).thenReturn(status);
     when(post.getLastWorkDate()).thenReturn(TODAY.plusDays(3));

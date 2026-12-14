@@ -99,10 +99,11 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(required(schemas, "JobSummary"))
         .contains(
             "id", "title", "status", "firstWorkDate", "lastWorkDate", "dailyWage", "createdAt")
-        .doesNotContain("thumbnailFileId", "posterAvgRating", "editable", "deletable");
+        .doesNotContain(
+            "thumbnailFileId", "posterAvgRating", "editable", "deletable", "hiddenReason");
     assertThat(required(schemas, "JobDetail"))
         .contains("id", "status", "firstWorkDate", "lastWorkDate", "poster", "files", "workDates")
-        .doesNotContain("myApplication", "rejectReason", "hasActiveApplications");
+        .doesNotContain("myApplication", "hiddenReason", "hasActiveApplications");
     assertThat(required(schemas, "JobFileItem"))
         .containsExactlyInAnyOrder("id", "originalName", "contentType", "sizeBytes");
     assertThat(required(schemas, "JobPosterSummary")).contains("id", "name", "completedCount");

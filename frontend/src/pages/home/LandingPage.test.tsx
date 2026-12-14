@@ -147,10 +147,20 @@ describe('LandingPage', () => {
 
     const hidden = Array.from(main.querySelectorAll('[aria-hidden="true"]'));
     const text = hidden.map((element) => element.textContent).join(' ');
-    for (const label of ['2026년 12월', '승인 대기', '모집중', '지원하기', '지원했어요', '신청']) {
+    for (const label of ['2026년 12월', '모집중', '지원하기', '지원했어요', '신청']) {
       expect(text).toContain(label);
     }
+    expect(text).not.toContain('승인 대기');
     expect(document.querySelector('img, picture, svg, video, canvas, [role="img"]')).toBeNull();
+  });
+
+  it('[JOB-01] Given 랜딩 페이지, When 구인자 섹션, Then 미리보기 배지가 "모집중"이고 "승인 대기"는 없다', async () => {
+    await renderLanding();
+    const poster = within(screen.getByRole('main'));
+
+    expect(poster.getAllByText('모집중').length).toBeGreaterThan(0);
+    expect(poster.queryByText('승인 대기')).not.toBeInTheDocument();
+    expect(poster.getByText(/올리면 바로 게시되고/)).toBeInTheDocument();
   });
 
   it('(ID 없음) Given prefers-reduced-motion: reduce, When 렌더, Then 요소가 처음부터 보이는 상태다', async () => {

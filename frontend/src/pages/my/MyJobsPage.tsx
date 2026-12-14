@@ -101,30 +101,39 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
     });
   }
   return (
-    <tr>
-      <Td>
-        <Link to={`/jobs/${job.id}`} className={LINK}>
-          {job.title}
-        </Link>
-      </Td>
-      <Td>
-        <Badge {...JOB_STATUS[job.status]} />
-      </Td>
-      <Td>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
-      <Td>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
-      <Td>{formatWon(job.dailyWage ?? 0)}</Td>
-      <Td>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
-      <Td>
-        <div className="flex flex-wrap items-center gap-2">
-          {actions.applicants && (
-            <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
-              지원자 관리
-            </LinkButton>
-          )}
-          <RowMenu items={menuItems} />
-        </div>
-      </Td>
-    </tr>
+    <>
+      <tr>
+        <Td>
+          <Link to={`/jobs/${job.id}`} className={LINK}>
+            {job.title}
+          </Link>
+        </Td>
+        <Td>
+          <Badge {...JOB_STATUS[job.status]} />
+        </Td>
+        <Td>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
+        <Td>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
+        <Td>{formatWon(job.dailyWage ?? 0)}</Td>
+        <Td>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
+        <Td>
+          <div className="flex flex-wrap items-center gap-2">
+            {actions.applicants && (
+              <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
+                지원자 관리
+              </LinkButton>
+            )}
+            <RowMenu items={menuItems} />
+          </div>
+        </Td>
+      </tr>
+      {job.status === 'HIDDEN' && (
+        <tr>
+          <Td colSpan={7}>
+            <p className="text-sm text-fg-neutral-muted">{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</p>
+          </Td>
+        </tr>
+      )}
+    </>
   );
 }
 

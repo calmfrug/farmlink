@@ -25,12 +25,6 @@ type PickedPhoto = { key: string; file: File };
 
 const MY_JOBS = '/my/jobs';
 
-function createdMessage(job: JobDetail): string {
-  return job.status === 'OPEN'
-    ? '공고를 등록했어요'
-    : '공고를 등록했어요. 관리자 승인 후 검색에 보여요.';
-}
-
 async function uploadInOrder(jobId: number, files: readonly File[]): Promise<number> {
   let failed = 0;
   for (const file of files) {
@@ -95,7 +89,7 @@ export function JobNewPage() {
       leave(`/jobs/${job.id}/edit`);
       return;
     }
-    toast.show(createdMessage(job));
+    toast.show('공고를 올렸어요');
     leave(MY_JOBS);
   }
 
@@ -136,7 +130,7 @@ export function JobNewPage() {
             취소
           </Button>
           <Button pending={busy} type="submit" size="lg" className="flex-1" disabled={busy}>
-            등록 요청
+            등록
           </Button>
         </div>
       </form>

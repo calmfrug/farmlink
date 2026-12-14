@@ -49,7 +49,7 @@ const DETAIL = {
     { id: 56, originalName: 'road.png', contentType: 'image/png', sizeBytes: 2000 },
   ],
   poster: { id: 12, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
-  rejectReason: null,
+  hiddenReason: null,
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: null,
@@ -207,13 +207,13 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
 
-  it('[APP-01] Given 본인 공고 REJECTED, When 렌더, Then rejectReason 안내 박스와 [수정] 링크가 보인다', async () => {
+  it('[JOB-03] Given 작성자가 보는 HIDDEN 공고, When 렌더, Then 한 박스에 "관리자가 내린 공고예요."와 "내린 사유: …"가 보이고 [수정]이 없다', async () => {
     enter(
       detailApi({
         detail: ok(200, {
           ...OWN,
-          status: 'REJECTED',
-          rejectReason: '작업 내용을 구체적으로 적어 주세요.',
+          status: 'HIDDEN',
+          hiddenReason: '작업 내용을 구체적으로 적어 주세요.',
         }),
       }),
     );
@@ -221,8 +221,12 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
 
     const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
 
-    expect(guide.getByText('반려 사유: 작업 내용을 구체적으로 적어 주세요.')).toBeVisible();
-    expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+    expect(guide.getByText('관리자가 내린 공고예요.')).toBeVisible();
+    expect(guide.getByText('내린 사유: 작업 내용을 구체적으로 적어 주세요.')).toBeVisible();
+    expect(guide.getByText('관리자가 내린 공고예요.').parentElement).toContainElement(
+      guide.getByText('내린 사유: 작업 내용을 구체적으로 적어 주세요.'),
+    );
+    expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
   });
 
   it('[APP-01] Given 본인 공고 CANCELED, When 렌더, Then cancelReason 안내 박스가 보이고 [수정]이 없다', async () => {
@@ -239,15 +243,12 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(screen.queryByRole('link', { name: '수정' })).not.toBeInTheDocument();
   });
 
-  it.each(['PENDING', 'OPEN'])(
-    '[APP-01] Given 본인 공고 %s, When 렌더, Then [수정]이 보인다',
-    async (status) => {
-      enter(detailApi({ detail: ok(200, { ...OWN, status }) }));
-      await loaded();
+  it('[APP-01] Given 본인 공고 OPEN, When 렌더, Then [수정]이 보인다', async () => {
+    enter(detailApi({ detail: ok(200, { ...OWN, status: 'OPEN' }) }));
+    await loaded();
 
-      expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
-    },
-  );
+    expect(screen.getByRole('link', { name: '수정' })).toHaveAttribute('href', '/jobs/101/edit');
+  });
 
   it('[APP-01] Given myApplication.status APPLIED, When 렌더, Then [지원 취소]가 보인다 (판정 4)', async () => {
     enter(

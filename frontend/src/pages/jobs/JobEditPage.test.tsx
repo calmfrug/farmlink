@@ -13,7 +13,6 @@ import {
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
 
-const REAPPROVAL = '저장하면 승인 대기로 돌아가고 승인 전까지 검색에 보이지 않아요.';
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 const FILE_INVALID =
   '올리지 못한 사진이에요. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인해 주세요.';
@@ -44,7 +43,7 @@ const DETAIL = {
   dailyWage: 120000,
   headcount: 3,
   remainingHeadcount: 3,
-  status: 'PENDING',
+  status: 'OPEN',
   posterId: 1,
   posterName: '김농부',
   posterGradeCode: 'SPROUT',
@@ -60,7 +59,7 @@ const DETAIL = {
   workDates: ['2026-12-15', '2026-12-17'],
   files: [{ id: 55, originalName: 'orchard.jpg', contentType: 'image/jpeg', sizeBytes: 1000 }],
   poster: { id: 1, name: '김농부', gradeCode: 'SPROUT', avgRating: null, completedCount: 0 },
-  rejectReason: null,
+  hiddenReason: null,
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: false,
@@ -155,10 +154,6 @@ function fileItem(name: string): HTMLElement {
   return item;
 }
 
-function dialog(): HTMLElement {
-  return screen.getByRole('alertdialog', { name: REAPPROVAL });
-}
-
 async function changeTitle(user: UserEvent, title: string): Promise<void> {
   await user.clear(screen.getByLabelText('제목'));
   await user.type(screen.getByLabelText('제목'), title);
@@ -225,7 +220,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('link', { name: '목록으로' })).toHaveAttribute('href', '/jobs');
   });
 
-  it.each(['CLOSED', 'COMPLETED', 'CANCELED'])(
+  it.each(['CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN'])(
     '[JOB-01] Given status %s, When 렌더, Then 폼 대신 "수정할 수 없는 상태예요."와 /my/jobs 링크다',
     async (status) => {
       enter(editApi({ detail: ok(200, { ...DETAIL, status }) }));
@@ -329,7 +324,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
   });
 });
 
-describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
+describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
@@ -342,45 +337,35 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
 
   const OPEN_IDLE = { ...DETAIL, status: 'OPEN', hasActiveApplications: false };
 
-  it('[JOB-01] (E-04) Given status OPEN, hasActiveApplications false, When [저장], Then 재승인 확인 모달(4.7 문구)이 뜨고 확인해야 PATCH를 보낸다. 취소하면 요청하지 않는다', async () => {
+  it('[JOB-01] Given status OPEN, hasActiveApplications false, When [저장], Then 확인 모달 없이 PATCH를 보낸다', async () => {
     const user = setupUser();
     const { fetchMock } = enter(editApi({ detail: ok(200, OPEN_IDLE) }));
     await loaded();
 
     await changeTitle(user, '배 수확 일손 구합니다');
     await user.click(screen.getByRole('button', { name: '저장' }));
-    await user.click(within(dialog()).getByRole('button', { name: '취소' }));
-
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(patchBodies(fetchMock)).toEqual([]);
-
-    await user.click(screen.getByRole('button', { name: '저장' }));
-    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
 
     await waitFor(() =>
       expect(patchBodies(fetchMock)).toEqual([{ title: '배 수확 일손 구합니다' }]),
     );
+    expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
-  it('[JOB-02] (E-04) Given status OPEN, hasActiveApplications false, When 사진 추가와 [x] 삭제, Then 각각 재승인 확인 모달 뒤에만 요청한다', async () => {
+  it('[JOB-02] Given status OPEN, hasActiveApplications false, When 사진 추가와 [x] 삭제, Then 확인 모달 없이 바로 요청한다', async () => {
     const user = setupUser();
     const { fetchMock } = enter(editApi({ detail: ok(200, OPEN_IDLE) }));
     await loaded();
 
     await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('road.png')]);
-    expect(dialog()).toBeVisible();
-    expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(0);
-    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     await waitFor(() => expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1));
+    expect(queryAnyDialog()).not.toBeInTheDocument();
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled(),
     );
     await user.click(screen.getByRole('button', { name: 'orchard.jpg 삭제' }));
-    expect(dialog()).toBeVisible();
-    expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(0);
-    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     await waitFor(() => expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(1));
+    expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
   const OPEN_ACTIVE = { ...DETAIL, status: 'OPEN', hasActiveApplications: true };
@@ -397,7 +382,6 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
 
     await changeTitle(user, '배 수확 일손 구합니다');
     await user.click(screen.getByRole('button', { name: '저장' }));
-    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
 
     await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
@@ -418,7 +402,6 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
 
     await changeTitle(user, '배 수확 일손 구합니다');
     await user.upload(screen.getByLabelText(/^사진(선택)?$/), [photo('road.png')]);
-    await user.click(within(dialog()).getByRole('button', { name: '확인' }));
     await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
     await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled());
 
@@ -428,21 +411,6 @@ describe('공고 수정 /jobs/:id/edit 재승인 확인 (E-04)', () => {
     await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
     expect(patchBodies(fetchMock)[0]).toEqual({ description: '점심 제공 추가' });
   });
-
-  it.each(['PENDING', 'REJECTED'])(
-    '[JOB-01] (E-04) Given status %s, When [저장], Then 재승인 모달 없이 PATCH를 보낸다',
-    async (status) => {
-      const user = setupUser();
-      const { fetchMock } = enter(editApi({ detail: ok(200, { ...DETAIL, status }) }));
-      await loaded();
-
-      await changeTitle(user, '배 수확 일손 구합니다');
-      await user.click(screen.getByRole('button', { name: '저장' }));
-
-      await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
-      expect(queryAnyDialog()).not.toBeInTheDocument();
-    },
-  );
 });
 
 describe('공고 수정 /jobs/:id/edit 사진', () => {

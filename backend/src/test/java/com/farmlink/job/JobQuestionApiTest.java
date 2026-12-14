@@ -137,9 +137,9 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-06] PENDING 공고에 작성자가 아닌 회원이 목록 조회와 문의 등록을 하면 둘 다 404 NOT_FOUND다")
+  @DisplayName("[JOB-06] HIDDEN 공고에 작성자가 아닌 회원이 목록 조회와 문의 등록을 하면 둘 다 404 NOT_FOUND다")
   void pendingJobIsNotFoundForStranger() throws Exception {
-    long jobId = job("PENDING");
+    long jobId = job("HIDDEN");
 
     mockMvc
         .perform(get("/api/jobs/{id}/questions", jobId).session(asker))
@@ -376,8 +376,8 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-06] 문의만 있는 OPEN 공고의 제목을 구인자가 고치면 진행 중 지원이 없는 수정으로 PENDING이 된다 (E-18)")
-  void editingJobWithOnlyQuestionsGoesPending() throws Exception {
+  @DisplayName("[JOB-06] 문의만 있는 OPEN 공고의 제목을 구인자가 고치면 200이고 OPEN을 유지한다 (E-18)")
+  void editingJobWithOnlyQuestionsStaysOpen() throws Exception {
     long jobId = job("OPEN");
     question(jobId, askerId, NOW_KST.minusDays(1));
 
@@ -388,10 +388,10 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\":\"사과 수확 일손 다시 구합니다\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.status").value("PENDING"));
+        .andExpect(jsonPath("$.status").value("OPEN"));
 
     assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
-        .isEqualTo("PENDING");
+        .isEqualTo("OPEN");
   }
 
   @Test

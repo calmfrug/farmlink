@@ -101,7 +101,7 @@ class JobUpdateServiceTest {
             new JobViewRow(
                 JOB_ID,
                 POSTER_ID,
-                JobStatus.PENDING,
+                JobStatus.OPEN,
                 TODAY.plusDays(10),
                 TODAY.plusDays(10),
                 MemberStatus.ACTIVE));
@@ -110,31 +110,20 @@ class JobUpdateServiceTest {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-04) 진행 중 지원이 없는 OPEN 공고에 기존과 같은 title을 보내면 PENDING이 된다")
-  void sameTitleStillBecomesPending() {
+  @DisplayName(
+      "[JOB-01] 진행 중 지원이 없는 OPEN 공고를 수정하면 job_post FOR UPDATE만 잡고 구인자 member 잠금이나 기존 작업일 재검사 없이 저장한다")
+  void updateLocksOnlyJobPost() {
     when(post.getStatus()).thenReturn(JobStatus.OPEN);
     when(checker.hasActiveApplication(JOB_ID)).thenReturn(false);
 
     service.update(JOB_ID, POSTER_ID, request("title", "사과 수확 일손"));
 
-    verifyAppliedStatus(JobStatus.PENDING);
-    verify(mapper).updatePost(post);
-  }
-
-  @Test
-  @DisplayName("[JOB-01] 수정으로 PENDING이 되면 job_post FOR UPDATE, 구인자 member FOR SHARE 순서로 잠근다")
-  void updateLocksJobPostThenPoster() {
-    when(post.getStatus()).thenReturn(JobStatus.OPEN);
-    when(checker.hasActiveApplication(JOB_ID)).thenReturn(false);
-
-    service.update(JOB_ID, POSTER_ID, request("title", "사과 수확 일손"));
-
-    InOrder order = inOrder(mapper, memberService);
+    InOrder order = inOrder(mapper);
     order.verify(mapper).findPostForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(POSTER_ID), POSTER_ID);
     order.verify(mapper).updatePost(post);
-    verify(mapper).findPostForUpdate(any());
-    verify(memberService).lockForShare(any(), any());
+    verifyApplied();
+    verify(memberService, never()).lockForShare(any(), any());
+    verify(mapper, times(1)).findWorkDates(JOB_ID);
   }
 
   @ParameterizedTest(name = "{0}")
@@ -165,8 +154,9 @@ class JobUpdateServiceTest {
   @ParameterizedTest
   @EnumSource(
       value = JobStatus.class,
-      names = {"CLOSED", "COMPLETED", "CANCELED"})
-  @DisplayName("[JOB-01] (E-04) CLOSED·COMPLETED·CANCELED 공고의 description을 수정하면 409 INVALID_STATE다")
+      names = {"CLOSED", "COMPLETED", "CANCELED", "HIDDEN"})
+  @DisplayName(
+      "[JOB-01] (E-04) CLOSED·COMPLETED·CANCELED·HIDDEN 공고의 description을 수정하면 409 INVALID_STATE다")
   void uneditableStatusIsConflict(JobStatus status) {
     when(post.getStatus()).thenReturn(status);
 
@@ -177,14 +167,14 @@ class JobUpdateServiceTest {
 
   @Test
   @DisplayName(
-      "[JOB-01] (E-04) 진행 중 지원이 있는 OPEN 공고의 description 수정은 OPEN을 유지하고 구인자 잠금을 하지 않고 작업일은 응답용으로 한 번만 읽는다")
-  void descriptionOnlyKeepsOpenWithoutReapprovalChecks() {
+      "[JOB-01] (E-04) 진행 중 지원이 있는 OPEN 공고의 description 수정은 구인자 잠금을 하지 않고 작업일은 응답용으로 한 번만 읽는다")
+  void descriptionOnlyWithActiveApplication() {
     when(post.getStatus()).thenReturn(JobStatus.OPEN);
     when(checker.hasActiveApplication(JOB_ID)).thenReturn(true);
 
     service.update(JOB_ID, POSTER_ID, request("description", "설명"));
 
-    verifyAppliedStatus(JobStatus.OPEN);
+    verifyApplied();
     verify(memberService, never()).lockForShare(any(), any());
     verify(mapper, times(1)).findWorkDates(JOB_ID);
   }
@@ -210,23 +200,11 @@ class JobUpdateServiceTest {
     verify(mapper, never()).deleteWorkDates(any());
   }
 
-  private void verifyAppliedStatus(JobStatus expected) {
+  private void verifyApplied() {
     verify(post)
         .applyEdit(
-            any(),
-            any(),
-            any(),
-            any(),
-            any(),
-            any(),
-            any(),
-            anyInt(),
-            anyInt(),
-            any(),
-            any(),
-            any(),
-            eq(expected),
-            eq(NOW));
+            any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(), any(),
+            any(), eq(NOW));
   }
 
   private void assertInvalidState(JobUpdateRequest request) {

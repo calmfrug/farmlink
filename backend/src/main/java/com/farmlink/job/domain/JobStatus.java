@@ -1,14 +1,13 @@
 package com.farmlink.job.domain;
 
 public enum JobStatus {
-  PENDING,
-  REJECTED,
   OPEN,
   CLOSED,
   COMPLETED,
-  CANCELED;
+  CANCELED,
+  HIDDEN;
 
   public boolean isEditable() {
-    return this == PENDING || this == REJECTED || this == OPEN;
+    return this == OPEN;
   }
 }

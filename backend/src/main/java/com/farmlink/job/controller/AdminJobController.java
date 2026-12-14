@@ -45,17 +45,12 @@ public class AdminJobController {
     return jobService.get(id, login.id(), true);
   }
 
-  @PostMapping("/api/admin/jobs/{id}/approve")
-  JobDetail approve(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
-    return jobService.approve(id, login.id());
-  }
-
-  @PostMapping("/api/admin/jobs/{id}/reject")
-  JobDetail reject(
+  @PostMapping("/api/admin/jobs/{id}/hide")
+  JobDetail hide(
       @PathVariable Long id,
       @Valid @RequestBody ReasonRequest request,
       @AuthenticationPrincipal LoginMember login) {
-    return jobService.reject(id, request, login.id());
+    return jobService.hide(id, request, login.id());
   }
 
   @DeleteMapping("/api/admin/jobs/{id}/questions/{questionId}")

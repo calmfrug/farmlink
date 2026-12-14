@@ -71,7 +71,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"PENDING", "REJECTED", "OPEN"})
+  @ValueSource(strings = {"OPEN"})
   @DisplayName(
       "[JOB-01] (E-13) 지원 이력이 없는 공고를 작성자가 삭제하면 204이고 job_post·job_post_date·job_post_file 행이 없다")
   void deletesRows(String jobStatus) throws Exception {
@@ -124,9 +124,9 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (D12) 다른 회원의 REJECTED 공고를 삭제하면 404 NOT_FOUND이고 공고가 남는다")
-  void otherMemberRejectedIsNotFound() throws Exception {
-    long id = job("REJECTED");
+  @DisplayName("[JOB-01] (D12) 다른 회원의 HIDDEN 공고를 삭제하면 404 NOT_FOUND이고 공고가 남는다")
+  void otherMemberHiddenIsNotFound() throws Exception {
+    long id = job("HIDDEN");
 
     remove(id, other)
         .andExpect(status().isNotFound())

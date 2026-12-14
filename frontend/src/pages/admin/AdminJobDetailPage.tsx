@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { Callout } from '../../../seed-design/ui/callout';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import {
   useAdminJob,
-  useApproveJob,
+  useHideJob,
   jobKey,
   useDeleteQuestionByAdmin,
-  useRejectJob,
 } from '../../api/hooks/useAdminJobs';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
@@ -15,61 +14,26 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
 import { LINK, PAGE } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
-import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { CARD, JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
-import { jobActions } from './jobActions';
+import { canHideJob } from './jobActions';
 import { isEntityId } from '../../lib/ids';
 
 const LIST_PATH = '/admin/jobs';
-const LATE_APPROVAL = '첫 작업일이 지나 승인할 수 없어요. 반려해 주세요.';
-
-function ApproveModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
-  const navigate = useNavigate();
-  const approve = useApproveJob(jobId);
-  return (
-    <Modal
-      title="공고를 승인할까요?"
-      cancelLabel="닫기"
-      closeDisabled={approve.isPending}
-      onClose={onClose}
-      actions={
-        <Button
-          pending={approve.isPending}
-          className="flex-1"
-          disabled={approve.isPending}
-          onClick={() =>
-            void approve
-              .mutateAsync()
-              .then(() => navigate(LIST_PATH))
-              .catch(() => undefined)
-              .finally(onClose)
-          }
-        >
-          승인
-        </Button>
-      }
-    />
-  );
-}
-
-function RejectModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
-  const navigate = useNavigate();
-  const reject = useRejectJob(jobId);
+function HideModal({ jobId, onClose }: { jobId: number; onClose: () => void }) {
+  const hide = useHideJob(jobId);
   return (
     <ReasonModal
-      title="공고를 반려할까요?"
-      label="반려 사유"
+      title="공고를 내릴까요?"
+      description="내리면 작성자 말고는 볼 수 없고, 진행 중인 지원과 제안은 모두 취소돼요. 되돌릴 수 없어요."
+      label="내린 사유"
       mode="required"
-      confirmLabel="반려"
-      pending={reject.isPending}
+      confirmLabel="내리기"
+      pending={hide.isPending}
       onConfirm={(reason, options) =>
-        void reject.mutateAsync(reason).then(() => {
-          options.onSuccess();
-          return navigate(LIST_PATH);
-        }, options.onError)
+        void hide.mutateAsync(reason).then(options.onSuccess, options.onError)
       }
       onClose={onClose}
     />
@@ -77,31 +41,23 @@ function RejectModal({ jobId, onClose }: { jobId: number; onClose: () => void })
 }
 
 function Decision({ job }: { job: JobDetail }) {
-  const [dialog, setDialog] = useState<'approve' | 'reject' | null>(null);
-  const actions = jobActions(job, todayKst());
-  if (actions.approve === 'hidden' && !actions.reject) {
+  const [open, setOpen] = useState(false);
+  if (!canHideJob(job, todayKst())) {
     return null;
   }
   return (
     <section aria-label="처리" className={`${CARD} flex flex-col items-start gap-3`}>
-      <div className="flex gap-2">
-        <Button disabled={actions.approve === 'disabled'} onClick={() => setDialog('approve')}>
-          승인
-        </Button>
-        <Button variant="danger" onClick={() => setDialog('reject')}>
-          반려
-        </Button>
-      </div>
-      {actions.approve === 'disabled' && <p className="text-sm text-danger">{LATE_APPROVAL}</p>}
-      {dialog === 'approve' && <ApproveModal jobId={job.id} onClose={() => setDialog(null)} />}
-      {dialog === 'reject' && <RejectModal jobId={job.id} onClose={() => setDialog(null)} />}
+      <Button variant="danger" onClick={() => setOpen(true)}>
+        내리기
+      </Button>
+      {open && <HideModal jobId={job.id} onClose={() => setOpen(false)} />}
     </section>
   );
 }
 
 function Reasons({ job }: { job: JobDetail }) {
   const lines = [
-    job.rejectReason ? { tone: 'critical' as const, text: `반려 사유: ${job.rejectReason}` } : null,
+    job.hiddenReason ? { tone: 'critical' as const, text: `내린 사유: ${job.hiddenReason}` } : null,
     job.cancelReason ? { tone: 'neutral' as const, text: `취소 사유: ${job.cancelReason}` } : null,
   ].filter((line) => line !== null);
   if (lines.length === 0) {

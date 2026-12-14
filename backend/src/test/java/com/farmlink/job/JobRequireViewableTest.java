@@ -55,9 +55,9 @@ class JobRequireViewableTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] PENDING 공고는 작성자와 관리자 Viewer는 JobView를 받고 다른 USER는 404 NOT_FOUND다")
+  @DisplayName("[JOB-03] HIDDEN 공고는 작성자와 관리자 Viewer는 JobView를 받고 다른 USER는 404 NOT_FOUND다")
   void pendingOnlyForPosterAndAdmin() {
-    long id = insert("PENDING");
+    long id = insert("HIDDEN");
 
     assertThat(service.requireViewable(id, new Viewer(posterId, false)).id()).isEqualTo(id);
     assertThat(service.requireViewable(id, new Viewer(adminId, true)).id()).isEqualTo(id);

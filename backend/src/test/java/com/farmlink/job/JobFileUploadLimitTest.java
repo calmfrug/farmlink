@@ -62,7 +62,7 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
         JobFixture.insert(
             jdbc,
             posterId,
-            "PENDING",
+            "OPEN",
             LocalDateTime.of(2031, 3, 1, 9, 0),
             List.of(LocalDate.now().plusDays(10)));
     send(HttpRequest.newBuilder(uri("/api/auth/csrf")).GET());

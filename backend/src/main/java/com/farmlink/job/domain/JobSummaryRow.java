@@ -25,4 +25,5 @@ public record JobSummaryRow(
     long posterRatingSum,
     int posterReviewCount,
     Long thumbnailFileId,
-    LocalDateTime createdAt) {}
+    LocalDateTime createdAt,
+    String hiddenReason) {}

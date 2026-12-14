@@ -115,11 +115,21 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 첫 작업일이 지난 PENDING, REJECTED, CANCELED, COMPLETED 공고는 배치 실행 뒤 상태가 바뀌지 않는다")
+  @DisplayName("[BAT-01] V20으로 OPEN이 된 옛 PENDING 공고(첫 작업일이 지남)는 일 배치 뒤 CLOSED가 된다")
+  void legacyPendingConvertedToOpenIsClosed() {
+    long migrated = job("OPEN", TARGET.minusDays(5));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(jobStatus(migrated)).isEqualTo("CLOSED");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 첫 작업일이 지난 HIDDEN, CANCELED, COMPLETED 공고는 배치 실행 뒤 상태가 바뀌지 않는다")
   void otherStatusesAreNotClosed() {
     long closing = job("OPEN", TARGET.minusDays(1));
-    long pending = job("PENDING", TARGET.minusDays(1));
-    long rejected = job("REJECTED", TARGET.minusDays(1));
+    long hidden = job("HIDDEN", TARGET.minusDays(1));
     long canceled = job("CANCELED", TARGET.minusDays(1));
     long completed = job("COMPLETED", TARGET.minusDays(1));
 
@@ -127,8 +137,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(jobStatus(closing)).isEqualTo("CLOSED");
-    assertThat(jobStatus(pending)).isEqualTo("PENDING");
-    assertThat(jobStatus(rejected)).isEqualTo("REJECTED");
+    assertThat(jobStatus(hidden)).isEqualTo("HIDDEN");
     assertThat(jobStatus(canceled)).isEqualTo("CANCELED");
     assertThat(jobStatus(completed)).isEqualTo("COMPLETED");
   }
@@ -322,15 +331,13 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] (E-14) 첫 작업일이 지난 PENDING·REJECTED 공고는 cancelAppliedOfStartedJobs의 대상 공고 id 목록에 들지 않는다")
-  void pendingAndRejectedJobsAreNotTargets() {
+      "[BAT-01] (E-14) 첫 작업일이 지난 HIDDEN 공고는 cancelAppliedOfStartedJobs의 대상 공고 id 목록에 들지 않는다")
+  void hiddenJobsAreNotTargets() {
     long open = job("OPEN", TARGET);
     long closed = job("CLOSED", TARGET.minusDays(1));
-    long pending = job("PENDING", TARGET.minusDays(1));
-    long rejected = job("REJECTED", TARGET.minusDays(1));
+    long hidden = job("HIDDEN", TARGET.minusDays(1));
     long canceled = ApplicationFixture.insert(jdbc, open, worker, "APPLIED");
-    long pendingApplied = ApplicationFixture.insert(jdbc, pending, worker, "APPLIED");
-    long rejectedApplied = ApplicationFixture.insert(jdbc, rejected, worker, "APPLIED");
+    long hiddenApplied = ApplicationFixture.insert(jdbc, hidden, worker, "APPLIED");
     List<List<Long>> targetJobIds = new ArrayList<>();
     doAnswer(
             invocation -> {
@@ -354,12 +361,11 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(count).isEqualTo(1);
     assertThat(targetJobIds).hasSize(1);
     assertThat(targetJobIds.get(0)).containsExactlyInAnyOrder(open, closed);
-    assertThat(targetJobIds.get(0)).doesNotContain(pending, rejected);
+    assertThat(targetJobIds.get(0)).doesNotContain(hidden);
     assertThat(application(canceled))
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_at", CANCELED_AT);
-    assertThat(application(pendingApplied)).containsEntry("status", "APPLIED");
-    assertThat(application(rejectedApplied)).containsEntry("status", "APPLIED");
+    assertThat(application(hiddenApplied)).containsEntry("status", "APPLIED");
   }
 
   private ApplicationService spiedApplicationService() {

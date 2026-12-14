@@ -50,10 +50,10 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-03] OPEN·PENDING·CLOSED·CANCELED 공고가 있으면 조건 없이 검색해도 OPEN만 온다")
+  @DisplayName("[JOB-03] OPEN·HIDDEN·CLOSED·CANCELED 공고가 있으면 조건 없이 검색해도 OPEN만 온다")
   void searchReturnsOnlyOpen() throws Exception {
     long open = job(posterId, "OPEN", 1, D.plusDays(5), D.plusDays(5));
-    job(posterId, "PENDING", 2, D.plusDays(5), D.plusDays(5));
+    job(posterId, "HIDDEN", 2, D.plusDays(5), D.plusDays(5));
     job(posterId, "CLOSED", 3, D.plusDays(5), D.plusDays(5));
     job(posterId, "CANCELED", 4, D.plusDays(5), D.plusDays(5));
 

@@ -62,10 +62,10 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 내 알림 3건과 다른 회원의 알림 1건이 있을 때 목록을 조회하면 내 알림 3건만 최신순으로 온다")
   void listsOwnNotificationsNewestFirst() throws Exception {
-    long oldest = notifyAt(memberId, NotificationType.JOB_APPROVED, NOW.minusSeconds(300));
+    long oldest = notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(300));
     long newest = notifyAt(memberId, NotificationType.QUESTION_RECEIVED, NOW.minusSeconds(100));
-    long middle = notifyAt(memberId, NotificationType.JOB_REJECTED, NOW.minusSeconds(200));
-    notifyAt(otherId, NotificationType.JOB_APPROVED, NOW.minusSeconds(50));
+    long middle = notifyAt(memberId, NotificationType.JOB_HIDDEN, NOW.minusSeconds(200));
+    notifyAt(otherId, NotificationType.JOB_CANCELED, NOW.minusSeconds(50));
 
     mockMvc
         .perform(get("/api/notifications").session(member))
@@ -84,11 +84,11 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 내 알림 3건 중 1건이 읽음이면 안 읽은 개수는 2다")
   void countsUnread() throws Exception {
-    notifyAt(memberId, NotificationType.JOB_APPROVED, NOW.minusSeconds(30));
-    notifyAt(memberId, NotificationType.JOB_REJECTED, NOW.minusSeconds(20));
+    notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(30));
+    notifyAt(memberId, NotificationType.JOB_HIDDEN, NOW.minusSeconds(20));
     long read = notifyAt(memberId, NotificationType.QUESTION_RECEIVED, NOW.minusSeconds(10));
     jdbc.update("UPDATE notification SET read_at = ? WHERE id = ?", NOW_KST, read);
-    notifyAt(otherId, NotificationType.JOB_APPROVED, NOW.minusSeconds(5));
+    notifyAt(otherId, NotificationType.JOB_CANCELED, NOW.minusSeconds(5));
 
     mockMvc
         .perform(get("/api/notifications/unread-count").session(member))
@@ -99,8 +99,8 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 안 읽은 내 알림을 읽음 처리하면 200이고 read가 true이며 안 읽은 개수가 1 준다")
   void marksRead() throws Exception {
-    long id = notifyAt(memberId, NotificationType.JOB_APPROVED, NOW.minusSeconds(20));
-    notifyAt(memberId, NotificationType.JOB_REJECTED, NOW.minusSeconds(10));
+    long id = notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(20));
+    notifyAt(memberId, NotificationType.JOB_HIDDEN, NOW.minusSeconds(10));
 
     markRead(id, member)
         .andExpect(status().isOk())
@@ -115,7 +115,7 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 이미 읽은 내 알림을 다시 읽음 처리하면 200이고 read_at이 처음 값 그대로다")
   void keepsFirstReadTime() throws Exception {
-    long id = notifyAt(memberId, NotificationType.JOB_APPROVED, NOW.minusSeconds(20));
+    long id = notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(20));
     markRead(id, member).andExpect(status().isOk());
     doReturn(NOW.plusSeconds(3600)).when(clock).instant();
 
@@ -127,9 +127,9 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 모두 읽음 처리하면 204이고 내 개수는 0, 다른 회원의 개수는 1이다")
   void marksAllRead() throws Exception {
-    notifyAt(memberId, NotificationType.JOB_APPROVED, NOW.minusSeconds(20));
-    notifyAt(memberId, NotificationType.JOB_REJECTED, NOW.minusSeconds(10));
-    notifyAt(otherId, NotificationType.JOB_APPROVED, NOW.minusSeconds(5));
+    notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(20));
+    notifyAt(memberId, NotificationType.JOB_HIDDEN, NOW.minusSeconds(10));
+    notifyAt(otherId, NotificationType.JOB_CANCELED, NOW.minusSeconds(5));
 
     mockMvc
         .perform(withToken(post("/api/notifications/read-all")).session(member))
@@ -146,7 +146,7 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 다른 회원의 알림을 읽음 처리하면 403 FORBIDDEN이고 그 알림은 안 읽음 그대로다")
   void cannotReadOthers() throws Exception {
-    long id = notifyAt(otherId, NotificationType.JOB_APPROVED, NOW.minusSeconds(20));
+    long id = notifyAt(otherId, NotificationType.JOB_CANCELED, NOW.minusSeconds(20));
 
     markRead(id, member)
         .andExpect(status().isForbidden())

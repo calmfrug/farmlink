@@ -23,7 +23,7 @@ public record JobDetailRow(
     LocalDate firstWorkDate,
     LocalDate lastWorkDate,
     JobStatus status,
-    String rejectReason,
+    String hiddenReason,
     String cancelReason,
     LocalDateTime createdAt,
     Long posterId,
