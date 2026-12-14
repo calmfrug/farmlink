@@ -146,8 +146,8 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await loaded();
 
     await fillRequired(user);
-    await user.selectOptions(screen.getByLabelText('작업 종류'), 'HARVEST');
-    await user.selectOptions(screen.getByLabelText('작업 종류'), '');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), 'HARVEST');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), '');
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
     await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
@@ -161,12 +161,14 @@ describe('구직 글 쓰기 /seekers/new', () => {
 
     await user.type(screen.getByLabelText('희망 일당'), '10500');
     await user.tab();
-    await user.click(screen.getByLabelText('소개'));
-    fireEvent.change(screen.getByLabelText('소개'), { target: { value: '가'.repeat(1001) } });
+    await user.click(screen.getByLabelText(/^소개(선택)?$/));
+    fireEvent.change(screen.getByLabelText(/^소개(선택)?$/), {
+      target: { value: '가'.repeat(1001) },
+    });
     await user.tab();
 
     expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription(WAGE_MESSAGE);
-    expect(screen.getByLabelText('소개')).toHaveAccessibleDescription(INTRO_MESSAGE);
+    expect(screen.getByLabelText(/^소개(선택)?$/)).toHaveAccessibleDescription(INTRO_MESSAGE);
   });
 
   it('[SEK-01] Given 날짜를 최대 개수만큼 고름, When 달력 확인, Then 남은 날짜가 비활성이다', async () => {
@@ -240,7 +242,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await loaded();
     await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
 
-    await user.selectOptions(screen.getByLabelText('작업 종류'), '');
+    await user.selectOptions(screen.getByLabelText(/^작업 종류(선택)?$/), '');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();

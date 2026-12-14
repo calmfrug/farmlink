@@ -511,7 +511,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(dialog.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });
+    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 

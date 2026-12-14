@@ -67,7 +67,7 @@ export function CheckInModal({
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         {schedule.codeInputAvailable ? (
           <Input
-            label="현장 확인 코드 (선택)"
+            label="현장 확인 코드"
             name="code"
             inputMode="numeric"
             autoComplete="off"

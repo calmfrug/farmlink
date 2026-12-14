@@ -140,8 +140,8 @@ async function fillCreate({ region }: CreateInput = {}) {
   await user.selectOptions(dialog.getByLabelText('회원 유형'), 'USER');
   await user.type(dialog.getByLabelText('등록 사유'), '현장 등록 요청');
   if (region !== undefined) {
-    await within(dialog.getByLabelText('지역')).findByRole('option', { name: region });
-    await user.selectOptions(dialog.getByLabelText('지역'), region);
+    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: region });
+    await user.selectOptions(dialog.getByLabelText(/^지역(선택)?$/), region);
   }
   return { user, dialog };
 }
@@ -389,7 +389,7 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(dialog.getByText(GENERIC_MESSAGE)).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText('지역')).findByRole('option', { name: '경북' });
+    await within(dialog.getByLabelText(/^지역(선택)?$/)).findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 });

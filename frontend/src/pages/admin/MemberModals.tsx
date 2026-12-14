@@ -202,6 +202,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
         <div className="flex flex-col gap-4">
           <Select
             label="지역"
+            mark="optional"
             name="regionCode"
             value={form.values.regionCode}
             disabled={update.isPending}

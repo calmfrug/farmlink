@@ -11,6 +11,7 @@ import { offerMessageRule, type Rules } from '../../lib/validation';
 import { AreaError } from '../AreaError';
 import { Button } from '../Button';
 import { FormErrorBox } from '../FormErrorBox';
+import { RequiredMark } from '../RequiredMark';
 import { SkeletonRows } from '../Skeleton';
 import { LINK } from '../styles';
 import { Textarea } from '../Textarea';
@@ -134,7 +135,10 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
         )}
         {jobs.isSuccess && !empty && (
           <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 text-sm font-medium text-fg-neutral-muted">제안할 공고</legend>
+            <legend className="mb-2 text-sm font-medium text-fg-neutral-muted">
+              제안할 공고
+              <RequiredMark />
+            </legend>
             <ul className="flex flex-col gap-2">
               {jobs.data.content.map((job) => (
                 <JobOption

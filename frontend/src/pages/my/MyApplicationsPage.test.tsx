@@ -503,7 +503,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
 
     await user.click(list.getByRole('button', { name: '출근 신고' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '482913');
+    await user.type(dialog.getByLabelText('현장 확인 코드'), '482913');
     await user.click(dialog.getByRole('button', { name: '출근 신고' }));
 
     await waitFor(() => expect(posts(sent)).toHaveLength(1));
@@ -526,7 +526,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
 
     await user.click(list.getByRole('button', { name: '출근 신고' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '111111');
+    await user.type(dialog.getByLabelText('현장 확인 코드'), '111111');
     await user.click(dialog.getByRole('button', { name: '출근 신고' }));
 
     expect(await dialog.findByText('현장 확인 코드가 맞지 않습니다.')).toBeVisible();
@@ -545,7 +545,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await user.click(list.getByRole('button', { name: '출근 신고' }));
 
     const dialog = within(screen.getByRole('dialog'));
-    expect(dialog.queryByLabelText('현장 확인 코드 (선택)')).not.toBeInTheDocument();
+    expect(dialog.queryByLabelText('현장 확인 코드')).not.toBeInTheDocument();
     expect(dialog.getByText('코드 입력 횟수를 넘어 코드 없이 신고해요.')).toBeVisible();
   });
 
@@ -557,7 +557,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
 
     await user.click(list.getByRole('button', { name: '출근 신고' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.type(dialog.getByLabelText('현장 확인 코드 (선택)'), '48291');
+    await user.type(dialog.getByLabelText('현장 확인 코드'), '48291');
     await user.click(dialog.getByRole('button', { name: '출근 신고' }));
 
     expect(await dialog.findByText('현장 확인 코드는 숫자 6자리로 입력하세요.')).toBeVisible();

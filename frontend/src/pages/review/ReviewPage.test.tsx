@@ -122,6 +122,15 @@ describe('평가 /applications/:id/review 표시', () => {
     expect(screen.queryByText('박과수')).not.toBeInTheDocument();
   });
 
+  it('[REV-01] Given 필수가 별점 하나, 선택이 평가 내용 하나(필수 비율 3분의 2 미만), When 렌더, Then 필수인 별점에만 *가 붙고 "선택"은 없다', async () => {
+    enter(reviewApi());
+
+    const form = await screen.findByRole('form', { name: '평가 작성' });
+    expect(within(form).getAllByText('*')).toHaveLength(1);
+    expect(within(form).getByRole('radiogroup', { name: '별점' })).toBeVisible();
+    expect(within(form).queryByText('선택')).not.toBeInTheDocument();
+  });
+
   it('[REV-01] Given myReviewWritten true, When 렌더, Then "평가 완료"가 보이고 폼이 없다', async () => {
     enter(reviewApi({ application: { ...AS_WORKER, reviewable: false, myReviewWritten: true } }));
 
@@ -378,7 +387,7 @@ describe('평가 /applications/:id/review 저장', () => {
     await pickRating(user, 3);
     await user.click(screen.getByRole('button', { name: '저장' }));
 
-    await waitFor(() => expect(screen.getByLabelText('평가 내용 (선택)')).toHaveFocus());
+    await waitFor(() => expect(screen.getByLabelText('평가 내용')).toHaveFocus());
   });
 
   it('[REV-01] Given 저장이 409 DUPLICATE, When [저장], Then 3절 DUPLICATE 토스트 뒤 화면이 "평가 완료"로 바뀐다', async () => {

@@ -14,8 +14,8 @@ import {
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const PASSWORD_HINT = '8~64자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.';
 const MISMATCH = '비밀번호가 일치하지 않습니다.';
-const TERMS = '이용약관에 동의합니다 (필수)';
-const PRIVACY = '개인정보 수집·이용에 동의합니다 (필수)';
+const TERMS = '이용약관에 동의합니다';
+const PRIVACY = '개인정보 수집·이용에 동의합니다';
 const TERMS_TEXT =
   'farmlink는 농가와 작업자를 연결하는 시연용 서비스예요. 실제 임금 지급과 근로 계약은 당사자가 직접 해요. 허위 공고, 무단 불참, 폭언은 신고 대상이고 관리자가 이용을 제한할 수 있어요.';
 const PRIVACY_TEXT =
@@ -84,6 +84,14 @@ describe('가입 화면', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[MEM-01] Given 필수 5개와 선택 1개(필수 비율 3분의 2 이상), When 렌더, Then 선택인 지역에만 "선택"이 붙고 *는 없다', async () => {
+    enter(signupAnswering().handle);
+
+    const form = await screen.findByRole('form', { name: '가입' });
+    expect(within(form).getAllByText('선택')).toHaveLength(1);
+    expect(within(form).getByLabelText(/^지역/)).toBeVisible();
+    expect(within(form).queryByText('*')).not.toBeInTheDocument();
+  });
   it('[MEM-01] Given 가입 화면에서 동의 체크박스 두 개를 체크, When 유효한 email, password, name, phone 제출, Then POST /api/auth/signup 뒤 /login?signup=1로 이동하고 me 캐시는 그대로 비로그인이다', async () => {
     const { handle, bodies } = signupAnswering();
     const { client } = enter(handle);
@@ -220,7 +228,7 @@ describe('가입 화면', () => {
     const user = userEvent.setup();
     await fillValid(user);
     await user.selectOptions(
-      screen.getByLabelText('지역 (선택)'),
+      screen.getByLabelText(/^지역(선택)?$/),
       await screen.findByRole('option', { name: '경북' }),
     );
 
@@ -233,7 +241,7 @@ describe('가입 화면', () => {
   it('[MEM-01] Given 가입 화면, When 지역 선택 열기, Then GET /api/codes/REGION의 코드가 보인다', async () => {
     const { fetchMock } = enter(signupAnswering().handle);
 
-    const select = await screen.findByLabelText('지역 (선택)');
+    const select = await screen.findByLabelText(/^지역(선택)?$/);
 
     await waitFor(() =>
       expect(
@@ -264,7 +272,7 @@ describe('가입 화면', () => {
     expect(screen.getByLabelText('이메일')).toBeEnabled();
     await user.click(retry);
 
-    const select = screen.getByLabelText('지역 (선택)');
+    const select = screen.getByLabelText(/^지역(선택)?$/);
     await waitFor(() =>
       expect(
         within(select)

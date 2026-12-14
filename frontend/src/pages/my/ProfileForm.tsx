@@ -98,6 +98,7 @@ export function ProfileForm({
       <div className="flex flex-col gap-4">
         <Select
           label="지역"
+          mark="optional"
           name="regionCode"
           value={form.values.regionCode}
           onChange={(event) => form.change('regionCode', event.target.value)}
