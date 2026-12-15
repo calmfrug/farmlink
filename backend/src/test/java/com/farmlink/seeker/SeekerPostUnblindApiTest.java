@@ -113,6 +113,32 @@ class SeekerPostUnblindApiTest extends JobOfferApiBase {
     assertThat(column(postId, "blinded_at")).isEqualTo(BLINDED);
   }
 
+  @Test
+  @DisplayName("[RPT-08] 가려진 구직 글을 가리키는 신고의 관리자 상세에는 postBlindedAt이 있고 다시 보이게 한 뒤에는 null이다")
+  void reportDetailShowsPostBlindedAt() throws Exception {
+    blinded(postId, "OPEN");
+    jdbc.update(
+        "INSERT INTO report (reporter_id, target_id, seeker_post_id, reason_type, content,"
+            + " created_at) VALUES (?, ?, ?, 'BAD_POST', '부적절한 글입니다.', ?)",
+        otherId,
+        workerId,
+        postId,
+        BLINDED);
+    long reportId = jdbc.queryForObject("SELECT MAX(id) FROM report", Long.class);
+
+    mockMvc
+        .perform(get("/api/admin/reports/{id}", reportId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.postBlindedAt").value("2031-03-09T10:00:00+09:00"));
+
+    unblind(postId, admin).andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/admin/reports/{id}", reportId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.postBlindedAt").value(Matchers.nullValue()));
+  }
+
   private long blinded(long id, String status) {
     jdbc.update(
         "UPDATE seeker_post SET blinded_at = ?, status = ? WHERE id = ?", BLINDED, status, id);
