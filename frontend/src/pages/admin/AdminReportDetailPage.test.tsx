@@ -117,7 +117,10 @@ function detailApi({
     }
     if (
       method === 'POST' &&
-      (url === '/api/admin/jobs/101/hide' || url === '/api/admin/seeker-posts/5/hide')
+      (url === '/api/admin/jobs/101/hide' ||
+        url === '/api/admin/seeker-posts/5/hide' ||
+        url === '/api/admin/jobs/101/unblind' ||
+        url === '/api/admin/seeker-posts/5/unblind')
     ) {
       sent.push(request);
       return Promise.resolve(hide());
@@ -609,4 +612,55 @@ describe('관리자 신고 처리', () => {
     expect(queryAnyDialog()).toBeNull();
     expect(screen.getByLabelText('처리 사유')).toHaveValue('노쇼가 확인되었습니다.');
   });
+});
+
+describe('관리자 신고 상세 다시 보이기', () => {
+  const BLINDED_AT = '2026-12-06T11:00:00+09:00';
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-09] Given postBlindedAt이 있는 글 신고 상세, When 렌더, Then 신고한 글 카드에 "검토 중" 배지와 [다시 보이기], [글 내리기]가 함께 보인다', async () => {
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, postBlindedAt: BLINDED_AT }) }));
+
+    const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+    expect(card.getByText('검토 중')).toBeVisible();
+    expect(card.getByText('2026-12-06 11:00부터 가려짐')).toBeVisible();
+    expect(card.getByRole('button', { name: '다시 보이기' })).toBeVisible();
+    expect(card.getByRole('button', { name: '글 내리기' })).toBeVisible();
+  });
+
+  it('[RPT-09] Given postBlindedAt이 없는 글 신고 상세, When 렌더, Then [다시 보이기]가 없다', async () => {
+    enter();
+
+    const card = within(await screen.findByRole('region', { name: '신고한 글' }));
+    expect(card.getByRole('button', { name: '글 내리기' })).toBeVisible();
+    expect(card.queryByRole('button', { name: '다시 보이기' })).toBeNull();
+  });
+
+  it.each([
+    ['공고', { ...DETAIL, postBlindedAt: BLINDED_AT }, '/api/admin/jobs/101/unblind'],
+    [
+      '구직 글',
+      { ...SEEKER_DETAIL('OPEN'), postBlindedAt: BLINDED_AT },
+      '/api/admin/seeker-posts/5/unblind',
+    ],
+  ])(
+    '[RPT-09] Given %s 신고의 [다시 보이기], When 모달에서 확인, Then %s unblind API를 부르고 토스트 뒤 신고 상세를 다시 조회한다',
+    async (_kind, detail, url) => {
+      const user = userEvent.setup();
+      const sent: Sent[] = [];
+      const { fetchMock } = enter(detailApi({ detail: () => json(200, detail), sent }));
+
+      await user.click(await screen.findByRole('button', { name: '다시 보이기' }));
+      await user.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: '다시 보이기' }),
+      );
+
+      expect(await screen.findByText('다시 보이게 했어요')).toBeVisible();
+      expect(sent).toEqual([expect.objectContaining({ method: 'POST', url })]);
+      await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+    },
+  );
 });

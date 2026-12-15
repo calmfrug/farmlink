@@ -34,7 +34,29 @@ const OFFER_TABLE: readonly (readonly [string, string])[] = [
   ['OFFER_DECLINED', `/my/jobs/${JOB}/applicants?tab=offers`],
 ];
 
+const BLIND_TABLE: readonly (readonly [string, string])[] = [
+  ['JOB_BLINDED', `/jobs/${JOB}`],
+  ['JOB_UNBLINDED', `/jobs/${JOB}`],
+  ['SEEKER_POST_BLINDED', '/my/seeker-posts'],
+  ['SEEKER_POST_UNBLINDED', '/my/seeker-posts'],
+];
+
 describe('알림 이동 경로', () => {
+  it.each(BLIND_TABLE)('[NOT-02] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
+    expect(notificationPath(type, JOB)).toBe(path);
+  });
+
+  it.each(['SEEKER_POST_BLINDED', 'SEEKER_POST_UNBLINDED'])(
+    '[NOT-02] Given jobPostId가 null인 %s, When 경로 함수 호출, Then /my/seeker-posts다',
+    (type) => {
+      expect(notificationPath(type, null)).toBe('/my/seeker-posts');
+    },
+  );
+
+  it('[NOT-02] Given jobPostId가 null인 공고 알림, When 경로 함수 호출, Then null이다', () => {
+    expect(notificationPath('JOB_BLINDED', null)).toBeNull();
+  });
+
   it.each(OFFER_TABLE)('[SEK-03] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
     expect(notificationPath(type, JOB)).toBe(path);
   });

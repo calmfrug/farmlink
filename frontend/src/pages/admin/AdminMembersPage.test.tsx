@@ -409,7 +409,7 @@ describe('회원 등록 모달 /admin/members', () => {
 
     await user.click(dialog.getByRole('button', { name: '등록' }));
 
-    await screen.findAllByRole('alert');
+    await waitFor(() => expect(screen.getAllByRole('alert')[0]).toHaveTextContent(GENERIC_MESSAGE));
     await flushQueryNotifications();
     const alerts = screen.getAllByRole('alert');
     expect(alerts).toHaveLength(1);

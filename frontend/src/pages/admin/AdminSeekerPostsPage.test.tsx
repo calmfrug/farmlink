@@ -37,11 +37,13 @@ function page(content: readonly unknown[]) {
 function api({
   content = [OPEN, CLOSED, HIDDEN],
   hide = () => json(200, { ...OPEN, status: 'HIDDEN' }),
+  unblind = () => json(200, OPEN),
   sent = [],
   list,
 }: {
   content?: readonly unknown[];
   hide?: () => Response;
+  unblind?: () => Response;
   sent?: Sent[];
   list?: (call: number) => Response;
 } = {}): ApiHandler {
@@ -55,6 +57,10 @@ function api({
       sent.push(request);
       return Promise.resolve(hide());
     }
+    if (request.method === 'POST' && request.url === '/api/admin/seeker-posts/301/unblind') {
+      sent.push(request);
+      return Promise.resolve(unblind());
+    }
     return undefined;
   };
 }
@@ -67,6 +73,10 @@ function listRequests(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchPar
   return requestsOf(fetchMock)
     .filter((line) => line.startsWith('GET /api/admin/seeker-posts?'))
     .map((line) => new URLSearchParams(line.split('?')[1] ?? ''));
+}
+
+function alert() {
+  return within(screen.getByRole('alertdialog'));
 }
 
 function dialog() {
@@ -200,5 +210,71 @@ describe('관리자 구직 글 목록', () => {
       expect(last?.get('keyword')).toBe('사과');
       expect(last?.get('status')).toBe('OPEN');
     });
+  });
+
+  it('[RPT-09] Given 관리자 구직 글 목록의 가려진 행, When 렌더, Then 관리 열에 [내리기]와 [다시 보이기]가 함께 보이고 "검토 중" 배지가 보인다', async () => {
+    enter('/admin/seeker-posts', {
+      content: [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }, CLOSED],
+    });
+    const blinded = within(await screen.findByRole('row', { name: /사과 따기 가능합니다/ }));
+    const plain = within(screen.getByRole('row', { name: /배 포장 가능/ }));
+
+    expect(blinded.getByText('검토 중')).toBeVisible();
+    expect(blinded.getByRole('button', { name: '내리기' })).toBeVisible();
+    expect(blinded.getByRole('button', { name: '다시 보이기' })).toBeVisible();
+    expect(plain.queryByRole('button', { name: '다시 보이기' })).toBeNull();
+  });
+
+  it('[RPT-09] Given 관리자 구직 글 목록, When "신고로 가려진 구직 글만"을 켬, Then URL에 blinded=true가 쓰이고 page가 1이며 요청에 blinded=true가 간다. 끄면 키가 없다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/admin/seeker-posts?page=3');
+    await screen.findByRole('link', { name: '사과 따기 가능합니다' });
+
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 구직 글만' }));
+
+    await waitFor(() => expect(listRequests(fetchMock).at(-1)?.get('blinded')).toBe('true'));
+    expect(currentLocation()).toBe('/admin/seeker-posts?blinded=true');
+    expect(listRequests(fetchMock).at(-1)?.get('page')).toBe('0');
+
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 구직 글만' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin/seeker-posts'));
+    expect(listRequests(fetchMock).at(-1)?.has('blinded')).toBe(false);
+  });
+
+  it('[RPT-09] Given 가려진 행의 [다시 보이기], When 모달에서 확인, Then POST unblind 뒤 토스트 "다시 보이게 했어요"와 목록 재조회다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { fetchMock } = enter('/admin/seeker-posts', {
+      content: [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }],
+      sent,
+    });
+
+    await user.click(await screen.findByRole('button', { name: '다시 보이기' }));
+    expect(alert().getByText('글을 다시 보이게 할까요?')).toBeVisible();
+    await user.click(alert().getByRole('button', { name: '다시 보이기' }));
+
+    expect(await screen.findByText('다시 보이게 했어요')).toBeVisible();
+    expect(sent).toEqual([
+      expect.objectContaining({ method: 'POST', url: '/api/admin/seeker-posts/301/unblind' }),
+    ]);
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+  });
+
+  it('[RPT-09] Given 다시 보이기가 409 INVALID_STATE, When 확인, Then 모달이 닫히고 표준 토스트 뒤 목록을 다시 조회한다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/admin/seeker-posts', {
+      content: [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }],
+      unblind: () => json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] }),
+    });
+
+    await user.click(await screen.findByRole('button', { name: '다시 보이기' }));
+    await user.click(alert().getByRole('button', { name: '다시 보이기' }));
+
+    expect(
+      await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.'),
+    ).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
   });
 });

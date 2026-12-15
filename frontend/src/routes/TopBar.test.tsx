@@ -127,6 +127,37 @@ describe('상단 바 로그아웃', () => {
     expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
   });
 
+  it.each<Session>(['USER', 'ADMIN'])(
+    '[MEM-02] Given 로그인한 %s가 랜딩(/)에 있음, When 랜딩 상단 바 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다',
+    async (session) => {
+      const { client, fetchMock } = enter('/', session, loggingOut());
+      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+
+      await userEvent.click(await within(nav).findByRole('button', { name: '로그아웃' }));
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+      expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
+      expect(client.getQueryData(meQueryKey)).toBeNull();
+      expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
+    },
+  );
+
+  it.each(['{Enter}', ' '])(
+    '[MEM-02] Given 랜딩 상단 바의 [로그아웃]에 포커스, When 키보드 "%s", Then POST /api/auth/logout 뒤 /jobs로 이동한다',
+    async (key) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter('/', 'USER', loggingOut());
+      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+      const button = await within(nav).findByRole('button', { name: '로그아웃' });
+
+      button.focus();
+      await user.keyboard(key);
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+      expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
+    },
+  );
+
   it('(ID 없음) Given 좁은 화면의 로그인 상태, When 전체 메뉴의 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다', async () => {
     HTMLDialogElement.prototype.showModal = function showModal() {
       this.setAttribute('open', '');

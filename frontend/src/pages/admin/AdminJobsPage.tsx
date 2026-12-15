@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Link } from '@astryxdesign/core/Link';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
@@ -8,7 +9,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAdminJobs } from '../../api/hooks/useAdminJobs';
 import type { JobCard } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -27,6 +28,7 @@ const SCHEMA: ListSchema = {
   fields: {
     keyword: { kind: 'text' },
     status: { kind: 'oneOf', values: [ALL, ...Object.keys(JOB_STATUS)] },
+    blinded: { kind: 'oneOf', values: ['true'] },
   },
 };
 
@@ -36,10 +38,14 @@ type FilterValues = { keyword: string; status: string };
 
 function FilterForm({
   initial,
+  blinded,
   onSearch,
+  onBlinded,
 }: {
   initial: FilterValues;
+  blinded: boolean;
   onSearch: (values: FilterValues) => void;
+  onBlinded: (checked: boolean) => void;
 }) {
   const [values, setValues] = useState(initial);
 
@@ -74,6 +80,12 @@ function FilterForm({
               </option>
             ))}
           </Select>
+          <CheckboxInput
+            label="신고로 가려진 공고만"
+            htmlName="blinded"
+            value={blinded}
+            onChange={onBlinded}
+          />
           <Button type="submit">검색</Button>
         </HStack>
       </PagePanel>
@@ -88,7 +100,10 @@ function JobRow({ job }: { job: JobCard }) {
         <Link href={`/admin/jobs/${job.id}`}>{job.title ?? '-'}</Link>
       </Td>
       <Td>
-        <Badge {...JOB_STATUS[job.status]} />
+        <HStack gap={2} align="center" wrap="wrap">
+          <Badge {...JOB_STATUS[job.status]} />
+          <BlindedBadge post={job} />
+        </HStack>
       </Td>
       <Td>{job.posterName ?? '-'}</Td>
       <Td>{job.firstWorkDate ?? '-'}</Td>
@@ -156,7 +171,11 @@ export function AdminJobsPage() {
       <FilterForm
         key={`${status}|${query.values['keyword'] ?? ''}`}
         initial={{ keyword: query.values['keyword'] ?? '', status }}
+        blinded={query.values['blinded'] === 'true'}
         onSearch={(values) => setSearch(changeFilters(search, values))}
+        onBlinded={(checked) =>
+          setSearch(changeFilters(search, { blinded: checked ? 'true' : null }))
+        }
       />
       <JobList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />
     </Page>

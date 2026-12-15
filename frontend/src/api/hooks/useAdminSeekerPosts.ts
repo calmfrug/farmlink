@@ -22,6 +22,16 @@ export function useAdminSeekerPosts(params: SeekerSearchParams) {
   });
 }
 
+export function useUnblindSeekerPost(id: number, extraKeys: readonly QueryKey[] = []) {
+  const result = useActionResult('다시 보이게 했어요');
+  const keys = [ROOT_KEY, ['seekerPosts'], ...extraKeys];
+  return useMutation({
+    mutationFn: () => api<unknown>(`/api/admin/seeker-posts/${id}/unblind`, { method: 'POST' }),
+    onSuccess: () => result.succeeded(keys),
+    onError: (error) => result.failed(error, keys),
+  });
+}
+
 export function useHideSeekerPost(id: number, extraKeys: readonly QueryKey[] = []) {
   const result = useActionResult('구직 글을 내렸어요', 'form');
   const keys = [ROOT_KEY, ['seekerPosts'], ...extraKeys];

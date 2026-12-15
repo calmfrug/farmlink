@@ -9,6 +9,14 @@ export const JOB_STATUS = {
   HIDDEN: { label: '내림', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export const BLINDED = { label: '검토 중', tone: 'warning' } as const satisfies BadgeLabel;
+
+export const BLINDED_NOTICE_TITLE = '신고가 접수되어 관리자가 검토하고 있어요.';
+
+export function isBlinded(post: { status: string; blindedAt?: string | null }): boolean {
+  return post.blindedAt != null && post.status !== 'HIDDEN';
+}
+
 export const SEEKER_POST_STATUS = {
   OPEN: { label: '게시중', tone: 'success' },
   CLOSED: { label: '마감', tone: 'neutral' },

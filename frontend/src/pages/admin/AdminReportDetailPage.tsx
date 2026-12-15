@@ -19,7 +19,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -27,7 +27,7 @@ import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
 import { Modal } from '../../components/Modal';
-import { formatDate, todayKst } from '../../lib/date';
+import { formatDate, formatDateTime, todayKst } from '../../lib/date';
 import { errorView, showsInForm } from '../../lib/errors';
 import {
   APPLICATION_STATUS,
@@ -38,14 +38,15 @@ import {
   REPORTER_ROLE,
   SEEKER_POST_STATUS,
   gradeBadge,
+  isBlinded,
   type BadgeLabel,
 } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
 import { isEntityId } from '../../lib/ids';
 import { canHideJob } from './jobActions';
-import { HideModal as JobHideModal } from './AdminJobDetailPage';
-import { HideModal as SeekerHideModal } from './AdminSeekerPostsPage';
+import { HideModal as JobHideModal, UnblindJobButton } from './AdminJobDetailPage';
+import { HideModal as SeekerHideModal, UnblindSeekerPostButton } from './AdminSeekerPostsPage';
 
 const LIST_PATH = '/admin/reports';
 const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이의 신청 상태 지원은 취소돼요.';
@@ -103,6 +104,7 @@ function PostCard({ report }: { report: ReportDetail }) {
       ? { to: `/seekers/${seekerPostId}`, text: report.seekerPostTitle ?? String(seekerPostId) }
       : { to: `/admin/jobs/${jobPostId}`, text: report.jobTitle ?? String(jobPostId) };
   const refreshKeys = [reportKey(report.id)];
+  const blindedPost = { status, blindedAt: report.postBlindedAt };
   return (
     <Panel label="신고한 글">
       <HStack gap={2} align="center" wrap="wrap" justify="between">
@@ -110,12 +112,26 @@ function PostCard({ report }: { report: ReportDetail }) {
           <Text color="secondary">신고한 글</Text>
           <Link href={title.to}>{title.text}</Link>
           {badge !== undefined && <Badge {...badge} />}
+          <BlindedBadge post={blindedPost} />
+          {blindedPost.blindedAt != null && isBlinded(blindedPost) && (
+            <Text color="secondary" textWrap="nowrap">
+              {`${formatDateTime(blindedPost.blindedAt)}부터 가려짐`}
+            </Text>
+          )}
         </HStack>
-        {hideable && (
-          <Button variant="outline" size="sm" onClick={() => setHiding(true)}>
-            글 내리기
-          </Button>
-        )}
+        <HStack gap={2} align="center" wrap="wrap">
+          {isBlinded(blindedPost) &&
+            (jobPostId === null ? (
+              <UnblindSeekerPostButton postId={seekerPostId ?? 0} refreshKeys={refreshKeys} />
+            ) : (
+              <UnblindJobButton jobId={jobPostId} refreshKeys={refreshKeys} />
+            ))}
+          {hideable && (
+            <Button variant="outline" size="sm" onClick={() => setHiding(true)}>
+              글 내리기
+            </Button>
+          )}
+        </HStack>
       </HStack>
       {status === 'HIDDEN' && <Text>{`내린 사유: ${report.postHiddenReason ?? ''}`}</Text>}
       {hiding &&
