@@ -91,6 +91,15 @@ function stubReducedMotion(isReduced: boolean) {
   }));
 }
 
+function stubNarrowScreen() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('max-width'),
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+}
+
 function hiddenAncestors(main: HTMLElement) {
   const found = new Set<HTMLElement>();
   for (const preview of main.querySelectorAll('[aria-hidden="true"]')) {
@@ -192,6 +201,25 @@ describe('LandingPage', () => {
     );
     const worker = within(screen.getByRole('region', { name: '가까운 농가 일을 골라 지원' }));
     expect(worker.getByRole('link', { name: '공고 둘러보기' })).toHaveAttribute('href', '/jobs');
+  });
+
+  it('(ID 없음) Given 넓은 화면, When / 렌더, Then 구인자 섹션 설명 두 문장이 서로 다른 줄이다', async () => {
+    await renderLanding();
+
+    const poster = within(screen.getByRole('region', { name: '공고는 바로 게시' }));
+    expect(poster.getByText('작업일, 일당, 인원을 적어요.')).toBeInTheDocument();
+    expect(poster.getByText('지원자의 평점과 노쇼 기록을 보고 수락해요.')).toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 폭 820px 이하, When / 렌더, Then 히어로 예시 블록에 달력 카드가 있고 공고 카드는 한 번만 있다', async () => {
+    stubNarrowScreen();
+    await renderLanding();
+
+    const hero = screen.getByRole('region', { name: '첫 화면' });
+    expect(hero.querySelector('[aria-hidden="true"]')).toHaveTextContent('2026년 12월');
+    expect(within(screen.getByRole('main')).getAllByText('사과 수확 일손 구합니다')).toHaveLength(
+      1,
+    );
   });
 
   it('(ID 없음) Given 랜딩, When 렌더, Then 미리보기가 aria-hidden이고 이미지 요소가 없다', async () => {
