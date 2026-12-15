@@ -97,7 +97,7 @@ public class JobOfferService {
     if (workerId.equals(posterId)) {
       throw invalidState(OWN_POST);
     }
-    if (!post.isInProgress(today) || !isActive(locks, workerId)) {
+    if (!post.isInProgress(today) || post.getBlindedAt() != null || !isActive(locks, workerId)) {
       throw invalidState(NOT_ACCEPTING);
     }
     requireOfferable(job, workDates, today);

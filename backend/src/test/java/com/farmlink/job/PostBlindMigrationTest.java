@@ -53,6 +53,33 @@ class PostBlindMigrationTest extends IntegrationTestBase {
         .isEqualTo(1);
   }
 
+  @Test
+  @DisplayName(
+      "[RPT-08] V25까지 적용한 DB에 구직 글이 있을 때 V26을 적용하면 기존 행의 blinded_at·blind_cleared_at은 NULL이다")
+  void addsSeekerPostBlindColumns() {
+    String url = recreateDatabase("farmlink_v26");
+    flyway(url, "25").migrate();
+    JdbcTemplate jdbc =
+        new JdbcTemplate(new DriverManagerDataSource(url, dbUsername(), dbPassword()));
+    jdbc.update(
+        "INSERT INTO member (email, password, name, phone, member_type, status, grade_code,"
+            + " created_at, updated_at) VALUES ('v26@farm.com', 'x', '김농부', '010-1234-5678',"
+            + " 'USER', 'ACTIVE', 'SPROUT', NOW(), NOW())");
+    long member = jdbc.queryForObject("SELECT MAX(id) FROM member", Long.class);
+    jdbc.update(
+        "INSERT INTO seeker_post (member_id, title, region_code, work_type_code, desired_wage,"
+            + " first_available_date, last_available_date, status, created_at, updated_at)"
+            + " VALUES (?, '주말 가능', '47', 'HARVEST', 120000, '2031-04-01', '2031-04-01',"
+            + " 'OPEN', NOW(), NOW())",
+        member);
+
+    flyway(url, "26").migrate();
+
+    assertThat(jdbc.queryForMap("SELECT blinded_at, blind_cleared_at FROM seeker_post"))
+        .containsEntry("blinded_at", null)
+        .containsEntry("blind_cleared_at", null);
+  }
+
   private static Flyway flyway(String url, String target) {
     return Flyway.configure()
         .dataSource(url, dbUsername(), dbPassword())

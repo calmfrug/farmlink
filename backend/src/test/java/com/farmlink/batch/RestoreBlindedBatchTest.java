@@ -11,6 +11,7 @@ import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Clock;
 import java.time.Instant;
@@ -65,6 +66,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
+    jdbc.update("DELETE FROM seeker_post_date");
+    jdbc.update("DELETE FROM seeker_post");
     jdbc.update("DELETE FROM member WHERE email LIKE 'rbb-%@farm.com'");
   }
 
@@ -175,6 +178,59 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
         .containsExactly("STATS", "RESTORE_BLINDED");
     assertThat(restoreStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 기한이 지난 가려진 공고 1건과 구직 글 1건이 있을 때 일 배치를 실행하면 둘 다 다시 보이고 RESTORE_BLINDED의 writeCount가 2다")
+  void dueJobAndSeekerPostAreRestored() {
+    long job = blinded("OPEN", DUE);
+    long post = blindedSeekerPost(DUE);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(column(job, "blinded_at")).isNull();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT blinded_at FROM seeker_post WHERE id = ?", LocalDateTime.class, post))
+        .isNull();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT blind_cleared_at FROM seeker_post WHERE id = ?", LocalDateTime.class, post))
+        .isEqualTo(LocalDateTime.of(2031, 7, 1, 12, 0, 0));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type = 'SEEKER_POST_UNBLINDED'"
+                    + " AND member_id = ?",
+                Integer.class,
+                poster))
+        .isEqualTo(1);
+    assertThat(restoreStep(execution.getId()))
+        .containsEntry("READ_COUNT", 2L)
+        .containsEntry("WRITE_COUNT", 2L);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 기한이 하루 모자란 가려진 구직 글은 일 배치를 실행해도 그대로 가려져 있다")
+  void seekerPostOneDayShortStaysBlinded() {
+    long post = blindedSeekerPost(NOT_DUE);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT blinded_at FROM seeker_post WHERE id = ?", LocalDateTime.class, post))
+        .isEqualTo(NOT_DUE);
+    assertThat(restoreStep(execution.getId())).containsEntry("WRITE_COUNT", 0L);
+  }
+
+  private long blindedSeekerPost(LocalDateTime blindedAt) {
+    long id =
+        SeekerPostFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET.plusDays(10)));
+    jdbc.update("UPDATE seeker_post SET blinded_at = ? WHERE id = ?", blindedAt, id);
+    return id;
   }
 
   private AdminStatsService spiedAdminStatsService() {

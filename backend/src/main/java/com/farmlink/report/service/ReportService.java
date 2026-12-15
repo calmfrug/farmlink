@@ -154,6 +154,10 @@ public class ReportService {
     if (postReport && mapper.countReceivedPostReports(jobId, targetId) >= POST_BLIND_REPORT_COUNT) {
       jobService.blind(jobId, now);
     }
+    if (seekerPostId != null
+        && mapper.countReceivedSeekerPostReports(seekerPostId) >= POST_BLIND_REPORT_COUNT) {
+      seekerPostService.blind(seekerPostId, now);
+    }
     return toItem(mapper.findRowById(report.getId()));
   }
 
@@ -355,6 +359,7 @@ public class ReportService {
             Math.min(reporterId, authorId), Math.max(reporterId, authorId));
     if (blocked
         || post.getStatus() != SeekerPostStatus.OPEN
+        || post.getBlindedAt() != null
         || statusOf(authorId, locks) != MemberStatus.ACTIVE) {
       throw invalid("seekerPostId");
     }
@@ -362,7 +367,7 @@ public class ReportService {
 
   private SeekerPost lockSeekerPost(Long seekerPostId) {
     try {
-      return seekerPostService.lockForShare(seekerPostId);
+      return seekerPostService.lockForUpdate(seekerPostId);
     } catch (BusinessException e) {
       if (e.errorCode() == ErrorCode.NOT_FOUND) {
         throw invalid("seekerPostId");

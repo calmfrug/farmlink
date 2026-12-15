@@ -103,6 +103,22 @@ class JobOfferServiceTest {
   }
 
   @Test
+  @DisplayName("[RPT-08] 제안을 보내는 사이 구직 글이 가려져 잠근 뒤 다시 읽은 글이 가려져 있으면 409 INVALID_STATE이고 제안을 넣지 않는다")
+  void postBlindedWhileOfferingIsInvalidState() {
+    givenOfferableState();
+    SeekerPost blinded = seekerPostMapper.findByIdForShare(POST_ID);
+    ReflectionTestUtils.setField(blinded, "blindedAt", LocalDateTime.of(2031, 3, 10, 11, 0));
+
+    assertThatThrownBy(
+            () -> service.offer(POST_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
   @DisplayName("[SEK-03] 제안하면 고정 시계의 시각을 제안 시각으로 넣는다")
   void offerRecordsFixedClockTime() {
     givenOfferableState();

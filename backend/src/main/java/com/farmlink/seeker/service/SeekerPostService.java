@@ -14,6 +14,8 @@ import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPost;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
@@ -40,21 +42,25 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SeekerPostService {
 
+  private static final int BLIND_REVIEW_DAYS = 7;
   private static final String OPEN_POST_EXISTS = "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요.";
 
   private final SeekerPostMapper mapper;
   private final MemberService memberService;
   private final CommonCodeService commonCodeService;
+  private final NotificationService notificationService;
   private final Clock clock;
 
   public SeekerPostService(
       SeekerPostMapper mapper,
       MemberService memberService,
       CommonCodeService commonCodeService,
+      NotificationService notificationService,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
     this.commonCodeService = commonCodeService;
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -96,8 +102,8 @@ public class SeekerPostService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public SeekerPost lockForShare(Long postId) {
-    SeekerPost post = mapper.findByIdForShare(postId);
+  public SeekerPost lockForUpdate(Long postId) {
+    SeekerPost post = mapper.findByIdForUpdate(postId);
     if (post == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
@@ -223,15 +229,65 @@ public class SeekerPostService {
 
   @Transactional(readOnly = true)
   public PageResponse<SeekerPostSummary> listForAdmin(
-      SeekerPostStatus status, String keyword, PageRequest page) {
+      SeekerPostStatus status, String keyword, boolean blinded, PageRequest page) {
     LocalDate today = LocalDate.now(clock);
     String stripped = keyword == null ? "" : keyword.strip();
     String likeKeyword = stripped.isEmpty() ? null : LikeEscaper.escape(stripped);
     List<SeekerPostSummary> content =
-        mapper.findForAdmin(status, likeKeyword, today, page.size(), page.offset()).stream()
+        mapper
+            .findForAdmin(status, likeKeyword, blinded, today, page.size(), page.offset())
+            .stream()
             .map(row -> toSummary(row, today, true))
             .toList();
-    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
+    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword, blinded));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean blind(Long postId, LocalDateTime now) {
+    SeekerPost post = lockForUpdate(postId);
+    if (post.getStatus() != SeekerPostStatus.OPEN
+        || post.getBlindedAt() != null
+        || post.getBlindClearedAt() != null) {
+      return false;
+    }
+    mapper.blindPost(postId, now);
+    notificationService.notify(
+        post.getMemberId(), NotificationType.SEEKER_POST_BLINDED, null, null, post.getTitle());
+    return true;
+  }
+
+  @Transactional
+  public SeekerPostDetail unblind(Long postId, Long adminId) {
+    LocalDateTime now = now();
+    if (!restoreBlind(postId, now)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return toDetail(
+        mapper.findDetailRow(postId, now.toLocalDate()), now.toLocalDate(), false, true, false);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int restoreExpiredBlinds(LocalDate targetDate) {
+    LocalDateTime now = now();
+    LocalDateTime before = targetDate.minusDays(BLIND_REVIEW_DAYS - 1).atStartOfDay();
+    int restored = 0;
+    for (Long postId : mapper.findExpiredBlindIds(before)) {
+      if (restoreBlind(postId, now)) {
+        restored++;
+      }
+    }
+    return restored;
+  }
+
+  private boolean restoreBlind(Long postId, LocalDateTime now) {
+    SeekerPost post = lockForUpdate(postId);
+    if (post.getBlindedAt() == null || post.getStatus() == SeekerPostStatus.HIDDEN) {
+      return false;
+    }
+    mapper.unblindPost(postId, now);
+    notificationService.notify(
+        post.getMemberId(), NotificationType.SEEKER_POST_UNBLINDED, null, null, post.getTitle());
+    return true;
   }
 
   @Transactional
@@ -295,7 +351,8 @@ public class SeekerPostService {
         showHidden ? row.hiddenReason() : null,
         showHidden ? toOffset(row.hiddenAt()) : null,
         mine,
-        viewerIsUser && summary.inProgress());
+        viewerIsUser && summary.inProgress(),
+        summary.blindedAt());
   }
 
   private static SeekerPostSummary toSummary(
@@ -321,7 +378,8 @@ public class SeekerPostService {
             row.seekerCompletedCount(),
             row.seekerNoShowCount90d()),
         toOffset(row.createdAt()),
-        showHiddenReason ? row.hiddenReason() : null);
+        showHiddenReason ? row.hiddenReason() : null,
+        toOffset(row.blindedAt()));
   }
 
   private static OffsetDateTime toOffset(LocalDateTime time) {

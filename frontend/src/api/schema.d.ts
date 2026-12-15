@@ -237,7 +237,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["unblind"];
+        post: operations["unblind_1"];
         delete?: never;
         options?: never;
         head?: never;
@@ -494,6 +494,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["hide"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/seeker-posts/{id}/unblind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unblind"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1990,7 +2006,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
@@ -2344,6 +2360,8 @@ export interface components {
             /** Format: int32 */
             availableDayCount: number;
             /** Format: date-time */
+            blindedAt?: string | null;
+            /** Format: date-time */
             createdAt: string;
             /** Format: int32 */
             desiredWage: number;
@@ -2381,6 +2399,8 @@ export interface components {
         SeekerPostSummary: {
             /** Format: int32 */
             availableDayCount: number;
+            /** Format: date-time */
+            blindedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: int32 */
@@ -2869,7 +2889,7 @@ export interface operations {
             };
         };
     };
-    unblind: {
+    unblind_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -3302,6 +3322,7 @@ export interface operations {
             query?: {
                 status?: "OPEN" | "CLOSED" | "HIDDEN";
                 keyword?: string;
+                blinded?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -3336,6 +3357,28 @@ export interface operations {
                 "application/json": components["schemas"]["ReasonRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["SeekerPostDetail"];
+                };
+            };
+        };
+    };
+    unblind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

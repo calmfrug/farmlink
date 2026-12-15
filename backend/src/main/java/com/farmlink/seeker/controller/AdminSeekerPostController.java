@@ -30,8 +30,14 @@ public class AdminSeekerPostController {
   PageResponse<SeekerPostSummary> list(
       @RequestParam(required = false) SeekerPostStatus status,
       @RequestParam(required = false) String keyword,
+      @RequestParam(defaultValue = "false") boolean blinded,
       @Valid PageRequest page) {
-    return seekerPostService.listForAdmin(status, keyword, page);
+    return seekerPostService.listForAdmin(status, keyword, blinded, page);
+  }
+
+  @PostMapping("/api/admin/seeker-posts/{id}/unblind")
+  SeekerPostDetail unblind(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return seekerPostService.unblind(id, login.id());
   }
 
   @PostMapping("/api/admin/seeker-posts/{id}/hide")

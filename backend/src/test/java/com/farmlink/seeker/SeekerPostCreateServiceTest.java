@@ -13,6 +13,7 @@ import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import com.farmlink.seeker.dto.SeekerPostRequest;
@@ -41,7 +42,8 @@ class SeekerPostCreateServiceTest {
   private final MemberService memberService = mock(MemberService.class);
   private final CommonCodeService commonCodeService = mock(CommonCodeService.class);
   private final SeekerPostService service =
-      new SeekerPostService(mapper, memberService, commonCodeService, CLOCK);
+      new SeekerPostService(
+          mapper, memberService, commonCodeService, mock(NotificationService.class), CLOCK);
 
   @BeforeEach
   void stubDetail() {
@@ -69,7 +71,8 @@ class SeekerPostCreateServiceTest {
                 0,
                 0,
                 0,
-                0));
+                0,
+                null));
   }
 
   @Test

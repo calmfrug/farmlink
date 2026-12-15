@@ -52,6 +52,10 @@ class NotificationServiceTest {
               NotificationType.JOB_BLINDED,
               "\"%s\" 공고에 신고가 접수되어 관리자가 검토하고 있습니다. 검토하는 동안 검색에 나오지 않습니다."),
           Map.entry(NotificationType.JOB_UNBLINDED, "\"%s\" 공고가 다시 검색에 나옵니다."),
+          Map.entry(
+              NotificationType.SEEKER_POST_BLINDED,
+              "\"%s\" 구직 글에 신고가 접수되어 관리자가 검토하고 있습니다. 검토하는 동안 검색에 나오지 않습니다."),
+          Map.entry(NotificationType.SEEKER_POST_UNBLINDED, "\"%s\" 구직 글이 다시 검색에 나옵니다."),
           Map.entry(NotificationType.QUESTION_RECEIVED, "\"%s\" 공고에 새 문의가 들어왔습니다."),
           Map.entry(NotificationType.QUESTION_ANSWERED, "\"%s\" 공고 문의에 답변이 달렸습니다."),
           Map.entry(NotificationType.SETTLEMENT_PAID, "\"%s\" 공고의 정산이 지급 완료로 표시되었습니다."),

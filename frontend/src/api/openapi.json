@@ -1682,7 +1682,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "BACKFILL_ACCEPTED_TO_POSTER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "BACKFILL_ACCEPTED_TO_POSTER" ],
             "type" : "string"
           }
         },
@@ -2568,6 +2568,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "blindedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -2672,6 +2676,10 @@
           "availableDayCount" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "blindedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
           },
           "createdAt" : {
             "format" : "date-time",
@@ -3536,7 +3544,7 @@
     },
     "/api/admin/jobs/{id}/unblind" : {
       "post" : {
-        "operationId" : "unblind",
+        "operationId" : "unblind_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -4243,6 +4251,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "blinded",
+          "required" : false,
+          "schema" : {
+            "default" : false,
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
@@ -4298,6 +4314,33 @@
           },
           "required" : true
         },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SeekerPostDetail"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-seeker-post-controller" ]
+      }
+    },
+    "/api/admin/seeker-posts/{id}/unblind" : {
+      "post" : {
+        "operationId" : "unblind",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {

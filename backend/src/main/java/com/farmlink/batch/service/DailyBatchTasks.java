@@ -4,6 +4,7 @@ import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.job.service.JobService;
 import com.farmlink.seeker.service.JobOfferService;
+import com.farmlink.seeker.service.SeekerPostService;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 
@@ -14,12 +15,15 @@ public class DailyBatchTasks {
   private final ApplicationService applicationService;
   private final AdminStatsService adminStatsService;
   private final JobOfferService jobOfferService;
+  private final SeekerPostService seekerPostService;
 
   public DailyBatchTasks(
       JobService jobService,
       ApplicationService applicationService,
       AdminStatsService adminStatsService,
-      JobOfferService jobOfferService) {
+      JobOfferService jobOfferService,
+      SeekerPostService seekerPostService) {
+    this.seekerPostService = seekerPostService;
     this.jobService = jobService;
     this.applicationService = applicationService;
     this.adminStatsService = adminStatsService;
@@ -45,7 +49,8 @@ public class DailyBatchTasks {
   }
 
   public long restoreBlinds(LocalDate targetDate) {
-    return jobService.restoreExpiredBlinds(targetDate);
+    return (long) jobService.restoreExpiredBlinds(targetDate)
+        + seekerPostService.restoreExpiredBlinds(targetDate);
   }
 
   public long stats(LocalDate targetDate) {
