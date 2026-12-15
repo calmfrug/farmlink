@@ -867,7 +867,7 @@ describe('공고 상세 사진 카드', () => {
     const content = screen.getByRole('region', { name: '공고 내용' });
     expect(heading.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(photos.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(content).queryAllByRole('img')).toHaveLength(0);
+    expect(content.querySelectorAll('img')).toHaveLength(0);
   });
 
   it('[JOB-03] Given 내가 작성자인 HIDDEN 공고, When 렌더, Then 작성자 안내가 사진 카드보다 앞에 온다', async () => {
