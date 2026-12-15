@@ -884,6 +884,36 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[GRD-02] 1년 안 완료 10건에 review.created_at이 D - 364일 00:00인 1점 평가 1건뿐인 감점 0 회원은 배치 실행 뒤 SPROUT이다(평가의 1년 안쪽 경계)")
+  void reviewAtYearStartCounts() {
+    long member = member("GOOD");
+    completed(member, 10);
+    review(member, 1, YEAR_START);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] completed_at이 D - 364일 00:00인 COMPLETED 공고 3건(지원 finished_at은 1년 밖)뿐인 SPROUT 회원은 배치 실행 뒤 NORMAL이다(구인자 1년 안쪽 경계)")
+  void postCompletedAtYearStartCounts() {
+    long member = member("SPROUT");
+    for (int i = 0; i < 3; i++) {
+      long job =
+          JobFixture.insert(jdbc, member, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
+      jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", YEAR_START, job);
+      ApplicationFixture.insertFinished(jdbc, job, other, "COMPLETED", YEAR_START.minusDays(10));
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
   @DisplayName("[GRD-02] 최근 90일 감점 1인 BEST 회원(1년 안 완료 30건)은 배치 실행 뒤 GOOD이다")
   void penaltyRuleIsUnchanged() {
     long member = member("BEST");
