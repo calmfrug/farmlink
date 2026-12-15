@@ -135,7 +135,9 @@ function JobDetailView({ job }: { job: JobDetail }) {
         job={job}
         note={
           isBlinded(job) && job.blindedAt != null ? (
-            <Text color="secondary">{`${formatDateTime(job.blindedAt)}부터 가려짐`}</Text>
+            <Text color="secondary" textWrap="nowrap">
+              {`${formatDateTime(job.blindedAt)}부터 가려짐`}
+            </Text>
           ) : undefined
         }
       />

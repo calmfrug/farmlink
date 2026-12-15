@@ -53,7 +53,7 @@ function SeekerPostView({
       <PageHeader
         title={post.title}
         badge={
-          <HStack gap={3} align="center">
+          <HStack gap={3} align="center" wrap="wrap">
             <Badge {...SEEKER_POST_STATUS[post.status]} />
             <BlindedBadge post={post} />
           </HStack>

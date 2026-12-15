@@ -15,7 +15,7 @@ export function Badge({ label, tone }: BadgeLabel) {
   return (
     <HStack gap={1.5} vAlign="center">
       <StatusDot variant={VARIANT[tone]} label={label} aria-hidden />
-      <Text>{label}</Text>
+      <Text textWrap="nowrap">{label}</Text>
     </HStack>
   );
 }

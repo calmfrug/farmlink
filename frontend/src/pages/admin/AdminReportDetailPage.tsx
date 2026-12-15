@@ -114,7 +114,9 @@ function PostCard({ report }: { report: ReportDetail }) {
           {badge !== undefined && <Badge {...badge} />}
           <BlindedBadge post={blindedPost} />
           {blindedPost.blindedAt != null && isBlinded(blindedPost) && (
-            <Text color="secondary">{`${formatDateTime(blindedPost.blindedAt)}부터 가려짐`}</Text>
+            <Text color="secondary" textWrap="nowrap">
+              {`${formatDateTime(blindedPost.blindedAt)}부터 가려짐`}
+            </Text>
           )}
         </HStack>
         <HStack gap={2} align="center" wrap="wrap">

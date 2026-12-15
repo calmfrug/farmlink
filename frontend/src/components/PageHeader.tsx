@@ -33,7 +33,7 @@ export function PageHeader({
             {heading}
           </VStack>
         ) : (
-          <HStack gap={3} align="center">
+          <HStack gap={3} align="center" wrap="wrap">
             {heading}
             {badge}
           </HStack>

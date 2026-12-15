@@ -55,7 +55,7 @@ export function JobHeading({
     <PageHeader
       title={job.title ?? ''}
       badge={
-        <HStack gap={3} align="center">
+        <HStack gap={3} align="center" wrap="wrap">
           <Badge {...JOB_STATUS[job.status]} />
           <BlindedBadge post={job} />
           {note}
