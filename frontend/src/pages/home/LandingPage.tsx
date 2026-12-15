@@ -1,3 +1,4 @@
+import { Card } from '@astryxdesign/core/Card';
 import { Center } from '@astryxdesign/core/Center';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
@@ -93,8 +94,8 @@ function Split({
       </Grid>
     );
   }
-  const copyColumn = <GridSpan columns={isFlipped ? 3 : 2}>{copy}</GridSpan>;
-  const stageColumn = <GridSpan columns={isFlipped ? 2 : 3}>{stage}</GridSpan>;
+  const copyColumn = <GridSpan columns={2}>{copy}</GridSpan>;
+  const stageColumn = <GridSpan columns={3}>{stage}</GridSpan>;
   return (
     <Grid columns={5} gap={8} align="center">
       {isFlipped ? stageColumn : copyColumn}
@@ -156,19 +157,21 @@ function LandingSections({ member }: { member?: Me }) {
             </HStack>
           </VStack>
           <Gap steps={isMobile ? 1 : 2}>
-            <Reveal>
-              <Stage isCompact={isMobile} isRoomy>
-                <Grid columns={isMobile ? 1 : 3} gap={5} align="center">
-                  <JobCard />
-                  {!isMobile && <CalendarCard hasWholeMonth />}
-                  {!isMobile && <SettlementCard />}
-                </Grid>
-              </Stage>
-            </Reveal>
+            <VStack gap={2}>
+              <Reveal>
+                <Stage isCompact={isMobile} isRoomy>
+                  <Grid columns={isMobile ? 1 : 3} gap={5} align="stretch">
+                    {!isMobile && <JobCard />}
+                    <CalendarCard hasWholeMonth />
+                    {!isMobile && <SettlementCard />}
+                  </Grid>
+                </Stage>
+              </Reveal>
+              <Text size="xsm" color="secondary" display="block" justify="end">
+                화면 속 공고와 금액은 예시예요.
+              </Text>
+            </VStack>
           </Gap>
-          <Text size="xsm" color="secondary" display="block" justify="end">
-            화면 속 공고와 금액은 예시예요.
-          </Text>
         </Band>
 
         <Band steps={isMobile ? 2 : 3} labelledBy="landing-poster">
@@ -186,9 +189,14 @@ function LandingSections({ member }: { member?: Me }) {
                   >
                     공고는 바로 게시
                   </Heading>
-                  <Text type="large" color="secondary">
-                    작업일, 일당, 인원을 적어요. 지원자의 평점과 노쇼 기록을 보고 수락해요.
-                  </Text>
+                  <VStack>
+                    <Text type="large" color="secondary" display="block" textWrap="pretty">
+                      작업일, 일당, 인원을 적어요.
+                    </Text>
+                    <Text type="large" color="secondary" display="block" textWrap="pretty">
+                      지원자의 평점과 노쇼 기록을 보고 수락해요.
+                    </Text>
+                  </VStack>
                   <Link href="/jobs/new" hasUnderline weight="semibold">
                     공고 등록하기
                   </Link>
@@ -252,10 +260,10 @@ function LandingSections({ member }: { member?: Me }) {
             stage={
               <Reveal>
                 <Stage isCompact={isMobile}>
-                  <VStack gap={4}>
+                  <Grid columns={isMobile ? 1 : 2} gap={4} align="center">
                     <JobCard />
                     <AppliedCard />
-                  </VStack>
+                  </Grid>
                 </Stage>
               </Reveal>
             }
@@ -265,23 +273,25 @@ function LandingSections({ member }: { member?: Me }) {
         <Band steps={isMobile ? 2 : 3} labelledBy="landing-closing">
           <VStack hAlign="center" gap={10}>
             <Reveal>
-              <VStack hAlign="center" gap={3}>
-                <Heading
-                  level={2}
-                  {...displayType(isMobile, 'display-2')}
-                  weight="bold"
-                  id="landing-closing"
-                  justify="center"
-                >
-                  일손을 구하거나 일을 찾는다
-                </Heading>
-                <Text type="large" color="secondary" display="block" justify="center">
-                  서로 상생하는 농촌 팜링크가 도와드려요.
-                </Text>
-                <LinkButton to={start.to} size="lg">
-                  {start.label}
-                </LinkButton>
-              </VStack>
+              <Card variant="muted" padding={isMobile ? 5 : 10} width="100%">
+                <VStack hAlign="center" gap={3}>
+                  <Heading
+                    level={2}
+                    {...displayType(isMobile, 'display-2')}
+                    weight="bold"
+                    id="landing-closing"
+                    justify="center"
+                  >
+                    일손을 구하거나 일을 찾는다
+                  </Heading>
+                  <Text type="large" color="secondary" display="block" justify="center">
+                    서로 상생하는 농촌 팜링크가 도와드려요.
+                  </Text>
+                  <LinkButton to={start.to} size="lg">
+                    {start.label}
+                  </LinkButton>
+                </VStack>
+              </Card>
             </Reveal>
             <Reveal>
               <Center axis="horizontal">
