@@ -42,7 +42,15 @@ export function Facts({ rows }: { rows: readonly (readonly [label: string, value
   );
 }
 
-export function JobHeading({ job, action }: { job: JobDetail; action?: ReactNode }) {
+export function JobHeading({
+  job,
+  action,
+  note,
+}: {
+  job: JobDetail;
+  action?: ReactNode;
+  note?: ReactNode;
+}) {
   return (
     <PageHeader
       title={job.title ?? ''}
@@ -50,6 +58,7 @@ export function JobHeading({ job, action }: { job: JobDetail; action?: ReactNode
         <HStack gap={3} align="center">
           <Badge {...JOB_STATUS[job.status]} />
           <BlindedBadge post={job} />
+          {note}
         </HStack>
       }
       action={action}

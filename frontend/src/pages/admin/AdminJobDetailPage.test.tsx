@@ -394,6 +394,17 @@ describe('관리자 공고 상세 다시 보이기', () => {
     }
   });
 
+  it('[RPT-09] Given blindedAt이 있는 OPEN 공고, When 렌더, Then 제목 옆에 "검토 중" 배지와 "부터 가려짐"이 함께 있고 버튼 줄에는 없다', async () => {
+    enter(detailApi({ detail: () => json(200, BLINDED) }));
+
+    const title = await screen.findByRole('heading', { name: DETAIL.title });
+    const beside = within(title.parentElement as HTMLElement);
+    expect(beside.getByText('검토 중')).toBeVisible();
+    expect(beside.getByText('2026-12-02 10:30부터 가려짐')).toBeVisible();
+    const button = screen.getByRole('button', { name: '다시 보이기' });
+    expect(within(button.parentElement as HTMLElement).queryByText(/부터 가려짐/)).toBeNull();
+  });
+
   it('[RPT-09] Given blindedAt이 null인 공고, When 렌더, Then [다시 보이기]가 없다', async () => {
     enter(detailApi());
     await screen.findByRole('button', { name: '내리기' });

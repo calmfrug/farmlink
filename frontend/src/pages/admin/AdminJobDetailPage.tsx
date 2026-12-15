@@ -81,9 +81,6 @@ function Decision({ job }: { job: JobDetail }) {
         </Button>
       )}
       {blinded && <UnblindJobButton jobId={job.id} />}
-      {blinded && job.blindedAt != null && (
-        <Text color="secondary">{`${formatDateTime(job.blindedAt)}부터 가려짐`}</Text>
-      )}
       {open && <HideModal jobId={job.id} onClose={() => setOpen(false)} />}
     </HStack>
   );
@@ -134,7 +131,14 @@ function JobDetailView({ job }: { job: JobDetail }) {
       <HStack>
         <Link href={LIST_PATH}>목록으로</Link>
       </HStack>
-      <JobHeading job={job} />
+      <JobHeading
+        job={job}
+        note={
+          isBlinded(job) && job.blindedAt != null ? (
+            <Text color="secondary">{`${formatDateTime(job.blindedAt)}부터 가려짐`}</Text>
+          ) : undefined
+        }
+      />
       <Reasons job={job} />
       <Decision job={job} />
       <JobInfo job={job} aside={<PosterRow job={job} showActions={false} />} />
