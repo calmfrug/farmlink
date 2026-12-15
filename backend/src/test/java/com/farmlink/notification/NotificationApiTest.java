@@ -17,6 +17,7 @@ import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -161,6 +162,30 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
     markRead(999_999L, member)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-02] GRADE_UP 알림을 받은 회원이 목록과 안 읽은 개수를 조회하고 읽음 처리하면 목록에 있고 개수에 들어가며 읽음 처리가 200이다")
+  void gradeNotificationIsListedCountedAndRead() throws Exception {
+    notificationService.notify(
+        memberId, NotificationType.GRADE_UP, null, null, null, Map.of("grade", "일반"));
+    long id =
+        jdbc.queryForObject(
+            "SELECT id FROM notification WHERE member_id = ?", Long.class, memberId);
+
+    mockMvc
+        .perform(get("/api/notifications").session(member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.content[0].type").value("GRADE_UP"))
+        .andExpect(
+            jsonPath("$.content[0].message").value(org.hamcrest.Matchers.containsString("일반")))
+        .andExpect(jsonPath("$.content[0].jobPostId").doesNotExist());
+    mockMvc
+        .perform(get("/api/notifications/unread-count").session(member))
+        .andExpect(jsonPath("$.count").value(1));
+    markRead(id, member).andExpect(status().isOk()).andExpect(jsonPath("$.read").value(true));
   }
 
   @Test

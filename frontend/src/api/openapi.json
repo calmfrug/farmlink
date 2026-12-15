@@ -708,6 +708,28 @@
         "required" : [ "gradeCode", "lockedUntil", "reason" ],
         "type" : "object"
       },
+      "GradeCriteria" : {
+        "properties" : {
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "gradeName" : {
+            "type" : "string"
+          },
+          "maxPenalty" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "minCompleted" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "minRating" : {
+            "type" : [ "number", "null" ]
+          }
+        },
+        "type" : "object"
+      },
       "GradeHistoryItem" : {
         "properties" : {
           "afterGrade" : {
@@ -734,6 +756,49 @@
           },
           "reason" : {
             "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "GradeProgress" : {
+        "properties" : {
+          "avgRating" : {
+            "type" : [ "number", "null" ]
+          },
+          "completedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "current" : {
+            "$ref" : "#/components/schemas/GradeCriteria"
+          },
+          "gradeCode" : {
+            "type" : "string"
+          },
+          "gradeLockedUntil" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "gradeName" : {
+            "type" : "string"
+          },
+          "next" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/GradeCriteria"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "nextMet" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/NextMet"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "penalty" : {
+            "format" : "int32",
+            "type" : "integer"
           }
         },
         "type" : "object"
@@ -1657,6 +1722,20 @@
         "required" : [ "id", "status" ],
         "type" : "object"
       },
+      "NextMet" : {
+        "properties" : {
+          "completed" : {
+            "type" : "boolean"
+          },
+          "penalty" : {
+            "type" : "boolean"
+          },
+          "rating" : {
+            "type" : "boolean"
+          }
+        },
+        "type" : "object"
+      },
       "NotificationItem" : {
         "properties" : {
           "applicationId" : {
@@ -1682,7 +1761,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "BACKFILL_ACCEPTED_TO_POSTER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER" ],
             "type" : "string"
           }
         },
@@ -5652,6 +5731,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseGradeHistoryItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "grade-controller" ]
+      }
+    },
+    "/api/members/me/grade-progress" : {
+      "get" : {
+        "operationId" : "myGradeProgress",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/GradeProgress"
                 }
               }
             },

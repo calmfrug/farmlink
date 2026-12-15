@@ -7,7 +7,7 @@
   </select>
 
   <select id="findPoliciesHighestFirst" resultType="com.farmlink.grade.domain.GradePolicy">
-    SELECT grade_code, min_completed, min_rating, max_penalty
+    SELECT grade_code, grade_name, sort_order, min_completed, min_rating, max_penalty
     FROM grade_policy
     ORDER BY sort_order DESC
   </select>

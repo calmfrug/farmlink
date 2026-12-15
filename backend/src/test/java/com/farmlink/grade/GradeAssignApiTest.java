@@ -111,6 +111,17 @@ class GradeAssignApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[GRD-08] 관리자가 등급을 지정하면 그 회원에게 등급 알림이 없다")
+  void assignDoesNotNotify() throws Exception {
+    assign(userId, body("GOOD", REASON, today.plusDays(1))).andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id = ?", Integer.class, userId))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("[GRD-03] Clock이 고정된 오늘에 lockedUntil이 내일이면 200이다")
   void tomorrowIsAccepted() throws Exception {
     assign(userId, body("NORMAL", REASON, today.plusDays(1)))
