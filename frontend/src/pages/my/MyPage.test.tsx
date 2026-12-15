@@ -708,12 +708,16 @@ describe('마이페이지 등급 진행도', () => {
     const user = userEvent.setup();
     const grade = await region('등급');
 
-    await user.click(
-      await within(grade).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
+    const retry = await within(grade).findByRole(
+      'button',
+      { name: '다시 시도' },
+      { timeout: 3000 },
     );
-
     expect(within(grade).getByText('우수')).toBeVisible();
     expect(await within(grade).findByText('등급 변경 이력이 없어요.')).toBeVisible();
+    expect(within(grade).queryByText('다음 등급 우수까지')).toBeNull();
+    await user.click(retry);
+
     expect(await within(grade).findByText('다음 등급 우수까지')).toBeVisible();
     expect(
       requestsOf(fetchMock).filter((r) => r === 'GET /api/members/me/grade-progress'),
