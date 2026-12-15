@@ -121,6 +121,22 @@ async function row(title = JOB.title): Promise<HTMLElement> {
 }
 
 describe('내 공고 /my/jobs 표시', () => {
+  it('[RPT-08] Given blindedAt이 있는 내 OPEN 공고, When 내 공고 렌더, Then 그 행의 "모집중" 배지 옆에 "검토 중" 배지가 보이고 blindedAt이 null인 행에는 없다', async () => {
+    enter(
+      myJobsApi({
+        jobs: [
+          { ...JOB, blindedAt: '2099-12-02T10:30:00+09:00' },
+          { ...JOB, id: 102, title: '배 포장 도우미', blindedAt: null },
+        ],
+      }),
+    );
+    const blinded = within(await row());
+    const plain = within(await row('배 포장 도우미'));
+
+    expect(blinded.getByText('모집중')).toBeVisible();
+    expect(blinded.getByText('검토 중')).toBeVisible();
+    expect(plain.queryByText('검토 중')).toBeNull();
+  });
   afterEach(() => {
     vi.unstubAllGlobals();
   });
