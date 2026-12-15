@@ -96,7 +96,7 @@ class JobStatsClockServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(
             new JobViewRow(
-                JOB_ID, POSTER_ID, JobStatus.OPEN, workDate, workDate, MemberStatus.ACTIVE));
+                JOB_ID, POSTER_ID, JobStatus.OPEN, workDate, workDate, MemberStatus.ACTIVE, null));
     when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(detailRow(workDate));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(workDate));
     when(mapper.findDateSlots(JOB_ID)).thenReturn(List.of(new DateSlot(workDate, 0, 1)));
@@ -156,6 +156,7 @@ class JobStatsClockServiceTest {
         "SPROUT",
         0L,
         0,
-        0);
+        0,
+        null);
   }
 }

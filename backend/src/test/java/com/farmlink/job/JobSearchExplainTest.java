@@ -63,14 +63,15 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
+  @DisplayName(
+      "1만 건 시드에서 기본 건수 쿼리는 job_post를 status 인덱스로 읽어 가려진 공고를 거르고 작성자를 기본키로 붙인다 (ADR-036, E-33)")
   void defaultCountReadsIndexesOnly() throws SQLException {
     assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
   }
 
   @Test
   @DisplayName(
-      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, poster_id) 인덱스만 읽고 작성자를 기본키로 붙인다 (ADR-036)")
+      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 status 인덱스로 읽어 가려진 공고를 거르고 작성자를 기본키로 붙인다 (ADR-036, E-33)")
   void defaultCountWithViewerReadsIndexesOnly() throws SQLException {
     Map<String, Object> params = params(null, null, null);
     params.put("viewerId", VIEWER_ID);
@@ -82,8 +83,8 @@ class JobSearchExplainTest extends IntegrationTestBase {
     assertThat(table(plan, "j"))
         .as(plan.toString())
         .containsEntry("type", "ref")
-        .containsEntry("key", "idx_job_post_status_poster")
-        .containsEntry("Extra", "Using index");
+        .containsEntry("key", "idx_job_post_status_created")
+        .containsEntry("Extra", "Using where");
     assertThat(table(plan, "m"))
         .as(plan.toString())
         .containsEntry("type", "eq_ref")

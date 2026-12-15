@@ -139,7 +139,7 @@ class JobAdminServiceTest {
 
   private static JobViewRow viewRow() {
     LocalDate first = LocalDate.of(2031, 4, 10);
-    return new JobViewRow(JOB_ID, 7L, JobStatus.OPEN, first, first, MemberStatus.ACTIVE);
+    return new JobViewRow(JOB_ID, 7L, JobStatus.OPEN, first, first, MemberStatus.ACTIVE, null);
   }
 
   private static JobView view(JobStatus status, LocalDate last) {

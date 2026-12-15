@@ -131,7 +131,8 @@ class JobDeleteServiceTest {
                 JobStatus.OPEN,
                 LocalDate.of(2031, 4, 11),
                 LocalDate.of(2031, 4, 11),
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
 
     assertThatThrownBy(() -> service.delete(JOB_ID, POSTER_ID + 1))
         .isInstanceOfSatisfying(

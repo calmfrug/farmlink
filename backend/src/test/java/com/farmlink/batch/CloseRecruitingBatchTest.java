@@ -92,6 +92,22 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-08] 가려진 OPEN 공고의 첫 작업일이 targetDate 이하이면 배치 실행 뒤 CLOSED가 되고 blinded_at은 그대로다")
+  void blindedOpenIsClosedKeepingBlindedAt() {
+    long job = job("OPEN", TARGET);
+    jdbc.update("UPDATE job_post SET blinded_at = '2031-03-30 10:00:00' WHERE id = ?", job);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(jobStatus(job)).isEqualTo("CLOSED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT blinded_at FROM job_post WHERE id = ?", LocalDateTime.class, job))
+        .isEqualTo(LocalDateTime.of(2031, 3, 30, 10, 0, 0));
+  }
+
+  @Test
   @DisplayName("[BAT-01] 첫 작업일 = targetDate + 1인 OPEN 공고는 배치 실행 뒤 OPEN으로 남는다")
   void openAfterTargetDateStaysOpen() {
     long closing = job("OPEN", TARGET);

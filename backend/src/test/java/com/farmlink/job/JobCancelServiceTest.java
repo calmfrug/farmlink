@@ -136,7 +136,8 @@ class JobCancelServiceTest {
                 JobStatus.OPEN,
                 LocalDate.of(2031, 4, 11),
                 LocalDate.of(2031, 4, 11),
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
 
     assertThatThrownBy(() -> service.cancel(JOB_ID, POSTER_ID + 1, new JobCancelRequest(REASON)))
         .isInstanceOfSatisfying(
