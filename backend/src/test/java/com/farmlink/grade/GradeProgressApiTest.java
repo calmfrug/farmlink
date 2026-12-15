@@ -140,6 +140,8 @@ class GradeProgressApiTest extends SpyBeansIntegrationTestBase {
     grade("GOOD");
     jdbc.update("UPDATE member SET grade_locked_until = '2031-05-01' WHERE id = ?", memberId);
     completed(3, RECENT);
+    reviews(RECENT, 4, 5);
+    StatsFixture.noShowOn(jdbc, otherId, memberId, RECENT_DAY);
 
     progress("me@farm.com")
         .andExpect(status().isOk())
@@ -148,6 +150,8 @@ class GradeProgressApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.current.gradeCode").value("GOOD"))
         .andExpect(jsonPath("$.next.gradeCode").value("BEST"))
         .andExpect(jsonPath("$.completedCount").value(3))
+        .andExpect(jsonPath("$.avgRating").value(4.5))
+        .andExpect(jsonPath("$.penalty").value(1))
         .andExpect(jsonPath("$.nextMet.completed").value(false));
   }
 
