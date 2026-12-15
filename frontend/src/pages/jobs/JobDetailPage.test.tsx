@@ -459,6 +459,29 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 
+  it('[APP-01] Given 모든 요청이 네트워크 오류, When 날짜를 하나 끄고 [지원하기], Then 상세 다시 받기가 실패해도 화면과 고른 날짜가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = detailApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    await loaded();
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    offline = true;
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    await waitFor(
+      () =>
+        expect(screen.getByRole('button', { name: '지원하기' })).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(dateBoxes().map((box) => box.checked)).toEqual([false, true, true]);
+  });
+
   it('[APP-01] Given [지원 취소], When 클릭하고 단순 확인 모달에서 확인, Then POST /api/applications/{myApplication.id}/cancel 뒤 토스트 "지원을 취소했어요"와 상세 새로고침이다', async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter(

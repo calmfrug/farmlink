@@ -245,12 +245,11 @@ function JobDetailContent({ id }: { id: number }) {
   if (detail.isPending || auth.status === 'loading') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError) {
-    return errorView(detail.error, 'query').display === 'notFound' ? (
-      <JobNotFound />
-    ) : (
-      <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-    );
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <JobNotFound />;
+  }
+  if (detail.isError && detail.data === undefined) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   switch (auth.status) {
     case 'error':

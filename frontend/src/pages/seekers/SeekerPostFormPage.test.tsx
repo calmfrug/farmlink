@@ -337,6 +337,29 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(currentLocation()).toBe('/my/seeker-posts');
   });
 
+  it('[SEK-01] Given 모든 요청이 네트워크 오류, When 제목을 고쳐 저장, Then 상세 다시 받기가 실패해도 폼과 고친 제목이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = formApi();
+    enter('/seekers/7/edit', (request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.type(screen.getByLabelText('제목'), ' 수정');
+    offline = true;
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(screen.getByLabelText('제목')).toHaveValue(`${DETAIL.title} 수정`);
+  });
+
   it.each([
     ['남의 글', { ...DETAIL, mine: false }],
     ['CLOSED 글', { ...DETAIL, status: 'CLOSED' }],

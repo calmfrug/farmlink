@@ -107,7 +107,7 @@ export function QuestionPage({
   if (questions.isPending) {
     return <SkeletonRows rows={3} />;
   }
-  if (questions.isError) {
+  if (questions.isError && questions.data === undefined) {
     return <AreaError error={questions.error} onRetry={() => void questions.refetch()} />;
   }
   const pastLastPage = questions.data.content.length === 0 && questions.data.totalElements > 0;

@@ -200,6 +200,28 @@ describe('평가 /applications/:id/review 저장', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[REV-01] Given 모든 요청이 네트워크 오류, When 평가를 적고 [저장], Then 지원 다시 받기가 실패해도 폼과 적은 내용이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = reviewApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+
+    await pickRating(user, 4);
+    await user.type(screen.getByLabelText(/평가 내용/), '성실합니다.');
+    offline = true;
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(screen.getByLabelText(/평가 내용/)).toHaveValue('성실합니다.');
+  });
+
   it('[REV-01] Given reviewable true, When rating을 고르고 [저장], Then POST /api/applications/{id}/reviews 본문에 rating, comment가 있다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

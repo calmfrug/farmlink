@@ -362,7 +362,7 @@ function EditContent({ id }: { id: number }) {
   if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
     return <SeekerPostNotFound />;
   }
-  if (detail.isError) {
+  if (detail.isError && detail.data === undefined) {
     return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   const post = detail.data;
