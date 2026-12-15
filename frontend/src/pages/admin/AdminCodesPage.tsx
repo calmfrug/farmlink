@@ -304,7 +304,7 @@ function CodeList({ group }: { group: CodeGroup }) {
   if (codes.isPending) {
     return <SkeletonRows rows={5} />;
   }
-  if (codes.isError) {
+  if (codes.isError && codes.data === undefined) {
     return <AreaError error={codes.error} onRetry={() => void codes.refetch()} />;
   }
   return (

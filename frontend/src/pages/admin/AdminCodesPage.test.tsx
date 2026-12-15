@@ -399,4 +399,38 @@ describe('관리자 공통코드', () => {
     expect(screen.getByRole('form', { name: 'SEOUL 수정' })).toBeVisible();
     expect(edit.getByRole('textbox', { name: '코드 이름' })).toHaveValue('서울특별시');
   });
+
+  it('[ADM-01] Given 모든 요청이 네트워크 오류, When 저장, Then 목록 다시 받기가 실패해도 수정 줄과 입력값이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = codesApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    await screen.findByText('SEOUL');
+
+    await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
+    const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
+    await user.clear(edit.getByRole('textbox', { name: '코드 이름' }));
+    await user.type(edit.getByRole('textbox', { name: '코드 이름' }), '서울특별시');
+    offline = true;
+    await user.click(edit.getByRole('button', { name: '저장' }));
+
+    await waitFor(
+      () =>
+        expect(
+          within(screen.getByRole('form', { name: 'SEOUL 수정' })).getByRole('button', {
+            name: '저장',
+          }),
+        ).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(
+      within(screen.getByRole('form', { name: 'SEOUL 수정' })).getByRole('textbox', {
+        name: '코드 이름',
+      }),
+    ).toHaveValue('서울특별시');
+  });
 });

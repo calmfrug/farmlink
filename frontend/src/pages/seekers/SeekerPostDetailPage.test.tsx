@@ -359,6 +359,32 @@ describe('구직 글 상세 /seekers/:id', () => {
     ]);
   });
 
+  it('[SEK-03] Given 모든 요청이 네트워크 오류, When 남길 말을 넣고 [제안 보내기], Then 상세 다시 받기가 실패해도 모달과 남길 말이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = detailApi({ offer: () => json(201, { id: 1 }) });
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.type(dialog.getByLabelText('남길 말'), '함께 일해요');
+    offline = true;
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    await waitFor(
+      () =>
+        expect(
+          within(screen.getByRole('dialog')).getByRole('button', { name: '제안 보내기' }),
+        ).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(within(screen.getByRole('dialog')).getByLabelText('남길 말')).toHaveValue('함께 일해요');
+  });
+
   it('[SEK-03] Given 남길 말을 입력, When 제안, Then 본문에 message가 담긴다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

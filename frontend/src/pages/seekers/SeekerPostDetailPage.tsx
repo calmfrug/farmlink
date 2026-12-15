@@ -149,12 +149,11 @@ function SeekerPostContent({ id }: { id: number }) {
   if (detail.isPending) {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError) {
-    return errorView(detail.error, 'query').display === 'notFound' ? (
-      <NotFound />
-    ) : (
-      <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-    );
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <NotFound />;
+  }
+  if (detail.isError && detail.data === undefined) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   return (
     <SeekerPostView
