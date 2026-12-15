@@ -57,6 +57,13 @@ describe('알림 이동 경로', () => {
     expect(notificationPath('JOB_BLINDED', null)).toBeNull();
   });
 
+  it.each(['GRADE_UP', 'GRADE_DOWN'])(
+    '[GRD-08] Given jobPostId가 null인 %s 알림, When 경로 함수 호출, Then /my다',
+    (type) => {
+      expect(notificationPath(type, null)).toBe('/my');
+    },
+  );
+
   it.each(OFFER_TABLE)('[SEK-03] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
     expect(notificationPath(type, JOB)).toBe(path);
   });
