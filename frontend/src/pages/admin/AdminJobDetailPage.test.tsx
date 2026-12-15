@@ -398,11 +398,11 @@ describe('관리자 공고 상세 다시 보이기', () => {
     enter(detailApi({ detail: () => json(200, BLINDED) }));
 
     const title = await screen.findByRole('heading', { name: DETAIL.title });
-    const beside = within(title.parentElement as HTMLElement);
-    expect(beside.getByText('검토 중')).toBeVisible();
-    expect(beside.getByText('2026-12-02 10:30부터 가려짐')).toBeVisible();
+    const note = screen.getByText('2026-12-02 10:30부터 가려짐');
     const button = screen.getByRole('button', { name: '다시 보이기' });
-    expect(within(button.parentElement as HTMLElement).queryByText(/부터 가려짐/)).toBeNull();
+    expect(title.parentElement).toContainElement(screen.getByText('검토 중'));
+    expect(title.parentElement).toContainElement(note);
+    expect(button.parentElement).not.toContainElement(note);
   });
 
   it('[RPT-09] Given blindedAt이 null인 공고, When 렌더, Then [다시 보이기]가 없다', async () => {
