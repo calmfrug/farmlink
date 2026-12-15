@@ -23,6 +23,8 @@ public interface ReportMapper {
   int countReceivedPostReports(
       @Param("jobPostId") Long jobPostId, @Param("targetId") Long targetId);
 
+  int countReceivedSeekerPostReports(@Param("seekerPostId") Long seekerPostId);
+
   Long findJobPosterId(@Param("jobPostId") Long jobPostId);
 
   Long findSeekerPostAuthorId(@Param("seekerPostId") Long seekerPostId);

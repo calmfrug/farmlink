@@ -63,11 +63,21 @@ public interface SeekerPostMapper {
   List<SeekerPostRow> findForAdmin(
       @Param("status") SeekerPostStatus status,
       @Param("keyword") String keyword,
+      @Param("blinded") boolean blinded,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
-  long countForAdmin(@Param("status") SeekerPostStatus status, @Param("keyword") String keyword);
+  long countForAdmin(
+      @Param("status") SeekerPostStatus status,
+      @Param("keyword") String keyword,
+      @Param("blinded") boolean blinded);
+
+  int blindPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  int unblindPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  List<Long> findExpiredBlindIds(@Param("before") LocalDateTime before);
 
   int hide(
       @Param("id") Long id,

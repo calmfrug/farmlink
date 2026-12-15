@@ -25,4 +25,5 @@ public record SeekerPostRow(
     long seekerRatingSum,
     int seekerReviewCount,
     int seekerCompletedCount,
-    int seekerNoShowCount90d) {}
+    int seekerNoShowCount90d,
+    LocalDateTime blindedAt) {}

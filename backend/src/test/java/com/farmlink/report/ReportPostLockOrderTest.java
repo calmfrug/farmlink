@@ -55,14 +55,14 @@ class ReportPostLockOrderTest {
 
   @Test
   @DisplayName(
-      "[RPT-01] 구직 글 신고 접수는 신고자·대상 member FOR SHARE가 seeker_post FOR SHARE보다 먼저이고 그 뒤에 활성 차단을 FOR SHARE로 읽는다")
+      "[RPT-08] 구직 글 신고 접수는 신고자·대상 member FOR SHARE가 seeker_post FOR UPDATE보다 먼저이고 그 뒤에 활성 차단을 FOR SHARE로 읽는다")
   void membersAreLockedBeforeSeekerPost() {
     SeekerPost post = mock(SeekerPost.class);
     when(post.getMemberId()).thenReturn(AUTHOR_ID);
     when(post.getStatus()).thenReturn(com.farmlink.seeker.domain.SeekerPostStatus.OPEN);
     when(mapper.findMemberType(AUTHOR_ID)).thenReturn(MemberType.USER);
     when(mapper.findSeekerPostAuthorId(SEEKER_POST_ID)).thenReturn(AUTHOR_ID);
-    when(seekerPostService.lockForShare(SEEKER_POST_ID)).thenReturn(post);
+    when(seekerPostService.lockForUpdate(SEEKER_POST_ID)).thenReturn(post);
     when(memberService.lockForShare(any(), any()))
         .thenAnswer(
             MemberLockAnswer.lockedAs(
@@ -94,7 +94,7 @@ class ReportPostLockOrderTest {
 
     InOrder order = inOrder(memberService, seekerPostService, blockMapper);
     order.verify(memberService).lockForShare(List.of(REPORTER_ID, AUTHOR_ID), REPORTER_ID);
-    order.verify(seekerPostService).lockForShare(SEEKER_POST_ID);
+    order.verify(seekerPostService).lockForUpdate(SEEKER_POST_ID);
     order.verify(blockMapper).existsActiveForShare(AUTHOR_ID, REPORTER_ID);
   }
 }

@@ -22,4 +22,5 @@ public record SeekerPostSummary(
     @Schema(requiredMode = REQUIRED) boolean inProgress,
     @Schema(requiredMode = REQUIRED) SeekerSummary seeker,
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
-    @Schema(nullable = true) String hiddenReason) {}
+    @Schema(nullable = true) String hiddenReason,
+    @Schema(nullable = true) OffsetDateTime blindedAt) {}

@@ -15,6 +15,8 @@ public class SeekerPost {
   private LocalDate firstAvailableDate;
   private LocalDate lastAvailableDate;
   private SeekerPostStatus status;
+  private LocalDateTime blindedAt;
+  private LocalDateTime blindClearedAt;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
 
@@ -106,6 +108,14 @@ public class SeekerPost {
 
   public SeekerPostStatus getStatus() {
     return status;
+  }
+
+  public LocalDateTime getBlindedAt() {
+    return blindedAt;
+  }
+
+  public LocalDateTime getBlindClearedAt() {
+    return blindClearedAt;
   }
 
   public LocalDateTime getCreatedAt() {

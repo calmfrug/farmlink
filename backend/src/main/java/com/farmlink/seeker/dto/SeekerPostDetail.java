@@ -28,4 +28,5 @@ public record SeekerPostDetail(
     @Schema(nullable = true) String hiddenReason,
     @Schema(nullable = true) OffsetDateTime hiddenAt,
     @Schema(requiredMode = REQUIRED) boolean mine,
-    @Schema(requiredMode = REQUIRED) boolean offerable) {}
+    @Schema(requiredMode = REQUIRED) boolean offerable,
+    @Schema(nullable = true) OffsetDateTime blindedAt) {}

@@ -16,6 +16,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.dto.SeekerPostDetail;
 import com.farmlink.seeker.dto.SeekerPostRequest;
 import com.farmlink.seeker.dto.SeekerPostSearchRequest;
@@ -53,6 +54,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
   @Autowired SeekerPostMapper mapper;
   @Autowired MemberService memberService;
   @Autowired CommonCodeService commonCodeService;
+  @Autowired NotificationService notificationService;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
 
@@ -64,7 +66,11 @@ class SeekerPostServiceTest extends IntegrationTestBase {
   void setUp() {
     service =
         new SeekerPostService(
-            mapper, memberService, commonCodeService, Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
+            mapper,
+            memberService,
+            commonCodeService,
+            notificationService,
+            Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
     memberId = MemberFixture.insert(jdbc, passwordEncoder, "seeker@farm.com", "USER", "ACTIVE");
     otherId = MemberFixture.insert(jdbc, passwordEncoder, "other@farm.com", "USER", "ACTIVE");
   }
@@ -228,6 +234,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
             spiedMapper,
             spiedMembers,
             commonCodeService,
+            notificationService,
             Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
 
     SeekerPostDetail hidden = hiding.hide(id, new ReasonRequest("부적절한 소개 문구"), adminId);
@@ -254,12 +261,14 @@ class SeekerPostServiceTest extends IntegrationTestBase {
             spiedMapper,
             memberService,
             commonCodeService,
+            notificationService,
             Clock.fixed(NOW, ZoneId.of("Asia/Seoul")));
 
-    PageResponse<SeekerPostSummary> page = listing.listForAdmin(null, null, new PageRequest(0, 20));
+    PageResponse<SeekerPostSummary> page =
+        listing.listForAdmin(null, null, false, new PageRequest(0, 20));
 
     assertThat(page.content()).singleElement().satisfies(s -> assertThat(s.inProgress()).isFalse());
-    verify(spiedMapper).findForAdmin(null, null, TODAY, 20, 0L);
+    verify(spiedMapper).findForAdmin(null, null, false, TODAY, 20, 0L);
   }
 
   private long openPost(long ownerId, List<LocalDate> dates) {

@@ -25,7 +25,8 @@
 
   <sql id="postColumns">
     id, member_id, title, region_code, work_type_code, desired_wage, intro,
-    first_available_date, last_available_date, status, created_at, updated_at
+    first_available_date, last_available_date, status, blinded_at, blind_cleared_at,
+    created_at, updated_at
   </sql>
 
   <select id="findById" resultType="com.farmlink.seeker.domain.SeekerPost">
@@ -59,7 +60,7 @@
     SELECT EXISTS (
       SELECT 1 FROM seeker_post p
       JOIN member m ON m.id = p.member_id
-      WHERE p.id = #{id} AND p.status = 'OPEN' AND m.status = 'ACTIVE'
+      WHERE p.id = #{id} AND p.status = 'OPEN' AND p.blinded_at IS NULL AND m.status = 'ACTIVE'
         AND NOT EXISTS (
           SELECT 1 FROM member_block b
           WHERE b.released_at IS NULL
@@ -93,7 +94,8 @@
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="p.member_id"/></include> AS seeker_rating_sum,
     <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="p.member_id"/></include> AS seeker_review_count,
     (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="p.member_id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="p.member_id"/></include>) AS seeker_completed_count,
-    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="p.member_id"/></include> AS seeker_no_show_count90d
+    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="p.member_id"/></include> AS seeker_no_show_count90d,
+    p.blinded_at
   </sql>
 
   <sql id="rowJoins">
@@ -116,7 +118,8 @@
   </select>
 
   <sql id="searchWhere">
-    WHERE p.status = 'OPEN' AND p.last_available_date &gt;= #{today} AND m.status = 'ACTIVE'
+    WHERE p.status = 'OPEN' AND p.blinded_at IS NULL
+      AND p.last_available_date &gt;= #{today} AND m.status = 'ACTIVE'
     <if test="viewerId != null">
       AND NOT EXISTS (
         SELECT 1 FROM member_block b
@@ -173,6 +176,7 @@
     <where>
       <if test="status != null">AND p.status = #{status}</if>
       <if test="keyword != null">AND p.title LIKE CONCAT('%', #{keyword}, '%')</if>
+      <if test="blinded">AND p.blinded_at IS NOT NULL AND p.status &lt;&gt; 'HIDDEN'</if>
     </where>
   </sql>
 
@@ -181,13 +185,30 @@
     FROM seeker_post p
     <include refid="rowJoins"/>
     <include refid="adminWhere"/>
-    ORDER BY p.created_at DESC, p.id DESC
+    <choose>
+      <when test="blinded">ORDER BY p.blinded_at, p.id</when>
+      <otherwise>ORDER BY p.created_at DESC, p.id DESC</otherwise>
+    </choose>
     LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countForAdmin" resultType="long">
     SELECT COUNT(*) FROM seeker_post p
     <include refid="adminWhere"/>
+  </select>
+
+  <update id="blindPost">
+    UPDATE seeker_post SET blinded_at = #{now} WHERE id = #{id}
+  </update>
+
+  <update id="unblindPost">
+    UPDATE seeker_post SET blinded_at = NULL, blind_cleared_at = #{now} WHERE id = #{id}
+  </update>
+
+  <select id="findExpiredBlindIds" resultType="long">
+    SELECT id FROM seeker_post
+    WHERE blinded_at IS NOT NULL AND status &lt;&gt; 'HIDDEN' AND blinded_at &lt; #{before}
+    ORDER BY id
   </select>
 
   <update id="hide">
