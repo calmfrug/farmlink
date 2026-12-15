@@ -1,4 +1,8 @@
 import { useId, useState, type FormEvent } from 'react';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Text } from '@astryxdesign/core/Text';
 import { useNavigate } from 'react-router-dom';
 import { useSignup, type SignupRequest } from '../../api/hooks/useAuthMutations';
 import { useCodes } from '../../api/hooks/useCodes';
@@ -8,8 +12,8 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { PhoneField } from '../../components/PhoneField';
 import { Select } from '../../components/Select';
+import { PagePanel, Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { CARD, FORM_PAGE } from '../../components/styles';
 import { useForm, type Dependents } from '../../lib/useForm';
 import {
   agreePrivacyRule,
@@ -78,24 +82,17 @@ type AgreementProps = {
 function Agreement({ name, label, text, checked, error, onChange }: AgreementProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const errorId = `${id}-error`;
   const textId = `${id}-text`;
   return (
-    <div>
-      <div className="flex items-center justify-between gap-4">
-        <label htmlFor={id} className="flex items-center gap-2 text-sm text-fg-neutral">
-          <input
-            id={id}
-            name={name}
-            type="checkbox"
-            checked={checked}
-            onChange={(event) => onChange(event.target.checked)}
-            aria-invalid={error !== undefined ? true : undefined}
-            aria-describedby={error !== undefined ? errorId : undefined}
-            className="h-5 w-5 accent-[var(--seed-color-bg-brand-solid)]"
-          />
-          {label}
-        </label>
+    <VStack gap={2} hAlign="stretch">
+      <HStack justify="between" align="center" gap={4} wrap="wrap">
+        <CheckboxInput
+          label={label}
+          htmlName={name}
+          value={checked}
+          onChange={(next) => onChange(next)}
+          status={error !== undefined ? { type: 'error', message: error } : undefined}
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -105,21 +102,13 @@ function Agreement({ name, label, text, checked, error, onChange }: AgreementPro
         >
           내용 보기
         </Button>
-      </div>
+      </HStack>
       {open && (
-        <p
-          id={textId}
-          className="mt-2 rounded-[10px] bg-bg-neutral-weak p-3.5 text-sm text-fg-neutral"
-        >
+        <Text id={textId} as="p">
           {text}
-        </p>
+        </Text>
       )}
-      {error !== undefined && (
-        <p id={errorId} className="mt-2 text-sm text-fg-critical">
-          {error}
-        </p>
-      )}
-    </div>
+    </VStack>
   );
 }
 
@@ -143,104 +132,118 @@ export function SignupPage() {
   }
 
   return (
-    <section className={FORM_PAGE}>
-      <PageHeader title="가입" titleId={titleId} />
-      <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input
-          label="이메일"
-          name="email"
-          type="email"
-          autoComplete="email"
-          value={form.values.email}
-          onChange={(event) => form.change('email', event.target.value)}
-          onBlur={() => form.blur('email')}
-          error={form.errors.email}
-        />
-        <Input
-          label="비밀번호"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          value={form.values.password}
-          onChange={(event) => form.change('password', event.target.value)}
-          onBlur={() => form.blur('password')}
-          error={form.errors.password}
-          hint={PASSWORD_HINT}
-        />
-        <Input
-          label="비밀번호 확인"
-          name="passwordConfirm"
-          type="password"
-          autoComplete="new-password"
-          value={form.values.passwordConfirm}
-          onChange={(event) => form.change('passwordConfirm', event.target.value)}
-          onBlur={() => form.blur('passwordConfirm')}
-          error={form.errors.passwordConfirm}
-        />
-        <Input
-          label="이름"
-          name="name"
-          autoComplete="name"
-          value={form.values.name}
-          onChange={(event) => form.change('name', event.target.value)}
-          onBlur={() => form.blur('name')}
-          error={form.errors.name}
-        />
-        <PhoneField
-          label="연락처"
-          name="phone"
-          value={form.values.phone}
-          onValueChange={(phone) => form.change('phone', phone)}
-          onBlur={() => form.blur('phone')}
-          error={form.errors.phone}
-        />
-        <div className="flex flex-col gap-4">
-          <Select
-            label="지역"
-            mark="optional"
-            name="regionCode"
-            value={form.values.regionCode}
-            onChange={(event) => form.change('regionCode', event.target.value)}
-            error={form.errors.regionCode}
-          >
-            <option value="">선택하지 않음</option>
-            {regions.data?.map((region) => (
-              <option key={region.code} value={region.code}>
-                {region.codeName}
-              </option>
-            ))}
-          </Select>
-          {regions.isError && (
-            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
-          )}
-        </div>
-        <Agreement
-          name="agreeTerms"
-          label="이용약관에 동의합니다"
-          text={TERMS_TEXT}
-          checked={form.values.agreeTerms}
-          error={form.errors.agreeTerms}
-          onChange={(checked) => form.change('agreeTerms', checked)}
-        />
-        <Agreement
-          name="agreePrivacy"
-          label="개인정보 수집·이용에 동의합니다"
-          text={PRIVACY_TEXT}
-          checked={form.values.agreePrivacy}
-          error={form.errors.agreePrivacy}
-          onChange={(checked) => form.change('agreePrivacy', checked)}
-        />
-        <Button
-          pending={signup.isPending}
-          type="submit"
-          size="lg"
-          className="w-full"
-          disabled={signup.isPending}
-        >
-          가입하기
-        </Button>
-      </form>
-    </section>
+    <Page width="form">
+      <VStack as="section" gap={6}>
+        <PageHeader title="가입" titleId={titleId} />
+        <form aria-labelledby={titleId} noValidate onSubmit={submit}>
+          <VStack gap={6}>
+            {form.formError !== null && <FormErrorBox message={form.formError} />}
+            <PagePanel title="계정">
+              <Input
+                label="이메일"
+                name="email"
+                type="email"
+                autoComplete="email"
+                value={form.values.email}
+                onChange={(event) => form.change('email', event.target.value)}
+                onBlur={() => form.blur('email')}
+                error={form.errors.email}
+              />
+              <Input
+                label="비밀번호"
+                name="password"
+                type="password"
+                autoComplete="new-password"
+                value={form.values.password}
+                onChange={(event) => form.change('password', event.target.value)}
+                onBlur={() => form.blur('password')}
+                error={form.errors.password}
+                hint={PASSWORD_HINT}
+              />
+              <Input
+                label="비밀번호 확인"
+                name="passwordConfirm"
+                type="password"
+                autoComplete="new-password"
+                value={form.values.passwordConfirm}
+                onChange={(event) => form.change('passwordConfirm', event.target.value)}
+                onBlur={() => form.blur('passwordConfirm')}
+                error={form.errors.passwordConfirm}
+              />
+            </PagePanel>
+            <PagePanel title="내 정보">
+              <Input
+                label="이름"
+                name="name"
+                autoComplete="name"
+                value={form.values.name}
+                onChange={(event) => form.change('name', event.target.value)}
+                onBlur={() => form.blur('name')}
+                error={form.errors.name}
+              />
+              <PhoneField
+                label="연락처"
+                name="phone"
+                value={form.values.phone}
+                onValueChange={(phone) => form.change('phone', phone)}
+                onBlur={() => form.blur('phone')}
+                error={form.errors.phone}
+              />
+              <VStack gap={4}>
+                <Select
+                  label="지역"
+                  mark="optional"
+                  name="regionCode"
+                  value={form.values.regionCode}
+                  onChange={(event) => form.change('regionCode', event.target.value)}
+                  error={form.errors.regionCode}
+                >
+                  <option value="">선택하지 않음</option>
+                  {regions.data?.map((region) => (
+                    <option key={region.code} value={region.code}>
+                      {region.codeName}
+                    </option>
+                  ))}
+                </Select>
+                {regions.isError && (
+                  <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+                )}
+              </VStack>
+            </PagePanel>
+            <PagePanel title="약관 동의">
+              <Agreement
+                name="agreeTerms"
+                label="이용약관에 동의합니다"
+                text={TERMS_TEXT}
+                checked={form.values.agreeTerms}
+                error={form.errors.agreeTerms}
+                onChange={(checked) => form.change('agreeTerms', checked)}
+              />
+              <Agreement
+                name="agreePrivacy"
+                label="개인정보 수집·이용에 동의합니다"
+                text={PRIVACY_TEXT}
+                checked={form.values.agreePrivacy}
+                error={form.errors.agreePrivacy}
+                onChange={(checked) => form.change('agreePrivacy', checked)}
+              />
+            </PagePanel>
+            <Button
+              pending={signup.isPending}
+              type="submit"
+              size="lg"
+              width="100%"
+              disabled={signup.isPending}
+            >
+              가입하기
+            </Button>
+          </VStack>
+        </form>
+        <HStack gap={2} justify="center">
+          <Text color="secondary">이미 계정이 있나요?</Text>
+          <Link href="/login">로그인</Link>
+        </HStack>
+      </VStack>
+    </Page>
   );
 }

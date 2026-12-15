@@ -5,5 +5,7 @@ export function dateButton(iso: string): HTMLElement {
   const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'long' }).format(
     new Date(year, month - 1, date),
   );
-  return screen.getByRole('button', { name: `${year}년 ${month}월 ${date}일 ${weekday}` });
+  return screen.getByRole('button', {
+    name: new RegExp(`^${year}년 ${month}월 ${date}일 ${weekday}(, 선택됨)?$`),
+  });
 }

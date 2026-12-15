@@ -1,9 +1,15 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { HStack } from '@astryxdesign/core/HStack';
+import { Item } from '@astryxdesign/core/Item';
+import { List } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { useId, useState } from 'react';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { Button } from '../Button';
 import { FieldAction } from '../Field';
 import { Input } from '../Input';
-import { LABEL } from '../styles';
 import { KakaoMap, type MapPoint } from './KakaoMap';
 
 type LocationPickerProps = {
@@ -131,48 +137,48 @@ export function LocationPicker({
       aria-describedby={invalid ? `${id}-error` : undefined}
       aria-invalid={invalid || undefined}
     >
-      <legend className={LABEL}>작업 장소 위치</legend>
-      <div className="flex flex-col gap-4">
-        <div className="flex items-end gap-2">
-          <Input
-            label="주소 검색"
-            className="flex-1"
-            value={query}
-            disabled={disabled}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                runSearch();
-              }
-            }}
-          />
+      <VisuallyHidden as="legend">작업 장소 위치</VisuallyHidden>
+      <VStack gap={4}>
+        <HStack gap={2} vAlign="end">
+          <VStack width="100%">
+            <Input
+              label="주소 검색"
+              value={query}
+              disabled={disabled}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  runSearch();
+                }
+              }}
+            />
+          </VStack>
           <FieldAction>
             <Button variant="outline" size="lg" disabled={disabled} onClick={runSearch}>
               검색
             </Button>
           </FieldAction>
-        </div>
-        {outcome === 'failed' && <p className="text-sm text-fg-critical">{SEARCH_FAILED}</p>}
+        </HStack>
+        {outcome === 'failed' && <Banner status="error" title={SEARCH_FAILED} />}
         {outcome !== null &&
           outcome !== 'failed' &&
           (outcome.length === 0 ? (
-            <p className="text-sm text-fg-neutral-subtle">{NO_RESULT}</p>
+            <Text color="secondary">{NO_RESULT}</Text>
           ) : (
-            <ul aria-label="검색 결과" className="flex flex-col gap-2">
+            <List aria-label="검색 결과">
               {outcome.map((item) => (
-                <li key={item.key}>
-                  <Button
-                    variant="secondary"
-                    className="w-full justify-start"
-                    disabled={disabled}
-                    onClick={() => choose(item)}
-                  >
-                    {item.place === null ? item.address : `${item.address} (${item.place})`}
-                  </Button>
-                </li>
+                <Item
+                  as="li"
+                  key={item.key}
+                  label={
+                    <Button variant="secondary" disabled={disabled} onClick={() => choose(item)}>
+                      {item.place === null ? item.address : `${item.address} (${item.place})`}
+                    </Button>
+                  }
+                />
               ))}
-            </ul>
+            </List>
           ))}
         <KakaoMap
           center={view.center}
@@ -181,15 +187,9 @@ export function LocationPicker({
           onPick={pick}
           readOnly={disabled}
         />
-        <p className="text-sm text-fg-neutral-subtle">
-          핀을 끌거나 지도를 눌러 정확한 위치를 맞추세요.
-        </p>
-      </div>
-      {invalid && (
-        <p id={`${id}-error`} className="mt-2 text-sm text-fg-critical">
-          {error}
-        </p>
-      )}
+        <Text color="secondary">핀을 끌거나 지도를 눌러 정확한 위치를 맞추세요.</Text>
+        {invalid && <Banner id={`${id}-error`} status="error" title={error} />}
+      </VStack>
     </fieldset>
   );
 }

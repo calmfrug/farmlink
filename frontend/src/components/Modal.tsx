@@ -1,86 +1,96 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import {
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogRoot,
-  AlertDialogTitle,
-} from '../../seed-design/ui/alert-dialog';
-import { DialogBody, DialogContent, DialogFooter, DialogRoot } from '../../seed-design/ui/dialog';
+import { AlertDialog } from '@astryxdesign/core/AlertDialog';
+import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
+import { HStack } from '@astryxdesign/core/HStack';
+import { VStack } from '@astryxdesign/core/VStack';
+import { Text } from '@astryxdesign/core/Text';
+import { useId, type ReactNode } from 'react';
 import { Button } from './Button';
 
-type ModalProps = {
+type ModalAction = {
+  label: string;
+  destructive?: boolean;
+  pending?: boolean;
+  onAction: () => void;
+};
+
+type ModalBase = {
   title: string;
-  description?: ReactNode;
-  children?: ReactNode;
-  actions?: ReactNode;
   cancelLabel?: string;
   closeDisabled?: boolean;
   onClose: () => void;
 };
+
+type ConfirmModalProps = ModalBase & {
+  description?: string;
+  action: ModalAction;
+  children?: undefined;
+  actions?: undefined;
+};
+
+type DialogModalProps = ModalBase & {
+  description?: ReactNode;
+  children?: ReactNode;
+  actions?: ReactNode;
+  action?: undefined;
+};
+
+type ModalProps = ConfirmModalProps | DialogModalProps;
 
 export function Modal({
   title,
   description,
   children,
   actions,
+  action,
   cancelLabel = '취소',
   closeDisabled = false,
   onClose,
 }: ModalProps) {
-  const cancelRef = useRef<HTMLButtonElement>(null);
-  useEffect(() => cancelRef.current?.focus(), []);
-  const rootProps = {
-    open: true,
-    closeOnInteractOutside: false,
-    closeOnEscape: !closeDisabled,
-    onOpenChange: (open: boolean) => {
-      if (!open && !closeDisabled) {
-        onClose();
-      }
-    },
-  };
-  const buttons = (
-    <>
-      <Button
-        ref={cancelRef}
-        variant="secondary"
-        className="flex-1"
-        disabled={closeDisabled}
-        onClick={onClose}
-      >
-        {cancelLabel}
-      </Button>
-      {actions}
-    </>
-  );
+  const descriptionId = useId();
 
-  if (children === undefined) {
+  function onOpenChange(open: boolean): void {
+    if (!open && !closeDisabled) {
+      onClose();
+    }
+  }
+
+  if (action !== undefined) {
     return (
-      <AlertDialogRoot {...rootProps}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{title}</AlertDialogTitle>
-            {description !== undefined && (
-              <AlertDialogDescription>{description}</AlertDialogDescription>
-            )}
-          </AlertDialogHeader>
-          <AlertDialogFooter>{buttons}</AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialogRoot>
+      <AlertDialog
+        isOpen
+        onOpenChange={onOpenChange}
+        title={title}
+        description={typeof description === 'string' ? description : ''}
+        cancelLabel={cancelLabel}
+        actionLabel={action.label}
+        actionVariant={action.destructive === true ? 'destructive' : 'primary'}
+        isActionLoading={action.pending === true}
+        onAction={action.onAction}
+      />
     );
   }
   return (
-    <DialogRoot {...rootProps}>
-      <DialogContent
-        title={title}
-        {...(description === undefined ? {} : { description })}
-        showCloseButton={false}
-      >
-        <DialogBody>{children}</DialogBody>
-        <DialogFooter>{buttons}</DialogFooter>
-      </DialogContent>
-    </DialogRoot>
+    <Dialog
+      isOpen
+      onOpenChange={onOpenChange}
+      purpose={closeDisabled ? 'required' : 'form'}
+      aria-describedby={description === undefined ? undefined : descriptionId}
+    >
+      <VStack gap={4}>
+        <DialogHeader
+          title={title}
+          subtitle={
+            description === undefined ? undefined : <Text id={descriptionId}>{description}</Text>
+          }
+        />
+        {children}
+        <HStack gap={2} hAlign="end">
+          <Button variant="secondary" disabled={closeDisabled} onClick={onClose}>
+            {cancelLabel}
+          </Button>
+          {actions}
+        </HStack>
+      </VStack>
+    </Dialog>
   );
 }

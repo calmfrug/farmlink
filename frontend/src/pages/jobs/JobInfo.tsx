@@ -1,26 +1,44 @@
+import { Grid } from '@astryxdesign/core/Grid';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
+import { Text } from '@astryxdesign/core/Text';
+import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { KakaoMap } from '../../components/map/KakaoMap';
+import { PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { ReportModal } from '../../components/ReportModal';
-import { CARD as CARD_BASE } from '../../components/styles';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 
-export const CARD = CARD_BASE;
+export function Panel({ label, children }: { label: string; children: ReactNode }) {
+  return <PagePanel label={label}>{children}</PagePanel>;
+}
+
+export function Lines({ text }: { text: string }) {
+  return (
+    <VStack gap={1}>
+      {text.split('\n').map((line, index) => (
+        <Text key={index} as="p">
+          {line}
+        </Text>
+      ))}
+    </VStack>
+  );
+}
 
 export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
-    <dl className="grid grid-cols-[6rem_1fr] gap-x-4 gap-y-2 text-sm">
+    <MetadataList label={{ width: 96 }}>
       {rows.map(([label, value]) => (
-        <div key={label} className="contents">
-          <dt className="text-fg-neutral-subtle">{label}</dt>
-          <dd className="text-fg-neutral">{value}</dd>
-        </div>
+        <MetadataListItem key={label} label={label}>
+          {value}
+        </MetadataListItem>
       ))}
-    </dl>
+    </MetadataList>
   );
 }
 
@@ -34,57 +52,87 @@ export function JobHeading({ job, action }: { job: JobDetail; action?: ReactNode
   );
 }
 
-export function JobInfo({ job, children }: { job: JobDetail; children?: ReactNode }) {
+export function JobInfo({
+  job,
+  aside,
+  children,
+}: {
+  job: JobDetail;
+  aside?: ReactNode;
+  children?: ReactNode;
+}) {
   const files = job.files ?? [];
   return (
-    <div className="grid gap-4 sm:grid-cols-[1fr_20rem]">
-      <section aria-label="공고 내용" className={`${CARD} flex flex-col gap-6`}>
-        {files.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {files.map((file, index) => (
-              <li key={file.id ?? index}>
-                <img
-                  src={`/api/files/${file.id}`}
-                  alt={file.originalName ?? '공고 사진'}
-                  className="h-32 w-32 rounded-lg object-cover"
-                />
-              </li>
-            ))}
-          </ul>
-        )}
-        <Facts
-          rows={[
-            ['지역', job.regionName ?? '-'],
-            ['작물', job.cropName ?? '-'],
-            ['작업 종류', job.workTypeName ?? '-'],
-            ['주소', job.address ?? '-'],
-            ['설명', <span className="whitespace-pre-line">{job.description ?? '-'}</span>],
-          ]}
-        />
+    <Grid columns={{ minWidth: 400 }} gap={6} align="start">
+      <VStack gap={6}>
+        <Panel label="공고 내용">
+          {files.length > 0 && (
+            <HStack gap={2} wrap="wrap" role="list">
+              {files.map((file, index) => (
+                <HStack key={file.id ?? index} role="listitem">
+                  <Thumbnail src={`/api/files/${file.id}`} alt={file.originalName ?? '공고 사진'} />
+                </HStack>
+              ))}
+            </HStack>
+          )}
+          <Facts
+            rows={[
+              ['지역', job.regionName ?? '-'],
+              ['작물', job.cropName ?? '-'],
+              ['작업 종류', job.workTypeName ?? '-'],
+              ['주소', job.address ?? '-'],
+              ['설명', <Lines key="description" text={job.description ?? '-'} />],
+            ]}
+          />
+        </Panel>
         {job.latitude != null && job.longitude != null && (
-          <section aria-label="작업 장소 위치" className="flex flex-col gap-2">
-            <h2 className="text-sm text-fg-neutral-subtle">작업 장소 위치</h2>
+          <PagePanel title="작업 장소 위치">
             <KakaoMap
               center={{ lat: job.latitude, lng: job.longitude }}
               level={4}
               marker={{ lat: job.latitude, lng: job.longitude }}
               readOnly
             />
-          </section>
+          </PagePanel>
         )}
-      </section>
-      <section aria-label="근무 조건" className={`${CARD} flex flex-col gap-4`}>
-        <Facts
-          rows={[
-            ['남은 인원', `${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`],
-            ['일당', formatWon(job.dailyWage ?? 0)],
-            ['근무 시간', `${job.startTime ?? '-'} ~ ${job.endTime ?? '-'}`],
-            ['작업일', (job.workDates ?? []).join(', ')],
-          ]}
-        />
-        {children}
-      </section>
-    </div>
+      </VStack>
+      <VStack gap={6}>
+        <Panel label="근무 조건">
+          <Facts
+            rows={[
+              [
+                '남은 인원',
+                <Text
+                  key="headcount"
+                  hasTabularNumbers
+                >{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Text>,
+              ],
+              [
+                '일당',
+                <Text key="wage" weight="bold" hasTabularNumbers>
+                  {formatWon(job.dailyWage ?? 0)}
+                </Text>,
+              ],
+              [
+                '근무 시간',
+                <Text
+                  key="time"
+                  hasTabularNumbers
+                >{`${job.startTime ?? '-'} ~ ${job.endTime ?? '-'}`}</Text>,
+              ],
+              [
+                '작업일',
+                <Text key="dates" hasTabularNumbers>
+                  {(job.workDates ?? []).join(', ')}
+                </Text>,
+              ],
+            ]}
+          />
+          {children}
+        </Panel>
+        {aside}
+      </VStack>
+    </Grid>
   );
 }
 
@@ -92,28 +140,27 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
   const { poster } = job;
   const [reporting, setReporting] = useState(false);
   return (
-    <section
-      aria-label="구인자"
-      className="flex flex-wrap items-center justify-start gap-3 rounded-2xl bg-bg-layer-default p-5 text-sm"
-    >
-      <span className="text-text-sub">구인자</span>
-      <span className="font-semibold text-text">{poster.name ?? '-'}</span>
-      <Badge {...gradeBadge(poster.gradeCode)} />
-      <span>평점 ★{formatRating(poster.avgRating)}</span>
-      <span>완료 {poster.completedCount ?? 0}건</span>
-      {showActions && (
-        <div className="ml-auto flex items-center gap-2">
-          <LinkButton to={`/members/${poster.id}`} variant="outline" size="sm">
-            프로필
-          </LinkButton>
-          <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
-            신고하기
-          </Button>
-        </div>
-      )}
+    <PagePanel label="구인자">
+      <HStack gap={3} align="center" wrap="wrap">
+        <Text color="secondary">구인자</Text>
+        <Text weight="semibold">{poster.name ?? '-'}</Text>
+        <Badge {...gradeBadge(poster.gradeCode)} />
+        <Text>평점 ★{formatRating(poster.avgRating)}</Text>
+        <Text>완료 {poster.completedCount ?? 0}건</Text>
+        {showActions && (
+          <HStack gap={2} align="center">
+            <LinkButton to={`/members/${poster.id}`} variant="secondary" size="sm">
+              프로필
+            </LinkButton>
+            <Button variant="secondary" size="sm" onClick={() => setReporting(true)}>
+              신고하기
+            </Button>
+          </HStack>
+        )}
+      </HStack>
       {reporting && (
         <ReportModal targetId={poster.id} jobPostId={job.id} onClose={() => setReporting(false)} />
       )}
-    </section>
+    </PagePanel>
   );
 }

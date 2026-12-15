@@ -1,13 +1,10 @@
 import { Outlet } from 'react-router-dom';
-import { TopBar } from './TopBar';
+import { AppFrame } from './AppFrame';
 
 export function AppLayout() {
   return (
-    <>
-      <TopBar />
-      <main className="mx-auto max-w-5xl px-4 md:px-6">
-        <Outlet />
-      </main>
-    </>
+    <AppFrame>
+      <Outlet />
+    </AppFrame>
   );
 }

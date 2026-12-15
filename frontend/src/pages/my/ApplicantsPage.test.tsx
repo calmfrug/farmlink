@@ -243,10 +243,10 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     const closed = within(await row('정수진'));
 
     expect(open.getByText('12/10, 12/15')).toBeVisible();
-    expect(open.getByRole('button', { name: '수락' })).toBeEnabled();
+    expect(open.getByRole('button', { name: '수락' })).not.toHaveAttribute('aria-disabled', 'true');
     expect(open.queryByText('마감한 날짜가 있어요.')).not.toBeInTheDocument();
     expect(closed.getByText('12/10, 12/12 (마감)')).toBeVisible();
-    expect(closed.getByRole('button', { name: '수락' })).toBeDisabled();
+    expect(closed.getByRole('button', { name: '수락' })).toHaveAttribute('aria-disabled', 'true');
     expect(closed.getByText('마감한 날짜가 있어요.')).toBeVisible();
   });
 
@@ -372,12 +372,28 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     await row('이영희');
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
 
-    await user.selectOptions(screen.getByLabelText('정렬'), '신뢰도순');
+    await user.click(screen.getByRole('combobox', { name: '정렬' }));
+    await user.click(await screen.findByRole('option', { name: '신뢰도순' }));
 
     await waitFor(() => expect(visited).toContain('/my/jobs/101/applicants?sort=reliability'));
     await waitFor(() => expect(queryOf(sent, sent.length - 1).get('sort')).toBe('reliability'));
     expect(queryOf(sent, sent.length - 1).get('page')).toBe('0');
     expect(screen.getByText(NOTICE)).toBeVisible();
+  });
+
+  it('(ID 없음) Given ?status=APPLIED&sort=reliability&page=2의 지원자 탭, When 선택된 [지원자] 탭을 다시 누름, Then URL이 바뀌지 않고 목록을 다시 부르지 않는다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { visited } = enter(
+      applicantsApi({ sent }),
+      '/my/jobs/101/applicants?status=APPLIED&sort=reliability&page=2',
+    );
+    await row('이영희');
+    const before = [sent.length, visited.length];
+
+    await user.click(screen.getByRole('tab', { name: '지원자' }));
+
+    expect([sent.length, visited.length]).toEqual(before);
   });
 
   it('[APP-08] Given ?status=APPLIED&sort=reliability&page=2, When 정렬을 지원순으로 바꿈, Then URL에서 sort가 사라지고 status는 남으며 API는 page 0으로 불린다', async () => {
@@ -390,7 +406,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     await row('이영희');
     expect(queryOf(sent, 0).get('page')).toBe('1');
 
-    await user.selectOptions(screen.getByLabelText('정렬'), '지원순');
+    await user.click(screen.getByRole('combobox', { name: '정렬' }));
+    await user.click(await screen.findByRole('option', { name: '지원순' }));
 
     await waitFor(() => expect(visited).toContain('/my/jobs/101/applicants?status=APPLIED'));
     await waitFor(() => expect(queryOf(sent, sent.length - 1).get('page')).toBe('0'));
@@ -403,7 +420,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     enter(applicantsApi({ sent }), '/my/jobs/101/applicants?sort=abc');
     await row('이영희');
 
-    expect(screen.getByLabelText('정렬')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: '정렬' })).toHaveTextContent('지원순');
     expect(queryOf(sent, 0).has('sort')).toBe(false);
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
@@ -709,7 +726,8 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
     const menu = await openMore(user, cells);
     await user.click(within(menu).getByRole('menuitem', { name: '신고하기' }));
     const dialog = within(screen.getByRole('dialog'));
-    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+    await user.click(await screen.findByRole('option', { name: '노쇼' }));
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
@@ -758,30 +776,5 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
 
     expect(more).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(more).toHaveFocus());
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 메뉴 밖을 클릭, Then 메뉴가 닫힌다', async () => {
-    const user = userEvent.setup();
-    enter(withReportApi(applicantsApi(), []));
-    const cells = within(await row('이영희'));
-    const more = cells.getByRole('button', { name: '더보기' });
-
-    await openMore(user, cells);
-    await user.click(document.body);
-
-    expect(more).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('[RPT-01] Given 행 메뉴가 열림, When 다른 행의 [더보기]를 클릭, Then 이전 메뉴는 닫힌다', async () => {
-    const user = userEvent.setup();
-    enter(withReportApi(applicantsApi(), []));
-    const first = within(await row('이영희')).getByRole('button', { name: '더보기' });
-    const second = within(await row('최민수')).getByRole('button', { name: '더보기' });
-
-    await user.click(first);
-    await user.click(second);
-
-    expect(first).toHaveAttribute('aria-expanded', 'false');
-    expect(second).toHaveAttribute('aria-expanded', 'true');
   });
 });

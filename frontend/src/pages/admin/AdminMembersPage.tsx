@@ -1,6 +1,12 @@
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Section } from '@astryxdesign/core/Section';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useAdminMembers,
   type AdminListParams,
@@ -15,7 +21,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
@@ -94,63 +99,60 @@ function FilterForm({
       noValidate
       onSubmit={submit}
       data-highlighted={highlighted ? 'true' : undefined}
-      className={`flex flex-wrap items-end gap-3 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
     >
-      <Input
-        label="검색어"
-        name="keyword"
-        size="medium"
-        className="w-56"
-        placeholder="이름 또는 이메일"
-        value={values.keyword}
-        onChange={(event) => setValues({ ...values, keyword: event.target.value })}
-      />
-      {SELECT_FILTERS.map((filter) => (
-        <Select
-          key={filter.key}
-          label={filter.label}
-          name={filter.key}
-          size="medium"
-          className="w-40"
-          value={values[filter.key]}
-          onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
-        >
-          <option value="">전체</option>
-          {filter.options.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      ))}
-      <label className="flex h-10 items-center gap-2 text-sm text-fg-neutral">
-        <input
-          type="checkbox"
-          name="resetRequested"
-          checked={values.resetRequested === 'true'}
-          onChange={(event) =>
-            setValues({ ...values, resetRequested: event.target.checked ? 'true' : '' })
-          }
-          className="h-5 w-5 accent-[var(--seed-color-bg-brand-solid)]"
-        />
-        재설정 요청만 보기
-      </label>
-      <Button type="submit" variant="secondary">
-        검색
-      </Button>
+      <Section variant={highlighted ? 'muted' : 'transparent'} padding={highlighted ? 2 : 0}>
+        <PagePanel label="검색 조건">
+          <HStack gap={3} align="end" wrap="wrap">
+            <Input
+              label="검색어"
+              name="keyword"
+              size="medium"
+              placeholder="이름 또는 이메일"
+              value={values.keyword}
+              onChange={(event) => setValues({ ...values, keyword: event.target.value })}
+            />
+            {SELECT_FILTERS.map((filter) => (
+              <Select
+                key={filter.key}
+                label={filter.label}
+                name={filter.key}
+                size="medium"
+                value={values[filter.key]}
+                onChange={(event) => setValues({ ...values, [filter.key]: event.target.value })}
+              >
+                <option value="">전체</option>
+                {filter.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            ))}
+            <CheckboxInput
+              label="재설정 요청만 보기"
+              htmlName="resetRequested"
+              value={values.resetRequested === 'true'}
+              onChange={(checked) =>
+                setValues({ ...values, resetRequested: checked ? 'true' : '' })
+              }
+            />
+            <Button type="submit" variant="secondary">
+              검색
+            </Button>
+          </HStack>
+        </PagePanel>
+      </Section>
     </form>
   );
 }
 
 function MemberRow({ member }: { member: AdminMember }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{member.id}</Td>
       <Td>{member.email ?? '-'}</Td>
       <Td>
-        <Link to={`/admin/members/${member.id}`} className={LINK}>
-          {member.name ?? '-'}
-        </Link>
+        <Link href={`/admin/members/${member.id}`}>{member.name ?? '-'}</Link>
       </Td>
       <Td>{MEMBER_TYPE[member.memberType]}</Td>
       <Td>
@@ -169,13 +171,13 @@ function MemberRow({ member }: { member: AdminMember }) {
         member.passwordResetRequestedAt === null ? (
           '-'
         ) : (
-          <span className="flex items-center gap-2">
+          <HStack gap={2} align="center">
             <Badge label="요청" tone="warning" />
             {formatDateTime(member.passwordResetRequestedAt)}
-          </span>
+          </HStack>
         )}
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -199,16 +201,16 @@ function MemberList({
     return <EmptyState message="조건에 맞는 회원이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {members.data.content.map((member) => (
           <MemberRow key={member.id} member={member} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={members.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -230,11 +232,11 @@ export function AdminMembersPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader
         title="회원 목록"
         action={
-          <div className="flex gap-2">
+          <HStack gap={2}>
             <DownloadButton
               label="엑셀"
               request={{
@@ -247,7 +249,7 @@ export function AdminMembersPage() {
               }
             />
             <Button onClick={() => setCreating(true)}>회원 등록</Button>
-          </div>
+          </HStack>
         }
       />
       <FilterForm
@@ -275,6 +277,6 @@ export function AdminMembersPage() {
           }}
         />
       )}
-    </div>
+    </Page>
   );
 }

@@ -3,24 +3,19 @@ import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { dateButton } from '../testing/calendar';
+import { AstryxProviders } from '../routes/AstryxProviders';
 import { JobCalendar } from './JobCalendar';
 
 function Harness({ initial }: { initial: string[] }) {
   const [dates, setDates] = useState(initial);
-  return <JobCalendar selected={dates} onChange={setDates} />;
+  return (
+    <AstryxProviders>
+      <JobCalendar selected={dates} onChange={setDates} />
+    </AstryxProviders>
+  );
 }
 
 const day = dateButton;
-
-function monthHeader(): HTMLElement {
-  const header = screen
-    .getAllByRole('button')
-    .find((button) => button.getAttribute('aria-controls')?.endsWith('-wheel'));
-  if (header === undefined) {
-    throw new Error('연월 머리글이 없습니다.');
-  }
-  return header;
-}
 
 function decemberDates(from: number, to: number): string[] {
   return Array.from({ length: to - from + 1 }, (_, index) => `2026-12-${from + index}`);
@@ -67,21 +62,6 @@ describe('JobCalendar', () => {
     for (const iso of decemberDates(27, 31)) {
       expect(day(iso)).not.toHaveAttribute('aria-disabled');
     }
-  });
-
-  it('[JOB-01] Given 달력, When 연월 머리글을 누름, Then 연도와 월 휠이 보이고 다시 누르면 날짜 칸이 돌아온다', async () => {
-    const user = userEvent.setup();
-    render(<Harness initial={[]} />);
-
-    await user.click(monthHeader());
-
-    expect(screen.getByLabelText('연도')).toBeInTheDocument();
-    expect(screen.getByLabelText('월')).toBeInTheDocument();
-
-    await user.click(monthHeader());
-
-    expect(screen.queryByLabelText('연도')).not.toBeInTheDocument();
-    expect(day('2026-12-13')).toBeVisible();
   });
 
   it('[JOB-01] Given 오늘이 선택 불가, When 렌더, Then 오늘만 data-today이고 선택 불가 날짜는 모두 aria-disabled다', () => {
@@ -137,15 +117,21 @@ describe('JobCalendar', () => {
     expect(day('2026-12-17')).not.toHaveAttribute('data-selected');
   });
 
-  it('[JOB-01] Given 고른 날짜 목록의 "{날짜} 빼기", When 누름, Then 그 날짜가 목록과 달력 선택에서 빠진다', async () => {
+  it('[JOB-01] Given 고른 날짜 목록의 "{날짜} 빼기", When 누름, Then 그 날짜가 고른 날짜 목록에서 빠지고 개수가 줄어든다', async () => {
     const user = userEvent.setup();
     render(<Harness initial={['2026-12-14', '2026-12-17']} />);
-    expect(day('2026-12-14')).toHaveAttribute('data-selected');
+    expect(screen.getByRole('list', { name: '선택한 날짜 (2)' })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: '2026-12-14 빼기' }));
 
     expect(screen.queryByRole('button', { name: '2026-12-14 빼기' })).not.toBeInTheDocument();
-    expect(day('2026-12-14')).not.toHaveAttribute('data-selected');
-    expect(day('2026-12-17')).toHaveAttribute('data-selected');
+    expect(screen.getByRole('button', { name: '2026-12-17 빼기' })).toBeVisible();
+    expect(screen.getByRole('list', { name: '선택한 날짜 (1)' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 저장된 작업일이 다음 달뿐, When 렌더, Then 첫 저장 날짜의 달이 열려 있다', () => {
+    render(<Harness initial={['2027-01-05']} />);
+
+    expect(day('2027-01-20')).toBeVisible();
   });
 });

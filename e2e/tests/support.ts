@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 
 export const SEED_PASSWORD = 'E2eSeedPass1234';
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@example.com';
@@ -117,4 +117,8 @@ export async function stubKakao(page: Page): Promise<void> {
   await page.route('https://dapi.kakao.com/v2/maps/sdk.js*', (route) =>
     route.fulfill({ status: 200, contentType: 'text/javascript', body: KAKAO_STUB }),
   );
+}
+
+export function toast(page: Page, text: string): Locator {
+  return page.getByRole('region', { name: '알림' }).getByText(text);
 }

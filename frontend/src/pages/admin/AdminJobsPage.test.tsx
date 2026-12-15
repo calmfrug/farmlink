@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { openOptions } from './selector';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const OPEN = {
@@ -50,16 +52,17 @@ describe('관리자 공고 목록', () => {
     await screen.findByText('사과 수확 일손 구합니다');
 
     expect(listRequest(fetchMock).has('status')).toBe(false);
-    expect(screen.getByRole('combobox', { name: '상태' })).toHaveValue('ALL');
+    expect(screen.getByRole('combobox', { name: '상태' })).toHaveTextContent('전체');
   });
 
   it('[JOB-04] Given 관리자 공고 목록, When 열기, Then 상태 선택지에 "내림"이 있고 "승인 대기"와 "반려"는 없다', async () => {
     enter('/admin/jobs');
     await screen.findByText('사과 수확 일손 구합니다');
 
-    const options = within(screen.getByRole('combobox', { name: '상태' }))
-      .getAllByRole('option')
-      .map((option) => option.textContent);
+    const options = await openOptions(
+      userEvent.setup(),
+      screen.getByRole('combobox', { name: '상태' }),
+    );
     expect(options).toEqual(['전체', '모집중', '마감', '완료', '취소', '내림']);
   });
 

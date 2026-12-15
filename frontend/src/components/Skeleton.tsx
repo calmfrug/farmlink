@@ -1,4 +1,5 @@
-import { Skeleton as SeedSkeleton } from '@seed-design/react';
+import { Skeleton as AstryxSkeleton } from '@astryxdesign/core/Skeleton';
+import { VStack } from '@astryxdesign/core/VStack';
 import { useEffect, useState } from 'react';
 
 const SHOW_AFTER_MS = 1000;
@@ -12,8 +13,8 @@ function useAfterDelay(): boolean {
   return elapsed;
 }
 
-export function Skeleton({ className = '' }: { className?: string }) {
-  return <SeedSkeleton className={className} width="100%" height="16px" radius="8" />;
+export function Skeleton() {
+  return <AstryxSkeleton width="100%" height="1lh" />;
 }
 
 export function SkeletonRows({ rows = 3 }: { rows?: number }) {
@@ -22,10 +23,10 @@ export function SkeletonRows({ rows = 3 }: { rows?: number }) {
     return null;
   }
   return (
-    <div role="status" aria-label="불러오는 중" className="flex flex-col gap-4">
+    <VStack gap={4} role="status" aria-label="불러오는 중">
       {Array.from({ length: rows }, (_, index) => (
-        <Skeleton key={index} />
+        <AstryxSkeleton key={index} index={index} width="100%" height="1lh" />
       ))}
-    </div>
+    </VStack>
   );
 }

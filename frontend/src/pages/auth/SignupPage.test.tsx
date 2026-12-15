@@ -88,9 +88,10 @@ describe('가입 화면', () => {
     enter(signupAnswering().handle);
 
     const form = await screen.findByRole('form', { name: '가입' });
-    expect(within(form).getAllByText('(선택)')).toHaveLength(1);
-    expect(within(form).getByLabelText(/^지역/)).toBeVisible();
-    expect(form.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(0);
+    expect(within(form).getAllByText(/\(선택\)/)).toHaveLength(1);
+    expect(within(form).getByRole('combobox', { name: '지역(선택)' })).toBeVisible();
+    expect(within(form).queryByText('*')).not.toBeInTheDocument();
+    expect(form.querySelectorAll('[aria-required="true"], [required]')).toHaveLength(0);
   });
   it('[MEM-01] Given 가입 화면에서 동의 체크박스 두 개를 체크, When 유효한 email, password, name, phone 제출, Then POST /api/auth/signup 뒤 /login?signup=1로 이동하고 me 캐시는 그대로 비로그인이다', async () => {
     const { handle, bodies } = signupAnswering();
@@ -227,10 +228,8 @@ describe('가입 화면', () => {
     enter(handle);
     const user = userEvent.setup();
     await fillValid(user);
-    await user.selectOptions(
-      screen.getByLabelText(/^지역(\(선택\))?$/),
-      await screen.findByRole('option', { name: '경북' }),
-    );
+    await user.click(screen.getByRole('combobox', { name: '지역(선택)' }));
+    await user.click(await screen.findByRole('option', { name: '경북' }));
 
     await user.click(submitButton());
 
@@ -240,15 +239,16 @@ describe('가입 화면', () => {
 
   it('[MEM-01] Given 가입 화면, When 지역 선택 열기, Then GET /api/codes/REGION의 코드가 보인다', async () => {
     const { fetchMock } = enter(signupAnswering().handle);
+    const user = userEvent.setup();
 
-    const select = await screen.findByLabelText(/^지역(\(선택\))?$/);
+    await user.click(await screen.findByRole('combobox', { name: '지역(선택)' }));
 
     await waitFor(() =>
-      expect(
-        within(select)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['선택하지 않음', '전남', '경북']),
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        '선택하지 않음',
+        '전남',
+        '경북',
+      ]),
     );
     expect(requestsOf(fetchMock)).toContain('GET /api/codes/REGION');
   });
@@ -272,13 +272,13 @@ describe('가입 화면', () => {
     expect(screen.getByLabelText('이메일')).toBeEnabled();
     await user.click(retry);
 
-    const select = screen.getByLabelText(/^지역(\(선택\))?$/);
+    await user.click(screen.getByRole('combobox', { name: '지역(선택)' }));
     await waitFor(() =>
-      expect(
-        within(select)
-          .getAllByRole('option')
-          .map((option) => option.textContent),
-      ).toEqual(['선택하지 않음', '전남', '경북']),
+      expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+        '선택하지 않음',
+        '전남',
+        '경북',
+      ]),
     );
     expect(screen.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
     expect(requestsOf(fetchMock).filter((r) => r === 'GET /api/codes/REGION')).toHaveLength(3);

@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { PAGE } from '../../components/styles';
+import { HStack } from '@astryxdesign/core/Layout';
+import { Section } from '@astryxdesign/core/Section';
+import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
@@ -103,53 +106,55 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
       noValidate
       onSubmit={submit}
       data-highlighted={highlighted ? 'true' : undefined}
-      className={`flex flex-wrap items-start gap-3 rounded-2xl ${highlighted ? 'p-2 ring-2 ring-danger' : ''}`}
     >
-      <Input
-        label="시작일"
-        name="from"
-        type="date"
-        size="medium"
-        className="w-44"
-        value={values.from}
-        onChange={(event) => change('from', event.target.value)}
-        error={serverErrors.from}
-      />
-      <Input
-        label="종료일"
-        name="to"
-        type="date"
-        size="medium"
-        className="w-44"
-        value={values.to}
-        onChange={(event) => change('to', event.target.value)}
-        error={rangeError ?? serverErrors.to}
-      />
-      <Select
-        label="지역"
-        name="regionCode"
-        size="medium"
-        className="w-40"
-        value={values.regionCode}
-        onChange={(event) => change('regionCode', event.target.value)}
-      >
-        <option value="">전체</option>
-        {regions.map((region) => (
-          <option key={region.code} value={region.code}>
-            {region.codeName}
-          </option>
-        ))}
-      </Select>
-      <FieldAction>
-        <Button type="submit">검색</Button>
-      </FieldAction>
+      <Section variant={highlighted ? 'muted' : 'transparent'} padding={highlighted ? 2 : 0}>
+        <PagePanel label="검색 조건">
+          <HStack gap={3} align="start" wrap="wrap">
+            <Input
+              label="시작일"
+              name="from"
+              type="date"
+              size="medium"
+              value={values.from}
+              onChange={(event) => change('from', event.target.value)}
+              error={serverErrors.from}
+            />
+            <Input
+              label="종료일"
+              name="to"
+              type="date"
+              size="medium"
+              value={values.to}
+              onChange={(event) => change('to', event.target.value)}
+              error={rangeError ?? serverErrors.to}
+            />
+            <Select
+              label="지역"
+              name="regionCode"
+              size="medium"
+              value={values.regionCode}
+              onChange={(event) => change('regionCode', event.target.value)}
+            >
+              <option value="">전체</option>
+              {regions.map((region) => (
+                <option key={region.code} value={region.code}>
+                  {region.codeName}
+                </option>
+              ))}
+            </Select>
+            <FieldAction>
+              <Button type="submit">검색</Button>
+            </FieldAction>
+          </HStack>
+        </PagePanel>
+      </Section>
     </form>
   );
 }
 
 function StatsRowView({ row }: { row: StatsRow }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{row.month}</Td>
       <Td>{row.regionName}</Td>
       <Td>{row.postedCount}</Td>
@@ -158,7 +163,7 @@ function StatsRowView({ row }: { row: StatsRow }) {
       <Td>{`${row.matchRate.toFixed(1)}%`}</Td>
       <Td>{row.applicationCount}</Td>
       <Td>{formatWon(row.settlementAmount)}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -203,7 +208,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
       <PageHeader
         title="대시보드"
         action={
-          <div className="flex gap-2">
+          <HStack gap={2}>
             <DownloadButton
               label="통계 엑셀"
               request={{ path: '/api/admin/stats/excel', params: statsParams }}
@@ -225,7 +230,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
                 setHighlightedFor(isTooManyRows(error) ? search.toString() : null)
               }
             />
-          </div>
+          </HStack>
         }
       />
       <FilterBar
@@ -247,13 +252,13 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
 export function AdminDashboardPage() {
   const regions = useCodes('REGION');
   return (
-    <div className={PAGE}>
+    <Page>
       {!regions.isSuccess && <PageHeader title="대시보드" />}
       {regions.isPending && <SkeletonRows />}
       {regions.isError && (
         <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
       )}
       {regions.isSuccess && <Dashboard regions={regions.data} />}
-    </div>
+    </Page>
   );
 }

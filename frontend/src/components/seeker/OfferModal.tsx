@@ -1,5 +1,8 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@astryxdesign/core/Link';
+import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import { ApiError } from '../../api/client';
 import { useJobDetail } from '../../api/hooks/useJobs';
 import { useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
@@ -13,9 +16,7 @@ import type { components } from '../../api/schema';
 import { Button } from '../Button';
 import { DateSlotPicker } from '../DateSlotPicker';
 import { FormErrorBox } from '../FormErrorBox';
-import { RequiredGroup } from '../RequiredGroup';
 import { SkeletonRows } from '../Skeleton';
-import { LINK } from '../styles';
 import { Textarea } from '../Textarea';
 import { useToast } from '../Toast';
 import { Modal } from '../Modal';
@@ -46,14 +47,12 @@ function JobOption({
   availableDates,
   selected,
   workDates,
-  onSelect,
   onDates,
 }: {
   job: MyJob;
   availableDates: readonly string[];
   selected: boolean;
   workDates: string[] | null;
-  onSelect: () => void;
   onDates: (workDates: string[]) => void;
 }) {
   const detail = useJobDetail(job.id);
@@ -66,40 +65,32 @@ function JobOption({
   const jobDates = detail.data?.workDates ?? [];
   const overlap = jobDates.filter((date) => availableDates.includes(date)).length;
   return (
-    <li>
-      <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-bg-neutral-weak p-3 text-sm text-fg-neutral">
-        <input
-          type="radio"
-          name="jobPostId"
-          className="mt-1"
-          checked={selected}
-          onChange={onSelect}
-        />
-        <span className="flex flex-col gap-1">
-          <span className="font-semibold">{job.title}</span>
-          <span className="text-fg-neutral-muted">
+    <RadioListItem
+      value={String(job.id)}
+      label={job.title}
+      description={
+        <VStack gap={2}>
+          <Text color="secondary">
             {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
-          </span>
+          </Text>
           {detail.isSuccess && (
-            <span className="text-fg-neutral-muted">
-              {`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}
-            </span>
+            <Text color="secondary">{`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}</Text>
           )}
-        </span>
-      </label>
-      {selected && slots !== undefined && workDates !== null && (
-        <div className="mt-2">
-          <DateSlotPicker
-            label="제안할 날짜"
-            dateSlots={slots}
-            headcount={detail.data?.headcount ?? 0}
-            selection={{ selected: workDates, onChange: onDates, disableFull: true }}
-            highlighted={availableDates}
-          />
-        </div>
-      )}
-      {detail.isError && <AreaError error={detail.error} onRetry={() => void detail.refetch()} />}
-    </li>
+          {selected && slots !== undefined && workDates !== null && (
+            <DateSlotPicker
+              label="제안할 날짜"
+              dateSlots={slots}
+              headcount={detail.data?.headcount ?? 0}
+              selection={{ selected: workDates, onChange: onDates, disableFull: true }}
+              highlighted={availableDates}
+            />
+          )}
+          {detail.isError && (
+            <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
+          )}
+        </VStack>
+      }
+    />
   );
 }
 
@@ -146,7 +137,6 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
           pending={send.isPending}
           type="submit"
           form={formId}
-          className="flex-1"
           disabled={
             send.isPending || jobPostId === null || workDates === null || workDates.length === 0
           }
@@ -155,21 +145,27 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        {jobs.isPending && <SkeletonRows rows={2} />}
-        {jobs.isError && <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />}
-        {empty && (
-          <p className="text-sm text-fg-neutral-muted">
-            제안하려면 모집중인 공고가 있어야 해요.{' '}
-            <Link to="/jobs/new" className={LINK}>
-              공고 등록
-            </Link>
-          </p>
-        )}
-        {jobs.isSuccess && !empty && (
-          <RequiredGroup label="제안할 공고" className="flex flex-col gap-2">
-            <ul className="flex flex-col gap-2">
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          {jobs.isPending && <SkeletonRows rows={2} />}
+          {jobs.isError && <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />}
+          {empty && (
+            <Text>
+              제안하려면 모집중인 공고가 있어야 해요. <Link href="/jobs/new">공고 등록</Link>
+            </Text>
+          )}
+          {jobs.isSuccess && !empty && (
+            <RadioList
+              label="제안할 공고"
+              htmlName="jobPostId"
+              isRequired
+              value={jobPostId === null ? '' : String(jobPostId)}
+              onChange={(value) => {
+                setJobPostId(Number(value));
+                setWorkDates(null);
+              }}
+            >
               {jobs.data.content.map((job) => (
                 <JobOption
                   key={job.id}
@@ -177,25 +173,21 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
                   availableDates={post.availableDates}
                   selected={jobPostId === job.id}
                   workDates={workDates}
-                  onSelect={() => {
-                    setJobPostId(job.id);
-                    setWorkDates(null);
-                  }}
                   onDates={setWorkDates}
                 />
               ))}
-            </ul>
-          </RequiredGroup>
-        )}
-        <Textarea
-          label="남길 말"
-          name="message"
-          value={form.values.message}
-          disabled={send.isPending}
-          onChange={(event) => form.change('message', event.target.value)}
-          onBlur={() => form.blur('message')}
-          error={form.errors.message}
-        />
+            </RadioList>
+          )}
+          <Textarea
+            label="남길 말"
+            name="message"
+            value={form.values.message}
+            disabled={send.isPending}
+            onChange={(event) => form.change('message', event.target.value)}
+            onBlur={() => form.blur('message')}
+            error={form.errors.message}
+          />
+        </VStack>
       </form>
     </Modal>
   );

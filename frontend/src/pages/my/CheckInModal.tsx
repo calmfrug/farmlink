@@ -1,3 +1,5 @@
+import { VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { useId, type FormEvent } from 'react';
 import { useCheckIn, type ScheduleView } from '../../api/hooks/useMyApplications';
 import { Button } from '../../components/Button';
@@ -56,30 +58,33 @@ export function CheckInModal({
           pending={checkIn.isPending}
           type="submit"
           form={formId}
-          className="flex-1"
           disabled={checkIn.isPending}
         >
           출근 신고
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        {schedule.codeInputAvailable ? (
-          <Input
-            label="현장 확인 코드"
-            name="code"
-            inputMode="numeric"
-            autoComplete="off"
-            value={form.values.code}
-            disabled={checkIn.isPending}
-            onChange={(event) => form.change('code', event.target.value)}
-            onBlur={() => form.blur('code')}
-            error={form.errors.code}
-          />
-        ) : (
-          <p className="text-text-sub">코드 입력 횟수를 넘어 코드 없이 신고해요.</p>
-        )}
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          {schedule.codeInputAvailable ? (
+            <Input
+              label="현장 확인 코드"
+              name="code"
+              inputMode="numeric"
+              autoComplete="off"
+              value={form.values.code}
+              disabled={checkIn.isPending}
+              onChange={(event) => form.change('code', event.target.value)}
+              onBlur={() => form.blur('code')}
+              error={form.errors.code}
+            />
+          ) : (
+            <Text as="p" color="secondary">
+              코드 입력 횟수를 넘어 코드 없이 신고해요.
+            </Text>
+          )}
+        </VStack>
       </form>
     </Modal>
   );

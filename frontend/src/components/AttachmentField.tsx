@@ -1,16 +1,11 @@
-import {
-  AttachmentInputContainer,
-  AttachmentInputHiddenInput,
-  AttachmentInputItem,
-  AttachmentInputItemGroup,
-  AttachmentInputItemImage,
-  AttachmentInputItemRemoveButton,
-  AttachmentInputItemThumbnail,
-  AttachmentInputRoot,
-  AttachmentInputTrigger,
-} from '../../seed-design/ui/attachment-input';
+import { FileInput } from '@astryxdesign/core/FileInput';
+import { List, ListItem } from '@astryxdesign/core/List';
+
+import { VStack } from '@astryxdesign/core/Stack';
+import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import { LIMITS } from '../lib/limits';
-import { Field } from './Field';
+import { Button } from './Button';
+import { fieldLabel } from './Field';
 
 export type AttachmentItem = {
   key: string;
@@ -39,58 +34,42 @@ export function AttachmentField({
   disabled = false,
   mark,
 }: AttachmentFieldProps) {
-  const entries = items.map((item) => ({
-    id: item.key,
-    file: item.file ?? new File([], item.name),
-    status: item.error === null ? ('success' as const) : ('error' as const),
-  }));
   return (
-    <Field label={label} mark={mark}>
-      {(control) => (
-        <AttachmentInputRoot
-          accept="image"
-          maxFiles={LIMITS.FILE_MAX_COUNT}
-          disabled={disabled}
-          name="photos"
-          acceptedFileEntries={entries}
-          onAcceptedFileEntriesChange={() => {}}
-          onFileAccept={(accepted) => onPick(accepted.map((entry) => entry.file))}
-          onFileReject={(rejections) => onPick(rejections.map((rejection) => rejection.file))}
-        >
-          <AttachmentInputContainer>
-            <AttachmentInputTrigger aria-label="파일 선택" />
-            <AttachmentInputItemGroup aria-label={listLabel}>
-              {entries.map((entry, index) => {
-                const item = items[index];
-                if (item === undefined) {
-                  return null;
-                }
-                return (
-                  <AttachmentInputItem key={entry.id} fileEntry={entry}>
-                    <AttachmentInputItemThumbnail>
-                      {item.src === undefined ? (
-                        <AttachmentInputItemImage alt={item.name} />
-                      ) : (
-                        <img src={item.src} alt={item.name} />
-                      )}
-                    </AttachmentInputItemThumbnail>
-                    <AttachmentInputItemRemoveButton
-                      aria-label={`${item.name} 삭제`}
-                      disabled={disabled}
-                      onClick={() => onRemove(item.key)}
-                    />
-                    <span className="break-all text-xs text-fg-neutral">{item.name}</span>
-                    {item.error !== null && (
-                      <p className="text-xs text-fg-critical">{item.error}</p>
-                    )}
-                  </AttachmentInputItem>
-                );
-              })}
-            </AttachmentInputItemGroup>
-          </AttachmentInputContainer>
-          <AttachmentInputHiddenInput id={control.id} />
-        </AttachmentInputRoot>
+    <VStack gap={2}>
+      <FileInput
+        label={fieldLabel(label, mark)}
+        isMultiple
+        value={[]}
+        placeholder={`파일 선택 ${items.length}/${LIMITS.FILE_MAX_COUNT}`}
+        isRequired={mark === 'required'}
+        isDisabled={disabled}
+        onChange={(files) => onPick(Array.isArray(files) ? files : files === null ? [] : [files])}
+      />
+      {items.length > 0 && (
+        <List header={listLabel}>
+          {items.map((item) => (
+            <ListItem
+              key={item.key}
+              label={item.name}
+              description={item.error ?? undefined}
+              startContent={
+                item.src === undefined ? undefined : <Thumbnail src={item.src} alt={item.name} />
+              }
+              endContent={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  aria-label={`${item.name} 삭제`}
+                  disabled={disabled}
+                  onClick={() => onRemove(item.key)}
+                >
+                  삭제
+                </Button>
+              }
+            />
+          ))}
+        </List>
       )}
-    </Field>
+    </VStack>
   );
 }

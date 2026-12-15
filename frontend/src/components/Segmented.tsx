@@ -1,4 +1,4 @@
-import { SegmentedControl, SegmentedControlItem } from '../../seed-design/ui/segmented-control';
+import { SegmentedControl, SegmentedControlItem } from '@astryxdesign/core/SegmentedControl';
 
 type Option<T extends string> = { value: T; label: string };
 
@@ -17,9 +17,9 @@ export function Segmented<T extends string>({
 }: SegmentedProps<T>) {
   return (
     <SegmentedControl
-      aria-label={label}
+      label={label}
       value={value}
-      onValueChange={(next) => {
+      onChange={(next) => {
         const picked = options.find((option) => option.value === next);
         if (picked !== undefined) {
           onChange(picked.value);
@@ -27,9 +27,7 @@ export function Segmented<T extends string>({
       }}
     >
       {options.map((option) => (
-        <SegmentedControlItem key={option.value} value={option.value}>
-          {option.label}
-        </SegmentedControlItem>
+        <SegmentedControlItem key={option.value} value={option.value} label={option.label} />
       ))}
     </SegmentedControl>
   );

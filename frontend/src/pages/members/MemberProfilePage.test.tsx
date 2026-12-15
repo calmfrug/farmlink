@@ -184,7 +184,8 @@ describe('회원 프로필 /members/:id 신고', () => {
     enter(withReportApi(memberApi(), sent));
     await user.click(await screen.findByRole('button', { name: '신고하기' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+    await user.click(await screen.findByRole('option', { name: '노쇼' }));
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 

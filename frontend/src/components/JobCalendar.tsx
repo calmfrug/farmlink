@@ -1,15 +1,13 @@
-import {
-  dateOnOrAfter,
-  dateOnOrBefore,
-  maxSelectionCount,
-  type DatePickerDate,
-} from '@seed-design/react';
-import { useId } from 'react';
-import { DatePicker } from '../../seed-design/ui/date-picker';
+import { Calendar } from '@astryxdesign/core/Calendar';
+import { FieldStatus } from '@astryxdesign/core/FieldStatus';
+import { Grid } from '@astryxdesign/core/Grid';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
+import { useId, useState } from 'react';
 import { addDays, todayKst } from '../lib/date';
 import { LIMITS } from '../lib/limits';
 import { Button } from './Button';
-import { LABEL } from './styles';
+import { isISODate } from './isoDate';
 
 type JobCalendarProps = {
   name?: string;
@@ -20,13 +18,10 @@ type JobCalendarProps = {
   error?: string;
 };
 
-function dateOf(isoDate: string): DatePickerDate {
-  const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
-  return { year, month, day };
-}
-
-function isoOf({ year, month, day }: DatePickerDate): string {
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+function isoOf(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 export function JobCalendar({
@@ -38,9 +33,24 @@ export function JobCalendar({
   error,
 }: JobCalendarProps) {
   const id = useId();
+  const [last, setLast] = useState<string | null>(null);
+  const [focus, setFocus] = useState<string | undefined>(() => [...selected].sort()[0]);
   const today = todayKst();
+  const tomorrow = addDays(today, 1);
+  const rangeEnd = addDays(today, LIMITS.WORK_DATE_RANGE_DAYS);
   const sorted = [...selected].sort();
   const invalid = error !== undefined && error !== '';
+  const full = sorted.length >= LIMITS.WORK_DATES_MAX;
+
+  function toggle(date: string): void {
+    if (sorted.includes(date)) {
+      setLast(null);
+      onChange(sorted.filter((value) => value !== date));
+      return;
+    }
+    setLast(date);
+    onChange([...sorted, date].sort());
+  }
 
   return (
     <fieldset
@@ -49,56 +59,42 @@ export function JobCalendar({
       aria-describedby={invalid ? `${id}-error` : undefined}
       aria-invalid={invalid || undefined}
     >
-      <legend className={LABEL}>{label}</legend>
-      <div className="flex flex-col gap-4">
-        <DatePicker
-          className="max-w-sm"
-          selectionMode="multiple"
-          locale="ko-KR"
-          today={dateOf(today)}
-          disabled={disabled}
-          value={sorted.map(dateOf)}
-          onValueChange={(dates) => onChange(dates.map(isoOf).sort())}
-          yearRange={{
-            start: dateOf(today).year,
-            end: dateOf(addDays(today, LIMITS.WORK_DATE_RANGE_DAYS)).year,
-          }}
-          constraints={[
-            dateOnOrAfter(dateOf(addDays(today, 1))),
-            dateOnOrBefore(dateOf(addDays(today, LIMITS.WORK_DATE_RANGE_DAYS))),
-            maxSelectionCount(LIMITS.WORK_DATES_MAX),
-          ]}
-          ariaLabels={{ previousMonth: '이전 달', nextMonth: '다음 달', root: `${label} 달력` }}
+      <legend>
+        <Text weight="medium">{label}</Text>
+      </legend>
+      <Grid columns={{ minWidth: 240 }} gap={4} align="start">
+        <Calendar
+          aria-label={`${label} 달력`}
+          value={isISODate(last) && sorted.includes(last) ? last : null}
+          focusDate={isISODate(focus) ? focus : undefined}
+          onFocusDateChange={setFocus}
+          min={isISODate(tomorrow) ? tomorrow : undefined}
+          max={isISODate(rangeEnd) ? rangeEnd : undefined}
+          dateConstraints={[(date) => !disabled && (!full || sorted.includes(isoOf(date)))]}
+          onChange={toggle}
         />
-        <div>
-          <p id={`${id}-list`} className="text-sm font-medium text-fg-neutral-subtle">
-            선택한 날짜 ({sorted.length})
-          </p>
-          <ul aria-labelledby={`${id}-list`} className="mt-2 flex flex-col gap-2">
-            {sorted.map((date) => (
-              <li
-                key={date}
-                className="flex items-center justify-between rounded-xl bg-bg-neutral-weak py-1 pl-4 pr-1 text-sm tabular-nums"
-              >
-                {date}
+        <List header={`선택한 날짜 (${sorted.length})`}>
+          {sorted.map((date) => (
+            <ListItem
+              key={date}
+              label={date}
+              endContent={
                 <Button
                   variant="ghost"
                   size="sm"
                   aria-label={`${date} 빼기`}
                   disabled={disabled}
-                  onClick={() => onChange(sorted.filter((value) => value !== date))}
+                  onClick={() => toggle(date)}
                 >
                   ✕
                 </Button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      </div>
+              }
+            />
+          ))}
+        </List>
+      </Grid>
       {invalid && (
-        <p id={`${id}-error`} className="mt-2 text-sm text-fg-critical">
-          {error}
-        </p>
+        <FieldStatus id={`${id}-error`} type="error" variant="detached" message={error} />
       )}
     </fieldset>
   );

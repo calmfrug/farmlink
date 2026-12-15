@@ -1,5 +1,9 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   useMySeekerPosts,
   type MySeekerPostsParams,
@@ -9,12 +13,12 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { RowMenu } from '../../components/RowMenu';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
@@ -34,35 +38,37 @@ function SeekerPostRow({
 }) {
   return (
     <>
-      <tr>
-        <Td>
-          <Link to={`/seekers/${post.id}`} className={LINK}>
-            {post.title}
-          </Link>
+      <TableRow>
+        <Td wrap>
+          <Link href={`/seekers/${post.id}`}>{post.title}</Link>
         </Td>
         <Td>
           <Badge {...SEEKER_POST_STATUS[post.status]} />
         </Td>
-        <Td>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
-        <Td>{formatWon(post.desiredWage)}</Td>
-        <Td>{formatDate(post.createdAt)}</Td>
+        <Td numeric>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
+        <Td numeric>{formatWon(post.desiredWage)}</Td>
+        <Td numeric>{formatDate(post.createdAt)}</Td>
         <Td>
           {post.status === 'OPEN' && (
-            <div className="flex flex-wrap items-center gap-2">
+            <HStack gap={2} align="center">
               <LinkButton variant="secondary" size="sm" to={`/seekers/${post.id}/edit`}>
                 수정
               </LinkButton>
               <RowMenu items={[{ label: '마감', onSelect: () => onClose(post.id) }]} />
-            </div>
+            </HStack>
           )}
         </Td>
-      </tr>
+      </TableRow>
       {post.status === 'HIDDEN' && (
-        <tr>
+        <TableRow>
           <Td colSpan={COLUMNS.length}>
-            <p className="text-sm text-fg-critical">{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</p>
+            <Text
+              type="body"
+              size="sm"
+              color="secondary"
+            >{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</Text>
           </Td>
-        </tr>
+        </TableRow>
       )}
     </>
   );
@@ -94,19 +100,19 @@ function SeekerPostList({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {posts.data.content.map((post) => (
           <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {closing !== null && (
         <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
       )}
-    </div>
+    </VStack>
   );
 }
 
@@ -124,7 +130,7 @@ export function MySeekerPostsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="내 구직 글" />
       {request.kind === 'ready' && (
         <SeekerPostList
@@ -133,6 +139,6 @@ export function MySeekerPostsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

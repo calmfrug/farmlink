@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminDisputes, type DisputeRow } from '../../api/hooks/useAdminDisputes';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
@@ -9,7 +13,6 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { DISPUTE_STATUS } from '../../lib/labels';
@@ -34,36 +37,37 @@ function StatusFilter({ initial, onSearch }: { initial: string; onSearch: (s: st
   }
 
   return (
-    <form aria-label="이의 검색" noValidate onSubmit={submit} className="flex items-end gap-3">
-      <Select
-        label="상태"
-        name="status"
-        size="medium"
-        className="w-40"
-        value={status}
-        onChange={(event) => setStatus(event.target.value)}
-      >
-        <option value="">전체</option>
-        {Object.entries(DISPUTE_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
-      <Button type="submit">검색</Button>
+    <form aria-label="이의 검색" noValidate onSubmit={submit}>
+      <PagePanel label="검색 조건">
+        <HStack gap={3} align="end">
+          <Select
+            label="상태"
+            name="status"
+            size="medium"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="">전체</option>
+            {Object.entries(DISPUTE_STATUS).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button type="submit">검색</Button>
+        </HStack>
+      </PagePanel>
     </form>
   );
 }
 
 function DisputeRowView({ dispute }: { dispute: DisputeRow }) {
   return (
-    <tr>
+    <TableRow>
       <Td>
-        <Link to={`/admin/disputes/${dispute.id}`} className={LINK}>
-          {dispute.id}
-        </Link>
+        <Link href={`/admin/disputes/${dispute.id}`}>{dispute.id}</Link>
       </Td>
-      <Td>{dispute.job.title}</Td>
+      <Td wrap>{dispute.job.title}</Td>
       <Td>{formatDate(dispute.workDate)}</Td>
       <Td>{dispute.worker.name}</Td>
       <Td>{dispute.poster.name}</Td>
@@ -71,7 +75,7 @@ function DisputeRowView({ dispute }: { dispute: DisputeRow }) {
         <Badge {...DISPUTE_STATUS[dispute.status]} />
       </Td>
       <Td>{formatDateTime(dispute.createdAt)}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -95,16 +99,16 @@ function DisputeList({
     return <EmptyState message="조건에 맞는 이의가 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {disputes.data.content.map((dispute) => (
           <DisputeRowView key={dispute.id} dispute={dispute} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={disputes.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -135,7 +139,7 @@ export function DisputesPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="출근 이의 목록" />
       <StatusFilter key={status} initial={status} onSearch={changeStatus} />
       {request.kind === 'ready' && (
@@ -145,6 +149,6 @@ export function DisputesPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
@@ -188,7 +189,7 @@ describe('관리자 구직 글 목록', () => {
     expect(listRequests(fetchMock)[0]?.has('status')).toBe(false);
 
     await user.type(screen.getByRole('textbox', { name: '검색어' }), '사과');
-    await user.selectOptions(screen.getByRole('combobox', { name: '상태' }), 'OPEN');
+    await choose(user, screen.getByRole('combobox', { name: '상태' }), '게시중');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     await waitFor(() =>

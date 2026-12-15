@@ -7,6 +7,7 @@ import { createQueryClient } from '../api/queryClient';
 import type { components } from '../api/schema';
 import { AuthProvider } from '../auth/AuthContext';
 import { ToastProvider } from '../components/Toast';
+import { AstryxLocale } from '../routes/AstryxProviders';
 
 type MemberMe = components['schemas']['MemberMe'];
 
@@ -144,9 +145,11 @@ export function renderAt({
   render(
     <QueryClientProvider client={client}>
       <AuthProvider>
-        <ToastProvider>
-          <RouterProvider router={router} useTransitions={false} />
-        </ToastProvider>
+        <AstryxLocale>
+          <ToastProvider>
+            <RouterProvider router={router} useTransitions={false} />
+          </ToastProvider>
+        </AstryxLocale>
       </AuthProvider>
     </QueryClientProvider>,
   );

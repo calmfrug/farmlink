@@ -138,7 +138,7 @@ describe('받은 제안 /my/offers', () => {
     enter(offersApi({ items: [BLOCKED] }));
     const cells = within(await row('배 수확'));
 
-    expect(cells.getByRole('button', { name: '수락' })).toBeDisabled();
+    expect(cells.getByRole('button', { name: '수락' })).toHaveAttribute('aria-disabled', 'true');
     expect(cells.getByText('지금은 수락할 수 없어요.')).toBeVisible();
   });
 
@@ -250,6 +250,5 @@ describe('받은 제안 /my/offers', () => {
 
     await waitFor(() => expect(visited.at(-1)).toBe('/my/offers?status=OFFERED'));
     expect(filter.getByRole('radio', { name: '응답 대기' })).toBeChecked();
-    expect(filter.getByText('응답 대기')).toHaveAttribute('data-checked');
   });
 });

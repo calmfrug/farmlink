@@ -1,251 +1,341 @@
-import { useEffect, useRef, useState } from 'react';
+import { Center } from '@astryxdesign/core/Center';
+import { Divider } from '@astryxdesign/core/Divider';
+import { Grid, GridSpan } from '@astryxdesign/core/Grid';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { StackItem } from '@astryxdesign/core/Stack';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import type { ReactNode } from 'react';
 import type { Me } from '../../auth/AuthContext';
 import { LinkButton } from '../../components/Button';
-import { MotionProvider, Ramp, Reveal, SplitTitle } from './landingMotion';
-import { LandingTopBar, type Tone } from './LandingTopBar';
-import { CalendarPanel, PostPreview, WorkerPanel } from './LandingPreviews';
-import { TrailHost } from './LandingTrail';
+import { SkeletonRows } from '../../components/Skeleton';
+import { LandingFrame } from './LandingFrame';
+import {
+  AppliedCard,
+  CalendarCard,
+  JobCard,
+  PostCard,
+  SettlementCard,
+  Stage,
+} from './LandingPreviews';
+import { Reveal } from './LandingReveal';
 
-const ON_DARK_FILLED =
-  '[--seed-color-bg-brand-solid:#f4ede6] [--seed-color-bg-brand-solid-pressed:#ffffff] [--seed-color-fg-on-brand-solid:#404f1d] [--seed-color-stroke-focus-ring:#d4de72]';
-const ON_DARK_OUTLINE =
-  '[--seed-color-fg-neutral:#f4ede6] [--seed-color-stroke-neutral-weak:rgb(244_237_230/0.4)] [--seed-color-bg-transparent-pressed:rgb(244_237_230/0.1)] [--seed-color-stroke-focus-ring:#d4de72]';
-
-const HERO_TITLE = 'text-[32px] font-bold leading-[42px] md:text-5xl md:leading-[60px]';
-const SECTION_TITLE = 'mt-3 text-[28px] font-bold leading-[38px] md:text-[40px] md:leading-[52px]';
-const EYEBROW = 'block text-sm font-bold leading-[19px] text-fg-brand';
 const STEPS = [
-  {
-    n: '01',
-    title: '지역, 작물, 날짜로 찾기',
-    body: '남은 자리와 구인자 평점을 먼저 봐요.',
-    delay: 200,
-  },
-  { n: '02', title: '지원하고 수락 기다리기', body: '수락되면 알림이 와요.', delay: 350 },
-  {
-    n: '03',
-    title: '출근 알리고 정산 받기',
-    body: '일한 날짜와 정산 금액을 확인해요.',
-    delay: 500,
-  },
+  { n: '01', title: '지역, 작물, 날짜로 찾기', body: '남은 자리와 구인자 평점을 먼저 봐요.' },
+  { n: '02', title: '지원하고 수락 기다리기', body: '수락되면 알림이 와요.' },
+  { n: '03', title: '출근 알리고 정산 받기', body: '일한 날짜와 정산 금액을 확인해요.' },
 ] as const;
 const NOTES = [
-  { title: '출근 기록', body: '일한 날짜마다 구인자가 확인해요.', delay: 500 },
-  { title: '정산 내역', body: '지급한 금액과 날짜가 남아요.', delay: 600 },
+  { title: '출근 기록', body: '일한 날짜마다 구인자가 확인해요.' },
+  { title: '정산 내역', body: '지급한 금액과 날짜가 남아요.' },
 ] as const;
 
-const GRID_LINES =
-  '[background-image:linear-gradient(to_right,rgb(244_237_230/0.08)_1px,transparent_1px),linear-gradient(to_bottom,rgb(244_237_230/0.08)_1px,transparent_1px)] [background-size:25%_100%,100%_33.3333%]';
-const SECTION_LINES =
-  'md:[background-image:linear-gradient(to_right,rgb(64_79_29/0.14)_1px,transparent_1px),linear-gradient(to_bottom,rgb(64_79_29/0.14)_1px,transparent_1px)] md:[background-size:25%_100%,100%_50%]';
-
-function useHeaderTone(): { rootRef: React.RefObject<HTMLDivElement | null>; tone: Tone } {
-  const rootRef = useRef<HTMLDivElement>(null);
-  const [tone, setTone] = useState<Tone>('dark');
-
-  useEffect(() => {
-    const root = rootRef.current;
-    const header = root?.querySelector('header');
-    if (!root || !header) {
-      return;
-    }
-    const sections = Array.from(root.querySelectorAll<HTMLElement>('[data-tone]'));
-    const update = (): void => {
-      const box = header.getBoundingClientRect();
-      const probe = box.top + box.height / 2;
-      const under = sections.find((section) => {
-        const rect = section.getBoundingClientRect();
-        return rect.top <= probe && rect.bottom > probe;
-      });
-      setTone(under?.dataset.tone === 'light' ? 'light' : 'dark');
-    };
-    update();
-    window.addEventListener('scroll', update, { passive: true });
-    return () => window.removeEventListener('scroll', update);
-  }, []);
-
-  return { rootRef, tone };
+function Gap({ steps, children }: { steps: number; children: ReactNode }) {
+  if (steps === 0) {
+    return children;
+  }
+  return (
+    <VStack paddingBlockStart={10}>
+      <Gap steps={steps - 1}>{children}</Gap>
+    </VStack>
+  );
 }
 
-export function LandingPage({ member }: { member?: Me }) {
-  const { rootRef, tone } = useHeaderTone();
+function Band({
+  steps,
+  label,
+  labelledBy,
+  children,
+}: {
+  steps: number;
+  label?: string;
+  labelledBy?: string;
+  children: ReactNode;
+}) {
+  return (
+    <Gap steps={steps}>
+      <VStack as="section" aria-label={label} aria-labelledby={labelledBy} width="100%">
+        {children}
+      </VStack>
+    </Gap>
+  );
+}
+
+function displayType(isMobile: boolean, type: 'display-1' | 'display-2' | 'display-3') {
+  return isMobile ? {} : { type };
+}
+
+function Eyebrow({ children }: { children: string }) {
+  return (
+    <Text size="base" weight="semibold" color="accent">
+      {children}
+    </Text>
+  );
+}
+
+function Split({
+  isMobile,
+  isFlipped = false,
+  copy,
+  stage,
+}: {
+  isMobile: boolean;
+  isFlipped?: boolean;
+  copy: ReactNode;
+  stage: ReactNode;
+}) {
+  if (isMobile) {
+    return (
+      <Grid columns={1} gap={6}>
+        {copy}
+        {stage}
+      </Grid>
+    );
+  }
+  const copyColumn = <GridSpan columns={isFlipped ? 3 : 2}>{copy}</GridSpan>;
+  const stageColumn = <GridSpan columns={isFlipped ? 2 : 3}>{stage}</GridSpan>;
+  return (
+    <Grid columns={5} gap={8} align="center">
+      {isFlipped ? stageColumn : copyColumn}
+      {isFlipped ? copyColumn : stageColumn}
+    </Grid>
+  );
+}
+
+export function LandingPage({ member, isLoading = false }: { member?: Me; isLoading?: boolean }) {
+  return (
+    <LandingFrame hasMenu={!isLoading} {...(member === undefined ? {} : { member })}>
+      {isLoading ? (
+        <SkeletonRows />
+      ) : (
+        <LandingSections {...(member === undefined ? {} : { member })} />
+      )}
+    </LandingFrame>
+  );
+}
+
+function LandingSections({ member }: { member?: Me }) {
+  const isMobile = useMediaQuery('(max-width: 820px)');
   const start =
     member === undefined
       ? { to: '/signup', label: '가입하기' }
       : { to: member.memberType === 'ADMIN' ? '/admin' : '/my', label: '내 화면으로' };
   return (
-    <MotionProvider>
-      <div ref={rootRef}>
-        <LandingTopBar tone={tone} {...(member === undefined ? {} : { member })} />
-        <main>
-          <TrailHost
-            aria-label="첫 화면"
-            data-tone="dark"
-            className="relative -mt-14 flex min-h-[560px] overflow-hidden bg-bg-brand-solid-pressed text-fg-on-brand-solid md:-mt-16 md:min-h-[600px]"
-          >
-            <div aria-hidden="true" className={`absolute inset-0 ${GRID_LINES}`} />
-            <Ramp kind="row" className="absolute inset-x-0 bottom-0 h-5" />
-            <div className="relative z-10 mx-auto grid w-full max-w-[1280px] grid-rows-[auto_auto_1fr] px-4 pb-12 pt-20 md:px-8 md:pt-[88px]">
-              <SplitTitle
-                as="h1"
-                lines={['일손이 필요한 농가와', '일하고 싶은 사람을 이어요']}
-                className={HERO_TITLE}
-              />
-              <Reveal
-                delay={500}
-                className="mt-8 flex flex-col gap-2 border-t border-[rgb(244_237_230/0.35)] pt-4 text-sm leading-[19px] md:flex-row md:justify-between md:gap-6"
+    <Center axis="horizontal" padding={5}>
+      <VStack width="100%" maxWidth="72rem">
+        <Band steps={isMobile ? 1 : 2} label="첫 화면">
+          <VStack hAlign="center" gap={4}>
+            <VStack hAlign="center" gap={3} maxWidth="56rem">
+              <Eyebrow>농업 일손 중개</Eyebrow>
+              <Heading
+                level={1}
+                {...displayType(isMobile, 'display-1')}
+                weight="bold"
+                justify="center"
+                textWrap="balance"
               >
-                <p className="max-w-[340px]">농업 일손 중개</p>
-                <p className="max-w-[340px]">공고 등록부터 정산 확인까지 이어서 처리해요.</p>
-              </Reveal>
-              <Reveal
-                delay={600}
-                className="mt-16 flex flex-wrap items-end justify-between gap-6 self-end"
-              >
-                <p className="max-w-[420px] text-lg leading-6">
-                  달력으로 작업일을 골라 공고를 올려요.
-                </p>
-                <div className="flex w-full gap-2 md:w-auto">
-                  <LinkButton
-                    to="/jobs"
-                    size="lg"
-                    className={`${ON_DARK_FILLED} flex-1 md:flex-none`}
+                일손이 필요한 농가와 일하고 싶은 사람을 잇다
+              </Heading>
+            </VStack>
+            <VStack maxWidth="36rem">
+              <Text type="large" color="secondary" display="block" justify="center">
+                농가는 달력에서 작업일을 골라 공고를 올려요.
+              </Text>
+              <Text type="large" color="secondary" display="block" justify="center">
+                작업자는 지역과 날짜로 공고를 찾아 지원해요.
+              </Text>
+            </VStack>
+            <HStack gap={3} wrap="wrap" justify="center">
+              <LinkButton to="/jobs" size="lg">
+                공고 둘러보기
+              </LinkButton>
+              <LinkButton to={start.to} variant="secondary" size="lg">
+                {start.label}
+              </LinkButton>
+            </HStack>
+          </VStack>
+          <Gap steps={isMobile ? 1 : 2}>
+            <Reveal>
+              <Stage isCompact={isMobile} isRoomy>
+                <Grid columns={isMobile ? 1 : 3} gap={5} align="center">
+                  <JobCard />
+                  {!isMobile && <CalendarCard hasWholeMonth />}
+                  {!isMobile && <SettlementCard />}
+                </Grid>
+              </Stage>
+            </Reveal>
+          </Gap>
+          <Text size="xsm" color="secondary" display="block" justify="end">
+            화면 속 공고와 금액은 예시예요.
+          </Text>
+        </Band>
+
+        <Band steps={isMobile ? 2 : 3} labelledBy="landing-poster">
+          <Split
+            isMobile={isMobile}
+            copy={
+              <Reveal>
+                <VStack gap={3} hAlign="start">
+                  <Eyebrow>일손 구하기</Eyebrow>
+                  <Heading
+                    level={2}
+                    {...displayType(isMobile, 'display-3')}
+                    weight="bold"
+                    id="landing-poster"
                   >
+                    공고는 바로 게시
+                  </Heading>
+                  <Text type="large" color="secondary">
+                    작업일, 일당, 인원을 적어요. 지원자의 평점과 노쇼 기록을 보고 수락해요.
+                  </Text>
+                  <Link href="/jobs/new" hasUnderline weight="semibold">
+                    공고 등록하기
+                  </Link>
+                </VStack>
+              </Reveal>
+            }
+            stage={
+              <Reveal>
+                <Stage isCompact={isMobile}>
+                  <Grid columns={isMobile ? 1 : 2} gap={4} align="center">
+                    <CalendarCard hasWholeMonth={false} />
+                    <PostCard />
+                  </Grid>
+                </Stage>
+              </Reveal>
+            }
+          />
+        </Band>
+
+        <Band steps={isMobile ? 2 : 3} labelledBy="landing-worker">
+          <Split
+            isMobile={isMobile}
+            isFlipped
+            copy={
+              <Reveal>
+                <VStack gap={3} hAlign="start">
+                  <Eyebrow>일 찾기</Eyebrow>
+                  <Heading
+                    level={2}
+                    {...displayType(isMobile, 'display-3')}
+                    weight="bold"
+                    id="landing-worker"
+                  >
+                    가까운 농가 일을 골라 지원
+                  </Heading>
+                  <VStack width="100%">
+                    <VStack as="ol" gap={0}>
+                      {STEPS.map((step) => (
+                        <VStack as="li" key={step.n}>
+                          <Divider />
+                          <HStack gap={4} paddingBlock={4}>
+                            <Text weight="bold" color="accent" hasTabularNumbers>
+                              {step.n}
+                            </Text>
+                            <VStack>
+                              <Text weight="bold">{step.title}</Text>
+                              <Text color="secondary">{step.body}</Text>
+                            </VStack>
+                          </HStack>
+                        </VStack>
+                      ))}
+                    </VStack>
+                    <Divider />
+                  </VStack>
+                  <Link href="/jobs" hasUnderline weight="semibold">
                     공고 둘러보기
-                  </LinkButton>
-                  <LinkButton
-                    to={start.to}
-                    variant="outline"
-                    size="lg"
-                    className={`${ON_DARK_OUTLINE} flex-1 md:flex-none`}
-                  >
-                    {start.label}
-                  </LinkButton>
-                </div>
+                  </Link>
+                </VStack>
               </Reveal>
-            </div>
-          </TrailHost>
+            }
+            stage={
+              <Reveal>
+                <Stage isCompact={isMobile}>
+                  <VStack gap={4}>
+                    <JobCard />
+                    <AppliedCard />
+                  </VStack>
+                </Stage>
+              </Reveal>
+            }
+          />
+        </Band>
 
-          <TrailHost
-            aria-labelledby="landing-poster"
-            data-tone="light"
-            className={`relative overflow-hidden bg-bg-layer-basement ${SECTION_LINES}`}
-          >
-            <div className="relative z-10 mx-auto grid max-w-[1280px] md:min-h-[640px] md:grid-cols-4">
-              <div className="flex flex-col px-4 pb-8 pt-14 md:col-span-2 md:px-8 md:py-[72px]">
-                <Reveal as="span" className={EYEBROW}>
-                  일손 구하기
-                </Reveal>
-                <SplitTitle
-                  as="h2"
-                  id="landing-poster"
-                  lines={['날짜만 고르면', '공고가 올라가요']}
-                  className={`${SECTION_TITLE} text-fg-brand`}
-                />
-                <Reveal
-                  as="p"
-                  delay={200}
-                  className="mt-auto max-w-[420px] pt-12 text-base leading-[22px] text-fg-neutral-muted"
+        <Band steps={isMobile ? 2 : 3} labelledBy="landing-closing">
+          <VStack hAlign="center" gap={10}>
+            <Reveal>
+              <VStack hAlign="center" gap={3}>
+                <Heading
+                  level={2}
+                  {...displayType(isMobile, 'display-2')}
+                  weight="bold"
+                  id="landing-closing"
+                  justify="center"
                 >
-                  작업일, 일당, 인원을 적으면 공고가 바로 게시돼요. 지원자의 평점과 노쇼 기록을 보고
-                  수락할 수 있어요.
-                </Reveal>
-              </div>
-              <CalendarPanel />
-              <PostPreview />
-            </div>
-          </TrailHost>
-
-          <section
-            aria-labelledby="landing-worker"
-            data-tone="light"
-            className="bg-bg-layer-basement"
-          >
-            <div className="grid md:min-h-[640px] md:grid-cols-2">
-              <WorkerPanel />
-              <div className="flex flex-col justify-center px-4 py-12 md:px-10 md:py-[72px]">
-                <Reveal as="span" className={EYEBROW}>
-                  일 찾기
-                </Reveal>
-                <SplitTitle
-                  as="h2"
-                  id="landing-worker"
-                  lines={['가까운 농가 일을', '골라서 지원해요']}
-                  className={`${SECTION_TITLE} text-fg-brand`}
-                />
-                <ol className="mt-10">
-                  {STEPS.map((step) => (
-                    <Reveal
-                      key={step.n}
-                      as="li"
-                      delay={step.delay}
-                      className="grid grid-cols-[64px_1fr] items-baseline gap-4 border-b border-[rgb(99_111_61/0.35)] py-5 md:grid-cols-[72px_1fr]"
-                    >
-                      <span className="text-[32px] font-medium leading-[42px] tabular-nums text-[#636f3d]">
-                        {step.n}
-                      </span>
-                      <div>
-                        <strong className="block text-lg font-bold leading-6 text-fg-neutral">
-                          {step.title}
-                        </strong>
-                        <span className="mt-1 block text-sm leading-[19px] text-fg-neutral-muted">
-                          {step.body}
-                        </span>
-                      </div>
-                    </Reveal>
-                  ))}
-                </ol>
-              </div>
-            </div>
-          </section>
-
-          <section
-            aria-labelledby="landing-closing"
-            data-tone="dark"
-            className="relative min-h-[560px] overflow-hidden bg-bg-brand-solid-pressed text-fg-on-brand-solid"
-          >
-            <Ramp
-              kind="bars"
-              className="absolute bottom-0 right-0 h-40 w-full items-end gap-0.5 md:inset-y-0 md:left-auto md:h-auto md:w-[44%] md:pt-12"
-            />
-            <div className="relative mx-auto grid max-w-[1280px] gap-8 px-4 pb-52 pt-[72px] md:px-8 md:py-24">
-              <SplitTitle
-                as="h2"
-                id="landing-closing"
-                lines={['일손을 구하거나', '일을 찾아요']}
-                className={SECTION_TITLE.replace('mt-3 ', '')}
-              />
-              <Reveal as="p" delay={300} className="max-w-[440px] text-lg leading-6">
-                가입할 때 구인자와 작업자를 나누지 않아요.
-              </Reveal>
-              <Reveal delay={400}>
-                <LinkButton to={start.to} size="lg" className={ON_DARK_FILLED}>
+                  일손을 구하거나 일을 찾는다
+                </Heading>
+                <Text type="large" color="secondary" display="block" justify="center">
+                  서로 상생하는 농촌 팜링크가 도와드려요.
+                </Text>
+                <LinkButton to={start.to} size="lg">
                   {start.label}
                 </LinkButton>
-              </Reveal>
-              <div className="flex flex-wrap gap-3">
-                {NOTES.map((note) => (
-                  <Reveal
-                    key={note.title}
-                    delay={note.delay}
-                    className="w-full rounded-2xl bg-bg-layer-basement p-4 text-fg-neutral md:w-60"
-                  >
-                    <b className="block text-lg font-bold leading-6 text-fg-brand">{note.title}</b>
-                    <span className="mt-6 block text-sm leading-[19px] text-fg-neutral-muted">
-                      {note.body}
-                    </span>
-                  </Reveal>
-                ))}
-              </div>
-            </div>
-          </section>
-        </main>
-        <footer className="bg-bg-brand-solid-pressed text-fg-on-brand-solid">
-          <div className="mx-auto max-w-[1280px] px-4 py-7 text-sm md:px-8">
+              </VStack>
+            </Reveal>
+            <Reveal>
+              <Center axis="horizontal">
+                <VStack width="100%" maxWidth="44rem">
+                  <Divider />
+                  {isMobile ? (
+                    <VStack>
+                      {NOTES.map((note, index) => (
+                        <VStack key={note.title}>
+                          {index > 0 && <Divider />}
+                          <Note title={note.title} body={note.body} />
+                        </VStack>
+                      ))}
+                    </VStack>
+                  ) : (
+                    <HStack>
+                      <StackItem size="fill">
+                        <Note title={NOTES[0].title} body={NOTES[0].body} />
+                      </StackItem>
+                      <Divider orientation="vertical" />
+                      <StackItem size="fill">
+                        <Note title={NOTES[1].title} body={NOTES[1].body} paddingStart />
+                      </StackItem>
+                    </HStack>
+                  )}
+                </VStack>
+              </Center>
+            </Reveal>
+          </VStack>
+        </Band>
+
+        <Gap steps={1}>
+          <Text size="sm" color="secondary" display="block" justify="center">
             farmlink는 포트폴리오용 데모 서비스예요.
-          </div>
-        </footer>
-      </div>
-    </MotionProvider>
+          </Text>
+        </Gap>
+      </VStack>
+    </Center>
+  );
+}
+
+function Note({
+  title,
+  body,
+  paddingStart = false,
+}: {
+  title: string;
+  body: string;
+  paddingStart?: boolean;
+}) {
+  return (
+    <VStack paddingBlock={5} {...(paddingStart ? { paddingInlineStart: 5 } : {})}>
+      <Text weight="bold">{title}</Text>
+      <Text color="secondary">{body}</Text>
+    </VStack>
   );
 }

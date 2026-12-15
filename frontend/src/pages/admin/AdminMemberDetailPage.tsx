@@ -1,4 +1,8 @@
-import { PageBanner, PageBannerButton } from '../../../seed-design/ui/page-banner';
+import { Banner } from '@astryxdesign/core/Banner';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Heading } from '@astryxdesign/core/Text';
+import { List, ListItem } from '@astryxdesign/core/List';
 import { useState, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -10,9 +14,9 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
-import { CARD, PAGE } from '../../components/styles';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -23,6 +27,7 @@ import { errorView } from '../../lib/errors';
 import { formatRating, formatWon } from '../../lib/format';
 import { ADMIN_ACTION, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
 import { parseListQuery } from '../../lib/listParams';
+import { Fields as FieldList, Panel } from './Panel';
 import { memberActions, type MemberActions } from './memberActions';
 import { changeLines } from './memberHistory';
 import {
@@ -101,40 +106,33 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
 
 function Fields({ title, items }: { title: string; items: readonly FieldItem[] }) {
   return (
-    <section aria-label={title} className={`${CARD} gap-4`}>
-      <h2 className="text-lg font-bold tracking-tight text-text">{title}</h2>
-      <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3">
-        {items.map(([label, value]) => (
-          <div key={label} className="flex flex-col gap-1">
-            <dt className="text-xs font-medium text-text-muted">{label}</dt>
-            <dd className="text-sm text-text tabular-nums">{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
+    <Panel label={title}>
+      <Heading level={3}>{title}</Heading>
+      <FieldList items={items} />
+    </Panel>
   );
 }
 
 function HistoryRow({ item }: { item: MemberHistory }) {
   const lines = changeLines(item.changes);
   return (
-    <tr>
+    <TableRow>
       <Td>{dateTimeOrDash(item.createdAt)}</Td>
       <Td>{textOrDash(item.adminName)}</Td>
       <Td>{ADMIN_ACTION[item.action]}</Td>
-      <Td>
+      <Td wrap>
         {lines.length === 0 ? (
           '-'
         ) : (
-          <ul className="flex flex-col gap-1">
+          <List density="compact">
             {lines.map((line) => (
-              <li key={line}>{line}</li>
+              <ListItem key={line} label={line} />
             ))}
-          </ul>
+          </List>
         )}
       </Td>
-      <Td>{textOrDash(item.reason)}</Td>
-    </tr>
+      <Td wrap>{textOrDash(item.reason)}</Td>
+    </TableRow>
   );
 }
 
@@ -168,18 +166,18 @@ function HistorySection({ id }: { id: number }) {
             <HistoryRow key={item.id} item={item} />
           ))}
         </Table>
-        <div className="flex justify-center">
+        <HStack justify="center">
           <Pagination page={page} totalPages={history.data.totalPages} onChange={changePage} />
-        </div>
+        </HStack>
       </>
     );
   }
 
   return (
-    <section aria-label="변경 이력" className="flex flex-col gap-4">
-      <h2 className="text-lg font-bold tracking-tight text-text">변경 이력</h2>
+    <VStack gap={4} role="region" aria-label="변경 이력">
+      <Heading level={3}>변경 이력</Heading>
       {body()}
-    </section>
+    </VStack>
   );
 }
 
@@ -227,39 +225,39 @@ function MemberDetail({ member }: { member: AdminMember }) {
   return (
     <>
       {member.status === 'SUSPENDED' && (
-        <PageBanner
-          tone="critical"
-          description="정지된 회원이에요. 로그인할 수 없어요. 모집 중인 공고는 검색에 보이지 않아요."
+        <Banner
+          status="error"
+          title="정지된 회원이에요. 로그인할 수 없어요. 모집 중인 공고는 검색에 보이지 않아요."
         />
       )}
       {member.passwordResetRequestedAt !== undefined &&
         member.passwordResetRequestedAt !== null && (
-          <PageBanner
-            tone="warning"
-            description={`${formatDateTime(member.passwordResetRequestedAt)}에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
-            suffix={
-              <div className="flex gap-3">
-                <PageBannerButton onClick={() => setDialog('resetPassword')}>
+          <Banner
+            status="warning"
+            title={`${formatDateTime(member.passwordResetRequestedAt)}에 비밀번호 재설정을 요청했어요. 가입한 연락처로 본인인지 확인한 뒤 처리해 주세요.`}
+            endContent={
+              <HStack gap={3}>
+                <Button variant="secondary" size="sm" onClick={() => setDialog('resetPassword')}>
                   임시 비밀번호 발급
-                </PageBannerButton>
-                <PageBannerButton onClick={() => setDialog('dismissReset')}>
+                </Button>
+                <Button variant="secondary" size="sm" onClick={() => setDialog('dismissReset')}>
                   요청 무시
-                </PageBannerButton>
-              </div>
+                </Button>
+              </HStack>
             }
           />
         )}
       <PageHeader
         title={textOrDash(member.name)}
         action={
-          <div className="flex items-center gap-2">
+          <HStack gap={2} align="center">
             {actions.edit && (
               <Button variant="secondary" onClick={() => setDialog('edit')}>
                 수정
               </Button>
             )}
             <RowMenu items={menuItems} size="md" />
-          </div>
+          </HStack>
         }
       />
       <Fields title="기본 정보" items={basicFields(member)} />
@@ -300,8 +298,8 @@ function MemberContent({ id }: { id: number }) {
 export function AdminMemberDetailPage() {
   const { id } = useParams();
   return (
-    <div className={PAGE}>
+    <Page>
       {id !== undefined && isEntityId(id) ? <MemberContent id={Number(id)} /> : <MemberNotFound />}
-    </div>
+    </Page>
   );
 }

@@ -1,6 +1,9 @@
+import { Banner } from '@astryxdesign/core/Banner';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Text } from '@astryxdesign/core/Text';
 import { useState, type ReactNode } from 'react';
-import { Callout } from '../../../seed-design/ui/callout';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
@@ -9,13 +12,13 @@ import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
 import { DateSlotPicker } from '../../components/DateSlotPicker';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
+import { Page } from '../../components/Page';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
-import { CARD, JobHeading, JobInfo, PosterRow } from './JobInfo';
+import { JobHeading, JobInfo, Panel, PosterRow } from './JobInfo';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
 
@@ -30,17 +33,12 @@ function CancelModal({ applicationId, onClose }: { applicationId: number; onClos
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={cancel.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={cancel.isPending}
-          onClick={() => cancel.mutate({ applicationId }, { onSettled: onClose })}
-        >
-          지원 취소
-        </Button>
-      }
+      action={{
+        label: '지원 취소',
+        destructive: true,
+        pending: cancel.isPending,
+        onAction: () => cancel.mutate({ applicationId }, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -77,7 +75,7 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
         return (
           <Button
             size="lg"
-            className="w-full"
+            width="100%"
             onClick={() => {
               void navigate(
                 `/login?next=${encodeURIComponent(location.pathname + location.search)}`,
@@ -92,7 +90,7 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
           <Button
             pending={apply.isPending}
             size="lg"
-            className="w-full"
+            width="100%"
             disabled={apply.isPending || selected.length === 0}
             onClick={() => apply.mutate(selected)}
           >
@@ -105,7 +103,7 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
           <Button
             variant="secondary"
             size="lg"
-            className="w-full"
+            width="100%"
             onClick={() => setConfirmingId(applicationId)}
           >
             지원 취소
@@ -114,7 +112,7 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
       }
       case 'disabled':
         return (
-          <Button variant="secondary" size="lg" className="w-full" disabled>
+          <Button variant="secondary" size="lg" width="100%" disabled>
             {button.label}
           </Button>
         );
@@ -124,7 +122,7 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   }
 
   return (
-    <>
+    <VStack gap={3}>
       <DateSlotPicker
         label="지원할 날짜"
         dateSlots={job.dateSlots}
@@ -133,35 +131,37 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
         error={button.kind === 'apply' ? workDatesMessage(apply.error) : undefined}
       />
       {button.kind === 'apply' && (
-        <p className="text-sm text-fg-neutral-subtle">일할 수 있는 날짜를 골라 지원해요.</p>
+        <Text color="secondary" size="sm">
+          일할 수 있는 날짜를 골라 지원해요.
+        </Text>
       )}
       {button.kind === 'apply' && closedPicked && (
-        <p className="text-sm text-fg-neutral-subtle">
+        <Text color="secondary" size="sm">
           마감한 날짜는 자리가 나면 자동으로 수락돼요.
-        </p>
+        </Text>
       )}
       {action()}
       {confirmingId !== null && (
         <CancelModal applicationId={confirmingId} onClose={() => setConfirmingId(null)} />
       )}
-    </>
+    </VStack>
   );
 }
 
-type OwnerNotice = { tone: 'critical' | 'neutral'; title?: string; text: string };
+type OwnerNotice = { status: 'error' | 'info'; title?: string; text: string };
 
 function ownerNotices(job: JobDetail): OwnerNotice[] {
   if (job.status === 'HIDDEN') {
     return [
       {
-        tone: 'critical',
+        status: 'error',
         title: '관리자가 내린 공고예요.',
         text: `내린 사유: ${job.hiddenReason ?? '-'}`,
       },
     ];
   }
   if (job.status === 'CANCELED') {
-    return [{ tone: 'neutral', text: `취소 사유: ${job.cancelReason ?? '-'}` }];
+    return [{ status: 'info', text: `취소 사유: ${job.cancelReason ?? '-'}` }];
   }
   return [];
 }
@@ -172,17 +172,16 @@ function OwnerGuide({ job }: { job: JobDetail }) {
     return null;
   }
   return (
-    <section aria-label="작성자 안내" className={`${CARD} flex flex-col items-start gap-3`}>
+    <Panel label="작성자 안내">
       {notices.map((notice) => (
-        <Callout
+        <Banner
           key={notice.text}
-          tone={notice.tone}
-          title={notice.title}
-          description={notice.text}
-          className="self-stretch"
+          status={notice.status}
+          title={notice.title ?? notice.text}
+          description={notice.title === undefined ? undefined : notice.text}
         />
       ))}
-    </section>
+    </Panel>
   );
 }
 
@@ -190,24 +189,21 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
   const viewer = viewerOf(job, me);
   return (
     <>
-      <Link to="/jobs" className={`self-start text-sm ${LINK}`}>
-        목록으로
-      </Link>
+      <Link href="/jobs">목록으로</Link>
       <JobHeading
         job={job}
         action={
           viewer === 'owner' && EDITABLE_STATUSES.includes(job.status) ? (
-            <LinkButton to={`/jobs/${job.id}/edit`} variant="outline" size="sm">
+            <LinkButton to={`/jobs/${job.id}/edit`} variant="secondary" size="sm">
               수정
             </LinkButton>
           ) : undefined
         }
       />
       {viewer === 'owner' && <OwnerGuide job={job} />}
-      <JobInfo job={job}>
+      <JobInfo job={job} aside={<PosterRow job={job} showActions={viewer === 'user'} />}>
         <ApplySection key={job.id} job={job} me={me} />
       </JobInfo>
-      <PosterRow job={job} showActions={viewer === 'user'} />
       <JobQuestions job={job} me={me} />
     </>
   );
@@ -239,8 +235,8 @@ function JobDetailContent({ id }: { id: number }) {
 export function JobDetailPage() {
   const { id } = useParams();
   return (
-    <div className={PAGE}>
+    <Page>
       {id !== undefined && isEntityId(id) ? <JobDetailContent id={Number(id)} /> : <JobNotFound />}
-    </div>
+    </Page>
   );
 }

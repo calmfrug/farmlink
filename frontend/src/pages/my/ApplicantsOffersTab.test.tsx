@@ -123,7 +123,7 @@ describe('지원자 관리 보낸 제안 탭', () => {
     const cells = within(await row('이영희'));
 
     expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: '지원자' })).not.toHaveAttribute('aria-selected');
+    expect(screen.getByRole('tab', { name: '지원자' })).toHaveAttribute('aria-selected', 'false');
     const panelId = screen.getByRole('tab', { name: '보낸 제안' }).getAttribute('aria-controls');
     expect(document.getElementById(panelId ?? '')).toContainElement(screen.getByRole('table'));
     expect(cells.getByText('우수')).toBeVisible();

@@ -1,4 +1,5 @@
 import { useCodes, type CodeGroup, type CodeOption } from '../api/hooks/useCodes';
+import { VStack } from '@astryxdesign/core/Stack';
 import { AreaError } from './AreaError';
 import { Select } from './Select';
 
@@ -37,7 +38,7 @@ export function CodeSelectField({
       ? current
       : null;
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Select
         label={label}
         mark={mark}
@@ -57,6 +58,6 @@ export function CodeSelectField({
         {inactive !== null && <option value={inactive.code}>{inactive.codeName}</option>}
       </Select>
       {codes.isError && <AreaError error={codes.error} onRetry={() => void codes.refetch()} />}
-    </div>
+    </VStack>
   );
 }

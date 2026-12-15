@@ -183,7 +183,10 @@ describe('관리자 대시보드', () => {
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     expect(await screen.findByText(MAX_MESSAGE)).toBeVisible();
-    expect(screen.getByRole('button', { name: '통계 엑셀' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '통계 엑셀' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(statsRequests(fetchMock)).toHaveLength(2);
     expect(excelRequests(fetchMock)).toEqual([]);
   });
@@ -197,7 +200,9 @@ describe('관리자 대시보드', () => {
   it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT, When 렌더, Then INVALID_INPUT 폼 상단 문구다', async () => {
     enter(dashboardApi({ stats: () => failure(400, 'INVALID_INPUT') }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+    expect(
+      (await screen.findByText('입력값을 확인해 주세요.')).closest('[role="alert"]'),
+    ).not.toBeNull();
   });
 
   it.each([
@@ -231,7 +236,9 @@ describe('관리자 대시보드', () => {
       }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+    expect(
+      (await screen.findByText('입력값을 확인해 주세요.')).closest('[role="alert"]'),
+    ).not.toBeNull();
     expect(screen.queryByText('서버 문구')).toBeNull();
   });
 
@@ -280,7 +287,7 @@ describe('관리자 대시보드', () => {
     await user.click(screen.getByRole('button', { name: '통계 엑셀' }));
 
     const busy = screen.getByRole('button', { name: '통계 엑셀' });
-    await waitFor(() => expect(busy).toBeDisabled());
+    await waitFor(() => expect(busy).toHaveAttribute('aria-disabled', 'true'));
     expect(busy).toHaveAttribute('aria-busy', 'true');
     expect(saved).toEqual([]);
   });

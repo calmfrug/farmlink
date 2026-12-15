@@ -126,7 +126,7 @@ describe('평가 /applications/:id/review 표시', () => {
     enter(reviewApi());
 
     const form = await screen.findByRole('form', { name: '평가 작성' });
-    expect(form.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(within(form).getAllByText('필수')).toHaveLength(1);
     expect(within(form).getByRole('radiogroup', { name: '별점' })).toBeVisible();
     expect(within(form).queryByText('선택')).not.toBeInTheDocument();
   });
@@ -144,9 +144,9 @@ describe('평가 /applications/:id/review 표시', () => {
 
     expect(await screen.findByText(FORM_ERROR_CLOSED)).toBeVisible();
     expect(screen.getByText('2099-12-14 18:20')).toBeVisible();
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: '3점' })).toBeDisabled();
-    expect(screen.getByLabelText(/평가 내용/)).toBeDisabled();
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('radio', { name: '3점' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByLabelText(/평가 내용/)).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[REV-01] (E-07) Given reviewable false, myReviewWritten false, status NO_SHOW, 내가 구인자, When 렌더, Then "평가 가능 기간이 지났어요."와 finishedAt이다', async () => {
@@ -161,7 +161,7 @@ describe('평가 /applications/:id/review 표시', () => {
 
     expect(await screen.findByText('평가할 수 없는 지원이에요.')).toBeVisible();
     expect(screen.queryByText(FORM_ERROR_CLOSED)).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[REV-01] Given reviewable false, myReviewWritten false, status ACCEPTED, When 렌더, Then "평가할 수 없는 지원이에요."다', async () => {
@@ -297,7 +297,7 @@ describe('평가 /applications/:id/review 저장', () => {
 
     await user.keyboard('{ArrowRight}');
 
-    expect(screen.getByRole('radio', { name: '3점' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '3점' })).toBeChecked();
   });
 
   it('(ID 없음) Given 별점을 고른 작성 중, When 다른 화면으로 나가려 함, Then "작성을 그만할까요?" 창이 뜨고 계속 쓰기는 머물고 나가기는 이동한다', async () => {
@@ -310,7 +310,7 @@ describe('평가 /applications/:id/review 저장', () => {
     const dialog = within(await screen.findByRole('alertdialog', { name: '작성을 그만할까요?' }));
     await user.click(dialog.getByRole('button', { name: '계속 쓰기' }));
     expect(currentLocation()).toBe('/applications/30/review');
-    expect(screen.getByRole('radio', { name: '4점' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByRole('radio', { name: '4점' })).toBeChecked();
 
     await user.click(screen.getByRole('button', { name: '주소 이동' }));
     await user.click(
@@ -366,8 +366,8 @@ describe('평가 /applications/:id/review 저장', () => {
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText(FORM_ERROR_CLOSED)).toBeVisible();
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
-    expect(screen.getByRole('radio', { name: '5점' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('radio', { name: '5점' })).toHaveAttribute('aria-disabled', 'true');
     expect(currentLocation()).toBe('/applications/30/review');
   });
 
@@ -451,7 +451,7 @@ describe('평가 /applications/:id/review 저장', () => {
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     const saving = screen.getByRole('button', { name: '저장' });
-    await waitFor(() => expect(saving).toBeDisabled());
+    await waitFor(() => expect(saving).toHaveAttribute('aria-disabled', 'true'));
     expect(saving).toHaveAttribute('aria-busy', 'true');
   });
 });

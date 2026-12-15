@@ -215,8 +215,14 @@ describe('관리자 신고 상세 표시', () => {
     enter();
 
     expect(await screen.findByLabelText('처리 사유')).toBeVisible();
-    expect(screen.getByRole('button', { name: '기각' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: '승인' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '기각' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: '승인' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each(['ACCEPTED', 'DISMISSED'])(
@@ -405,9 +411,9 @@ describe('관리자 신고 상세 표시', () => {
     await user.type(dialog.getByRole('textbox', { name: '내리는 사유' }), '허위 내용입니다.');
     await user.click(dialog.getByRole('button', { name: '내리기' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
-    );
+    expect(
+      await screen.findByText('현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.'),
+    ).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });

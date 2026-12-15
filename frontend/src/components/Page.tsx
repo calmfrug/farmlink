@@ -1,0 +1,47 @@
+import { Card } from '@astryxdesign/core/Card';
+import { Center } from '@astryxdesign/core/Center';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Heading } from '@astryxdesign/core/Text';
+import type { ReactNode } from 'react';
+
+const WIDTH = { wide: '72rem', form: 640 } as const;
+
+export function Page({
+  width = 'wide',
+  children,
+}: {
+  width?: keyof typeof WIDTH;
+  children: ReactNode;
+}) {
+  return (
+    <Center axis="horizontal">
+      <VStack gap={6} width="100%" maxWidth={WIDTH[width]} paddingBlock={6}>
+        {children}
+      </VStack>
+    </Center>
+  );
+}
+
+export function PagePanel({
+  title,
+  label,
+  children,
+}: {
+  title?: string;
+  label?: string;
+  children: ReactNode;
+}) {
+  const name = label ?? title;
+  return (
+    <Card {...(name === undefined ? {} : { role: 'region', 'aria-label': name })} padding={6}>
+      <VStack gap={4}>
+        {title !== undefined && (
+          <Heading level={3} accessibilityLevel={2}>
+            {title}
+          </Heading>
+        )}
+        {children}
+      </VStack>
+    </Card>
+  );
+}

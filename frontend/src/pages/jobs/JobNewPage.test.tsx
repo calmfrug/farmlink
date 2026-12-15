@@ -13,6 +13,7 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
+import { pickOption, queryAlert } from './testHelpers';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 
@@ -120,9 +121,9 @@ function setupUser(): UserEvent {
 }
 
 async function loaded(): Promise<void> {
-  await screen.findByRole('option', { name: '경북' });
-  await screen.findByRole('option', { name: '사과' });
-  await screen.findByRole('option', { name: '수확' });
+  await screen.findByRole('combobox', { name: '지역' });
+  await screen.findByRole('combobox', { name: '작물' });
+  await screen.findByRole('combobox', { name: '작업 종류' });
 }
 
 async function searchAndPick(user: UserEvent, query = '안동 사과로'): Promise<void> {
@@ -147,9 +148,9 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
 
 async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), CREATED.title);
-  await user.selectOptions(screen.getByLabelText('지역'), '47');
-  await user.selectOptions(screen.getByLabelText('작물'), 'APPLE');
-  await user.selectOptions(screen.getByLabelText('작업 종류'), 'HARVEST');
+  await pickOption(user, '지역', '경북');
+  await pickOption(user, '작물', '사과');
+  await pickOption(user, '작업 종류', '수확');
   await user.type(screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
   await user.type(screen.getByLabelText('종료 시간'), '17:00');
@@ -434,7 +435,9 @@ describe('공고 등록 /jobs/new', () => {
       '날짜별 모집 인원',
       '일당',
     ]) {
-      expect(screen.getByLabelText(label)).toHaveAccessibleDescription(REQUIRED);
+      expect(
+        screen.getByLabelText(label, { selector: 'input, [role="combobox"]' }),
+      ).toHaveAccessibleDescription(REQUIRED);
     }
     expect(screen.getByLabelText('제목')).toHaveFocus();
     expect(locationGroup()).toHaveAccessibleDescription(LOCATION_REQUIRED);
@@ -498,7 +501,7 @@ describe('공고 등록 /jobs/new', () => {
 
     await waitFor(() => expect(calendar()).toHaveAccessibleDescription(serverMessage));
     expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
-    expect(dateButton('2026-12-15')).toHaveAttribute('data-selected', '');
+    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeVisible();
     expect(currentLocation()).toBe('/jobs/new');
   });
 
@@ -514,7 +517,8 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('입력값을 확인해 주세요.');
+    await waitFor(() => expect(queryAlert()).not.toBeNull());
+    expect(queryAlert()).toHaveTextContent('입력값을 확인해 주세요.');
     expect(screen.queryByText('서버 문구')).not.toBeInTheDocument();
   });
 
@@ -562,8 +566,10 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '등록' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: '취소' })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '등록' })).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(screen.getByRole('button', { name: '취소' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('(ID 없음) Given 제목을 친 상태, When [취소], Then "작성을 그만할까요?" 창이 뜨고 계속 쓰기는 머물고 나가기는 /my/jobs로 간다', async () => {
@@ -611,7 +617,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
       photo('farm.gif'),
       photo('orchard.jpg'),
     ]);
@@ -631,7 +637,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
       photo('big.jpg', 5 * 1024 * 1024 + 1),
       photo('small.jpg'),
     ]);
@@ -646,7 +652,7 @@ describe('공고 등록 /jobs/new 사진', () => {
     await loaded();
 
     await user.upload(
-      screen.getByLabelText(/^사진(\(선택\))?$/),
+      screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }),
       ['1.jpg', '2.jpg', '3.jpg', '4.jpg', '5.jpg', '6.jpg'].map((name) => photo(name)),
     );
 
@@ -663,7 +669,10 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter(newJobApi({ uploads: [() => firstHeld] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -683,7 +692,10 @@ describe('공고 등록 /jobs/new 사진', () => {
     );
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -698,7 +710,10 @@ describe('공고 등록 /jobs/new 사진', () => {
     enter(newJobApi({ uploads: [failure(413, 'PAYLOAD_TOO_LARGE')] }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
 
@@ -717,7 +732,10 @@ describe('공고 등록 /jobs/new 목록', () => {
     enter();
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
     await user.click(screen.getByRole('button', { name: 'a.jpg 삭제' }));
 
     const list = screen.getByRole('list', { name: '사진 목록' });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, logout, SEED_PASSWORD } from './support';
+import { login, logout, SEED_PASSWORD, toast } from './support';
 
 test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ page }) => {
   await test.step('구인자가 구직 글에 일을 제안한다', async () => {
@@ -10,7 +10,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ page }) => {
     const dialog = page.getByRole('dialog', { name: '일 제안 보내기' });
     await dialog.getByRole('radio', { name: /제안용 모집 공고/ }).check();
     await dialog.getByRole('button', { name: '제안 보내기' }).click();
-    await expect(page.getByText('일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
+    await expect(toast(page, '일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
     await logout(page);
   });
 
@@ -23,7 +23,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ page }) => {
       .getByRole('alertdialog', { name: '이 제안을 수락할까요?' })
       .getByRole('button', { name: '수락' })
       .click();
-    await expect(page.getByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
+    await expect(toast(page, '제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
     await row.getByRole('link', { name: '내 지원에서 보기' }).click();
   });
 

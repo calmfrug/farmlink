@@ -5,15 +5,18 @@ import { queryClient } from './api/queryClient';
 import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/Toast';
 import { AppRoutes } from './routes/AppRoutes';
+import { AstryxLocale } from './routes/AstryxProviders';
 
 export default function App() {
   const [router] = useState(() => createBrowserRouter([{ path: '*', element: <AppRoutes /> }]));
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ToastProvider>
-          <RouterProvider router={router} useTransitions={false} />
-        </ToastProvider>
+        <AstryxLocale>
+          <ToastProvider>
+            <RouterProvider router={router} useTransitions={false} />
+          </ToastProvider>
+        </AstryxLocale>
       </AuthProvider>
     </QueryClientProvider>
   );

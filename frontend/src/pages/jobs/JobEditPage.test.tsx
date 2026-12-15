@@ -138,9 +138,9 @@ function setupUser(): UserEvent {
 
 async function loaded(): Promise<void> {
   await screen.findByRole('heading', { name: '공고 수정' });
-  await screen.findByRole('option', { name: '경북' });
-  await screen.findByRole('option', { name: '사과' });
-  await screen.findByRole('option', { name: '수확' });
+  await screen.findByRole('combobox', { name: '지역' });
+  await screen.findByRole('combobox', { name: '작물' });
+  await screen.findByRole('combobox', { name: '작업 종류' });
 }
 
 function patchBodies(fetchMock: FetchMock): unknown[] {
@@ -172,6 +172,12 @@ async function changeTitle(user: UserEvent, title: string): Promise<void> {
   await user.type(screen.getByLabelText('제목'), title);
 }
 
+function expectDisabled(element: HTMLElement): void {
+  expect(element.hasAttribute('disabled') || element.getAttribute('aria-disabled') === 'true').toBe(
+    true,
+  );
+}
+
 const RESTRICTED_LABELS = [
   '제목',
   '지역',
@@ -200,20 +206,20 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await loaded();
 
     expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
-    expect(screen.getByLabelText('지역')).toHaveValue('47');
-    expect(screen.getByLabelText('작물')).toHaveValue('APPLE');
-    expect(screen.getByLabelText('작업 종류')).toHaveValue('HARVEST');
+    expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('경북');
+    expect(screen.getByRole('combobox', { name: '작물' })).toHaveTextContent('사과');
+    expect(screen.getByRole('combobox', { name: '작업 종류' })).toHaveTextContent('수확');
     expect(screen.getByLabelText('주소')).toHaveValue(DETAIL.address);
-    expect(screen.getByLabelText('시작 시간')).toHaveValue('08:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('17:00');
+    expect(screen.getByLabelText('시작 시간')).toHaveValue('오전 8:00');
+    expect(screen.getByLabelText('종료 시간')).toHaveValue('오후 5:00');
     expect(screen.getByLabelText('날짜별 모집 인원')).toHaveValue('3');
     expect(screen.getByLabelText('날짜별 모집 인원')).toHaveAccessibleDescription(
       '작업일마다 필요한 인원이에요.',
     );
     expect(screen.getByLabelText('일당')).toHaveValue('120000');
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공');
-    expect(dateButton('2026-12-15')).toHaveAttribute('data-selected', '');
-    expect(dateButton('2026-12-17')).toHaveAttribute('data-selected', '');
+    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '2026-12-17 빼기' })).toBeVisible();
     expect(screen.getByRole('list', { name: '선택한 날짜 (2)' })).toBeVisible();
     expect(fileItem('orchard.jpg')).toBeVisible();
   });
@@ -257,13 +263,22 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await loaded();
 
     for (const label of RESTRICTED_LABELS) {
-      expect(screen.getByLabelText(label)).toBeDisabled();
+      expectDisabled(screen.getByLabelText(label, { selector: 'input, [role="combobox"]' }));
     }
     expect(dateButton('2026-12-20')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toBeEnabled();
-    expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 열기, Then 핀이 그 좌표에서 시작하고 제목만 바꾸면 좌표는 PATCH 본문에 없다', async () => {
@@ -319,8 +334,8 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     );
     await loaded();
     const pin = await screen.findByTestId('kakao-pin');
-    expect(screen.getByLabelText('주소 검색')).toBeDisabled();
-    expect(screen.getByRole('button', { name: '검색' })).toBeDisabled();
+    expectDisabled(screen.getByLabelText('주소 검색'));
+    expect(screen.getByRole('button', { name: '검색' })).toHaveAttribute('aria-disabled', 'true');
 
     act(() => fake.clickMap(35, 127));
     await user.clear(screen.getByLabelText(/^설명(\(선택\))?$/));
@@ -334,7 +349,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute('aria-disabled', 'true');
 
     await changeTitle(user, '배 수확 일손 구합니다');
     await user.click(screen.getByRole('button', { name: '저장' }));
@@ -436,12 +451,17 @@ describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)
     const { fetchMock } = enter(editApi({ detail: ok(200, OPEN_IDLE) }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
     await waitFor(() => expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1));
     expect(queryAnyDialog()).not.toBeInTheDocument();
 
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
     );
     await user.click(screen.getByRole('button', { name: 'orchard.jpg 삭제' }));
     await waitFor(() => expect(count(fetchMock, 'DELETE /api/jobs/101/files/55')).toBe(1));
@@ -464,7 +484,7 @@ describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)
     await user.click(screen.getByRole('button', { name: '저장' }));
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
 
-    await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
+    await waitFor(() => expectDisabled(screen.getByLabelText('제목')));
     expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
     await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 추가');
     await user.click(screen.getByRole('button', { name: '저장' }));
@@ -481,9 +501,16 @@ describe('공고 수정 /jobs/:id/edit 진행 중 지원 여부별 수정 (E-04)
     await loaded();
 
     await changeTitle(user, '배 수확 일손 구합니다');
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
-    await waitFor(() => expect(screen.getByLabelText('제목')).toBeDisabled());
-    await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled());
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
+    await waitFor(() => expectDisabled(screen.getByLabelText('제목')));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
 
     await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 추가');
     await user.click(screen.getByRole('button', { name: '저장' }));
@@ -510,7 +537,9 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     await loaded();
     const before = count(fetchMock, 'GET /api/jobs/101');
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
 
     await waitFor(() => expect(count(fetchMock, 'GET /api/jobs/101')).toBe(before + 1));
     expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
@@ -542,14 +571,24 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     const before = count(fetchMock, 'GET /api/jobs/101');
 
     await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 추가');
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
     await waitFor(() => expect(count(fetchMock, 'GET /api/jobs/101')).toBe(before + 2), {
       timeout: 4000,
     });
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공 추가');
-    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[JOB-02] Given 사진 추가 성공, When 상세 다시 조회가 404, Then "공고를 찾을 수 없어요." 화면으로 바뀐다', async () => {
@@ -557,7 +596,9 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     enter(editApi({ detail: inOrder(ok(200, DETAIL), failure(404, 'NOT_FOUND')) }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
 
     expect(await screen.findByRole('heading', { name: '공고를 찾을 수 없어요.' })).toBeVisible();
     expect(screen.queryByRole('form', { name: '공고 수정' })).not.toBeInTheDocument();
@@ -579,13 +620,26 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     enter(editApi({ upload: () => new Promise<Response>(() => {}) }));
     await loaded();
     await changeTitle(user, '배 수확 일손 구합니다');
-    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: '저장' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toBeDisabled();
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('button', { name: 'orchard.jpg 삭제' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[JOB-02] Given 사진 2장 중 첫 업로드가 500, When 업로드, Then 토스트가 한 번 보이고 남은 파일은 올리지 않는다', async () => {
@@ -593,9 +647,17 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     const { fetchMock } = enter(editApi({ upload: failure(500, 'INTERNAL_ERROR') }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('a.jpg'), photo('b.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
     await waitFor(() => expect(screen.queryAllByText(GENERIC).length).toBeGreaterThan(0));
-    await waitFor(() => expect(screen.getByRole('button', { name: '파일 선택' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
 
     expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
     expect(screen.getAllByText(GENERIC)).toHaveLength(1);
@@ -606,7 +668,9 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     enter(editApi({ upload: failure(400, 'FILE_INVALID') }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
 
     await waitFor(() => expect(fileItem('road.png')).toHaveTextContent(FILE_INVALID));
     expect(fileItem('orchard.jpg')).not.toHaveTextContent('올리지 못한 사진이에요.');
@@ -617,7 +681,9 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
     enter(editApi({ upload: failure(413, 'PAYLOAD_TOO_LARGE') }));
     await loaded();
 
-    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/), [photo('road.png')]);
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('road.png'),
+    ]);
 
     await waitFor(() => expect(fileItem('road.png')).toHaveTextContent(PAYLOAD_TOO_LARGE));
     expect(fileItem('orchard.jpg')).toBeVisible();

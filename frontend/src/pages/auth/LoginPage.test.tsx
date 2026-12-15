@@ -101,6 +101,7 @@ describe('로그인 화면', () => {
     await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
     await flushQueryNotifications();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
 
   it('[MEM-02] Given ?next=/my/jobs, When USER 로그인 성공, Then /my/jobs로 이동한다', async () => {
@@ -167,15 +168,15 @@ describe('로그인 화면', () => {
       '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.',
     );
     const submit = screen.getByRole('button', { name: '로그인' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     act(() => {
       vi.advanceTimersByTime(9_000);
     });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     act(() => {
       vi.advanceTimersByTime(1_000);
     });
-    expect(submit).toBeEnabled();
+    expect(submit).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[MEM-02] Given 제출 중, When 응답 대기, Then [로그인] 버튼이 비활성이다 (4.2)', async () => {
@@ -187,7 +188,7 @@ describe('로그인 화면', () => {
 
     await submitLogin();
 
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     expect(submit).toHaveAttribute('aria-busy', 'true');
   });
 

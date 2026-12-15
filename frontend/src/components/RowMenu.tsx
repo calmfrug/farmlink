@@ -1,5 +1,4 @@
-import { MenuContent, MenuItem, MenuRoot, MenuTrigger } from '../../seed-design/ui/menu';
-import { Button } from './Button';
+import { MoreMenu } from '@astryxdesign/core/MoreMenu';
 
 export type RowMenuItem = { label: string; critical?: boolean; onSelect: () => void };
 
@@ -8,22 +7,16 @@ export function RowMenu({ items, size = 'sm' }: { items: RowMenuItem[]; size?: '
     return null;
   }
   return (
-    <MenuRoot>
-      <MenuTrigger asChild>
-        <Button variant="secondary" size={size}>
-          더보기
-        </Button>
-      </MenuTrigger>
-      <MenuContent>
-        {items.map((item) => (
-          <MenuItem
-            key={item.label}
-            label={item.label}
-            tone={item.critical === true ? 'critical' : 'neutral'}
-            onClick={item.onSelect}
-          />
-        ))}
-      </MenuContent>
-    </MenuRoot>
+    <MoreMenu
+      label="더보기"
+      variant="secondary"
+      size={size}
+      alignment="end"
+      items={items.map((item) => ({
+        label: item.label,
+        onClick: item.onSelect,
+        ...(item.critical === true ? { variant: 'destructive' as const } : {}),
+      }))}
+    />
   );
 }

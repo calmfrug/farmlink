@@ -1,10 +1,10 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
-import '@seed-design/css/base.css';
-import './styles/seed-theme.css';
+import '@astryxdesign/core/reset.css';
+import '@astryxdesign/core/astryx.css';
+import { Theme } from '@astryxdesign/core/theme';
 import App from './App';
-import './index.css';
+import { farmlinkTheme } from './theme';
 
 const container = document.getElementById('root');
 
@@ -14,6 +14,8 @@ if (!container) {
 
 createRoot(container).render(
   <StrictMode>
-    <App />
+    <Theme theme={farmlinkTheme} mode="light">
+      <App />
+    </Theme>
   </StrictMode>,
 );

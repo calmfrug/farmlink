@@ -1,5 +1,12 @@
-import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Section } from '@astryxdesign/core/Section';
+import { Tab, TabList } from '@astryxdesign/core/TabList';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { useId, useState } from 'react';
+import { useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
   useApplicants,
@@ -18,12 +25,11 @@ import { Forbidden } from '../../components/Forbidden';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { TabsContent, TabsList, TabsRoot, TabsTrigger } from '../../../seed-design/ui/tabs';
 import { RowMenu } from '../../components/RowMenu';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
@@ -88,16 +94,11 @@ function AcceptModal({
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={accept.isPending}
-          className="flex-1"
-          disabled={accept.isPending}
-          onClick={() => accept.mutate(item.id, { onSettled: onClose })}
-        >
-          수락
-        </Button>
-      }
+      action={{
+        label: '수락',
+        pending: accept.isPending,
+        onAction: () => accept.mutate(item.id, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -148,11 +149,7 @@ function Contact({ item }: { item: ApplicantItem }) {
   const contact = contactOf(item.status, item.applicant.phone);
   switch (contact.kind) {
     case 'tel':
-      return (
-        <a href={`tel:${contact.phone}`} className={LINK}>
-          {contact.phone}
-        </a>
-      );
+      return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
     case 'text':
       return contact.text;
   }
@@ -160,14 +157,10 @@ function Contact({ item }: { item: ApplicantItem }) {
 
 function Review({ item }: { item: ApplicantItem }) {
   if (item.myReviewWritten === true) {
-    return <span className="text-text-sub">평가 완료</span>;
+    return <Text color="secondary">평가 완료</Text>;
   }
   if (item.reviewable === true) {
-    return (
-      <Link to={`/applications/${item.id}/review`} className={LINK}>
-        평가
-      </Link>
-    );
+    return <Link href={`/applications/${item.id}/review`}>평가</Link>;
   }
   return null;
 }
@@ -186,18 +179,16 @@ function ApplicantRow({
   const closedDates = closedDatesOf(job);
   const hasClosedDate = item.workDates.some((date) => closedDates.has(date));
   return (
-    <tr>
+    <TableRow>
       <Td>
-        <Link to={`/members/${applicant.id}`} className={LINK}>
-          {applicant.name}
-        </Link>
+        <Link href={`/members/${applicant.id}`}>{applicant.name}</Link>
       </Td>
       <Td>
         <Badge {...gradeBadge(applicant.gradeCode)} />
       </Td>
-      <Td>{formatRating(applicant.avgRating)}</Td>
-      <Td>{applicant.completedCount ?? 0}</Td>
-      <Td>{applicant.noShowCount90d ?? 0}</Td>
+      <Td numeric>{formatRating(applicant.avgRating)}</Td>
+      <Td numeric>{applicant.completedCount ?? 0}</Td>
+      <Td numeric>{applicant.noShowCount90d ?? 0}</Td>
       <Td>
         {item.workDates
           .map((date) =>
@@ -210,13 +201,13 @@ function ApplicantRow({
       <Td>
         <Badge {...APPLICATION_STATUS[item.status]} />
       </Td>
-      <Td>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
-      <Td>{responseDeadlineText(item)}</Td>
+      <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
+      <Td numeric>{responseDeadlineText(item)}</Td>
       <Td>
         <Contact item={item} />
       </Td>
       <Td>
-        <div className="flex flex-wrap items-center gap-2">
+        <HStack gap={2} align="center">
           {actions.accept !== 'hidden' && (
             <Button
               variant="secondary"
@@ -228,7 +219,7 @@ function ApplicantRow({
             </Button>
           )}
           {actions.accept !== 'hidden' && hasClosedDate && (
-            <span className="text-fg-neutral-muted">마감한 날짜가 있어요.</span>
+            <Text color="secondary">마감한 날짜가 있어요.</Text>
           )}
           {actions.reject && (
             <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
@@ -241,17 +232,15 @@ function ApplicantRow({
             </Button>
           )}
           {actions.attendance && (
-            <Link to={`/my/applications/${item.id}/attendance`} className={LINK}>
-              출근 체크
-            </Link>
+            <Link href={`/my/applications/${item.id}/attendance`}>출근 체크</Link>
           )}
           <Review item={item} />
           <RowMenu
             items={[{ label: '신고하기', onSelect: () => onAction({ kind: 'report', item }) }]}
           />
-        </div>
+        </HStack>
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -283,16 +272,18 @@ function ApplicantList({
   }
   const close = () => setPending(null);
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {applicants.data.content.map((item) => (
           <ApplicantRow key={item.id} job={job} item={item} onAction={setPending} />
         ))}
       </Table>
-      <p className="text-sm text-text-sub">{CONTACT_NOTICE}</p>
-      <div className="flex justify-center">
+      <Text type="body" size="sm" color="secondary" as="p">
+        {CONTACT_NOTICE}
+      </Text>
+      <HStack justify="center">
         <Pagination page={page} totalPages={applicants.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {pending?.kind === 'accept' && <AcceptModal job={job} item={pending.item} onClose={close} />}
       {pending?.kind === 'reject' && (
         <RejectModal jobId={job.id} item={pending.item} onClose={close} />
@@ -306,7 +297,7 @@ function ApplicantList({
           onClose={close}
         />
       )}
-    </div>
+    </VStack>
   );
 }
 
@@ -316,6 +307,7 @@ function Applicants({ job }: { job: JobDetail }) {
   const request = toApiRequest(query, SCHEMA);
   const offersTab = search.get('tab') === 'offers';
   const headcount = job.headcount ?? 0;
+  const panelId = useId();
 
   function changePage(next: number): void {
     setSearch((current) => {
@@ -327,80 +319,79 @@ function Applicants({ job }: { job: JobDetail }) {
 
   return (
     <>
-      <section aria-label="공고 요약">
-        <PageHeader title={job.title} badge={<Badge {...JOB_STATUS[job.status]} />} />
-        <ul className="mt-2 flex flex-col gap-1 text-sm text-text-sub">
-          {job.dateSlots.map((slot) => (
-            <li key={slot.workDate}>
-              {`${formatMonthDay(slot.workDate)} 수락 ${slot.acceptedCount} / 모집 ${headcount}명${slot.remaining === 0 ? ' (마감)' : ''}`}
-            </li>
-          ))}
-        </ul>
-      </section>
-      <TabsRoot
+      <Section role="region" aria-label="공고 요약" variant="transparent" padding={0}>
+        <VStack gap={2}>
+          <PageHeader title={job.title} badge={<Badge {...JOB_STATUS[job.status]} />} />
+          <List>
+            {job.dateSlots.map((slot) => (
+              <ListItem
+                key={slot.workDate}
+                label={`${formatMonthDay(slot.workDate)} 수락 ${slot.acceptedCount} / 모집 ${headcount}명${slot.remaining === 0 ? ' (마감)' : ''}`}
+              />
+            ))}
+          </List>
+        </VStack>
+      </Section>
+      <TabList
+        role="tablist"
+        aria-label="보기"
         value={offersTab ? 'offers' : 'applicants'}
-        onValueChange={(value) => setSearch(value === 'offers' ? { tab: 'offers' } : {})}
+        onChange={(value) => {
+          if ((value === 'offers') !== offersTab) {
+            setSearch(value === 'offers' ? { tab: 'offers' } : {});
+          }
+        }}
       >
-        <TabsList aria-label="보기">
-          <TabsTrigger value="applicants">지원자</TabsTrigger>
-          <TabsTrigger value="offers">보낸 제안</TabsTrigger>
-        </TabsList>
-        <TabsContent value="offers" className="flex flex-col gap-6 pt-6">
-          {offersTab && <SentOffersTab jobId={job.id} />}
-        </TabsContent>
-        <TabsContent value="applicants" className="flex flex-col gap-6 pt-6">
-          {!offersTab && (
-            <div className="flex flex-wrap items-start gap-4">
+        <Tab value="applicants" label="지원자" panelId={panelId} />
+        <Tab value="offers" label="보낸 제안" panelId={panelId} />
+      </TabList>
+      <VStack gap={6} id={panelId} role="tabpanel">
+        {offersTab && <SentOffersTab jobId={job.id} />}
+        {!offersTab && (
+          <HStack gap={4} wrap="wrap" align="start">
+            <Select
+              label="상태"
+              name="status"
+              size="medium"
+              value={query.values.status ?? ''}
+              onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
+            >
+              <option value="">전체</option>
+              {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+            <VStack gap={2}>
               <Select
-                label="상태"
-                name="status"
+                label="정렬"
+                name="sort"
                 size="medium"
-                className="w-48"
-                value={query.values.status ?? ''}
-                onChange={(event) =>
-                  setSearch(changeFilters(search, { status: event.target.value }))
-                }
+                value={query.values.sort ?? ''}
+                onChange={(event) => setSearch(changeFilters(search, { sort: event.target.value }))}
               >
-                <option value="">전체</option>
-                {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
+                <option value="">지원순</option>
+                <option value="reliability">신뢰도순</option>
               </Select>
-              <div className="flex flex-col gap-2">
-                <Select
-                  label="정렬"
-                  name="sort"
-                  size="medium"
-                  className="w-48"
-                  value={query.values.sort ?? ''}
-                  onChange={(event) =>
-                    setSearch(changeFilters(search, { sort: event.target.value }))
-                  }
-                >
-                  <option value="">지원순</option>
-                  <option value="reliability">신뢰도순</option>
-                </Select>
-                {query.values.sort === 'reliability' && (
-                  <p className="text-sm text-text-sub">
-                    최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.
-                  </p>
-                )}
-              </div>
-            </div>
-          )}
-          {!offersTab && request.kind === 'ready' && (
-            <ApplicantList
-              job={job}
-              params={Object.fromEntries(request.params)}
-              filtered={query.values.status !== undefined}
-              page={query.page}
-              onPage={changePage}
-            />
-          )}
-        </TabsContent>
-      </TabsRoot>
+              {query.values.sort === 'reliability' && (
+                <Text type="body" size="sm" color="secondary" as="p">
+                  최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.
+                </Text>
+              )}
+            </VStack>
+          </HStack>
+        )}
+        {!offersTab && request.kind === 'ready' && (
+          <ApplicantList
+            job={job}
+            params={Object.fromEntries(request.params)}
+            filtered={query.values.status !== undefined}
+            page={query.page}
+            onPage={changePage}
+          />
+        )}
+      </VStack>
     </>
   );
 }
@@ -426,8 +417,8 @@ function ApplicantsContent({ id }: { id: number }) {
 export function ApplicantsPage() {
   const { id } = useParams();
   return (
-    <div className={PAGE}>
+    <Page>
       {id !== undefined && isEntityId(id) ? <ApplicantsContent id={Number(id)} /> : <JobNotFound />}
-    </div>
+    </Page>
   );
 }

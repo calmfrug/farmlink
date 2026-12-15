@@ -27,4 +27,24 @@ describe('Segmented', () => {
 
     expect(onChange).toHaveBeenCalledWith('poster');
   });
+
+  it('(ID 없음) Given 선택된 항목, When 같은 항목을 다시 누름, Then 알리지 않는다', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <Segmented
+        label="정산 구분"
+        options={[
+          { value: 'worker', label: '작업자' },
+          { value: 'poster', label: '구인자' },
+        ]}
+        value="worker"
+        onChange={onChange}
+      />,
+    );
+
+    await user.click(screen.getByRole('radio', { name: '작업자' }));
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

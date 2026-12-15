@@ -214,8 +214,6 @@ describe('내 공고 /my/jobs 표시', () => {
     await waitFor(() => expect(visited.at(-1)).toBe('/my/jobs?status=HIDDEN'));
     expect(filter.getByRole('radio', { name: '내림' })).toBeChecked();
     expect(filter.getByRole('radio', { name: '전체' })).not.toBeChecked();
-    expect(filter.getByText('내림')).toHaveAttribute('data-checked');
-    expect(filter.getByText('전체')).not.toHaveAttribute('data-checked');
   });
 
   it('[JOB-01] Given 0건, When 렌더, Then "등록한 공고가 없어요."와 /jobs/new 링크다', async () => {
@@ -311,6 +309,9 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     await choose(user, cells, '취소');
 
     const dialog = screen.getByRole('dialog', { name: '공고를 취소할까요?' });
+    expect(
+      within(dialog).getByText('공고를 취소하면 지원 건과 남은 근무가 함께 취소돼요.'),
+    ).toBeVisible();
     expect(dialog).toHaveAccessibleDescription(
       '공고를 취소하면 지원 건과 남은 근무가 함께 취소돼요.',
     );

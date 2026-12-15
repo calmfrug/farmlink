@@ -8,15 +8,29 @@ import {
   STUB_LATITUDE,
   STUB_LONGITUDE,
   stubKakao,
+  toast,
   uniqueSuffix,
 } from './support';
 
 async function pickDate(page: Page, date: string): Promise<void> {
-  const button = page.locator(`[data-date-picker-date="${date}"]`);
-  for (let month = 0; month < 3 && !(await button.isVisible()); month += 1) {
+  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
+  const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'long' }).format(
+    new Date(year, month - 1, day),
+  );
+  const button = page.getByRole('button', {
+    name: `${year}년 ${month}월 ${day}일 ${weekday}`,
+    exact: true,
+  });
+  const pickable = async () => (await button.isVisible()) && (await button.isEnabled());
+  for (let step = 0; step < 3 && !(await pickable()); step += 1) {
     await page.getByRole('button', { name: '다음 달' }).click();
   }
   await button.click();
+}
+
+async function pickOption(page: Page, label: string, option: string): Promise<void> {
+  await page.getByRole('combobox', { name: label }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
 }
 
 test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
@@ -33,20 +47,20 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await login(page, posterEmail, SEED_PASSWORD);
     await page.goto('/jobs/new');
     await page.getByLabel('제목').fill(title);
-    await page.getByLabel('지역').selectOption({ label: '경북' });
-    await page.getByLabel('작물').selectOption({ label: '사과' });
-    await page.getByLabel('작업 종류').selectOption({ label: '수확' });
+    await pickOption(page, '지역', '경북');
+    await pickOption(page, '작물', '사과');
+    await pickOption(page, '작업 종류', '수확');
     await page.getByLabel('주소', { exact: true }).fill('경북 영주시 테스트로 1');
     await page.getByLabel('주소 검색').fill('영주 테스트로');
     await page.getByRole('button', { name: '검색', exact: true }).click();
     await page.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
     await pickDate(page, workDate);
-    await page.getByLabel('시작 시간').fill('08:00');
-    await page.getByLabel('종료 시간').fill('17:00');
+    await page.getByLabel('시작 시간').pressSequentially('08:00');
+    await page.getByLabel('종료 시간').pressSequentially('17:00');
     await page.getByLabel('모집 인원').fill('1');
     await page.getByLabel('일당').fill('100000');
     await page.getByRole('button', { name: '등록', exact: true }).click();
-    await expect(page.getByText('공고를 올렸어요')).toBeVisible();
+    await expect(toast(page, '공고를 올렸어요')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs/);
     await logout(page);
   });
@@ -60,7 +74,7 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await expect(map).toHaveAttribute('data-lat', String(STUB_LATITUDE));
     await expect(map).toHaveAttribute('data-lng', String(STUB_LONGITUDE));
     await page.getByRole('button', { name: '지원하기' }).click();
-    await expect(page.getByText('지원했어요')).toBeVisible();
+    await expect(toast(page, '지원했어요')).toBeVisible();
     await page.goto('/my/applications');
     await expect(page.getByRole('row').filter({ hasText: title })).toBeVisible();
     await logout(page);
@@ -75,7 +89,7 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
       .getByRole('alertdialog', { name: '지원을 수락할까요?' })
       .getByRole('button', { name: '수락' })
       .click();
-    await expect(page.getByText('수락했어요')).toBeVisible();
+    await expect(toast(page, '수락했어요')).toBeVisible();
     await logout(page);
   });
 
@@ -95,7 +109,7 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
       .getByRole('alertdialog', { name: '지급 완료로 표시할까요?' })
       .getByRole('button', { name: '표시' })
       .click();
-    await expect(page.getByText('지급 완료로 표시했어요')).toBeVisible();
+    await expect(toast(page, '지급 완료로 표시했어요')).toBeVisible();
     await expect(row.getByRole('button', { name: '지급 완료' })).toHaveCount(0);
     await expect(row.getByText('지급 완료', { exact: true })).toBeVisible();
   });
@@ -106,7 +120,7 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('link', { name: '평가' }).click();
     await page.getByRole('radio', { name: '5점' }).click();
     await page.getByRole('button', { name: '저장' }).click();
-    await expect(page.getByText('평가를 저장했어요')).toBeVisible();
+    await expect(toast(page, '평가를 저장했어요')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs\/\d+\/applicants/);
   });
 });

@@ -1,14 +1,19 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Section } from '@astryxdesign/core/Section';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { Fragment, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks/useMyApplications';
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { Page } from '../../components/Page';
 import { Forbidden } from '../../components/Forbidden';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
@@ -25,6 +30,10 @@ const NOTICE = '처리하지 않은 근무는 마지막 작업일 3일 뒤 자�
 const DISPUTE_NOTICE = '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있어요.';
 const CODE_NOTICE = '작업자가 출근을 신고할 때 입력하는 코드예요.';
 const AFTER_NO_SHOW_NOTICE = '이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.';
+
+function noShowNotice(schedule: ScheduleView): string {
+  return `${schedule.workDate} 근무를 노쇼로 처리해요. 처리한 노쇼는 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.`;
+}
 
 type Applicant = NonNullable<ApplicationView['applicant']>;
 
@@ -49,28 +58,13 @@ function NoShowModal({
     <Modal
       title="노쇼로 처리할까요?"
       description={
-        <>
-          <span className="block">{`${schedule.workDate} 근무를 노쇼로 처리해요. 처리한 노쇼는 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.`}</span>
-          {schedule.checkinAt != null && (
-            <span className="mt-2 block">
-              {`작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했어요. 작업자가 이의를 제기해 인정되면 구인자 감점이 하나 붙어요.`}
-            </span>
-          )}
-        </>
+        schedule.checkinAt == null
+          ? noShowNotice(schedule)
+          : `${noShowNotice(schedule)} 작업자가 ${formatTime(schedule.checkinAt)}에 출근을 신고했어요. 작업자가 이의를 제기해 인정되면 구인자 감점이 하나 붙어요.`
       }
       closeDisabled={pending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={pending}
-          variant="danger"
-          className="flex-1"
-          disabled={pending}
-          onClick={onConfirm}
-        >
-          노쇼로 처리
-        </Button>
-      }
+      action={{ label: '노쇼로 처리', destructive: true, pending, onAction: onConfirm }}
     />
   );
 }
@@ -83,13 +77,17 @@ function Summary({
   applicant: Applicant;
 }) {
   return (
-    <section aria-label="지원 요약" className="flex flex-wrap items-center gap-4">
-      <span className="text-xl font-bold tracking-tight text-text">{applicant.name}</span>
-      <Badge {...gradeBadge(applicant.gradeCode)} />
-      <span className="text-text-sub">{`★${formatRating(applicant.avgRating)}`}</span>
-      <span className="text-base text-text">{application.job.title}</span>
-      <Badge {...APPLICATION_STATUS[application.status]} />
-    </section>
+    <Section role="region" aria-label="지원 요약" variant="transparent" padding={0}>
+      <HStack gap={4} wrap="wrap" align="center">
+        <Text type="large" weight="bold">
+          {applicant.name}
+        </Text>
+        <Badge {...gradeBadge(applicant.gradeCode)} />
+        <Text color="secondary">{`★${formatRating(applicant.avgRating)}`}</Text>
+        <Text>{application.job.title}</Text>
+        <Badge {...APPLICATION_STATUS[application.status]} />
+      </HStack>
+    </Section>
   );
 }
 
@@ -127,16 +125,16 @@ function Attendance({ application }: { application: ApplicationView }) {
           );
           return (
             <Fragment key={schedule.id}>
-              <tr>
-                <Td>{schedule.workDate}</Td>
+              <TableRow>
+                <Td numeric>{schedule.workDate}</Td>
                 <Td>
                   <Badge {...ATTENDANCE[schedule.attendance]} />
                 </Td>
-                <Td>
-                  <div className="flex flex-wrap items-center gap-2">
+                <Td wrap>
+                  <HStack gap={2} align="center" wrap="wrap">
                     <ScheduleNotes schedule={schedule} hideReceived />
                     {schedule.attendance === 'DISPUTED' && (
-                      <span className="text-text-sub">관리자 확인 중</span>
+                      <Text color="secondary">관리자 확인 중</Text>
                     )}
                     {actions.attend === 'beforeWorkDate' && (
                       <Button variant="secondary" size="sm" disabled>
@@ -170,36 +168,38 @@ function Attendance({ application }: { application: ApplicationView }) {
                         {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
                       </Button>
                     )}
-                  </div>
+                  </HStack>
                 </Td>
-              </tr>
+              </TableRow>
               {schedule.checkinCode != null && (
-                <tr>
+                <TableRow>
                   <Td colSpan={COLUMNS.length}>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <span className="font-semibold tabular-nums">{`현장 확인 코드 ${schedule.checkinCode}`}</span>
-                      <span className="text-text-sub">{CODE_NOTICE}</span>
-                    </div>
+                    <HStack gap={3} wrap="wrap" align="center">
+                      <Text weight="semibold">{`현장 확인 코드 ${schedule.checkinCode}`}</Text>
+                      <Text color="secondary">{CODE_NOTICE}</Text>
+                    </HStack>
                   </Td>
-                </tr>
+                </TableRow>
               )}
             </Fragment>
           );
         })}
       </Table>
-      <div className="flex flex-col gap-1 text-sm text-text-sub">
-        <p>{NOTICE}</p>
-        <p>{DISPUTE_NOTICE}</p>
-      </div>
+      <VStack gap={1}>
+        <Text as="p" type="body" size="sm" color="secondary">
+          {NOTICE}
+        </Text>
+        <Text as="p" type="body" size="sm" color="secondary">
+          {DISPUTE_NOTICE}
+        </Text>
+      </VStack>
       {mark.data?.applicationStatus === 'ACCEPTED' &&
         schedules.data.every((schedule) => schedule.attendance !== 'PENDING') && (
-          <p className="text-sm text-text-sub">{AFTER_NO_SHOW_NOTICE}</p>
+          <Text as="p" type="body" size="sm" color="secondary">
+            {AFTER_NO_SHOW_NOTICE}
+          </Text>
         )}
-      {mark.data?.settlementId != null && (
-        <Link to="/my/settlements?as=POSTER" className={LINK}>
-          정산 보기
-        </Link>
-      )}
+      {mark.data?.settlementId != null && <Link href="/my/settlements?as=POSTER">정산 보기</Link>}
       {confirming !== null && (
         <NoShowModal
           schedule={confirming}
@@ -238,9 +238,7 @@ function AttendanceContent({ id }: { id: number }) {
   }
   return (
     <>
-      <Link to={`/my/jobs/${application.data.job.id}/applicants`} className={LINK}>
-        &lt; 지원자 관리
-      </Link>
+      <Link href={`/my/jobs/${application.data.job.id}/applicants`}>&lt; 지원자 관리</Link>
       <Summary application={application.data} applicant={applicant} />
       <Attendance application={application.data} />
     </>
@@ -250,12 +248,12 @@ function AttendanceContent({ id }: { id: number }) {
 export function AttendancePage() {
   const { id } = useParams();
   return (
-    <div className={PAGE}>
+    <Page>
       {id !== undefined && isEntityId(id) ? (
         <AttendanceContent id={Number(id)} />
       ) : (
         <ApplicationNotFound />
       )}
-    </div>
+    </Page>
   );
 }

@@ -1,38 +1,51 @@
-import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { Snackbar, SnackbarProvider, useSnackbarAdapter } from '../../seed-design/ui/snackbar';
+import { ToastViewport, useToast as useAstryxToast } from '@astryxdesign/core/Toast';
+import { createContext, useContext, useMemo, useRef, type ReactNode } from 'react';
 
 export type ToastTone = 'success' | 'error';
 export type ToastApi = { show: (message: string, tone?: ToastTone) => void };
 
-const VARIANT = { success: 'positive', error: 'critical' } as const;
+const TYPE = { success: 'info', error: 'error' } as const;
+const DURATION_MS = 4000;
 
 const ToastContext = createContext<ToastApi | null>(null);
 
-function ToastBridge({ children }: { children: ReactNode }) {
-  const { create } = useSnackbarAdapter();
-  const api = useMemo<ToastApi>(
-    () => ({
-      show: (message, tone = 'success') =>
-        create({
-          render: () => (
-            <Snackbar
-              variant={VARIANT[tone]}
-              message={message}
-              {...(tone === 'error' ? { role: 'alert' } : {})}
-            />
-          ),
-        }),
-    }),
-    [create],
-  );
+function ToastQueue({ children }: { children: ReactNode }) {
+  const showToast = useAstryxToast();
+  const waiting = useRef<{ message: string; tone: ToastTone }[]>([]);
+  const showing = useRef(false);
+  const api = useMemo<ToastApi>(() => {
+    function next(): void {
+      const head = waiting.current.shift();
+      if (head === undefined) {
+        showing.current = false;
+        return;
+      }
+      showing.current = true;
+      showToast({
+        body: head.message,
+        type: TYPE[head.tone],
+        isAutoHide: true,
+        autoHideDuration: DURATION_MS,
+        onHide: next,
+      });
+    }
+    return {
+      show: (message, tone = 'success') => {
+        waiting.current.push({ message, tone });
+        if (!showing.current) {
+          next();
+        }
+      },
+    };
+  }, [showToast]);
   return <ToastContext.Provider value={api}>{children}</ToastContext.Provider>;
 }
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   return (
-    <SnackbarProvider strategy="queued">
-      <ToastBridge>{children}</ToastBridge>
-    </SnackbarProvider>
+    <ToastViewport maxVisible={1}>
+      <ToastQueue>{children}</ToastQueue>
+    </ToastViewport>
   );
 }
 

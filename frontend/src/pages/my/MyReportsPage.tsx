@@ -1,3 +1,5 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useMyReports, type MyReportsParams, type MyReportView } from '../../api/hooks/useReports';
 import { AreaError } from '../../components/AreaError';
@@ -5,8 +7,8 @@ import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
@@ -26,17 +28,17 @@ const COLUMNS = [
 
 function ReportRow({ item }: { item: MyReportView }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{item.target.name}</Td>
       <Td>{item.reasonName}</Td>
-      <Td>{item.jobTitle ?? item.seekerPostTitle ?? '-'}</Td>
+      <Td wrap>{item.jobTitle ?? item.seekerPostTitle ?? '-'}</Td>
       <Td>
         <Badge {...REPORT_STATUS[item.status]} />
       </Td>
-      <Td>{formatDateTime(item.createdAt)}</Td>
-      <Td>{item.adminComment ?? '-'}</Td>
-      <Td>{item.processedAt === null ? '-' : formatDateTime(item.processedAt)}</Td>
-    </tr>
+      <Td numeric>{formatDateTime(item.createdAt)}</Td>
+      <Td wrap>{item.adminComment ?? '-'}</Td>
+      <Td numeric>{item.processedAt === null ? '-' : formatDateTime(item.processedAt)}</Td>
+    </TableRow>
   );
 }
 
@@ -60,7 +62,7 @@ function ReportList({
     return <EmptyState message="접수한 신고가 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       {reports.data.content.length > 0 && (
         <Table columns={COLUMNS}>
           {reports.data.content.map((item) => (
@@ -68,10 +70,10 @@ function ReportList({
           ))}
         </Table>
       )}
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -89,7 +91,7 @@ export function MyReportsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="내 신고" />
       {request.kind === 'ready' && (
         <ReportList
@@ -98,6 +100,6 @@ export function MyReportsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

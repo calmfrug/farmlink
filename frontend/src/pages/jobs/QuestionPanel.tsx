@@ -1,3 +1,4 @@
+import { Center } from '@astryxdesign/core/Center';
 import { useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -49,17 +50,12 @@ export function DeleteModal({
       cancelLabel="닫기"
       closeDisabled={remove.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={remove.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(questionId, { onSettled: onClose })}
-        >
-          삭제
-        </Button>
-      }
+      action={{
+        label: '삭제',
+        destructive: true,
+        pending: remove.isPending,
+        onAction: () => remove.mutate(questionId, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -119,9 +115,9 @@ export function QuestionPage({
       {!pastLastPage && (
         <JobQuestionList items={questions.data.content} renderActions={renderActions} />
       )}
-      <div className="flex justify-center">
+      <Center axis="horizontal">
         <Pagination page={page} totalPages={questions.data.totalPages} onChange={onPage} />
-      </div>
+      </Center>
     </>
   );
 }

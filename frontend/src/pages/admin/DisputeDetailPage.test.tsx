@@ -217,25 +217,24 @@ describe('관리자 출근 이의 상세 표시', () => {
     const user = userEvent.setup();
     enter();
     await user.type(await screen.findByLabelText('처리 사유'), '근거가 부족합니다.');
-    expect(screen.getByRole('button', { name: '기각' }).className).toContain(
-      'seed-action-button--variant_neutralWeak',
+    expect(screen.getByRole('button', { name: '기각' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
     );
-    expect(screen.getByRole('button', { name: '인정' }).className).toContain(
-      'seed-action-button--variant_brandSolid',
-    );
+    expect(screen.getByRole('button', { name: '인정' })).toHaveAttribute('data-variant', 'primary');
 
     await user.click(screen.getByRole('button', { name: '인정' }));
     const accept = within(await screen.findByRole('alertdialog')).getByRole('button', {
       name: '인정',
     });
-    expect(accept.className).toContain('seed-action-button--variant_criticalSolid');
+    expect(accept).toHaveAttribute('data-variant', 'destructive');
     await user.keyboard('{Escape}');
 
     await user.click(screen.getByRole('button', { name: '기각' }));
     const dismiss = within(await screen.findByRole('alertdialog')).getByRole('button', {
       name: '기각',
     });
-    expect(dismiss.className).toContain('seed-action-button--variant_criticalSolid');
+    expect(dismiss).toHaveAttribute('data-variant', 'destructive');
   });
 
   it('[APP-04] Given 안전 정수를 넘는 id, When 렌더, Then 요청하지 않고 404와 같은 빈 상태다', async () => {

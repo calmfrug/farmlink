@@ -1,3 +1,5 @@
+import { Text } from '@astryxdesign/core/Text';
+import { VStack } from '@astryxdesign/core/VStack';
 import { useState } from 'react';
 import { Button } from '../Button';
 import { Modal } from '../Modal';
@@ -24,16 +26,12 @@ export function BasePointModal({ current, onApply, onClose }: BasePointModalProp
       cancelLabel="닫기"
       onClose={onClose}
       actions={
-        <Button
-          className="flex-1"
-          disabled={picked === null}
-          onClick={() => picked !== null && onApply(picked)}
-        >
+        <Button disabled={picked === null} onClick={() => picked !== null && onApply(picked)}>
           이 위치로 찾기
         </Button>
       }
     >
-      <div className="flex flex-col gap-3">
+      <VStack gap={3}>
         <KakaoMap
           center={view.center}
           level={view.level}
@@ -41,8 +39,8 @@ export function BasePointModal({ current, onApply, onClose }: BasePointModalProp
           onPick={(lat, lng) => setPicked({ lat: round6(lat), lng: round6(lng) })}
           readOnly={false}
         />
-        <p className="text-sm text-fg-neutral-subtle">지도를 눌러 기준 위치를 정하세요.</p>
-      </div>
+        <Text color="secondary">지도를 눌러 기준 위치를 정하세요.</Text>
+      </VStack>
     </Modal>
   );
 }

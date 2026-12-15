@@ -1,10 +1,85 @@
-import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
 import userEvent from '@testing-library/user-event';
 import { Input } from './Input';
 import { Textarea } from './Textarea';
 
 describe('Input', () => {
+  it('(ID 없음) Given maxLength=3, When 5자를 입력, Then 3자까지만 들어간다', async () => {
+    function Controlled() {
+      const [value, setValue] = useState('');
+      return (
+        <Input
+          label="검색어"
+          maxLength={3}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      );
+    }
+    render(<Controlled />);
+
+    await userEvent.type(screen.getByLabelText('검색어'), '가나다라마');
+
+    expect(screen.getByLabelText('검색어')).toHaveValue('가나다');
+  });
+
+  it('(ID 없음) Given 오류와 suffix, When 렌더, Then suffix가 계속 보인다', () => {
+    render(<Input label="희망 일당" suffix="원 이하" error="숫자만 입력하세요." />);
+
+    expect(screen.getByText('원 이하')).toBeVisible();
+  });
+
+  it('(ID 없음) Given type=date와 min, When 날짜 입력, Then onChange가 ISO 값을 받는다', async () => {
+    const onChange = vi.fn();
+    render(<Input label="시작일" type="date" min="2026-05-10" value="" onChange={onChange} />);
+
+    await userEvent.type(screen.getByRole('combobox', { name: '시작일' }), '2026-05-15{Enter}');
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ target: { value: '2026-05-15' } }),
+    );
+  });
+
+  it('(ID 없음) Given type=time, When 시간 입력, Then onChange가 HH:mm 값을 받는다', async () => {
+    const onChange = vi.fn();
+    render(<Input label="시작 시간" type="time" value="" onChange={onChange} />);
+
+    await userEvent.type(screen.getByLabelText('시작 시간'), '09:30{Enter}');
+
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ target: { value: '09:30' } }),
+    );
+  });
+
+  it.each([
+    ['date', '정지 해제일', 'combobox'],
+    ['time', '시작 시간', 'textbox'],
+  ] as const)(
+    '(ID 없음) Given type=%s에 name과 onBlur, When 포커스가 빠짐, Then name이 붙고 onBlur가 호출된다',
+    async (type, label, role) => {
+      const onBlur = vi.fn();
+      render(<Input label={label} type={type} name="field" value="" onBlur={onBlur} />);
+      const control = screen.getByRole(role, { name: label });
+
+      await userEvent.click(control);
+      await userEvent.tab();
+
+      expect(control).toHaveAttribute('name', 'field');
+      expect(onBlur).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('(ID 없음) Given onSelect, When 선택이 바뀜, Then 핸들러가 호출된다', () => {
+    const onSelect = vi.fn();
+    render(<Input label="연락처" value="010" onSelect={onSelect} />);
+
+    fireEvent.select(screen.getByLabelText('연락처'));
+
+    expect(onSelect).toHaveBeenCalled();
+  });
+
   it('(ID 없음) Given Input에 오류, When 렌더, Then aria-invalid="true"이고 오류 문구가 aria-describedby로 연결된다', () => {
     render(<Input label="제목" error="제목은 2~100자로 입력하세요." />);
     const input = screen.getByLabelText('제목');
@@ -42,11 +117,10 @@ describe('Input', () => {
   it('(ID 없음) Given 길이 제한이 있는 Textarea, When 글자를 침, Then 아래 줄 오른쪽에 {길이}/{최대}가 보인다', async () => {
     render(<Textarea label="사유" maxLength={10} />);
 
-    const count = screen.getByText('/10').parentElement;
-    expect(count).toHaveTextContent('0/10');
+    expect(screen.getByText('0/10')).toBeVisible();
     await userEvent.type(screen.getByLabelText('사유'), '가나다');
 
-    expect(count).toHaveTextContent('3/10');
+    expect(screen.getByText('3/10')).toBeVisible();
   });
 
   it('(ID 없음) Given 길이 제한이 없는 Textarea, When 렌더, Then 글자 수가 보이지 않는다', () => {

@@ -170,10 +170,11 @@ describe('마이페이지 정보·비밀번호', () => {
     const email = within(info).getByLabelText('이메일');
     expect(email).toHaveValue('farmer@example.com');
     expect(email).toHaveAttribute('readonly');
-    expect(within(info).getByLabelText('이름')).toHaveValue('김농부');
+    expect(within(info).getByLabelText(/^이름/)).toHaveValue('김농부');
     expect(within(info).getByLabelText('연락처')).toHaveValue('010-1234-5678');
-    await within(info).findByRole('option', { name: '전남' });
-    expect(within(info).getByLabelText(/^지역(\(선택\))?$/)).toHaveValue('46');
+    await waitFor(() =>
+      expect(within(info).getByRole('combobox', { name: '지역' })).toHaveTextContent('전남'),
+    );
   });
 
   it('[MEM-03] Given 입력 가능한 이름, 연락처, 지역 중 필수는 이름 하나(연락처는 비우면 null이라 선택), When /my 렌더, Then 이름에만 *가 붙고 "선택"은 없다', async () => {
@@ -181,9 +182,9 @@ describe('마이페이지 정보·비밀번호', () => {
 
     const info = await region('내 정보');
 
-    expect(within(info).getByLabelText('이름')).toBeRequired();
+    expect(within(info).getByLabelText(/^이름/)).toBeRequired();
     expect(within(info).getByLabelText('연락처')).not.toBeRequired();
-    expect(info.querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(1);
+    expect(within(info).getAllByText('필수')).toHaveLength(1);
     expect(within(info).queryByText('선택')).not.toBeInTheDocument();
   });
 
@@ -193,10 +194,12 @@ describe('마이페이지 정보·비밀번호', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await within(info).findByRole('option', { name: '전남' });
+    await waitFor(() =>
+      expect(within(info).getByRole('combobox', { name: '지역' })).toHaveTextContent('전남'),
+    );
 
-    await user.clear(within(info).getByLabelText('이름'));
-    await user.type(within(info).getByLabelText('이름'), '박농부');
+    await user.clear(within(info).getByLabelText(/^이름/));
+    await user.type(within(info).getByLabelText(/^이름/), '박농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('저장했어요')).toBeVisible();
@@ -209,7 +212,7 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.type(within(info).getByLabelText(/^이름/), '2');
 
     await user.click(screen.getByRole('link', { name: '일자리 찾기' }));
 
@@ -231,7 +234,10 @@ describe('마이페이지 정보·비밀번호', () => {
   });
 
   it.each([
-    ['이름', async (info: HTMLElement) => userEvent.type(within(info).getByLabelText('이름'), '2')],
+    [
+      '이름',
+      async (info: HTMLElement) => userEvent.type(within(info).getByLabelText(/^이름/), '2'),
+    ],
     [
       '비밀번호',
       async () =>
@@ -275,10 +281,10 @@ describe('마이페이지 정보·비밀번호', () => {
     );
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.type(within(info).getByLabelText(/^이름/), '2');
     const grade = await region('등급');
 
-    await user.click(await within(grade).findByRole('button', { name: '2' }));
+    await user.click(await within(grade).findByRole('button', { name: '2 페이지로 이동' }));
 
     await waitFor(() =>
       expect(requestsOf(fetchMock)).toContain('GET /api/members/me/grade-history?page=1'),
@@ -291,8 +297,10 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(myPageApi().handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await within(info).findByRole('option', { name: '전남' });
-    await user.type(within(info).getByLabelText('이름'), '2');
+    await waitFor(() =>
+      expect(within(info).getByRole('combobox', { name: '지역' })).toHaveTextContent('전남'),
+    );
+    await user.type(within(info).getByLabelText(/^이름/), '2');
     await user.click(within(info).getByRole('button', { name: '저장' }));
     await screen.findByText('저장했어요');
 
@@ -317,7 +325,7 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    const name = within(info).getByLabelText('이름');
+    const name = within(info).getByLabelText(/^이름/);
 
     await user.clear(name);
     await user.type(name, '가'.repeat(21));
@@ -353,11 +361,11 @@ describe('마이페이지 정보·비밀번호', () => {
     const user = userEvent.setup();
     const info = await region('내 정보');
 
-    await user.clear(within(info).getByLabelText('이름'));
-    await user.type(within(info).getByLabelText('이름'), '박농부');
+    await user.clear(within(info).getByLabelText(/^이름/));
+    await user.type(within(info).getByLabelText(/^이름/), '박농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(INVALID_STATE);
+    expect(await screen.findByText(INVALID_STATE)).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: meQueryKey });
   });
 
@@ -366,8 +374,10 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await within(info).findByRole('option', { name: '전남' });
-    const name = within(info).getByLabelText('이름');
+    await waitFor(() =>
+      expect(within(info).getByRole('combobox', { name: '지역' })).toHaveTextContent('전남'),
+    );
+    const name = within(info).getByLabelText(/^이름/);
 
     await user.clear(name);
     await user.type(name, '박농부');
@@ -387,14 +397,19 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    const name = within(info).getByLabelText('이름');
+    const name = within(info).getByLabelText(/^이름/);
 
     await user.clear(name);
     await user.type(name, '박농부');
     await user.click(within(info).getByRole('button', { name: '저장' }));
     await waitFor(() => expect(bodies.update).toHaveLength(1));
-    await waitFor(() => expect(within(info).getByRole('button', { name: '저장' })).toBeEnabled());
-    await user.click(screen.getByRole('button', { name: '닫기' }));
+    await waitFor(() =>
+      expect(within(info).getByRole('button', { name: '저장' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: '알림 닫기' }));
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('저장했어요')).toBeVisible();
@@ -408,18 +423,24 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await within(info).findByRole('option', { name: '전남' });
+    await waitFor(() =>
+      expect(within(info).getByRole('combobox', { name: '지역' })).toHaveTextContent('경기'),
+    );
 
-    const regionSelect = within(info).getByLabelText(/^지역(\(선택\))?$/);
+    const regionSelect = within(info).getByRole('combobox', { name: '지역' });
+    await user.click(regionSelect);
+    const options = within(screen.getByRole('listbox')).getAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual([
+      '선택하지 않음',
+      '전남',
+      '경북',
+      '경기',
+    ]);
     expect(
-      within(regionSelect)
-        .getAllByRole('option')
-        .map((option) => option.textContent),
-    ).toEqual(['선택하지 않음', '전남', '경북', '경기']);
-    expect(
-      within(regionSelect).getByRole('option', { name: '경기', selected: true }),
-    ).toBeVisible();
-    expect(regionSelect).toHaveValue('41');
+      within(screen.getByRole('listbox')).getByRole('option', { name: '경기' }),
+    ).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Escape}');
+    expect(regionSelect).toHaveTextContent('경기');
 
     await user.click(within(info).getByRole('button', { name: '저장' }));
 
@@ -700,24 +721,21 @@ describe('마이페이지 탈퇴', () => {
     return { ...rendered, user, dialog };
   }
 
-  it('[MEM-04] Given USER, When [탈퇴] 클릭, Then 비밀번호 입력과 비식별 처리 안내가 있는 모달이 열리고 기본 포커스가 취소 버튼이다', async () => {
+  it('[MEM-04] Given USER, When [탈퇴] 클릭, Then 비밀번호 입력과 비식별 처리 안내가 있는 모달이 열리고 기본 포커스가 입력이 아닌 제목이다', async () => {
     const { dialog } = await openWithdraw(myPageApi().handle);
 
     expect(within(dialog).getByLabelText('비밀번호')).toBeVisible();
     expect(within(dialog).getByText(WITHDRAW_NOTICE)).toBeVisible();
-    expect(within(dialog).getByRole('button', { name: '취소' })).toHaveFocus();
+    expect(within(dialog).getByRole('heading', { name: '탈퇴할까요?' })).toHaveFocus();
   });
 
   it('(ID 없음) Given 탈퇴 창, When 바깥을 누름, Then 창이 그대로다', async () => {
-    const { user, dialog } = await openWithdraw(myPageApi().handle);
+    const { user } = await openWithdraw(myPageApi().handle);
 
-    const backdrop = dialog.parentElement?.querySelector('.seed-dialog__backdrop');
-    if (backdrop === null || backdrop === undefined) {
-      throw new Error('바깥 면을 찾지 못했다');
-    }
-    await user.click(backdrop);
+    const dialog = screen.getByRole('dialog', { name: '탈퇴할까요?' });
+    await user.pointer({ keys: '[MouseLeft]', target: dialog });
 
-    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
+    expect(dialog).toBeVisible();
   });
 
   it('[MEM-04] Given 탈퇴 모달, When 비밀번호를 넣고 확인, Then DELETE /api/members/me 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동하며 토스트 "탈퇴했어요"가 보인다', async () => {
@@ -745,7 +763,7 @@ describe('마이페이지 탈퇴', () => {
     enter(myPageApi().handle);
     const user = userEvent.setup();
     const info = await region('내 정보');
-    await user.type(within(info).getByLabelText('이름'), '2');
+    await user.type(within(info).getByLabelText(/^이름/), '2');
     await user.click(within(await region('탈퇴')).getByRole('button', { name: '탈퇴' }));
     const dialog = screen.getByRole('dialog', { name: '탈퇴할까요?' });
     await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
@@ -852,7 +870,7 @@ describe('마이페이지 탈퇴', () => {
     await user.keyboard('{Escape}');
     await user.click(within(dialog).getByRole('button', { name: '취소' }));
 
-    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
+    expect(screen.getByRole('alertdialog', { name: '탈퇴할까요?' })).toBeVisible();
     answer(
       json(400, {
         code: 'INVALID_INPUT',

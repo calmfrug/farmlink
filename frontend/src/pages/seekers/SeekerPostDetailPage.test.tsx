@@ -150,6 +150,15 @@ async function openModal(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole('dialog');
 }
 
+function descriptionOf(radio: HTMLElement): HTMLElement {
+  const id = radio.getAttribute('aria-describedby');
+  const description = id === null ? null : document.getElementById(id);
+  if (description === null) {
+    throw new Error('공고 줄 설명이 없습니다.');
+  }
+  return description;
+}
+
 function failure(status: number, code: string, message: string): () => Response {
   return () => json(status, { code, message, fieldErrors: [] });
 }
@@ -166,10 +175,8 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     await user.click(await screen.findByRole('button', { name: '신고하기' }));
     const dialog = within(await screen.findByRole('dialog'));
-    await user.selectOptions(
-      await dialog.findByRole('combobox', { name: '사유 유형' }),
-      'BAD_POST',
-    );
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+    await user.click(await screen.findByRole('option', { name: '부적절한 글' }));
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
@@ -268,7 +275,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(first).toBeChecked();
     expect(dialog.getByRole('checkbox', { name: /^12\/12 남은 1\/3명/ })).toBeChecked();
     const full = dialog.getByRole('checkbox', { name: /^12\/13 마감 3\/3명/ });
-    expect(full).toBeDisabled();
+    expect(full).toHaveAttribute('aria-disabled', 'true');
     expect(full).not.toBeChecked();
     expect(dialog.getAllByText('일할 수 있는 날')).toHaveLength(2);
   });
@@ -281,7 +288,10 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
 
     expect(await dialog.findByRole('checkbox', { name: /^12\/20 남은 1\/3명/ })).toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/21 마감 3\/3명/ })).toBeDisabled();
+    expect(dialog.getByRole('checkbox', { name: /^12\/21 마감 3\/3명/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(dialog.getByRole('checkbox', { name: /^12\/22 남은 2\/3명/ })).toBeChecked();
   });
 
@@ -301,7 +311,10 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(await dialog.findByRole('checkbox', { name: /^12\/11/ }));
     await user.click(dialog.getByRole('checkbox', { name: /^12\/12/ }));
 
-    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(sent).toEqual([]);
 
     await user.click(dialog.getByRole('checkbox', { name: /^12\/13/ }));
@@ -409,10 +422,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     );
     const dialog = within(await openModal(user));
 
-    const row = (await dialog.findByRole('radio', { name: /^겹치는 공고/ })).closest('li');
-    if (row === null) {
-      throw new Error('공고 줄이 없습니다.');
-    }
+    const row = descriptionOf(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
     expect(
       await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
     ).toBeVisible();
@@ -444,20 +454,25 @@ describe('구직 글 상세 /seekers/:id', () => {
     );
     const dialog = within(await openModal(user));
     const radio = await dialog.findByRole('radio', { name: /^겹치는 공고/ });
-    const row = radio.closest('li');
-    if (row === null) {
-      throw new Error('공고 줄이 없습니다.');
-    }
+    const row = descriptionOf(radio);
 
     await user.click(radio);
     const retry = await within(row).findByRole('button', { name: '다시 시도' }, { timeout: 3000 });
 
-    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(sent).toEqual([]);
 
     broken = false;
     await user.click(retry);
-    await waitFor(() => expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeEnabled());
+    await waitFor(() =>
+      expect(dialog.getByRole('button', { name: '제안 보내기' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -471,7 +486,10 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     expect(await dialog.findByText('제안하려면 모집중인 공고가 있어야 해요.')).toBeVisible();
     expect(dialog.getByRole('link', { name: '공고 등록' })).toHaveAttribute('href', '/jobs/new');
-    expect(dialog.getByRole('button', { name: '제안 보내기' })).toBeDisabled();
+    expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[SEK-03] Given message 201자, When 제출, Then 5절 문구가 보이고 요청을 보내지 않는다', async () => {

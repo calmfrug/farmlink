@@ -1,3 +1,6 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Text } from '@astryxdesign/core/Text';
 import { useIsMutating } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -15,8 +18,8 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { PAGE, TRANSITION } from '../../components/styles';
 import { formatDateTime } from '../../lib/date';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { notificationPath } from '../../lib/notifications';
@@ -45,22 +48,17 @@ function NotificationRow({ item }: { item: NotificationView }) {
   }
 
   return (
-    <li>
-      <button
-        type="button"
-        disabled={marking}
-        onClick={() => void open()}
-        className={`flex w-full items-center justify-between gap-4 rounded-2xl bg-bg-layer-default p-5 text-left hover:bg-tint focus-visible:ring-2 focus-visible:ring-accent ${TRANSITION} ${item.read ? 'text-text-sub' : 'font-bold text-text'}`}
-      >
-        <span className="flex flex-col gap-1">
-          <span>{item.message}</span>
-          <span className="text-sm font-normal text-text-sub">
-            {formatDateTime(item.createdAt)}
-          </span>
-        </span>
-        {!item.read && <span className="text-sm text-accent">새 알림</span>}
-      </button>
-    </li>
+    <ListItem
+      isDisabled={marking}
+      onClick={() => void open()}
+      label={
+        <HStack gap={3} align="center" wrap="wrap">
+          <Text weight={item.read ? 'normal' : 'bold'}>{item.message}</Text>
+          {!item.read && <Text color="accent">새 알림</Text>}
+        </HStack>
+      }
+      description={<Text type="supporting">{formatDateTime(item.createdAt)}</Text>}
+    />
   );
 }
 
@@ -84,18 +82,18 @@ function NotificationList({
     return <EmptyState message="알림이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       {notifications.data.content.length > 0 && (
-        <ul className="flex flex-col gap-2">
+        <List>
           {notifications.data.content.map((item) => (
             <NotificationRow key={item.id} item={item} />
           ))}
-        </ul>
+        </List>
       )}
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={notifications.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -127,7 +125,7 @@ export function NotificationsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="알림" action={<MarkAllReadButton />} />
       {request.kind === 'ready' && (
         <NotificationList
@@ -136,6 +134,6 @@ export function NotificationsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

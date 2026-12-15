@@ -1,3 +1,6 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useGradeHistory, type GradeHistoryItem } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
@@ -16,14 +19,14 @@ const HISTORY_COLUMNS = ['변경 일시', '등급 변경', '구분', '사유'] a
 
 function HistoryRow({ item }: { item: GradeHistoryItem }) {
   return (
-    <tr>
-      <Td>{item.createdAt === undefined ? '-' : formatDateTime(item.createdAt)}</Td>
+    <TableRow>
+      <Td numeric>{item.createdAt === undefined ? '-' : formatDateTime(item.createdAt)}</Td>
       <Td>
         {gradeBadge(item.beforeGrade).label} → {gradeBadge(item.afterGrade).label}
       </Td>
       <Td>{item.changeType === undefined ? '-' : GRADE_CHANGE_TYPE[item.changeType]}</Td>
-      <Td>{item.reason ?? '-'}</Td>
-    </tr>
+      <Td wrap>{item.reason ?? '-'}</Td>
+    </TableRow>
   );
 }
 
@@ -51,28 +54,28 @@ function GradeHistory() {
     return <EmptyState message="등급 변경 이력이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={HISTORY_COLUMNS}>
         {items.map((item, index) => (
           <HistoryRow key={item.id ?? index} item={item} />
         ))}
       </Table>
       <Pagination page={page} totalPages={history.data.totalPages ?? 0} onChange={changePage} />
-    </div>
+    </VStack>
   );
 }
 
 export function GradeSection({ me }: { me: Me }) {
   const lockedUntil = me.gradeLockedUntil;
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex items-center gap-3">
+    <VStack gap={6}>
+      <HStack gap={3} align="center">
         <Badge {...gradeBadge(me.gradeCode)} />
         {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
-          <span className="text-sm text-fg-neutral-muted">{lockedUntil}까지 관리자 지정</span>
+          <Text type="body" size="sm" color="secondary">{`${lockedUntil}까지 관리자 지정`}</Text>
         )}
-      </div>
+      </HStack>
       <GradeHistory />
-    </div>
+    </VStack>
   );
 }

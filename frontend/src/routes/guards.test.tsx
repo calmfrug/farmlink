@@ -83,6 +83,7 @@ describe('라우트 가드', () => {
 
     expect(forbidden).toBeVisible();
     expect(screen.getByRole('link')).toHaveAttribute('href', '/jobs');
+    expect(screen.queryByRole('main')).not.toBeInTheDocument();
     expect(screen.queryByText('회원 목록 화면')).not.toBeInTheDocument();
   });
 
@@ -118,7 +119,11 @@ describe('라우트 가드', () => {
     enter('/login', 'guest');
 
     expect(await screen.findByText('로그인 화면')).toBeVisible();
-    expect(within(document.body).queryByRole('status')).not.toBeInTheDocument();
+    expect(
+      within(document.body)
+        .queryAllByRole('status')
+        .filter((status) => !status.hasAttribute('data-astryx-live-region')),
+    ).toHaveLength(0);
   });
 
   it('(ID 없음) Given USER가 RequireUser 화면에서 입력 중, When me 재조회가 500, Then 직전 me로 화면과 입력값이 그대로다', async () => {

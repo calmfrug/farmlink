@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Grid } from '@astryxdesign/core/Grid';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Text } from '@astryxdesign/core/Text';
+import { useNavigate, useParams } from 'react-router-dom';
 import type { CodeOption } from '../../api/hooks/useCodes';
 import {
   useCreateSeekerPost,
@@ -19,10 +23,10 @@ import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { JobCalendar } from '../../components/JobCalendar';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
-import { CARD, FORM_PAGE, LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { todayKst } from '../../lib/date';
@@ -180,94 +184,101 @@ function SeekerPostForm({
   }
 
   return (
-    <form aria-label={label} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
-      {duplicate !== null && (
-        <div className="flex flex-col gap-2">
-          <FormErrorBox message={duplicate} />
-          <Link to={MY_POSTS} className={LINK}>
-            내 구직 글 보기
-          </Link>
-        </div>
-      )}
-      {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <p className="text-sm text-fg-neutral-muted">{NOTICE}</p>
-      <Input
-        label="제목"
-        name="title"
-        value={form.values.title}
-        onChange={(event) => form.change('title', event.target.value)}
-        onBlur={() => form.blur('title')}
-        error={form.errors.title}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CodeSelectField
-          label="지역"
-          name="regionCode"
-          group="REGION"
-          current={current.regionCode}
-          value={form.values.regionCode}
-          onChange={(value) => form.change('regionCode', value)}
-          onBlur={() => form.blur('regionCode')}
-          error={form.errors.regionCode}
-        />
-        <CodeSelectField
-          label="작업 종류"
-          mark="optional"
-          name="workTypeCode"
-          group="WORK_TYPE"
-          emptyLabel="작업 무관"
-          current={current.workTypeCode}
-          value={form.values.workTypeCode}
-          onChange={(value) => form.change('workTypeCode', value)}
-          onBlur={() => form.blur('workTypeCode')}
-          error={form.errors.workTypeCode}
-        />
-      </div>
-      <Input
-        label="희망 일당"
-        name="desiredWage"
-        inputMode="numeric"
-        value={form.values.desiredWage}
-        onChange={(event) => form.change('desiredWage', event.target.value)}
-        onBlur={() => form.blur('desiredWage')}
-        error={form.errors.desiredWage}
-      />
-      <JobCalendar
-        name="availableDates"
-        label="일할 수 있는 날"
-        selected={form.values.availableDates}
-        onChange={(dates) => form.change('availableDates', dates)}
-        error={form.errors.availableDates}
-      />
-      <div>
-        <Textarea
-          label="소개"
-          mark="optional"
-          name="intro"
-          value={form.values.intro}
-          onChange={(event) => form.change('intro', event.target.value)}
-          onBlur={() => form.blur('intro')}
-          error={form.errors.intro}
-        />
-        <p className="mt-2 text-right text-xs tabular-nums text-fg-neutral-subtle">
-          {form.values.intro.length}/{LIMITS.INTRO_MAX}
-        </p>
-      </div>
-      <div className="flex gap-2">
-        <Button variant="secondary" size="lg" onClick={() => void navigate(MY_POSTS)}>
-          취소
-        </Button>
-        <Button
-          pending={pending}
-          type="submit"
-          size="lg"
-          className="flex-1"
-          disabled={pending || unchanged(form.values)}
-        >
-          {submitLabel}
-        </Button>
-      </div>
-      {leaveGuard}
+    <form aria-label={label} noValidate onSubmit={submit}>
+      <VStack gap={6}>
+        {duplicate !== null && (
+          <VStack gap={2} hAlign="start">
+            <FormErrorBox message={duplicate} />
+            <Link href={MY_POSTS}>내 구직 글 보기</Link>
+          </VStack>
+        )}
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <Text color="secondary">{NOTICE}</Text>
+        <PagePanel title="기본 정보">
+          <Input
+            label="제목"
+            name="title"
+            value={form.values.title}
+            onChange={(event) => form.change('title', event.target.value)}
+            onBlur={() => form.blur('title')}
+            error={form.errors.title}
+          />
+          <Grid columns={{ minWidth: 224 }} gap={4}>
+            <CodeSelectField
+              label="지역"
+              name="regionCode"
+              group="REGION"
+              current={current.regionCode}
+              value={form.values.regionCode}
+              onChange={(value) => form.change('regionCode', value)}
+              onBlur={() => form.blur('regionCode')}
+              error={form.errors.regionCode}
+            />
+            <CodeSelectField
+              label="작업 종류"
+              mark="optional"
+              name="workTypeCode"
+              group="WORK_TYPE"
+              emptyLabel="작업 무관"
+              current={current.workTypeCode}
+              value={form.values.workTypeCode}
+              onChange={(value) => form.change('workTypeCode', value)}
+              onBlur={() => form.blur('workTypeCode')}
+              error={form.errors.workTypeCode}
+            />
+          </Grid>
+          <Input
+            label="희망 일당"
+            name="desiredWage"
+            inputMode="numeric"
+            value={form.values.desiredWage}
+            onChange={(event) => form.change('desiredWage', event.target.value)}
+            onBlur={() => form.blur('desiredWage')}
+            error={form.errors.desiredWage}
+          />
+        </PagePanel>
+        <PagePanel>
+          <JobCalendar
+            name="availableDates"
+            label="일할 수 있는 날"
+            selected={form.values.availableDates}
+            onChange={(dates) => form.change('availableDates', dates)}
+            error={form.errors.availableDates}
+          />
+        </PagePanel>
+        <PagePanel>
+          <VStack gap={2}>
+            <Textarea
+              label="소개"
+              mark="optional"
+              name="intro"
+              value={form.values.intro}
+              onChange={(event) => form.change('intro', event.target.value)}
+              onBlur={() => form.blur('intro')}
+              error={form.errors.intro}
+            />
+            <HStack justify="end">
+              <Text color="secondary" hasTabularNumbers>
+                {`${form.values.intro.length}/${LIMITS.INTRO_MAX}`}
+              </Text>
+            </HStack>
+          </VStack>
+        </PagePanel>
+        <HStack gap={2} justify="end">
+          <Button variant="secondary" size="lg" onClick={() => void navigate(MY_POSTS)}>
+            취소
+          </Button>
+          <Button
+            pending={pending}
+            type="submit"
+            size="lg"
+            disabled={pending || unchanged(form.values)}
+          >
+            {submitLabel}
+          </Button>
+        </HStack>
+        {leaveGuard}
+      </VStack>
     </form>
   );
 }
@@ -361,7 +372,7 @@ function EditContent({ id }: { id: number }) {
 export function SeekerPostFormPage() {
   const { id } = useParams();
   return (
-    <div className={FORM_PAGE}>
+    <Page width="form">
       {id === undefined && (
         <>
           <PageHeader title="구직 글 쓰기" />
@@ -370,6 +381,6 @@ export function SeekerPostFormPage() {
       )}
       {id !== undefined && isEntityId(id) && <EditContent id={Number(id)} />}
       {id !== undefined && !isEntityId(id) && <SeekerPostNotFound />}
-    </div>
+    </Page>
   );
 }

@@ -1,6 +1,9 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { PAGE } from '../../components/styles';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { List, ListItem } from '@astryxdesign/core/List';
 import { useSearchParams } from 'react-router-dom';
 import {
   useBatchExecutions,
@@ -34,7 +37,7 @@ const RULES: Rules<RunValues> = { targetDate: [required, targetDateRule] };
 
 function ExecutionRow({ execution }: { execution: BatchExecution }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{execution.id}</Td>
       <Td>{execution.targetDate}</Td>
       <Td>
@@ -43,16 +46,21 @@ function ExecutionRow({ execution }: { execution: BatchExecution }) {
       <Td>{formatDateTime(execution.startedAt)}</Td>
       <Td>{execution.endedAt == null ? '-' : formatDateTime(execution.endedAt)}</Td>
       <Td>
-        <ul className="flex flex-col gap-1">
+        <List density="compact">
           {execution.steps.map((step) => (
-            <li key={step.name}>
-              {step.name} <Badge {...BATCH_STATUS[step.status]} /> 읽기 {step.readCount} 쓰기{' '}
-              {step.writeCount}
-            </li>
+            <ListItem
+              key={step.name}
+              label={
+                <>
+                  {step.name} <Badge {...BATCH_STATUS[step.status]} />
+                  {` 읽기 ${step.readCount} 쓰기 ${step.writeCount}`}
+                </>
+              }
+            />
           ))}
-        </ul>
+        </List>
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -76,16 +84,16 @@ function ExecutionList({
     return <EmptyState message="실행 이력이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {executions.data.content.map((execution) => (
           <ExecutionRow key={execution.id} execution={execution} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={executions.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -107,11 +115,7 @@ function ConfirmModal({
       cancelLabel="닫기"
       closeDisabled={pending}
       onClose={onClose}
-      actions={
-        <Button pending={pending} className="flex-1" disabled={pending} onClick={onConfirm}>
-          실행
-        </Button>
-      }
+      action={{ label: '실행', pending, onAction: onConfirm }}
     />
   );
 }
@@ -144,37 +148,34 @@ function RunForm() {
   }
 
   return (
-    <form
-      ref={element}
-      aria-label="배치 실행"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-col gap-3"
-    >
-      {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <div className="flex flex-wrap items-start gap-3">
-        <Input
-          label="기준일"
-          name="targetDate"
-          type="date"
-          size="medium"
-          className="w-44"
-          value={form.values.targetDate}
-          onChange={(event) => form.change('targetDate', event.target.value)}
-          error={form.errors.targetDate}
-        />
-        <FieldAction>
-          <Button type="submit">실행</Button>
-        </FieldAction>
-      </div>
-      {confirming && (
-        <ConfirmModal
-          targetDate={form.values.targetDate}
-          pending={run.isPending}
-          onConfirm={confirm}
-          onClose={() => setConfirming(false)}
-        />
-      )}
+    <form ref={element} aria-label="배치 실행" noValidate onSubmit={submit}>
+      <PagePanel label="배치 실행 조건">
+        <VStack gap={3}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <HStack gap={3} align="start" wrap="wrap">
+            <Input
+              label="기준일"
+              name="targetDate"
+              type="date"
+              size="medium"
+              value={form.values.targetDate}
+              onChange={(event) => form.change('targetDate', event.target.value)}
+              error={form.errors.targetDate}
+            />
+            <FieldAction>
+              <Button type="submit">실행</Button>
+            </FieldAction>
+          </HStack>
+          {confirming && (
+            <ConfirmModal
+              targetDate={form.values.targetDate}
+              pending={run.isPending}
+              onConfirm={confirm}
+              onClose={() => setConfirming(false)}
+            />
+          )}
+        </VStack>
+      </PagePanel>
     </form>
   );
 }
@@ -193,7 +194,7 @@ export function AdminBatchPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="배치" />
       <RunForm />
       {request.kind === 'ready' && (
@@ -203,6 +204,6 @@ export function AdminBatchPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

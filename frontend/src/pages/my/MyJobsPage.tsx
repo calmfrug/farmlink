@@ -1,5 +1,9 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   useCancelJob,
   useDeleteJob,
@@ -9,15 +13,15 @@ import {
 } from '../../api/hooks/useMyJobs';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
-import { Button, LinkButton } from '../../components/Button';
+import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { FilterChips } from '../../components/FilterChips';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDate, todayKst } from '../../lib/date';
@@ -48,17 +52,12 @@ function DeleteModal({ jobId, onClose }: { jobId: number; onClose: () => void })
       cancelLabel="닫기"
       closeDisabled={remove.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={remove.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(jobId, { onSettled: onClose })}
-        >
-          삭제
-        </Button>
-      }
+      action={{
+        label: '삭제',
+        destructive: true,
+        pending: remove.isPending,
+        onAction: () => remove.mutate(jobId, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -102,36 +101,38 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
   }
   return (
     <>
-      <tr>
-        <Td>
-          <Link to={`/jobs/${job.id}`} className={LINK}>
-            {job.title}
-          </Link>
+      <TableRow>
+        <Td wrap>
+          <Link href={`/jobs/${job.id}`}>{job.title}</Link>
         </Td>
         <Td>
           <Badge {...JOB_STATUS[job.status]} />
         </Td>
-        <Td>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
-        <Td>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
-        <Td>{formatWon(job.dailyWage ?? 0)}</Td>
-        <Td>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
+        <Td numeric>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
+        <Td numeric>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
+        <Td numeric>{formatWon(job.dailyWage ?? 0)}</Td>
+        <Td numeric>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
         <Td>
-          <div className="flex flex-wrap items-center gap-2">
+          <HStack gap={2} align="center">
             {actions.applicants && (
               <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
                 지원자 관리
               </LinkButton>
             )}
             <RowMenu items={menuItems} />
-          </div>
+          </HStack>
         </Td>
-      </tr>
+      </TableRow>
       {job.status === 'HIDDEN' && (
-        <tr>
+        <TableRow>
           <Td colSpan={7}>
-            <p className="text-sm text-fg-neutral-muted">{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</p>
+            <Text
+              type="body"
+              size="sm"
+              color="secondary"
+            >{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</Text>
           </Td>
-        </tr>
+        </TableRow>
       )}
     </>
   );
@@ -169,18 +170,18 @@ function MyJobList({
   }
   const close = () => setPending(null);
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {jobs.data.content.map((job) => (
           <MyJobRow key={job.id} job={job} onAction={setPending} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {pending?.kind === 'delete' && <DeleteModal jobId={pending.jobId} onClose={close} />}
       {pending?.kind === 'cancel' && <CancelModal jobId={pending.jobId} onClose={close} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -198,7 +199,7 @@ export function MyJobsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="내 공고" />
       <FilterChips
         label="상태"
@@ -214,6 +215,6 @@ export function MyJobsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }
