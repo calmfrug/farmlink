@@ -1,6 +1,6 @@
 import { statSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, login } from './support';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, login, toast } from './support';
 
 const JOB_TITLE = '시드 검색 공고';
 const OTHER_OPEN_TITLE = '시드 모집 중 공고';
@@ -20,7 +20,7 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ pa
     const modal = page.getByRole('dialog', { name: '공고를 내릴까요?' });
     await modal.getByLabel('내린 사유').fill('E2E 내린 사유');
     await modal.getByRole('button', { name: '내리기' }).click();
-    await expect(page.getByText('공고를 내렸어요')).toBeVisible();
+    await expect(toast(page, '공고를 내렸어요')).toBeVisible();
 
     await page.goto('/jobs');
     await expect(page.getByText(OTHER_OPEN_TITLE)).toBeVisible();
@@ -37,7 +37,7 @@ test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ pa
       .getByRole('alertdialog', { name: '신고를 승인할까요?' })
       .getByRole('button', { name: '승인' })
       .click();
-    await expect(page.getByText('승인했어요')).toBeVisible();
+    await expect(toast(page, '승인했어요')).toBeVisible();
     const result = page.getByRole('region', { name: '처리 결과' });
     await expect(result).toContainText(/차단 번호\s*\d+/);
   });

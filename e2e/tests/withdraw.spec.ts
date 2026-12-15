@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { login, logout, SEED_PASSWORD, signup, uniqueSuffix } from './support';
+import { login, logout, SEED_PASSWORD, signup, uniqueSuffix, toast } from './support';
 
 test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
   await test.step('공고를 가진 회원의 탈퇴는 차단 안내와 정리 링크를 보인다', async () => {
@@ -29,6 +29,6 @@ test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
     await modal.getByRole('button', { name: '탈퇴하기' }).click();
 
     await expect(page).toHaveURL(/\/jobs$/);
-    await expect(page.getByText('탈퇴했어요')).toBeVisible();
+    await expect(toast(page, '탈퇴했어요')).toBeVisible();
   });
 });
