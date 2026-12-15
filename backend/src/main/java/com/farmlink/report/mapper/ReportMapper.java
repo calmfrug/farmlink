@@ -20,7 +20,10 @@ public interface ReportMapper {
 
   MemberType findMemberType(@Param("memberId") Long memberId);
 
-  boolean existsJobPost(@Param("jobPostId") Long jobPostId);
+  int countReceivedPostReports(
+      @Param("jobPostId") Long jobPostId, @Param("targetId") Long targetId);
+
+  Long findJobPosterId(@Param("jobPostId") Long jobPostId);
 
   Long findSeekerPostAuthorId(@Param("seekerPostId") Long seekerPostId);
 

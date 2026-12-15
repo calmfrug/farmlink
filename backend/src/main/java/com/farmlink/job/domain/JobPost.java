@@ -28,6 +28,8 @@ public class JobPost {
   private JobStatus status;
   private LocalDateTime createdAt;
   private LocalDateTime updatedAt;
+  private LocalDateTime blindedAt;
+  private LocalDateTime blindClearedAt;
 
   public JobPost() {}
 
@@ -125,6 +127,14 @@ public class JobPost {
 
   public LocalDate getLastWorkDate() {
     return lastWorkDate;
+  }
+
+  public LocalDateTime getBlindedAt() {
+    return blindedAt;
+  }
+
+  public LocalDateTime getBlindClearedAt() {
+    return blindClearedAt;
   }
 
   public JobStatus getStatus() {

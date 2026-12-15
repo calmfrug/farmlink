@@ -833,6 +833,10 @@
           "address" : {
             "type" : "string"
           },
+          "blindedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "cancelReason" : {
             "type" : [ "string", "null" ]
           },
@@ -1232,6 +1236,10 @@
       },
       "JobSummary" : {
         "properties" : {
+          "blindedAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
           "createdAt" : {
             "format" : "date-time",
             "type" : "string"
@@ -1665,7 +1673,7 @@
           },
           "jobPostId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "message" : {
             "type" : "string"
@@ -1674,7 +1682,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "BACKFILL_ACCEPTED_TO_POSTER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "BACKFILL_ACCEPTED_TO_POSTER" ],
             "type" : "string"
           }
         },

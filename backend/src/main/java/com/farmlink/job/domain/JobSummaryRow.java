@@ -27,4 +27,5 @@ public record JobSummaryRow(
     Long thumbnailFileId,
     LocalDateTime createdAt,
     String hiddenReason,
+    LocalDateTime blindedAt,
     Double distanceM) {}

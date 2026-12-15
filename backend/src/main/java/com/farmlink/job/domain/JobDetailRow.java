@@ -34,4 +34,5 @@ public record JobDetailRow(
     String posterGradeCode,
     long posterRatingSum,
     int posterReviewCount,
-    int posterCompletedCount) {}
+    int posterCompletedCount,
+    LocalDateTime blindedAt) {}

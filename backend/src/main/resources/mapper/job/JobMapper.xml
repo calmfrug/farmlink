@@ -31,7 +31,8 @@
            m.grade_code AS poster_grade_code,
            <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
            <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
-           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="j.poster_id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="j.poster_id"/></include>) AS poster_completed_count
+           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="j.poster_id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="j.poster_id"/></include>) AS poster_completed_count,
+           j.blinded_at
     FROM job_post j
     JOIN member m ON m.id = j.poster_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
@@ -54,11 +55,24 @@
 
   <select id="findViewRow" resultType="com.farmlink.job.domain.JobViewRow">
     SELECT j.id, j.poster_id, j.status, j.first_work_date, j.last_work_date,
-           m.status AS poster_status
+           m.status AS poster_status, j.blinded_at
     FROM job_post j
     JOIN member m ON m.id = j.poster_id
     WHERE j.id = #{id}
   </select>
+
+  <select id="existsBlindedAccess" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM job_application a
+                   WHERE a.job_post_id = #{jobPostId} AND a.applicant_id = #{viewerId}
+                     AND a.status IN ('APPLIED', 'ACCEPTED'))
+        OR EXISTS (SELECT 1 FROM job_offer o
+                   WHERE o.job_post_id = #{jobPostId} AND o.worker_id = #{viewerId}
+                     AND o.status = 'OFFERED')
+  </select>
+
+  <update id="blindPost">
+    UPDATE job_post SET blinded_at = #{now} WHERE id = #{id}
+  </update>
 
   <select id="findTitle" resultType="string">
     SELECT title FROM job_post WHERE id = #{id}
@@ -83,7 +97,7 @@
     <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="j.poster_id"/></include> AS poster_rating_sum,
     <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="j.poster_id"/></include> AS poster_review_count,
     (SELECT MIN(f.id) FROM job_post_file f WHERE f.job_post_id = j.id) AS thumbnail_file_id,
-    j.created_at, j.hidden_reason
+    j.created_at, j.hidden_reason, j.blinded_at
   </sql>
 
   <sql id="noDistance">CAST(NULL AS DOUBLE) AS distance_m</sql>
@@ -115,7 +129,7 @@
   </select>
 
   <sql id="searchVisible">
-    j.status = 'OPEN' AND m.status = 'ACTIVE'
+    j.status = 'OPEN' AND j.blinded_at IS NULL AND m.status = 'ACTIVE'
     <if test="viewerId != null">
       AND j.poster_id NOT IN (
         SELECT b.member_high_id FROM member_block b
@@ -216,7 +230,7 @@
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
            longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
-           last_work_date, status, created_at, updated_at
+           last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
     FROM job_post
     WHERE id = #{id}
     FOR UPDATE
@@ -225,7 +239,7 @@
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
            longitude, start_time, end_time, headcount, daily_wage, description, first_work_date,
-           last_work_date, status, created_at, updated_at
+           last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
     FROM job_post
     WHERE id = #{id}
     FOR SHARE

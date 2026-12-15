@@ -6,8 +6,14 @@
     SELECT member_type FROM member WHERE id = #{memberId}
   </select>
 
-  <select id="existsJobPost" resultType="boolean">
-    SELECT EXISTS (SELECT 1 FROM job_post WHERE id = #{jobPostId})
+  <select id="countReceivedPostReports" resultType="int">
+    SELECT COUNT(*) FROM report
+    WHERE job_post_id = #{jobPostId} AND application_id IS NULL
+      AND target_id = #{targetId} AND status = 'RECEIVED'
+  </select>
+
+  <select id="findJobPosterId" resultType="long">
+    SELECT poster_id FROM job_post WHERE id = #{jobPostId}
   </select>
 
   <select id="existsApplicationOf" resultType="boolean">

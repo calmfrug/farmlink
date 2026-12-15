@@ -275,7 +275,8 @@ public class JobOfferService {
   }
 
   private void requireOfferable(JobPost job, List<LocalDate> workDates, LocalDate today) {
-    if (job.getStatus() != JobStatus.OPEN && job.getStatus() != JobStatus.CLOSED) {
+    boolean recruiting = job.getStatus() == JobStatus.OPEN || job.getStatus() == JobStatus.CLOSED;
+    if (!recruiting || job.getBlindedAt() != null) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (!today.isBefore(job.getFirstWorkDate())) {
