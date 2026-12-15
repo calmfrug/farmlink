@@ -980,6 +980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/grade-progress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myGradeProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/members/me/password": {
         parameters: {
             query?: never;
@@ -1621,6 +1637,15 @@ export interface components {
             lockedUntil: string;
             reason: string;
         };
+        GradeCriteria: {
+            gradeCode?: string;
+            gradeName?: string;
+            /** Format: int32 */
+            maxPenalty?: number | null;
+            /** Format: int32 */
+            minCompleted?: number;
+            minRating?: number | null;
+        };
         GradeHistoryItem: {
             afterGrade?: string;
             beforeGrade?: string;
@@ -1633,6 +1658,20 @@ export interface components {
             /** Format: date */
             lockedUntil?: string;
             reason?: string;
+        };
+        GradeProgress: {
+            avgRating?: number | null;
+            /** Format: int32 */
+            completedCount?: number;
+            current?: components["schemas"]["GradeCriteria"];
+            gradeCode?: string;
+            /** Format: date */
+            gradeLockedUntil?: string | null;
+            gradeName?: string;
+            next?: components["schemas"]["GradeCriteria"] | null;
+            nextMet?: components["schemas"]["NextMet"] | null;
+            /** Format: int32 */
+            penalty?: number;
         };
         JobAnswerRequest: {
             answer: string;
@@ -1994,6 +2033,11 @@ export interface components {
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
         };
+        NextMet: {
+            completed?: boolean;
+            penalty?: boolean;
+            rating?: boolean;
+        };
         NotificationItem: {
             /** Format: int64 */
             applicationId?: number;
@@ -2006,7 +2050,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
@@ -4250,6 +4294,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseGradeHistoryItem"];
+                };
+            };
+        };
+    };
+    myGradeProgress: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["GradeProgress"];
                 };
             };
         };
