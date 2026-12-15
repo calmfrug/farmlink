@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AstryxProviders } from '../routes/AstryxProviders';
 import { ToastProvider, useToast, type ToastApi } from './Toast';
 
 function renderToasts() {
@@ -9,12 +10,14 @@ function renderToasts() {
     return null;
   }
   render(
-    <ToastProvider>
-      <Capture />
-    </ToastProvider>,
+    <AstryxProviders>
+      <ToastProvider>
+        <Capture />
+      </ToastProvider>
+    </AstryxProviders>,
   );
-  return (message: string) => {
-    act(() => captured.api?.show(message));
+  return (message: string, tone?: 'success' | 'error') => {
+    act(() => captured.api?.show(message, tone));
   };
 }
 
@@ -27,7 +30,7 @@ describe('토스트', () => {
     vi.useRealTimers();
   });
 
-  it('(ID 없음) Given 결과 알림 두 개를 연달아 띄움, When 첫 알림이 4초 뒤 닫힘, Then 두 번째 알림이 그 뒤에 보인다', () => {
+  it('(ID 없음) Given 결과 알림 두 개를 연달아 띄움, When 첫 알림이 닫힘, Then 두 번째 알림이 그 뒤에 보인다', () => {
     const show = renderToasts();
     show('첫째');
     show('둘째');
@@ -36,12 +39,13 @@ describe('토스트', () => {
     expect(screen.queryByText('둘째')).not.toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(4_000);
+      vi.advanceTimersByTime(3_000);
     });
+    expect(screen.getByText('첫째')).toBeVisible();
     expect(screen.queryByText('둘째')).not.toBeInTheDocument();
 
     act(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(2_000);
     });
     expect(screen.queryByText('첫째')).not.toBeInTheDocument();
     expect(screen.getByText('둘째')).toBeVisible();
@@ -51,12 +55,12 @@ describe('토스트', () => {
     const show = renderToasts();
     show('수락했습니다.');
 
-    fireEvent.pointerEnter(screen.getByText('수락했습니다.'));
     act(() => {
-      vi.advanceTimersByTime(4_500);
+      vi.advanceTimersByTime(100);
     });
+    fireEvent.mouseEnter(screen.getByText('수락했습니다.'));
     act(() => {
-      vi.advanceTimersByTime(1_000);
+      vi.advanceTimersByTime(5_000);
     });
 
     expect(screen.getByText('수락했습니다.')).toBeVisible();
@@ -66,11 +70,25 @@ describe('토스트', () => {
     const show = renderToasts();
     show('저장했어요');
 
-    fireEvent.click(screen.getByRole('button', { name: '닫기' }));
+    fireEvent.click(screen.getByRole('button', { name: '알림 닫기' }));
     act(() => {
-      vi.advanceTimersByTime(200);
+      vi.advanceTimersByTime(1_000);
     });
 
     expect(screen.queryByText('저장했어요')).not.toBeInTheDocument();
+  });
+
+  it('(ID 없음) Given 성공 토스트와 오류 토스트, When 각각 띄움, Then 서로 다른 Astryx 종류로 그려진다', () => {
+    const show = renderToasts();
+    show('저장했어요', 'success');
+    const success = screen.getByText('저장했어요').closest('[data-type]');
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    show('저장하지 못했어요', 'error');
+    const failure = screen.getByText('저장하지 못했어요').closest('[data-type]');
+
+    expect(success?.getAttribute('data-type')).toBe('info');
+    expect(failure?.getAttribute('data-type')).toBe('error');
   });
 });

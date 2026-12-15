@@ -1,7 +1,11 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminSeekerPosts, useHideSeekerPost } from '../../api/hooks/useAdminSeekerPosts';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
@@ -13,7 +17,6 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
@@ -47,37 +50,34 @@ function FilterForm({
   }
 
   return (
-    <form
-      aria-label="구직 글 검색"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-wrap items-end gap-3"
-    >
-      <Input
-        label="검색어"
-        name="keyword"
-        size="medium"
-        className="w-56"
-        placeholder="제목"
-        value={values.keyword}
-        onChange={(event) => setValues({ ...values, keyword: event.target.value })}
-      />
-      <Select
-        label="상태"
-        name="status"
-        size="medium"
-        className="w-40"
-        value={values.status}
-        onChange={(event) => setValues({ ...values, status: event.target.value })}
-      >
-        <option value={ALL}>전체</option>
-        {Object.entries(SEEKER_POST_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
-      <Button type="submit">검색</Button>
+    <form aria-label="구직 글 검색" noValidate onSubmit={submit}>
+      <PagePanel label="검색 조건">
+        <HStack gap={3} align="end" wrap="wrap">
+          <Input
+            label="검색어"
+            name="keyword"
+            size="medium"
+            placeholder="제목"
+            value={values.keyword}
+            onChange={(event) => setValues({ ...values, keyword: event.target.value })}
+          />
+          <Select
+            label="상태"
+            name="status"
+            size="medium"
+            value={values.status}
+            onChange={(event) => setValues({ ...values, status: event.target.value })}
+          >
+            <option value={ALL}>전체</option>
+            {Object.entries(SEEKER_POST_STATUS).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button type="submit">검색</Button>
+        </HStack>
+      </PagePanel>
     </form>
   );
 }
@@ -110,11 +110,9 @@ export function HideModal({
 
 function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: number) => void }) {
   return (
-    <tr>
-      <Td>
-        <Link to={`/seekers/${post.id}`} className={LINK}>
-          {post.title}
-        </Link>
+    <TableRow>
+      <Td wrap>
+        <Link href={`/seekers/${post.id}`}>{post.title}</Link>
       </Td>
       <Td>{post.seeker.name}</Td>
       <Td>
@@ -129,7 +127,7 @@ function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: numbe
           </Button>
         )}
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -173,16 +171,16 @@ function PostTable({
     return <EmptyState message="조건에 맞는 구직 글이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {posts.data.content.map((post) => (
           <PostRow key={post.id} post={post} onHide={onHide} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -201,7 +199,7 @@ export function AdminSeekerPostsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="구직 글 목록" />
       <FilterForm
         key={`${query.values['status'] ?? ''}|${query.values['keyword'] ?? ''}`}
@@ -209,6 +207,6 @@ export function AdminSeekerPostsPage() {
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
       <PostList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />
-    </div>
+    </Page>
   );
 }

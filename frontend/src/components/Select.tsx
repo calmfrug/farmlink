@@ -1,40 +1,92 @@
-import type { ComponentPropsWithoutRef } from 'react';
-import { Field } from './Field';
+import { Selector } from '@astryxdesign/core/Selector';
+import { Children, Fragment, isValidElement, type ReactNode } from 'react';
+import { fieldLabel } from './Field';
 
-type SelectProps = Omit<ComponentPropsWithoutRef<'select'>, 'id' | 'className' | 'size'> & {
+type SelectOption = { value: string; label: string; disabled: boolean };
+
+type SelectProps = {
   label: string;
+  name?: string;
+  value?: string;
+  onChange?(this: void, event: { target: { value: string } }): void;
+  onBlur?: () => void;
   error?: string | null;
   className?: string;
   mark?: 'required' | 'optional';
   size?: 'medium' | 'large';
+  labelHidden?: boolean;
+  disabled?: boolean;
+  'aria-describedby'?: string;
+  children?: ReactNode;
 };
 
-const SELECT_BASE =
-  'block w-full appearance-none rounded-lg bg-white bg-[length:5px_5px,5px_5px] bg-[position:calc(100%-20px)_50%,calc(100%-15px)_50%] bg-no-repeat px-4 pr-10 text-[16px] leading-[22px] text-[var(--seed-color-fg-neutral)] shadow-[inset_0_0_0_1px_var(--seed-color-stroke-neutral-weak)] focus:outline-none focus:shadow-[inset_0_0_0_2px_var(--seed-color-stroke-neutral-contrast)] disabled:bg-[var(--seed-color-bg-disabled)] disabled:text-[var(--seed-color-fg-disabled)] aria-[invalid=true]:shadow-[inset_0_0_0_2px_var(--seed-color-stroke-critical)] bg-[linear-gradient(45deg,transparent_50%,var(--seed-color-fg-neutral-muted)_50%),linear-gradient(135deg,var(--seed-color-fg-neutral-muted)_50%,transparent_50%)]';
+function textOf(node: ReactNode): string {
+  return Children.toArray(node)
+    .map((child) => (typeof child === 'string' || typeof child === 'number' ? String(child) : ''))
+    .join('');
+}
 
-export const SELECT = `h-[52px] ${SELECT_BASE}`;
-const SELECT_MEDIUM = `h-10 ${SELECT_BASE}`;
+function optionsOf(children: ReactNode): SelectOption[] {
+  return Children.toArray(children).flatMap((child): SelectOption[] => {
+    if (!isValidElement<{ children?: ReactNode; value?: string; disabled?: boolean }>(child)) {
+      return [];
+    }
+    if (child.type === Fragment) {
+      return optionsOf(child.props.children);
+    }
+    if (child.type !== 'option') {
+      return [];
+    }
+    const text = textOf(child.props.children);
+    return [
+      { value: child.props.value ?? text, label: text, disabled: child.props.disabled === true },
+    ];
+  });
+}
 
 export function Select({
   label,
+  name,
+  value,
+  onChange,
+  onBlur,
   error,
   className,
   mark,
   size = 'large',
+  labelHidden = false,
+  disabled,
   'aria-describedby': describedBy,
-  ...rest
+  children,
 }: SelectProps) {
   const invalid = error !== undefined && error !== null && error !== '';
   return (
-    <Field label={label} error={error} className={className} mark={mark} describedBy={describedBy}>
-      {(control) => (
-        <select
-          {...rest}
-          {...control}
-          aria-invalid={invalid ? true : undefined}
-          className={size === 'medium' ? SELECT_MEDIUM : SELECT}
-        />
-      )}
-    </Field>
+    <Selector
+      label={fieldLabel(label, mark)}
+      isLabelHidden={labelHidden}
+      htmlName={name}
+      options={optionsOf(children)}
+      value={value}
+      onChange={(next) => onChange?.({ target: { value: next } })}
+      ref={(trigger) => {
+        if (trigger === null) {
+          return undefined;
+        }
+        if (name !== undefined) {
+          trigger.name = name;
+        }
+        if (onBlur === undefined) {
+          return undefined;
+        }
+        trigger.addEventListener('blur', onBlur);
+        return () => trigger.removeEventListener('blur', onBlur);
+      }}
+      size={size === 'large' ? 'lg' : 'md'}
+      isRequired={mark === 'required'}
+      isDisabled={disabled}
+      status={invalid ? { type: 'error', message: error } : undefined}
+      containerClassName={className}
+      aria-describedby={describedBy}
+    />
   );
 }

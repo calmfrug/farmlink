@@ -1,5 +1,6 @@
-import { Fieldset } from '@seed-design/react';
-import type { ReactNode } from 'react';
+import { Field } from '@astryxdesign/core/Field';
+import { VStack } from '@astryxdesign/core/Stack';
+import { useId, type ReactNode } from 'react';
 
 export function RequiredGroup({
   label,
@@ -10,15 +11,20 @@ export function RequiredGroup({
   className?: string;
   children: ReactNode;
 }) {
+  const id = useId();
+  const labelId = `${id}-label`;
   return (
-    <Fieldset.Root className={className}>
-      <Fieldset.Header className="px-0">
-        <Fieldset.Label>
-          {label}
-          <Fieldset.RequiredIndicator />
-        </Fieldset.Label>
-      </Fieldset.Header>
-      {children}
-    </Fieldset.Root>
+    <Field
+      label={label}
+      inputID={id}
+      labelID={labelId}
+      isGroupLabel
+      isRequired
+      className={className}
+    >
+      <VStack gap={2} role="group" aria-labelledby={labelId}>
+        {children}
+      </VStack>
+    </Field>
   );
 }

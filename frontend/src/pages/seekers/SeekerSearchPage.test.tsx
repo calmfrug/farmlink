@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toggleOption } from '../../testing/multiSelect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
@@ -132,8 +133,7 @@ describe('작업자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
-    await user.click(screen.getByRole('button', { name: '지역' }));
-    await user.click(screen.getByRole('checkbox', { name: '경북' }));
+    await toggleOption(user, '지역', '경북');
     await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));
     fireEvent.change(screen.getByLabelText('날짜 시작'), { target: { value: '2099-12-10' } });
     fireEvent.change(screen.getByLabelText('날짜 종료'), { target: { value: '2099-12-15' } });
@@ -161,7 +161,8 @@ describe('작업자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
-    await user.selectOptions(screen.getByRole('combobox', { name: '검색 범위' }), '작성자');
+    await user.click(screen.getByRole('combobox', { name: '검색 범위' }));
+    await user.click(await screen.findByRole('option', { name: '작성자' }));
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '김철수{Enter}');
 
     await waitFor(() => {
@@ -201,8 +202,8 @@ describe('작업자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?dateFrom=2099-12-10&dateTo=2099-12-15');
     await card(FIRST.title);
 
-    expect(screen.getByLabelText('날짜 시작')).toHaveValue('2099-12-10');
-    expect(screen.getByLabelText('날짜 종료')).toHaveValue('2099-12-15');
+    expect(screen.getByLabelText('날짜 시작')).toHaveValue('2099년 12월 10일');
+    expect(screen.getByLabelText('날짜 종료')).toHaveValue('2099년 12월 15일');
     const last = searchRequests(fetchMock).at(-1);
     expect(last?.get('dateFrom')).toBe('2099-12-10');
     expect(last?.get('dateTo')).toBe('2099-12-15');
@@ -298,10 +299,9 @@ describe('작업자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
-    await user.click(screen.getByRole('button', { name: '지역' }));
-    await user.click(screen.getByRole('checkbox', { name: '경북' }));
-    await user.click(screen.getByRole('checkbox', { name: '전남' }));
-    await user.click(screen.getByRole('checkbox', { name: '수확' }));
+    await toggleOption(user, '지역', '경북');
+    await toggleOption(user, '지역', '전남');
+    await toggleOption(user, '작업 종류', '수확');
 
     await waitFor(() =>
       expect(currentLocation()).toBe('/seekers?regionCode=46%2C47&workTypeCode=HARVEST'),

@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
@@ -244,7 +245,10 @@ describe('관리자 공통코드', () => {
 
     expect(await addForm().findByRole('alert')).toBeVisible();
     expect(addForm().getByRole('textbox', { name: '코드' })).toHaveValue('NEW');
-    expect(addForm().getByRole('button', { name: '추가' })).toBeEnabled();
+    expect(addForm().getByRole('button', { name: '추가' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[ADM-01] Given 수정 저장이 400 INVALID_INPUT(필드 없음), When 저장, Then 폼 오류 박스가 보이고 입력은 그대로다', async () => {
@@ -258,12 +262,12 @@ describe('관리자 공통코드', () => {
 
     await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
     const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
-    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+    await choose(user, edit.getByRole('combobox', { name: '사용 여부' }), '사용 안 함');
     await user.click(edit.getByRole('button', { name: '저장' }));
 
     expect(await edit.findByRole('alert')).toBeVisible();
-    expect(edit.getByRole('combobox', { name: '사용 여부' })).toHaveValue('N');
-    expect(edit.getByRole('button', { name: '저장' })).toBeEnabled();
+    expect(edit.getByRole('combobox', { name: '사용 여부' })).toHaveTextContent('사용 안 함');
+    expect(edit.getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[ADM-01] Given 행 [수정], When useYn을 N으로 바꿔 저장, Then PATCH 본문에 useYn만 있고 성공 뒤 같은 두 키가 무효화된다', async () => {
@@ -275,7 +279,7 @@ describe('관리자 공통코드', () => {
 
     await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
     const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
-    await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+    await choose(user, edit.getByRole('combobox', { name: '사용 여부' }), '사용 안 함');
     await user.click(edit.getByRole('button', { name: '저장' }));
 
     await waitFor(() =>
@@ -309,7 +313,7 @@ describe('관리자 공통코드', () => {
 
       await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
       const edit = within(screen.getByRole('form', { name: 'SEOUL 수정' }));
-      await user.selectOptions(edit.getByRole('combobox', { name: '사용 여부' }), 'N');
+      await choose(user, edit.getByRole('combobox', { name: '사용 여부' }), '사용 안 함');
       await user.click(edit.getByRole('button', { name: '저장' }));
 
       expect(await screen.findByText(message)).toBeVisible();
@@ -386,7 +390,12 @@ describe('관리자 공통코드', () => {
     await user.type(edit.getByRole('textbox', { name: '코드 이름' }), '서울특별시');
     await user.click(edit.getByRole('button', { name: '저장' }));
 
-    await waitFor(() => expect(edit.getByRole('button', { name: '저장' })).toBeEnabled());
+    await waitFor(() =>
+      expect(edit.getByRole('button', { name: '저장' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
     expect(screen.getByRole('form', { name: 'SEOUL 수정' })).toBeVisible();
     expect(edit.getByRole('textbox', { name: '코드 이름' })).toHaveValue('서울특별시');
   });

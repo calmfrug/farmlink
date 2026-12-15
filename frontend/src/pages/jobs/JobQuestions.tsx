@@ -1,5 +1,8 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Heading } from '@astryxdesign/core/Text';
 import { useState, type FormEvent } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import {
   useAnswerQuestion,
   useCreateQuestion,
@@ -10,11 +13,11 @@ import { jobDetailQueryKey, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
-import { CARD, LINK } from '../../components/styles';
 import { Textarea } from '../../components/Textarea';
 import { useForm } from '../../lib/useForm';
 import { answerRule, questionRule } from '../../lib/validation';
 import { answerAction, askBox } from './questionActions';
+import { Panel } from './JobInfo';
 import { DeleteModal, QuestionPage, useQuestionPage } from './QuestionPanel';
 
 function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void }) {
@@ -35,20 +38,23 @@ function AskForm({ jobId, onCreated }: { jobId: number; onCreated: () => void })
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col items-start gap-3">
-      <Textarea
-        label="문의 내용"
-        name="content"
-        className="w-full"
-        value={form.values.content}
-        disabled={create.isPending}
-        onChange={(event) => form.change('content', event.target.value)}
-        onBlur={() => form.blur('content')}
-        error={form.errors.content}
-      />
-      <Button pending={create.isPending} type="submit" disabled={create.isPending}>
-        문의 등록
-      </Button>
+    <form noValidate onSubmit={submit}>
+      <VStack gap={3}>
+        <Textarea
+          label="문의 내용"
+          name="content"
+          value={form.values.content}
+          disabled={create.isPending}
+          onChange={(event) => form.change('content', event.target.value)}
+          onBlur={() => form.blur('content')}
+          error={form.errors.content}
+        />
+        <HStack justify="end">
+          <Button pending={create.isPending} type="submit" disabled={create.isPending}>
+            문의 등록
+          </Button>
+        </HStack>
+      </VStack>
     </form>
   );
 }
@@ -74,24 +80,26 @@ function AnswerForm({
   }
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-3">
-      <Textarea
-        label="답변"
-        name="answer"
-        value={form.values.answer}
-        disabled={answer.isPending}
-        onChange={(event) => form.change('answer', event.target.value)}
-        onBlur={() => form.blur('answer')}
-        error={form.errors.answer}
-      />
-      <div className="flex gap-2">
-        <Button pending={answer.isPending} type="submit" disabled={answer.isPending}>
-          저장
-        </Button>
-        <Button variant="secondary" disabled={answer.isPending} onClick={onClose}>
-          닫기
-        </Button>
-      </div>
+    <form noValidate onSubmit={submit}>
+      <VStack gap={3}>
+        <Textarea
+          label="답변"
+          name="answer"
+          value={form.values.answer}
+          disabled={answer.isPending}
+          onChange={(event) => form.change('answer', event.target.value)}
+          onBlur={() => form.blur('answer')}
+          error={form.errors.answer}
+        />
+        <HStack gap={2}>
+          <Button pending={answer.isPending} type="submit" disabled={answer.isPending}>
+            저장
+          </Button>
+          <Button variant="secondary" disabled={answer.isPending} onClick={onClose}>
+            닫기
+          </Button>
+        </HStack>
+      </VStack>
     </form>
   );
 }
@@ -118,12 +126,12 @@ function RowActions({ job, me, item }: { job: JobDetail; me: Me | null; item: Jo
     items.push({ label: '삭제', critical: true, onSelect: () => setDeleting(true) });
   }
   return (
-    <div className="flex justify-end">
+    <HStack justify="end">
       <RowMenu items={items} />
       {deleting && (
         <DeleteModal questionId={item.id} remove={remove} onClose={() => setDeleting(false)} />
       )}
-    </div>
+    </HStack>
   );
 }
 
@@ -134,10 +142,7 @@ function AskArea({ job, me, onCreated }: { job: JobDetail; me: Me | null; onCrea
       return <AskForm jobId={job.id} onCreated={onCreated} />;
     case 'login':
       return (
-        <Link
-          to={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}
-          className={`self-start ${LINK}`}
-        >
+        <Link href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>
           로그인하고 문의하기
         </Link>
       );
@@ -150,8 +155,8 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
   const [page, changePage] = useQuestionPage();
 
   return (
-    <section aria-label="문의" className={`${CARD} gap-4`}>
-      <h2 className="text-lg font-bold text-text">문의</h2>
+    <Panel label="문의">
+      <Heading level={2}>문의</Heading>
       <AskArea job={job} me={me} onCreated={() => changePage(1)} />
       <QuestionPage
         jobId={job.id}
@@ -160,6 +165,6 @@ export function JobQuestions({ job, me }: { job: JobDetail; me: Me | null }) {
         onPage={changePage}
         renderActions={(item) => <RowActions job={job} me={me} item={item} />}
       />
-    </section>
+    </Panel>
   );
 }

@@ -5,7 +5,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
-import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
+import {
+  REPORT_CONTENT,
+  REPORT_REASONS,
+  withReportApi,
+  type SentReport,
+} from '../../testing/reports';
 import {
   currentLocation,
   json,
@@ -159,10 +164,12 @@ describe('공고 상세 /jobs/:id 표시', () => {
     await loaded();
 
     expect(screen.getByText('모집중')).toBeVisible();
-    expect(screen.getAllByRole('img').map((img) => img.getAttribute('src'))).toEqual([
-      '/api/files/55',
-      '/api/files/56',
-    ]);
+    expect(
+      screen
+        .getAllByRole('img')
+        .filter((img) => img instanceof HTMLImageElement)
+        .map((img) => img.getAttribute('src')),
+    ).toEqual(['/api/files/55', '/api/files/56']);
     expect(screen.getByText('경북')).toBeVisible();
     expect(screen.getByText('사과')).toBeVisible();
     expect(screen.getByText('수확')).toBeVisible();
@@ -355,7 +362,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
 
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('지원했어요');
+    expect(await screen.findByText('지원했어요')).toBeVisible();
     expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(requestsOf(fetchMock)).toContain('POST /api/jobs/101/applications');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['jobs', 'detail', 101] });
@@ -376,7 +383,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/cancel');
     await user.click(dialog.getByRole('button', { name: '지원 취소' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('지원을 취소했어요');
+    expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
     expect(requestsOf(fetchMock)).toContain('POST /api/applications/30/cancel');
     expect(queryAnyDialog()).not.toBeInTheDocument();
     for (const queryKey of [['applications'], ['jobs'], ['schedules', 30], ['settlements']]) {
@@ -400,7 +407,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
 
       await user.click(screen.getByRole('button', { name: '지원하기' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+      expect(await screen.findByText(message)).toBeVisible();
       expect(screen.queryByText(/차단 사유/)).not.toBeInTheDocument();
       expect(invalidate).toHaveBeenCalledWith({ queryKey: ['jobs', 'detail', 101] });
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
@@ -422,17 +429,17 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
   it.each([
-    ['성공', ok(201, { id: 30, status: 'APPLIED' }), 'status', '지원했어요'],
-    ['409 DUPLICATE', failure(409, 'DUPLICATE'), 'alert', MESSAGES.DUPLICATE],
+    ['성공', ok(201, { id: 30, status: 'APPLIED' }), '지원했어요'],
+    ['409 DUPLICATE', failure(409, 'DUPLICATE'), MESSAGES.DUPLICATE],
   ] as const)(
     '[APP-01] Given 지원 %s 뒤 상세 재조회 중, When [지원하기]를 다시 누름, Then 재조회가 끝날 때까지 버튼이 비활성이고 POST는 한 번만 나간다',
-    async (_name, apply, toastRole, message) => {
+    async (_name, apply, message) => {
       const user = userEvent.setup();
       const refetch = heldRefetch({ ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } });
       let detailCalls = 0;
@@ -445,24 +452,26 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       await loaded();
 
       await user.click(screen.getByRole('button', { name: '지원하기' }));
-      expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
+      expect(await screen.findByText(message)).toBeVisible();
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
       const pending = screen.getByRole('button', { name: '지원하기' });
       await user.click(pending);
 
-      expect(pending).toBeDisabled();
+      expect(pending).toHaveAttribute('aria-disabled', 'true');
       expect(postsTo(fetchMock, 'POST /api/jobs/101/applications')).toBe(1);
       refetch.release();
-      expect(await screen.findByRole('button', { name: '지원 취소' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: '지원 취소' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
     },
   );
 
   it.each([
-    ['성공', ok(200, { id: 30, status: 'CANCELED' }), 'status', '지원을 취소했어요'],
-    ['409 INVALID_STATE', failure(409, 'INVALID_STATE'), 'alert', MESSAGES.INVALID_STATE],
+    ['성공', ok(200, { id: 30, status: 'CANCELED' }), '지원을 취소했어요'],
+    ['409 INVALID_STATE', failure(409, 'INVALID_STATE'), MESSAGES.INVALID_STATE],
   ] as const)(
     '[APP-01] Given 지원 취소 %s 뒤 상세 재조회 중, When 확인을 다시 누름, Then 재조회가 끝날 때까지 모달의 [지원 취소]가 비활성이고 POST는 한 번만 나간다',
-    async (_name, cancel, toastRole, message) => {
+    async (_name, cancel, message) => {
       const user = userEvent.setup();
       const applied = { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } };
       const refetch = heldRefetch(DETAIL);
@@ -478,15 +487,17 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
       await user.click(screen.getByRole('button', { name: '지원 취소' }));
       const dialog = within(await screen.findByRole('alertdialog'));
       await user.click(dialog.getByRole('button', { name: '지원 취소' }));
-      expect(await screen.findByRole(toastRole)).toHaveTextContent(message);
+      expect(await screen.findByText(message)).toBeVisible();
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
       const pending = dialog.getByRole('button', { name: '지원 취소' });
       await user.click(pending);
 
-      expect(pending).toBeDisabled();
+      expect(pending).toHaveAttribute('aria-disabled', 'true');
       expect(postsTo(fetchMock, 'POST /api/applications/30/cancel')).toBe(1);
       refetch.release();
-      expect(await screen.findByRole('button', { name: '지원하기' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: '지원하기' })).not.toHaveAttribute(
+        'aria-disabled',
+      );
       expect(queryAnyDialog()).not.toBeInTheDocument();
     },
   );
@@ -523,7 +534,13 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     enter(detailApi({ detail: ok(200, MIXED) }));
     await loaded();
 
-    expect(dateBoxes().map((box) => [box.closest('label')?.textContent, box.checked])).toEqual([
+    expect(dateBoxes()).toHaveLength(3);
+    expect(
+      dateBoxes().map((box) => [
+        box.getAttribute('aria-label') ?? box.labels?.[0]?.textContent,
+        box.checked,
+      ]),
+    ).toEqual([
       ['12/10 남은 2/5명', true],
       ['12/12 마감 5/5명', true],
       ['12/14 남은 1/5명', true],
@@ -553,7 +570,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     await user.click(screen.getByRole('checkbox', { name: /^12\/14/ }));
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('지원했어요');
+    expect(await screen.findByText('지원했어요')).toBeVisible();
     expect(bodies).toEqual([{ workDates: ['2099-12-12'] }]);
   });
 
@@ -566,14 +583,17 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     await user.click(screen.getByRole('button', { name: '전체 해제' }));
 
     expect(dateBoxes().every((box) => !box.checked)).toBe(true);
-    expect(screen.getByRole('button', { name: '지원하기' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '지원하기' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     await user.click(screen.getByRole('button', { name: '지원하기' }));
     expect(bodies).toEqual([]);
 
     await user.click(screen.getByRole('button', { name: '전체 선택' }));
 
     expect(dateBoxes().every((box) => box.checked)).toBe(true);
-    expect(screen.getByRole('button', { name: '지원하기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '지원하기' })).not.toHaveAttribute('aria-disabled');
   });
 
   it.each([
@@ -611,7 +631,12 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     await user.click(screen.getByRole('button', { name: '지원하기' }));
 
     expect(await screen.findByText(message)).toBeVisible();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(
+      screen
+        .queryAllByRole('alert')
+        .filter((alert) => !alert.hasAttribute('data-astryx-live-region')),
+    ).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 });
@@ -687,7 +712,10 @@ describe('공고 상세 /jobs/:id 신고', () => {
       }),
     );
     const dialog = within(await screen.findByRole('dialog'));
-    await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+    await user.click(
+      await screen.findByRole('option', { name: REPORT_REASONS[0]?.codeName ?? '' }),
+    );
     await user.type(dialog.getByLabelText('신고 내용'), REPORT_CONTENT);
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
     await waitFor(() => expect(sent).toHaveLength(1));

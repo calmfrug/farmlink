@@ -1,3 +1,4 @@
+import { VStack } from '@astryxdesign/core/Layout';
 import { useId, type FormEvent } from 'react';
 import {
   useCreateMember,
@@ -95,107 +96,103 @@ export function CreateMemberModal({
       closeDisabled={create.isPending}
       onClose={onClose}
       actions={
-        <Button
-          pending={create.isPending}
-          type="submit"
-          form={formId}
-          className="flex-1"
-          disabled={create.isPending}
-        >
+        <Button pending={create.isPending} type="submit" form={formId} disabled={create.isPending}>
           등록
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input
-          label="이메일"
-          name="email"
-          type="email"
-          autoComplete="off"
-          value={form.values.email}
-          disabled={create.isPending}
-          onChange={(event) => form.change('email', event.target.value)}
-          onBlur={() => form.blur('email')}
-          error={form.errors.email}
-        />
-        <Input
-          label="비밀번호"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          value={form.values.password}
-          disabled={create.isPending}
-          onChange={(event) => form.change('password', event.target.value)}
-          onBlur={() => form.blur('password')}
-          error={form.errors.password}
-        />
-        <Input
-          label="이름"
-          name="name"
-          value={form.values.name}
-          disabled={create.isPending}
-          onChange={(event) => form.change('name', event.target.value)}
-          onBlur={() => form.blur('name')}
-          error={form.errors.name}
-        />
-        <PhoneField
-          label="연락처"
-          name="phone"
-          value={form.values.phone}
-          disabled={create.isPending}
-          onValueChange={(phone) => form.change('phone', phone)}
-          onBlur={() => form.blur('phone')}
-          error={form.errors.phone}
-        />
-        <div className="flex flex-col gap-4">
-          <Select
-            label="지역"
-            mark="optional"
-            name="regionCode"
-            value={form.values.regionCode}
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Input
+            label="이메일"
+            name="email"
+            type="email"
+            autoComplete="off"
+            value={form.values.email}
             disabled={create.isPending}
-            onChange={(event) => form.change('regionCode', event.target.value)}
-            error={form.errors.regionCode}
+            onChange={(event) => form.change('email', event.target.value)}
+            onBlur={() => form.blur('email')}
+            error={form.errors.email}
+          />
+          <Input
+            label="비밀번호"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            value={form.values.password}
+            disabled={create.isPending}
+            onChange={(event) => form.change('password', event.target.value)}
+            onBlur={() => form.blur('password')}
+            error={form.errors.password}
+          />
+          <Input
+            label="이름"
+            name="name"
+            value={form.values.name}
+            disabled={create.isPending}
+            onChange={(event) => form.change('name', event.target.value)}
+            onBlur={() => form.blur('name')}
+            error={form.errors.name}
+          />
+          <PhoneField
+            label="연락처"
+            name="phone"
+            value={form.values.phone}
+            disabled={create.isPending}
+            onValueChange={(phone) => form.change('phone', phone)}
+            onBlur={() => form.blur('phone')}
+            error={form.errors.phone}
+          />
+          <VStack gap={4}>
+            <Select
+              label="지역"
+              mark="optional"
+              name="regionCode"
+              value={form.values.regionCode}
+              disabled={create.isPending}
+              onChange={(event) => form.change('regionCode', event.target.value)}
+              error={form.errors.regionCode}
+            >
+              <option value="">선택하지 않음</option>
+              {regions.data?.map((region) => (
+                <option key={region.code} value={region.code}>
+                  {region.codeName}
+                </option>
+              ))}
+            </Select>
+            {regions.isError && (
+              <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+            )}
+          </VStack>
+          <Select
+            label="회원 유형"
+            name="memberType"
+            value={form.values.memberType}
+            disabled={create.isPending}
+            onChange={(event) =>
+              form.change('memberType', isMemberType(event.target.value) ? event.target.value : '')
+            }
+            onBlur={() => form.blur('memberType')}
+            error={form.errors.memberType}
           >
-            <option value="">선택하지 않음</option>
-            {regions.data?.map((region) => (
-              <option key={region.code} value={region.code}>
-                {region.codeName}
+            <option value="">선택하세요</option>
+            {Object.entries(MEMBER_TYPE).map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
               </option>
             ))}
           </Select>
-          {regions.isError && (
-            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
-          )}
-        </div>
-        <Select
-          label="회원 유형"
-          name="memberType"
-          value={form.values.memberType}
-          disabled={create.isPending}
-          onChange={(event) =>
-            form.change('memberType', isMemberType(event.target.value) ? event.target.value : '')
-          }
-          onBlur={() => form.blur('memberType')}
-          error={form.errors.memberType}
-        >
-          <option value="">선택하세요</option>
-          {Object.entries(MEMBER_TYPE).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Textarea
-          label="등록 사유"
-          name="reason"
-          value={form.values.reason}
-          disabled={create.isPending}
-          onChange={(event) => form.change('reason', event.target.value)}
-          onBlur={() => form.blur('reason')}
-          error={form.errors.reason}
-        />
+          <Textarea
+            label="등록 사유"
+            name="reason"
+            value={form.values.reason}
+            disabled={create.isPending}
+            onChange={(event) => form.change('reason', event.target.value)}
+            onBlur={() => form.blur('reason')}
+            error={form.errors.reason}
+          />
+        </VStack>
       </form>
     </Modal>
   );

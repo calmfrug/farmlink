@@ -1,7 +1,5 @@
+import { Banner } from '@astryxdesign/core/Banner';
+
 export function FormErrorBox({ message }: { message: string }) {
-  return (
-    <div role="alert" className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger">
-      {message}
-    </div>
-  );
+  return <Banner status="error" title={message} role="alert" />;
 }

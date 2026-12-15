@@ -1,6 +1,12 @@
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Center } from '@astryxdesign/core/Center';
+import { Grid, GridSpan } from '@astryxdesign/core/Grid';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import {
@@ -9,17 +15,17 @@ import {
   type SeekerSearchResult,
 } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { FieldAction } from '../../components/Field';
 import { Input } from '../../components/Input';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { MultiChips, MultiChipsMenu } from '../../components/FilterChips';
+import { MultiChips } from '../../components/FilterChips';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
-import { CARD, CARD_BASE, PAGE, TRANSITION } from '../../components/styles';
 import { formatWon } from '../../lib/format';
 import { LIMITS } from '../../lib/limits';
 import {
@@ -138,114 +144,115 @@ function FilterBar({
   }
 
   return (
-    <div
-      className={`${CARD} sticky top-14 z-20 max-h-[calc(100dvh-4.5rem)] overflow-y-auto md:top-16 md:max-h-[calc(100dvh-5rem)]`}
-    >
-      <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-2">
-          <Select
-            label="검색 범위"
-            name="searchType"
-            size="medium"
-            className="w-32 shrink-0"
-            value={form.values.searchType}
-            onChange={(event) => form.change('searchType', event.target.value)}
-          >
-            {SEARCH_SCOPES.map((scope) => (
-              <option key={scope.value} value={scope.value}>
-                {scope.label}
-              </option>
-            ))}
-          </Select>
-          <Input
-            label="검색어"
-            name="keyword"
-            type="search"
-            size="medium"
-            maxLength={LIMITS.KEYWORD_MAX}
-            className="min-w-48 flex-1"
-            value={form.values.keyword}
-            onChange={(event) => form.change('keyword', event.target.value)}
-          />
-        </div>
-        <MultiChips
-          label="작업 종류"
-          options={codes.workTypeCode}
-          selected={selected.workTypeCode}
-          onChange={(next) => onCodes('workTypeCode', next)}
-        />
-        <MultiChipsMenu
-          label="지역"
-          options={codes.regionCode}
-          selected={selected.regionCode}
-          onChange={(next) => onCodes('regionCode', next)}
-        />
-        <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-3">
-          <Input
-            label="날짜 시작"
-            name="dateFrom"
-            type="date"
-            size="medium"
-            value={form.values.dateFrom}
-            onChange={(event) => changeDate('dateFrom', event.target.value)}
-            error={serverErrors.dateFrom}
-          />
-          <Input
-            label="날짜 종료"
-            name="dateTo"
-            type="date"
-            size="medium"
-            value={form.values.dateTo}
-            onChange={(event) => changeDate('dateTo', event.target.value)}
-            error={rangeError ?? serverErrors.dateTo}
-          />
-          <Input
-            label="희망 일당"
-            name="maxWage"
-            inputMode="numeric"
-            size="medium"
-            suffix="원 이하"
-            value={form.values.maxWage}
-            onChange={(event) => form.change('maxWage', event.target.value)}
-            onBlur={() => form.blur('maxWage')}
-            error={form.errors.maxWage}
-          />
-        </div>
-        <Button type="submit" className="self-end">
-          검색
-        </Button>
+    <PagePanel label="검색 조건">
+      <form noValidate onSubmit={submit}>
+        <VStack gap={3}>
+          <Grid columns={{ minWidth: 160 }} gap={3} align="end">
+            <Select
+              label="검색 범위"
+              name="searchType"
+              size="medium"
+              value={form.values.searchType}
+              onChange={(event) => form.change('searchType', event.target.value)}
+            >
+              {SEARCH_SCOPES.map((scope) => (
+                <option key={scope.value} value={scope.value}>
+                  {scope.label}
+                </option>
+              ))}
+            </Select>
+            <GridSpan columns={2}>
+              <Input
+                label="검색어"
+                name="keyword"
+                type="search"
+                size="medium"
+                maxLength={LIMITS.KEYWORD_MAX}
+                value={form.values.keyword}
+                onChange={(event) => form.change('keyword', event.target.value)}
+              />
+            </GridSpan>
+            <FieldAction>
+              <Button type="submit">검색</Button>
+            </FieldAction>
+          </Grid>
+          <HStack gap={2} wrap="wrap" align="center">
+            <MultiChips
+              label="작업 종류"
+              options={codes.workTypeCode}
+              selected={selected.workTypeCode}
+              onChange={(next) => onCodes('workTypeCode', next)}
+            />
+            <MultiChips
+              label="지역"
+              options={codes.regionCode}
+              selected={selected.regionCode}
+              onChange={(next) => onCodes('regionCode', next)}
+            />
+          </HStack>
+          <Grid columns={{ minWidth: 192 }} gap={3} align="end">
+            <Input
+              label="날짜 시작"
+              name="dateFrom"
+              type="date"
+              size="medium"
+              value={form.values.dateFrom}
+              onChange={(event) => changeDate('dateFrom', event.target.value)}
+              error={serverErrors.dateFrom}
+            />
+            <Input
+              label="날짜 종료"
+              name="dateTo"
+              type="date"
+              size="medium"
+              value={form.values.dateTo}
+              onChange={(event) => changeDate('dateTo', event.target.value)}
+              error={rangeError ?? serverErrors.dateTo}
+            />
+            <Input
+              label="희망 일당"
+              name="maxWage"
+              inputMode="numeric"
+              size="medium"
+              suffix="원 이하"
+              value={form.values.maxWage}
+              onChange={(event) => form.change('maxWage', event.target.value)}
+              onBlur={() => form.blur('maxWage')}
+              error={form.errors.maxWage}
+            />
+          </Grid>
+        </VStack>
       </form>
-    </div>
+    </PagePanel>
   );
 }
 
-function SeekerPostCard({ post }: { post: SeekerPostSummary }) {
+function SeekerPostRow({ post }: { post: SeekerPostSummary }) {
   return (
-    <li className={`${CARD_BASE} relative gap-2 hover:bg-bg-neutral-weak ${TRANSITION}`}>
-      <div className="flex items-center gap-2">
-        <Badge label="구직 글" tone="success" />
-        <SeekerStats seeker={post.seeker} />
-      </div>
-      <h2 className="text-base font-semibold text-fg-neutral">
-        <Link
-          to={`/seekers/${post.id}`}
-          className="rounded-xl after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-accent"
-        >
-          {post.title}
-        </Link>
-      </h2>
-      <p className="text-sm text-fg-neutral-muted">
-        {`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}
-      </p>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <p className="text-sm tabular-nums text-fg-neutral">
-          {`${post.firstAvailableDate} ~ ${post.lastAvailableDate} (${post.availableDayCount}일)`}
-        </p>
-        <p className="text-sm font-semibold tabular-nums text-fg-neutral">
-          {`희망 ${formatWon(post.desiredWage)}`}
-        </p>
-      </div>
-    </li>
+    <ListItem
+      label={
+        <VStack gap={2}>
+          <Text color="secondary" size="sm">
+            구직 글
+          </Text>
+          <Heading level={3}>
+            <Link href={`/seekers/${post.id}`}>{post.title}</Link>
+          </Heading>
+          <Text color="secondary">{`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}</Text>
+          <HStack gap={3} align="center" wrap="wrap">
+            <Text
+              size="lg"
+              weight="bold"
+              hasTabularNumbers
+            >{`희망 ${formatWon(post.desiredWage)}`}</Text>
+            <Text color="secondary" hasTabularNumbers>
+              {`${post.firstAvailableDate} ~ ${post.lastAvailableDate} (${post.availableDayCount}일)`}
+            </Text>
+          </HStack>
+          <SeekerStats seeker={post.seeker} />
+        </VStack>
+      }
+    />
   );
 }
 
@@ -277,16 +284,16 @@ function SeekerResults({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
-      <ul className="flex flex-col gap-4">
+    <VStack gap={4}>
+      <List hasDividers>
         {posts.data.content.map((post) => (
-          <SeekerPostCard key={post.id} post={post} />
+          <SeekerPostRow key={post.id} post={post} />
         ))}
-      </ul>
-      <div className="flex justify-center">
+      </List>
+      <Center axis="horizontal">
         <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </Center>
+    </VStack>
   );
 }
 
@@ -320,7 +327,7 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
   }
 
   return (
-    <>
+    <VStack gap={6}>
       <FilterBar
         codes={codes}
         initial={applied}
@@ -338,7 +345,7 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
           onPage={changePage}
         />
       )}
-    </>
+    </VStack>
   );
 }
 
@@ -346,7 +353,7 @@ export function SeekerSearchPage() {
   const auth = useAuth();
   const codes = useLoadedCodes();
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader
         title="구직 글 목록"
         action={
@@ -358,6 +365,6 @@ export function SeekerSearchPage() {
       {codes.status === 'loading' && <SkeletonRows />}
       {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
       {codes.status === 'ready' && <SeekerSearch codes={codes.codes} />}
-    </div>
+    </Page>
   );
 }

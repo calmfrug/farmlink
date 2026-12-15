@@ -1,8 +1,12 @@
-import type { ChangeEvent } from 'react';
+import { Grid } from '@astryxdesign/core/Grid';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
+import type { ChangeEvent, ReactNode } from 'react';
 import type { JobCreateRequest } from '../../api/hooks/useJobMutations';
 import type { CodeGroup, CodeOption } from '../../api/hooks/useCodes';
 import { CodeSelectField } from '../../components/CodeSelectField';
 import { Input } from '../../components/Input';
+import { PagePanel } from '../../components/Page';
 import { JobCalendar } from '../../components/JobCalendar';
 import { LocationPicker } from '../../components/map/LocationPicker';
 import { Textarea } from '../../components/Textarea';
@@ -108,7 +112,12 @@ const CODE_SELECTS: readonly { field: CodeField; group: CodeGroup; label: string
   { field: 'workTypeCode', group: 'WORK_TYPE', label: '작업 종류' },
 ];
 
-type FieldsProps = { form: Form<JobFormValues>; restricted: boolean; current?: CurrentCodes };
+type FieldsProps = {
+  form: Form<JobFormValues>;
+  restricted: boolean;
+  current?: CurrentCodes;
+  photos?: ReactNode;
+};
 
 function CodeSelect({
   form,
@@ -140,7 +149,7 @@ function CodeSelect({
   );
 }
 
-export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
+export function JobFormFields({ form, restricted, current = {}, photos }: FieldsProps) {
   const text = (key: Exclude<keyof JobFormValues, 'workDates' | 'latitude' | 'longitude'>) => ({
     name: key,
     disabled: restricted,
@@ -150,69 +159,80 @@ export function JobFormFields({ form, restricted, current = {} }: FieldsProps) {
     error: form.errors[key],
   });
   return (
-    <>
-      <Input label="제목" {...text('title')} />
-      <div className="grid gap-4 sm:grid-cols-3">
-        {CODE_SELECTS.map(({ field, group, label }) => (
-          <CodeSelect
-            key={field}
-            form={form}
-            field={field}
-            group={group}
-            label={label}
-            disabled={restricted}
-            current={current[field]}
+    <VStack gap={6}>
+      <PagePanel title="기본 정보">
+        <Input label="제목" {...text('title')} />
+        <Grid columns={{ minWidth: 160 }} gap={4}>
+          {CODE_SELECTS.map(({ field, group, label }) => (
+            <CodeSelect
+              key={field}
+              form={form}
+              field={field}
+              group={group}
+              label={label}
+              disabled={restricted}
+              current={current[field]}
+            />
+          ))}
+        </Grid>
+      </PagePanel>
+      <PagePanel title="작업 장소">
+        <Input label="주소" {...text('address')} />
+        <LocationPicker
+          name="latitude"
+          latitude={form.values.latitude}
+          longitude={form.values.longitude}
+          address={form.values.address}
+          disabled={restricted}
+          error={form.errors.latitude ?? form.errors.longitude}
+          onLocate={(latitude, longitude) => {
+            form.change('latitude', latitude);
+            form.change('longitude', longitude);
+          }}
+          onAddress={(address) => form.change('address', address)}
+        />
+      </PagePanel>
+      <PagePanel title="작업일과 시간">
+        <JobCalendar
+          name="workDates"
+          selected={form.values.workDates}
+          onChange={(dates) => form.change('workDates', dates)}
+          disabled={restricted}
+          error={form.errors.workDates}
+        />
+        <Grid columns={{ minWidth: 200 }} gap={4}>
+          <Input label="시작 시간" type="time" {...text('startTime')} />
+          <Input label="종료 시간" type="time" {...text('endTime')} />
+        </Grid>
+      </PagePanel>
+      <PagePanel title="모집 조건">
+        <Grid columns={{ minWidth: 200 }} gap={4} align="end">
+          <Input
+            label="날짜별 모집 인원"
+            hint="작업일마다 필요한 인원이에요."
+            inputMode="numeric"
+            {...text('headcount')}
           />
-        ))}
-      </div>
-      <Input label="주소" {...text('address')} />
-      <LocationPicker
-        name="latitude"
-        latitude={form.values.latitude}
-        longitude={form.values.longitude}
-        address={form.values.address}
-        disabled={restricted}
-        error={form.errors.latitude ?? form.errors.longitude}
-        onLocate={(latitude, longitude) => {
-          form.change('latitude', latitude);
-          form.change('longitude', longitude);
-        }}
-        onAddress={(address) => form.change('address', address)}
-      />
-      <JobCalendar
-        name="workDates"
-        selected={form.values.workDates}
-        onChange={(dates) => form.change('workDates', dates)}
-        disabled={restricted}
-        error={form.errors.workDates}
-      />
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="시작 시간" type="time" {...text('startTime')} />
-        <Input label="종료 시간" type="time" {...text('endTime')} />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Input
-          label="날짜별 모집 인원"
-          hint="작업일마다 필요한 인원이에요."
-          inputMode="numeric"
-          {...text('headcount')}
-        />
-        <Input label="일당" inputMode="numeric" {...text('dailyWage')} />
-      </div>
-      <div>
-        <Textarea
-          label="설명"
-          mark="optional"
-          name="description"
-          value={form.values.description}
-          onChange={(event) => form.change('description', event.target.value)}
-          onBlur={() => form.blur('description')}
-          error={form.errors.description}
-        />
-        <p className="mt-2 text-right text-xs tabular-nums text-text-muted">
-          {form.values.description.length}/{LIMITS.DESCRIPTION_MAX}
-        </p>
-      </div>
-    </>
+          <Input label="일당" inputMode="numeric" {...text('dailyWage')} />
+        </Grid>
+      </PagePanel>
+      <PagePanel title="설명과 사진">
+        <VStack gap={2}>
+          <Textarea
+            label="설명"
+            mark="optional"
+            name="description"
+            value={form.values.description}
+            onChange={(event) => form.change('description', event.target.value)}
+            onBlur={() => form.blur('description')}
+            error={form.errors.description}
+          />
+          <Text color="secondary" size="sm">
+            {form.values.description.length}/{LIMITS.DESCRIPTION_MAX}
+          </Text>
+        </VStack>
+        {photos}
+      </PagePanel>
+    </VStack>
   );
 }

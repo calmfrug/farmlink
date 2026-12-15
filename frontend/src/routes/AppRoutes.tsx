@@ -38,8 +38,17 @@ import { ReviewPage } from '../pages/review/ReviewPage';
 import { AdminLayout, AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
 import { GuestOnly, Home, RequireAdmin, RequireAuth, RequireUser } from './guards';
+import { AstryxProviders } from './AstryxProviders';
 
 export function AppRoutes() {
+  return (
+    <AstryxProviders>
+      <AppRouteTable />
+    </AstryxProviders>
+  );
+}
+
+function AppRouteTable() {
   return (
     <Routes>
       <Route path="admin" element={<AdminShell />}>

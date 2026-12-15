@@ -8,7 +8,9 @@ function enter(path: string, session: Session) {
 }
 
 function itemsOf(nav: HTMLElement): string[] {
-  return Array.from(nav.querySelectorAll('a, button'), (item) => item.textContent);
+  return Array.from(nav.querySelectorAll('a, button'), (item) => item.textContent).filter(
+    (text) => text !== 'farmlink',
+  );
 }
 
 describe('AppRoutes', () => {
@@ -62,7 +64,7 @@ describe('AppRoutes', () => {
 
   it.each<[Session, string, string[]]>([
     ['guest', '/jobs', ['일자리 찾기', '로그인', '가입']],
-    ['USER', '/jobs', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부', '메뉴']],
+    ['USER', '/jobs', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부']],
     ['ADMIN', '/admin', ['관리자']],
   ])(
     '(ID 없음) Given %s, When 레이아웃 렌더, Then 상단 바 항목이 6절 "라우트 가드"의 상단 바 메뉴와 같다',
@@ -97,14 +99,17 @@ describe('AppRoutes', () => {
     );
   });
 
-  it('(ID 없음) Given ADMIN, When 관리자 레이아웃 렌더, Then 사이드바의 너비·높이·sticky는 md 이상에만 걸려 모바일에서 1열로 접힌다', async () => {
+  it('(ID 없음) Given 좁은 화면의 ADMIN, When 관리자 레이아웃 렌더, Then 사이드바는 열기 버튼 뒤로 접힌다', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
     enter('/admin', 'ADMIN');
 
-    const sidebar = await screen.findByRole('complementary');
-
-    expect(sidebar).toHaveClass('md:sticky', 'md:top-16', 'md:h-[calc(100vh-4rem)]', 'md:w-60');
-    const unprefixed = ['sticky', 'top-16', 'h-[calc(100vh-4rem)]', 'w-60'];
-    expect(sidebar.className.split(' ').filter((name) => unprefixed.includes(name))).toEqual([]);
+    expect(await screen.findByRole('button', { name: '메뉴' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).not.toBeInTheDocument();
   });
 
   it.each<Session>(['guest', 'USER'])(

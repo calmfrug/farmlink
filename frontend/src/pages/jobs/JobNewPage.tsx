@@ -1,3 +1,4 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
@@ -7,12 +8,12 @@ import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { PageHeader } from '../../components/PageHeader';
-import { CARD, FORM_PAGE } from '../../components/styles';
 import { useToast } from '../../components/Toast';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { fill } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
+import { FormColumn } from './FormColumn';
 import {
   EMPTY_JOB_FORM,
   JOB_FORM_DEPENDENTS,
@@ -106,35 +107,42 @@ export function JobNewPage() {
   }
 
   return (
-    <div className={FORM_PAGE}>
+    <FormColumn>
       <PageHeader title="공고 등록" />
-      <form aria-label="공고 등록" noValidate onSubmit={submit} className={`${CARD} gap-6`}>
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <JobFormFields form={form} restricted={false} />
-        <AttachmentField
-          label="사진"
-          mark="optional"
-          listLabel="사진 목록"
-          items={items}
-          disabled={busy}
-          onPick={pick}
-          onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
-        />
-        <div className="flex gap-2">
-          <Button
-            variant="secondary"
-            size="lg"
-            disabled={busy}
-            onClick={() => void navigate(MY_JOBS)}
-          >
-            취소
-          </Button>
-          <Button pending={busy} type="submit" size="lg" className="flex-1" disabled={busy}>
-            등록
-          </Button>
-        </div>
+      <form aria-label="공고 등록" noValidate onSubmit={submit}>
+        <VStack gap={6}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <JobFormFields
+            form={form}
+            restricted={false}
+            photos={
+              <AttachmentField
+                label="사진"
+                mark="optional"
+                listLabel="사진 목록"
+                items={items}
+                disabled={busy}
+                onPick={pick}
+                onRemove={(key) => setPhotos(photos.filter((photo) => photo.key !== key))}
+              />
+            }
+          />
+          <HStack gap={2} justify="end">
+            <Button
+              variant="secondary"
+              size="lg"
+              disabled={busy}
+              onClick={() => void navigate(MY_JOBS)}
+            >
+              취소
+            </Button>
+            <Button pending={busy} type="submit" size="lg" disabled={busy}>
+              등록
+            </Button>
+          </HStack>
+        </VStack>
       </form>
       {leaveGuard}
-    </div>
+    </FormColumn>
   );
 }

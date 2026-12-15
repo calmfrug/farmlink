@@ -1,18 +1,14 @@
-import { IconBellLine, IconChevronDownLine } from '@karrotmarket/react-monochrome-icon';
-import { useEffect, useRef, useState } from 'react';
-import { Link, matchPath, NavLink, useLocation, useNavigate } from 'react-router-dom';
-import {
-  MenuContent,
-  MenuGroup,
-  MenuGroupLabel,
-  MenuItem,
-  MenuRoot,
-  MenuTrigger,
-} from '../../seed-design/ui/menu';
+import { useAppShellMobile } from '@astryxdesign/core/AppShell';
+import { Badge } from '@astryxdesign/core/Badge';
+import { DropdownMenu, type DropdownMenuOption } from '@astryxdesign/core/DropdownMenu';
+import { MobileNav, MobileNavToggle } from '@astryxdesign/core/MobileNav';
+import { SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { useUnreadCount } from '../api/hooks/useNotifications';
 import type { Auth } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
-import { TRANSITION } from '../components/styles';
 import { useToast } from '../components/Toast';
 import { errorView } from '../lib/errors';
 
@@ -53,16 +49,7 @@ const USER_NAME_MENU: readonly MenuGroupOf[] = [
 
 const ADMIN_NAME_MENU: readonly MenuGroupOf[] = [{ items: [{ to: '/my', label: '마이페이지' }] }];
 
-const ITEM = `inline-flex items-center gap-1 rounded-lg text-[15px] font-medium text-fg-on-brand-solid hover:bg-[rgb(244_237_230/0.1)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#d4de72] ${TRANSITION}`;
-const CURRENT = 'bg-[rgb(244_237_230/0.16)] font-bold';
-const POST = `mr-2 hidden h-9 items-center rounded-lg bg-fg-on-brand-solid px-3 text-sm font-bold text-bg-brand-solid hover:bg-[#e8dfd4] md:inline-flex ${TRANSITION}`;
-const TEXT_ITEM = 'h-10 px-3';
-const ICON_ITEM = 'relative size-11 justify-center';
-const MOBILE_ROW = `flex h-12 w-full items-center rounded-lg px-3 text-[15px] font-medium hover:bg-tint ${TRANSITION}`;
-
-function itemClass(isActive: boolean, extra = TEXT_ITEM): string {
-  return `${ITEM} ${extra} ${isActive ? CURRENT : ''}`;
-}
+const MAX_BADGE = 99;
 
 function nameMenuOf(auth: Auth): readonly MenuGroupOf[] {
   return auth.status === 'member' && auth.me.memberType === 'ADMIN'
@@ -74,9 +61,32 @@ function isInside(pathname: string, to: string): boolean {
   return matchPath({ path: to, end: to === '/my' }, pathname) !== null;
 }
 
-const MAX_BADGE = 99;
+function isAt(pathname: string, to: string): boolean {
+  return matchPath({ path: to, end: true }, pathname) !== null;
+}
 
-function UnreadBadge() {
+function useMemberMenu() {
+  const auth = useAuth();
+  const toast = useToast();
+  const member = auth.status === 'member' ? auth.me : null;
+
+  function logout(): void {
+    auth.logout.mutate(undefined, {
+      onError: (error) => toast.show(errorView(error, 'action').message, 'error'),
+    });
+  }
+
+  return {
+    auth,
+    member,
+    isUser: member !== null && member.memberType !== 'ADMIN',
+    groups: nameMenuOf(auth),
+    logout,
+    pending: auth.logout.isPending,
+  };
+}
+
+function useUnreadLabel(): string | null {
   const { pathname } = useLocation();
   const { data: count, refetch } = useUnreadCount();
   const shownPath = useRef(pathname);
@@ -97,66 +107,65 @@ function UnreadBadge() {
   if (count === undefined || count <= 0) {
     return null;
   }
-  const shown = count > MAX_BADGE ? `${MAX_BADGE}+` : String(count);
-  return (
-    <>
-      {' '}
-      <span
-        aria-hidden="true"
-        className="absolute right-[3px] top-[5px] h-[18px] min-w-[18px] rounded-full bg-[#d4de72] px-[5px] text-center text-[11px] font-bold leading-[18px] text-[#313d1a] tabular-nums"
-      >
-        {shown}
-      </span>
-      <span className="sr-only">안 읽은 알림 {shown}개</span>
-    </>
-  );
+  return count > MAX_BADGE ? `${MAX_BADGE}+` : String(count);
 }
 
 function Bell() {
+  const { pathname } = useLocation();
+  const shown = useUnreadLabel();
   return (
-    <NavLink
-      to="/my/notifications"
-      end
-      className={({ isActive }) => itemClass(isActive, ICON_ITEM)}
+    <TopNavItem
+      label="알림"
+      href="/my/notifications"
+      isSelected={isAt(pathname, '/my/notifications')}
+      aria-label={shown === null ? undefined : `알림 안 읽은 알림 ${shown}개`}
     >
-      <IconBellLine aria-hidden="true" width={24} height={24} />
-      <span className="sr-only">알림</span>
-      <UnreadBadge />
-    </NavLink>
+      알림
+      {shown !== null && <Badge label={shown} aria-hidden="true" />}
+    </TopNavItem>
   );
+}
+
+function linkItems(links: readonly MenuLink[], pathname: string) {
+  return links.map((item) => (
+    <TopNavItem
+      key={item.to}
+      label={item.label}
+      href={item.to}
+      isSelected={isAt(pathname, item.to)}
+    />
+  ));
 }
 
 function NameMenu({ name, groups, onLogout, pending }: NameMenuProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
   const current = groups.some((group) => group.items.some((item) => isInside(pathname, item.to)));
+  const items: DropdownMenuOption[] = [
+    ...groups.map((group): DropdownMenuOption => ({
+      type: 'section',
+      title: group.title,
+      items: group.items.map((item) => ({
+        label: item.label,
+        onClick: () => void navigate(item.to),
+      })),
+    })),
+    {
+      type: 'section',
+      items: [
+        { label: '로그아웃', variant: 'destructive', isDisabled: pending, onClick: onLogout },
+      ],
+    },
+  ];
   return (
-    <MenuRoot open={open} onOpenChange={setOpen}>
-      <MenuTrigger asChild>
-        <button
-          type="button"
-          aria-current={current ? 'true' : undefined}
-          className={`${itemClass(current)} aria-expanded:bg-[rgb(244_237_230/0.16)]`}
-        >
-          {name}
-          <IconChevronDownLine aria-hidden="true" width={16} height={16} />
-        </button>
-      </MenuTrigger>
-      {open && (
-        <MenuContent>
-          {groups.map((group) => (
-            <MenuGroup key={group.items[0].to}>
-              {group.title !== undefined && <MenuGroupLabel>{group.title}</MenuGroupLabel>}
-              {group.items.map((item) => (
-                <MenuItem key={item.to} label={item.label} onClick={() => void navigate(item.to)} />
-              ))}
-            </MenuGroup>
-          ))}
-          <MenuItem label="로그아웃" tone="critical" disabled={pending} onClick={onLogout} />
-        </MenuContent>
-      )}
-    </MenuRoot>
+    <DropdownMenu
+      button={{
+        label: name,
+        variant: 'ghost',
+        'aria-current': current ? 'true' : undefined,
+      }}
+      items={items}
+    />
   );
 }
 
@@ -167,132 +176,92 @@ type NameMenuProps = {
   pending: boolean;
 };
 
-function MobileList({
-  links,
-  groups,
-  onLogout,
-  pending,
-}: {
-  links: readonly MenuLink[];
-  groups: readonly MenuGroupOf[];
-  onLogout: () => void;
-  pending: boolean;
-}) {
+export function MobileMenu({ extra }: { extra?: ReactNode }) {
+  const { pathname } = useLocation();
+  const auth = useAuth();
+  const { member, isUser, groups, logout, pending } = useMemberMenu();
+  const links = [
+    ...(auth.status === 'guest' ? GUEST_MENU : []),
+    ...(isUser ? [...FIND_MENU, POST_JOB] : []),
+  ];
   return (
-    <ul aria-label="전체 메뉴" className="flex flex-col border-t bg-surface px-4 py-2 md:hidden">
-      {[...links, ...groups.flatMap((group) => group.items)].map((item) => (
-        <li key={item.to}>
-          <NavLink
-            to={item.to}
-            end
-            className={({ isActive }) =>
-              `${MOBILE_ROW} text-text ${isActive ? 'bg-tint font-bold' : ''}`
-            }
+    <MobileNav label="전체 메뉴" header={<TopNavHeading heading="farmlink" headingHref="/" />}>
+      {links.length > 0 && (
+        <SideNavSection title="메뉴" isHeaderHidden>
+          {links.map((item) => (
+            <SideNavItem
+              key={item.to}
+              label={item.label}
+              href={item.to}
+              isSelected={isAt(pathname, item.to)}
+            />
+          ))}
+        </SideNavSection>
+      )}
+      {extra}
+      {member !== null &&
+        groups.map((group, index) => (
+          <SideNavSection
+            key={group.title ?? index}
+            title={group.title ?? '내 계정'}
+            isHeaderHidden={!group.title}
           >
-            {item.label}
-          </NavLink>
-        </li>
-      ))}
-      <li>
-        <button
-          type="button"
-          className={`${MOBILE_ROW} text-fg-critical`}
-          disabled={pending}
-          onClick={onLogout}
-        >
-          로그아웃
-        </button>
-      </li>
-    </ul>
+            {group.items.map((item) => (
+              <SideNavItem
+                key={item.to}
+                label={item.label}
+                href={item.to}
+                isSelected={isAt(pathname, item.to)}
+              />
+            ))}
+          </SideNavSection>
+        ))}
+      {member !== null && (
+        <SideNavSection title="계정" isHeaderHidden>
+          <SideNavItem label="로그아웃" isDisabled={pending} onClick={logout} />
+        </SideNavSection>
+      )}
+    </MobileNav>
   );
 }
 
 export function TopBar() {
-  const auth = useAuth();
-  const toast = useToast();
   const { pathname } = useLocation();
-  const [expandedAt, setExpandedAt] = useState<string | null>(null);
-  const expanded = expandedAt === pathname;
+  const { isMobile, closeMobileNav } = useAppShellMobile();
 
-  function logout(): void {
-    auth.logout.mutate(undefined, {
-      onError: (error) => toast.show(errorView(error, 'action').message, 'error'),
-    });
-  }
-
-  const member = auth.status === 'member' ? auth.me : null;
-  const isUser = member !== null && member.memberType !== 'ADMIN';
-  const groups = nameMenuOf(auth);
+  const openedAt = useRef(pathname);
+  useEffect(() => {
+    if (openedAt.current !== pathname) {
+      openedAt.current = pathname;
+      closeMobileNav();
+    }
+  }, [pathname, closeMobileNav]);
+  const { auth, member, isUser, groups, logout, pending } = useMemberMenu();
 
   return (
-    <header className="sticky top-0 z-30 bg-bg-brand-solid text-fg-on-brand-solid">
-      <div className="flex h-14 items-center justify-between px-4 md:h-16 md:px-6">
-        <Link to="/" className="rounded-lg text-xl font-bold text-fg-on-brand-solid">
-          farmlink
-        </Link>
-        <nav aria-label="주 메뉴" className="flex items-center gap-1">
-          {auth.status === 'guest' &&
-            GUEST_MENU.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end
-                className={({ isActive }) => itemClass(isActive)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          {isUser &&
-            FIND_MENU.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end
-                className={({ isActive }) => itemClass(isActive, `${TEXT_ITEM} max-md:hidden`)}
-              >
-                {item.label}
-              </NavLink>
-            ))}
-          {isUser && (
-            <NavLink
-              to={POST_JOB.to}
-              end
-              className={({ isActive }) => `${POST} ${isActive ? 'bg-[#e8dfd4]' : ''}`}
-            >
-              {POST_JOB.label}
-            </NavLink>
-          )}
+    <TopNav
+      label="주 메뉴"
+      heading={<TopNavHeading heading="farmlink" headingHref="/" />}
+      startContent={
+        <>
+          {auth.status === 'guest' && linkItems(GUEST_MENU, pathname)}
+          {isUser && linkItems([...FIND_MENU, POST_JOB], pathname)}
+        </>
+      }
+      endContent={
+        <>
           {isUser && <Bell />}
-          {member !== null && (
-            <div className={isUser ? 'hidden md:flex' : 'flex'}>
-              <NameMenu
-                name={member.name ?? '내 계정'}
-                groups={groups}
-                onLogout={logout}
-                pending={auth.logout.isPending}
-              />
-            </div>
+          {!isMobile && member !== null && (
+            <NameMenu
+              name={member.name ?? '내 계정'}
+              groups={groups}
+              onLogout={logout}
+              pending={pending}
+            />
           )}
-          {isUser && (
-            <button
-              type="button"
-              className={`${itemClass(false, ICON_ITEM)} md:hidden`}
-              aria-expanded={expanded}
-              onClick={() => setExpandedAt(expanded ? null : pathname)}
-            >
-              메뉴
-            </button>
-          )}
-        </nav>
-      </div>
-      {isUser && expanded && (
-        <MobileList
-          links={[...FIND_MENU, POST_JOB]}
-          groups={groups}
-          onLogout={logout}
-          pending={auth.logout.isPending}
-        />
-      )}
-    </header>
+          {(auth.status === 'guest' || member !== null) && <MobileNavToggle label="메뉴" />}
+        </>
+      }
+    />
   );
 }

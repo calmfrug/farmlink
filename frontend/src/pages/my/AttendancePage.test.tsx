@@ -275,17 +275,22 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     const { fetchMock } = enter(attendanceApi({ schedules: [TODAY, schedule(604, '2026-12-13')] }));
     const today = within(await row('2026-12-12'));
 
-    expect(today.getByRole('button', { name: '09:00부터 노쇼 처리' })).toBeDisabled();
+    expect(today.getByRole('button', { name: '09:00부터 노쇼 처리' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(
       within(await row('2026-12-13')).getByRole('button', { name: '작업일 전' }),
-    ).toBeDisabled();
+    ).toHaveAttribute('aria-disabled', 'true');
     const before = requestsOf(fetchMock);
 
     act(() => {
       vi.advanceTimersByTime(2 * 60 * 1000);
     });
 
-    expect(within(await row('2026-12-12')).getByRole('button', { name: '노쇼' })).toBeEnabled();
+    expect(
+      within(await row('2026-12-12')).getByRole('button', { name: '노쇼' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
     expect(requestsOf(fetchMock)).toEqual(before);
   });
 
@@ -295,13 +300,18 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     vi.setSystemTime(new Date('2026-12-12T14:59:00Z'));
     enter(attendanceApi({ schedules: [schedule(604, '2026-12-13')] }));
     const tomorrow = within(await row('2026-12-13'));
-    expect(tomorrow.getByRole('button', { name: '작업일 전' })).toBeDisabled();
+    expect(tomorrow.getByRole('button', { name: '작업일 전' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     act(() => {
       vi.advanceTimersByTime(2 * 60 * 1000);
     });
 
-    expect(within(await row('2026-12-13')).getByRole('button', { name: '출근' })).toBeEnabled();
+    expect(
+      within(await row('2026-12-13')).getByRole('button', { name: '출근' }),
+    ).not.toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[APP-04] Given 근무 재조회가 끝나지 않음, When [출근] 성공, Then PATCH 응답의 schedule로 그 행이 바뀐다', async () => {
@@ -464,7 +474,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await user.click(within(await row('2026-12-12')).getByRole('button', { name: '노쇼' }));
     expect(
-      within(screen.getByRole('alertdialog')).getByText(/^작업자가 08:52에 출근을 신고했어요\./),
+      within(screen.getByRole('alertdialog')).getByText(/작업자가 08:52에 출근을 신고했어요\./),
     ).toBeVisible();
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '취소' }));
 
@@ -541,7 +551,10 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     const today = within(await row('2026-12-12'));
     expect(today.getByText('출근 신고 08:40 (현장 확인)')).toBeVisible();
-    expect(today.getByRole('button', { name: '출근' })).toBeEnabled();
+    expect(today.getByRole('button', { name: '출근' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(today.queryByRole('button', { name: '노쇼' })).toBeNull();
   });
 

@@ -86,13 +86,18 @@ function sentOf(fetchMock: ReturnType<typeof enter>['fetchMock'], method: string
 }
 
 async function loaded(): Promise<void> {
-  await screen.findByRole('option', { name: '경북' });
-  await screen.findByRole('option', { name: '수확' });
+  await screen.findByRole('combobox', { name: '지역' });
+  await screen.findByRole('combobox', { name: /^작업 종류/ });
+}
+
+async function choose(user: UserEvent, field: string | RegExp, option: string): Promise<void> {
+  await user.click(screen.getByRole('combobox', { name: field }));
+  await user.click(await screen.findByRole('option', { name: option }));
 }
 
 async function fillRequired(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), '주말 사과 수확 가능합니다');
-  await user.selectOptions(screen.getByLabelText('지역'), '47');
+  await choose(user, '지역', '경북');
   await user.type(screen.getByLabelText('희망 일당'), '120000');
   await user.click(dateButton('2026-12-15'));
   await user.click(dateButton('2026-12-17'));
@@ -146,8 +151,8 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await loaded();
 
     await fillRequired(user);
-    await user.selectOptions(screen.getByLabelText(/^작업 종류/), 'HARVEST');
-    await user.selectOptions(screen.getByLabelText(/^작업 종류/), '');
+    await choose(user, /^작업 종류/, '수확');
+    await choose(user, /^작업 종류/, '작업 무관');
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
     await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
@@ -197,7 +202,8 @@ describe('구직 글 쓰기 /seekers/new', () => {
     await fillRequired(user);
     await user.click(screen.getByRole('button', { name: '올리기' }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(DUPLICATE_MESSAGE);
+    const message = await screen.findByText(DUPLICATE_MESSAGE);
+    expect(message.closest('[role="alert"]')).not.toBeNull();
     expect(screen.getByRole('link', { name: '내 구직 글 보기' })).toHaveAttribute(
       'href',
       '/my/seeker-posts',
@@ -269,10 +275,10 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     );
     await loaded();
 
-    await waitFor(() => expect(screen.getByLabelText('지역')).toHaveValue('11'));
-    expect(screen.getByRole('option', { name: '서울' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/^작업 종류/)).toHaveValue('PRUNE');
-    expect(screen.getByRole('option', { name: '전정' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('서울'),
+    );
+    expect(screen.getByRole('combobox', { name: /^작업 종류/ })).toHaveTextContent('전정');
   });
 
   it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
@@ -307,7 +313,7 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     await loaded();
     await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
 
-    await user.selectOptions(screen.getByLabelText(/^작업 종류/), '');
+    await choose(user, /^작업 종류/, '작업 무관');
     await user.click(screen.getByRole('button', { name: '저장' }));
 
     expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();

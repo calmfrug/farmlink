@@ -10,11 +10,9 @@ function Harness({ initial = 0, disabled = false }: { initial?: number; disabled
 }
 
 function checked(): string | undefined {
-  return screen
-    .getAllByRole('radio')
-    .find((radio) => radio.getAttribute('aria-checked') === 'true')
-    ?.getAttribute('aria-label')
-    ?.toString();
+  return ['1점', '2점', '3점', '4점', '5점'].find((name) =>
+    screen.getByRole('radio', { name, checked: undefined }).matches(':checked'),
+  );
 }
 
 describe('StarRating', () => {
@@ -48,6 +46,19 @@ describe('StarRating', () => {
     expect(checked()).toBe('2점');
   });
 
+  it('[REV-01] Given 3점에서 세로 목록, When 아래쪽 방향키와 위쪽 방향키, Then 목록 아래 별로 내려가고 위 별로 올라간다', async () => {
+    const user = userEvent.setup();
+    render(<Harness initial={3} />);
+    screen.getByRole('radio', { name: '3점' }).focus();
+
+    await user.keyboard('{ArrowDown}');
+    expect(checked()).toBe('4점');
+    expect(screen.getByRole('radio', { name: '4점' })).toHaveFocus();
+
+    await user.keyboard('{ArrowUp}{ArrowUp}');
+    expect(checked()).toBe('2점');
+  });
+
   it('[REV-01] Given 5점과 1점, When 끝을 넘는 방향키, Then 값이 범위를 벗어나지 않는다', async () => {
     const user = userEvent.setup();
     render(<Harness initial={5} />);
@@ -62,9 +73,9 @@ describe('StarRating', () => {
 
   it.each([
     ['ArrowRight', '2점'],
-    ['ArrowUp', '2점'],
+    ['ArrowDown', '2점'],
     ['ArrowLeft', '1점'],
-    ['ArrowDown', '1점'],
+    ['ArrowUp', '1점'],
   ])('[REV-01] Given 값 0에서 첫 별에 포커스, When %s, Then %s이다', async (key, expected) => {
     const user = userEvent.setup();
     render(<Harness />);

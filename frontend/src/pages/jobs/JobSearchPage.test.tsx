@@ -1,5 +1,7 @@
+import { pickOption, queryAlert } from './testHelpers';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toggleOption } from '../../testing/multiSelect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
@@ -164,8 +166,11 @@ describe('일자리 찾기 /jobs', () => {
     const withThumbnail = within(await card(JOB.title));
     const withoutThumbnail = within(await card(other.title));
 
-    expect(withThumbnail.getByRole('img')).toHaveAttribute('src', '/api/files/55');
-    expect(withoutThumbnail.queryByRole('img')).not.toBeInTheDocument();
+    expect(withThumbnail.getByRole('img', { name: /사진$/ })).toHaveAttribute(
+      'src',
+      '/api/files/55',
+    );
+    expect(withoutThumbnail.queryByRole('img', { name: /사진$/ })).not.toBeInTheDocument();
   });
 
   it('[JOB-03] Given URL regionCode=47&sort=wageDesc&page=2, When 렌더, Then GET /api/jobs에 같은 키와 page=1을 보내고 size는 보내지 않는다', async () => {
@@ -183,9 +188,8 @@ describe('일자리 찾기 /jobs', () => {
     enter('/jobs?sort=wageDesc&page=3');
     await card(JOB.title);
 
-    await user.click(screen.getByRole('checkbox', { name: '사과' }));
-    await user.click(screen.getByRole('button', { name: '지역' }));
-    await user.click(screen.getByRole('checkbox', { name: '경북' }));
+    await toggleOption(user, '작물', '사과');
+    await toggleOption(user, '지역', '경북');
     await openConditions(user);
     fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-10' } });
     await user.type(screen.getByLabelText('최소 일당'), '100000');
@@ -202,6 +206,19 @@ describe('일자리 찾기 /jobs', () => {
     );
   });
 
+  it.each(['/jobs?keyword=샤인', '/jobs?cropCode=APPLE', '/jobs?sort=wageDesc', '/jobs?page=2'])(
+    '[JOB-03] Given 조건 버튼 없이 %s, When [초기화], Then 쿼리가 모두 지워진다',
+    async (path) => {
+      const user = userEvent.setup();
+      enter(path);
+      await card(JOB.title);
+
+      await user.click(screen.getByRole('button', { name: '초기화' }));
+
+      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    },
+  );
+
   it('[JOB-03] Given 쿼리가 있는 URL, When [초기화], Then 쿼리가 모두 지워진다', async () => {
     const user = userEvent.setup();
     enter('/jobs?regionCode=47&minWage=100000&sort=wageDesc&page=2');
@@ -214,16 +231,18 @@ describe('일자리 찾기 /jobs', () => {
   });
 
   it('[JOB-03] Given 정렬 선택, When 열기, Then 라벨이 최신순, 일당 높은순, 작업일 빠른순이고 기본은 최신순이다', async () => {
+    const user = userEvent.setup();
     enter('/jobs');
     await card(JOB.title);
 
-    const sort = screen.getByLabelText('정렬');
-    const labels = within(sort)
+    const sort = screen.getByRole('combobox', { name: '정렬' });
+    await user.click(sort);
+    const labels = within(screen.getByRole('listbox', { name: '정렬' }))
       .getAllByRole('option')
       .map((option) => option.textContent);
 
     expect(labels).toEqual(['최신순', '일당 높은순', '작업일 빠른순']);
-    expect(sort).toHaveDisplayValue('최신순');
+    expect(sort).toHaveTextContent('최신순');
   });
 
   it('[JOB-03] Given 정렬을 일당 높은순으로 바꿈, When 선택, Then URL sort가 wageDesc이고 page가 1이 된다', async () => {
@@ -231,7 +250,7 @@ describe('일자리 찾기 /jobs', () => {
     enter('/jobs?page=3');
     await card(JOB.title);
 
-    await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
+    await pickOption(user, '정렬', '일당 높은순');
 
     await waitFor(() => expect(Object.fromEntries(searchParams())).toEqual({ sort: 'wageDesc' }));
   });
@@ -242,7 +261,7 @@ describe('일자리 찾기 /jobs', () => {
     await card(JOB.title);
 
     expect(searchRequests(fetchMock).map((params) => params.has('sort'))).toEqual([false]);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(queryAlert()).not.toBeInTheDocument();
     expect(screen.queryByText(/다시 시도/)).not.toBeInTheDocument();
   });
 
@@ -336,9 +355,9 @@ describe('일자리 찾기 /jobs', () => {
 
     await openConditions(user);
     await user.type(screen.getByLabelText('최소 일당'), '100000');
-    await user.selectOptions(screen.getByLabelText('정렬'), 'wageDesc');
+    await pickOption(user, '정렬', '일당 높은순');
     await waitFor(() => expect(searchParams().get('sort')).toBe('wageDesc'));
-    await user.click(await screen.findByRole('button', { name: '2' }));
+    await user.click(await screen.findByRole('button', { name: '2 페이지로 이동' }));
     await waitFor(() => expect(searchParams().get('page')).toBe('2'));
 
     expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
@@ -451,7 +470,7 @@ describe('일자리 찾기 /jobs', () => {
     const nav = await list.findByRole('navigation', { name: '페이지' });
 
     expect(list.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
-    await user.click(within(nav).getByRole('button', { name: '1' }));
+    await user.click(within(nav).getByRole('button', { name: '1 페이지로 이동' }));
     await waitFor(() => expect(searchParams().get('page')).toBe('1'));
   });
 
@@ -461,7 +480,7 @@ describe('일자리 찾기 /jobs', () => {
     await card(JOB.title);
 
     expect(searchRequests(fetchMock).map((params) => params.has('regionCode'))).toEqual([false]);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(queryAlert()).not.toBeInTheDocument();
     expect(screen.queryByText(/다시 시도/)).not.toBeInTheDocument();
   });
 
@@ -470,7 +489,7 @@ describe('일자리 찾기 /jobs', () => {
     const { fetchMock } = enter('/jobs?sort=wageDesc&page=3');
     await card(JOB.title);
 
-    await user.selectOptions(screen.getByRole('combobox', { name: '검색 범위' }), 'poster');
+    await pickOption(user, '검색 범위', '작성자');
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '샤인농장{Enter}');
 
     await waitFor(() =>
@@ -501,7 +520,7 @@ describe('일자리 찾기 /jobs', () => {
     expect(screen.getByLabelText('작업일 시작')).not.toBeVisible();
     expect(screen.getByRole('searchbox', { name: '검색어' })).not.toHaveAttribute('placeholder');
     expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveAttribute('maxlength', '50');
-    expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveDisplayValue('전체');
+    expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveTextContent('전체');
     await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).toContainElement(
@@ -534,7 +553,7 @@ describe('일자리 찾기 /jobs', () => {
       }),
     );
     expect(screen.queryByText('지역: 경북')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '지역' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^지역/ })).toBeVisible();
   });
 
   it('[JOB-03] Given searchType=title이고 0건, When 렌더, Then [전체 범위에서 찾기]가 보이고 누르면 searchType만 빠진다', async () => {
@@ -550,7 +569,7 @@ describe('일자리 찾기 /jobs', () => {
     await waitFor(() =>
       expect(Object.fromEntries(searchParams())).toEqual({ keyword: '샤인', sort: 'wageDesc' }),
     );
-    expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveDisplayValue('전체');
+    expect(screen.getByRole('combobox', { name: '검색 범위' })).toHaveTextContent('전체');
   });
 
   it('[JOB-03] Given 범위가 전체인 0건, When 렌더, Then [전체 범위에서 찾기]는 없다', async () => {
@@ -727,9 +746,9 @@ describe('일자리 찾기 /jobs', () => {
     const { fetchMock } = enter('/jobs?page=3');
     await card(JOB.title);
 
-    await user.click(screen.getByRole('checkbox', { name: '사과' }));
-    await user.click(screen.getByRole('checkbox', { name: '배' }));
-    await user.click(screen.getByRole('checkbox', { name: '수확' }));
+    await toggleOption(user, '작물', '사과');
+    await toggleOption(user, '작물', '배');
+    await toggleOption(user, '작업 종류', '수확');
 
     await waitFor(() =>
       expect(Object.fromEntries(searchParams())).toEqual({
@@ -744,23 +763,19 @@ describe('일자리 찾기 /jobs', () => {
         workTypeCode: 'HARVEST',
       }),
     );
-    await user.click(screen.getByRole('checkbox', { name: '사과' }));
+    await toggleOption(user, '작물', '사과');
     await waitFor(() => expect(searchParams().get('cropCode')).toBe('PEAR'));
   });
 
-  it('[JOB-03] Given 지역 버튼, When 열어 두 지역을 고름, Then 체크 목록이 보이고 URL regionCode에 둘 다 쓰인다', async () => {
+  it('[JOB-03] Given 지역 선택, When 두 지역을 고름, Then 선택 수가 보이고 URL regionCode에 둘 다 쓰인다', async () => {
     const user = userEvent.setup();
     enter('/jobs');
     await card(JOB.title);
-    const toggle = screen.getByRole('button', { name: '지역' });
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    await user.click(toggle);
-    await user.click(screen.getByRole('checkbox', { name: '경북' }));
-    await user.click(screen.getByRole('checkbox', { name: '전남' }));
+    await toggleOption(user, '지역', '경북');
+    await toggleOption(user, '지역', '전남');
 
     await waitFor(() => expect(searchParams().get('regionCode')).toBe('46,47'));
-    expect(screen.getByRole('button', { name: '지역 2' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('combobox', { name: /^지역/ })).toHaveTextContent('지역 2');
   });
 
   it('[JOB-03] Given URL regionCode에 목록 밖 값이 섞임, When 렌더, Then 있는 코드만 요청에 보낸다', async () => {

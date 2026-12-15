@@ -1,126 +1,171 @@
+import { Card } from '@astryxdesign/core/Card';
+import { Grid } from '@astryxdesign/core/Grid';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 import { Badge } from '../../components/Badge';
 import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
-import { Reveal } from './landingMotion';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
-const LEADING_BLANKS = ['b1', 'b2'] as const;
-const DAYS = Array.from({ length: 31 }, (_, index) => index + 1);
 const SELECTED = new Set([16, 17, 18]);
+const MONTH_CELLS = [
+  ...['b1', 'b2'],
+  ...Array.from({ length: 26 }, (_, index) => index + 1),
+] as const;
+const WEEK_CELLS = Array.from({ length: 14 }, (_, index) => index + 13);
 
-function Calendar() {
+export function Stage({
+  isCompact,
+  isRoomy = false,
+  children,
+}: {
+  isCompact: boolean;
+  isRoomy?: boolean;
+  children: ReactNode;
+}) {
   return (
-    <div className="w-full max-w-[280px] rounded-2xl bg-bg-layer-basement p-4 text-fg-neutral">
-      <div className="mb-3 flex items-baseline justify-between">
-        <b className="text-base font-bold">2026년 12월</b>
-        <span className="text-[13px] text-fg-neutral-muted">작업일 선택</span>
-      </div>
-      <div className="grid grid-cols-7 gap-1 text-center text-[13px] tabular-nums">
-        {WEEKDAYS.map((weekday) => (
-          <span
-            key={weekday}
-            className="grid h-[22px] place-items-center text-[11px] font-bold text-fg-neutral-subtle"
-          >
-            {weekday}
-          </span>
-        ))}
-        {LEADING_BLANKS.map((key) => (
-          <span key={key} />
-        ))}
-        {DAYS.map((day) => (
-          <span
-            key={day}
-            className={`grid h-[30px] place-items-center rounded-full ${SELECTED.has(day) ? 'bg-bg-brand-solid font-bold text-fg-on-brand-solid' : ''}`}
-          >
-            {day}
-          </span>
-        ))}
-      </div>
-      <div className="mt-3 border-t border-[rgb(64_79_29/0.14)] pt-3 text-[13px] text-fg-neutral-muted">
-        고른 날 <b className="text-fg-brand">3일</b> (12/16, 12/17, 12/18)
-      </div>
-    </div>
-  );
-}
-
-export function CalendarPanel() {
-  return (
-    <Reveal
-      decorative
-      delay={200}
-      className="mx-4 flex items-center justify-center bg-bg-brand-solid p-5 py-8 md:col-start-3 md:mx-0 md:aspect-[3/4] md:self-center"
-    >
-      <Calendar />
-    </Reveal>
-  );
-}
-
-function PreviewRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-2 rounded-lg bg-bg-layer-basement px-3 py-2.5 text-sm">
-      <span>{label}</span>
-      {children}
-    </div>
-  );
-}
-
-export function PostPreview() {
-  return (
-    <Reveal
-      decorative
-      delay={400}
-      className="px-4 pb-14 pt-6 md:col-start-4 md:self-end md:px-6 md:py-8"
-    >
-      <div className="grid gap-2 rounded-2xl bg-bg-layer-default p-4 text-fg-neutral shadow-[0_0_0_1px_rgb(64_79_29/0.14)]">
-        <PreviewRow label="작업일">
-          <b className="tabular-nums">12/16, 12/17, 12/18</b>
-        </PreviewRow>
-        <PreviewRow label="일당">
-          <b className="tabular-nums">130,000원</b>
-        </PreviewRow>
-        <PreviewRow label="모집 인원">
-          <span className="flex items-center gap-2">
-            <b className="tabular-nums">3명</b>
-            <Badge {...JOB_STATUS.OPEN} />
-          </span>
-        </PreviewRow>
-        <div className="mt-1 flex items-center gap-2 text-sm font-bold text-fg-brand">
-          공고가 게시됐어요 <Badge {...JOB_STATUS.OPEN} />
-        </div>
-      </div>
-    </Reveal>
-  );
-}
-
-export function WorkerPanel() {
-  return (
-    <div
+    <Card
       aria-hidden="true"
-      className="relative flex items-center justify-center bg-bg-brand-solid px-4 pb-24 pt-8 md:p-12"
+      variant="muted"
+      padding={isCompact ? 5 : isRoomy ? 10 : 8}
+      width="100%"
     >
-      <Reveal
-        delay={100}
-        className="grid w-full max-w-[380px] gap-3 rounded-2xl bg-bg-layer-default p-5 text-fg-neutral"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <b className="text-lg leading-6">사과 수확 일손 구합니다</b>
+      {children}
+    </Card>
+  );
+}
+
+export function JobCard() {
+  return (
+    <Card>
+      <VStack gap={3}>
+        <HStack justify="between" align="center" gap={2}>
+          <Text weight="bold" type="large">
+            사과 수확 일손 구합니다
+          </Text>
           <Badge {...JOB_STATUS.OPEN} />
-        </div>
-        <div className="text-sm text-fg-neutral-muted">경북 청송 · 사과 · 수확 · 12/16 외 2일</div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xl font-bold tabular-nums text-fg-brand">130,000원</span>
-          <span className="text-[13px] tabular-nums text-fg-neutral-subtle">남은 2/3명</span>
-        </div>
-        <div className="mt-1 flex h-[52px] items-center justify-center rounded-xl bg-bg-brand-solid text-lg font-bold text-fg-on-brand-solid">
-          지원하기
-        </div>
-      </Reveal>
-      <Reveal
-        delay={600}
-        className="absolute bottom-6 right-4 flex min-h-11 items-center gap-2 rounded-lg bg-bg-layer-basement px-3 py-2.5 text-sm font-bold text-fg-brand shadow-[0_4px_16px_rgb(0_0_0/0.16)] md:bottom-[16%] md:right-[10%]"
-      >
-        지원했어요 <Badge {...APPLICATION_STATUS.APPLIED} />
-      </Reveal>
-    </div>
+        </HStack>
+        <Text color="secondary">경북 청송, 사과, 수확, 12/16 외 2일</Text>
+        <HStack justify="between" align="center" gap={2}>
+          <Text weight="bold" type="large" hasTabularNumbers>
+            130,000원
+          </Text>
+          <Text color="secondary" hasTabularNumbers>
+            남은 2/3명
+          </Text>
+        </HStack>
+        <Card variant="green" padding={2}>
+          <Text weight="bold" display="block" justify="center">
+            지원하기
+          </Text>
+        </Card>
+      </VStack>
+    </Card>
+  );
+}
+
+export function CalendarCard({ hasWholeMonth }: { hasWholeMonth: boolean }) {
+  const cells = hasWholeMonth ? MONTH_CELLS : WEEK_CELLS;
+  return (
+    <Card>
+      <VStack gap={3}>
+        <HStack justify="between" align="center" gap={2}>
+          <Text weight="bold">2026년 12월</Text>
+          <Text color="secondary">작업일 선택</Text>
+        </HStack>
+        <Grid columns={7} gap={1} justify="center">
+          {WEEKDAYS.map((weekday) => (
+            <Text key={weekday} color="secondary" weight="bold">
+              {weekday}
+            </Text>
+          ))}
+          {cells.map((cell) =>
+            typeof cell === 'string' ? (
+              <Text key={cell}> </Text>
+            ) : (
+              <Text
+                key={cell}
+                hasTabularNumbers
+                {...(SELECTED.has(cell) ? { weight: 'bold', color: 'accent' } : {})}
+              >
+                {cell}
+              </Text>
+            ),
+          )}
+        </Grid>
+        {!hasWholeMonth && <Text color="secondary">고른 날 3일 (12/16, 12/17, 12/18)</Text>}
+      </VStack>
+    </Card>
+  );
+}
+
+function PreviewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <HStack justify="between" align="center" gap={2}>
+      <Text color="secondary">{label}</Text>
+      <Text weight="bold" hasTabularNumbers>
+        {value}
+      </Text>
+    </HStack>
+  );
+}
+
+function RowsCard({
+  rows,
+  notice,
+}: {
+  rows: readonly (readonly [string, string])[];
+  notice: string;
+}) {
+  return (
+    <Card>
+      <VStack gap={3}>
+        {rows.map(([label, value]) => (
+          <PreviewRow key={label} label={label} value={value} />
+        ))}
+        <Card variant="green" padding={2}>
+          <Text weight="bold" color="accent">
+            {notice}
+          </Text>
+        </Card>
+      </VStack>
+    </Card>
+  );
+}
+
+export function PostCard() {
+  return (
+    <RowsCard
+      notice="공고가 게시됐어요"
+      rows={[
+        ['작업일', '12/16, 12/17, 12/18'],
+        ['일당', '130,000원'],
+        ['모집 인원', '3명'],
+      ]}
+    />
+  );
+}
+
+export function SettlementCard() {
+  return (
+    <RowsCard
+      notice="정산을 확인했어요"
+      rows={[
+        ['출근 기록', '12/16 확인'],
+        ['정산 금액', '130,000원'],
+        ['지급일', '2026-12-19'],
+      ]}
+    />
+  );
+}
+
+export function AppliedCard() {
+  return (
+    <Card>
+      <HStack justify="between" align="center" gap={2}>
+        <Text weight="bold">지원했어요</Text>
+        <Badge {...APPLICATION_STATUS.APPLIED} />
+      </HStack>
+    </Card>
   );
 }

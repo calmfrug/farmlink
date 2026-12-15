@@ -751,7 +751,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await user.click(within(await row('배 수확 일손')).getByRole('button', { name: '취소' }));
     expect(
       within(screen.getByRole('alertdialog')).getByText(
-        '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.',
+        /수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요\./,
       ),
     ).toBeVisible();
     await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '닫기' }));

@@ -179,7 +179,8 @@ describe('정산 /my/settlements 조회', () => {
     enter(settlementApi({ sent }), '/my/settlements?as=POSTER&page=2');
     await row(UNPAID.jobTitle);
 
-    await user.selectOptions(screen.getByLabelText('상태'), 'UNPAID');
+    await user.click(screen.getByRole('combobox', { name: '상태' }));
+    await user.click(await screen.findByRole('option', { name: '미지급' }));
 
     await waitFor(() => expect(sent).toHaveLength(2));
     expect(currentLocation()).toBe('/my/settlements?as=POSTER&status=UNPAID');

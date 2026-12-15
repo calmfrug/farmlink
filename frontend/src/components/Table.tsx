@@ -1,30 +1,68 @@
+import {
+  Table as AstryxTable,
+  TableBody,
+  TableCell,
+  TableHeader,
+  TableHeaderCell,
+  TableRow,
+} from '@astryxdesign/core/Table';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
+
+const WRAP_MIN_WIDTH = 160;
 
 type TableProps = { columns: readonly string[]; children: ReactNode };
 
 export function Table({ columns, children }: TableProps) {
   return (
-    <div className="overflow-x-auto rounded-2xl bg-bg-layer-default">
-      <table className="table w-full text-sm">
-        <thead>
-          <tr className="text-left text-[13px] font-medium text-fg-neutral-subtle">
+    <Text as="div" textWrap="nowrap">
+      <AstryxTable>
+        <TableHeader>
+          <TableRow isHeaderRow>
             {columns.map((column) => (
-              <th key={column} scope="col" className="px-4 py-3">
+              <TableHeaderCell key={column} scope="col">
                 {column}
-              </th>
+              </TableHeaderCell>
             ))}
-          </tr>
-        </thead>
-        <tbody>{children}</tbody>
-      </table>
-    </div>
+          </TableRow>
+        </TableHeader>
+        <TableBody>{children}</TableBody>
+      </AstryxTable>
+    </Text>
   );
 }
 
-export function Td({ children, colSpan }: { children: ReactNode; colSpan?: number }) {
+export function Td({
+  children,
+  colSpan,
+  numeric = false,
+  wrap = false,
+}: {
+  children: ReactNode;
+  colSpan?: number;
+  numeric?: boolean;
+  wrap?: boolean;
+}) {
+  const reflow = wrap || colSpan !== undefined;
+  const content =
+    numeric || reflow ? (
+      <Text as="div" textWrap={reflow ? 'wrap' : undefined} hasTabularNumbers={numeric}>
+        {children}
+      </Text>
+    ) : (
+      children
+    );
   return (
-    <td colSpan={colSpan} className="border-t border-border px-4 py-3.5">
-      {children}
-    </td>
+    <TableCell colSpan={colSpan}>
+      {wrap ? (
+        <VStack>
+          <VStack width={WRAP_MIN_WIDTH} aria-hidden="true" />
+          {content}
+        </VStack>
+      ) : (
+        content
+      )}
+    </TableCell>
   );
 }

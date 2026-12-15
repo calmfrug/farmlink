@@ -1,7 +1,12 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Section } from '@astryxdesign/core/Section';
+import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 import type { JobQuestion } from '../../api/hooks/useJobQuestions';
 import { EmptyState } from '../../components/EmptyState';
 import { formatDateTime } from '../../lib/date';
+import { Lines } from './JobInfo';
 
 type JobQuestionListProps = {
   items: readonly JobQuestion[];
@@ -10,16 +15,20 @@ type JobQuestionListProps = {
 
 function Answer({ item }: { item: JobQuestion }) {
   if (item.answer === null) {
-    return <p className="text-sm text-text-sub">답변 대기</p>;
+    return <Text color="secondary">답변 대기</Text>;
   }
   return (
-    <div className="rounded-xl bg-bg px-4 py-3">
-      <p className="text-sm font-semibold text-text">구인자 답변</p>
-      <p className="mt-1 whitespace-pre-line text-sm text-text">{item.answer}</p>
-      {item.answeredAt !== null && (
-        <p className="mt-1 text-xs text-text-sub">{formatDateTime(item.answeredAt)}</p>
-      )}
-    </div>
+    <Section variant="muted">
+      <VStack gap={1}>
+        <Text weight="semibold">구인자 답변</Text>
+        <Lines text={item.answer} />
+        {item.answeredAt !== null && (
+          <Text color="secondary" size="sm">
+            {formatDateTime(item.answeredAt)}
+          </Text>
+        )}
+      </VStack>
+    </Section>
   );
 }
 
@@ -28,18 +37,23 @@ export function JobQuestionList({ items, renderActions }: JobQuestionListProps) 
     return <EmptyState message="아직 문의가 없어요." />;
   }
   return (
-    <ul className="flex flex-col gap-4">
+    <List>
       {items.map((item) => (
-        <li key={item.id} className="flex flex-col gap-3 rounded-2xl bg-bg p-4">
-          <div className="flex items-center gap-2 text-sm text-text-sub">
-            <span className="font-semibold text-text">{item.asker.name}</span>
-            <span>{formatDateTime(item.createdAt)}</span>
-          </div>
-          <p className="whitespace-pre-line text-base text-text">{item.content}</p>
-          <Answer item={item} />
-          {renderActions?.(item)}
-        </li>
+        <ListItem
+          key={item.id}
+          label={
+            <VStack gap={3}>
+              <HStack gap={2} align="center">
+                <Text weight="semibold">{item.asker.name}</Text>
+                <Text color="secondary">{formatDateTime(item.createdAt)}</Text>
+              </HStack>
+              <Lines text={item.content} />
+              <Answer item={item} />
+              {renderActions?.(item)}
+            </VStack>
+          }
+        />
       ))}
-    </ul>
+    </List>
   );
 }

@@ -1,3 +1,4 @@
+import { VStack } from '@astryxdesign/core/VStack';
 import { useId, type FormEvent } from 'react';
 import { useCodes } from '../api/hooks/useCodes';
 import { useCreateReport } from '../api/hooks/useReports';
@@ -92,44 +93,45 @@ export function ReportModal({
           type="submit"
           form={formId}
           variant="danger"
-          className="flex-1"
           disabled={create.isPending || reasons.isError}
         >
           신고하기
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        {reasons.isError ? (
-          <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />
-        ) : (
-          <Select
-            label="사유 유형"
-            name="reasonType"
-            value={form.values.reasonType}
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          {reasons.isError ? (
+            <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />
+          ) : (
+            <Select
+              label="사유 유형"
+              name="reasonType"
+              value={form.values.reasonType}
+              disabled={create.isPending}
+              onChange={(event) => form.change('reasonType', event.target.value)}
+              onBlur={() => form.blur('reasonType')}
+              error={form.errors.reasonType}
+            >
+              <option value="">선택하세요</option>
+              {(reasons.data ?? []).map(({ code, codeName }) => (
+                <option key={code} value={code}>
+                  {codeName}
+                </option>
+              ))}
+            </Select>
+          )}
+          <Textarea
+            label="신고 내용"
+            name="content"
+            value={form.values.content}
             disabled={create.isPending}
-            onChange={(event) => form.change('reasonType', event.target.value)}
-            onBlur={() => form.blur('reasonType')}
-            error={form.errors.reasonType}
-          >
-            <option value="">선택하세요</option>
-            {(reasons.data ?? []).map(({ code, codeName }) => (
-              <option key={code} value={code}>
-                {codeName}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Textarea
-          label="신고 내용"
-          name="content"
-          value={form.values.content}
-          disabled={create.isPending}
-          onChange={(event) => form.change('content', event.target.value)}
-          onBlur={() => form.blur('content')}
-          error={form.errors.content}
-        />
+            onChange={(event) => form.change('content', event.target.value)}
+            onBlur={() => form.blur('content')}
+            error={form.errors.content}
+          />
+        </VStack>
       </form>
     </Modal>
   );

@@ -1,5 +1,11 @@
-import { useRef, useState, type ReactNode } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useRef, useState } from 'react';
+import { Card } from '@astryxdesign/core/Card';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useParams } from 'react-router-dom';
+import { Fields, Panel } from './Panel';
 import {
   useAcceptReport,
   useAdminReport,
@@ -11,12 +17,12 @@ import {
   type ReportParty,
 } from '../../api/hooks/useAdminReports';
 import { AreaError } from '../../components/AreaError';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
-import { CARD, LINK, PAGE } from '../../components/styles';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
@@ -49,30 +55,17 @@ const PAST_COLUMNS = ['방향', '사유 유형', '상태', '접수일'] as const
 
 function Party({ party }: { party: ReportParty }) {
   return (
-    <span className="flex flex-wrap items-center gap-2">
-      <span>{party.name}</span>
+    <HStack gap={2} align="center" wrap="wrap">
+      <Text>{party.name}</Text>
       <Badge {...gradeBadge(party.gradeCode)} />
       <Badge {...MEMBER_STATUS[party.status]} />
-    </span>
-  );
-}
-
-function Fields({ items }: { items: readonly (readonly [label: string, value: ReactNode])[] }) {
-  return (
-    <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
-      {items.map(([label, value]) => (
-        <div key={label} className="flex flex-col gap-1">
-          <dt className="text-xs font-medium text-text-muted">{label}</dt>
-          <dd className="text-sm text-text">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    </HStack>
   );
 }
 
 function Summary({ report }: { report: ReportDetail }) {
   return (
-    <section aria-label="신고 내용" className={CARD}>
+    <Panel label="신고 내용">
       <Fields
         items={[
           ['신고자', <Party key="reporter" party={report.reporter} />],
@@ -82,7 +75,7 @@ function Summary({ report }: { report: ReportDetail }) {
           ['내용', report.content],
         ]}
       />
-    </section>
+    </Panel>
   );
 }
 
@@ -111,22 +104,20 @@ function PostCard({ report }: { report: ReportDetail }) {
       : { to: `/admin/jobs/${jobPostId}`, text: report.jobTitle ?? String(jobPostId) };
   const refreshKeys = [reportKey(report.id)];
   return (
-    <section aria-label="신고한 글" className={`${CARD} flex flex-col gap-3`}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-text-muted">신고한 글</span>
-        <Link to={title.to} className={LINK}>
-          {title.text}
-        </Link>
-        {badge !== undefined && <Badge {...badge} />}
+    <Panel label="신고한 글">
+      <HStack gap={2} align="center" wrap="wrap" justify="between">
+        <HStack gap={2} align="center" wrap="wrap">
+          <Text color="secondary">신고한 글</Text>
+          <Link href={title.to}>{title.text}</Link>
+          {badge !== undefined && <Badge {...badge} />}
+        </HStack>
         {hideable && (
-          <Button variant="outline" size="sm" className="ml-auto" onClick={() => setHiding(true)}>
+          <Button variant="outline" size="sm" onClick={() => setHiding(true)}>
             글 내리기
           </Button>
         )}
-      </div>
-      {status === 'HIDDEN' && (
-        <p className="text-sm text-fg-critical">{`내린 사유: ${report.postHiddenReason ?? ''}`}</p>
-      )}
+      </HStack>
+      {status === 'HIDDEN' && <Text>{`내린 사유: ${report.postHiddenReason ?? ''}`}</Text>}
       {hiding &&
         (jobPostId === null ? (
           <SeekerHideModal
@@ -141,43 +132,43 @@ function PostCard({ report }: { report: ReportDetail }) {
             onClose={() => setHiding(false)}
           />
         ))}
-    </section>
+    </Panel>
   );
 }
 
 function DealingRow({ dealing }: { dealing: Dealing }) {
   return (
-    <tr>
-      <Td>{dealing.jobTitle ?? '-'}</Td>
+    <TableRow>
+      <Td wrap>{dealing.jobTitle ?? '-'}</Td>
       <Td>{REPORTER_ROLE[dealing.reporterRole]}</Td>
       <Td>{formatDate(dealing.appliedAt)}</Td>
       <Td>
         <Badge {...APPLICATION_STATUS[dealing.status]} />
       </Td>
       <Td>{dealing.noShowDays}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
 function PastReportRow({ past }: { past: PastReport }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{REPORT_DIRECTION[past.direction]}</Td>
       <Td>{past.reasonName}</Td>
       <Td>
         <Badge {...REPORT_STATUS[past.status]} />
       </Td>
       <Td>{formatDate(past.createdAt)}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
 function History({ report }: { report: ReportDetail }) {
   return (
-    <section aria-label="거래 이력" className={`${CARD} flex flex-col gap-4`}>
-      <h2 className="text-lg font-bold tracking-tight text-text">두 회원의 거래 이력</h2>
+    <Panel label="거래 이력">
+      <Heading level={3}>두 회원의 거래 이력</Heading>
       {report.dealings.length === 0 ? (
-        <p className="text-sm text-text-sub">거래 이력: 없음</p>
+        <Text color="secondary">거래 이력: 없음</Text>
       ) : (
         <Table columns={DEALING_COLUMNS}>
           {report.dealings.map((dealing) => (
@@ -186,7 +177,7 @@ function History({ report }: { report: ReportDetail }) {
         </Table>
       )}
       {report.pastReports.length === 0 ? (
-        <p className="text-sm text-text-sub">서로에 대한 과거 신고: 없음</p>
+        <Text color="secondary">서로에 대한 과거 신고: 없음</Text>
       ) : (
         <Table columns={PAST_COLUMNS}>
           {report.pastReports.map((past) => (
@@ -194,13 +185,13 @@ function History({ report }: { report: ReportDetail }) {
           ))}
         </Table>
       )}
-    </section>
+    </Panel>
   );
 }
 
 function Result({ report }: { report: ReportDetail }) {
   return (
-    <section aria-label="처리 결과" className={CARD}>
+    <Panel label="처리 결과">
       <Fields
         items={[
           ['처리 사유', report.adminComment ?? '-'],
@@ -209,7 +200,7 @@ function Result({ report }: { report: ReportDetail }) {
           ['차단 번호', report.blockId ?? '-'],
         ]}
       />
-    </section>
+    </Panel>
   );
 }
 
@@ -228,11 +219,7 @@ function AcceptModal({
       description={ACCEPT_NOTICE}
       closeDisabled={pending}
       onClose={onClose}
-      actions={
-        <Button pending={pending} className="flex-1" disabled={pending} onClick={onConfirm}>
-          승인
-        </Button>
-      }
+      action={{ label: '승인', pending, onAction: onConfirm }}
     />
   );
 }
@@ -257,60 +244,58 @@ function ProcessForm({ report }: { report: ReportDetail }) {
   }
 
   return (
-    <form
-      ref={formRef}
-      aria-label="처리"
-      noValidate
-      onSubmit={(event) => event.preventDefault()}
-      className={`${CARD} flex flex-col gap-4`}
-    >
-      {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <Textarea
-        label="처리 사유"
-        name="comment"
-        value={form.values.comment}
-        disabled={pending}
-        onChange={(event) => form.change('comment', event.target.value)}
-        onBlur={() => form.blur('comment')}
-        error={form.errors.comment}
-      />
-      {withdrawn && <p className="text-sm text-text-sub">{WITHDRAWN_NOTICE}</p>}
-      <div className="flex justify-end gap-2">
-        <Button
-          variant="secondary"
-          disabled={pending}
-          onClick={() => {
-            if (valid()) {
-              dismiss.mutate(form.values.comment, { onError: showFailure });
-            }
-          }}
-        >
-          기각
-        </Button>
-        <Button
-          variant="danger"
-          disabled={pending}
-          onClick={() => {
-            if (valid()) {
-              setConfirming(true);
-            }
-          }}
-        >
-          승인
-        </Button>
-      </div>
-      {confirming && (
-        <AcceptModal
-          pending={accept.isPending}
-          onConfirm={() =>
-            accept.mutate(form.values.comment, {
-              onError: showFailure,
-              onSettled: () => setConfirming(false),
-            })
-          }
-          onClose={() => setConfirming(false)}
-        />
-      )}
+    <form ref={formRef} aria-label="처리" noValidate onSubmit={(event) => event.preventDefault()}>
+      <Card>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Textarea
+            label="처리 사유"
+            name="comment"
+            value={form.values.comment}
+            disabled={pending}
+            onChange={(event) => form.change('comment', event.target.value)}
+            onBlur={() => form.blur('comment')}
+            error={form.errors.comment}
+          />
+          {withdrawn && <Text color="secondary">{WITHDRAWN_NOTICE}</Text>}
+          <HStack gap={2} justify="end">
+            <Button
+              variant="secondary"
+              disabled={pending}
+              onClick={() => {
+                if (valid()) {
+                  dismiss.mutate(form.values.comment, { onError: showFailure });
+                }
+              }}
+            >
+              기각
+            </Button>
+            <Button
+              variant="danger"
+              disabled={pending}
+              onClick={() => {
+                if (valid()) {
+                  setConfirming(true);
+                }
+              }}
+            >
+              승인
+            </Button>
+          </HStack>
+          {confirming && (
+            <AcceptModal
+              pending={accept.isPending}
+              onConfirm={() =>
+                accept.mutate(form.values.comment, {
+                  onError: showFailure,
+                  onSettled: () => setConfirming(false),
+                })
+              }
+              onClose={() => setConfirming(false)}
+            />
+          )}
+        </VStack>
+      </Card>
     </form>
   );
 }
@@ -318,9 +303,9 @@ function ProcessForm({ report }: { report: ReportDetail }) {
 function ReportView({ report }: { report: ReportDetail }) {
   return (
     <>
-      <Link to={LIST_PATH} className={`self-start ${LINK}`}>
-        목록으로
-      </Link>
+      <HStack>
+        <Link href={LIST_PATH}>목록으로</Link>
+      </HStack>
       <PageHeader
         title={`신고 #${report.id}`}
         badge={<Badge {...REPORT_STATUS[report.status]} />}
@@ -356,8 +341,8 @@ function ReportContent({ id }: { id: number }) {
 export function AdminReportDetailPage() {
   const { id } = useParams();
   return (
-    <div className={PAGE}>
+    <Page>
       {id !== undefined && isEntityId(id) ? <ReportContent id={Number(id)} /> : <ReportNotFound />}
-    </div>
+    </Page>
   );
 }

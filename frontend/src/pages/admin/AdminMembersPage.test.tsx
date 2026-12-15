@@ -1,6 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
@@ -137,11 +138,10 @@ async function fillCreate({ region }: CreateInput = {}) {
   await user.type(dialog.getByLabelText('비밀번호'), 'farm1234!');
   await user.type(dialog.getByLabelText('이름'), '박새싹');
   await user.type(dialog.getByLabelText('연락처'), '010-2222-3333');
-  await user.selectOptions(dialog.getByLabelText('회원 유형'), 'USER');
+  await choose(user, dialog.getByRole('combobox', { name: '회원 유형' }), '일반회원');
   await user.type(dialog.getByLabelText('등록 사유'), '현장 등록 요청');
   if (region !== undefined) {
-    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: region });
-    await user.selectOptions(dialog.getByLabelText(/^지역(\(선택\))?$/), region);
+    await choose(user, dialog.getByRole('combobox', { name: /^지역(\(선택\))?$/ }), region);
   }
   return { user, dialog };
 }
@@ -197,7 +197,7 @@ describe('회원 목록 /admin/members', () => {
     await row('김농부');
     const filters = within(screen.getByRole('form', { name: '회원 검색' }));
 
-    await user.selectOptions(filters.getByLabelText('상태'), 'ACTIVE');
+    await choose(user, filters.getByRole('combobox', { name: '상태' }), '정상');
     await user.type(filters.getByLabelText('검색어'), 'kim');
     await user.click(filters.getByRole('button', { name: '검색' }));
 
@@ -273,12 +273,11 @@ describe('관리자 사이드바 /admin/members', () => {
     vi.unstubAllGlobals();
   });
 
-  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 사이드바에 md:sticky md:top-16 md:h-[calc(100vh-4rem)] 클래스가 있다 (UI_GUIDE 사이드바 행)', async () => {
+  it('(ID 없음) Given ADMIN, When /admin/members 렌더, Then 관리자 메뉴에서 "회원 목록"이 현재 쪽이다', async () => {
     enter(membersApi());
 
-    const sidebar = await screen.findByRole('complementary');
+    const sidebar = await screen.findByRole('navigation', { name: '관리자 메뉴' });
 
-    expect(sidebar).toHaveClass('md:sticky', 'md:top-16', 'md:h-[calc(100vh-4rem)]');
     expect(within(sidebar).getByRole('link', { name: '회원 목록' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -329,7 +328,9 @@ describe('회원 등록 모달 /admin/members', () => {
 
     await user.click(dialog.getByRole('button', { name: '등록' }));
 
-    expect(dialog.getByLabelText('회원 유형')).toHaveAccessibleDescription(REQUIRED);
+    expect(dialog.getByRole('combobox', { name: '회원 유형' })).toHaveAccessibleDescription(
+      REQUIRED,
+    );
     expect(dialog.getByLabelText('등록 사유')).toHaveAccessibleDescription(REQUIRED);
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
   });
@@ -351,7 +352,7 @@ describe('회원 등록 모달 /admin/members', () => {
 
     await user.click(dialog.getByRole('button', { name: '등록' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('회원을 등록했어요');
+    expect(await screen.findByText('회원을 등록했어요')).toBeVisible();
     await waitFor(() => expect(currentLocation()).toBe('/admin/members/7'));
     expect(queryAnyDialog()).not.toBeInTheDocument();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
@@ -435,7 +436,8 @@ describe('회원 등록 모달 /admin/members', () => {
     expect(dialog.getByText(GENERIC_MESSAGE)).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: '경북' });
+    await user.click(dialog.getByRole('combobox', { name: /^지역(\(선택\))?$/ }));
+    await screen.findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 });

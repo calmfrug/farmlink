@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayKst } from '../../lib/date';
+import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
@@ -111,7 +112,6 @@ const MESSAGES = {
 } as const;
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
-const LOCKED_UNTIL_MESSAGE = '만료일은 오늘 다음 날 이후로 고르세요.';
 const TEMPORARY_NOTICE =
   '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달해 주세요. 로그인한 뒤 마이페이지에서 비밀번호를 바꾸게 해 주세요.';
 const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
@@ -345,7 +345,7 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     async (reason, createdAt, label, changes) => {
       enter(detailApi());
       const history = within(await screen.findByRole('region', { name: '변경 이력' }));
-      const reasonCell = await history.findByText(reason, { selector: 'td' });
+      const reasonCell = await history.findByText(reason);
       const tableRow = reasonCell.closest('tr');
       if (tableRow === null) {
         throw new Error(`${reason} 행이 없습니다.`);
@@ -419,10 +419,10 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     enter(detailApi());
     const { dialog } = await openModal('수정');
 
-    expect(dialog.getByLabelText('이름')).toBeRequired();
-    expect(dialog.getByLabelText('수정 사유')).toBeRequired();
-    expect(dialog.getByLabelText('연락처')).not.toBeRequired();
-    expect(screen.getByRole('dialog').querySelectorAll('svg[aria-hidden="true"]')).toHaveLength(2);
+    expect(dialog.getByLabelText(/^이름/)).toBeRequired();
+    expect(dialog.getByLabelText(/^수정 사유/)).toBeRequired();
+    expect(dialog.getByLabelText(/^연락처/)).not.toBeRequired();
+    expect(dialog.getAllByText('필수')).toHaveLength(2);
     expect(dialog.queryByText('선택')).not.toBeInTheDocument();
   });
 
@@ -430,15 +430,15 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     const sent: Sent[] = [];
     enter(detailApi({ sent }));
     const { user, dialog } = await openModal('수정');
-    await user.clear(dialog.getByLabelText('이름'));
-    await user.type(dialog.getByLabelText('이름'), '김농장');
+    await user.clear(dialog.getByLabelText(/^이름/));
+    await user.type(dialog.getByLabelText(/^이름/), '김농장');
 
     await user.click(dialog.getByRole('button', { name: '저장' }));
 
-    expect(dialog.getByLabelText('수정 사유')).toHaveAccessibleDescription(REQUIRED);
+    expect(dialog.getByLabelText(/^수정 사유/)).toHaveAccessibleDescription(REQUIRED);
     expect(posts(sent, 'PATCH')).toHaveLength(0);
 
-    await user.type(dialog.getByLabelText('수정 사유'), '이름 정정');
+    await user.type(dialog.getByLabelText(/^수정 사유/), '이름 정정');
     await user.click(dialog.getByRole('button', { name: '저장' }));
 
     await waitFor(() => expect(posts(sent, 'PATCH')).toHaveLength(1));
@@ -475,9 +475,8 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       enter(detailApi({ detail: () => json(200, member) }));
       const { dialog } = await openModal(button);
 
-      const critical = 'seed-action-button--variant_criticalSolid';
       const confirmButton = dialog.getByRole('button', { name: confirm });
-      expect(confirmButton.classList.contains(critical)).toBe(danger);
+      expect(confirmButton.getAttribute('data-variant') === 'destructive').toBe(danger);
     },
   );
 
@@ -485,8 +484,9 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     enter(detailApi());
     const { dialog } = await openModal('임시 비밀번호 발급');
 
-    expect(dialog.getByRole('button', { name: '발급' })).not.toHaveClass(
-      'seed-action-button--variant_criticalSolid',
+    expect(dialog.getByRole('button', { name: '발급' })).not.toHaveAttribute(
+      'data-variant',
+      'destructive',
     );
   });
 
@@ -517,7 +517,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       KIM,
       async () => {
         const { user, dialog } = await openModal('수정');
-        await user.type(dialog.getByLabelText('수정 사유'), '연락처 확인');
+        await user.type(dialog.getByLabelText(/^수정 사유/), '연락처 확인');
         await user.click(dialog.getByRole('button', { name: '저장' }));
       },
     ],
@@ -528,7 +528,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
 
       await act();
 
-      expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
+      expect(await screen.findByText('처리했어요')).toBeVisible();
       await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
       await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
       await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
@@ -553,7 +553,8 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(dialog.getByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     await user.click(retry);
 
-    await within(dialog.getByLabelText(/^지역(\(선택\))?$/)).findByRole('option', { name: '경북' });
+    await user.click(dialog.getByRole('combobox', { name: /^지역(\(선택\))?$/ }));
+    await screen.findByRole('option', { name: '경북' });
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
@@ -584,7 +585,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
 
     await confirmReason('정지', '정지 사유', '정지');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 
@@ -596,7 +597,7 @@ describe('회원 상세 /admin/members/:id 처리', () => {
 
     await confirmReason('정지', '정지 사유', '정지');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.CONFLICT_RETRY);
+    expect(await screen.findByText(MESSAGES.CONFLICT_RETRY)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(posts(sent)).toHaveLength(1);
   });
@@ -609,7 +610,7 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
 
   async function fillGrade(lockedUntil: string) {
     const { user, dialog } = await openModal('등급 지정');
-    await user.selectOptions(dialog.getByLabelText('등급'), 'BEST');
+    await choose(user, dialog.getByRole('combobox', { name: '등급' }), '최우수');
     fireEvent.change(dialog.getByLabelText('만료일'), { target: { value: lockedUntil } });
     await user.type(dialog.getByLabelText('지정 사유'), '우수 활동 확인');
     return { user, dialog };
@@ -619,7 +620,8 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
     enter(detailApi());
     const { dialog } = await openModal('등급 지정');
 
-    expect(dialog.getByLabelText('등급')).toHaveProperty('name', 'gradeCode');
+    expect(dialog.getByRole('combobox', { name: '등급' })).toBeVisible();
+    expect(screen.getByRole('dialog').querySelector('[name="gradeCode"]')).not.toBeNull();
     expect(dialog.getByLabelText('만료일')).toHaveProperty('name', 'lockedUntil');
     expect(dialog.getByLabelText('지정 사유')).toHaveProperty('name', 'reason');
   });
@@ -631,7 +633,9 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
 
     await user.click(dialog.getByRole('button', { name: '지정' }));
 
-    expect(dialog.getByLabelText('만료일')).toHaveAccessibleDescription(LOCKED_UNTIL_MESSAGE);
+    expect(dialog.getByLabelText('만료일')).toHaveAccessibleDescription(
+      '만료일은 오늘 다음 날 이후로 고르세요.',
+    );
     expect(posts(sent, 'PUT')).toHaveLength(0);
 
     fireEvent.change(dialog.getByLabelText('만료일'), {
@@ -651,7 +655,7 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
 
     await user.click(dialog.getByRole('button', { name: '지정' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
+    expect(await screen.findByText('처리했어요')).toBeVisible();
     expect(posts(sent, 'PUT')[0]?.body).toEqual({
       gradeCode: 'BEST',
       lockedUntil,
@@ -673,7 +677,11 @@ describe('회원 상세 /admin/members/:id 등급 지정', () => {
       await user.click(dialog.getByRole('button', { name: '지정' }));
 
       await waitFor(() =>
-        expect(dialog.getByLabelText(label)).toHaveAccessibleDescription(message),
+        expect(
+          label === '등급'
+            ? dialog.getByRole('combobox', { name: label })
+            : dialog.getByLabelText(label),
+        ).toHaveAccessibleDescription(message),
       );
     },
   );
@@ -732,7 +740,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
 
     await confirmReason('임시 비밀번호 발급', '발급 사유', '발급', '비밀번호 분실 문의');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 
@@ -746,7 +754,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
 
   it('[MEM-11] Given 발급 성공, When 결과 화면이 보이는 동안, Then mutation 캐시 어디에도 임시 비밀번호가 없다', async () => {
@@ -789,7 +797,7 @@ describe('회원 상세 /admin/members/:id 임시 비밀번호 발급', () => {
 
       await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '복사' }));
 
-      expect(await screen.findByRole('alert')).toHaveTextContent(COPY_FAILED);
+      expect(await screen.findByText(COPY_FAILED)).toBeVisible();
     },
   );
 });
@@ -886,7 +894,7 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
 
     await dismissWith('본인 확인 실패');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('처리했어요');
+    expect(await screen.findByText('처리했어요')).toBeVisible();
     expect(posts(sent, 'DELETE')[0]).toMatchObject({
       url: '/api/admin/members/12/password-reset-request',
       body: { reason: '본인 확인 실패' },
@@ -901,8 +909,9 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
     expect(dialog.getByText(DISMISS_NOTICE)).toBeVisible();
     expect(dialog.getByLabelText('무시 사유')).toBeVisible();
     expect(dialog.getByRole('button', { name: '무시' })).toBeVisible();
-    expect(dialog.getByRole('button', { name: '무시' })).not.toHaveClass(
-      'seed-action-button--variant_criticalSolid',
+    expect(dialog.getByRole('button', { name: '무시' })).not.toHaveAttribute(
+      'data-variant',
+      'destructive',
     );
   });
 
@@ -916,7 +925,7 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
 
     await dismissWith('본인 확인 실패');
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(MESSAGES.INVALID_STATE);
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
   });
 
@@ -926,7 +935,7 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
 
     await dismissWith('본인 확인 실패');
 
-    await screen.findByRole('status');
+    expect(await screen.findByText('처리했어요')).toBeVisible();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'members'] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'member', 12] });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'memberHistory', 12] });

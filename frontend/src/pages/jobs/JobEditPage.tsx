@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -16,7 +17,6 @@ import { AttachmentField, type AttachmentItem } from '../../components/Attachmen
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { PageHeader } from '../../components/PageHeader';
-import { CARD, FORM_PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
@@ -32,6 +32,7 @@ import {
   type CurrentCodes,
   type JobFormValues,
 } from './JobFormFields';
+import { FormColumn } from './FormColumn';
 import { JobNotFound } from './JobNotFound';
 import { isEntityId } from '../../lib/ids';
 
@@ -274,38 +275,39 @@ function JobEditForm({
 
   return (
     <>
-      <form
-        ref={formRef}
-        aria-label="공고 수정"
-        noValidate
-        onSubmit={submit}
-        className={`${CARD} gap-6`}
-      >
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <JobFormFields form={form} restricted={restricted} current={currentCodes(job)} />
-        <AttachmentField
-          label="사진"
-          mark="optional"
-          listLabel="사진 목록"
-          items={items}
-          disabled={photoBusy}
-          onPick={pick}
-          onRemove={removeItem}
-        />
-        <div className="flex gap-2">
-          <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
-            취소
-          </Button>
-          <Button
-            pending={update.isPending}
-            type="submit"
-            size="lg"
-            className="flex-1"
-            disabled={unchanged || update.isPending || photoBusy}
-          >
-            저장
-          </Button>
-        </div>
+      <form ref={formRef} aria-label="공고 수정" noValidate onSubmit={submit}>
+        <VStack gap={6}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <JobFormFields
+            form={form}
+            restricted={restricted}
+            current={currentCodes(job)}
+            photos={
+              <AttachmentField
+                label="사진"
+                mark="optional"
+                listLabel="사진 목록"
+                items={items}
+                disabled={photoBusy}
+                onPick={pick}
+                onRemove={removeItem}
+              />
+            }
+          />
+          <HStack gap={2} justify="end">
+            <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
+              취소
+            </Button>
+            <Button
+              pending={update.isPending}
+              type="submit"
+              size="lg"
+              disabled={unchanged || update.isPending || photoBusy}
+            >
+              저장
+            </Button>
+          </HStack>
+        </VStack>
       </form>
       {leaveGuard}
     </>
@@ -348,8 +350,8 @@ function JobEditContent({ id }: { id: number }) {
 export function JobEditPage() {
   const { id } = useParams();
   return (
-    <div className={FORM_PAGE}>
+    <FormColumn>
       {id !== undefined && isEntityId(id) ? <JobEditContent id={Number(id)} /> : <JobNotFound />}
-    </div>
+    </FormColumn>
   );
 }

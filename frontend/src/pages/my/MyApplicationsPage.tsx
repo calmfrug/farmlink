@@ -1,5 +1,10 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useCancelApplication } from '../../api/hooks/useApplications';
 import {
   useDispute,
@@ -16,8 +21,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays, todayKst } from '../../lib/date';
@@ -54,27 +59,19 @@ function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => 
     <Modal
       title="지원을 취소할까요?"
       description={
-        <>
-          <span className="block">취소한 지원은 되돌릴 수 없어요.</span>
-          {item.status === 'ACCEPTED' && (
-            <span className="mt-2 block">{ACCEPTED_CANCEL_NOTICE}</span>
-          )}
-        </>
+        item.status === 'ACCEPTED'
+          ? `취소한 지원은 되돌릴 수 없어요. ${ACCEPTED_CANCEL_NOTICE}`
+          : '취소한 지원은 되돌릴 수 없어요.'
       }
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={cancel.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={cancel.isPending}
-          onClick={() => cancel.mutate({ applicationId: item.id }, { onSettled: onClose })}
-        >
-          지원 취소
-        </Button>
-      }
+      action={{
+        label: '지원 취소',
+        destructive: true,
+        pending: cancel.isPending,
+        onAction: () => cancel.mutate({ applicationId: item.id }, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -82,41 +79,44 @@ function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => 
 function Contact({ item }: { item: ApplicationView }) {
   const contact = contactOf(item.status, item.poster?.phone);
   if (contact.kind === 'tel') {
-    return (
-      <a href={`tel:${contact.phone}`} className={LINK}>
-        {contact.phone}
-      </a>
-    );
+    return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
   }
-  return contact.text === '미등록' ? <span className="text-text-sub">연락처 미등록</span> : null;
+  return contact.text === '미등록' ? <Text color="secondary">연락처 미등록</Text> : null;
 }
 
 function StatusNote({ item }: { item: ApplicationView }) {
   if (item.status === 'REJECTED' && item.rejectReason) {
-    return <p className="text-text-sub">{item.rejectReason}</p>;
+    return (
+      <Text as="p" color="secondary">
+        {item.rejectReason}
+      </Text>
+    );
   }
   if (item.status === 'CANCELED' && item.canceledBy) {
     const reason = item.cancelReason ? `: ${item.cancelReason}` : '';
-    return <p className="text-text-sub">{`${CANCELED_BY[item.canceledBy]} 취소${reason}`}</p>;
+    return <Text as="p" color="secondary">{`${CANCELED_BY[item.canceledBy]} 취소${reason}`}</Text>;
   }
   if (item.status === 'APPLIED' && item.responseDeadline != null) {
     const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
     const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
-    return <p className="text-sm text-text-sub">{`${until}까지 답이 없으면 취소돼요`}</p>;
+    return (
+      <Text
+        as="p"
+        type="body"
+        size="sm"
+        color="secondary"
+      >{`${until}까지 답이 없으면 취소돼요`}</Text>
+    );
   }
   return null;
 }
 
 function Review({ item }: { item: ApplicationView }) {
   if (item.myReviewWritten) {
-    return <span className="text-text-sub">평가 완료</span>;
+    return <Text color="secondary">평가 완료</Text>;
   }
   if (item.reviewable) {
-    return (
-      <Link to={`/applications/${item.id}/review`} className={LINK}>
-        평가
-      </Link>
-    );
+    return <Link href={`/applications/${item.id}/review`}>평가</Link>;
   }
   return null;
 }
@@ -163,42 +163,49 @@ function Schedules({ applicationId }: { applicationId: number }) {
   }
   const close = () => setPending(null);
   return (
-    <div className="flex flex-col gap-3">
-      <ul aria-label="근무일" className="flex flex-col gap-2">
+    <VStack gap={3}>
+      <List aria-label="근무일">
         {schedules.data.map((schedule) => (
-          <li key={schedule.id} className="flex flex-wrap items-center gap-3">
-            <span className="tabular-nums">{schedule.workDate}</span>
-            <Badge {...ATTENDANCE[schedule.attendance]} />
-            <ScheduleNotes schedule={schedule} />
-            {schedule.checkinAvailable && (
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setPending({ kind: 'checkIn', schedule })}
-              >
-                출근 신고
-              </Button>
-            )}
-            {schedule.disputable && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPending({ kind: 'dispute', schedule })}
-              >
-                이의 제기
-              </Button>
-            )}
-          </li>
+          <ListItem
+            key={schedule.id}
+            label={
+              <HStack gap={3} wrap="wrap" align="center">
+                <Text>{schedule.workDate}</Text>
+                <Badge {...ATTENDANCE[schedule.attendance]} />
+                <ScheduleNotes schedule={schedule} />
+                {schedule.checkinAvailable && (
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => setPending({ kind: 'checkIn', schedule })}
+                  >
+                    출근 신고
+                  </Button>
+                )}
+                {schedule.disputable && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPending({ kind: 'dispute', schedule })}
+                  >
+                    이의 제기
+                  </Button>
+                )}
+              </HStack>
+            }
+          />
         ))}
-      </ul>
-      <p className="text-sm text-text-sub">{SCHEDULE_NOTICE}</p>
+      </List>
+      <Text as="p" type="body" size="sm" color="secondary">
+        {SCHEDULE_NOTICE}
+      </Text>
       {pending?.kind === 'checkIn' && (
         <CheckInModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
       )}
       {pending?.kind === 'dispute' && (
         <DisputeModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
       )}
-    </div>
+    </VStack>
   );
 }
 
@@ -213,28 +220,28 @@ function ApplicationRow({
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
   return (
     <>
-      <tr>
-        <Td>
-          <Link to={`/jobs/${item.job.id}`} className={LINK}>
-            {item.job.title}
-          </Link>
+      <TableRow>
+        <Td wrap>
+          <Link href={`/jobs/${item.job.id}`}>{item.job.title}</Link>
         </Td>
         <Td>
-          <div className="flex flex-wrap items-center gap-2">
-            <span>{item.poster?.name ?? '-'}</span>
+          <HStack gap={2} align="center">
+            <Text>{item.poster?.name ?? '-'}</Text>
             <Contact item={item} />
-          </div>
+          </HStack>
         </Td>
-        <Td>{`${item.job.firstWorkDate}~${item.job.lastWorkDate}`}</Td>
-        <Td>{formatMonthDays(item.workDates)}</Td>
-        <Td>{formatWon(item.job.dailyWage)}</Td>
-        <Td>
-          <Badge {...APPLICATION_STATUS[item.status]} />
-          <StatusNote item={item} />
+        <Td numeric>{`${item.job.firstWorkDate}~${item.job.lastWorkDate}`}</Td>
+        <Td wrap>{formatMonthDays(item.workDates)}</Td>
+        <Td numeric>{formatWon(item.job.dailyWage)}</Td>
+        <Td wrap>
+          <VStack gap={1}>
+            <Badge {...APPLICATION_STATUS[item.status]} />
+            <StatusNote item={item} />
+          </VStack>
         </Td>
-        <Td>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
+        <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
         <Td>
-          <div className="flex flex-wrap items-center gap-2">
+          <HStack gap={2} align="center">
             {actions.cancel && (
               <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
                 취소
@@ -251,15 +258,15 @@ function ApplicationRow({
               </Button>
             )}
             <Review item={item} />
-          </div>
+          </HStack>
         </Td>
-      </tr>
+      </TableRow>
       {open && actions.schedules && (
-        <tr>
+        <TableRow>
           <Td colSpan={COLUMNS.length}>
             <Schedules applicationId={item.id} />
           </Td>
-        </tr>
+        </TableRow>
       )}
     </>
   );
@@ -293,7 +300,7 @@ function ApplicationList({
   }
   const pastLastPage = applications.data.content.length === 0;
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       {!pastLastPage && (
         <Table columns={COLUMNS}>
           {applications.data.content.map((item) => (
@@ -301,11 +308,11 @@ function ApplicationList({
           ))}
         </Table>
       )}
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -323,23 +330,24 @@ export function MyApplicationsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="내 지원" />
-      <Select
-        label="상태"
-        name="status"
-        size="medium"
-        className="w-48"
-        value={query.values.status ?? ''}
-        onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
-      >
-        <option value="">전체</option>
-        {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
+      <HStack>
+        <Select
+          label="상태"
+          name="status"
+          size="medium"
+          value={query.values.status ?? ''}
+          onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
+        >
+          <option value="">전체</option>
+          {Object.entries(APPLICATION_STATUS).map(([value, { label }]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </Select>
+      </HStack>
       {request.kind === 'ready' && (
         <ApplicationList
           params={Object.fromEntries(request.params)}
@@ -348,6 +356,6 @@ export function MyApplicationsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

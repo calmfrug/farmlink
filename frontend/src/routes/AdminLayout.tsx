@@ -1,13 +1,7 @@
-import { Link, Outlet, useMatch } from 'react-router-dom';
-import {
-  SideNavigationContent,
-  SideNavigationHeader,
-  SideNavigationItem,
-  SideNavigationItemLabel,
-  SideNavigationProvider,
-  SideNavigationRoot,
-} from '../../seed-design/ui/side-navigation';
-import { TopBar } from './TopBar';
+import { SideNav, SideNavHeading, SideNavItem, SideNavSection } from '@astryxdesign/core/SideNav';
+import { matchPath, Outlet, useLocation } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
+import { AppFrame } from './AppFrame';
 
 const ADMIN_MENU = [
   { to: '/admin', label: '대시보드' },
@@ -21,48 +15,43 @@ const ADMIN_MENU = [
   { to: '/admin/batch', label: '배치' },
 ] as const;
 
-function MenuItem({ to, label }: { to: string; label: string }) {
-  const current = useMatch({ path: to, end: to === '/admin' }) !== null;
+function AdminSection() {
+  const { pathname } = useLocation();
   return (
-    <SideNavigationItem asChild current={current} className="max-md:w-auto max-md:shrink-0">
-      <Link to={to}>
-        <SideNavigationItemLabel>{label}</SideNavigationItemLabel>
-      </Link>
-    </SideNavigationItem>
+    <SideNavSection title="관리자 메뉴" isHeaderHidden>
+      {ADMIN_MENU.map((item) => (
+        <SideNavItem
+          key={item.to}
+          label={item.label}
+          href={item.to}
+          isSelected={matchPath({ path: item.to, end: item.to === '/admin' }, pathname) !== null}
+        />
+      ))}
+    </SideNavSection>
+  );
+}
+
+function AdminSideNav() {
+  return (
+    <SideNav aria-label="관리자 메뉴" header={<SideNavHeading heading="관리자" />}>
+      <AdminSection />
+    </SideNav>
   );
 }
 
 export function AdminShell() {
+  const auth = useAuth();
+  const isAdmin = auth.status === 'member' && auth.me.memberType === 'ADMIN';
   return (
-    <>
-      <TopBar />
+    <AppFrame
+      sideNav={isAdmin ? <AdminSideNav /> : undefined}
+      mobileExtra={isAdmin ? <AdminSection /> : undefined}
+    >
       <Outlet />
-    </>
+    </AppFrame>
   );
 }
 
 export function AdminLayout() {
-  return (
-    <>
-      <div className="flex flex-col md:flex-row">
-        <aside className="bg-bg-layer-default shadow-[0_1px_0_var(--seed-color-stroke-neutral-muted)] md:sticky md:top-16 md:h-[calc(100vh-4rem)] md:w-60 md:shrink-0 md:shadow-[1px_0_0_var(--seed-color-stroke-neutral-muted)]">
-          <SideNavigationProvider>
-            <SideNavigationRoot aria-label="관리자 메뉴" className="max-md:h-auto max-md:w-full">
-              <SideNavigationHeader className="flex items-center text-lg font-bold text-fg-neutral max-md:hidden">
-                관리자
-              </SideNavigationHeader>
-              <SideNavigationContent className="gap-0.5 max-md:flex-row max-md:overflow-x-auto max-md:overflow-y-hidden max-md:pb-2 max-md:[mask-image:none]">
-                {ADMIN_MENU.map((item) => (
-                  <MenuItem key={item.to} to={item.to} label={item.label} />
-                ))}
-              </SideNavigationContent>
-            </SideNavigationRoot>
-          </SideNavigationProvider>
-        </aside>
-        <main className="w-full min-w-0 max-w-[1152px] flex-1 px-4 md:px-6">
-          <Outlet />
-        </main>
-      </div>
-    </>
-  );
+  return <Outlet />;
 }

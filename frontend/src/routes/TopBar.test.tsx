@@ -89,6 +89,15 @@ function enter(path: string, session: Session, handle: ApiHandler) {
   return renderAt({ path, session, routes: <AppRoutes />, handle });
 }
 
+function stubNarrowScreen() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
 async function clickLogout() {
   const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
   await userEvent.click(await within(nav).findByRole('button', { name: /^(김농부|관리자)$/ }));
@@ -118,6 +127,37 @@ describe('상단 바 로그아웃', () => {
     expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
   });
 
+  it('(ID 없음) Given 좁은 화면의 로그인 상태, When 전체 메뉴의 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다', async () => {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.setAttribute('open', '');
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.removeAttribute('open');
+    };
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const { fetchMock } = enter('/my', 'USER', loggingOut());
+
+    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+    await userEvent.click(await within(nav).findByRole('button', { name: '메뉴' }));
+    const list = within(await screen.findByRole('navigation', { name: '전체 메뉴' }));
+    await userEvent.click(list.getByText('로그아웃'));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+    expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
+    await userEvent.click(await within(nav).findByRole('button', { name: '메뉴' }));
+    expect(
+      await within(await screen.findByRole('navigation', { name: '전체 메뉴' })).findByRole(
+        'link',
+        { name: '로그인' },
+      ),
+    ).toBeVisible();
+  });
+
   it('(ID 없음) Given 로그인 상태, When [로그아웃] 뒤 화면이 자리 잡음, Then GET /api/auth/csrf는 로그아웃 뒤 정확히 1번이다 (6절 CSRF 토큰 처리 3번)', async () => {
     const { fetchMock } = enter('/my', 'USER', loggingOut());
 
@@ -138,6 +178,7 @@ describe('상단 바 로그아웃', () => {
     await flushQueryNotifications();
     expect(client.getQueryData(meQueryKey)).toBeNull();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
 
   it('(ID 없음) Given 로그인 상태 ADMIN이 /admin에 있음, When [로그아웃] 뒤 me 재조회가 401, Then /login?next=로 이동하지 않고 /jobs에 비로그인 상태다', async () => {
@@ -314,10 +355,28 @@ describe('상단 바 로그아웃', () => {
 
     await clickLogout();
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '잠시 문제가 생겼어요. 다시 시도해 주세요.',
-    );
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(currentLocation()).toBe('/my');
     expect(screen.getByRole('button', { name: '김농부' })).toBeVisible();
+  });
+});
+
+describe('상단 바 me 조회 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-02] Given 좁은 화면에서 me를 한 번도 받지 못하고 500, When 렌더, Then 로고만 보이고 [메뉴] 버튼이 없다', async () => {
+    stubNarrowScreen();
+    enter('/jobs', 'pending', ({ url }) =>
+      url === '/api/members/me'
+        ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
+        : undefined,
+    );
+
+    const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+
+    expect(within(nav).getByRole('link', { name: 'farmlink' })).toBeVisible();
+    await waitFor(() => expect(within(nav).queryByRole('button', { name: '메뉴' })).toBeNull());
   });
 });

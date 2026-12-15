@@ -1,3 +1,5 @@
+import { VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { useId, useState, type FormEvent } from 'react';
 import {
   useAssignGrade,
@@ -22,7 +24,6 @@ import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
-import { addDays, todayKst } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
 import { GRADE } from '../../lib/labels';
 import { useForm, type Form } from '../../lib/useForm';
@@ -188,71 +189,67 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
       closeDisabled={update.isPending}
       onClose={onClose}
       actions={
-        <Button
-          pending={update.isPending}
-          type="submit"
-          form={formId}
-          className="flex-1"
-          disabled={update.isPending}
-        >
+        <Button pending={update.isPending} type="submit" form={formId} disabled={update.isPending}>
           저장
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input
-          label="이름"
-          mark="required"
-          name="name"
-          value={form.values.name}
-          disabled={update.isPending}
-          onChange={(event) => form.change('name', event.target.value)}
-          onBlur={() => form.blur('name')}
-          error={form.errors.name}
-        />
-        <PhoneField
-          label="연락처"
-          name="phone"
-          value={form.values.phone}
-          disabled={update.isPending}
-          onValueChange={(phone) => form.change('phone', phone)}
-          onBlur={() => form.blur('phone')}
-          error={form.errors.phone}
-        />
-        <div className="flex flex-col gap-4">
-          <Select
-            label="지역"
-            name="regionCode"
-            value={form.values.regionCode}
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Input
+            label="이름"
+            mark="required"
+            name="name"
+            value={form.values.name}
             disabled={update.isPending}
-            onChange={(event) => form.change('regionCode', event.target.value)}
-            error={form.errors.regionCode}
-          >
-            <option value="">선택하지 않음</option>
-            {regions.data?.map((region) => (
-              <option key={region.code} value={region.code}>
-                {region.codeName}
-              </option>
-            ))}
-            {inactiveRegion !== null && (
-              <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+            onChange={(event) => form.change('name', event.target.value)}
+            onBlur={() => form.blur('name')}
+            error={form.errors.name}
+          />
+          <PhoneField
+            label="연락처"
+            name="phone"
+            value={form.values.phone}
+            disabled={update.isPending}
+            onValueChange={(phone) => form.change('phone', phone)}
+            onBlur={() => form.blur('phone')}
+            error={form.errors.phone}
+          />
+          <VStack gap={4}>
+            <Select
+              label="지역"
+              name="regionCode"
+              value={form.values.regionCode}
+              disabled={update.isPending}
+              onChange={(event) => form.change('regionCode', event.target.value)}
+              error={form.errors.regionCode}
+            >
+              <option value="">선택하지 않음</option>
+              {regions.data?.map((region) => (
+                <option key={region.code} value={region.code}>
+                  {region.codeName}
+                </option>
+              ))}
+              {inactiveRegion !== null && (
+                <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
+              )}
+            </Select>
+            {regions.isError && (
+              <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
             )}
-          </Select>
-          {regions.isError && (
-            <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
-          )}
-        </div>
-        <Textarea
-          label="수정 사유"
-          mark="required"
-          name="reason"
-          value={form.values.reason}
-          disabled={update.isPending}
-          onChange={(event) => form.change('reason', event.target.value)}
-          onBlur={() => form.blur('reason')}
-          error={form.errors.reason}
-        />
+          </VStack>
+          <Textarea
+            label="수정 사유"
+            mark="required"
+            name="reason"
+            value={form.values.reason}
+            disabled={update.isPending}
+            onChange={(event) => form.change('reason', event.target.value)}
+            onBlur={() => form.blur('reason')}
+            error={form.errors.reason}
+          />
+        </VStack>
       </form>
     </Modal>
   );
@@ -287,55 +284,50 @@ export function GradeModal({ member, onClose }: ModalProps) {
       closeDisabled={assign.isPending}
       onClose={onClose}
       actions={
-        <Button
-          pending={assign.isPending}
-          type="submit"
-          form={formId}
-          className="flex-1"
-          disabled={assign.isPending}
-        >
+        <Button pending={assign.isPending} type="submit" form={formId} disabled={assign.isPending}>
           지정
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Select
-          label="등급"
-          name="gradeCode"
-          value={form.values.gradeCode}
-          disabled={assign.isPending}
-          onChange={(event) => form.change('gradeCode', event.target.value)}
-          onBlur={() => form.blur('gradeCode')}
-          error={form.errors.gradeCode}
-        >
-          <option value="">선택하세요</option>
-          {Object.entries(GRADE).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </Select>
-        <Input
-          label="만료일"
-          name="lockedUntil"
-          type="date"
-          min={addDays(todayKst(), 1)}
-          value={form.values.lockedUntil}
-          disabled={assign.isPending}
-          onChange={(event) => form.change('lockedUntil', event.target.value)}
-          onBlur={() => form.blur('lockedUntil')}
-          error={form.errors.lockedUntil}
-        />
-        <Textarea
-          label="지정 사유"
-          name="reason"
-          value={form.values.reason}
-          disabled={assign.isPending}
-          onChange={(event) => form.change('reason', event.target.value)}
-          onBlur={() => form.blur('reason')}
-          error={form.errors.reason}
-        />
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Select
+            label="등급"
+            name="gradeCode"
+            value={form.values.gradeCode}
+            disabled={assign.isPending}
+            onChange={(event) => form.change('gradeCode', event.target.value)}
+            onBlur={() => form.blur('gradeCode')}
+            error={form.errors.gradeCode}
+          >
+            <option value="">선택하세요</option>
+            {Object.entries(GRADE).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Input
+            label="만료일"
+            name="lockedUntil"
+            type="date"
+            value={form.values.lockedUntil}
+            disabled={assign.isPending}
+            onChange={(event) => form.change('lockedUntil', event.target.value)}
+            onBlur={() => form.blur('lockedUntil')}
+            error={form.errors.lockedUntil}
+          />
+          <Textarea
+            label="지정 사유"
+            name="reason"
+            value={form.values.reason}
+            disabled={assign.isPending}
+            onChange={(event) => form.change('reason', event.target.value)}
+            onBlur={() => form.blur('reason')}
+            error={form.errors.reason}
+          />
+        </VStack>
       </form>
     </Modal>
   );
@@ -364,15 +356,11 @@ export function ResetPasswordModal({ member, onClose }: ModalProps) {
         description={TEMPORARY_NOTICE}
         cancelLabel="닫기"
         onClose={onClose}
-        actions={
-          <Button className="flex-1" onClick={() => void copy()}>
-            복사
-          </Button>
-        }
+        actions={<Button onClick={() => void copy()}>복사</Button>}
       >
-        <p className="mt-4 select-all rounded-xl bg-bg px-4 py-3 font-mono text-lg text-text">
+        <Text as="p" type="code">
           {temporaryPassword}
-        </p>
+        </Text>
       </Modal>
     );
   }

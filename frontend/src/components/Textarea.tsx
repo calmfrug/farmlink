@@ -1,17 +1,29 @@
-import { TextField } from '@seed-design/react';
-import { useState, type ComponentPropsWithoutRef } from 'react';
-import { Field } from './Field';
+import { TextArea } from '@astryxdesign/core/TextArea';
+import { useState, type ChangeEvent, type FocusEvent } from 'react';
+import { fieldLabel } from './Field';
 
-type TextareaProps = Omit<ComponentPropsWithoutRef<'textarea'>, 'id' | 'className'> & {
+type TextareaProps = {
   label: string;
+  name?: string;
+  value?: string;
+  defaultValue?: string;
+  onChange?: (event: ChangeEvent<HTMLTextAreaElement>) => void;
+  onBlur?: (event: FocusEvent<HTMLTextAreaElement>) => void;
   error?: string | null;
   hint?: string;
   className?: string;
   mark?: 'required' | 'optional';
+  disabled?: boolean;
+  readOnly?: boolean;
+  placeholder?: string;
+  rows?: number;
+  maxLength?: number;
+  'aria-describedby'?: string;
 };
 
 export function Textarea({
   label,
+  name,
   error,
   hint,
   className,
@@ -19,37 +31,37 @@ export function Textarea({
   value,
   defaultValue,
   onChange,
+  onBlur,
+  disabled,
+  readOnly,
+  placeholder,
+  rows,
+  maxLength,
   'aria-describedby': describedBy,
-  ...rest
 }: TextareaProps) {
-  const [typed, setTyped] = useState(String(defaultValue ?? ''));
-  const current = value === undefined ? typed : String(value);
+  const [typed, setTyped] = useState(defaultValue ?? '');
+  const invalid = error !== undefined && error !== null && error !== '';
   return (
-    <Field
-      label={label}
-      error={error}
-      hint={hint}
-      className={className}
-      mark={mark}
-      describedBy={describedBy}
-      count={
-        rest.maxLength === undefined ? undefined : { current: current.length, max: rest.maxLength }
-      }
-    >
-      {(control) => (
-        <TextField.Root size="large" variant="outline">
-          <TextField.Textarea
-            {...rest}
-            {...control}
-            value={value}
-            defaultValue={defaultValue}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              onChange?.(event);
-            }}
-          />
-        </TextField.Root>
-      )}
-    </Field>
+    <TextArea
+      label={fieldLabel(label, mark)}
+      htmlName={name}
+      value={value ?? typed}
+      onChange={(next, event) => {
+        setTyped(next);
+        onChange?.(event);
+      }}
+      onBlur={onBlur}
+      description={hint !== undefined && hint !== '' && !invalid ? hint : undefined}
+      status={invalid ? { type: 'error', message: error } : undefined}
+      containerClassName={className}
+      isRequired={mark === 'required'}
+      isDisabled={disabled}
+      isReadOnly={readOnly}
+      placeholder={placeholder}
+      rows={rows}
+      maxLength={maxLength}
+      htmlMaxLength={maxLength}
+      aria-describedby={describedBy}
+    />
   );
 }

@@ -1,3 +1,5 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMarkPaid, useSettlements, type SettlementView } from '../../api/hooks/useSettlements';
@@ -8,8 +10,8 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { Segmented } from '../../components/Segmented';
@@ -48,16 +50,11 @@ function PaidModal({ item, onClose }: { item: SettlementView; onClose: () => voi
       cancelLabel="닫기"
       closeDisabled={markPaid.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={markPaid.isPending}
-          className="flex-1"
-          disabled={markPaid.isPending}
-          onClick={() => markPaid.mutate(item.id, { onSettled: onClose })}
-        >
-          표시
-        </Button>
-      }
+      action={{
+        label: '표시',
+        pending: markPaid.isPending,
+        onAction: () => markPaid.mutate(item.id, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -73,17 +70,17 @@ function SettlementRow({
 }) {
   const counterpart = role === 'WORKER' ? item.poster : item.worker;
   return (
-    <tr>
-      <Td>{item.jobTitle}</Td>
+    <TableRow>
+      <Td wrap>{item.jobTitle}</Td>
       <Td>{counterpart.name}</Td>
-      <Td>{formatWon(item.dailyWage)}</Td>
-      <Td>{`${item.workDays}일`}</Td>
-      <Td>{formatWon(item.amount)}</Td>
+      <Td numeric>{formatWon(item.dailyWage)}</Td>
+      <Td numeric>{`${item.workDays}일`}</Td>
+      <Td numeric>{formatWon(item.amount)}</Td>
       <Td>
         <Badge {...SETTLEMENT_STATUS[item.status]} />
       </Td>
-      <Td>{item.paidAt === null ? '-' : formatDateTime(item.paidAt)}</Td>
-      <Td>{formatDateTime(item.createdAt)}</Td>
+      <Td numeric>{item.paidAt === null ? '-' : formatDateTime(item.paidAt)}</Td>
+      <Td numeric>{formatDateTime(item.createdAt)}</Td>
       <Td>
         {canMarkPaid(role, item.status) && (
           <Button variant="secondary" size="sm" onClick={() => onPaid(item)}>
@@ -91,7 +88,7 @@ function SettlementRow({
           </Button>
         )}
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -119,7 +116,7 @@ function SettlementList({
     return <EmptyState message="정산 내역이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       {settlements.data.content.length > 0 && (
         <Table
           columns={[
@@ -139,11 +136,11 @@ function SettlementList({
           ))}
         </Table>
       )}
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={settlements.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {paying !== null && <PaidModal item={paying} onClose={() => setPaying(null)} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -162,9 +159,9 @@ export function SettlementsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="정산" />
-      <div className="flex flex-wrap items-end gap-4">
+      <HStack gap={4} wrap="wrap" align="end">
         <Segmented
           label="정산 구분"
           options={TABS}
@@ -175,7 +172,6 @@ export function SettlementsPage() {
           label="상태"
           name="status"
           size="medium"
-          className="w-48"
           value={query.values.status ?? ''}
           onChange={(event) => setSearch(changeFilters(search, { status: event.target.value }))}
         >
@@ -186,7 +182,7 @@ export function SettlementsPage() {
             </option>
           ))}
         </Select>
-      </div>
+      </HStack>
       {request.kind === 'ready' && (
         <SettlementList
           params={{ ...Object.fromEntries(request.params), as: role }}
@@ -195,6 +191,6 @@ export function SettlementsPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

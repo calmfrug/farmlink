@@ -206,7 +206,7 @@ describe('알림 /my/notifications', () => {
       await userEvent.click(await rowOf(UNREAD_ITEM.message));
 
       await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
-      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
     },
   );
 
@@ -227,7 +227,7 @@ describe('알림 /my/notifications', () => {
     const sent: Sent[] = [];
     const { fetchMock } = enter(notificationsApi({ count: 2, sent }));
     const button = await screen.findByRole('button', { name: '모두 읽음' });
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
     const countBefore = requestsOf(fetchMock).filter((r) => r.endsWith('/unread-count')).length;
     const listBefore = sent.filter((r) => r.method === 'GET' && r.url.includes('?')).length;
 
@@ -253,7 +253,7 @@ describe('알림 /my/notifications', () => {
     await waitFor(() =>
       expect(requestsOf(fetchMock)).toContain('GET /api/notifications/unread-count'),
     );
-    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[NOT-01] Given 읽음 요청 200 뒤 목록 재조회가 끝나지 않음, When 행 클릭, Then 재조회를 기다리지 않고 이동한다', async () => {
@@ -280,7 +280,7 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(requestsOf(fetchMock)).toContain('POST /api/notifications/1/read'));
     await userEvent.click(second);
 
-    expect(second).toBeDisabled();
+    expect(second).toHaveAttribute('aria-disabled', 'true');
     expect(requestsOf(fetchMock).filter((r) => r.startsWith('POST'))).toEqual([
       'POST /api/notifications/1/read',
     ]);
@@ -294,7 +294,7 @@ describe('알림 /my/notifications', () => {
     await waitFor(() =>
       expect(requestsOf(fetchMock)).toContain('GET /api/notifications/unread-count'),
     );
-    await waitFor(() => expect(button).toBeEnabled());
+    await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'));
   });
 
   it('[NOT-01] Given 0건, When 렌더, Then "알림이 없어요."다', async () => {

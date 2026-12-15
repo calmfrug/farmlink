@@ -1,5 +1,6 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
 import { useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useWithdraw, type WithdrawRequest } from '../../api/hooks/useMe';
 import { Button } from '../../components/Button';
@@ -46,15 +47,13 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
   if (blocked !== null) {
     return (
       <Modal title={TITLE} description={blocked} cancelLabel="닫기" onClose={onClose}>
-        <ul className="mt-4 flex flex-col gap-2">
+        <VStack gap={2} hAlign="start">
           {CLEANUP_LINKS.map((link) => (
-            <li key={link.to}>
-              <Link to={link.to} className="font-medium text-fg-brand underline underline-offset-2">
-                {link.label}
-              </Link>
-            </li>
+            <Link key={link.to} href={link.to}>
+              {link.label}
+            </Link>
           ))}
-        </ul>
+        </VStack>
       </Modal>
     );
   }
@@ -71,25 +70,26 @@ function WithdrawModal({ onClose }: { onClose: () => void }) {
           type="submit"
           form={formId}
           variant="danger"
-          className="flex-1"
           disabled={withdraw.isPending}
         >
           탈퇴하기
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Input
-          label="비밀번호"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          value={form.values.password}
-          onChange={(event) => form.change('password', event.target.value)}
-          onBlur={() => form.blur('password')}
-          error={form.errors.password}
-        />
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Input
+            label="비밀번호"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            value={form.values.password}
+            onChange={(event) => form.change('password', event.target.value)}
+            onBlur={() => form.blur('password')}
+            error={form.errors.password}
+          />
+        </VStack>
       </form>
     </Modal>
   );
@@ -99,9 +99,11 @@ export function WithdrawSection() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant="danger" className="self-start" onClick={() => setOpen(true)}>
-        탈퇴
-      </Button>
+      <HStack justify="end">
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          탈퇴
+        </Button>
+      </HStack>
       {open && <WithdrawModal onClose={() => setOpen(false)} />}
     </>
   );

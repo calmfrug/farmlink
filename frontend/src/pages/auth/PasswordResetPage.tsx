@@ -1,5 +1,7 @@
 import { useId, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { Text } from '@astryxdesign/core/Text';
 import {
   useRequestPasswordReset,
   type PasswordResetRequest,
@@ -7,8 +9,8 @@ import {
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
+import { PagePanel, Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { CARD, FORM_PAGE, LINK } from '../../components/styles';
 import { useForm } from '../../lib/useForm';
 import { emailRule, required, type Rules } from '../../lib/validation';
 
@@ -19,11 +21,7 @@ const INTRO =
 const DONE = '요청을 받았어요. 관리자가 확인하면 가입한 연락처로 임시 비밀번호를 알려요.';
 
 function BackToLogin() {
-  return (
-    <Link to="/login" className={`${LINK} text-sm`}>
-      로그인으로 돌아가기
-    </Link>
-  );
+  return <Link href="/login">로그인으로 돌아가기</Link>;
 }
 
 export function PasswordResetPage() {
@@ -41,41 +39,47 @@ export function PasswordResetPage() {
   }
 
   return (
-    <section className={FORM_PAGE}>
-      <PageHeader title="비밀번호 재설정 요청" titleId={titleId} />
-      {request.isSuccess ? (
-        <div className={`${CARD} gap-6`}>
-          <p className="text-sm text-fg-neutral">{DONE}</p>
-          <BackToLogin />
-        </div>
-      ) : (
-        <>
-          <p className="text-sm text-fg-neutral-muted">{INTRO}</p>
-          <form aria-labelledby={titleId} noValidate onSubmit={submit} className={`${CARD} gap-6`}>
-            {form.formError !== null && <FormErrorBox message={form.formError} />}
-            <Input
-              label="이메일"
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={form.values.email}
-              onChange={(event) => form.change('email', event.target.value)}
-              onBlur={() => form.blur('email')}
-              error={form.errors.email}
-            />
-            <Button
-              pending={request.isPending}
-              type="submit"
-              size="lg"
-              className="w-full"
-              disabled={request.isPending}
-            >
-              재설정 요청
-            </Button>
-          </form>
-          <BackToLogin />
-        </>
-      )}
-    </section>
+    <Page width="form">
+      <VStack as="section" gap={6}>
+        <PageHeader title="비밀번호 재설정 요청" titleId={titleId} />
+        {request.isSuccess ? (
+          <PagePanel>
+            <Text>{DONE}</Text>
+            <BackToLogin />
+          </PagePanel>
+        ) : (
+          <>
+            <PagePanel>
+              <Text color="secondary">{INTRO}</Text>
+              <form aria-labelledby={titleId} noValidate onSubmit={submit}>
+                <VStack gap={4}>
+                  {form.formError !== null && <FormErrorBox message={form.formError} />}
+                  <Input
+                    label="이메일"
+                    name="email"
+                    type="email"
+                    autoComplete="email"
+                    value={form.values.email}
+                    onChange={(event) => form.change('email', event.target.value)}
+                    onBlur={() => form.blur('email')}
+                    error={form.errors.email}
+                  />
+                  <Button
+                    pending={request.isPending}
+                    type="submit"
+                    size="lg"
+                    width="100%"
+                    disabled={request.isPending}
+                  >
+                    재설정 요청
+                  </Button>
+                </VStack>
+              </form>
+            </PagePanel>
+            <BackToLogin />
+          </>
+        )}
+      </VStack>
+    </Page>
   );
 }

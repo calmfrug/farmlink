@@ -1,4 +1,5 @@
-import { Pagination as SeedPagination } from '../../seed-design/ui/pagination';
+import { Pagination as AstryxPagination } from '@astryxdesign/core/Pagination';
+import type { MouseEvent } from 'react';
 
 type PaginationProps = { page: number; totalPages: number; onChange: (page: number) => void };
 
@@ -8,23 +9,23 @@ export function Pagination({ page: requested, totalPages, onChange }: Pagination
   }
   const page = Math.min(Math.max(requested, 1), totalPages);
 
-  function selectCurrentWhenBeyondLast(event: React.MouseEvent<HTMLElement>): void {
-    const label =
+  function selectCurrentWhenBeyondLast(event: MouseEvent<HTMLElement>): void {
+    const current =
       event.target instanceof HTMLElement
-        ? event.target.closest('button')?.getAttribute('aria-label')
+        ? event.target.closest('button')?.getAttribute('aria-current')
         : null;
-    if (requested !== page && label === String(page)) {
+    if (requested !== page && current === 'page') {
       onChange(page);
     }
   }
 
   return (
-    <SeedPagination
+    <AstryxPagination
       page={page}
       totalPages={totalPages}
-      onPageChange={(next) => onChange(next)}
+      onChange={onChange}
       onClick={selectCurrentWhenBeyondLast}
-      showSinglePage
+      label="페이지"
     />
   );
 }

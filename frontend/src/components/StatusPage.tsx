@@ -1,15 +1,20 @@
-import { Link } from 'react-router-dom';
-import { ResultSection } from '../../seed-design/ui/result-section';
+import { Center } from '@astryxdesign/core/Center';
+import { VStack } from '@astryxdesign/core/Layout';
+import { EmptyState } from '@astryxdesign/core/EmptyState';
+import { LinkButton } from './Button';
 
 type StatusPageProps = { title: string; link: { to: string; label: string } };
 
 export function StatusPage({ title, link }: StatusPageProps) {
   return (
-    <ResultSection
-      size="large"
-      title={title}
-      titleAs="h1"
-      primaryActionProps={{ asChild: true, children: <Link to={link.to}>{link.label}</Link> }}
-    />
+    <Center>
+      <VStack paddingBlock={10}>
+        <EmptyState
+          title={title}
+          headingLevel={1}
+          actions={<LinkButton to={link.to}>{link.label}</LinkButton>}
+        />
+      </VStack>
+    </Center>
   );
 }

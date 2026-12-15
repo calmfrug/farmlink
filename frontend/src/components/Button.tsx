@@ -1,24 +1,24 @@
-import type { ComponentPropsWithRef } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
-import { ActionButton } from '../../seed-design/ui/action-button';
+import {
+  Button as AstryxButton,
+  type ButtonProps as AstryxButtonProps,
+} from '@astryxdesign/core/Button';
 
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost';
-type ButtonSize = 'sm' | 'md' | 'lg';
+type ButtonStyle = { variant?: ButtonVariant; size?: AstryxButtonProps['size'] };
 
-type ButtonStyle = { variant?: ButtonVariant; size?: ButtonSize };
-
-type ButtonProps = Omit<ComponentPropsWithRef<'button'>, 'color'> &
-  ButtonStyle & { pending?: boolean };
+type ButtonProps = Omit<
+  AstryxButtonProps,
+  'label' | 'variant' | 'size' | 'isDisabled' | 'isLoading' | 'children' | 'href' | 'as'
+> &
+  ButtonStyle & { children: string; pending?: boolean; disabled?: boolean };
 
 const VARIANT = {
-  primary: 'brandSolid',
-  secondary: 'neutralWeak',
-  danger: 'criticalSolid',
-  outline: 'neutralOutline',
+  primary: 'primary',
+  secondary: 'secondary',
+  danger: 'destructive',
+  outline: 'secondary',
   ghost: 'ghost',
 } as const;
-
-const SIZE = { sm: 'small', md: 'medium', lg: 'large' } as const;
 
 export function Button({
   variant = 'primary',
@@ -26,17 +26,18 @@ export function Button({
   type = 'button',
   pending = false,
   disabled = false,
+  children,
   ...rest
 }: ButtonProps) {
   return (
-    <ActionButton
+    <AstryxButton
       {...rest}
       type={type}
+      label={children}
       variant={VARIANT[variant]}
-      size={SIZE[size]}
-      loading={pending}
-      disabled={disabled || pending}
-      aria-busy={pending ? true : undefined}
+      size={size}
+      isLoading={pending}
+      isDisabled={disabled}
     />
   );
 }
@@ -44,12 +45,17 @@ export function Button({
 export function LinkButton({
   variant = 'primary',
   size = 'md',
+  to,
   children,
-  ...rest
-}: LinkProps & ButtonStyle) {
+  className,
+}: ButtonStyle & { to: string; children: string; className?: string }) {
   return (
-    <ActionButton asChild variant={VARIANT[variant]} size={SIZE[size]}>
-      <Link {...rest}>{children}</Link>
-    </ActionButton>
+    <AstryxButton
+      href={to}
+      label={children}
+      variant={VARIANT[variant]}
+      size={size}
+      className={className}
+    />
   );
 }

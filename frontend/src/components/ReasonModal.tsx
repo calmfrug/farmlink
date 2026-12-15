@@ -1,3 +1,4 @@
+import { VStack } from '@astryxdesign/core/VStack';
 import { useId, type FormEvent } from 'react';
 import { showsInForm } from '../lib/errors';
 import { useForm } from '../lib/useForm';
@@ -76,24 +77,25 @@ export function ReasonModal({
           type="submit"
           form={formId}
           variant={destructive ? 'danger' : 'primary'}
-          className="flex-1"
           disabled={pending}
         >
           {confirmLabel}
         </Button>
       }
     >
-      <form id={formId} noValidate onSubmit={submit} className="mt-4 flex flex-col gap-4">
-        {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Textarea
-          label={label}
-          name="reason"
-          value={form.values.reason}
-          disabled={pending}
-          onChange={(event) => form.change('reason', event.target.value)}
-          onBlur={() => form.blur('reason')}
-          error={form.errors.reason}
-        />
+      <form id={formId} noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          {form.formError !== null && <FormErrorBox message={form.formError} />}
+          <Textarea
+            label={label}
+            name="reason"
+            value={form.values.reason}
+            disabled={pending}
+            onChange={(event) => form.change('reason', event.target.value)}
+            onBlur={() => form.blur('reason')}
+            error={form.errors.reason}
+          />
+        </VStack>
       </form>
     </Modal>
   );

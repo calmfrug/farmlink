@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
@@ -11,7 +15,6 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { BLOCK_ACTIVE } from '../../lib/labels';
@@ -65,36 +68,33 @@ function FilterForm({
   }
 
   return (
-    <form
-      aria-label="차단 검색"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-wrap items-end gap-3"
-    >
-      <Input
-        label="회원 번호"
-        name="memberId"
-        inputMode="numeric"
-        size="medium"
-        className="w-40"
-        value={form.values.memberId}
-        onChange={(event) => form.change('memberId', event.target.value)}
-        onBlur={() => form.blur('memberId')}
-        error={form.errors.memberId}
-      />
-      <Select
-        label="상태"
-        name="active"
-        size="medium"
-        className="w-40"
-        value={form.values.active}
-        onChange={(event) => form.change('active', event.target.value)}
-      >
-        <option value="">전체</option>
-        <option value="true">{BLOCK_ACTIVE.true.label}</option>
-        <option value="false">{BLOCK_ACTIVE.false.label}</option>
-      </Select>
-      <Button type="submit">검색</Button>
+    <form aria-label="차단 검색" noValidate onSubmit={submit}>
+      <PagePanel label="검색 조건">
+        <HStack gap={3} align="end" wrap="wrap">
+          <Input
+            label="회원 번호"
+            name="memberId"
+            inputMode="numeric"
+            size="medium"
+            value={form.values.memberId}
+            onChange={(event) => form.change('memberId', event.target.value)}
+            onBlur={() => form.blur('memberId')}
+            error={form.errors.memberId}
+          />
+          <Select
+            label="상태"
+            name="active"
+            size="medium"
+            value={form.values.active}
+            onChange={(event) => form.change('active', event.target.value)}
+          >
+            <option value="">전체</option>
+            <option value="true">{BLOCK_ACTIVE.true.label}</option>
+            <option value="false">{BLOCK_ACTIVE.false.label}</option>
+          </Select>
+          <Button type="submit">검색</Button>
+        </HStack>
+      </PagePanel>
     </form>
   );
 }
@@ -122,17 +122,15 @@ function ReleaseModal({ block, onClose }: { block: Block; onClose: () => void })
 
 function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void }) {
   return (
-    <tr>
+    <TableRow>
       <Td>{block.memberA.name}</Td>
       <Td>{block.memberB.name}</Td>
-      <Td>{block.reason}</Td>
+      <Td wrap>{block.reason}</Td>
       <Td>
         {block.reportId == null ? (
           '-'
         ) : (
-          <Link to={`/admin/reports/${block.reportId}`} className={LINK}>
-            {block.reportId}
-          </Link>
+          <Link href={`/admin/reports/${block.reportId}`}>{block.reportId}</Link>
         )}
       </Td>
       <Td>{block.blockedBy.name}</Td>
@@ -142,7 +140,7 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
       </Td>
       <Td>{dateOrDash(block.releasedAt)}</Td>
       <Td>{block.releasedBy?.name ?? '-'}</Td>
-      <Td>{block.releaseReason ?? '-'}</Td>
+      <Td wrap>{block.releaseReason ?? '-'}</Td>
       <Td>
         {block.active && (
           <Button variant="outline" size="sm" onClick={onRelease}>
@@ -150,7 +148,7 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
           </Button>
         )}
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -175,17 +173,17 @@ function BlockList({
     return <EmptyState message="조건에 맞는 차단이 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {blocks.data.content.map((block) => (
           <BlockRow key={block.id} block={block} onRelease={() => setReleasing(block)} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={blocks.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {releasing !== null && <ReleaseModal block={releasing} onClose={() => setReleasing(null)} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -204,7 +202,7 @@ export function AdminBlocksPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="차단 목록" />
       <FilterForm
         key={`${query.values['memberId'] ?? ''}|${query.values['active'] ?? ''}`}
@@ -212,6 +210,6 @@ export function AdminBlocksPage() {
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
       <BlockList params={params} page={query.page} onPage={changePage} />
-    </div>
+    </Page>
   );
 }

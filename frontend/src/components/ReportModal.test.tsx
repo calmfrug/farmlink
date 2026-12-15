@@ -33,7 +33,8 @@ function enter(handle: ApiHandler, ids: Ids = { targetId: 12 }) {
 
 async function fill(user: ReturnType<typeof userEvent.setup>, content = REPORT_CONTENT) {
   const dialog = within(await screen.findByRole('dialog'));
-  await user.selectOptions(await dialog.findByRole('combobox', { name: '사유 유형' }), 'NO_SHOW');
+  await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+  await user.click(await screen.findByRole('option', { name: '노쇼' }));
   await user.type(dialog.getByLabelText('신고 내용'), content);
   return dialog;
 }
@@ -45,10 +46,13 @@ describe('신고 모달', () => {
 
   it('[RPT-01] Given 모달 열림, When 사유 유형 선택 열기, Then GET /api/codes/REPORT_REASON의 코드가 보인다', async () => {
     enter(reportApi());
+    const user = userEvent.setup();
     const dialog = within(await screen.findByRole('dialog'));
 
-    expect(await dialog.findByRole('option', { name: '노쇼' })).toBeVisible();
-    expect(dialog.getByRole('option', { name: '폭언' })).toBeVisible();
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+
+    expect(await screen.findByRole('option', { name: '노쇼' })).toBeVisible();
+    expect(screen.getByRole('option', { name: '폭언' })).toBeVisible();
   });
 
   it('[RPT-01] Given 사유 유형 코드 조회가 500, When 모달 열림, Then 오류와 [다시 시도]가 보이고 모달의 [신고하기]는 비활성이며 요청하지 않는다', async () => {
@@ -61,7 +65,7 @@ describe('신고 모달', () => {
       await dialog.findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
     ).toBeVisible();
     const submit = dialog.getByRole('button', { name: '신고하기' });
-    expect(submit).toBeDisabled();
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     await user.click(submit);
     expect(sent).toHaveLength(0);
   });
@@ -71,7 +75,7 @@ describe('신고 모달', () => {
     const sent: SentReport[] = [];
     enter(reportApi({ sent }));
     const dialog = within(await screen.findByRole('dialog'));
-    await dialog.findByRole('option', { name: '노쇼' });
+    await dialog.findByRole('combobox', { name: '사유 유형' });
 
     await user.click(dialog.getByRole('button', { name: '신고하기' }));
 
@@ -121,11 +125,13 @@ describe('신고 모달', () => {
   });
 
   it('[RPT-01] Given 신고 모달, When 사유 목록 조회, Then "부적절한 글"이 "기타" 앞에 보인다', async () => {
+    const user = userEvent.setup();
     enter(reportApi());
     const dialog = within(await screen.findByRole('dialog'));
 
-    await dialog.findByRole('option', { name: '부적절한 글' });
-    const names = dialog.getAllByRole('option').map((option) => option.textContent);
+    await user.click(await dialog.findByRole('combobox', { name: '사유 유형' }));
+    await screen.findByRole('option', { name: '부적절한 글' });
+    const names = screen.getAllByRole('option').map((option) => option.textContent);
     expect(names.indexOf('부적절한 글')).toBeGreaterThan(-1);
     expect(names.indexOf('부적절한 글')).toBeLessThan(names.indexOf('기타'));
   });

@@ -1,6 +1,10 @@
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminJobs } from '../../api/hooks/useAdminJobs';
 import type { JobCard } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
@@ -11,7 +15,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { JOB_STATUS } from '../../lib/labels';
@@ -46,48 +49,43 @@ function FilterForm({
   }
 
   return (
-    <form
-      aria-label="공고 검색"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-wrap items-end gap-3"
-    >
-      <Input
-        label="검색어"
-        name="keyword"
-        size="medium"
-        className="w-56"
-        placeholder="제목"
-        value={values.keyword}
-        onChange={(event) => setValues({ ...values, keyword: event.target.value })}
-      />
-      <Select
-        label="상태"
-        name="status"
-        size="medium"
-        className="w-40"
-        value={values.status}
-        onChange={(event) => setValues({ ...values, status: event.target.value })}
-      >
-        <option value={ALL}>전체</option>
-        {Object.entries(JOB_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
-      <Button type="submit">검색</Button>
+    <form aria-label="공고 검색" noValidate onSubmit={submit}>
+      <PagePanel label="검색 조건">
+        <HStack gap={3} align="end" wrap="wrap">
+          <Input
+            label="검색어"
+            name="keyword"
+            size="medium"
+            placeholder="제목"
+            value={values.keyword}
+            onChange={(event) => setValues({ ...values, keyword: event.target.value })}
+          />
+          <Select
+            label="상태"
+            name="status"
+            size="medium"
+            value={values.status}
+            onChange={(event) => setValues({ ...values, status: event.target.value })}
+          >
+            <option value={ALL}>전체</option>
+            {Object.entries(JOB_STATUS).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Button type="submit">검색</Button>
+        </HStack>
+      </PagePanel>
     </form>
   );
 }
 
 function JobRow({ job }: { job: JobCard }) {
   return (
-    <tr>
-      <Td>
-        <Link to={`/admin/jobs/${job.id}`} className={LINK}>
-          {job.title ?? '-'}
-        </Link>
+    <TableRow>
+      <Td wrap>
+        <Link href={`/admin/jobs/${job.id}`}>{job.title ?? '-'}</Link>
       </Td>
       <Td>
         <Badge {...JOB_STATUS[job.status]} />
@@ -95,7 +93,7 @@ function JobRow({ job }: { job: JobCard }) {
       <Td>{job.posterName ?? '-'}</Td>
       <Td>{job.firstWorkDate ?? '-'}</Td>
       <Td>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -119,16 +117,16 @@ function JobList({
     return <EmptyState message="조건에 맞는 공고가 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {jobs.data.content.map((job) => (
           <JobRow key={job.id} job={job} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -153,7 +151,7 @@ export function AdminJobsPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="공고 목록" />
       <FilterForm
         key={`${status}|${query.values['keyword'] ?? ''}`}
@@ -161,6 +159,6 @@ export function AdminJobsPage() {
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
       <JobList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />
-    </div>
+    </Page>
   );
 }

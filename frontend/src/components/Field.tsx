@@ -1,4 +1,6 @@
-import { Field as SeedField } from '@seed-design/react';
+import { Field as AstryxField } from '@astryxdesign/core/Field';
+import { HStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { useId, type ReactNode } from 'react';
 
 type FieldProps = {
@@ -12,20 +14,19 @@ type FieldProps = {
   children: (control: { id: string; 'aria-describedby': string | undefined }) => ReactNode;
 };
 
+const OPTIONAL_MARK = '(선택)';
+
 function joinIds(...ids: (string | undefined)[]): string | undefined {
   const joined = ids.filter((id) => id !== undefined && id !== '').join(' ');
   return joined === '' ? undefined : joined;
 }
 
+export function fieldLabel(label: string, mark: 'required' | 'optional' | undefined): string {
+  return mark === 'optional' ? `${label}${OPTIONAL_MARK}` : label;
+}
+
 export function FieldAction({ children }: { children: ReactNode }) {
-  return (
-    <SeedField.Root className="w-fit shrink-0">
-      <SeedField.Header aria-hidden="true" className="invisible px-0">
-        <SeedField.Label>&nbsp;</SeedField.Label>
-      </SeedField.Header>
-      <div className="flex gap-2">{children}</div>
-    </SeedField.Root>
-  );
+  return <HStack gap={2}>{children}</HStack>;
 }
 
 export function Field({
@@ -41,18 +42,18 @@ export function Field({
   const id = useId();
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
-  const labelFor = { htmlFor: id };
   const invalid = error !== undefined && error !== null && error !== '';
   const hintShown = hint !== undefined && hint !== '' && !invalid;
   return (
-    <SeedField.Root invalid={invalid} required={mark === 'required'} className={className}>
-      <SeedField.Header className="px-0">
-        <SeedField.Label {...labelFor}>
-          {label}
-          {mark === 'required' && <SeedField.RequiredIndicator />}
-          {mark === 'optional' && <SeedField.IndicatorText>(선택)</SeedField.IndicatorText>}
-        </SeedField.Label>
-      </SeedField.Header>
+    <AstryxField
+      label={fieldLabel(label, mark)}
+      inputID={id}
+      isRequired={mark === 'required'}
+      description={hintShown ? hint : undefined}
+      descriptionID={hintId}
+      status={invalid ? { type: 'error', message: error, messageID: errorId } : undefined}
+      className={className}
+    >
       {children({
         id,
         'aria-describedby': joinIds(
@@ -61,13 +62,11 @@ export function Field({
           invalid ? errorId : undefined,
         ),
       })}
-      {(hintShown || invalid || count !== undefined) && (
-        <SeedField.Footer className="px-0">
-          {hintShown && <SeedField.Description id={hintId}>{hint}</SeedField.Description>}
-          {invalid && <SeedField.ErrorMessage id={errorId}>{error}</SeedField.ErrorMessage>}
-          {count !== undefined && <SeedField.CharacterCount {...count} />}
-        </SeedField.Footer>
+      {count !== undefined && (
+        <Text type="body" size="sm" color="secondary">
+          {`${count.current}/${count.max}`}
+        </Text>
       )}
-    </SeedField.Root>
+    </AstryxField>
   );
 }

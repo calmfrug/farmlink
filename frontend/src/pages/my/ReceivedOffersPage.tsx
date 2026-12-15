@@ -1,5 +1,9 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import {
   useAcceptOffer,
   useDeclineOffer,
@@ -11,10 +15,10 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterChips } from '../../components/FilterChips';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
@@ -53,16 +57,11 @@ function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void })
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={accept.isPending}
-          className="flex-1"
-          disabled={accept.isPending}
-          onClick={() => accept.mutate(item.id, { onSettled: onClose })}
-        >
-          수락
-        </Button>
-      }
+      action={{
+        label: '수락',
+        pending: accept.isPending,
+        onAction: () => accept.mutate(item.id, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -76,17 +75,12 @@ function DeclineModal({ item, onClose }: { item: JobOffer; onClose: () => void }
       cancelLabel="닫기"
       closeDisabled={decline.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={decline.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={decline.isPending}
-          onClick={() => decline.mutate(item.id, { onSettled: onClose })}
-        >
-          거절
-        </Button>
-      }
+      action={{
+        label: '거절',
+        destructive: true,
+        pending: decline.isPending,
+        onAction: () => decline.mutate(item.id, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -94,39 +88,43 @@ function DeclineModal({ item, onClose }: { item: JobOffer; onClose: () => void }
 function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
   const { job, poster } = item;
   return (
-    <tr>
-      <Td>
-        <Link to={`/jobs/${job.id}`} className={LINK}>
-          {job.title}
-        </Link>
-        <p className="text-fg-neutral-muted">{job.regionName}</p>
+    <TableRow>
+      <Td wrap>
+        <VStack gap={1}>
+          <Link href={`/jobs/${job.id}`}>{job.title}</Link>
+          <Text as="p" color="secondary">
+            {job.regionName}
+          </Text>
+        </VStack>
       </Td>
       <Td>
         {poster === null || poster === undefined ? (
           '-'
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            <span>{poster.name}</span>
+          <HStack gap={2} align="center">
+            <Text>{poster.name}</Text>
             <Badge {...gradeBadge(poster.gradeCode)} />
-            <span className="tabular-nums">{formatRating(poster.avgRating)}</span>
-          </div>
+            <Text>{formatRating(poster.avgRating)}</Text>
+          </HStack>
         )}
       </Td>
       <Td>
-        <p>{`${job.firstWorkDate}~${job.lastWorkDate}`}</p>
-        <p className="text-fg-neutral-muted">{`제안한 날짜 ${formatMonthDays(item.workDates)}`}</p>
-        {item.workDates.join() !== job.workDates.join() && (
-          <p className="text-fg-neutral-muted">{`전체 작업일 ${formatMonthDays(job.workDates)}`}</p>
-        )}
+        <VStack gap={1}>
+          <Text as="p">{`${job.firstWorkDate}~${job.lastWorkDate}`}</Text>
+          <Text as="p" color="secondary">{`제안한 날짜 ${formatMonthDays(item.workDates)}`}</Text>
+          {item.workDates.join() !== job.workDates.join() && (
+            <Text as="p" color="secondary">{`전체 작업일 ${formatMonthDays(job.workDates)}`}</Text>
+          )}
+        </VStack>
       </Td>
-      <Td>{formatWon(job.dailyWage)}</Td>
-      <Td>{item.message ?? '-'}</Td>
+      <Td numeric>{formatWon(job.dailyWage)}</Td>
+      <Td wrap>{item.message ?? '-'}</Td>
       <Td>
         <Badge {...OFFER_STATUS[item.status]} />
       </Td>
-      <Td>{formatDateTime(item.offeredAt)}</Td>
+      <Td numeric>{formatDateTime(item.offeredAt)}</Td>
       <Td>
-        <div className="flex flex-wrap items-center gap-2">
+        <HStack gap={2} align="center">
           {item.status === 'OFFERED' && (
             <>
               <Button
@@ -137,9 +135,7 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
               >
                 수락
               </Button>
-              {!item.acceptable && (
-                <span className="text-fg-neutral-muted">지금은 수락할 수 없어요.</span>
-              )}
+              {!item.acceptable && <Text color="secondary">지금은 수락할 수 없어요.</Text>}
               <Button
                 variant="outline"
                 size="sm"
@@ -149,14 +145,10 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
               </Button>
             </>
           )}
-          {item.status === 'ACCEPTED' && (
-            <Link to="/my/applications" className={LINK}>
-              내 지원에서 보기
-            </Link>
-          )}
-        </div>
+          {item.status === 'ACCEPTED' && <Link href="/my/applications">내 지원에서 보기</Link>}
+        </HStack>
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -184,18 +176,18 @@ function OfferList({
   }
   const close = () => setPending(null);
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {offers.data.content.map((item) => (
           <OfferRow key={item.id} item={item} onAction={setPending} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={offers.data.totalPages} onChange={onPage} />
-      </div>
+      </HStack>
       {pending?.kind === 'accept' && <AcceptModal item={pending.item} onClose={close} />}
       {pending?.kind === 'decline' && <DeclineModal item={pending.item} onClose={close} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -213,7 +205,7 @@ export function ReceivedOffersPage() {
   }
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="받은 제안" />
       <FilterChips
         label="상태"
@@ -229,6 +221,6 @@ export function ReceivedOffersPage() {
           onPage={changePage}
         />
       )}
-    </div>
+    </Page>
   );
 }

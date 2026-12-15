@@ -1,5 +1,9 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
 import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
@@ -7,7 +11,6 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
@@ -37,17 +40,12 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
       cancelLabel="닫기"
       closeDisabled={cancel.isPending}
       onClose={onClose}
-      actions={
-        <Button
-          pending={cancel.isPending}
-          variant="danger"
-          className="flex-1"
-          disabled={cancel.isPending}
-          onClick={() => cancel.mutate(item.id, { onSettled: onClose })}
-        >
-          철회
-        </Button>
-      }
+      action={{
+        label: '철회',
+        destructive: true,
+        pending: cancel.isPending,
+        onAction: () => cancel.mutate(item.id, { onSettled: onClose }),
+      }}
     />
   );
 }
@@ -55,30 +53,32 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
 function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
   const { worker } = item;
   return (
-    <tr>
+    <TableRow>
       <Td>
         {worker === null || worker === undefined ? (
           '-'
         ) : (
-          <Link to={`/members/${worker.id}`} className={LINK}>
-            {worker.name}
-          </Link>
+          <Link href={`/members/${worker.id}`}>{worker.name}</Link>
         )}
       </Td>
       <Td>
         <Badge {...gradeBadge(worker?.gradeCode)} />
       </Td>
-      <Td>{formatRating(worker?.avgRating)}</Td>
-      <Td>{worker?.completedCount ?? 0}</Td>
-      <Td>{worker?.noShowCount90d ?? 0}</Td>
-      <Td>{item.message ?? '-'}</Td>
+      <Td numeric>{formatRating(worker?.avgRating)}</Td>
+      <Td numeric>{worker?.completedCount ?? 0}</Td>
+      <Td numeric>{worker?.noShowCount90d ?? 0}</Td>
+      <Td wrap>{item.message ?? '-'}</Td>
       <Td>{formatMonthDays(item.workDates)}</Td>
-      <Td>{formatDateTime(item.offeredAt)}</Td>
+      <Td numeric>{formatDateTime(item.offeredAt)}</Td>
       <Td>
-        <Badge {...OFFER_STATUS[item.status]} />
-        {item.status === 'CANCELED' && item.canceledBy != null && (
-          <p className="text-fg-neutral-muted">{CANCELED_BY[item.canceledBy]}</p>
-        )}
+        <VStack gap={1}>
+          <Badge {...OFFER_STATUS[item.status]} />
+          {item.status === 'CANCELED' && item.canceledBy != null && (
+            <Text as="p" color="secondary">
+              {CANCELED_BY[item.canceledBy]}
+            </Text>
+          )}
+        </VStack>
       </Td>
       <Td>
         {item.status === 'OFFERED' && (
@@ -87,7 +87,7 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
           </Button>
         )}
       </Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -119,16 +119,16 @@ export function SentOffersTab({ jobId }: { jobId: number }) {
     );
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {offers.data.content.map((item) => (
           <OfferRow key={item.id} item={item} onCancel={setCanceling} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
-      </div>
+      </HStack>
       {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
-    </div>
+    </VStack>
   );
 }

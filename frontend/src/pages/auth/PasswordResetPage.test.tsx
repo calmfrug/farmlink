@@ -101,7 +101,10 @@ describe('비밀번호 재설정 요청 화면', () => {
 
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]?.body).toEqual({ email: 'farmer@example.com' });
-    expect(screen.getByRole('button', { name: '재설정 요청' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: '재설정 요청' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     release(new Response(null, { status: 204 }));
     expect(await screen.findByText(DONE)).toBeVisible();
   });
@@ -115,8 +118,10 @@ describe('비밀번호 재설정 요청 화면', () => {
     expect(screen.queryByLabelText('이메일')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '재설정 요청' })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: '로그인으로 돌아가기' })).toBeVisible();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    const visible = (element: HTMLElement) => !element.hasAttribute('data-astryx-live-region');
+    expect(screen.queryAllByRole('status').filter(visible)).toHaveLength(0);
+    expect(screen.queryAllByRole('alert').filter(visible)).toHaveLength(0);
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
     expect(currentLocation()).toBe('/password-reset');
   });
 

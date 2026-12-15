@@ -14,15 +14,11 @@ describe('Modal', () => {
         title="공고를 삭제할까요?"
         cancelLabel="닫기"
         onClose={onClose}
-        actions={
-          <Button variant="danger" onClick={onDelete}>
-            삭제
-          </Button>
-        }
+        action={{ label: '삭제', destructive: true, onAction: onDelete }}
       />,
     );
 
-    await user.click(document.body);
+    await user.click(screen.getByRole('alertdialog'));
 
     expect(screen.getByRole('alertdialog', { name: '공고를 삭제할까요?' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
@@ -42,7 +38,7 @@ describe('Modal', () => {
       </Modal>,
     );
 
-    await user.click(document.body);
+    await user.click(screen.getByRole('dialog'));
 
     expect(screen.getByRole('dialog', { name: '사유를 입력하세요' })).toBeVisible();
     expect(onClose).not.toHaveBeenCalled();
@@ -60,5 +56,17 @@ describe('Modal', () => {
     await user.keyboard('{Escape}');
 
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('(ID 없음) Given 입력 창에 안내 문구, When 렌더, Then 창의 접근 가능한 설명이 그 문구다', () => {
+    render(
+      <Modal title="탈퇴할까요?" description="되돌릴 수 없어요." onClose={vi.fn()}>
+        <p>본문</p>
+      </Modal>,
+    );
+
+    expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toHaveAccessibleDescription(
+      '되돌릴 수 없어요.',
+    );
   });
 });

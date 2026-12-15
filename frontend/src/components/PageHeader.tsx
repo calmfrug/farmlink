@@ -1,3 +1,5 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 
 type PageHeaderProps = {
@@ -17,21 +19,32 @@ export function PageHeader({
   description,
   action,
 }: PageHeaderProps) {
+  const heading = (
+    <Heading level={1} id={titleId}>
+      {title}
+    </Heading>
+  );
   return (
-    <div className="flex flex-wrap items-end justify-between gap-4">
-      <div>
-        <div className={badgeAbove ? 'flex flex-col items-start gap-2' : 'flex items-center gap-3'}>
-          {badgeAbove && badge}
-          <h1 id={titleId} className="text-[26px] font-bold leading-[35px] text-fg-neutral">
-            {title}
-          </h1>
-          {!badgeAbove && badge}
-        </div>
-        {description !== undefined && (
-          <p className="mt-1 text-base text-fg-neutral-muted">{description}</p>
+    <HStack justify="between" align="end" wrap="wrap" gap={4}>
+      <VStack gap={1} hAlign="start">
+        {badgeAbove ? (
+          <VStack gap={2} hAlign="start">
+            {badge}
+            {heading}
+          </VStack>
+        ) : (
+          <HStack gap={3} align="center">
+            {heading}
+            {badge}
+          </HStack>
         )}
-      </div>
+        {description !== undefined && (
+          <Text type="body" color="secondary">
+            {description}
+          </Text>
+        )}
+      </VStack>
       {action}
-    </div>
+    </HStack>
   );
 }

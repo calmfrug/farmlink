@@ -99,6 +99,7 @@ describe('상단 바 알림 배지', () => {
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(link).toHaveTextContent(/^알림$/);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
 
   it('[NOT-01] Given 상단 바가 보이는 상태, When 다른 경로로 이동, Then unread-count를 다시 요청한다', async () => {

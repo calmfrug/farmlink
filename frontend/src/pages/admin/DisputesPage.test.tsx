@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { choose } from './selector';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const RECEIVED = {
@@ -68,7 +69,7 @@ describe('관리자 출근 이의 목록', () => {
       page: '0',
     });
 
-    await user.selectOptions(screen.getByLabelText('상태'), '');
+    await choose(user, screen.getByRole('combobox', { name: '상태' }), '전체');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     await vi.waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));

@@ -1,3 +1,4 @@
+import { pickOption, queryAlert } from './testHelpers';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -152,7 +153,10 @@ describe('JobSearchPage 기준 위치', () => {
 
     await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
 
-    expect(await screen.findByRole('button', { name: '위치 확인 중' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: '위치 확인 중' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(screen.queryByRole('button', { name: '내 위치에서 찾기' })).toBeNull();
   });
 
@@ -167,7 +171,10 @@ describe('JobSearchPage 기준 위치', () => {
     expect(await screen.findByText(DENIED)).toBeVisible();
     expect(urlParams()).toEqual({ sort: 'wageDesc' });
     expect(screen.getByRole('link', { name: NEAR.title })).toBeVisible();
-    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it.each([
@@ -207,11 +214,11 @@ describe('JobSearchPage 기준 위치', () => {
     const dialog = await screen.findByRole('dialog', { name: '기준 위치 고르기' });
     expect(within(dialog).getByText('지도를 눌러 기준 위치를 정하세요.')).toBeVisible();
     const apply = within(dialog).getByRole('button', { name: '이 위치로 찾기' });
-    expect(apply).toBeDisabled();
+    expect(apply).toHaveAttribute('aria-disabled', 'true');
     await screen.findByTestId('kakao-map');
     await waitFor(() => expect(fake.mapCount()).toBe(1));
     fake.clickMap(37.5123456, 127.1234567);
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => expect(apply).not.toHaveAttribute('aria-disabled', 'true'));
     await user.click(apply);
 
     await waitFor(() => expect(queryAnyDialog()).toBeNull());
@@ -250,7 +257,7 @@ describe('JobSearchPage 기준 위치', () => {
     await waitFor(() => expect(fake.mapCount()).toBe(1));
     fake.clickMap(48.85, 2.35);
     const apply = within(dialog).getByRole('button', { name: '이 위치로 찾기' });
-    await waitFor(() => expect(apply).toBeEnabled());
+    await waitFor(() => expect(apply).not.toHaveAttribute('aria-disabled', 'true'));
     await user.click(apply);
 
     expect(await screen.findByText(OUTSIDE)).toBeVisible();
@@ -289,9 +296,9 @@ describe('JobSearchPage 기준 위치', () => {
     const { fetchMock } = enter('/jobs?lat=37.5&lng=127.1&page=2');
     await screen.findByRole('link', { name: NEAR.title });
     const radius = screen.getByRole('combobox', { name: '반경' });
-    expect(radius).toHaveValue('10');
+    expect(radius).toHaveTextContent('10km');
 
-    await user.selectOptions(radius, '5km');
+    await pickOption(user, '반경', '5km');
 
     await waitFor(() => expect(urlParams()).toEqual({ lat: '37.5', lng: '127.1', radiusKm: '5' }));
     await waitFor(() =>
@@ -308,7 +315,7 @@ describe('JobSearchPage 기준 위치', () => {
     enter('/jobs');
     await screen.findByRole('link', { name: NEAR.title });
 
-    expect(screen.getByRole('combobox', { name: '반경' })).toBeDisabled();
+    expect(screen.getByRole('combobox', { name: '반경' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('[JOB-08] Given 기준 위치가 URL에 있음, When 화면을 그림, Then 칩 "반경: 10km 이내"가 보이고 [x]는 lat·lng·radiusKm와 sort=distanceAsc를 URL에서 함께 지운다', async () => {
@@ -329,15 +336,26 @@ describe('JobSearchPage 기준 위치', () => {
     enter('/jobs?sort=wageDesc');
     await screen.findByRole('link', { name: NEAR.title });
     const sort = screen.getByRole('combobox', { name: '정렬' });
-    expect(within(sort).queryByRole('option', { name: '가까운순' })).toBeNull();
+    await user.click(sort);
+    expect(
+      within(screen.getByRole('listbox', { name: '정렬' })).queryByRole('option', {
+        name: '가까운순',
+      }),
+    ).toBeNull();
+    await user.click(sort);
 
     await user.click(screen.getByRole('button', { name: '내 위치에서 찾기' }));
 
+    await user.click(sort);
     await waitFor(() =>
-      expect(within(sort).getByRole('option', { name: '가까운순' })).toBeVisible(),
+      expect(
+        within(screen.getByRole('listbox', { name: '정렬' })).getByRole('option', {
+          name: '가까운순',
+        }),
+      ).toBeVisible(),
     );
-    expect(sort).toHaveValue('wageDesc');
-    await user.selectOptions(sort, '가까운순');
+    expect(sort).toHaveTextContent('일당 높은순');
+    await user.click(screen.getByRole('option', { name: '가까운순' }));
     await waitFor(() => expect(urlParams()).toMatchObject({ sort: 'distanceAsc' }));
   });
 
@@ -346,7 +364,7 @@ describe('JobSearchPage 기준 위치', () => {
     await screen.findByRole('link', { name: NEAR.title });
 
     expect(searchRequests(fetchMock)).toEqual([{ page: '0' }]);
-    expect(screen.getByRole('combobox', { name: '정렬' })).toHaveValue('latest');
+    expect(screen.getByRole('combobox', { name: '정렬' })).toHaveTextContent('최신순');
   });
 
   it.each([
@@ -362,7 +380,7 @@ describe('JobSearchPage 기준 위치', () => {
 
       expect(searchRequests(fetchMock)).toEqual([{ page: '0' }]);
       expect(screen.queryByText(/반경:/)).toBeNull();
-      expect(screen.queryByRole('alert')).toBeNull();
+      expect(queryAlert()).toBeNull();
     },
   );
 

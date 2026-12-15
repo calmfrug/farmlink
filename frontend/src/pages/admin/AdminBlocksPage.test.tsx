@@ -191,8 +191,9 @@ describe('관리자 차단 해제', () => {
     enter(blocksApi());
     const modal = await openRelease(user);
 
-    expect(modal.getByRole('button', { name: '해제' })).not.toHaveClass(
-      'seed-action-button--variant_criticalSolid',
+    expect(modal.getByRole('button', { name: '해제' })).not.toHaveAttribute(
+      'data-variant',
+      'destructive',
     );
   });
 

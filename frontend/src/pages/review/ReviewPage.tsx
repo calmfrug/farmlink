@@ -1,3 +1,5 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -10,9 +12,9 @@ import { Button } from '../../components/Button';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RequiredGroup } from '../../components/RequiredGroup';
-import { FORM_PAGE } from '../../components/styles';
 import { StarRating } from '../../components/StarRating';
 import { StatusPage } from '../../components/StatusPage';
 import { Textarea } from '../../components/Textarea';
@@ -66,14 +68,20 @@ function Summary({
   counterpart: string;
 }) {
   return (
-    <section aria-label="지원 요약" className="flex flex-wrap items-center gap-4">
-      <span className="text-xl font-bold tracking-tight text-text">{application.job.title}</span>
-      <span className="text-base text-text">{counterpart}</span>
-      <Badge {...APPLICATION_STATUS[application.status]} />
-      {application.finishedAt != null && (
-        <span className="text-text-sub">{formatDateTime(application.finishedAt)}</span>
-      )}
-    </section>
+    <PagePanel label="지원 요약">
+      <HStack justify="between" align="center" gap={4} wrap="wrap">
+        <Heading level={3}>{application.job.title}</Heading>
+        <Badge {...APPLICATION_STATUS[application.status]} />
+      </HStack>
+      <HStack gap={4} wrap="wrap">
+        <Text>{counterpart}</Text>
+        {application.finishedAt != null && (
+          <Text color="secondary" hasTabularNumbers>
+            {formatDateTime(application.finishedAt)}
+          </Text>
+        )}
+      </HStack>
+    </PagePanel>
   );
 }
 
@@ -120,32 +128,34 @@ function ReviewForm({
   }
 
   return (
-    <form aria-label="평가 작성" noValidate onSubmit={submit} className="flex flex-col gap-6">
-      {effective !== 'form' && <FormErrorBox message={NOTICE[effective]} />}
-      {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <RequiredGroup label="별점" className="flex flex-col gap-2">
-        <StarRating
-          value={form.values.rating}
-          onChange={(rating) => form.change('rating', rating)}
+    <form aria-label="평가 작성" noValidate onSubmit={submit}>
+      <PagePanel>
+        {effective !== 'form' && <FormErrorBox message={NOTICE[effective]} />}
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <RequiredGroup label="별점">
+          <StarRating
+            value={form.values.rating}
+            onChange={(rating) => form.change('rating', rating)}
+            disabled={locked}
+            error={form.errors.rating}
+          />
+        </RequiredGroup>
+        <Textarea
+          label="평가 내용"
+          name="comment"
+          value={form.values.comment}
           disabled={locked}
-          error={form.errors.rating}
+          onChange={(event) => form.change('comment', event.target.value)}
+          onBlur={() => form.blur('comment')}
+          error={form.errors.comment}
         />
-      </RequiredGroup>
-      <Textarea
-        label="평가 내용"
-        name="comment"
-        value={form.values.comment}
-        disabled={locked}
-        onChange={(event) => form.change('comment', event.target.value)}
-        onBlur={() => form.blur('comment')}
-        error={form.errors.comment}
-      />
-      <div>
-        <Button pending={create.isPending} type="submit" disabled={locked}>
-          저장
-        </Button>
-      </div>
-      {leaveGuard}
+        <HStack justify="end">
+          <Button pending={create.isPending} type="submit" disabled={locked}>
+            저장
+          </Button>
+        </HStack>
+        {leaveGuard}
+      </PagePanel>
     </form>
   );
 }
@@ -177,27 +187,27 @@ function ReviewContent({ id }: { id: number }) {
     role,
   });
   return (
-    <>
+    <VStack gap={6}>
       <Summary application={application.data} counterpart={counterpart} />
       {state === 'written' ? (
-        <p className="text-text-sub">평가 완료</p>
+        <Text color="secondary">평가 완료</Text>
       ) : (
         <ReviewForm application={application.data} role={role} state={state} />
       )}
-    </>
+    </VStack>
   );
 }
 
 export function ReviewPage() {
   const { id } = useParams();
   return (
-    <div className={FORM_PAGE}>
+    <Page width="form">
       <PageHeader title="평가 작성" />
       {id !== undefined && isEntityId(id) ? (
         <ReviewContent id={Number(id)} />
       ) : (
         <ApplicationNotFound />
       )}
-    </div>
+    </Page>
   );
 }

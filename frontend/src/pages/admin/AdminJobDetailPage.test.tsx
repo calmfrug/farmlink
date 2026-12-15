@@ -162,7 +162,10 @@ describe('관리자 공고 상세 표시', () => {
     async (status) => {
       enter(detailApi({ detail: () => json(200, { ...DETAIL, status }) }));
 
-      expect(await screen.findByRole('button', { name: '내리기' })).toBeEnabled();
+      expect(await screen.findByRole('button', { name: '내리기' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      );
       expect(screen.queryByRole('button', { name: '승인' })).toBeNull();
       expect(screen.queryByRole('button', { name: '반려' })).toBeNull();
     },
@@ -194,7 +197,10 @@ describe('관리자 공고 상세 표시', () => {
       }),
     );
 
-    expect(await screen.findByRole('button', { name: '내리기' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: '내리기' })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
   });
 
   it('[JOB-04] Given 상세 404, When 렌더, Then 3절 NOT_FOUND 빈 상태와 /admin/jobs 링크다', async () => {

@@ -1,3 +1,4 @@
+import { VStack } from '@astryxdesign/core/VStack';
 import { useEffect, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AreaError } from '../AreaError';
@@ -17,7 +18,7 @@ type Loaded = { sdk: typeof kakao; map: kakao.maps.Map };
 export const MAP_LOAD_FAILED = '지도를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
 
 export function KakaoMap({ center, level, marker = null, onPick, readOnly }: KakaoMapProps) {
-  const container = useRef<HTMLDivElement>(null);
+  const container = useRef<HTMLElement>(null);
   const initial = useRef({ center, level });
   const pin = useRef<kakao.maps.Marker | null>(null);
   const latest = useRef({ onPick, readOnly });
@@ -99,13 +100,9 @@ export function KakaoMap({ center, level, marker = null, onPick, readOnly }: Kak
   }
 
   return (
-    <div>
+    <VStack gap={3}>
       {failed && <AreaError error={null} message={MAP_LOAD_FAILED} onRetry={retry} />}
-      <div
-        ref={container}
-        data-testid="kakao-map"
-        className={failed ? 'hidden' : 'h-64 w-full overflow-hidden rounded-2xl bg-bg-neutral-weak'}
-      />
-    </div>
+      <VStack ref={container} data-testid="kakao-map" width="100%" height={failed ? 0 : '16rem'} />
+    </VStack>
   );
 }

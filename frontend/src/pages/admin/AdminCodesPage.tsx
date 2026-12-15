@@ -1,3 +1,5 @@
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
 import { useState, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -16,10 +18,10 @@ import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Segmented } from '../../components/Segmented';
 import { Select } from '../../components/Select';
-import { PAGE } from '../../components/styles';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { showsInForm } from '../../lib/errors';
@@ -112,49 +114,48 @@ function CreateRow({ group }: { group: CodeGroup }) {
   }
 
   return (
-    <form aria-label="코드 추가" noValidate onSubmit={submit} className="flex flex-col gap-2">
-      {form.formError !== null && <FormErrorBox message={form.formError} />}
-      <div className="flex flex-wrap items-start gap-3">
-        <Input
-          label="코드"
-          name="code"
-          size="medium"
-          className="w-48"
-          value={form.values.code}
-          disabled={create.isPending}
-          onChange={(event) => form.change('code', event.target.value)}
-          onBlur={() => form.blur('code')}
-          error={form.errors.code}
-        />
-        <Input
-          label="코드 이름"
-          name="codeName"
-          size="medium"
-          className="w-48"
-          value={form.values.codeName}
-          disabled={create.isPending}
-          onChange={(event) => form.change('codeName', event.target.value)}
-          onBlur={() => form.blur('codeName')}
-          error={form.errors.codeName}
-        />
-        <Input
-          label="정렬 순서"
-          name="sortOrder"
-          inputMode="numeric"
-          size="medium"
-          className="w-32"
-          value={form.values.sortOrder}
-          disabled={create.isPending}
-          onChange={(event) => form.change('sortOrder', event.target.value)}
-          onBlur={() => form.blur('sortOrder')}
-          error={form.errors.sortOrder}
-        />
-        <FieldAction>
-          <Button pending={create.isPending} type="submit" disabled={create.isPending}>
-            추가
-          </Button>
-        </FieldAction>
-      </div>
+    <form aria-label="코드 추가" noValidate onSubmit={submit}>
+      <VStack gap={2}>
+        {form.formError !== null && <FormErrorBox message={form.formError} />}
+        <HStack gap={3} align="start" wrap="wrap">
+          <Input
+            label="코드"
+            name="code"
+            size="medium"
+            value={form.values.code}
+            disabled={create.isPending}
+            onChange={(event) => form.change('code', event.target.value)}
+            onBlur={() => form.blur('code')}
+            error={form.errors.code}
+          />
+          <Input
+            label="코드 이름"
+            name="codeName"
+            size="medium"
+            value={form.values.codeName}
+            disabled={create.isPending}
+            onChange={(event) => form.change('codeName', event.target.value)}
+            onBlur={() => form.blur('codeName')}
+            error={form.errors.codeName}
+          />
+          <Input
+            label="정렬 순서"
+            name="sortOrder"
+            inputMode="numeric"
+            size="medium"
+            value={form.values.sortOrder}
+            disabled={create.isPending}
+            onChange={(event) => form.change('sortOrder', event.target.value)}
+            onBlur={() => form.blur('sortOrder')}
+            error={form.errors.sortOrder}
+          />
+          <FieldAction>
+            <Button pending={create.isPending} type="submit" disabled={create.isPending}>
+              추가
+            </Button>
+          </FieldAction>
+        </HStack>
+      </VStack>
     </form>
   );
 }
@@ -206,70 +207,64 @@ function EditRow({
   }
 
   return (
-    <tr>
+    <TableRow>
       <Td>{item.code}</Td>
-      <td colSpan={EDITABLE_COLUMNS.length - 1} className="border-t border-border px-4 py-4">
-        <form
-          aria-label={`${item.code} 수정`}
-          noValidate
-          onSubmit={submit}
-          className="flex flex-col gap-2"
-        >
-          {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <div className="flex flex-wrap items-start gap-3">
-            <Input
-              label="코드 이름"
-              name="codeName"
-              size="medium"
-              className="w-48"
-              value={form.values.codeName}
-              disabled={update.isPending}
-              onChange={(event) => form.change('codeName', event.target.value)}
-              onBlur={() => form.blur('codeName')}
-              error={form.errors.codeName}
-            />
-            <Input
-              label="정렬 순서"
-              name="sortOrder"
-              inputMode="numeric"
-              size="medium"
-              className="w-32"
-              value={form.values.sortOrder}
-              disabled={update.isPending}
-              onChange={(event) => form.change('sortOrder', event.target.value)}
-              onBlur={() => form.blur('sortOrder')}
-              error={form.errors.sortOrder}
-            />
-            <Select
-              label="사용 여부"
-              name="useYn"
-              size="medium"
-              className="w-40"
-              value={form.values.useYn}
-              disabled={update.isPending}
-              onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
-            >
-              <option value="Y">{USE_YN.Y}</option>
-              <option value="N">{USE_YN.N}</option>
-            </Select>
-            <FieldAction>
-              <Button
-                pending={update.isPending}
-                type="submit"
-                variant="secondary"
-                size="sm"
+      <Td colSpan={EDITABLE_COLUMNS.length - 1}>
+        <form aria-label={`${item.code} 수정`} noValidate onSubmit={submit}>
+          <VStack gap={2}>
+            {form.formError !== null && <FormErrorBox message={form.formError} />}
+            <HStack gap={3} align="start" wrap="wrap">
+              <Input
+                label="코드 이름"
+                name="codeName"
+                size="medium"
+                value={form.values.codeName}
                 disabled={update.isPending}
+                onChange={(event) => form.change('codeName', event.target.value)}
+                onBlur={() => form.blur('codeName')}
+                error={form.errors.codeName}
+              />
+              <Input
+                label="정렬 순서"
+                name="sortOrder"
+                inputMode="numeric"
+                size="medium"
+                value={form.values.sortOrder}
+                disabled={update.isPending}
+                onChange={(event) => form.change('sortOrder', event.target.value)}
+                onBlur={() => form.blur('sortOrder')}
+                error={form.errors.sortOrder}
+              />
+              <Select
+                label="사용 여부"
+                name="useYn"
+                size="medium"
+                value={form.values.useYn}
+                disabled={update.isPending}
+                onChange={(event) => form.change('useYn', event.target.value === 'N' ? 'N' : 'Y')}
               >
-                저장
-              </Button>
-              <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
-                닫기
-              </Button>
-            </FieldAction>
-          </div>
+                <option value="Y">{USE_YN.Y}</option>
+                <option value="N">{USE_YN.N}</option>
+              </Select>
+              <FieldAction>
+                <Button
+                  pending={update.isPending}
+                  type="submit"
+                  variant="secondary"
+                  size="sm"
+                  disabled={update.isPending}
+                >
+                  저장
+                </Button>
+                <Button variant="outline" size="sm" disabled={update.isPending} onClick={onClose}>
+                  닫기
+                </Button>
+              </FieldAction>
+            </HStack>
+          </VStack>
         </form>
-      </td>
-    </tr>
+      </Td>
+    </TableRow>
   );
 }
 
@@ -287,7 +282,7 @@ function CodeRow({
     return <EditRow group={group} item={item} onClose={() => setEditing(false)} />;
   }
   return (
-    <tr>
+    <TableRow>
       <Td>{item.code}</Td>
       <Td>{item.codeName}</Td>
       <Td>{item.sortOrder}</Td>
@@ -299,7 +294,7 @@ function CodeRow({
           </Button>
         </Td>
       )}
-    </tr>
+    </TableRow>
   );
 }
 
@@ -313,7 +308,7 @@ function CodeList({ group }: { group: CodeGroup }) {
     return <AreaError error={codes.error} onRetry={() => void codes.refetch()} />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       {codes.data.length === 0 ? (
         <EmptyState message="등록된 코드가 없어요." />
       ) : (
@@ -324,7 +319,7 @@ function CodeList({ group }: { group: CodeGroup }) {
         </Table>
       )}
       {editable && <CreateRow key={group} group={group} />}
-    </div>
+    </VStack>
   );
 }
 
@@ -333,7 +328,7 @@ export function AdminCodesPage() {
   const group = groupOf(search);
 
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="공통코드" />
       <Segmented
         label="그룹"
@@ -342,6 +337,6 @@ export function AdminCodesPage() {
         onChange={(next) => setSearch({ group: next })}
       />
       <CodeList key={group} group={group} />
-    </div>
+    </Page>
   );
 }

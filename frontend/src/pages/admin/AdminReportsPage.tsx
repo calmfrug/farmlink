@@ -1,6 +1,10 @@
+import { Link } from '@astryxdesign/core/Link';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { TableRow } from '@astryxdesign/core/Table';
 import { useState, type FormEvent } from 'react';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useAdminReports, type ReportRow } from '../../api/hooks/useAdminReports';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import { AreaError } from '../../components/AreaError';
@@ -12,7 +16,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
-import { LINK, PAGE } from '../../components/styles';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
@@ -78,84 +81,77 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
   }
 
   return (
-    <form
-      aria-label="신고 검색"
-      noValidate
-      onSubmit={submit}
-      className="flex flex-wrap items-start gap-3"
-    >
-      <Select
-        label="상태"
-        name="status"
-        size="medium"
-        className="w-40"
-        value={values.status}
-        onChange={(event) => change('status', event.target.value)}
-      >
-        <option value="">전체</option>
-        {Object.entries(REPORT_STATUS).map(([value, { label }]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </Select>
-      <Select
-        label="사유 유형"
-        name="reasonType"
-        size="medium"
-        className="w-40"
-        value={values.reasonType}
-        onChange={(event) => change('reasonType', event.target.value)}
-      >
-        <option value="">전체</option>
-        {reasons.map((reason) => (
-          <option key={reason.code} value={reason.code}>
-            {reason.codeName}
-          </option>
-        ))}
-      </Select>
-      <Input
-        label="접수일 시작"
-        name="from"
-        type="date"
-        size="medium"
-        className="w-44"
-        value={values.from}
-        onChange={(event) => change('from', event.target.value)}
-      />
-      <Input
-        label="접수일 종료"
-        name="to"
-        type="date"
-        size="medium"
-        className="w-44"
-        value={values.to}
-        onChange={(event) => change('to', event.target.value)}
-        error={rangeError}
-      />
-      <FieldAction>
-        <Button type="submit">검색</Button>
-      </FieldAction>
+    <form aria-label="신고 검색" noValidate onSubmit={submit}>
+      <PagePanel label="검색 조건">
+        <HStack gap={3} align="start" wrap="wrap">
+          <Select
+            label="상태"
+            name="status"
+            size="medium"
+            value={values.status}
+            onChange={(event) => change('status', event.target.value)}
+          >
+            <option value="">전체</option>
+            {Object.entries(REPORT_STATUS).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <Select
+            label="사유 유형"
+            name="reasonType"
+            size="medium"
+            value={values.reasonType}
+            onChange={(event) => change('reasonType', event.target.value)}
+          >
+            <option value="">전체</option>
+            {reasons.map((reason) => (
+              <option key={reason.code} value={reason.code}>
+                {reason.codeName}
+              </option>
+            ))}
+          </Select>
+          <Input
+            label="접수일 시작"
+            name="from"
+            type="date"
+            size="medium"
+            value={values.from}
+            onChange={(event) => change('from', event.target.value)}
+          />
+          <Input
+            label="접수일 종료"
+            name="to"
+            type="date"
+            size="medium"
+            value={values.to}
+            onChange={(event) => change('to', event.target.value)}
+            error={rangeError}
+          />
+          <FieldAction>
+            <Button type="submit">검색</Button>
+          </FieldAction>
+        </HStack>
+      </PagePanel>
     </form>
   );
 }
 
 function ReportRowView({ report }: { report: ReportRow }) {
   return (
-    <tr>
+    <TableRow>
       <Td>
-        <Link to={`/admin/reports/${report.id}`} className={LINK}>
-          {report.id}
-        </Link>
+        <Link href={`/admin/reports/${report.id}`}>{report.id}</Link>
       </Td>
       <Td>{report.target.name}</Td>
       <Td>{report.reasonName}</Td>
-      <Td>{report.jobTitle ?? report.seekerPostTitle ?? '-'}</Td>
+      <Td wrap>{report.jobTitle ?? report.seekerPostTitle ?? '-'}</Td>
       <Td>
         <Badge {...REPORT_STATUS[report.status]} />
       </Td>
       <Td>{formatDate(report.createdAt)}</Td>
-    </tr>
+    </TableRow>
   );
 }
 
@@ -179,16 +175,16 @@ function ReportList({
     return <EmptyState message="조건에 맞는 신고가 없어요." />;
   }
   return (
-    <div className="flex flex-col gap-4">
+    <VStack gap={4}>
       <Table columns={COLUMNS}>
         {reports.data.content.map((report) => (
           <ReportRowView key={report.id} report={report} />
         ))}
       </Table>
-      <div className="flex justify-center">
+      <HStack justify="center">
         <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </HStack>
+    </VStack>
   );
 }
 
@@ -230,13 +226,13 @@ function Reports({ reasons }: { reasons: readonly CodeOption[] }) {
 export function AdminReportsPage() {
   const reasons = useCodes('REPORT_REASON');
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="신고 목록" />
       {reasons.isPending && <SkeletonRows />}
       {reasons.isError && (
         <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />
       )}
       {reasons.isSuccess && <Reports reasons={reasons.data} />}
-    </div>
+    </Page>
   );
 }

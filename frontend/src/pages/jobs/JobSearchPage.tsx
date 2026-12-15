@@ -1,7 +1,16 @@
+import { Center } from '@astryxdesign/core/Center';
+import { Grid, GridSpan } from '@astryxdesign/core/Grid';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
+import { List, ListItem } from '@astryxdesign/core/List';
+import { Section } from '@astryxdesign/core/Section';
+import { Heading, Text } from '@astryxdesign/core/Text';
+import { Thumbnail } from '@astryxdesign/core/Thumbnail';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import { useJobSearch, type JobCard, type JobSearchResult } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
@@ -13,13 +22,11 @@ import { Input } from '../../components/Input';
 import { BasePointModal } from '../../components/map/BasePointModal';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
-import { MultiChips, MultiChipsMenu } from '../../components/FilterChips';
+import { MultiChips } from '../../components/FilterChips';
 import { SkeletonRows } from '../../components/Skeleton';
-import { CARD, PAGE, TRANSITION } from '../../components/styles';
 import { useToast } from '../../components/Toast';
+import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { ButtonChip, ChipLabel, ChipSuffixIcon } from '../../../seed-design/ui/chip';
-import { IconXmarkLine } from '@karrotmarket/react-monochrome-icon';
 import { formatRating, formatWon } from '../../lib/format';
 import { GeolocationError, getCurrentPosition } from '../../lib/geolocation';
 import { JOB_STATUS, gradeBadge } from '../../lib/labels';
@@ -139,6 +146,7 @@ type FilterBarProps = {
   initial: FilterValues;
   selected: Readonly<Record<CodeKey, string[]>>;
   chips: readonly Chip[];
+  queryApplied: boolean;
   expanded: boolean;
   urlRangeError: string | null;
   serverErrors: DateFieldErrors;
@@ -164,6 +172,7 @@ function FilterBar({
   initial,
   selected,
   chips,
+  queryApplied,
   expanded,
   urlRangeError,
   serverErrors,
@@ -216,149 +225,149 @@ function FilterBar({
   }
 
   return (
-    <div
-      className={`${CARD} sticky top-14 z-20 max-h-[calc(100dvh-4.5rem)] overflow-y-auto md:top-16 md:max-h-[calc(100dvh-5rem)]`}
-    >
-      <form noValidate onSubmit={submit} className="flex w-full flex-col gap-3">
-        <div className="flex flex-wrap items-end gap-2">
-          <Select
-            label="검색 범위"
-            name="searchType"
-            size="medium"
-            className="w-32 shrink-0"
-            value={form.values.searchType}
-            onChange={(event) => form.change('searchType', event.target.value)}
-          >
-            {SEARCH_SCOPES.map((scope) => (
-              <option key={scope.value} value={scope.value}>
-                {scope.label}
-              </option>
-            ))}
-          </Select>
-          <Input
-            label="검색어"
-            name="keyword"
-            type="search"
-            size="medium"
-            maxLength={LIMITS.KEYWORD_MAX}
-            className="min-w-48 flex-1"
-            value={form.values.keyword}
-            onChange={(event) => form.change('keyword', event.target.value)}
-          />
-          <Button type="submit">검색</Button>
-        </div>
-        <MultiChips
-          label={CODE_LABELS.cropCode}
-          options={codes.cropCode}
-          selected={selected.cropCode}
-          onChange={(next) => onCodes('cropCode', next)}
-        />
-        <MultiChips
-          label={CODE_LABELS.workTypeCode}
-          options={codes.workTypeCode}
-          selected={selected.workTypeCode}
-          onChange={(next) => onCodes('workTypeCode', next)}
-        />
-        <MultiChipsMenu
-          label={CODE_LABELS.regionCode}
-          options={codes.regionCode}
-          selected={selected.regionCode}
-          onChange={(next) => onCodes('regionCode', next)}
-        />
-        <div className="flex flex-wrap items-end gap-2">
-          <Button variant="outline" disabled={basePoint.locating} onClick={basePoint.onLocate}>
-            {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
-          </Button>
-          <Button variant="outline" onClick={basePoint.onPickOnMap}>
-            지도에서 위치 고르기
-          </Button>
-          <Select
-            label="반경"
-            name="radiusKm"
-            size="medium"
-            className="w-32 shrink-0"
-            disabled={!basePoint.hasPoint}
-            value={basePoint.radius}
-            onChange={(event) => basePoint.onRadius(event.target.value)}
-          >
-            {RADIUS_OPTIONS.map((radius) => (
-              <option key={radius} value={radius}>
-                {radius}km
-              </option>
-            ))}
-          </Select>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <ButtonChip
-            type="button"
-            variant="outlineStrong"
-            aria-expanded={expanded}
-            aria-controls={CONDITIONS_ID}
-            onClick={onToggle}
-          >
-            <ChipLabel>
-              조건 검색{' '}
-              {conditionCount > 0 && <span className="ml-1 tabular-nums">{conditionCount}</span>}
-            </ChipLabel>
-          </ButtonChip>
-          {chips.map((chip) => (
-            <ButtonChip
-              type="button"
-              key={chip.text}
-              data-checked=""
-              aria-label={`${chip.text} 조건 지우기`}
-              onClick={() => onRemoveChip(chip)}
+    <PagePanel label="검색 조건">
+      <form noValidate onSubmit={submit}>
+        <VStack gap={4}>
+          <Grid columns={{ minWidth: 160 }} gap={3} align="end">
+            <Select
+              label="검색 범위"
+              name="searchType"
+              size="medium"
+              value={form.values.searchType}
+              onChange={(event) => form.change('searchType', event.target.value)}
             >
-              <ChipLabel data-checked="">{chip.text}</ChipLabel>
-              <ChipSuffixIcon asChild className="text-[var(--seed-color-fg-on-neutral-solid)]">
-                <IconXmarkLine />
-              </ChipSuffixIcon>
-            </ButtonChip>
-          ))}
-          <Button variant="ghost" size="sm" onClick={reset}>
-            초기화
-          </Button>
-        </div>
-        <div id={CONDITIONS_ID} hidden={!expanded}>
-          <div className="flex flex-wrap items-start gap-2">
-            <Input
-              label="작업일 시작"
-              name="dateFrom"
-              type="date"
-              size="medium"
-              className="w-44"
-              value={form.values.dateFrom}
-              onChange={(event) => changeDate('dateFrom', event.target.value)}
-              error={serverErrors.dateFrom}
-            />
-            <Input
-              label="작업일 종료"
-              name="dateTo"
-              type="date"
-              size="medium"
-              className="w-44"
-              value={form.values.dateTo}
-              onChange={(event) => changeDate('dateTo', event.target.value)}
-              error={rangeError ?? serverErrors.dateTo}
-            />
-            <Input
-              label="최소 일당"
-              name="minWage"
-              inputMode="numeric"
-              size="medium"
-              className="w-40"
-              value={form.values.minWage}
-              onChange={(event) => form.change('minWage', event.target.value)}
-              onBlur={() => form.blur('minWage')}
-              error={form.errors.minWage}
-            />
+              {SEARCH_SCOPES.map((scope) => (
+                <option key={scope.value} value={scope.value}>
+                  {scope.label}
+                </option>
+              ))}
+            </Select>
+            <GridSpan columns={2}>
+              <Input
+                label="검색어"
+                name="keyword"
+                type="search"
+                size="medium"
+                maxLength={LIMITS.KEYWORD_MAX}
+                value={form.values.keyword}
+                onChange={(event) => form.change('keyword', event.target.value)}
+              />
+            </GridSpan>
             <FieldAction>
-              <Button type="submit">적용</Button>
+              <Button type="submit">검색</Button>
             </FieldAction>
-          </div>
-        </div>
+          </Grid>
+          <HStack gap={2} wrap="wrap" align="end">
+            <MultiChips
+              label={CODE_LABELS.cropCode}
+              options={codes.cropCode}
+              selected={selected.cropCode}
+              onChange={(next) => onCodes('cropCode', next)}
+            />
+            <MultiChips
+              label={CODE_LABELS.workTypeCode}
+              options={codes.workTypeCode}
+              selected={selected.workTypeCode}
+              onChange={(next) => onCodes('workTypeCode', next)}
+            />
+            <MultiChips
+              label={CODE_LABELS.regionCode}
+              options={codes.regionCode}
+              selected={selected.regionCode}
+              onChange={(next) => onCodes('regionCode', next)}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              aria-expanded={expanded}
+              aria-controls={CONDITIONS_ID}
+              onClick={onToggle}
+            >
+              {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={basePoint.locating}
+              onClick={basePoint.onLocate}
+            >
+              {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={basePoint.onPickOnMap}>
+              지도에서 위치 고르기
+            </Button>
+            <Select
+              label="반경"
+              name="radiusKm"
+              size="medium"
+              disabled={!basePoint.hasPoint}
+              value={basePoint.radius}
+              onChange={(event) => basePoint.onRadius(event.target.value)}
+            >
+              {RADIUS_OPTIONS.map((radius) => (
+                <option key={radius} value={radius}>
+                  {radius}km
+                </option>
+              ))}
+            </Select>
+          </HStack>
+          <fieldset id={CONDITIONS_ID} hidden={!expanded}>
+            <VisuallyHidden as="legend">조건 검색</VisuallyHidden>
+            <Grid columns={{ minWidth: 160 }} gap={3} align="end">
+              <Input
+                label="작업일 시작"
+                name="dateFrom"
+                type="date"
+                size="medium"
+                value={form.values.dateFrom}
+                onChange={(event) => changeDate('dateFrom', event.target.value)}
+                error={serverErrors.dateFrom}
+              />
+              <Input
+                label="작업일 종료"
+                name="dateTo"
+                type="date"
+                size="medium"
+                value={form.values.dateTo}
+                onChange={(event) => changeDate('dateTo', event.target.value)}
+                error={rangeError ?? serverErrors.dateTo}
+              />
+              <Input
+                label="최소 일당"
+                name="minWage"
+                inputMode="numeric"
+                size="medium"
+                value={form.values.minWage}
+                onChange={(event) => form.change('minWage', event.target.value)}
+                onBlur={() => form.blur('minWage')}
+                error={form.errors.minWage}
+              />
+              <FieldAction>
+                <Button type="submit">적용</Button>
+              </FieldAction>
+            </Grid>
+          </fieldset>
+          {(chips.length > 0 || queryApplied || expanded) && (
+            <HStack gap={2} wrap="wrap" align="center">
+              {chips.map((chip) => (
+                <Button
+                  key={chip.text}
+                  variant="secondary"
+                  size="sm"
+                  aria-label={`${chip.text} 조건 지우기`}
+                  onClick={() => onRemoveChip(chip)}
+                >
+                  {chip.text}
+                </Button>
+              ))}
+              <Button variant="ghost" size="sm" onClick={reset}>
+                초기화
+              </Button>
+            </HStack>
+          )}
+        </VStack>
       </form>
-    </div>
+    </PagePanel>
   );
 }
 
@@ -370,57 +379,53 @@ function workDaysOf(job: JobCard): string {
 
 function JobCardItem({ job }: { job: JobCard }) {
   return (
-    <li
-      className={`relative flex gap-4 rounded-2xl bg-bg-layer-default p-5 hover:bg-bg-neutral-weak ${TRANSITION}`}
-    >
-      {typeof job.thumbnailFileId === 'number' && (
-        <img
-          src={`/api/files/${job.thumbnailFileId}`}
-          alt={`${job.title ?? '공고'} 사진`}
-          className="h-20 w-20 shrink-0 rounded-xl object-cover"
-        />
-      )}
-      <div className="flex min-w-0 flex-1 flex-col gap-2">
-        <div className="flex items-center gap-2">
-          <Badge label="공고" tone="accent" />
-          <Badge {...JOB_STATUS[job.status]} />
-        </div>
-        <h2 className="text-lg font-semibold text-text">
-          <Link
-            to={`/jobs/${job.id}`}
-            className="rounded-xl after:absolute after:inset-0 focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            {job.title}
-          </Link>
-        </h2>
-        <p className="flex flex-wrap gap-x-2 text-sm text-text-sub">
-          <span>{job.regionName ?? '-'}</span>
-          <span aria-hidden="true">|</span>
-          <span>{job.cropName ?? '-'}</span>
-          <span aria-hidden="true">|</span>
-          <span>{job.workTypeName ?? '-'}</span>
-        </p>
-        <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-text">
-          <span className="text-lg font-bold tabular-nums">
-            일당 {formatWon(job.dailyWage ?? 0)}
-          </span>
-          <span className="tabular-nums">
-            남은 {job.remainingHeadcount ?? 0} / {job.headcount ?? 0}명
-          </span>
-          <span className="text-sm text-text-sub">{workDaysOf(job)}</span>
-          {typeof job.distanceKm === 'number' && (
-            <span className="text-sm text-text-sub tabular-nums">
-              약 {job.distanceKm.toFixed(1)} km
-            </span>
+    <ListItem
+      label={
+        <HStack gap={4} align="start">
+          {typeof job.thumbnailFileId === 'number' && (
+            <Thumbnail
+              src={`/api/files/${job.thumbnailFileId}`}
+              alt={`${job.title ?? '공고'} 사진`}
+            />
           )}
-        </p>
-        <p className="flex flex-wrap items-center gap-x-2 text-sm text-text-sub">
-          <span>구인자 {job.posterName ?? '-'}</span>
-          <Badge {...gradeBadge(job.posterGradeCode)} />
-          <span>★{formatRating(job.posterAvgRating)}</span>
-        </p>
-      </div>
-    </li>
+          <VStack gap={2}>
+            <Text color="secondary" size="sm">
+              공고
+            </Text>
+            <HStack gap={2} align="center" wrap="wrap">
+              <Heading level={3}>
+                <Link href={`/jobs/${job.id}`}>{job.title}</Link>
+              </Heading>
+              <Badge {...JOB_STATUS[job.status]} />
+            </HStack>
+            <HStack gap={2} wrap="wrap">
+              <Text color="secondary">{job.regionName ?? '-'}</Text>
+              <Text color="secondary">{job.cropName ?? '-'}</Text>
+              <Text color="secondary">{job.workTypeName ?? '-'}</Text>
+            </HStack>
+            <HStack gap={3} wrap="wrap" align="center">
+              <Text size="lg" weight="bold" hasTabularNumbers>
+                일당 {formatWon(job.dailyWage ?? 0)}
+              </Text>
+              <Text color="secondary" hasTabularNumbers>
+                남은 {job.remainingHeadcount ?? 0} / {job.headcount ?? 0}명
+              </Text>
+              <Text color="secondary" hasTabularNumbers>
+                {workDaysOf(job)}
+              </Text>
+              {typeof job.distanceKm === 'number' && (
+                <Text color="secondary">약 {job.distanceKm.toFixed(1)} km</Text>
+              )}
+            </HStack>
+            <HStack gap={2} wrap="wrap" align="center">
+              <Text color="secondary">구인자 {job.posterName ?? '-'}</Text>
+              <Badge {...gradeBadge(job.posterGradeCode)} />
+              <Text color="secondary">★{formatRating(job.posterAvgRating)}</Text>
+            </HStack>
+          </VStack>
+        </HStack>
+      }
+    />
   );
 }
 
@@ -456,19 +461,16 @@ function JobResults({
     );
   }
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-right text-sm text-text-sub tabular-nums">
-        총 {jobs.data.totalElements.toLocaleString('ko-KR')}건
-      </p>
-      <ul className="flex flex-col gap-4">
+    <VStack gap={4}>
+      <List hasDividers>
         {jobs.data.content.map((job) => (
           <JobCardItem key={job.id} job={job} />
         ))}
-      </ul>
-      <div className="flex justify-center">
+      </List>
+      <Center axis="horizontal">
         <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </div>
-    </div>
+      </Center>
+    </VStack>
   );
 }
 
@@ -540,7 +542,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
   }
 
   return (
-    <>
+    <VStack gap={6}>
       <FilterBar
         key={resetCount}
         codes={codes}
@@ -555,6 +557,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         initial={filters}
         selected={selected}
         chips={chips}
+        queryApplied={Object.keys(query.values).length > 0 || query.page > 1}
         expanded={open}
         urlRangeError={urlRangeError}
         serverErrors={serverErrors}
@@ -568,34 +571,46 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           setSearch(new URLSearchParams());
         }}
       />
-      <section aria-label="공고 목록" className="flex flex-col gap-4">
-        <Select
-          label="정렬"
-          name="sort"
-          size="medium"
-          className="w-48"
-          value={query.values.sort ?? DEFAULT_SORT}
-          onChange={(event) => setSearch(changeFilters(search, { sort: event.target.value }))}
-        >
-          {SORTS.filter((sort) => hasPoint || sort.value !== 'distanceAsc').map((sort) => (
-            <option key={sort.value} value={sort.value}>
-              {sort.label}
-            </option>
-          ))}
-        </Select>
-        {request.kind === 'ready' && (
-          <JobResults
-            jobs={jobs}
-            page={query.page}
-            widenTo={widens ? `/jobs?${changeFilters(search, { searchType: null })}` : null}
-            onPage={changePage}
-            onReset={() => {
-              setOpen(false);
-              setResetCount((count) => count + 1);
-            }}
-          />
-        )}
-      </section>
+      <Section role="region" aria-label="공고 목록" variant="transparent" padding={0}>
+        <VStack gap={4}>
+          <HStack justify="between" align="center" wrap="wrap" gap={3}>
+            <Text color="secondary" hasTabularNumbers>
+              {jobs.data !== undefined && `총 ${jobs.data.totalElements.toLocaleString('ko-KR')}건`}
+            </Text>
+            <HStack gap={2} align="center">
+              <Text color="secondary" aria-hidden="true">
+                정렬
+              </Text>
+              <Select
+                label="정렬"
+                labelHidden
+                name="sort"
+                size="medium"
+                value={query.values.sort ?? DEFAULT_SORT}
+                onChange={(event) => setSearch(changeFilters(search, { sort: event.target.value }))}
+              >
+                {SORTS.filter((sort) => hasPoint || sort.value !== 'distanceAsc').map((sort) => (
+                  <option key={sort.value} value={sort.value}>
+                    {sort.label}
+                  </option>
+                ))}
+              </Select>
+            </HStack>
+          </HStack>
+          {request.kind === 'ready' && (
+            <JobResults
+              jobs={jobs}
+              page={query.page}
+              widenTo={widens ? `/jobs?${changeFilters(search, { searchType: null })}` : null}
+              onPage={changePage}
+              onReset={() => {
+                setOpen(false);
+                setResetCount((count) => count + 1);
+              }}
+            />
+          )}
+        </VStack>
+      </Section>
       {picking && (
         <BasePointModal
           current={
@@ -607,18 +622,18 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           onClose={() => setPicking(false)}
         />
       )}
-    </>
+    </VStack>
   );
 }
 
 export function JobSearchPage() {
   const codes = useLoadedCodes();
   return (
-    <div className={PAGE}>
+    <Page>
       <PageHeader title="공고 목록" />
       {codes.status === 'loading' && <SkeletonRows />}
       {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
       {codes.status === 'ready' && <JobSearch codes={codes.codes} />}
-    </div>
+    </Page>
   );
 }
