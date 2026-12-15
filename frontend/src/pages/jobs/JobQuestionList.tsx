@@ -1,6 +1,6 @@
+import { Card } from '@astryxdesign/core/Card';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
-import { Section } from '@astryxdesign/core/Section';
 import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 import type { JobQuestion } from '../../api/hooks/useJobQuestions';
@@ -18,7 +18,7 @@ function Answer({ item }: { item: JobQuestion }) {
     return <Text color="secondary">답변 대기</Text>;
   }
   return (
-    <Section variant="muted">
+    <Card variant="muted" padding={3}>
       <VStack gap={1}>
         <Text weight="semibold">구인자 답변</Text>
         <Lines text={item.answer} />
@@ -28,7 +28,7 @@ function Answer({ item }: { item: JobQuestion }) {
           </Text>
         )}
       </VStack>
-    </Section>
+    </Card>
   );
 }
 
