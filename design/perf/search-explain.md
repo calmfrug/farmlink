@@ -15,9 +15,9 @@
 |---|---|---|---|---|---|---|
 | 기본 목록 `search` | `idx_job_post_status_created (status, created_at, id)` | j | ref | `idx_job_post_status_created` | 4999 | Using where; Backward index scan |
 | | | f | ref | `idx_job_post_file_job_post_id` | 1 | Using index |
-| 기본 건수 `countSearch` | `idx_job_post_status_poster (status, poster_id)`, 공고부터 읽는 커버링 조인 (ADR-036) | j | ref | `idx_job_post_status_poster` | 4996 | Using index |
+| 기본 건수 `countSearch` | `idx_job_post_status_created`, 공고부터 읽고 가려진 공고를 거르는 조인 (ADR-036, S124) | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 기본 건수(로그인, 차단 서브쿼리 포함) | 같음 | j | ref | `idx_job_post_status_poster` | 4996 | Using index |
+| 기본 건수(로그인, 차단 서브쿼리 포함) | 같음 | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | | | `<subquery2>` | eq_ref | `<auto_distinct_key>` | 1 | Using where; Not exists |
 | | | `<subquery3>` | eq_ref | `<auto_distinct_key>` | 1 | Using where; Not exists |
@@ -28,7 +28,7 @@
 | 지역 + 기간 건수 `countSearch` | `idx_job_post_region_status_first_work_date` | j | range | `idx_job_post_region_status_first_work_date` | 100 | Using index condition; Using where |
 
 - 기본 목록: 인덱스를 거꾸로 읽어 `created_at DESC, id DESC` 순서를 그대로 얻는다. filesort가 없고 LIMIT 20에서 멈춘다. rows는 옵티마이저 추정값이다.
-- 기본 건수: `STRAIGHT_JOIN member`로 `job_post`를 먼저 읽는다. OPEN 공고를 `(status, poster_id)` 인덱스만으로 읽고(Using index) 공고마다 작성자를 기본키로 붙여 `m.status`를 거른다. 읽는 양은 OPEN 공고 수에 묶인다. 조인 순서를 고정했으므로 회원 수는 계획에 들어가지 않는다. 로그인 사용자의 차단 `NOT IN` 서브쿼리는 `j.poster_id`에 걸려 공고를 읽은 뒤 거르는 antijoin(Not exists)으로 붙고 앞의 두 행은 그대로다. `JobSearchExplainTest`가 시드 분포의 비로그인·로그인 건수 계획을 단언한다.
+- 기본 건수: `STRAIGHT_JOIN member`로 `job_post`를 먼저 읽는다. OPEN 공고를 `idx_job_post_status_created`로 읽어 `blinded_at IS NULL`을 행에서 거르고(Using where, 커버링이 아니다) 공고마다 작성자를 기본키로 붙여 `m.status`를 거른다. 읽는 양은 OPEN 공고 수에 묶인다. 조인 순서를 고정했으므로 회원 수는 계획에 들어가지 않는다. 로그인 사용자의 차단 `NOT IN` 서브쿼리는 `j.poster_id`에 걸려 공고를 읽은 뒤 거르는 antijoin(Not exists)으로 붙고 앞의 두 행은 그대로다. `JobSearchExplainTest`가 시드 분포의 비로그인·로그인 건수 계획을 단언한다.
 - 조인 순서를 옵티마이저에 맡기면 기본 건수 계획이 회원 수에 따라 바뀌었다. 이 시드에서는 `member`를 `(member_type, status)` 인덱스로 훑고 회원마다 `job_post (poster_id, status)`만 읽었다(회원 수만큼 읽는다). 작업자 50,000명 분포에서는 `j`를 `idx_job_post_status_created`로 커버링 없이 읽었다. 그 사이 분포(회원 1만~2만 명대)에서는 실행마다, 같은 통계에서도 버퍼 풀 상태에 따라 둘 중 하나를 골랐다. 그래서 인덱스와 조인 순서 고정을 함께 넣었다(ADR-036).
 - 지역 + 기간: 지역과 상태로 범위를 좁힌 뒤 `first_work_date <= dateTo`를 인덱스 조건으로 거른다. 목록은 남은 약 100행을 정렬한다(filesort).
 - 작업자 없이 구인자만 넣으면(회원 테이블이 아주 작으면) 기본 목록도 `member`를 먼저 읽고 `(poster_id, status)`로 조인해 임시 테이블과 filesort를 쓴다. 구인자 수와는 무관했다(구인자 20·100·500·1,000명, 작업자 0명 모두 같은 계획). 작업자를 넣은 분포에서는 기본 목록 key가 `idx_job_post_status_created`였다.
@@ -46,14 +46,14 @@
 |---|---|---|---|---|---|
 | 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 4996 | Using where; Backward index scan |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 4996 | (없음, 테이블 행을 읽는다) |
+| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 4996 | Using where |
+| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` poster | j | ref | `idx_job_post_status_poster` | 4996 | Using index |
+| 건수 `countSearch` poster | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
 
-- 건수는 all·title·content에서 검색어가 없을 때의 커버링 계획(`idx_job_post_status_poster`, Using index)이 깨진다. 설명 TEXT를 읽어야 하기 때문이다(ADR-047 "포기"). poster는 `member.name`만 거르므로 커버링 계획이 그대로다.
+- 건수는 S124부터 검색어가 없어도 `blinded_at`을 행에서 거르므로 커버링 계획(`idx_job_post_status_poster`, Using index)이 없고, 네 searchType 모두 같은 계획이다.
 - 목록 쿼리는 검색어가 있을 때만 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽게 한다. 힌트가 없으면 searchType=poster에서 옵티마이저가 `member`를 전체 훑고(type ALL, rows 4989) 임시 테이블과 filesort를 썼다. 건수 쿼리는 이미 `STRAIGHT_JOIN`이다(ADR-036).
 - 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=사과`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
 
