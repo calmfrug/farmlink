@@ -21,7 +21,8 @@ async function pickDate(page: Page, date: string): Promise<void> {
     name: `${year}년 ${month}월 ${day}일 ${weekday}`,
     exact: true,
   });
-  for (let step = 0; step < 3 && !(await button.isVisible()); step += 1) {
+  const pickable = async () => (await button.isVisible()) && (await button.isEnabled());
+  for (let step = 0; step < 3 && !(await pickable()); step += 1) {
     await page.getByRole('button', { name: '다음 달' }).click();
   }
   await button.click();
