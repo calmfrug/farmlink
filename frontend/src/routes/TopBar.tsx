@@ -9,8 +9,7 @@ import { matchPath, useLocation, useNavigate } from 'react-router-dom';
 import { useUnreadCount } from '../api/hooks/useNotifications';
 import type { Auth } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
-import { useToast } from '../components/Toast';
-import { errorView } from '../lib/errors';
+import { useLogout } from '../auth/useLogout';
 
 type MenuLink = { to: string; label: string };
 type MenuGroupOf = { title?: string; items: readonly MenuLink[] };
@@ -67,14 +66,8 @@ function isAt(pathname: string, to: string): boolean {
 
 function useMemberMenu() {
   const auth = useAuth();
-  const toast = useToast();
+  const { logout, pending } = useLogout();
   const member = auth.status === 'member' ? auth.me : null;
-
-  function logout(): void {
-    auth.logout.mutate(undefined, {
-      onError: (error) => toast.show(errorView(error, 'action').message, 'error'),
-    });
-  }
 
   return {
     auth,
@@ -82,7 +75,7 @@ function useMemberMenu() {
     isUser: member !== null && member.memberType !== 'ADMIN',
     groups: nameMenuOf(auth),
     logout,
-    pending: auth.logout.isPending,
+    pending,
   };
 }
 

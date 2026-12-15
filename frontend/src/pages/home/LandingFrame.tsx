@@ -4,6 +4,7 @@ import { VStack } from '@astryxdesign/core/Stack';
 import { TopNav, TopNavHeading, TopNavItem } from '@astryxdesign/core/TopNav';
 import type { ReactNode } from 'react';
 import type { Me } from '../../auth/AuthContext';
+import { useLogout } from '../../auth/useLogout';
 
 type MenuLink = { to: string; label: string };
 
@@ -31,6 +32,7 @@ function menuOf(member: Me | undefined): readonly MenuLink[] {
 type LandingFrameProps = { member?: Me; hasMenu?: boolean; children: ReactNode };
 
 export function LandingFrame({ member, hasMenu = true, children }: LandingFrameProps) {
+  const { logout, pending } = useLogout();
   return (
     <AppShell
       variant="surface"
@@ -41,10 +43,16 @@ export function LandingFrame({ member, hasMenu = true, children }: LandingFrameP
               label="주 메뉴"
               heading={<TopNavHeading heading="farmlink" headingHref="/" />}
               endContent={
-                hasMenu &&
-                menuOf(member).map((item) => (
-                  <TopNavItem key={item.to} label={item.label} href={item.to} />
-                ))
+                hasMenu && (
+                  <>
+                    {menuOf(member).map((item) => (
+                      <TopNavItem key={item.to} label={item.label} href={item.to} />
+                    ))}
+                    {member !== undefined && (
+                      <TopNavItem label="로그아웃" isDisabled={pending} onClick={logout} />
+                    )}
+                  </>
+                )
               }
             />
           </VStack>
