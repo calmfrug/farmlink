@@ -5,15 +5,16 @@
 공통 조건: `j.status = 'OPEN'`, 작성자 `m.status = 'ACTIVE'`(`member` 기본키 조인).
 
 ## 시드와 확인 방법
-- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(OPEN 60%, CLOSED 10%, COMPLETED 10%, PENDING 10%, CANCELED 5%, REJECTED 5%), 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
+- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
 - 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다.
 - 테스트는 시드를 넣을 때마다 통계 표본이 달라 rows 값이 조금씩 바뀐다. 아래 rows는 한 번 실행한 값이다.
+- 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다.
 
 ## 결과
 
 | 쿼리 | 기대 인덱스 (ERD `job_post`) | table | type | key | rows | Extra |
 |---|---|---|---|---|---|---|
-| 기본 목록 `search` | `idx_job_post_status_created (status, created_at, id)` | j | ref | `idx_job_post_status_created` | 4999 | Using where; Backward index scan |
+| 기본 목록 `search` | `idx_job_post_status_created (status, created_at, id)` | j | ref | `idx_job_post_status_created` | 5005 | Using where; Backward index scan |
 | | | f | ref | `idx_job_post_file_job_post_id` | 1 | Using index |
 | 기본 건수 `countSearch` | `idx_job_post_status_created`, 공고부터 읽고 가려진 공고를 거르는 조인 (ADR-036, S124) | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
@@ -26,6 +27,7 @@
 | 지역 + 기간 목록 `search` | `idx_job_post_region_status_first_work_date (region_code, status, first_work_date)` | j | range | `idx_job_post_region_status_first_work_date` | 100 | Using index condition; Using where; Using filesort |
 | | | f | ref | `idx_job_post_file_job_post_id` | 1 | Using index |
 | 지역 + 기간 건수 `countSearch` | `idx_job_post_region_status_first_work_date` | j | range | `idx_job_post_region_status_first_work_date` | 100 | Using index condition; Using where |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
 
 - 기본 목록: 인덱스를 거꾸로 읽어 `created_at DESC, id DESC` 순서를 그대로 얻는다. filesort가 없고 LIMIT 20에서 멈춘다. rows는 옵티마이저 추정값이다.
 - 기본 건수: `STRAIGHT_JOIN member`로 `job_post`를 먼저 읽는다. OPEN 공고를 `idx_job_post_status_created`로 읽어 `blinded_at IS NULL`을 행에서 거르고(Using where, 커버링이 아니다) 공고마다 작성자를 기본키로 붙여 `m.status`를 거른다. 읽는 양은 OPEN 공고 수에 묶인다. 조인 순서를 고정했으므로 회원 수는 계획에 들어가지 않는다. 로그인 사용자의 차단 `NOT IN` 서브쿼리는 `j.poster_id`에 걸려 공고를 읽은 뒤 거르는 antijoin(Not exists)으로 붙고 앞의 두 행은 그대로다. `JobSearchExplainTest`가 시드 분포의 비로그인·로그인 건수 계획을 단언한다.
@@ -44,7 +46,7 @@
 
 | 쿼리 | table | type | key | rows | Extra |
 |---|---|---|---|---|---|
-| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 4996 | Using where; Backward index scan |
+| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 5005 | Using where; Backward index scan |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 5005 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
@@ -59,21 +61,23 @@
 
 | searchType | 목록 (ms) | 건수 (ms) |
 |---|---|---|
-| all | 28.4 | 9.2 |
+| all | 29.0 | 9.0 |
 | title | 7.4 | 6.1 |
-| content | 6.3 | 5.7 |
-| poster | 27.1 | 4.5 |
+| content | 6.7 | 5.7 |
+| poster | 27.4 | 8.0 |
+
+- poster 건수는 가림 조건이 들어가기 전 4.5ms였다. 커버링 계획이 없어지고 `job_post` 행을 읽게 되어 다른 searchType과 비슷한 값이 됐다.
 
 ## 반경 검색 (lat, lng, radiusKm)
 기준 위치(37.5, 127.0)와 기본 반경 10km로 `search`(정렬 latest)와 `countSearch`를 EXPLAIN한다(`JobSearchExplainTest`). 시드는 공고의 90%에 PRD 6절 범위 안의 임의 좌표를 넣고 10%는 NULL로 둔다. 조건은 위도·경도 경계 상자(`BETWEEN`)와 `ST_Distance_Sphere`다. 컬럼에 함수를 씌우지 않는다.
 
 | 쿼리 | 기대 인덱스 (ERD `job_post`) | table | type | key | rows | Extra |
 |---|---|---|---|---|---|---|
-| 목록 `search` | `idx_job_post_status_location (status, latitude, longitude)` | j | range | `idx_job_post_status_location` | 149 | Using index condition; Using where; Using filesort |
-| 목록 `search` 정렬 `distanceAsc` | 같음 | j | range | `idx_job_post_status_location` | 134 | Using index condition; Using where; Using filesort |
-| 건수 `countSearch` | 같음 | j | range | `idx_job_post_status_location` | 149 | Using index condition |
+| 목록 `search` | `idx_job_post_status_location (status, latitude, longitude)` | j | range | `idx_job_post_status_location` | 144 | Using index condition; Using where; Using filesort |
+| 목록 `search` 정렬 `distanceAsc` | 같음 | j | range | `idx_job_post_status_location` | 144 | Using index condition; Using where; Using filesort |
+| 건수 `countSearch` | 같음 | j | range | `idx_job_post_status_location` | 144 | Using index condition; Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 
-- 기대와 같다. `j`는 위치 인덱스의 range로 상자 안 후보 약 150행만 읽고 거리는 그 행에서 가린다.
+- 기대와 같다. `j`는 위치 인덱스의 range로 상자 안 후보 약 140행만 읽고 거리와 `blinded_at`은 그 행에서 가린다(건수의 `Using where`).
 - 목록의 filesort는 후보 행을 `created_at DESC`(또는 `distance_m`)로 정렬하는 것이다. 후보가 적어 기본 목록의 인덱스 역방향 읽기(위 표)보다 읽는 양이 작다.
-- 응답 시간: 1만 건 시드, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다. 목록(latest) 8.4ms, 목록(`distanceAsc`) 4.3ms, 건수 5.9ms. `distanceAsc`는 후보 약 130행을 `distance_m`로 정렬(filesort)하며 위치 인덱스 range는 그대로다. rows는 시드를 넣을 때마다 표본이 달라 실행마다 조금 다르다.
+- 응답 시간: 1만 건 시드, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다. 목록(latest) 3.5ms, 목록(`distanceAsc`) 3.3ms, 건수 3.0ms. `distanceAsc`는 후보 약 140행을 `distance_m`로 정렬(filesort)하며 위치 인덱스 range는 그대로다. rows는 시드를 넣을 때마다 표본이 달라 실행마다 조금 다르다.
