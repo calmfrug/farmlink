@@ -80,6 +80,24 @@ const HISTORY = [
   },
 ];
 
+const PROGRESS = {
+  gradeCode: 'NORMAL',
+  gradeName: '일반',
+  gradeLockedUntil: null,
+  completedCount: 4,
+  avgRating: 4.2,
+  penalty: 1,
+  current: {
+    gradeCode: 'NORMAL',
+    gradeName: '일반',
+    minCompleted: 0,
+    minRating: null,
+    maxPenalty: null,
+  },
+  next: { gradeCode: 'GOOD', gradeName: '우수', minCompleted: 5, minRating: 4, maxPenalty: 2 },
+  nextMet: { completed: false, rating: true, penalty: true },
+};
+
 type Answer = () => Promise<Response>;
 
 const ok =
@@ -104,12 +122,14 @@ function historyPage(content: unknown[], totalPages = content.length === 0 ? 0 :
 function myPageApi({
   me = USER_ME,
   history = ok(200, historyPage([])),
+  progress = ok(200, PROGRESS),
   update = ok(200, USER_ME),
   password = noContent,
   withdraw = noContent,
 }: {
   me?: object;
   history?: Answer;
+  progress?: Answer;
   update?: Answer;
   password?: Answer;
   withdraw?: Answer;
@@ -128,6 +148,9 @@ function myPageApi({
     }
     if (method === 'GET' && url.startsWith('/api/members/me/grade-history')) {
       return history();
+    }
+    if (method === 'GET' && url === '/api/members/me/grade-progress') {
+      return progress();
     }
     if (method === 'PATCH' && url === '/api/members/me') {
       bodies.update.push(body);
@@ -605,6 +628,104 @@ describe('마이페이지 정보·비밀번호', () => {
     enter(() => undefined, { session: 'guest' });
 
     await waitFor(() => expect(currentLocation()).toBe('/login?next=%2Fmy'));
+  });
+});
+
+describe('마이페이지 등급 진행도', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[GRD-09] Given next가 GOOD이고 nextMet이 completed false, rating true, penalty true, When 마이페이지 렌더, Then "다음 등급 우수까지"와 기준 세 줄이 보이고 완료 줄은 "미충족", 나머지는 "충족"이다', async () => {
+    enter(myPageApi().handle);
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByText('다음 등급 우수까지')).toBeVisible();
+    const lines = within(grade).getAllByRole('listitem');
+    expect(lines.map((line) => line.textContent)).toEqual([
+      '최근 1년 완료 4 / 5건 미충족',
+      '최근 1년 평점 4.2 / 4 이상 충족',
+      '최근 90일 감점 1 / 2 이하 충족',
+    ]);
+    expect(
+      within(grade).getByText(
+        '등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('[GRD-09] Given next가 null인 응답, When 렌더, Then "가장 높은 등급이에요."가 보이고 기준 줄이 없다', async () => {
+    enter(myPageApi({ progress: ok(200, { ...PROGRESS, next: null, nextMet: null }) }).handle);
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByText('가장 높은 등급이에요.')).toBeVisible();
+    expect(within(grade).queryAllByRole('listitem')).toHaveLength(0);
+  });
+
+  it('[GRD-09] Given avgRating이 null인 응답, When 렌더, Then 평점 줄의 값 자리에 "평가 없음"이 보인다', async () => {
+    enter(myPageApi({ progress: ok(200, { ...PROGRESS, avgRating: null }) }).handle);
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByText(/^최근 1년 평점 평가 없음 \/ 4 이상/)).toBeVisible();
+  });
+
+  it('[GRD-09] Given next.minRating과 next.maxPenalty가 null인 응답, When 렌더, Then 완료 줄만 보인다', async () => {
+    const next = { ...PROGRESS.next, minRating: null, maxPenalty: null };
+    enter(myPageApi({ progress: ok(200, { ...PROGRESS, next }) }).handle);
+
+    const grade = await region('등급');
+
+    await within(grade).findByText('다음 등급 우수까지');
+    expect(
+      within(grade)
+        .getAllByRole('listitem')
+        .map((line) => line.textContent),
+    ).toEqual(['최근 1년 완료 4 / 5건 미충족']);
+  });
+
+  it('[GRD-09] Given gradeLockedUntil이 오늘 이후인 응답, When 렌더, Then "관리자가 지정한 등급이라 {날짜}까지 바뀌지 않아요."가 더 보인다', async () => {
+    enter(myPageApi({ progress: ok(200, { ...PROGRESS, gradeLockedUntil: '2999-01-31' }) }).handle);
+
+    const grade = await region('등급');
+
+    expect(
+      await within(grade).findByText('관리자가 지정한 등급이라 2999-01-31까지 바뀌지 않아요.'),
+    ).toBeVisible();
+    expect(within(grade).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('[GRD-09] Given 진행도 조회가 500, When 렌더, Then 진행도 자리에만 오류와 [다시 시도]가 보이고 등급 배지와 이력은 보인다. [다시 시도]를 누르면 다시 조회한다', async () => {
+    const answers = [failure(500, 'INTERNAL_ERROR'), failure(500, 'INTERNAL_ERROR')];
+    const { fetchMock } = enter(
+      myPageApi({
+        progress: () => (answers.shift() ?? ok(200, PROGRESS))(),
+        history: ok(200, historyPage([])),
+      }).handle,
+    );
+    const user = userEvent.setup();
+    const grade = await region('등급');
+
+    await user.click(
+      await within(grade).findByRole('button', { name: '다시 시도' }, { timeout: 3000 }),
+    );
+
+    expect(within(grade).getByText('우수')).toBeVisible();
+    expect(await within(grade).findByText('등급 변경 이력이 없어요.')).toBeVisible();
+    expect(await within(grade).findByText('다음 등급 우수까지')).toBeVisible();
+    expect(
+      requestsOf(fetchMock).filter((r) => r === 'GET /api/members/me/grade-progress'),
+    ).toHaveLength(3);
+  });
+
+  it('[GRD-09] Given ADMIN me, When 마이페이지 렌더, Then 진행도 API를 호출하지 않는다', async () => {
+    const { fetchMock } = enter(myPageApi({ me: ADMIN_ME }).handle, { session: 'ADMIN' });
+
+    await region('내 정보');
+
+    expect(requestsOf(fetchMock).some((r) => r.includes('grade-progress'))).toBe(false);
   });
 });
 

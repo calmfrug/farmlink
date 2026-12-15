@@ -1,8 +1,14 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { List, ListItem } from '@astryxdesign/core/List';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
-import { useGradeHistory, type GradeHistoryItem } from '../../api/hooks/useMe';
+import {
+  useGradeHistory,
+  useGradeProgress,
+  type GradeHistoryItem,
+  type GradeProgress,
+} from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
@@ -27,6 +33,65 @@ function HistoryRow({ item }: { item: GradeHistoryItem }) {
       <Td>{item.changeType === undefined ? '-' : GRADE_CHANGE_TYPE[item.changeType]}</Td>
       <Td wrap>{item.reason ?? '-'}</Td>
     </TableRow>
+  );
+}
+
+function met(value: boolean | undefined): string {
+  return value === true ? '충족' : '미충족';
+}
+
+function ProgressLines({ progress }: { progress: GradeProgress }) {
+  const { next, nextMet } = progress;
+  if (next === undefined || next === null) {
+    return null;
+  }
+  const rating = progress.avgRating ?? '평가 없음';
+  return (
+    <List>
+      <ListItem
+        label={`최근 1년 완료 ${progress.completedCount} / ${next.minCompleted}건 ${met(nextMet?.completed)}`}
+      />
+      {next.minRating !== undefined && next.minRating !== null && (
+        <ListItem
+          label={`최근 1년 평점 ${rating} / ${next.minRating} 이상 ${met(nextMet?.rating)}`}
+        />
+      )}
+      {next.maxPenalty !== undefined && next.maxPenalty !== null && (
+        <ListItem
+          label={`최근 90일 감점 ${progress.penalty} / ${next.maxPenalty} 이하 ${met(nextMet?.penalty)}`}
+        />
+      )}
+    </List>
+  );
+}
+
+function GradeProgressArea() {
+  const progress = useGradeProgress();
+  if (progress.isPending) {
+    return <SkeletonRows />;
+  }
+  if (progress.isError) {
+    return <AreaError error={progress.error} onRetry={() => void progress.refetch()} />;
+  }
+  const data = progress.data;
+  const lockedUntil = data.gradeLockedUntil;
+  return (
+    <VStack gap={3}>
+      <Text type="body" weight="bold">
+        {data.next
+          ? `다음 등급 ${gradeBadge(data.next.gradeCode).label}까지`
+          : '가장 높은 등급이에요.'}
+      </Text>
+      <ProgressLines progress={data} />
+      <Text type="body" size="sm" color="secondary">
+        등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.
+      </Text>
+      {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
+        <Text type="body" size="sm" color="secondary">
+          {`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}
+        </Text>
+      )}
+    </VStack>
   );
 }
 
@@ -75,6 +140,7 @@ export function GradeSection({ me }: { me: Me }) {
           <Text type="body" size="sm" color="secondary">{`${lockedUntil}까지 관리자 지정`}</Text>
         )}
       </HStack>
+      <GradeProgressArea />
       <GradeHistory />
     </VStack>
   );
