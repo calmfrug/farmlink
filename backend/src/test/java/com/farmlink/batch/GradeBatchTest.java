@@ -58,6 +58,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
   private static final LocalDateTime IN_RANGE = LocalDateTime.of(2031, 3, 31, 10, 0);
   private static final LocalDateTime DAY_END = LocalDateTime.of(2031, 4, 1, 0, 0);
+  private static final LocalDateTime YEAR_START = TARGET.minusDays(364).atStartOfDay();
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
   private static final LocalDate FAR_WORK_DATE = LocalDate.of(2031, 5, 1);
 
@@ -765,6 +766,177 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     for (long member : members) {
       assertThat(grade(member)).isEqualTo("SPROUT");
       assertThat(history(member)).hasSize(1);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 완료 30건이 모두 finished_at = D - 365일인 BEST 회원은 배치 실행 뒤 SPROUT이고 AUTO 이력이 1행 생긴다")
+  void completionsOlderThanOneYearDoNotCount() {
+    long member = member("BEST");
+    completedAt(member, 30, TARGET.minusDays(365).atTime(10, 0));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
+    assertThat(history(member))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("before_grade", "BEST")
+                .containsEntry("after_grade", "SPROUT")
+                .containsEntry("change_type", "AUTO"));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] finished_at이 D - 364일 00:00인 완료 3건과 평점 3.0인 회원은 배치 실행 뒤 NORMAL이다(1년 안쪽 경계)")
+  void completionAtYearStartCounts() {
+    long member = member("SPROUT");
+    completedAt(member, 3, YEAR_START);
+    ratings(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] finished_at이 D - 364일 00:00보다 1초 앞인 완료 3건인 회원은 배치 실행 뒤 SPROUT다(1년 바깥 경계)")
+  void completionJustBeforeYearStartDoesNotCount() {
+    long member = member("NORMAL");
+    completedAt(member, 3, YEAR_START.minusSeconds(1));
+    ratings(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 1년 안 완료 10건과 1년 밖 완료 25건, 평점 4.5, 감점 0인 회원은 배치 실행 뒤 GOOD이다(1년 안 10건만 센다)")
+  void onlyRecentCompletionsAreCounted() {
+    long member = member("SPROUT");
+    completed(member, 10);
+    completedAt(member, 25, YEAR_START.minusDays(10));
+    ratings(member, 4, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 구인자로 completed_at이 1년 밖인 COMPLETED 공고 3건뿐인 NORMAL 회원은 배치 실행 뒤 SPROUT가 된다")
+  void postsCompletedOlderThanOneYearDoNotCount() {
+    long member = member("NORMAL");
+    for (int i = 0; i < 3; i++) {
+      completedPostAt(member, YEAR_START.minusSeconds(1), "COMPLETED");
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 1년 안 완료 10건, 1년 밖 평점 1점 평가 5건, 1년 안 평점 5점 평가 2건인 회원은 평균 5.0으로 판정해 배치 실행 뒤 GOOD이다")
+  void onlyRecentReviewsAreAveraged() {
+    long member = member("SPROUT");
+    completed(member, 10);
+    for (int i = 0; i < 5; i++) {
+      review(member, 1, YEAR_START.minusDays(1));
+    }
+    ratings(member, 5, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 1년 안 완료 10건에 평가가 모두 1년 밖(평균 2.0)인 회원은 평점 기준을 통과로 보아 배치 실행 뒤 GOOD이다")
+  void noRecentReviewPassesRating() {
+    long member = member("SPROUT");
+    completed(member, 10);
+    for (int i = 0; i < 3; i++) {
+      review(member, 2, YEAR_START.minusDays(1));
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] review.created_at이 D - 364일 00:00인 5점 평가와 그보다 1초 앞선 1점 평가가 있는 1년 안 완료 10건 회원은 5점만 세어 배치 실행 뒤 GOOD이다")
+  void reviewYearBoundary() {
+    long member = member("SPROUT");
+    completed(member, 10);
+    review(member, 5, YEAR_START);
+    review(member, 1, YEAR_START.minusSeconds(1));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 1년 안 완료 10건에 review.created_at이 D - 364일 00:00인 1점 평가 1건뿐인 감점 0 회원은 배치 실행 뒤 SPROUT이다(평가의 1년 안쪽 경계)")
+  void reviewAtYearStartCounts() {
+    long member = member("GOOD");
+    completed(member, 10);
+    review(member, 1, YEAR_START);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] completed_at이 D - 364일 00:00인 COMPLETED 공고 3건(지원 finished_at은 1년 밖)뿐인 SPROUT 회원은 배치 실행 뒤 NORMAL이다(구인자 1년 안쪽 경계)")
+  void postCompletedAtYearStartCounts() {
+    long member = member("SPROUT");
+    for (int i = 0; i < 3; i++) {
+      long job =
+          JobFixture.insert(jdbc, member, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
+      jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", YEAR_START, job);
+      ApplicationFixture.insertFinished(jdbc, job, other, "COMPLETED", YEAR_START.minusDays(10));
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 최근 90일 감점 1인 BEST 회원(1년 안 완료 30건)은 배치 실행 뒤 GOOD이다")
+  void penaltyRuleIsUnchanged() {
+    long member = member("BEST");
+    completed(member, 30);
+    noShow(member, TARGET.minusDays(10));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  private void completedAt(long member, int count, LocalDateTime finishedAt) {
+    for (int i = 0; i < count; i++) {
+      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", finishedAt);
+    }
+  }
+
+  private void completedPostAt(long poster, LocalDateTime completedAt, String... statuses) {
+    long job =
+        JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
+    jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", completedAt, job);
+    for (String status : statuses) {
+      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
     }
   }
 

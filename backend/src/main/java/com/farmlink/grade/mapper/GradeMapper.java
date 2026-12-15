@@ -22,7 +22,10 @@ public interface GradeMapper {
       @Param("afterId") long afterId,
       @Param("limit") int limit);
 
-  GradeStats findStats(@Param("memberId") Long memberId, @Param("targetDate") LocalDate targetDate);
+  GradeStats findStats(
+      @Param("memberId") Long memberId,
+      @Param("targetDate") LocalDate targetDate,
+      @Param("since") LocalDate since);
 
   void insertHistory(
       @Param("memberId") Long memberId,

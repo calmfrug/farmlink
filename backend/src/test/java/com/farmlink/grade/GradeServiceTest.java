@@ -116,7 +116,8 @@ class GradeServiceTest {
     when(memberService.lockForUpdate(List.of(MEMBER_ID)))
         .thenReturn(List.of(new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.SUSPENDED)));
     when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStats(MEMBER_ID, targetDate)).thenReturn(new GradeStats(9, 3, 3, 0));
+    when(mapper.findStats(MEMBER_ID, targetDate, targetDate.minusDays(364)))
+        .thenReturn(new GradeStats(9, 3, 3, 0));
     when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
 
     GradeChangeResult result = service.recalculate(MEMBER_ID, targetDate);
@@ -134,7 +135,8 @@ class GradeServiceTest {
   void recalculateSkipsWhenNotTargetAfterLock() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
     when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStats(MEMBER_ID, targetDate)).thenReturn(new GradeStats(9, 3, 3, 0));
+    when(mapper.findStats(MEMBER_ID, targetDate, targetDate.minusDays(364)))
+        .thenReturn(new GradeStats(9, 3, 3, 0));
     when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
     List<MemberLock> notTargets =
         List.of(
