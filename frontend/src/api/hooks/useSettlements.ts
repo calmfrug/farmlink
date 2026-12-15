@@ -1,7 +1,8 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type SettlementItemResponse = components['schemas']['SettlementItem'];
 type SettlementPageResponse = components['schemas']['PageResponseSettlementItem'];
@@ -21,8 +22,8 @@ function parseSettlement(item: SettlementItemResponse): SettlementView {
 const SETTLEMENTS_KEY: QueryKey = ['settlements'];
 
 export function useSettlements(params: SettlementsParams) {
-  return useQuery({
-    queryKey: ['settlements', params],
+  return useListQuery({
+    queryKey: ['settlements', params['as'], params],
     queryFn: async (): Promise<SettlementViewPage> => {
       const body = await api<SettlementPageResponse>(
         `/api/settlements?${new URLSearchParams(params).toString()}`,
@@ -36,12 +37,15 @@ export function useSettlements(params: SettlementsParams) {
   });
 }
 
-export function useMarkPaid() {
+export function useMarkPaid(hold?: () => Promise<void>) {
   const result = useActionResult('지급 완료로 표시했어요');
   return useMutation({
     mutationFn: (settlementId: number) =>
       api<unknown>(`/api/settlements/${settlementId}/paid`, { method: 'POST' }),
-    onSuccess: () => result.succeeded([SETTLEMENTS_KEY]),
+    onSuccess: async () => {
+      await hold?.();
+      await result.succeeded([SETTLEMENTS_KEY]);
+    },
     onError: (error) => result.failed(error, [SETTLEMENTS_KEY]),
   });
 }

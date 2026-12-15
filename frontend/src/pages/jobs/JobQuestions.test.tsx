@@ -407,6 +407,31 @@ describe('공고 상세 문의 영역 답변', () => {
     expect(screen.queryByRole('textbox', { name: '답변' })).not.toBeInTheDocument();
   });
 
+  it('[JOB-07] Given 모든 요청이 네트워크 오류, When 답변을 고쳐 [저장], Then 문의 다시 받기가 실패해도 입력란과 고친 답변이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = questionsApi({ detail: ok(200, OWN) });
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    await loaded();
+
+    await pick(user, '답변 수정');
+    const box = screen.getByRole('textbox', { name: '답변' });
+    await user.clear(box);
+    await user.type(box, '간식도 드립니다.');
+    offline = true;
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(screen.getByRole('textbox', { name: '답변' })).toHaveValue('간식도 드립니다.');
+  });
+
   it('[JOB-07] Given answer가 PRD 6절 길이 밖, When [저장], Then 요청하지 않고 5절 문구다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(questionsApi({ detail: ok(200, OWN) }));

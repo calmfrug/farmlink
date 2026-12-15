@@ -14,6 +14,7 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
@@ -123,14 +124,16 @@ function GradeHistory() {
     return <EmptyState message="등급 변경 이력이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={HISTORY_COLUMNS}>
-        {items.map((item, index) => (
-          <HistoryRow key={item.id ?? index} item={item} />
-        ))}
-      </Table>
-      <Pagination page={page} totalPages={history.data.totalPages ?? 0} onChange={changePage} />
-    </VStack>
+    <ListBusy busy={history.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={HISTORY_COLUMNS}>
+          {items.map((item, index) => (
+            <HistoryRow key={item.id ?? index} item={item} />
+          ))}
+        </Table>
+        <Pagination page={page} totalPages={history.data.totalPages ?? 0} onChange={changePage} />
+      </VStack>
+    </ListBusy>
   );
 }
 

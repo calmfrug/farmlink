@@ -2,6 +2,7 @@ import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type MemberProfileResponse = components['schemas']['MemberProfile'];
 type ReviewItemResponse = components['schemas']['ReviewItem'];
@@ -74,7 +75,7 @@ export function useMemberProfile(id: number) {
 }
 
 export function useMemberReviews(id: number, params: MemberReviewsParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['members', id, 'reviews', params],
     queryFn: async (): Promise<ReviewViewPage> => {
       const body = await api<ReviewPageResponse>(

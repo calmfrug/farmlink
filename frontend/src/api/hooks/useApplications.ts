@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
 import { errorView, showsInForm, type ErrorTrigger } from '../../lib/errors';
+import { isStaleOrUnknown } from '../apiError';
 import { ApiError, api, type ErrorCode } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
 function refreshesData(error: unknown): boolean {
   return (
     error instanceof ApiError &&
-    (error.status === 409 ||
-      error.status === 404 ||
+    (isStaleOrUnknown(error) ||
       error.fieldErrors.some((fieldError) => fieldError.field === 'workDates'))
   );
 }
@@ -54,7 +54,7 @@ export function useActionResult(
   };
 }
 
-export function useApply(jobId: number) {
+export function useApply(jobId: number, hold?: () => Promise<void>) {
   const result = useActionResult('지원했어요', 'form');
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
@@ -64,7 +64,10 @@ export function useApply(jobId: number) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ workDates }),
       }),
-    onSuccess: () => result.succeeded(keys),
+    onSuccess: async () => {
+      await hold?.();
+      await result.succeeded(keys);
+    },
     onError: (error) => result.failed(error, keys),
   });
 }

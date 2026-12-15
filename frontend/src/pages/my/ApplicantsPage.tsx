@@ -5,7 +5,7 @@ import { Section } from '@astryxdesign/core/Section';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
-import { useId, useState } from 'react';
+import { useCallback, useId, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   useAccept,
@@ -22,6 +22,7 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
+import { ImpactTarget } from '../../components/ImpactTarget';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
@@ -29,12 +30,14 @@ import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu } from '../../components/RowMenu';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
+import { useHitstop } from '../../lib/impact';
 import { APPLICATION_STATUS, JOB_STATUS, gradeBadge } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { viewerOf } from '../jobs/applyButton';
@@ -80,13 +83,16 @@ type Pending = { kind: 'accept' | 'reject' | 'cancel' | 'report'; item: Applican
 function AcceptModal({
   job,
   item,
+  onAccepted,
   onClose,
 }: {
   job: JobDetail;
   item: ApplicantItem;
+  onAccepted: (id: number) => void;
   onClose: () => void;
 }) {
-  const accept = useAccept(job.id);
+  const hold = useHitstop();
+  const accept = useAccept(job.id, hold);
   return (
     <Modal
       title="지원을 수락할까요?"
@@ -97,7 +103,8 @@ function AcceptModal({
       action={{
         label: '수락',
         pending: accept.isPending,
-        onAction: () => accept.mutate(item.id, { onSettled: onClose }),
+        onAction: () =>
+          accept.mutate(item.id, { onSuccess: () => onAccepted(item.id), onSettled: onClose }),
       }}
     />
   );
@@ -168,10 +175,14 @@ function Review({ item }: { item: ApplicantItem }) {
 function ApplicantRow({
   job,
   item,
+  emphasized,
+  onEmphasized,
   onAction,
 }: {
   job: JobDetail;
   item: ApplicantItem;
+  emphasized: boolean;
+  onEmphasized: () => void;
   onAction: (pending: Pending) => void;
 }) {
   const actions = applicantActions(item.status, job, todayKst());
@@ -199,7 +210,9 @@ function ApplicantRow({
           .join(', ')}
       </Td>
       <Td>
-        <Badge {...APPLICATION_STATUS[item.status]} />
+        <ImpactTarget active={emphasized} onDone={onEmphasized}>
+          <Badge {...APPLICATION_STATUS[item.status]} />
+        </ImpactTarget>
       </Td>
       <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
       <Td numeric>{responseDeadlineText(item)}</Td>
@@ -259,32 +272,18 @@ function ApplicantList({
 }) {
   const applicants = useApplicants(job.id, params);
   const [pending, setPending] = useState<Pending>(null);
-  if (applicants.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (applicants.isError) {
-    return <AreaError error={applicants.error} onRetry={() => void applicants.refetch()} />;
-  }
-  if (applicants.data.totalElements === 0) {
-    return (
-      <EmptyState message={filtered ? '조건에 맞는 지원자가 없어요.' : '아직 지원자가 없어요.'} />
-    );
+  const [emphasizedId, setEmphasizedId] = useState<number | null>(null);
+  const clearEmphasis = useCallback(() => setEmphasizedId(null), []);
+  const shownIds = applicants.data?.content.map((item) => item.id);
+  if (shownIds !== undefined && emphasizedId !== null && !shownIds.includes(emphasizedId)) {
+    setEmphasizedId(null);
   }
   const close = () => setPending(null);
-  return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {applicants.data.content.map((item) => (
-          <ApplicantRow key={item.id} job={job} item={item} onAction={setPending} />
-        ))}
-      </Table>
-      <Text type="body" size="sm" color="secondary" as="p">
-        {CONTACT_NOTICE}
-      </Text>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={applicants.data.totalPages} onChange={onPage} />
-      </HStack>
-      {pending?.kind === 'accept' && <AcceptModal job={job} item={pending.item} onClose={close} />}
+  const modals = (
+    <>
+      {pending?.kind === 'accept' && (
+        <AcceptModal job={job} item={pending.item} onAccepted={setEmphasizedId} onClose={close} />
+      )}
       {pending?.kind === 'reject' && (
         <RejectModal jobId={job.id} item={pending.item} onClose={close} />
       )}
@@ -297,7 +296,78 @@ function ApplicantList({
           onClose={close}
         />
       )}
-    </VStack>
+    </>
+  );
+  return (
+    <>
+      <ApplicantListView
+        job={job}
+        applicants={applicants}
+        filtered={filtered}
+        page={page}
+        onPage={onPage}
+        emphasizedId={emphasizedId}
+        onEmphasized={clearEmphasis}
+        onAction={setPending}
+      />
+      {modals}
+    </>
+  );
+}
+
+function ApplicantListView({
+  job,
+  applicants,
+  filtered,
+  page,
+  onPage,
+  emphasizedId,
+  onEmphasized,
+  onAction,
+}: {
+  job: JobDetail;
+  applicants: ReturnType<typeof useApplicants>;
+  filtered: boolean;
+  page: number;
+  onPage: (page: number) => void;
+  emphasizedId: number | null;
+  onEmphasized: () => void;
+  onAction: (pending: Pending) => void;
+}) {
+  if (applicants.isPending) {
+    return <SkeletonRows rows={4} />;
+  }
+  if (applicants.isError) {
+    return <AreaError error={applicants.error} onRetry={() => void applicants.refetch()} />;
+  }
+  if (applicants.data.totalElements === 0) {
+    return (
+      <EmptyState message={filtered ? '조건에 맞는 지원자가 없어요.' : '아직 지원자가 없어요.'} />
+    );
+  }
+  return (
+    <ListBusy busy={applicants.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {applicants.data.content.map((item) => (
+            <ApplicantRow
+              key={item.id}
+              job={job}
+              item={item}
+              emphasized={emphasizedId === item.id}
+              onEmphasized={onEmphasized}
+              onAction={onAction}
+            />
+          ))}
+        </Table>
+        <Text type="body" size="sm" color="secondary" as="p">
+          {CONTACT_NOTICE}
+        </Text>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={applicants.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

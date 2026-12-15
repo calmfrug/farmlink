@@ -1,9 +1,10 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { STATS_KEY } from './useAdminStats';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type ExecutionResponse = components['schemas']['BatchExecutionItem'];
 type ExecutionPageResponse = components['schemas']['PageResponseBatchExecutionItem'];
@@ -14,7 +15,7 @@ export type BatchExecution = ExecutionResponse;
 export const BATCH_KEY = ['admin', 'batch'] as const;
 
 export function useBatchExecutions(params: AdminListParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...BATCH_KEY, params],
     queryFn: async () => {
       const body = await api<ExecutionPageResponse>(

@@ -194,6 +194,18 @@ describe('신고 모달', () => {
     expect(queryAnyDialog()).toBeNull();
   });
 
+  it('[RPT-01] Given 제출이 500, When [신고하기], Then 토스트만 보이고 모달과 입력한 내용이 그대로다', async () => {
+    const user = userEvent.setup();
+    enter(reportApi({ create: failure(500, 'INTERNAL_ERROR') }));
+    const dialog = await fill(user);
+
+    await user.click(dialog.getByRole('button', { name: '신고하기' }));
+
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(dialog.getByLabelText('신고 내용')).toHaveValue(REPORT_CONTENT);
+  });
+
   it('[RPT-01] Given 제출이 400 INVALID_INPUT이고 fieldErrors에 content, When [신고하기], Then 모달 안 content 아래 서버 문구다', async () => {
     const user = userEvent.setup();
     enter(

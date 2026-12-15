@@ -307,6 +307,35 @@ describe('관리자 공고 내리기', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'job', 101] });
     expect(currentLocation()).toBe('/admin/jobs/101');
   });
+
+  it('[JOB-04] Given 모든 요청이 네트워크 오류, When 사유를 넣고 "내리기", Then 상세 다시 받기가 실패해도 모달과 입력한 사유가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = detailApi();
+    const { fetchMock } = enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+
+    await user.click(await screen.findByRole('button', { name: '내리기' }));
+    await user.type(
+      dialog('dialog').getByRole('textbox', { name: '내린 사유' }),
+      '부적절한 내용입니다.',
+    );
+    offline = true;
+    await user.click(dialog('dialog').getByRole('button', { name: '내리기' }));
+
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(3), { timeout: 4000 });
+    await waitFor(() =>
+      expect(dialog('dialog').getByRole('button', { name: '내리기' })).not.toHaveAttribute(
+        'aria-busy',
+      ),
+    );
+    expect(dialog('dialog').getByRole('textbox', { name: '내린 사유' })).toHaveValue(
+      '부적절한 내용입니다.',
+    );
+  });
 });
 
 describe('관리자 공고 상세 문의', () => {

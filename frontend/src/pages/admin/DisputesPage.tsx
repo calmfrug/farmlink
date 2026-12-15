@@ -12,6 +12,7 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
@@ -99,16 +100,18 @@ function DisputeList({
     return <EmptyState message="조건에 맞는 이의가 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {disputes.data.content.map((dispute) => (
-          <DisputeRowView key={dispute.id} dispute={dispute} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={disputes.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={disputes.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {disputes.data.content.map((dispute) => (
+            <DisputeRowView key={dispute.id} dispute={dispute} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={disputes.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

@@ -1,7 +1,9 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { ApiError, api } from '../client';
+import { isStaleOrUnknown as refreshesData } from '../apiError';
+import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 export type SeekerPostDetail = components['schemas']['SeekerPostDetail'];
 export type SeekerPostSummary = components['schemas']['SeekerPostSummary'];
@@ -26,10 +28,6 @@ function jsonRequest(method: 'POST' | 'PATCH', body: SeekerPostRequest | SeekerP
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
-function refreshesData(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 409 || error.status === 404);
-}
-
 function useInvalidate() {
   const client = useQueryClient();
   return async (keys: readonly QueryKey[]): Promise<void> => {
@@ -48,7 +46,7 @@ export type SeekerSearchParams = Readonly<Record<string, string>>;
 export type SeekerSearchResult = MySeekerPostPage;
 
 export function useSeekerPostSearch(params: SeekerSearchParams, enabled = true) {
-  return useQuery({
+  return useListQuery({
     enabled,
     queryKey: [...ROOT_KEY, 'search', params],
     queryFn: async (): Promise<SeekerSearchResult> => {
@@ -86,7 +84,7 @@ export function useSendOffer(postId: number) {
 }
 
 export function useMySeekerPosts(params: MySeekerPostsParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...MINE_KEY, params],
     queryFn: async (): Promise<MySeekerPostPage> => {
       const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(

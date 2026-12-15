@@ -184,6 +184,13 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     vi.unstubAllGlobals();
   });
 
+  it('(ID 없음) Given 내 공고의 지원, When 렌더, Then 탭 제목이 "출근 체크 | farmlink"다', async () => {
+    enter(attendanceApi({ application: APPLICATION, sent: [] }));
+
+    await row('2026-12-12');
+    expect(document.title).toBe('출근 체크 | farmlink');
+  });
+
   it('[APP-04] Given ApplicationItem.applicant가 null(내가 작업자), When 렌더, Then 권한 없음 화면이다', async () => {
     const sent: Sent[] = [];
     enter(attendanceApi({ application: { ...APPLICATION, applicant: null }, sent }));

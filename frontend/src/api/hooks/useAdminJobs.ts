@@ -4,6 +4,7 @@ import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { questionsQueryKey } from './useJobQuestions';
 import { parseJobDetail, type JobSearchParams, type JobSearchResult } from './useJobs';
+import { useListQuery } from '../listQuery';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
 type JobPageResponse = components['schemas']['PageResponseJobSummary'];
@@ -15,7 +16,7 @@ export function jobKey(id: number): QueryKey {
 }
 
 export function useAdminJobs(params: JobSearchParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...JOBS_KEY, params],
     queryFn: async (): Promise<JobSearchResult> => {
       const body = await api<JobPageResponse>(

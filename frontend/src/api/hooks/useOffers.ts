@@ -1,7 +1,8 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type JobOfferItemResponse = components['schemas']['JobOfferItem'];
 type JobOfferPageResponse = components['schemas']['PageResponseJobOfferItem'];
@@ -20,14 +21,14 @@ async function fetchOffers(path: string, params: OffersParams): Promise<JobOffer
 }
 
 export function useReceivedOffers(params: OffersParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['offers', 'received', params],
     queryFn: () => fetchOffers('/api/offers/received', params),
   });
 }
 
 export function useJobOffers(jobId: number, params: OffersParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['offers', 'byJob', jobId, params],
     queryFn: () => fetchOffers(`/api/jobs/${jobId}/offers`, params),
   });

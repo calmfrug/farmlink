@@ -281,6 +281,22 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(screen.getByRole('combobox', { name: /^작업 종류/ })).toHaveTextContent('전정');
   });
 
+  it('[SEK-01] Given 바꾼 내용이 없는 수정 화면, When 렌더하고 제목을 바꿈, Then [저장] 옆에 "바꾼 내용이 없어요."가 보였다가 사라진다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAccessibleDescription(
+      '바꾼 내용이 없어요.',
+    );
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+
+    await user.type(screen.getByLabelText('제목'), '!');
+
+    expect(screen.queryByText('바꾼 내용이 없어요.')).toBeNull();
+  });
+
   it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
     const user = userEvent.setup();
     enter('/seekers/7/edit');
@@ -319,6 +335,29 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
     expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({ workTypeCode: null });
     expect(currentLocation()).toBe('/my/seeker-posts');
+  });
+
+  it('[SEK-01] Given 모든 요청이 네트워크 오류, When 제목을 고쳐 저장, Then 상세 다시 받기가 실패해도 폼과 고친 제목이 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = formApi();
+    enter('/seekers/7/edit', (request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    await user.type(screen.getByLabelText('제목'), ' 수정');
+    offline = true;
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(
+      () => expect(screen.getByRole('button', { name: '저장' })).not.toHaveAttribute('aria-busy'),
+      { timeout: 4000 },
+    );
+    expect(screen.getByLabelText('제목')).toHaveValue(`${DETAIL.title} 수정`);
   });
 
   it.each([

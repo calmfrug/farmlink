@@ -14,8 +14,9 @@ import { useLogout } from '../auth/useLogout';
 type MenuLink = { to: string; label: string };
 type MenuGroupOf = { title?: string; items: readonly MenuLink[] };
 
-const GUEST_MENU: readonly MenuLink[] = [
-  { to: '/jobs', label: '일자리 찾기' },
+const GUEST_FIND: readonly MenuLink[] = [{ to: '/jobs', label: '일자리 찾기' }];
+
+const GUEST_ACCOUNT: readonly MenuLink[] = [
   { to: '/login', label: '로그인' },
   { to: '/signup', label: '가입' },
 ];
@@ -174,7 +175,7 @@ export function MobileMenu({ extra }: { extra?: ReactNode }) {
   const auth = useAuth();
   const { member, isUser, groups, logout, pending } = useMemberMenu();
   const links = [
-    ...(auth.status === 'guest' ? GUEST_MENU : []),
+    ...(auth.status === 'guest' ? [...GUEST_FIND, ...GUEST_ACCOUNT] : []),
     ...(isUser ? [...FIND_MENU, POST_JOB] : []),
   ];
   return (
@@ -237,12 +238,13 @@ export function TopBar() {
       heading={<TopNavHeading heading="farmlink" headingHref="/" />}
       startContent={
         <>
-          {auth.status === 'guest' && linkItems(GUEST_MENU, pathname)}
+          {auth.status === 'guest' && linkItems(GUEST_FIND, pathname)}
           {isUser && linkItems([...FIND_MENU, POST_JOB], pathname)}
         </>
       }
       endContent={
         <>
+          {!isMobile && auth.status === 'guest' && linkItems(GUEST_ACCOUNT, pathname)}
           {isUser && <Bell />}
           {!isMobile && member !== null && (
             <NameMenu

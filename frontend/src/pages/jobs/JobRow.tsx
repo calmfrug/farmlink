@@ -30,7 +30,9 @@ export function JobRow({ job }: { job: JobCard }) {
             </Text>
             <HStack gap={2} align="center" wrap="wrap">
               <Heading level={3}>
-                <Link href={`/jobs/${job.id}`}>{job.title}</Link>
+                <Link href={`/jobs/${job.id}`} color="primary" type="inherit">
+                  {job.title}
+                </Link>
               </Heading>
               <Badge {...JOB_STATUS[job.status]} />
             </HStack>
@@ -40,7 +42,7 @@ export function JobRow({ job }: { job: JobCard }) {
               <Text color="secondary">{job.workTypeName ?? '-'}</Text>
             </HStack>
             <HStack gap={3} wrap="wrap" align="center">
-              <Text size="lg" weight="bold" hasTabularNumbers>
+              <Text size="lg" weight="bold" color="accent" hasTabularNumbers>
                 일당 {formatWon(job.dailyWage ?? 0)}
               </Text>
               <Text color="secondary" hasTabularNumbers>

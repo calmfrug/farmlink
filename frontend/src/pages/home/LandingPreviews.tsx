@@ -8,30 +8,13 @@ import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
 
 const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
 const SELECTED = new Set([16, 17, 18]);
-const MONTH_CELLS = [
-  ...['b1', 'b2'],
-  ...Array.from({ length: 26 }, (_, index) => index + 1),
-] as const;
 const WEEK_CELLS = Array.from({ length: 14 }, (_, index) => index + 13);
 
-export function Stage({
-  isCompact,
-  isRoomy = false,
-  children,
-}: {
-  isCompact: boolean;
-  isRoomy?: boolean;
-  children: ReactNode;
-}) {
+export function Stage({ children }: { children: ReactNode }) {
   return (
-    <Card
-      aria-hidden="true"
-      variant="muted"
-      padding={isCompact ? 5 : isRoomy ? 10 : 8}
-      width="100%"
-    >
+    <VStack aria-hidden="true" width="100%">
       {children}
-    </Card>
+    </VStack>
   );
 }
 
@@ -47,7 +30,7 @@ export function JobCard() {
         </HStack>
         <Text color="secondary">경북 청송, 사과, 수확, 12/16 외 2일</Text>
         <HStack justify="between" align="center" gap={2}>
-          <Text weight="bold" type="large" hasTabularNumbers>
+          <Text weight="bold" type="large" color="accent" hasTabularNumbers>
             130,000원
           </Text>
           <Text color="secondary" hasTabularNumbers>
@@ -64,8 +47,7 @@ export function JobCard() {
   );
 }
 
-export function CalendarCard({ hasWholeMonth }: { hasWholeMonth: boolean }) {
-  const cells = hasWholeMonth ? MONTH_CELLS : WEEK_CELLS;
+export function CalendarCard() {
   return (
     <Card>
       <VStack gap={3}>
@@ -79,21 +61,17 @@ export function CalendarCard({ hasWholeMonth }: { hasWholeMonth: boolean }) {
               {weekday}
             </Text>
           ))}
-          {cells.map((cell) =>
-            typeof cell === 'string' ? (
-              <Text key={cell}> </Text>
-            ) : (
-              <Text
-                key={cell}
-                hasTabularNumbers
-                {...(SELECTED.has(cell) ? { weight: 'bold', color: 'accent' } : {})}
-              >
-                {cell}
-              </Text>
-            ),
-          )}
+          {WEEK_CELLS.map((cell) => (
+            <Text
+              key={cell}
+              hasTabularNumbers
+              {...(SELECTED.has(cell) ? { weight: 'bold', color: 'accent' } : {})}
+            >
+              {cell}
+            </Text>
+          ))}
         </Grid>
-        {!hasWholeMonth && <Text color="secondary">고른 날 3일 (12/16, 12/17, 12/18)</Text>}
+        <Text color="secondary">고른 날 3일 (12/16, 12/17, 12/18)</Text>
       </VStack>
     </Card>
   );

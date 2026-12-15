@@ -14,6 +14,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
@@ -163,6 +164,25 @@ function BlockList({
 }) {
   const blocks = useAdminBlocks(params);
   const [releasing, setReleasing] = useState<Block | null>(null);
+  return (
+    <>
+      <BlockListView blocks={blocks} page={page} onPage={onPage} onRelease={setReleasing} />
+      {releasing !== null && <ReleaseModal block={releasing} onClose={() => setReleasing(null)} />}
+    </>
+  );
+}
+
+function BlockListView({
+  blocks,
+  page,
+  onPage,
+  onRelease,
+}: {
+  blocks: ReturnType<typeof useAdminBlocks>;
+  page: number;
+  onPage: (page: number) => void;
+  onRelease: (block: Block) => void;
+}) {
   if (blocks.isPending) {
     return <SkeletonRows rows={5} />;
   }
@@ -173,17 +193,18 @@ function BlockList({
     return <EmptyState message="조건에 맞는 차단이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {blocks.data.content.map((block) => (
-          <BlockRow key={block.id} block={block} onRelease={() => setReleasing(block)} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={blocks.data.totalPages} onChange={onPage} />
-      </HStack>
-      {releasing !== null && <ReleaseModal block={releasing} onClose={() => setReleasing(null)} />}
-    </VStack>
+    <ListBusy busy={blocks.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {blocks.data.content.map((block) => (
+            <BlockRow key={block.id} block={block} onRelease={() => onRelease(block)} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={blocks.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

@@ -1,15 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
-import {
-  ApiError,
-  api,
-  beginSessionEnd,
-  finishSessionEnd,
-  redirectIfUnauthorized,
-} from '../client';
+import { isStaleOrUnknown as refreshesData } from '../apiError';
+import { api, beginSessionEnd, finishSessionEnd, redirectIfUnauthorized } from '../client';
 import { gradeProgressQueryKey, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 import { useEndSession } from './useAuthMutations';
+import { useListQuery } from '../listQuery';
 
 export type UpdateMemberRequest = components['schemas']['UpdateMemberRequest'];
 export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest'];
@@ -24,10 +20,6 @@ function jsonRequest(
   body: UpdateMemberRequest | ChangePasswordRequest | WithdrawRequest,
 ): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
-
-function refreshesData(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 409 || error.status === 404);
 }
 
 export function useUpdateMe() {
@@ -70,7 +62,7 @@ export function useWithdraw() {
 }
 
 export function useGradeHistory(params: GradeHistoryParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['gradeHistory', params],
     queryFn: () =>
       api<GradeHistoryPage>(

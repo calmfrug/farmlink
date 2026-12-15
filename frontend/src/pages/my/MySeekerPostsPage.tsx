@@ -18,6 +18,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { RowMenu } from '../../components/RowMenu';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
@@ -103,19 +104,21 @@ function SeekerPostList({
     );
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {posts.data.content.map((post) => (
-          <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </HStack>
-      {closing !== null && (
-        <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
-      )}
-    </VStack>
+    <ListBusy busy={posts.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {posts.data.content.map((post) => (
+            <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
+        </HStack>
+        {closing !== null && (
+          <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
+        )}
+      </VStack>
+    </ListBusy>
   );
 }
 

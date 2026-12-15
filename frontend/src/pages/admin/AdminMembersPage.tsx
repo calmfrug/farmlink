@@ -20,6 +20,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
@@ -201,16 +202,18 @@ function MemberList({
     return <EmptyState message="조건에 맞는 회원이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {members.data.content.map((member) => (
-          <MemberRow key={member.id} member={member} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={members.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={members.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {members.data.content.map((member) => (
+            <MemberRow key={member.id} member={member} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={members.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

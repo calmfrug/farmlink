@@ -3,6 +3,7 @@ import { api } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type DisputeResponse = components['schemas']['AttendanceDisputeItem'];
 type DisputePageResponse = components['schemas']['PageResponseAttendanceDisputeItem'];
@@ -18,7 +19,7 @@ export function disputeKey(id: number): QueryKey {
 }
 
 export function useAdminDisputes(params: AdminListParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...DISPUTES_KEY, params],
     queryFn: async () => {
       const body = await api<DisputePageResponse>(

@@ -24,6 +24,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { MultiChips } from '../../components/FilterChips';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { formatWon } from '../../lib/format';
@@ -236,13 +237,16 @@ function SeekerPostRow({ post }: { post: SeekerPostSummary }) {
             구직 글
           </Text>
           <Heading level={3}>
-            <Link href={`/seekers/${post.id}`}>{post.title}</Link>
+            <Link href={`/seekers/${post.id}`} color="primary" type="inherit">
+              {post.title}
+            </Link>
           </Heading>
           <Text color="secondary">{`${post.regionName} · ${post.workTypeName ?? '작업 무관'}`}</Text>
           <HStack gap={3} align="center" wrap="wrap">
             <Text
               size="lg"
               weight="bold"
+              color="accent"
               hasTabularNumbers
             >{`희망 ${formatWon(post.desiredWage)}`}</Text>
             <Text color="secondary" hasTabularNumbers>
@@ -284,16 +288,18 @@ function SeekerResults({
     );
   }
   return (
-    <VStack gap={4}>
-      <List hasDividers>
-        {posts.data.content.map((post) => (
-          <SeekerPostRow key={post.id} post={post} />
-        ))}
-      </List>
-      <Center axis="horizontal">
-        <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </Center>
-    </VStack>
+    <ListBusy busy={posts.isPlaceholderData}>
+      <VStack gap={4}>
+        <List hasDividers>
+          {posts.data.content.map((post) => (
+            <SeekerPostRow key={post.id} post={post} />
+          ))}
+        </List>
+        <Center axis="horizontal">
+          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
+        </Center>
+      </VStack>
+    </ListBusy>
   );
 }
 

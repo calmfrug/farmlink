@@ -1,7 +1,16 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HITSTOP_MS, IMPACT_MS, IMPACT_SCALE } from '../../lib/impact';
 import { AppRoutes } from '../../routes/AppRoutes';
+import {
+  controlClock,
+  pulsedElement,
+  pulses,
+  restoreMotion,
+  sets,
+  stubMotion,
+} from '../../testing/impact';
 import {
   currentLocation,
   json,
@@ -10,6 +19,12 @@ import {
   type ApiHandler,
   queryAnyDialog,
 } from '../../testing/session';
+
+vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
+  const { useImpactAnimator } = await import('../../testing/impact');
+  return { ...actual, useAnimator: useImpactAnimator };
+});
 
 const UNPAID = {
   id: 700,
@@ -121,6 +136,23 @@ describe('정산 /my/settlements 조회', () => {
     expect(queryOf(sent, 1).get('as')).toBe('POSTER');
     expect(queryOf(sent, 1).get('page')).toBe('0');
     expect(screen.getByRole('radio', { name: '구인자' })).toBeChecked();
+  });
+
+  it('(ID 없음) Given 작업자 목록, When 구인자 탭의 응답을 기다림, Then 작업자 행이 남지 않고 [지급 완료]도 없다', async () => {
+    const user = userEvent.setup();
+    const inner = settlementApi();
+    enter((request) => {
+      if (request.method === 'GET' && request.url.includes('as=POSTER')) {
+        return new Promise<Response>(() => undefined);
+      }
+      return inner(request);
+    });
+    await row(UNPAID.jobTitle);
+
+    await user.click(screen.getByRole('radio', { name: '구인자' }));
+
+    await waitFor(() => expect(screen.queryByText(UNPAID.jobTitle)).not.toBeInTheDocument());
+    expect(screen.queryByRole('button', { name: '지급 완료' })).not.toBeInTheDocument();
   });
 
   it('[PAY-02] Given URL as=OTHER, When 렌더, Then as=WORKER로 조회한다', async () => {
@@ -276,5 +308,175 @@ describe('정산 /my/settlements 지급 완료', () => {
 
     expect(await screen.findByText(INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+  });
+});
+
+describe('정산 /my/settlements 지급 완료 강조', () => {
+  afterEach(() => {
+    restoreMotion();
+  });
+
+  function payingApi(paid: () => Response = () => json(200, { ...UNPAID, status: 'PAID' })) {
+    let done = false;
+    const handle: ApiHandler = (request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/settlements?')) {
+        return Promise.resolve(
+          json(200, page([done ? { ...UNPAID, status: 'PAID' } : UNPAID, PAID])),
+        );
+      }
+      if (request.method === 'POST' && request.url === '/api/settlements/700/paid') {
+        const response = paid();
+        done = response.ok;
+        return Promise.resolve(response);
+      }
+      return undefined;
+    };
+    return handle;
+  }
+
+  async function confirmPaid(): Promise<void> {
+    const user = userEvent.setup();
+    const cells = within(await row(UNPAID.jobTitle));
+    await user.click(cells.getByRole('button', { name: '지급 완료' }));
+    await user.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: '표시' }));
+  }
+
+  it('[PAY-02] Given 지급 완료 성공, When 응답 직후, Then HITSTOP_MS 동안 토스트와 새로고침 없이 그대로이고 지난 뒤 한 번씩 일어난다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    const { client, fetchMock } = enter(payingApi(), '/my/settlements?as=POSTER');
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await confirmPaid();
+
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(clock.delays('hold')).toEqual([HITSTOP_MS]);
+    expect(screen.queryByText('지급 완료로 표시했어요')).not.toBeInTheDocument();
+    expect(listRequests(fetchMock)).toHaveLength(1);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(within(await row(UNPAID.jobTitle)).getByText('미지급')).toBeVisible();
+
+    clock.fire('hold');
+
+    expect(await screen.findByText('지급 완료로 표시했어요')).toBeVisible();
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+    expect(screen.getAllByText('지급 완료로 표시했어요')).toHaveLength(1);
+    expect(invalidate).toHaveBeenCalledTimes(1);
+  });
+
+  it('[PAY-02] Given 같은 상태의 다른 행이 있음, When 지급 완료 성공, Then 누른 행의 배지만 IMPACT_SCALE로 한 번 커졌다 돌아온다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    enter(payingApi(), '/my/settlements?as=POSTER');
+    await confirmPaid();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(pulses).toEqual([]);
+
+    clock.fire('hold');
+
+    await waitFor(() => expect(pulses).toHaveLength(1));
+    const target = pulsedElement();
+    const acted = await row(UNPAID.jobTitle);
+    const other = await row(PAID.jobTitle);
+    expect(pulses[0]?.scale).toBe(IMPACT_SCALE);
+    expect(target).toBeInstanceOf(HTMLElement);
+    expect(acted).toContainElement(target);
+    expect(other).not.toContainElement(target);
+    expect(within(target).getByText('지급 완료')).toBeVisible();
+
+    expect(clock.pending('back')).toBe(1);
+    expect(clock.delays('back')).toEqual([IMPACT_MS / 2]);
+    expect(clock.delays('end')).toEqual([IMPACT_MS]);
+    expect(clock.pending('end')).toBe(1);
+    clock.fire('back');
+    expect(pulses.map((pulse) => pulse.scale)).toEqual([IMPACT_SCALE, 1]);
+    expect(sets).toEqual([]);
+    clock.fire('end');
+    expect(clock.pending('end')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(sets.map((set) => set.scale)).toEqual([1, 1]);
+    expect(pulses.map((pulse) => pulse.element)).toEqual([target, target]);
+  });
+
+  it('[PAY-02] Given prefers-reduced-motion: reduce, When 지급 완료 성공, Then 멈춤과 강조 없이 바로 그린다', async () => {
+    stubMotion({ reduced: true });
+    const clock = controlClock();
+    const { fetchMock } = enter(payingApi(), '/my/settlements?as=POSTER');
+
+    await confirmPaid();
+
+    expect(await screen.findByText('지급 완료로 표시했어요')).toBeVisible();
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+    expect(clock.pending('hold')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[PAY-02] Given 멈춤 중, When 화면이 사라짐, Then 타이머가 남지 않고 토스트와 무효화는 한 번만 일어난다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    const { client } = enter(payingApi(), '/my/settlements?as=POSTER');
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await confirmPaid();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+
+    cleanup();
+
+    expect(clock.pending('hold')).toBe(0);
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(1));
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[PAY-02] Given 지급 완료가 409 INVALID_STATE, When 확인, Then 멈춤 없이 바로 오류 토스트를 보이고 강조하지 않는다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    enter(
+      payingApi(() => json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] })),
+      '/my/settlements?as=POSTER',
+    );
+
+    await confirmPaid();
+
+    expect(await screen.findByText(INVALID_STATE)).toBeVisible();
+    expect(clock.pending('hold')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[PAY-02] Given 상태 필터가 미지급, When 지급 완료로 행이 목록을 떠남, Then 나중에 [전체]로 바꿔도 그 행을 강조하지 않는다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    let done = false;
+    enter((request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/settlements?')) {
+        const status = new URLSearchParams(request.url.split('?')[1]).get('status');
+        const all = [done ? { ...UNPAID, status: 'PAID' } : UNPAID, PAID];
+        return Promise.resolve(
+          json(200, page(all.filter((item) => status === null || item.status === status))),
+        );
+      }
+      if (request.method === 'POST' && request.url === '/api/settlements/700/paid') {
+        done = true;
+        return Promise.resolve(json(200, { ...UNPAID, status: 'PAID' }));
+      }
+      return undefined;
+    }, '/my/settlements?as=POSTER&status=UNPAID');
+    await confirmPaid();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+
+    clock.fire('hold');
+
+    await waitFor(() => expect(screen.queryByRole('cell', { name: UNPAID.jobTitle })).toBeNull());
+    expect(pulses).toEqual([]);
+
+    await user.click(screen.getByRole('combobox', { name: '상태' }));
+    await user.click(await screen.findByRole('option', { name: '전체' }));
+
+    expect(within(await row(UNPAID.jobTitle)).getByText('지급 완료')).toBeVisible();
+    expect(pulses).toEqual([]);
+    expect(clock.pending('back')).toBe(0);
   });
 });

@@ -19,10 +19,10 @@ describe('AppRoutes', () => {
   });
 
   it.each<[Session, string[], string]>([
-    ['USER', ['일자리 찾기', '마이페이지', '로그아웃'], '/my'],
-    ['ADMIN', ['관리자', '마이페이지', '로그아웃'], '/admin'],
+    ['USER', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부'], '/my'],
+    ['ADMIN', ['관리자'], '/admin'],
   ])(
-    '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 회원 메뉴 %j로 그리고 가입 버튼 대신 %s로 가는 [내 화면으로]가 있다',
+    '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 다른 화면과 같은 상단 바 %j로 그리고 가입 버튼 대신 %s로 가는 [내 화면으로]가 있다',
     async (session, menu, home) => {
       enter('/', session);
 

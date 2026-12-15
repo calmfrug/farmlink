@@ -16,6 +16,7 @@ import { ReportModal } from '../../components/ReportModal';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime } from '../../lib/date';
@@ -88,42 +89,44 @@ function Reviews({ id }: { id: number }) {
     return <EmptyState message="받은 평가가 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <List aria-label="받은 평가">
-        {reviews.data.content.map((review) => (
-          <ListItem
-            key={review.id}
-            label={
-              <VStack gap={1}>
-                <HStack justify="between" align="start" gap={3}>
-                  <HStack gap={2} align="center" wrap="wrap">
-                    <Text weight="bold">{review.reviewerName}</Text>
-                    <Text color="secondary" type="supporting" hasTabularNumbers>
-                      {formatDateTime(review.createdAt)}
-                    </Text>
+    <ListBusy busy={reviews.isPlaceholderData}>
+      <VStack gap={4}>
+        <List aria-label="받은 평가">
+          {reviews.data.content.map((review) => (
+            <ListItem
+              key={review.id}
+              label={
+                <VStack gap={1}>
+                  <HStack justify="between" align="start" gap={3}>
+                    <HStack gap={2} align="center" wrap="wrap">
+                      <Text weight="bold">{review.reviewerName}</Text>
+                      <Text color="secondary" type="supporting" hasTabularNumbers>
+                        {formatDateTime(review.createdAt)}
+                      </Text>
+                    </HStack>
+                    <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
                   </HStack>
-                  <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
-                </HStack>
-                {review.comment !== null && <Text>{review.comment}</Text>}
-              </VStack>
+                  {review.comment !== null && <Text>{review.comment}</Text>}
+                </VStack>
+              }
+            />
+          ))}
+        </List>
+        <Center axis="horizontal">
+          <Pagination
+            page={query.page}
+            totalPages={reviews.data.totalPages}
+            onChange={(next) =>
+              setSearch((current) => {
+                const nextSearch = new URLSearchParams(current);
+                nextSearch.set('page', String(next));
+                return nextSearch;
+              })
             }
           />
-        ))}
-      </List>
-      <Center axis="horizontal">
-        <Pagination
-          page={query.page}
-          totalPages={reviews.data.totalPages}
-          onChange={(next) =>
-            setSearch((current) => {
-              const nextSearch = new URLSearchParams(current);
-              nextSearch.set('page', String(next));
-              return nextSearch;
-            })
-          }
-        />
-      </Center>
-    </VStack>
+        </Center>
+      </VStack>
+    </ListBusy>
   );
 }
 

@@ -21,6 +21,7 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { UnblindButton } from '../../components/UnblindButton';
@@ -204,16 +205,18 @@ function PostTable({
     return <EmptyState message="조건에 맞는 구직 글이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {posts.data.content.map((post) => (
-          <PostRow key={post.id} post={post} onHide={onHide} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={posts.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {posts.data.content.map((post) => (
+            <PostRow key={post.id} post={post} onHide={onHide} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

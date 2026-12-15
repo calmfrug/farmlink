@@ -131,7 +131,7 @@ export function JobInfo({
         )}
       </VStack>
       <VStack gap={6}>
-        <Panel label="근무 조건">
+        <PagePanel label="근무 조건" isAccent>
           <Facts
             rows={[
               [
@@ -143,7 +143,7 @@ export function JobInfo({
               ],
               [
                 '일당',
-                <Text key="wage" weight="bold" hasTabularNumbers>
+                <Text key="wage" weight="bold" color="accent" hasTabularNumbers>
                   {formatWon(job.dailyWage ?? 0)}
                 </Text>,
               ],
@@ -163,7 +163,7 @@ export function JobInfo({
             ]}
           />
           {children}
-        </Panel>
+        </PagePanel>
         {aside}
       </VStack>
     </Grid>

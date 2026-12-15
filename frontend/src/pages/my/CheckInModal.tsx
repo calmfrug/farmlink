@@ -1,6 +1,7 @@
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { useId, type FormEvent } from 'react';
+import { isRetryable } from '../../api/queryClient';
 import { useCheckIn, type ScheduleView } from '../../api/hooks/useMyApplications';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
@@ -40,7 +41,9 @@ export function CheckInModal({
             form.showError(error, element);
             return;
           }
-          onClose();
+          if (!isRetryable(error)) {
+            onClose();
+          }
         },
       },
     );

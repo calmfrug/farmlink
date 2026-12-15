@@ -2,7 +2,7 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
-import { useState, type ReactNode } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
@@ -11,11 +11,13 @@ import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
 import { DateSlotPicker } from '../../components/DateSlotPicker';
+import { ImpactTarget } from '../../components/ImpactTarget';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
+import { useHitstop } from '../../lib/impact';
 import { BLINDED_NOTICE_TITLE, isBlinded } from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
@@ -57,15 +59,21 @@ function workDatesMessage(error: unknown): string | undefined {
   );
 }
 
+const NO_DATES_ID = 'job-apply-no-dates';
+
 function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const apply = useApply(job.id);
+  const hold = useHitstop();
+  const apply = useApply(job.id, hold);
+  const [emphasized, setEmphasized] = useState(false);
+  const clearEmphasis = useCallback(() => setEmphasized(false), []);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
   const allDates = job.dateSlots.map((slot) => slot.workDate);
   const [picked, setPicked] = useState<string[]>(allDates);
   const button = decideApplyButton(job, me, todayKst());
   const selected = picked.filter((date) => allDates.includes(date));
+  const noDates = selected.length === 0 && !apply.isPending;
   const closedPicked = job.dateSlots.some(
     (slot) => slot.remaining === 0 && selected.includes(slot.workDate),
   );
@@ -88,27 +96,37 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
         );
       case 'apply':
         return (
-          <Button
-            pending={apply.isPending}
-            size="lg"
-            width="100%"
-            disabled={apply.isPending || selected.length === 0}
-            onClick={() => apply.mutate(selected)}
-          >
-            지원하기
-          </Button>
+          <>
+            <Button
+              pending={apply.isPending}
+              size="lg"
+              width="100%"
+              disabled={apply.isPending || selected.length === 0}
+              aria-describedby={noDates ? NO_DATES_ID : undefined}
+              onClick={() => apply.mutate(selected, { onSuccess: () => setEmphasized(true) })}
+            >
+              지원하기
+            </Button>
+            {noDates && (
+              <Text id={NO_DATES_ID} color="secondary" size="sm">
+                지원할 날짜를 하나 이상 골라 주세요.
+              </Text>
+            )}
+          </>
         );
       case 'cancel': {
         const { applicationId } = button;
         return (
-          <Button
-            variant="secondary"
-            size="lg"
-            width="100%"
-            onClick={() => setConfirmingId(applicationId)}
-          >
-            지원 취소
-          </Button>
+          <ImpactTarget active={emphasized} onDone={clearEmphasis} width="100%">
+            <Button
+              variant="secondary"
+              size="lg"
+              width="100%"
+              onClick={() => setConfirmingId(applicationId)}
+            >
+              지원 취소
+            </Button>
+          </ImpactTarget>
         );
       }
       case 'disabled':
@@ -227,12 +245,11 @@ function JobDetailContent({ id }: { id: number }) {
   if (detail.isPending || auth.status === 'loading') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError) {
-    return errorView(detail.error, 'query').display === 'notFound' ? (
-      <JobNotFound />
-    ) : (
-      <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-    );
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <JobNotFound />;
+  }
+  if (detail.isError && detail.data === undefined) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   switch (auth.status) {
     case 'error':

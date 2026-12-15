@@ -1,10 +1,8 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
-import { useIsMutating } from '@tanstack/react-query';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  markReadMutationKey,
   useMarkAllRead,
   useMarkRead,
   useNotifications,
@@ -12,11 +10,11 @@ import {
   type NotificationsParams,
   type NotificationView,
 } from '../../api/hooks/useNotifications';
-import { ApiError } from '../../api/client';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -29,17 +27,10 @@ const SCHEMA: ListSchema = { fields: {} };
 function NotificationRow({ item }: { item: NotificationView }) {
   const navigate = useNavigate();
   const markRead = useMarkRead();
-  const marking = useIsMutating({ mutationKey: markReadMutationKey }) > 0;
 
-  async function open(): Promise<void> {
+  function open(): void {
     if (!item.read) {
-      try {
-        await markRead.mutateAsync(item.id);
-      } catch (error) {
-        if (error instanceof ApiError && error.status === 401) {
-          return;
-        }
-      }
+      markRead.mutate(item.id);
     }
     const path = notificationPath(item.type, item.jobPostId);
     if (path !== null) {
@@ -49,8 +40,7 @@ function NotificationRow({ item }: { item: NotificationView }) {
 
   return (
     <ListItem
-      isDisabled={marking}
-      onClick={() => void open()}
+      onClick={open}
       label={
         <HStack gap={3} align="center" wrap="wrap">
           <Text weight={item.read ? 'normal' : 'bold'}>{item.message}</Text>
@@ -82,18 +72,20 @@ function NotificationList({
     return <EmptyState message="알림이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      {notifications.data.content.length > 0 && (
-        <List>
-          {notifications.data.content.map((item) => (
-            <NotificationRow key={item.id} item={item} />
-          ))}
-        </List>
-      )}
-      <HStack justify="center">
-        <Pagination page={page} totalPages={notifications.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={notifications.isPlaceholderData}>
+      <VStack gap={4}>
+        {notifications.data.content.length > 0 && (
+          <List>
+            {notifications.data.content.map((item) => (
+              <NotificationRow key={item.id} item={item} />
+            ))}
+          </List>
+        )}
+        <HStack justify="center">
+          <Pagination page={page} totalPages={notifications.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

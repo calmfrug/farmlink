@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
+import { useListQuery } from '../listQuery';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
 type JobSummaryResponse = components['schemas']['JobSummary'];
@@ -28,7 +29,7 @@ async function fetchJobSearch(params: JobSearchParams): Promise<JobSearchResult>
 }
 
 export function useJobSearch(params: JobSearchParams, enabled = true) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['jobs', 'search', params],
     queryFn: () => fetchJobSearch(params),
     enabled,

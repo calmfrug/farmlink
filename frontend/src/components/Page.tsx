@@ -25,15 +25,21 @@ export function Page({
 export function PagePanel({
   title,
   label,
+  isAccent = false,
   children,
 }: {
   title?: string;
   label?: string;
+  isAccent?: boolean;
   children: ReactNode;
 }) {
   const name = label ?? title;
   return (
-    <Card {...(name === undefined ? {} : { role: 'region', 'aria-label': name })} padding={6}>
+    <Card
+      {...(name === undefined ? {} : { role: 'region', 'aria-label': name })}
+      padding={6}
+      variant={isAccent ? 'green' : 'default'}
+    >
       <VStack gap={4}>
         {title !== undefined && (
           <Heading level={3} accessibilityLevel={2}>

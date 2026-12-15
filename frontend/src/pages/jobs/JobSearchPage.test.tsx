@@ -125,6 +125,23 @@ describe('일자리 찾기 /jobs', () => {
     expect(item.getByText('★4.6')).toBeVisible();
   });
 
+  it('[JOB-03] Given 기준 위치가 없음, When 렌더, Then 반경 선택 옆에 이유가 보인다', async () => {
+    const reason = '기준 위치를 정하면 반경을 고를 수 있어요.';
+    enter('/jobs');
+    await card(JOB.title);
+
+    expect(screen.getByRole('combobox', { name: '반경' })).toHaveAccessibleDescription(reason);
+    expect(screen.getByText(reason)).toBeVisible();
+  });
+
+  it('[JOB-03] Given 기준 위치가 있음, When 렌더, Then 반경 선택 이유가 없다', async () => {
+    const reason = '기준 위치를 정하면 반경을 고를 수 있어요.';
+    enter('/jobs?lat=36.5&lng=127.8');
+    await card(JOB.title);
+
+    expect(screen.queryByText(reason)).toBeNull();
+  });
+
   it.each([
     [3, '2026-12-10 외 2일'],
     [1, '2026-12-10'],
@@ -838,5 +855,52 @@ describe('일자리 찾기 /jobs', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: '공고 목록' })).toBeVisible();
     expect(item.getByText('공고')).toBeVisible();
+  });
+});
+
+describe('일자리 찾기 목록 전환', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function slowSecondPage(release: { current: () => void }): ApiHandler {
+    let calls = 0;
+    return ({ method, url }) => {
+      const code = /^\/api\/codes\/(\w+)$/.exec(url)?.[1];
+      if (method === 'GET' && code !== undefined && code in CODES) {
+        return Promise.resolve(json(200, CODES[code]));
+      }
+      if (method === 'GET' && url.startsWith('/api/jobs?')) {
+        calls += 1;
+        const body = { content: [JOB], page: 0, size: 20, totalElements: 41, totalPages: 3 };
+        if (calls === 1) {
+          return Promise.resolve(json(200, body));
+        }
+        const next = { ...body, content: [{ ...JOB, id: 102, title: '배 수확 일손' }] };
+        return new Promise((resolve) => {
+          release.current = () => resolve(json(200, next));
+        });
+      }
+      return undefined;
+    };
+  }
+
+  it('(ID 없음) Given 1쪽 목록, When 2쪽을 받는 중, Then 이전 행이 남고 aria-busy와 "불러오는 중이에요."가 보이며 도착하면 새 행으로 바뀐다', async () => {
+    const user = userEvent.setup();
+    const release = { current: vi.fn() };
+    enter('/jobs', slowSecondPage(release));
+    await card(JOB.title);
+
+    await user.click(await screen.findByRole('button', { name: '2 페이지로 이동' }));
+
+    expect(await screen.findByText('불러오는 중이에요.')).toBeVisible();
+    expect(screen.getByRole('link', { name: JOB.title })).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: JOB.title }).closest('[aria-busy="true"]'),
+    ).not.toBeNull();
+    release.current();
+    expect(await screen.findByRole('link', { name: '배 수확 일손' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: JOB.title })).not.toBeInTheDocument();
+    expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
   });
 });

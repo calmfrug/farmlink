@@ -18,6 +18,7 @@ import { FilterChips } from '../../components/FilterChips';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
@@ -176,18 +177,20 @@ function OfferList({
   }
   const close = () => setPending(null);
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {offers.data.content.map((item) => (
-          <OfferRow key={item.id} item={item} onAction={setPending} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={offers.data.totalPages} onChange={onPage} />
-      </HStack>
-      {pending?.kind === 'accept' && <AcceptModal item={pending.item} onClose={close} />}
-      {pending?.kind === 'decline' && <DeclineModal item={pending.item} onClose={close} />}
-    </VStack>
+    <ListBusy busy={offers.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {offers.data.content.map((item) => (
+            <OfferRow key={item.id} item={item} onAction={setPending} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={offers.data.totalPages} onChange={onPage} />
+        </HStack>
+        {pending?.kind === 'accept' && <AcceptModal item={pending.item} onClose={close} />}
+        {pending?.kind === 'decline' && <DeclineModal item={pending.item} onClose={close} />}
+      </VStack>
+    </ListBusy>
   );
 }
 

@@ -173,7 +173,9 @@ function ReviewContent({ id }: { id: number }) {
     if (display === 'forbidden') {
       return <Forbidden home="user" />;
     }
-    return <AreaError error={application.error} onRetry={() => void application.refetch()} />;
+    if (application.data === undefined) {
+      return <AreaError error={application.error} onRetry={() => void application.refetch()} />;
+    }
   }
   const role = roleOf(application.data);
   if (role === null) {

@@ -213,14 +213,16 @@ describe('알림 /my/notifications', () => {
   );
 
   it.each([403, 404, 500])(
-    '[NOT-01] Given 읽음 요청이 %i, When 행 클릭, Then 토스트 없이 알림 경로로 이동한다',
+    '[NOT-01] Given 읽음 요청이 %i, When 행 클릭, Then 알림 경로로 이동하고 오류 토스트가 보인다',
     async (status) => {
       enter(notificationsApi({ readStatus: status }));
 
       await userEvent.click(await rowOf(UNREAD_ITEM.message));
 
       await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
-      expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
+      expect(
+        await screen.findByText('읽음으로 표시하지 못했어요. 다시 시도해 주세요.'),
+      ).toBeVisible();
     },
   );
 
@@ -234,7 +236,9 @@ describe('알림 /my/notifications', () => {
     await waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(expect.stringMatching(/^\/login\?next=/)),
     );
-    expect(currentLocation()).toBe('/my/notifications');
+    expect(
+      screen.queryByText('읽음으로 표시하지 못했어요. 다시 시도해 주세요.'),
+    ).not.toBeInTheDocument();
   });
 
   it('[NOT-01] Given 안 읽은 개수 2, When [모두 읽음], Then POST /api/notifications/read-all 뒤 토스트와 목록·개수 새로고침이다', async () => {
@@ -278,27 +282,20 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
   });
 
-  it('[NOT-01] Given 안 읽은 행의 읽음 요청이 진행 중, When 다른 행 클릭, Then 읽음 요청을 더 보내지 않고 이동하지 않는다', async () => {
-    const other = {
-      ...UNREAD_ITEM,
-      id: 3,
-      type: 'JOB_HIDDEN',
-      jobPostId: 102,
-      message: '다른 알림',
-    };
-    const { fetchMock } = enter(notificationsApi({ items: [UNREAD_ITEM, other], hangRead: true }));
-    const first = await rowOf(UNREAD_ITEM.message);
-    const second = await rowOf(other.message);
+  it('[NOT-01] Given 안 읽은 행의 읽음 요청이 진행 중, When 다른 행 클릭, Then 그 행의 읽음 요청도 보낸다', async () => {
+    const first = { ...UNREAD_ITEM, type: 'UNMAPPED' };
+    const other = { ...first, id: 3, message: '다른 알림' };
+    const { fetchMock } = enter(notificationsApi({ items: [first, other], hangRead: true }));
+    const firstRow = await rowOf(first.message);
+    const secondRow = await rowOf(other.message);
 
-    await userEvent.click(first);
-    await waitFor(() => expect(requestsOf(fetchMock)).toContain('POST /api/notifications/1/read'));
-    await userEvent.click(second);
+    await userEvent.click(firstRow);
+    await userEvent.click(secondRow);
 
-    expect(second).toHaveAttribute('aria-disabled', 'true');
     expect(requestsOf(fetchMock).filter((r) => r.startsWith('POST'))).toEqual([
       'POST /api/notifications/1/read',
+      'POST /api/notifications/3/read',
     ]);
-    expect(currentLocation()).toBe('/my/notifications');
   });
 
   it('[NOT-01] Given 안 읽은 개수 조회 실패, When 렌더, Then [모두 읽음]이 활성이다', async () => {

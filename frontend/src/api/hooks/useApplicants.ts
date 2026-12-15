@@ -1,8 +1,9 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { jobDetailQueryKey } from './useJobs';
+import { useListQuery } from '../listQuery';
 
 type ApplicationItemResponse = components['schemas']['ApplicationItem'];
 type ApplicantResponse = components['schemas']['ApplicationApplicantSummary'];
@@ -34,7 +35,7 @@ async function fetchApplicants(jobId: number, params: ApplicantsParams): Promise
 }
 
 export function useApplicants(jobId: number, params: ApplicantsParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['applications', 'byJob', jobId, params],
     queryFn: () => fetchApplicants(jobId, params),
   });
@@ -44,13 +45,16 @@ function decisionKeys(jobId: number): readonly QueryKey[] {
   return [['applications'], jobDetailQueryKey(jobId), ['jobs', 'mine']];
 }
 
-export function useAccept(jobId: number) {
+export function useAccept(jobId: number, hold?: () => Promise<void>) {
   const result = useActionResult('수락했어요');
   const keys = decisionKeys(jobId);
   return useMutation({
     mutationFn: (applicationId: number) =>
       api<unknown>(`/api/applications/${applicationId}/accept`, { method: 'POST' }),
-    onSuccess: () => result.succeeded(keys),
+    onSuccess: async () => {
+      await hold?.();
+      await result.succeeded(keys);
+    },
     onError: (error) => result.failed(error, keys),
   });
 }

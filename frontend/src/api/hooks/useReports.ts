@@ -1,7 +1,8 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type ReportItemResponse = components['schemas']['ReportItem'];
 type ReportPageResponse = components['schemas']['PageResponseReportItem'];
@@ -49,7 +50,7 @@ function parseReport(item: ReportItemResponse): MyReportView {
 }
 
 export function useMyReports(params: MyReportsParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['reports', 'mine', params],
     queryFn: async (): Promise<MyReportPage> => {
       const body = await api<ReportPageResponse>(

@@ -158,12 +158,11 @@ function JobDetailContent({ id }: { id: number }) {
   if (detail.isPending) {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError) {
-    return errorView(detail.error, 'query').display === 'notFound' ? (
-      <NotFoundJob />
-    ) : (
-      <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-    );
+  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
+    return <NotFoundJob />;
+  }
+  if (detail.isError && detail.data === undefined) {
+    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
   }
   return <JobDetailView job={detail.data} />;
 }

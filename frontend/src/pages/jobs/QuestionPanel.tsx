@@ -6,6 +6,7 @@ import { useJobQuestions, type JobQuestion } from '../../api/hooks/useJobQuestio
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
@@ -106,18 +107,20 @@ export function QuestionPage({
   if (questions.isPending) {
     return <SkeletonRows rows={3} />;
   }
-  if (questions.isError) {
+  if (questions.isError && questions.data === undefined) {
     return <AreaError error={questions.error} onRetry={() => void questions.refetch()} />;
   }
   const pastLastPage = questions.data.content.length === 0 && questions.data.totalElements > 0;
   return (
-    <>
-      {!pastLastPage && (
-        <JobQuestionList items={questions.data.content} renderActions={renderActions} />
-      )}
-      <Center axis="horizontal">
-        <Pagination page={page} totalPages={questions.data.totalPages} onChange={onPage} />
-      </Center>
-    </>
+    <ListBusy busy={questions.isPlaceholderData}>
+      <>
+        {!pastLastPage && (
+          <JobQuestionList items={questions.data.content} renderActions={renderActions} />
+        )}
+        <Center axis="horizontal">
+          <Pagination page={page} totalPages={questions.data.totalPages} onChange={onPage} />
+        </Center>
+      </>
+    </ListBusy>
   );
 }
