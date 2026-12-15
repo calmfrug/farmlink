@@ -81,9 +81,10 @@ class ReportCreateServiceTest {
   @BeforeEach
   void setUp() {
     when(mapper.findMemberType(TARGET_ID)).thenReturn(MemberType.USER);
-    when(mapper.existsJobPost(JOB_ID)).thenReturn(true);
+    when(mapper.findJobPosterId(JOB_ID)).thenReturn(REPORTER_ID);
     when(job.getId()).thenReturn(JOB_ID);
     when(jobService.lockForShare(JOB_ID)).thenReturn(job);
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
     when(memberService.lockForShare(any(), any()))
         .thenAnswer(
             MemberLockAnswer.lockedAs(
@@ -130,6 +131,34 @@ class ReportCreateServiceTest {
     assertThat(saved.getValue().getTargetId()).isEqualTo(TARGET_ID);
     assertThat(item.createdAt().toString()).isEqualTo("2031-04-01T12:00+09:00");
     assertThat(item.reasonName()).isEqualTo("노쇼");
+  }
+
+  @Test
+  @DisplayName(
+      "[RPT-08] 글 신고 접수는 job_post FOR UPDATE가 신고자·대상 member FOR SHARE보다 먼저이고 거래 신고는 lockForShare를 부른다")
+  void postReportLocksJobForUpdateFirst() {
+    when(mapper.findJobPosterId(JOB_ID)).thenReturn(TARGET_ID);
+    when(job.getPosterId()).thenReturn(TARGET_ID);
+
+    service.create(REPORTER_ID, request(JOB_ID, null));
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(REPORTER_ID, TARGET_ID), REPORTER_ID);
+    order.verify(mapper).insert(any());
+    verify(jobService, never()).lockForShare(JOB_ID);
+  }
+
+  @Test
+  @DisplayName("[RPT-08] 거래 신고는 지금처럼 공고를 lockForShare로 잠그고 lockForUpdate를 부르지 않는다")
+  void tradeReportKeepsLockForShare() {
+    givenApplicationPostedBy(REPORTER_ID);
+
+    service.create(REPORTER_ID, request(JOB_ID, APPLICATION_ID));
+
+    verify(jobService).lockForShare(JOB_ID);
+    verify(jobService, never()).lockForUpdate(JOB_ID);
+    verify(jobService, never()).blind(any(), any());
   }
 
   @Test

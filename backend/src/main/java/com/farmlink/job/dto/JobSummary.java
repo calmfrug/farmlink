@@ -32,4 +32,5 @@ public record JobSummary(
     @Schema(nullable = true) Double distanceKm,
     @Schema(nullable = true) Boolean editable,
     @Schema(nullable = true) Boolean deletable,
-    @Schema(nullable = true) String hiddenReason) {}
+    @Schema(nullable = true) String hiddenReason,
+    @Schema(nullable = true) OffsetDateTime blindedAt) {}

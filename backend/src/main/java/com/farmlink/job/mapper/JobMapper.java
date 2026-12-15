@@ -114,6 +114,10 @@ public interface JobMapper {
 
   List<DateSlot> findDateSlots(@Param("jobPostId") Long jobPostId);
 
+  boolean existsBlindedAccess(@Param("jobPostId") Long jobPostId, @Param("viewerId") Long viewerId);
+
+  int blindPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
   boolean existsFinishedApplication(@Param("jobPostId") Long jobPostId);
 
   int findMaxAcceptedCount(@Param("jobPostId") Long jobPostId);

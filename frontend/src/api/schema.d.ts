@@ -1629,6 +1629,8 @@ export interface components {
         };
         JobDetail: {
             address: string;
+            /** Format: date-time */
+            blindedAt?: string | null;
             cancelReason?: string | null;
             /** Format: date-time */
             createdAt: string;
@@ -1779,6 +1781,8 @@ export interface components {
             content: string;
         };
         JobSummary: {
+            /** Format: date-time */
+            blindedAt?: string | null;
             /** Format: date-time */
             createdAt: string;
             cropCode: string;
@@ -1966,11 +1970,11 @@ export interface components {
             /** Format: int64 */
             id?: number;
             /** Format: int64 */
-            jobPostId?: number;
+            jobPostId?: number | null;
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];

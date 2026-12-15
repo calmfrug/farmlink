@@ -210,7 +210,8 @@ class JobQuestionServiceTest {
                 JobStatus.CLOSED,
                 FIRST_WORK_DATE,
                 FIRST_WORK_DATE,
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
     when(jobService.requireViewable(JOB_ID, new Viewer(viewerId, false)))
         .thenReturn(
             new JobView(JOB_ID, POSTER_ID, JobStatus.CLOSED, FIRST_WORK_DATE, FIRST_WORK_DATE));

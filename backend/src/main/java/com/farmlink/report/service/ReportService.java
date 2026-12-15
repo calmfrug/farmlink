@@ -57,6 +57,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReportService {
 
   private static final String REPORT_REASON = "REPORT_REASON";
+  private static final int POST_BLIND_REPORT_COUNT = 3;
 
   private final ReportMapper mapper;
   private final BlockMapper blockMapper;
@@ -100,7 +101,9 @@ public class ReportService {
     requireReportable(reporterId, targetId, mapper.findMemberType(targetId));
     ApplicationParties peeked =
         request.applicationId() == null ? null : peekParties(request.applicationId());
-    if (request.jobPostId() != null && !mapper.existsJobPost(request.jobPostId())) {
+    Long jobPosterId =
+        request.jobPostId() == null ? null : mapper.findJobPosterId(request.jobPostId());
+    if (request.jobPostId() != null && jobPosterId == null) {
       throw invalid("jobPostId");
     }
     if (seekerPostId != null) {
@@ -115,7 +118,8 @@ public class ReportService {
       throw invalid("applicationId");
     }
     Long jobId = peeked != null ? peeked.jobPostId() : request.jobPostId();
-    JobPost job = jobId == null ? null : lockJob(jobId);
+    boolean postReport = request.applicationId() == null && targetId.equals(jobPosterId);
+    JobPost job = jobId == null ? null : lockJob(jobId, postReport);
     List<MemberLock> locks = memberService.lockForShare(List.of(reporterId, targetId), reporterId);
     requireReportable(reporterId, targetId, typeOf(targetId, locks));
     if (seekerPostId != null) {
@@ -146,6 +150,9 @@ public class ReportService {
       mapper.insert(report);
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.DUPLICATE);
+    }
+    if (postReport && mapper.countReceivedPostReports(jobId, targetId) >= POST_BLIND_REPORT_COUNT) {
+      jobService.blind(jobId, now);
     }
     return toItem(mapper.findRowById(report.getId()));
   }
@@ -317,9 +324,9 @@ public class ReportService {
     }
   }
 
-  private JobPost lockJob(Long jobId) {
+  private JobPost lockJob(Long jobId, boolean postReport) {
     try {
-      return jobService.lockForShare(jobId);
+      return postReport ? jobService.lockForUpdate(jobId) : jobService.lockForShare(jobId);
     } catch (BusinessException e) {
       if (e.errorCode() == ErrorCode.NOT_FOUND) {
         throw invalid("jobPostId");

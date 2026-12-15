@@ -108,7 +108,8 @@ class JobUpdateServiceTest {
                 JobStatus.OPEN,
                 TODAY.plusDays(10),
                 TODAY.plusDays(10),
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
     when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(TODAY.plusDays(10)));
     when(mapper.findDateSlots(JOB_ID)).thenReturn(List.of(new DateSlot(TODAY.plusDays(10), 0, 1)));
     when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(mock(JobDetailRow.class));
@@ -195,7 +196,8 @@ class JobUpdateServiceTest {
                 JobStatus.OPEN,
                 TODAY.plusDays(10),
                 TODAY.plusDays(10),
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
 
     assertThatThrownBy(() -> service.update(JOB_ID, POSTER_ID + 1, request("description", "설명")))
         .isInstanceOfSatisfying(

@@ -299,7 +299,8 @@ class JobFileServiceTest {
                 status,
                 TODAY.plusDays(10),
                 TODAY.plusDays(10),
-                MemberStatus.ACTIVE));
+                MemberStatus.ACTIVE,
+                null));
   }
 
   private void locked(JobStatus status, LocalDate firstWorkDate) {

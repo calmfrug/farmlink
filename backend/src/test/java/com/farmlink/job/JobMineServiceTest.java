@@ -126,6 +126,7 @@ class JobMineServiceTest {
         null,
         LocalDateTime.of(2031, 3, 1, 9, 0),
         status == JobStatus.HIDDEN ? "내린 사유" : null,
+        null,
         null);
   }
 }

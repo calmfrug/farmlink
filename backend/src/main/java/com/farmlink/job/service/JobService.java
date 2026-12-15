@@ -295,6 +295,19 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public boolean blind(Long jobId, LocalDateTime now) {
+    JobPost post = lockForUpdate(jobId);
+    boolean blindable = post.getStatus() == JobStatus.OPEN || post.getStatus() == JobStatus.CLOSED;
+    if (!blindable || post.getBlindedAt() != null || post.getBlindClearedAt() != null) {
+      return false;
+    }
+    mapper.blindPost(jobId, now);
+    notificationService.notify(
+        post.getPosterId(), NotificationType.JOB_BLINDED, jobId, null, post.getTitle());
+    return true;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockForUpdate(Long jobId) {
     JobPost post = mapper.findPostForUpdate(jobId);
     if (post == null) {
@@ -573,12 +586,16 @@ public class JobService {
         });
   }
 
-  private static boolean viewable(JobViewRow row, Viewer viewer) {
+  private boolean viewable(JobViewRow row, Viewer viewer) {
     if (viewer.admin() || viewer.isMember(row.posterId())) {
       return true;
     }
     boolean publicStatus = row.status() != JobStatus.HIDDEN;
-    return publicStatus && row.posterStatus() == MemberStatus.ACTIVE;
+    if (!publicStatus || row.posterStatus() != MemberStatus.ACTIVE) {
+      return false;
+    }
+    return row.blindedAt() == null
+        || (viewer.memberId() != null && mapper.existsBlindedAccess(row.id(), viewer.memberId()));
   }
 
   private void requireActivePoster(Long posterId) {

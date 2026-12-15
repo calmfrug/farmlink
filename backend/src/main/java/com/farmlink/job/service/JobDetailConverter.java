@@ -12,6 +12,8 @@ import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Set;
 import org.springframework.beans.factory.ObjectProvider;
@@ -90,7 +92,8 @@ public class JobDetailConverter {
         ownerOrAdmin
             ? activityChecker.hasActiveApplication(row.id())
                 || offerChecker.hasOfferedOffer(row.id())
-            : null);
+            : null,
+        toOffset(row.blindedAt()));
   }
 
   JobSummary toSearchSummary(JobSummaryRow row) {
@@ -141,6 +144,11 @@ public class JobDetailConverter {
         row.distanceM() == null ? null : kilometers(row.distanceM()),
         editable,
         deletable,
-        hiddenReason);
+        hiddenReason,
+        toOffset(row.blindedAt()));
+  }
+
+  private static OffsetDateTime toOffset(LocalDateTime time) {
+    return time == null ? null : time.atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime();
   }
 }
