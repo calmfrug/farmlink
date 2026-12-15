@@ -268,6 +268,7 @@ public class ReportService {
         row.postStatus(),
         row.postHiddenReason(),
         row.postLastWorkDate(),
+        toOffset(row.postBlindedAt()),
         row.postOwnedByTarget(),
         row.status(),
         row.adminComment(),

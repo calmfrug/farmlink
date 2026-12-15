@@ -24,6 +24,7 @@ public record ReportAdminRow(
     String postStatus,
     String postHiddenReason,
     LocalDate postLastWorkDate,
+    LocalDateTime postBlindedAt,
     Boolean postOwnedByTarget,
     ReportStatus status,
     String adminComment,

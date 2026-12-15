@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/jobs/{id}/unblind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unblind"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/members": {
         parameters: {
             query?: never;
@@ -1489,7 +1505,7 @@ export interface components {
         };
         BatchStepItem: {
             /** @enum {string} */
-            name: "CLOSE_RECRUITING" | "EXPIRE_APPLICATIONS" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS";
+            name: "CLOSE_RECRUITING" | "EXPIRE_APPLICATIONS" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS" | "RESTORE_BLINDED";
             /** Format: int64 */
             readCount: number;
             /** @enum {string} */
@@ -1974,7 +1990,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
@@ -2180,6 +2196,8 @@ export interface components {
             jobPostId?: number | null;
             jobTitle?: string | null;
             pastReports: components["schemas"]["PastReport"][];
+            /** Format: date-time */
+            postBlindedAt?: string | null;
             postHiddenReason?: string | null;
             /** Format: date */
             postLastWorkDate?: string | null;
@@ -2761,6 +2779,7 @@ export interface operations {
             query?: {
                 status?: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
                 keyword?: string;
+                blinded?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -2847,6 +2866,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    unblind: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobDetail"];
+                };
             };
         };
     };

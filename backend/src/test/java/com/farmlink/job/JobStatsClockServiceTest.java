@@ -1,15 +1,18 @@
 package com.farmlink.job;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.dto.DateSlot;
@@ -33,6 +36,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class JobStatsClockServiceTest {
 
@@ -84,9 +88,10 @@ class JobStatsClockServiceTest {
   @Test
   @DisplayName("[GRD-07] 관리자 공고 목록은 고정 시계의 오늘을 평점 집계 기준일로 매퍼에 넘긴다")
   void listForAdminPassesTodayFromClock() {
-    service().listForAdmin(null, null, PAGE);
+    service().listForAdmin(null, null, false, PAGE);
 
-    verify(mapper).findForAdmin(any(), any(), eq(LocalDate.of(2031, 4, 1)), anyInt(), anyLong());
+    verify(mapper)
+        .findForAdmin(any(), any(), eq(false), eq(LocalDate.of(2031, 4, 1)), anyInt(), anyLong());
   }
 
   @Test
@@ -105,6 +110,63 @@ class JobStatsClockServiceTest {
     service().get(JOB_ID, null, false);
 
     verify(mapper).findDetailRow(JOB_ID, LocalDate.of(2031, 4, 1));
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이기는 고정 시계의 처리 시각을 blind_cleared_at으로 매퍼에 넘긴다")
+  void unblindPassesNowFromClock() {
+    LocalDate workDate = LocalDate.of(2031, 4, 5);
+    when(mapper.findPostForUpdate(JOB_ID)).thenReturn(blindedPost());
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(
+            new JobViewRow(
+                JOB_ID, POSTER_ID, JobStatus.OPEN, workDate, workDate, MemberStatus.ACTIVE, null));
+    when(mapper.findDetailRow(eq(JOB_ID), any())).thenReturn(detailRow(workDate));
+    when(mapper.findWorkDates(JOB_ID)).thenReturn(List.of(workDate));
+    when(mapper.findDateSlots(JOB_ID)).thenReturn(List.of(new DateSlot(workDate, 0, 1)));
+    when(mapper.findFiles(JOB_ID)).thenReturn(List.of());
+
+    service().unblind(JOB_ID, 1L);
+
+    verify(mapper).unblindPost(JOB_ID, LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 검토 기한 복원은 targetDate - 6일 0시 이전에 가려진 공고를 찾고 고정 시계의 처리 시각으로 다시 보이게 한다")
+  void restoreExpiredBlindsPassesDeadlineAndNow() {
+    LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(mapper.findExpiredBlindIds(LocalDateTime.of(2031, 3, 25, 0, 0)))
+        .thenReturn(List.of(JOB_ID));
+    when(mapper.findPostForUpdate(JOB_ID)).thenReturn(blindedPost());
+
+    int restored = service().restoreExpiredBlinds(targetDate);
+
+    assertThat(restored).isEqualTo(1);
+    verify(mapper).unblindPost(JOB_ID, LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 잠근 뒤 읽은 공고가 HIDDEN이면 복원은 UPDATE하지 않고 반환 건수에서 뺀다")
+  void restoreExpiredBlindsSkipsHiddenAfterLock() {
+    when(mapper.findExpiredBlindIds(any())).thenReturn(List.of(JOB_ID));
+    JobPost post = blindedPost();
+    ReflectionTestUtils.setField(post, "status", JobStatus.HIDDEN);
+    when(mapper.findPostForUpdate(JOB_ID)).thenReturn(post);
+
+    int restored = service().restoreExpiredBlinds(LocalDate.of(2031, 3, 31));
+
+    assertThat(restored).isZero();
+    verify(mapper, never()).unblindPost(anyLong(), any());
+  }
+
+  private static JobPost blindedPost() {
+    JobPost post = new JobPost();
+    ReflectionTestUtils.setField(post, "id", JOB_ID);
+    ReflectionTestUtils.setField(post, "posterId", POSTER_ID);
+    ReflectionTestUtils.setField(post, "title", "제목");
+    ReflectionTestUtils.setField(post, "status", JobStatus.OPEN);
+    ReflectionTestUtils.setField(post, "blindedAt", LocalDateTime.of(2031, 3, 20, 10, 0));
+    return post;
   }
 
   @SuppressWarnings("unchecked")

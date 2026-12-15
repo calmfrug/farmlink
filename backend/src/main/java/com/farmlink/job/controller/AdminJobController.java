@@ -36,8 +36,9 @@ public class AdminJobController {
   PageResponse<JobSummary> list(
       @RequestParam(required = false) JobStatus status,
       @RequestParam(required = false) String keyword,
+      @RequestParam(defaultValue = "false") boolean blinded,
       @Valid PageRequest page) {
-    return jobService.listForAdmin(status, keyword, page);
+    return jobService.listForAdmin(status, keyword, blinded, page);
   }
 
   @GetMapping("/api/admin/jobs/{id}")
@@ -51,6 +52,11 @@ public class AdminJobController {
       @Valid @RequestBody ReasonRequest request,
       @AuthenticationPrincipal LoginMember login) {
     return jobService.hide(id, request, login.id());
+  }
+
+  @PostMapping("/api/admin/jobs/{id}/unblind")
+  JobDetail unblind(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return jobService.unblind(id, login.id());
   }
 
   @DeleteMapping("/api/admin/jobs/{id}/questions/{questionId}")

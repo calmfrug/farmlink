@@ -252,7 +252,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] aggregate가 예외를 던지면 STATS와 Job이 FAILED이고, 정상으로 돌린 뒤 다시 실행하면 STATS만 다시 돌아 COMPLETED이고 지역 수만큼 행이 생긴다")
+      "[BAT-01] aggregate가 예외를 던지면 STATS와 Job이 FAILED이고, 정상으로 돌린 뒤 다시 실행하면 STATS부터 다시 돌아 COMPLETED이고 지역 수만큼 행이 생긴다")
   void aggregateFailureFailsJobAndRestartRunsStatsOnly() {
     job("OPEN", TARGET, 3, 0);
     doThrow(new IllegalStateException("통계 집계 실패"))
@@ -269,7 +269,8 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).containsExactly("STATS");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly("STATS", "RESTORE_BLINDED");
     assertThat(statsStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(statRowCount(TARGET)).isEqualTo(regionCount());
     assertThat(stats(TARGET, "47"))
