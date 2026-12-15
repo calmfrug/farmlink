@@ -222,6 +222,16 @@ class JobBlindApiTest extends SpyBeansIntegrationTestBase {
     detail(jobId, applied).andExpect(status().isNotFound());
   }
 
+  @Test
+  @DisplayName("[RPT-08] 가려진 공고의 작성자가 ACTIVE가 아니면 APPLIED 지원이 있는 작업자의 상세 조회도 404다")
+  void inactivePosterComesFirst() throws Exception {
+    long jobId = blindedJob("OPEN");
+    ApplicationFixture.insert(jdbc, jobId, appliedId, "APPLIED");
+    jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
+
+    detail(jobId, applied).andExpect(status().isNotFound());
+  }
+
   private long member(String name) {
     return member(name, "USER");
   }
