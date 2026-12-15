@@ -270,6 +270,65 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
     expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
   });
 
+  it('[RPT-08] Given blindedAt이 있는 내 OPEN 공고, When 공고 상세 렌더, Then "모집중" 옆에 "검토 중" 배지와 안내 박스가 보이고 [수정]도 보인다', async () => {
+    enter(detailApi({ detail: ok(200, { ...OWN, blindedAt: '2099-12-02T10:30:00+09:00' }) }));
+    await loaded();
+
+    const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
+    expect(screen.getByText('모집중')).toBeVisible();
+    expect(screen.getByText('검토 중')).toBeVisible();
+    expect(guide.getByText('신고가 접수되어 관리자가 검토하고 있어요.')).toBeVisible();
+    expect(
+      guide.getByText(
+        '검토하는 동안 검색에 나오지 않아요. 진행 중인 지원과 근무는 그대로예요. 문제가 없으면 다시 보여요.',
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: '수정' })).toBeVisible();
+  });
+
+  it('[RPT-08] Given blindedAt이 null인 내 공고, When 렌더, Then "검토 중" 배지와 안내 박스가 없다', async () => {
+    enter(detailApi({ detail: ok(200, OWN) }));
+    await loaded();
+
+    expect(screen.queryByText('검토 중')).not.toBeInTheDocument();
+    expect(screen.queryByText('신고가 접수되어 관리자가 검토하고 있어요.')).not.toBeInTheDocument();
+  });
+
+  it('[RPT-08] Given blindedAt이 있는 공고를 진행 중 지원이 있는 작업자가 봄, When 렌더, Then "검토 중" 배지는 보이고 작성자 안내 박스는 없다', async () => {
+    enter(
+      detailApi({
+        detail: ok(200, {
+          ...DETAIL,
+          blindedAt: '2099-12-02T10:30:00+09:00',
+          myApplication: { id: 30, status: 'ACCEPTED' },
+        }),
+      }),
+    );
+    await loaded();
+
+    expect(screen.getByText('검토 중')).toBeVisible();
+    expect(screen.queryByRole('region', { name: '작성자 안내' })).not.toBeInTheDocument();
+  });
+
+  it('[RPT-08] Given blindedAt이 있고 HIDDEN인 내 공고, When 렌더, Then "검토 중" 배지는 없고 "관리자가 내린 공고예요." 안내만 보인다', async () => {
+    enter(
+      detailApi({
+        detail: ok(200, {
+          ...OWN,
+          status: 'HIDDEN',
+          hiddenReason: '부적절한 내용입니다.',
+          blindedAt: '2099-12-02T10:30:00+09:00',
+        }),
+      }),
+    );
+    await loaded();
+
+    const guide = within(screen.getByRole('region', { name: '작성자 안내' }));
+    expect(guide.getByText('관리자가 내린 공고예요.')).toBeVisible();
+    expect(screen.queryByText('검토 중')).not.toBeInTheDocument();
+    expect(screen.queryByText('신고가 접수되어 관리자가 검토하고 있어요.')).not.toBeInTheDocument();
+  });
+
   it('[JOB-03] Given 작성자가 보는 HIDDEN 공고, When 렌더, Then 한 박스에 "관리자가 내린 공고예요."와 "내린 사유: …"가 보이고 [수정]이 없다', async () => {
     enter(
       detailApi({

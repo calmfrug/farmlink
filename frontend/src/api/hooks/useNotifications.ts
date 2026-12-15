@@ -17,7 +17,7 @@ export type NotificationView = {
   id: number;
   type: string;
   message: string;
-  jobPostId: number;
+  jobPostId: number | null;
   read: boolean;
   createdAt: string;
 };
@@ -38,7 +38,7 @@ function parseNotification(item: NotificationItemResponse): NotificationView {
     typeof id !== 'number' ||
     typeof type !== 'string' ||
     typeof message !== 'string' ||
-    typeof jobPostId !== 'number' ||
+    (jobPostId !== null && typeof jobPostId !== 'number') ||
     typeof read !== 'boolean' ||
     typeof createdAt !== 'string'
   ) {

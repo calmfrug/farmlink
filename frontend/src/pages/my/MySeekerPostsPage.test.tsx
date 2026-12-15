@@ -82,6 +82,16 @@ async function openMore(
 }
 
 describe('내 구직 글 /my/seeker-posts', () => {
+  it('[RPT-08] Given blindedAt이 있는 내 구직 글, When 내 구직 글 렌더, Then 상태 배지 옆에 "검토 중" 배지가 보인다', async () => {
+    enter(mineApi([{ ...OPEN, blindedAt: '2099-12-02T10:30:00+09:00' }, CLOSED]));
+    const blinded = within(await row(OPEN.title));
+    const plain = within(await row(CLOSED.title));
+
+    expect(blinded.getByText('게시중')).toBeVisible();
+    expect(blinded.getByText('검토 중')).toBeVisible();
+    expect(plain.queryByText('검토 중')).toBeNull();
+  });
+
   it('(ID 없음) Given OPEN 구직 글 행, When "더보기"를 누름, Then 메뉴에 [마감]만 있고 [수정]은 행의 링크 버튼이다', async () => {
     const user = userEvent.setup();
     enter(mineApi([OPEN]));

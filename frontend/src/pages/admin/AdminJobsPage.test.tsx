@@ -1,9 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { openOptions } from './selector';
-import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import {
+  currentLocation,
+  json,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+} from '../../testing/session';
 
 const OPEN = {
   id: 101,
@@ -38,7 +44,9 @@ function enter(path: string, content?: readonly unknown[]) {
 }
 
 function listRequest(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchParams {
-  const request = requestsOf(fetchMock).find((line) => line.startsWith('GET /api/admin/jobs?'));
+  const request = requestsOf(fetchMock)
+    .filter((line) => line.startsWith('GET /api/admin/jobs?'))
+    .at(-1);
   return new URLSearchParams(request?.split('?')[1] ?? '');
 }
 
@@ -103,5 +111,30 @@ describe('관리자 공고 목록', () => {
     enter('/admin/jobs', []);
 
     expect(await screen.findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
+  });
+
+  it('[RPT-09] Given 관리자 공고 목록, When "신고로 가려진 공고만"을 켬, Then URL에 blinded=true가 쓰이고 page가 1이며 요청에 blinded=true가 간다. 끄면 키가 없다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/admin/jobs?page=3');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 공고만' }));
+
+    await waitFor(() => expect(listRequest(fetchMock).get('blinded')).toBe('true'));
+    expect(currentLocation()).toBe('/admin/jobs?blinded=true');
+    expect(listRequest(fetchMock).get('page')).toBe('0');
+
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 공고만' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin/jobs'));
+    expect(listRequest(fetchMock).has('blinded')).toBe(false);
+  });
+
+  it('[RPT-09] Given blindedAt이 있는 공고 행, When 렌더, Then status 배지 옆에 "검토 중" 배지가 보인다', async () => {
+    enter('/admin/jobs', [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }, HIDDEN]);
+    const blinded = within(await screen.findByRole('row', { name: /사과 수확 일손 구합니다/ }));
+
+    expect(blinded.getByText('모집중')).toBeVisible();
+    expect(blinded.getByText('검토 중')).toBeVisible();
   });
 });

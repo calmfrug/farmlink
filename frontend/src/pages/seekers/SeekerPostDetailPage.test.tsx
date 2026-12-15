@@ -168,6 +168,23 @@ describe('구직 글 상세 /seekers/:id', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[RPT-08] Given blindedAt이 있는 내 구직 글, When 구직 글 상세 렌더, Then "검토 중" 배지와 구직 글용 안내 설명이 보인다', async () => {
+    enter(
+      detailApi({
+        post: { ...POST, mine: true, offerable: false, blindedAt: '2099-12-02T10:30:00+09:00' },
+      }),
+    );
+
+    await screen.findByRole('heading', { name: POST.title });
+    expect(screen.getByText('검토 중')).toBeVisible();
+    expect(screen.getByText('신고가 접수되어 관리자가 검토하고 있어요.')).toBeVisible();
+    expect(
+      screen.getByText(
+        '검토하는 동안 검색에 나오지 않고 새 제안을 받지 않아요. 문제가 없으면 다시 보여요.',
+      ),
+    ).toBeVisible();
+  });
+
   it('[RPT-01] Given 구직 글 상세를 USER(작성자 아님)가 봄, When [신고하기]에서 제출, Then targetId=작성자 id와 seekerPostId가 요청에 들어가고 토스트 "신고를 접수했어요"가 뜬다', async () => {
     const user = userEvent.setup();
     const sent: SentReport[] = [];

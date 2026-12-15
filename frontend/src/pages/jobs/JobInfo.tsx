@@ -5,7 +5,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { KakaoMap } from '../../components/map/KakaoMap';
 import { PagePanel } from '../../components/Page';
@@ -46,7 +46,12 @@ export function JobHeading({ job, action }: { job: JobDetail; action?: ReactNode
   return (
     <PageHeader
       title={job.title ?? ''}
-      badge={<Badge {...JOB_STATUS[job.status]} />}
+      badge={
+        <HStack gap={3} align="center">
+          <Badge {...JOB_STATUS[job.status]} />
+          <BlindedBadge post={job} />
+        </HStack>
+      }
       action={action}
     />
   );

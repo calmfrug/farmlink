@@ -16,6 +16,7 @@ import { Page } from '../../components/Page';
 import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
+import { BLINDED_NOTICE_TITLE, isBlinded } from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
 import { JobHeading, JobInfo, Panel, PosterRow } from './JobInfo';
@@ -148,9 +149,9 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   );
 }
 
-type OwnerNotice = { status: 'error' | 'info'; title?: string; text: string };
+type OwnerNotice = { status: 'error' | 'info' | 'warning'; title?: string; text: string };
 
-function ownerNotices(job: JobDetail): OwnerNotice[] {
+function statusNotices(job: JobDetail): OwnerNotice[] {
   if (job.status === 'HIDDEN') {
     return [
       {
@@ -164,6 +165,16 @@ function ownerNotices(job: JobDetail): OwnerNotice[] {
     return [{ status: 'info', text: `취소 사유: ${job.cancelReason ?? '-'}` }];
   }
   return [];
+}
+
+const BLINDED_NOTICE: OwnerNotice = {
+  status: 'warning',
+  title: BLINDED_NOTICE_TITLE,
+  text: '검토하는 동안 검색에 나오지 않아요. 진행 중인 지원과 근무는 그대로예요. 문제가 없으면 다시 보여요.',
+};
+
+function ownerNotices(job: JobDetail): OwnerNotice[] {
+  return [...(isBlinded(job) ? [BLINDED_NOTICE] : []), ...statusNotices(job)];
 }
 
 function OwnerGuide({ job }: { job: JobDetail }) {

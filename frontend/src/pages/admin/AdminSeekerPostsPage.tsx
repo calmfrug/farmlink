@@ -2,14 +2,19 @@ import type { QueryKey } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
+import { CheckboxInput } from '@astryxdesign/core/CheckboxInput';
 import { Link } from '@astryxdesign/core/Link';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
-import { useAdminSeekerPosts, useHideSeekerPost } from '../../api/hooks/useAdminSeekerPosts';
+import {
+  useAdminSeekerPosts,
+  useHideSeekerPost,
+  useUnblindSeekerPost,
+} from '../../api/hooks/useAdminSeekerPosts';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -18,8 +23,9 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
+import { UnblindButton } from '../../components/UnblindButton';
 import { formatDate } from '../../lib/date';
-import { SEEKER_POST_STATUS } from '../../lib/labels';
+import { SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 
 const ALL = '';
@@ -28,6 +34,7 @@ const SCHEMA: ListSchema = {
   fields: {
     keyword: { kind: 'text' },
     status: { kind: 'oneOf', values: Object.keys(SEEKER_POST_STATUS) },
+    blinded: { kind: 'oneOf', values: ['true'] },
   },
 };
 
@@ -37,10 +44,14 @@ type FilterValues = { keyword: string; status: string };
 
 function FilterForm({
   initial,
+  blinded,
   onSearch,
+  onBlinded,
 }: {
   initial: FilterValues;
+  blinded: boolean;
   onSearch: (values: FilterValues) => void;
+  onBlinded: (checked: boolean) => void;
 }) {
   const [values, setValues] = useState(initial);
 
@@ -75,6 +86,12 @@ function FilterForm({
               </option>
             ))}
           </Select>
+          <CheckboxInput
+            label="신고로 가려진 구직 글만"
+            htmlName="blinded"
+            value={blinded}
+            onChange={onBlinded}
+          />
           <Button type="submit">검색</Button>
         </HStack>
       </PagePanel>
@@ -108,6 +125,16 @@ export function HideModal({
   );
 }
 
+export function UnblindSeekerPostButton({
+  postId,
+  refreshKeys,
+}: {
+  postId: number;
+  refreshKeys?: readonly QueryKey[];
+}) {
+  return <UnblindButton unblind={useUnblindSeekerPost(postId, refreshKeys)} />;
+}
+
 function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: number) => void }) {
   return (
     <TableRow>
@@ -116,16 +143,22 @@ function PostRow({ post, onHide }: { post: SeekerPostSummary; onHide: (id: numbe
       </Td>
       <Td>{post.seeker.name}</Td>
       <Td>
-        <Badge {...SEEKER_POST_STATUS[post.status]} />
+        <HStack gap={2} align="center" wrap="wrap">
+          <Badge {...SEEKER_POST_STATUS[post.status]} />
+          <BlindedBadge post={post} />
+        </HStack>
       </Td>
       <Td>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
       <Td>{formatDate(post.createdAt)}</Td>
       <Td>
-        {post.status !== 'HIDDEN' && (
-          <Button variant="outline" size="sm" onClick={() => onHide(post.id)}>
-            내리기
-          </Button>
-        )}
+        <HStack gap={2} wrap="wrap">
+          {post.status !== 'HIDDEN' && (
+            <Button variant="outline" size="sm" onClick={() => onHide(post.id)}>
+              내리기
+            </Button>
+          )}
+          {isBlinded(post) && <UnblindSeekerPostButton postId={post.id} />}
+        </HStack>
       </Td>
     </TableRow>
   );
@@ -204,7 +237,11 @@ export function AdminSeekerPostsPage() {
       <FilterForm
         key={`${query.values['status'] ?? ''}|${query.values['keyword'] ?? ''}`}
         initial={{ keyword: query.values['keyword'] ?? '', status: query.values['status'] ?? ALL }}
+        blinded={query.values['blinded'] === 'true'}
         onSearch={(values) => setSearch(changeFilters(search, values))}
+        onBlinded={(checked) =>
+          setSearch(changeFilters(search, { blinded: checked ? 'true' : null }))
+        }
       />
       <PostList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />
     </Page>

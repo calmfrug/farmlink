@@ -79,10 +79,12 @@ function detailApi({
   questions = [QUESTION, ANSWERED],
   list,
   remove = () => new Response(null, { status: 204 }),
+  unblind = () => json(200, DETAIL),
   sent = [],
 }: {
   detail?: Answer;
   hide?: Answer;
+  unblind?: Answer;
   questions?: readonly unknown[];
   list?: Answer;
   remove?: Answer;
@@ -102,6 +104,10 @@ function detailApi({
     if (method === 'POST' && url === '/api/admin/jobs/101/hide') {
       sent.push(request);
       return Promise.resolve(hide());
+    }
+    if (method === 'POST' && url === '/api/admin/jobs/101/unblind') {
+      sent.push(request);
+      return Promise.resolve(unblind());
     }
     if (method === 'DELETE' && url === '/api/admin/jobs/101/questions/7') {
       sent.push(request);
@@ -351,5 +357,72 @@ describe('관리자 공고 상세 문의', () => {
     enter(detailApi({ questions: [] }));
 
     expect(await screen.findByText('아직 문의가 없어요.')).toBeVisible();
+  });
+});
+
+describe('관리자 공고 상세 다시 보이기', () => {
+  const BLINDED = { ...DETAIL, blindedAt: '2026-12-02T10:30:00+09:00' };
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-09] Given blindedAt이 있는 OPEN 공고, When [다시 보이기]를 누르고 모달에서 확인, Then POST unblind 뒤 토스트 "다시 보이게 했어요"와 상세 재조회다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { client, fetchMock } = enter(detailApi({ detail: () => json(200, BLINDED), sent }));
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    expect(await screen.findByText('검토 중')).toBeVisible();
+    expect(screen.getByText('2026-12-02 10:30부터 가려짐')).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '다시 보이기' }));
+    expect(dialog().getByText('글을 다시 보이게 할까요?')).toBeVisible();
+    expect(
+      dialog().getByText(
+        '검색과 상세에 다시 나와요. 이 글은 신고가 더 들어와도 자동으로 가려지지 않아요.',
+      ),
+    ).toBeVisible();
+    await user.click(dialog().getByRole('button', { name: '다시 보이기' }));
+
+    expect(await screen.findByText('다시 보이게 했어요')).toBeVisible();
+    expect(sent).toEqual([
+      expect.objectContaining({ method: 'POST', url: '/api/admin/jobs/101/unblind' }),
+    ]);
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+    for (const queryKey of [['admin', 'jobs'], ['admin', 'job', 101], ['jobs']]) {
+      expect(invalidate).toHaveBeenCalledWith({ queryKey });
+    }
+  });
+
+  it('[RPT-09] Given blindedAt이 null인 공고, When 렌더, Then [다시 보이기]가 없다', async () => {
+    enter(detailApi());
+    await screen.findByRole('button', { name: '내리기' });
+
+    expect(screen.queryByRole('button', { name: '다시 보이기' })).not.toBeInTheDocument();
+  });
+
+  it('[RPT-09] Given blindedAt이 있는 HIDDEN 공고, When 렌더, Then [다시 보이기]와 "검토 중" 배지가 없다', async () => {
+    enter(
+      detailApi({
+        detail: () => json(200, { ...BLINDED, status: 'HIDDEN', hiddenReason: '부적절' }),
+      }),
+    );
+    await screen.findByText('내린 사유: 부적절');
+    expect(screen.queryByRole('button', { name: '다시 보이기' })).not.toBeInTheDocument();
+    expect(screen.queryByText('검토 중')).not.toBeInTheDocument();
+  });
+
+  it('[RPT-09] Given 다시 보이기가 409 INVALID_STATE, When 확인, Then 모달이 닫히고 표준 토스트 뒤 상세를 다시 조회한다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      detailApi({ detail: () => json(200, BLINDED), unblind: failure(409, 'INVALID_STATE') }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: '다시 보이기' }));
+    await user.click(dialog().getByRole('button', { name: '다시 보이기' }));
+
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
   });
 });

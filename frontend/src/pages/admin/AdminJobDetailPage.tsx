@@ -4,12 +4,13 @@ import { useState } from 'react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { HStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
-import { Heading } from '@astryxdesign/core/Text';
+import { Heading, Text } from '@astryxdesign/core/Text';
 import { useParams } from 'react-router-dom';
 import { Panel } from './Panel';
 import {
   useAdminJob,
   useHideJob,
+  useUnblindJob,
   jobKey,
   useDeleteQuestionByAdmin,
 } from '../../api/hooks/useAdminJobs';
@@ -18,9 +19,11 @@ import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { ReasonModal } from '../../components/ReasonModal';
 import { SkeletonRows } from '../../components/Skeleton';
+import { UnblindButton } from '../../components/UnblindButton';
 import { StatusPage } from '../../components/StatusPage';
-import { todayKst } from '../../lib/date';
+import { formatDateTime, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
+import { isBlinded } from '../../lib/labels';
 import { JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { canHideJob } from './jobActions';
@@ -53,16 +56,34 @@ export function HideModal({
   );
 }
 
+export function UnblindJobButton({
+  jobId,
+  refreshKeys,
+}: {
+  jobId: number;
+  refreshKeys?: readonly QueryKey[];
+}) {
+  return <UnblindButton unblind={useUnblindJob(jobId, refreshKeys)} />;
+}
+
 function Decision({ job }: { job: JobDetail }) {
   const [open, setOpen] = useState(false);
-  if (!canHideJob(job, todayKst())) {
+  const hideable = canHideJob(job, todayKst());
+  const blinded = isBlinded(job);
+  if (!hideable && !blinded) {
     return null;
   }
   return (
-    <HStack>
-      <Button variant="danger" onClick={() => setOpen(true)}>
-        내리기
-      </Button>
+    <HStack gap={2} align="center" wrap="wrap">
+      {hideable && (
+        <Button variant="danger" onClick={() => setOpen(true)}>
+          내리기
+        </Button>
+      )}
+      {blinded && <UnblindJobButton jobId={job.id} />}
+      {blinded && job.blindedAt != null && (
+        <Text color="secondary">{`${formatDateTime(job.blindedAt)}부터 가려짐`}</Text>
+      )}
       {open && <HideModal jobId={job.id} onClose={() => setOpen(false)} />}
     </HStack>
   );

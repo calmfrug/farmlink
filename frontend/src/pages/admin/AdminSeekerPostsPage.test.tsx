@@ -201,4 +201,17 @@ describe('관리자 구직 글 목록', () => {
       expect(last?.get('status')).toBe('OPEN');
     });
   });
+
+  it('[RPT-09] Given 관리자 구직 글 목록의 가려진 행, When 렌더, Then 관리 열에 [내리기]와 [다시 보이기]가 함께 보이고 "검토 중" 배지가 보인다', async () => {
+    enter('/admin/seeker-posts', {
+      content: [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }, CLOSED],
+    });
+    const blinded = within(await screen.findByRole('row', { name: /사과 따기 가능합니다/ }));
+    const plain = within(screen.getByRole('row', { name: /배 포장 가능/ }));
+
+    expect(blinded.getByText('검토 중')).toBeVisible();
+    expect(blinded.getByRole('button', { name: '내리기' })).toBeVisible();
+    expect(blinded.getByRole('button', { name: '다시 보이기' })).toBeVisible();
+    expect(plain.queryByRole('button', { name: '다시 보이기' })).toBeNull();
+  });
 });

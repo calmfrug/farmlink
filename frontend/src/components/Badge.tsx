@@ -1,7 +1,7 @@
 import { HStack } from '@astryxdesign/core/HStack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import type { BadgeLabel, Tone } from '../lib/labels';
+import { BLINDED, isBlinded, type BadgeLabel, type Tone } from '../lib/labels';
 
 const VARIANT = {
   accent: 'accent',
@@ -18,4 +18,8 @@ export function Badge({ label, tone }: BadgeLabel) {
       <Text>{label}</Text>
     </HStack>
   );
+}
+
+export function BlindedBadge({ post }: { post: { status: string; blindedAt?: string | null } }) {
+  return isBlinded(post) ? <Badge {...BLINDED} /> : null;
 }

@@ -10,7 +10,7 @@ import {
   type SeekerPostSummary,
 } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Page } from '../../components/Page';
@@ -43,7 +43,10 @@ function SeekerPostRow({
           <Link href={`/seekers/${post.id}`}>{post.title}</Link>
         </Td>
         <Td>
-          <Badge {...SEEKER_POST_STATUS[post.status]} />
+          <HStack gap={2} align="center" wrap="wrap">
+            <Badge {...SEEKER_POST_STATUS[post.status]} />
+            <BlindedBadge post={post} />
+          </HStack>
         </Td>
         <Td numeric>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
         <Td numeric>{formatWon(post.desiredWage)}</Td>

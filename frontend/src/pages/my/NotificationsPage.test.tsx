@@ -160,6 +160,20 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(currentLocation()).toBe('/jobs/102'));
   });
 
+  it('[NOT-02] Given jobPostId가 null인 SEEKER_POST_BLINDED 알림, When 행 클릭, Then /my/seeker-posts로 이동한다', async () => {
+    const message =
+      '"사과 수확 경험 많아요" 구직 글에 신고가 접수되어 관리자가 검토하고 있습니다. 검토하는 동안 검색에 나오지 않습니다.';
+    enter(
+      notificationsApi({
+        items: [{ ...READ_ITEM, id: 3, type: 'SEEKER_POST_BLINDED', message, jobPostId: null }],
+      }),
+    );
+
+    await userEvent.click(await rowOf(message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/seeker-posts'));
+  });
+
   it('[APP-07] Given 알림 목록에 APPLICATION_EXPIRED 알림, When 알림을 누름, Then 읽음 처리 뒤 /my/applications로 이동한다', async () => {
     const expired = {
       ...UNREAD_ITEM,

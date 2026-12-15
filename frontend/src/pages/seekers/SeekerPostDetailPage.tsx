@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Banner } from '@astryxdesign/core/Banner';
 import { Link } from '@astryxdesign/core/Link';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useParams } from 'react-router-dom';
 import { useSeekerPostDetail, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -22,7 +23,7 @@ import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
 import { isEntityId } from '../../lib/ids';
-import { SEEKER_POST_STATUS } from '../../lib/labels';
+import { BLINDED_NOTICE_TITLE, SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
 import { Facts, Panel } from '../jobs/JobInfo';
 
 type Modal = 'offer' | 'close' | 'report' | null;
@@ -42,9 +43,21 @@ function SeekerPostView({
   return (
     <>
       <Link href="/seekers">목록으로</Link>
+      {post.mine && isBlinded(post) && (
+        <Banner
+          status="warning"
+          title={BLINDED_NOTICE_TITLE}
+          description="검토하는 동안 검색에 나오지 않고 새 제안을 받지 않아요. 문제가 없으면 다시 보여요."
+        />
+      )}
       <PageHeader
         title={post.title}
-        badge={<Badge {...SEEKER_POST_STATUS[post.status]} />}
+        badge={
+          <HStack gap={3} align="center">
+            <Badge {...SEEKER_POST_STATUS[post.status]} />
+            <BlindedBadge post={post} />
+          </HStack>
+        }
         badgeAbove
         action={
           <HStack gap={2} wrap="wrap">

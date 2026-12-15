@@ -51,6 +51,16 @@ export function useHideJob(id: number, extraKeys: readonly QueryKey[] = []) {
   });
 }
 
+export function useUnblindJob(id: number, extraKeys: readonly QueryKey[] = []) {
+  const result = useActionResult('다시 보이게 했어요');
+  const keys = [...decisionKeys(id), ...extraKeys];
+  return useMutation({
+    mutationFn: () => api<unknown>(`/api/admin/jobs/${id}/unblind`, { method: 'POST' }),
+    onSuccess: () => result.succeeded(keys),
+    onError: (error) => result.failed(error, keys),
+  });
+}
+
 export function useDeleteQuestionByAdmin(jobId: number) {
   const result = useActionResult('문의를 삭제했어요');
   const keys = [questionsQueryKey(jobId)];

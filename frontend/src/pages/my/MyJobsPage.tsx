@@ -12,7 +12,7 @@ import {
   type MyJobsParams,
 } from '../../api/hooks/useMyJobs';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
@@ -106,7 +106,10 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
           <Link href={`/jobs/${job.id}`}>{job.title}</Link>
         </Td>
         <Td>
-          <Badge {...JOB_STATUS[job.status]} />
+          <HStack gap={2} align="center" wrap="wrap">
+            <Badge {...JOB_STATUS[job.status]} />
+            <BlindedBadge post={job} />
+          </HStack>
         </Td>
         <Td numeric>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
         <Td numeric>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
