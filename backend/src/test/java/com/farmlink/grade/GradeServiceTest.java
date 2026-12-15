@@ -24,6 +24,7 @@ import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.service.NotificationService;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
@@ -45,16 +46,17 @@ class GradeServiceTest {
   private static final String REASON = "우수 활동 회원으로 지정합니다.";
   private static final List<GradePolicy> POLICIES =
       List.of(
-          new GradePolicy("BEST", 30, new BigDecimal("4.5"), 0),
-          new GradePolicy("GOOD", 10, new BigDecimal("4.0"), 1),
-          new GradePolicy("NORMAL", 3, new BigDecimal("3.0"), 2),
-          new GradePolicy("SPROUT", 0, null, null));
+          new GradePolicy("BEST", "최우수", 4, 30, new BigDecimal("4.5"), 0),
+          new GradePolicy("GOOD", "우수", 3, 10, new BigDecimal("4.0"), 1),
+          new GradePolicy("NORMAL", "일반", 2, 3, new BigDecimal("3.0"), 2),
+          new GradePolicy("SPROUT", "새싹", 1, 0, null, null));
 
   private final GradeMapper mapper = mock(GradeMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final MemberAdminService memberAdminService = mock(MemberAdminService.class);
   private final GradeService service =
-      new GradeService(mapper, memberService, memberAdminService, FIXED);
+      new GradeService(
+          mapper, memberService, memberAdminService, mock(NotificationService.class), FIXED);
 
   @Test
   @DisplayName("[GRD-03] ADMIN·WITHDRAWN 대상 지정은 changeGrade를 부르지 않고 INVALID_STATE를 던진다")
@@ -156,6 +158,21 @@ class GradeServiceTest {
         .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
     verify(memberService, never()).changeGrade(any(), any(), any());
     verify(mapper, never()).insertHistory(any(), any(), any(), any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[GRD-09] getProgress는 Clock의 오늘을 기준일로 1년 실적을 조회한다")
+  void progressUsesClockToday() {
+    LocalDate today = LocalDate.of(2031, 4, 1);
+    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
+    when(mapper.findStats(MEMBER_ID, today, today.minusDays(364)))
+        .thenReturn(new GradeStats(0, 0, 2, 0));
+    when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
+
+    var progress = service.getProgress(MEMBER_ID);
+
+    assertThat(progress.completedCount()).isEqualTo(2);
+    assertThat(progress.next().gradeCode()).isEqualTo("NORMAL");
   }
 
   private static MemberMe memberWith(String gradeCode, LocalDate lockedUntil) {

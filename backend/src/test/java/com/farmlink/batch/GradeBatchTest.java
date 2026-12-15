@@ -12,6 +12,8 @@ import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.grade.service.GradeService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
@@ -81,9 +83,12 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void tearDown() {
-    Mockito.reset(spiedGradeService());
+    Mockito.reset(spiedGradeService(), spiedNotificationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     BatchFixture.deleteExecutionsAndStats(jdbc);
+    jdbc.update(
+        "DELETE FROM notification WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'grb-%@farm.com')");
     jdbc.update("DELETE FROM review");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM attendance_dispute");
@@ -925,6 +930,109 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(grade(member)).isEqualTo("GOOD");
   }
 
+  @Test
+  @DisplayName(
+      "[GRD-08] 배치로 SPROUT에서 NORMAL이 되는 회원에게 GRADE_UP 알림이 1건 생기고 문구에 \"일반\"이 있으며 jobPostId와 applicationId가 null이다")
+  void gradeUpNotifiesWithNewGradeName() {
+    long member = member("SPROUT");
+    completed(member, 3);
+
+    runAndWait(TARGET);
+
+    assertThat(notifications(member))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row).containsEntry("type", "GRADE_UP");
+          assertThat((String) row.get("message")).contains("일반");
+          assertThat(row.get("job_post_id")).isNull();
+          assertThat(row.get("application_id")).isNull();
+        });
+  }
+
+  @Test
+  @DisplayName("[GRD-08] 배치로 BEST에서 GOOD이 되는 회원에게 GRADE_DOWN 알림이 1건 생기고 문구에 \"우수\"가 있다")
+  void gradeDownNotifiesWithNewGradeName() {
+    long member = member("BEST");
+    completed(member, 30);
+    ratings(member, 5);
+    noShow(member, TARGET);
+
+    runAndWait(TARGET);
+
+    assertThat(notifications(member))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row).containsEntry("type", "GRADE_DOWN");
+          assertThat((String) row.get("message")).contains("우수");
+        });
+  }
+
+  @Test
+  @DisplayName("[GRD-08] SPROUT에서 GOOD으로 두 단계 오르는 회원에게 GRADE_UP이 1건이고 문구의 등급은 \"우수\"다")
+  void twoStepsUpNotifiesOnceWithFinalGrade() {
+    long member = member("SPROUT");
+    completed(member, 10);
+    ratings(member, 4);
+
+    runAndWait(TARGET);
+
+    assertThat(notifications(member))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row).containsEntry("type", "GRADE_UP");
+          assertThat((String) row.get("message")).contains("우수");
+        });
+  }
+
+  @Test
+  @DisplayName("[GRD-08] 계산 결과가 현재 등급과 같은 회원에게는 배치 실행 뒤 알림이 없다")
+  void unchangedGradeHasNoNotification() {
+    long member = member("SPROUT");
+
+    runAndWait(TARGET);
+
+    assertThat(notifications(member)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[GRD-08] 한 번 COMPLETED된 targetDate로 다음 날 다시 실행해도 등급 알림 수가 그대로다")
+  void rerunDoesNotDuplicateNotification() {
+    long member = member("SPROUT");
+    completed(member, 3);
+    runAndWait(TARGET);
+    assertThat(notifications(member)).hasSize(1);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    runAndWait(TARGET);
+
+    assertThat(notifications(member)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-08] 등급이 바뀌는 회원에서 알림 INSERT가 DataAccessException을 던지면 그 청크의 등급 변경과 grade_history도 남지 않는다")
+  void notificationFailureRollsBackGradeChange() {
+    long member = member("SPROUT");
+    completed(member, 3);
+    doThrow(new DataAccessResourceFailureException("알림 DB 오류"))
+        .when(spiedNotificationService())
+        .notify(eq(member), eq(NotificationType.GRADE_UP), any(), any(), any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(grade(member)).isEqualTo("SPROUT");
+    assertThat(history(member)).isEmpty();
+    assertThat(notifications(member)).isEmpty();
+  }
+
+  private List<Map<String, Object>> notifications(long member) {
+    return jdbc.queryForList(
+        "SELECT type, message, job_post_id, application_id FROM notification"
+            + " WHERE member_id = ? ORDER BY id",
+        member);
+  }
+
   private void completedAt(long member, int count, LocalDateTime finishedAt) {
     for (int i = 0; i < count; i++) {
       ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", finishedAt);
@@ -938,6 +1046,10 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     for (String status : statuses) {
       ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
     }
+  }
+
+  private NotificationService spiedNotificationService() {
+    return AopTestUtils.getUltimateTargetObject(notificationService);
   }
 
   private GradeService spiedGradeService() {

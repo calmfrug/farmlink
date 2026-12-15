@@ -13,7 +13,9 @@ import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.domain.GradeStats;
 import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
+import com.farmlink.grade.dto.GradeCriteria;
 import com.farmlink.grade.dto.GradeHistoryItem;
+import com.farmlink.grade.dto.GradeProgress;
 import com.farmlink.grade.mapper.GradeMapper;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
@@ -22,11 +24,16 @@ import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.service.NotificationService;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,16 +49,19 @@ public class GradeService {
   private final GradeMapper mapper;
   private final MemberService memberService;
   private final MemberAdminService memberAdminService;
+  private final NotificationService notificationService;
   private final Clock clock;
 
   public GradeService(
       GradeMapper mapper,
       MemberService memberService,
       MemberAdminService memberAdminService,
+      NotificationService notificationService,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
     this.memberAdminService = memberAdminService;
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -114,16 +124,18 @@ public class GradeService {
     }
     GradeStats stats =
         mapper.findStats(memberId, targetDate, targetDate.minusDays(RECENT_DAYS - 1));
-    String gradeCode =
-        mapper.findPoliciesHighestFirst().stream()
+    List<GradePolicy> policies = mapper.findPoliciesHighestFirst();
+    GradePolicy after =
+        policies.stream()
             .filter(policy -> policy.accepts(stats))
             .findFirst()
-            .map(GradePolicy::gradeCode)
             .orElseThrow(() -> new IllegalStateException("grade_policy에 맞는 등급이 없다"));
+    String gradeCode = after.gradeCode();
     if (gradeCode.equals(member.gradeCode())) {
       return new GradeChangeResult(
           memberId, GradeChangeResult.Outcome.UNCHANGED, member.gradeCode(), gradeCode);
     }
+    GradePolicy before = findPolicy(policies, member.gradeCode());
     memberService.changeGrade(memberId, gradeCode, null);
     mapper.insertHistory(
         memberId,
@@ -134,8 +146,56 @@ public class GradeService {
         null,
         null,
         LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    notificationService.notify(
+        memberId,
+        after.sortOrder() > before.sortOrder()
+            ? NotificationType.GRADE_UP
+            : NotificationType.GRADE_DOWN,
+        null,
+        null,
+        null,
+        Map.of("grade", after.gradeName()));
     return new GradeChangeResult(
         memberId, GradeChangeResult.Outcome.CHANGED, member.gradeCode(), gradeCode);
+  }
+
+  @Transactional(readOnly = true)
+  public GradeProgress getProgress(Long memberId) {
+    LocalDate today = LocalDate.now(clock);
+    MemberMe member = memberService.getMe(memberId);
+    GradeStats stats = mapper.findStats(memberId, today, today.minusDays(RECENT_DAYS - 1));
+    List<GradePolicy> policies = mapper.findPoliciesHighestFirst();
+    GradePolicy current = findPolicy(policies, member.gradeCode());
+    GradePolicy next =
+        policies.stream()
+            .filter(policy -> policy.sortOrder() == current.sortOrder() + 1)
+            .findFirst()
+            .orElse(null);
+    BigDecimal avgRating =
+        stats.reviewCount() == 0
+            ? null
+            : BigDecimal.valueOf(stats.ratingSum())
+                .divide(BigDecimal.valueOf(stats.reviewCount()), 1, RoundingMode.HALF_UP);
+    return new GradeProgress(
+        current.gradeCode(),
+        current.gradeName(),
+        member.gradeLockedUntil(),
+        stats.completedCount(),
+        avgRating,
+        stats.penalty(),
+        GradeCriteria.of(current),
+        next == null ? null : GradeCriteria.of(next),
+        next == null
+            ? null
+            : new GradeProgress.NextMet(
+                next.completedPasses(stats), next.ratingPasses(stats), next.penaltyPasses(stats)));
+  }
+
+  private static GradePolicy findPolicy(List<GradePolicy> policies, String gradeCode) {
+    return policies.stream()
+        .filter(policy -> policy.gradeCode().equals(gradeCode))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("grade_policy에 없는 등급이다: " + gradeCode));
   }
 
   private static boolean isGradeTarget(MemberLock member) {
