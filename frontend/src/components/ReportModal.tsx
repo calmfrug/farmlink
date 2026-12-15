@@ -3,6 +3,7 @@ import { useId, type FormEvent } from 'react';
 import { useCodes } from '../api/hooks/useCodes';
 import { useCreateReport } from '../api/hooks/useReports';
 import { ApiError } from '../api/client';
+import { isRetryable } from '../api/queryClient';
 import { showsInForm } from '../lib/errors';
 import { useForm } from '../lib/useForm';
 import { reportContentRule, required, type Rules } from '../lib/validation';
@@ -69,7 +70,9 @@ export function ReportModal({
         onSuccess: onClose,
         onError: (error) => {
           if (!showsInForm(error)) {
-            onClose();
+            if (!isRetryable(error)) {
+              onClose();
+            }
             return;
           }
           form.showError(error, element);

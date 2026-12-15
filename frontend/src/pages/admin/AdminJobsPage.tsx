@@ -15,6 +15,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
@@ -132,16 +133,18 @@ function JobList({
     return <EmptyState message="조건에 맞는 공고가 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {jobs.data.content.map((job) => (
-          <JobRow key={job.id} job={job} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={jobs.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {jobs.data.content.map((job) => (
+            <JobRow key={job.id} job={job} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

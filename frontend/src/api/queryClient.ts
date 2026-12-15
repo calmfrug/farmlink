@@ -7,7 +7,7 @@ export const csrfQueryKey = ['csrf'] as const;
 
 const KEPT_ON_SESSION_CHANGE = new Set<unknown>([meQueryKey[0], csrfQueryKey[0]]);
 
-function isRetryable(error: unknown): boolean {
+export function isRetryable(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
 }
 

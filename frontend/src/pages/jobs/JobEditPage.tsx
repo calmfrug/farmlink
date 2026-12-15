@@ -1,5 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Text } from '@astryxdesign/core/Text';
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
@@ -37,6 +38,7 @@ import { JobNotFound } from './JobNotFound';
 import { isEntityId } from '../../lib/ids';
 
 const MY_JOBS = '/my/jobs';
+const UNCHANGED_ID = 'job-edit-unchanged';
 const LOCKED_STATUSES: readonly JobDetail['status'][] = [
   'CLOSED',
   'COMPLETED',
@@ -167,6 +169,7 @@ function JobEditForm({
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
   const photoBusy = uploading || remove.isPending || refreshing;
+  const showUnchanged = unchanged && !update.isPending && !photoBusy;
   const [leaving, setLeaving] = useState(false);
   const leaveGuard = useLeaveGuard(!unchanged && !leaving, 'edit');
 
@@ -303,9 +306,15 @@ function JobEditForm({
               type="submit"
               size="lg"
               disabled={unchanged || update.isPending || photoBusy}
+              aria-describedby={showUnchanged ? UNCHANGED_ID : undefined}
             >
               저장
             </Button>
+            {showUnchanged && (
+              <Text id={UNCHANGED_ID} color="secondary">
+                바꾼 내용이 없어요.
+              </Text>
+            )}
           </HStack>
         </VStack>
       </form>

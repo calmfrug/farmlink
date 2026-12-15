@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { ApiError, api } from '../client';
+import { isStaleOrUnknown as refreshesData } from '../apiError';
+import { api } from '../client';
 import type { components } from '../schema';
 import { jobDetailQueryKey, parseJobDetail } from './useJobs';
 
@@ -15,10 +16,6 @@ function jobChangeKeys(id: number): readonly QueryKey[] {
 
 function jsonRequest(method: 'POST' | 'PATCH', body: JobCreateRequest | JobUpdateRequest) {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
-
-function refreshesData(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 409 || error.status === 404);
 }
 
 function useInvalidate() {

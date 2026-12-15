@@ -558,6 +558,28 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(dialog.queryByRole('button', { name: '다시 시도' })).not.toBeInTheDocument();
   });
 
+  it('[MEM-06] Given 정지가 500, When 사유를 넣고 확인, Then 토스트만 보이고 모달과 사유가 그대로다', async () => {
+    enter(detailApi({ actions: { suspend: failure(500, 'INTERNAL_ERROR') } }));
+
+    const { dialog } = await confirmReason('정지', '정지 사유', '정지', '신고 누적');
+
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(dialog.getByLabelText('정지 사유')).toHaveValue('신고 누적');
+  });
+
+  it('[MEM-06] Given 수정이 500, When 사유를 넣고 [저장], Then 토스트만 보이고 모달과 사유가 그대로다', async () => {
+    enter(detailApi({ update: failure(500, 'INTERNAL_ERROR') }));
+    const { user, dialog } = await openModal('수정');
+
+    await user.type(dialog.getByLabelText(/^수정 사유/), '연락처 확인');
+    await user.click(dialog.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(dialog.getByLabelText(/^수정 사유/)).toHaveValue('연락처 확인');
+  });
+
   it('[MEM-06] Given 탈퇴 처리가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 문구가 보이고 /my/... 링크는 없다', async () => {
     enter(detailApi({ actions: { withdraw: failure(409, 'WITHDRAW_BLOCKED') } }));
 

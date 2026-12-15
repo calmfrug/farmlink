@@ -24,6 +24,7 @@ import { Select } from '../../components/Select';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
+import { isRetryable } from '../../api/queryClient';
 import { showsInForm } from '../../lib/errors';
 import { GRADE } from '../../lib/labels';
 import { useForm, type Form } from '../../lib/useForm';
@@ -51,7 +52,9 @@ function formHandlers<T extends object>(
         form.showError(error, element);
         return;
       }
-      onClose();
+      if (!isRetryable(error)) {
+        onClose();
+      }
     },
   };
 }

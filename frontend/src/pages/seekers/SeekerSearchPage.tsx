@@ -24,6 +24,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { MultiChips } from '../../components/FilterChips';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { formatWon } from '../../lib/format';
@@ -284,16 +285,18 @@ function SeekerResults({
     );
   }
   return (
-    <VStack gap={4}>
-      <List hasDividers>
-        {posts.data.content.map((post) => (
-          <SeekerPostRow key={post.id} post={post} />
-        ))}
-      </List>
-      <Center axis="horizontal">
-        <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-      </Center>
-    </VStack>
+    <ListBusy busy={posts.isPlaceholderData}>
+      <VStack gap={4}>
+        <List hasDividers>
+          {posts.data.content.map((post) => (
+            <SeekerPostRow key={post.id} post={post} />
+          ))}
+        </List>
+        <Center axis="horizontal">
+          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
+        </Center>
+      </VStack>
+    </ListBusy>
   );
 }
 

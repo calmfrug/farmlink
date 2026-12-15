@@ -4,6 +4,7 @@ import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { BLOCKS_KEY } from './useAdminBlocks';
+import { useListQuery } from '../listQuery';
 
 type ReportResponse = components['schemas']['ReportItem'];
 type ReportPageResponse = components['schemas']['PageResponseReportItem'];
@@ -18,7 +19,7 @@ export type ReportRow = ReportResponse;
 export const REPORTS_KEY = ['admin', 'reports'] as const;
 
 export function useAdminReports(params: AdminListParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...REPORTS_KEY, params],
     queryFn: async () => {
       const body = await api<ReportPageResponse>(

@@ -215,6 +215,28 @@ describe('관리자 차단 해제', () => {
     expect(sent[0]?.body).toEqual({ reason: '오해가 풀렸습니다.' });
   });
 
+  it('[RPT-07] Given 모든 요청이 네트워크 오류, When 사유를 넣고 확인, Then 목록이 [다시 시도]로 바뀌어도 모달과 입력한 사유가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = blocksApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    const modal = await openRelease(user);
+
+    await user.type(modal.getByLabelText('해제 사유'), '오해가 풀렸습니다.');
+    offline = true;
+    await user.click(modal.getByRole('button', { name: '해제' }));
+
+    expect(
+      await screen.findByRole('button', { name: '다시 시도' }, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(screen.getByLabelText('해제 사유')).toHaveValue('오해가 풀렸습니다.');
+  });
+
   it("[RPT-07] Given 해제 성공, When 확인, Then 토스트 뒤 ['admin', 'blocks']가 무효화된다", async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter();

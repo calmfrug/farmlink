@@ -621,6 +621,51 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
+  it('[APP-04] (E-20) Given 신고가 500, When 코드 482913을 넣고 확인, Then 토스트만 보이고 모달과 입력한 코드가 그대로다', async () => {
+    const user = userEvent.setup();
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { checkinAvailable: true })],
+        fail: json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
+      }),
+    );
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('현장 확인 코드'), '482913');
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(dialog.getByLabelText('현장 확인 코드')).toHaveValue('482913');
+  });
+
+  it('[APP-04] (E-20) Given 모든 요청이 네트워크 오류, When 코드를 넣고 확인, Then 목록이 [다시 시도]로 바뀌어도 모달과 입력한 코드가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = workApi({ schedules: [work(701, '2099-12-10', { checkinAvailable: true })] });
+    enter((request) => {
+      if (offline && request.url !== '/api/members/me') {
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
+      return online(request);
+    });
+    const list = await expand();
+
+    await user.click(list.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.type(dialog.getByLabelText('현장 확인 코드'), '482913');
+    offline = true;
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(
+      await screen.findByRole('button', { name: '다시 시도' }, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(dialog.getByLabelText('현장 확인 코드')).toHaveValue('482913');
+  });
+
   it('[APP-04] (E-20) Given codeInputAvailable false, When 모달 열기, Then 코드 입력이 없고 "코드 입력 횟수를 넘어 코드 없이 신고해요."가 보인다', async () => {
     const user = userEvent.setup();
     enter(

@@ -1,9 +1,18 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HITSTOP_MS, IMPACT_MS, IMPACT_SCALE } from '../../lib/impact';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
+import {
+  controlClock,
+  pulsedElement,
+  pulses,
+  restoreMotion,
+  sets,
+  stubMotion,
+} from '../../testing/impact';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
   REPORT_CONTENT,
@@ -22,6 +31,11 @@ import {
 } from '../../testing/session';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
+vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
+  const { useImpactAnimator } = await import('../../testing/impact');
+  return { ...actual, useAnimator: useImpactAnimator };
+});
 
 const MY_ID = 1;
 const MAP_LOAD_FAILED = '지도를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.';
@@ -408,6 +422,25 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
 describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 고른 날짜가 없음, When 날짜를 모두 끄고 다시 고름, Then [지원하기] 옆에 이유가 보였다가 사라진다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi());
+    await loaded();
+    const reason = '지원할 날짜를 하나 이상 골라 주세요.';
+    expect(screen.queryByText(reason)).toBeNull();
+
+    for (const box of dateBoxes()) {
+      await user.click(box);
+    }
+
+    expect(screen.getByRole('button', { name: '지원하기' })).toHaveAccessibleDescription(reason);
+    expect(screen.getByText(reason)).toBeVisible();
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+
+    expect(screen.queryByText(reason)).toBeNull();
   });
 
   it('[APP-01] Given [지원하기], When 클릭, Then 확인 모달 없이 POST /api/jobs/{id}/applications를 보내고 토스트 "지원했어요" 뒤 상세를 새로고침한다', async () => {
@@ -877,5 +910,131 @@ describe('공고 상세 사진 카드', () => {
     const guide = screen.getByRole('region', { name: '작성자 안내' });
     const photos = screen.getByRole('region', { name: '사진' });
     expect(guide.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('공고 상세 /jobs/:id 지원 강조', () => {
+  afterEach(() => {
+    restoreMotion();
+  });
+
+  function applyingApi(apply: Answer = ok(201, { id: 30, status: 'APPLIED' })) {
+    let applied = false;
+    return detailApi({
+      detail: () =>
+        json(200, applied ? { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } } : DETAIL),
+      apply: () => {
+        const response = apply();
+        applied = response instanceof Response && response.ok;
+        return response;
+      },
+    });
+  }
+
+  it('[APP-01] Given 지원 성공, When 응답 직후, Then HITSTOP_MS 동안 토스트와 새로고침 없이 그대로이고 지난 뒤 한 번씩 일어난다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    const { client, fetchMock } = enter(applyingApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(clock.delays('hold')).toEqual([HITSTOP_MS]);
+    expect(screen.queryByText('지원했어요')).not.toBeInTheDocument();
+    expect(detailRequests(fetchMock)).toBe(1);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: '지원 취소' })).not.toBeInTheDocument();
+
+    clock.fire('hold');
+
+    expect(await screen.findByText('지원했어요')).toBeVisible();
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    expect(screen.getAllByText('지원했어요')).toHaveLength(1);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+  });
+
+  it('[APP-01] Given 지원 성공, When 결과를 그림, Then 바뀐 [지원 취소] 버튼만 IMPACT_SCALE로 한 번 커졌다 돌아온다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    enter(applyingApi());
+    await loaded();
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(pulses).toEqual([]);
+
+    clock.fire('hold');
+
+    await waitFor(() => expect(pulses).toHaveLength(1));
+    const target = pulsedElement();
+    expect(pulses[0]?.scale).toBe(IMPACT_SCALE);
+    expect(within(target).getByRole('button', { name: '지원 취소' })).toBeVisible();
+    expect(target.querySelectorAll('button')).toHaveLength(1);
+
+    expect(clock.pending('back')).toBe(1);
+    expect(clock.delays('back')).toEqual([IMPACT_MS / 2]);
+    expect(clock.delays('end')).toEqual([IMPACT_MS]);
+    expect(clock.pending('end')).toBe(1);
+    clock.fire('back');
+    expect(pulses.map((pulse) => pulse.scale)).toEqual([IMPACT_SCALE, 1]);
+    expect(sets).toEqual([]);
+    clock.fire('end');
+    expect(clock.pending('end')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(sets.map((set) => set.scale)).toEqual([1, 1]);
+    expect(pulses.map((pulse) => pulse.element)).toEqual([target, target]);
+  });
+
+  it('[APP-01] Given prefers-reduced-motion: reduce, When 지원 성공, Then 멈춤과 강조 없이 바로 그린다', async () => {
+    const user = userEvent.setup();
+    stubMotion({ reduced: true });
+    const clock = controlClock();
+    const { fetchMock } = enter(applyingApi());
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(await screen.findByText('지원했어요')).toBeVisible();
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    expect(clock.pending('hold')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[APP-01] Given 멈춤 중, When 화면이 사라짐, Then 타이머가 남지 않고 토스트와 무효화는 한 번만 일어난다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    const { client } = enter(applyingApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await loaded();
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+
+    cleanup();
+
+    expect(clock.pending('hold')).toBe(0);
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(2));
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[APP-01] Given 지원이 409 INVALID_STATE, When 클릭, Then 멈춤 없이 바로 오류 토스트를 보이고 강조하지 않는다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    enter(applyingApi(failure(409, 'INVALID_STATE')));
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
+    expect(clock.pending('hold')).toBe(0);
+    expect(pulses).toEqual([]);
   });
 });

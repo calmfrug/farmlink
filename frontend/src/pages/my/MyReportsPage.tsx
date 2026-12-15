@@ -6,6 +6,7 @@ import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -62,18 +63,20 @@ function ReportList({
     return <EmptyState message="접수한 신고가 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      {reports.data.content.length > 0 && (
-        <Table columns={COLUMNS}>
-          {reports.data.content.map((item) => (
-            <ReportRow key={item.id} item={item} />
-          ))}
-        </Table>
-      )}
-      <HStack justify="center">
-        <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={reports.isPlaceholderData}>
+      <VStack gap={4}>
+        {reports.data.content.length > 0 && (
+          <Table columns={COLUMNS}>
+            {reports.data.content.map((item) => (
+              <ReportRow key={item.id} item={item} />
+            ))}
+          </Table>
+        )}
+        <HStack justify="center">
+          <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

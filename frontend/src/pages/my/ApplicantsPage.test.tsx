@@ -1,9 +1,31 @@
-import { type BoundFunctions, type queries, screen, waitFor, within } from '@testing-library/react';
+import {
+  type BoundFunctions,
+  type queries,
+  cleanup,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { HITSTOP_MS, IMPACT_MS, IMPACT_SCALE } from '../../lib/impact';
 import { AppRoutes } from '../../routes/AppRoutes';
+import {
+  controlClock,
+  pulsedElement,
+  pulses,
+  restoreMotion,
+  sets,
+  stubMotion,
+} from '../../testing/impact';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+
+vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
+  const { useImpactAnimator } = await import('../../testing/impact');
+  return { ...actual, useAnimator: useImpactAnimator };
+});
 
 const MY_ID = 1;
 
@@ -556,6 +578,28 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     return screen.getByRole('dialog', { name: '지원을 거절할까요?' });
   }
 
+  it('[APP-02] Given 모든 요청이 네트워크 오류, When 사유를 넣고 [거절], Then 목록이 [다시 시도]로 바뀌어도 모달과 입력한 사유가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = applicantsApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    const dialog = within(await openReject());
+
+    await user.type(dialog.getByLabelText('거절 사유'), '자리가 찼어요');
+    offline = true;
+    await user.click(dialog.getByRole('button', { name: '거절' }));
+
+    expect(
+      await screen.findByRole('button', { name: '다시 시도' }, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog', { name: '지원을 거절할까요?' })).toBeVisible();
+    expect(screen.getByLabelText('거절 사유')).toHaveValue('자리가 찼어요');
+  });
+
   it('[APP-02] Given [거절], When 사유 없이 확인, Then POST /api/applications/{id}/reject 본문에 reason이 없다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
@@ -776,5 +820,165 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
 
     expect(more).toHaveAttribute('aria-expanded', 'false');
     await waitFor(() => expect(more).toHaveFocus());
+  });
+});
+
+describe('지원자 관리 /my/jobs/:id/applicants 수락 강조', () => {
+  afterEach(() => {
+    restoreMotion();
+  });
+
+  function acceptingApi(accept: Answer = () => json(200, { ...APPLIED, status: 'ACCEPTED' })) {
+    let done = false;
+    const handle: ApiHandler = (request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/jobs/101/applications?')) {
+        return Promise.resolve(
+          json(200, page([done ? { ...APPLIED, status: 'ACCEPTED' } : APPLIED, ACCEPTED])),
+        );
+      }
+      if (request.method === 'POST' && request.url === '/api/applications/30/accept') {
+        const response = accept();
+        done = response.ok;
+        return Promise.resolve(response);
+      }
+      return applicantsApi()(request);
+    };
+    return handle;
+  }
+
+  it('[APP-02] Given 수락 성공, When 응답 직후, Then HITSTOP_MS 동안 토스트와 새로고침 없이 그대로이고 지난 뒤 한 번씩 일어난다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    const { client, fetchMock } = enter(acceptingApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+
+    await confirmAccept();
+
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(clock.delays('hold')).toEqual([HITSTOP_MS]);
+    expect(screen.queryByText('수락했어요')).not.toBeInTheDocument();
+    expect(listRequests(fetchMock)).toBe(1);
+    expect(invalidate).not.toHaveBeenCalled();
+    expect(within(await row('이영희')).getByText('신청')).toBeVisible();
+
+    clock.fire('hold');
+
+    expect(await screen.findByText('수락했어요')).toBeVisible();
+    await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+    expect(screen.getAllByText('수락했어요')).toHaveLength(1);
+    expect(invalidate).toHaveBeenCalledTimes(3);
+  });
+
+  it('[APP-02] Given 같은 상태의 다른 행이 있음, When 수락 성공, Then 누른 행의 배지만 IMPACT_SCALE로 한 번 커졌다 돌아온다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    enter(acceptingApi());
+    await confirmAccept();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+    expect(pulses).toEqual([]);
+
+    clock.fire('hold');
+
+    await waitFor(() => expect(pulses).toHaveLength(1));
+    const target = pulsedElement();
+    const acted = await row('이영희');
+    const other = await row('최민수');
+    expect(pulses[0]?.scale).toBe(IMPACT_SCALE);
+    expect(target).toBeInstanceOf(HTMLElement);
+    expect(acted).toContainElement(target);
+    expect(other).not.toContainElement(target);
+    expect(within(target).getByText('수락')).toBeVisible();
+
+    expect(clock.pending('back')).toBe(1);
+    expect(clock.delays('back')).toEqual([IMPACT_MS / 2]);
+    expect(clock.delays('end')).toEqual([IMPACT_MS]);
+    expect(clock.pending('end')).toBe(1);
+    clock.fire('back');
+    expect(pulses.map((pulse) => pulse.scale)).toEqual([IMPACT_SCALE, 1]);
+    expect(sets).toEqual([]);
+    clock.fire('end');
+    expect(clock.pending('end')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(sets.map((set) => set.scale)).toEqual([1, 1]);
+    expect(pulses.map((pulse) => pulse.element)).toEqual([target, target]);
+  });
+
+  it('[APP-02] Given prefers-reduced-motion: reduce, When 수락 성공, Then 멈춤과 강조 없이 바로 그린다', async () => {
+    stubMotion({ reduced: true });
+    const clock = controlClock();
+    const { fetchMock } = enter(acceptingApi());
+
+    await confirmAccept();
+
+    expect(await screen.findByText('수락했어요')).toBeVisible();
+    await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+    expect(clock.pending('hold')).toBe(0);
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[APP-02] Given 멈춤 중, When 화면이 사라짐, Then 타이머가 남지 않고 토스트와 무효화는 한 번만 일어난다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    const { client } = enter(acceptingApi());
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    await confirmAccept();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+
+    cleanup();
+
+    expect(clock.pending('hold')).toBe(0);
+    await waitFor(() => expect(invalidate).toHaveBeenCalledTimes(3));
+    expect(clock.pending('back')).toBe(0);
+    expect(clock.pending('end')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[APP-02] Given 수락이 409 HEADCOUNT_FULL, When 확인, Then 멈춤 없이 바로 오류 토스트를 보이고 강조하지 않는다', async () => {
+    stubMotion();
+    const clock = controlClock();
+    enter(acceptingApi(failure(409, 'HEADCOUNT_FULL')));
+
+    await confirmAccept();
+
+    expect(await screen.findByText(MESSAGES.HEADCOUNT_FULL)).toBeVisible();
+    expect(clock.pending('hold')).toBe(0);
+    expect(pulses).toEqual([]);
+  });
+
+  it('[APP-02] Given 상태 필터가 신청, When 수락으로 행이 목록을 떠남, Then 나중에 [전체]로 바꿔도 그 행을 강조하지 않는다', async () => {
+    const user = userEvent.setup();
+    stubMotion();
+    const clock = controlClock();
+    let done = false;
+    const inner = acceptingApi();
+    enter((request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/jobs/101/applications?')) {
+        const status = new URLSearchParams(request.url.split('?')[1]).get('status');
+        const all = [done ? { ...APPLIED, status: 'ACCEPTED' } : APPLIED, ACCEPTED];
+        return Promise.resolve(
+          json(200, page(all.filter((item) => status === null || item.status === status))),
+        );
+      }
+      if (request.method === 'POST' && request.url === '/api/applications/30/accept') {
+        done = true;
+      }
+      return inner(request);
+    }, '/my/jobs/101/applicants?status=APPLIED');
+    await confirmAccept();
+    await waitFor(() => expect(clock.pending('hold')).toBe(1));
+
+    clock.fire('hold');
+
+    await waitFor(() => expect(screen.queryByRole('link', { name: '이영희' })).toBeNull());
+    expect(pulses).toEqual([]);
+
+    await user.click(screen.getByRole('combobox', { name: '상태' }));
+    await user.click(await screen.findByRole('option', { name: '전체' }));
+
+    expect(within(await row('이영희')).getByText('수락')).toBeVisible();
+    expect(pulses).toEqual([]);
+    expect(clock.pending('back')).toBe(0);
   });
 });

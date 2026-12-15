@@ -1,5 +1,6 @@
 import { VStack } from '@astryxdesign/core/VStack';
 import { useId, type FormEvent } from 'react';
+import { isRetryable } from '../api/queryClient';
 import { showsInForm } from '../lib/errors';
 import { useForm } from '../lib/useForm';
 import { optionalReasonRule, reasonRule, type Rules } from '../lib/validation';
@@ -59,7 +60,9 @@ export function ReasonModal({
           form.showError(error, element);
           return;
         }
-        onClose();
+        if (!isRetryable(error)) {
+          onClose();
+        }
       },
     });
   }

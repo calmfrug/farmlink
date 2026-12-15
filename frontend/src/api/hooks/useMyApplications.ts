@@ -3,6 +3,7 @@ import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import type { ApplicationStatus } from './useJobs';
+import { useListQuery } from '../listQuery';
 
 type ApplicationItemResponse = components['schemas']['ApplicationItem'];
 type ApplicationPageResponse = components['schemas']['PageResponseApplicationItem'];
@@ -42,7 +43,7 @@ function parseOutcome(body: AttendanceResultResponse): AttendanceOutcome {
 }
 
 export function useMyApplications(params: MyApplicationsParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: ['applications', 'mine', params],
     queryFn: async (): Promise<ApplicationViewPage> => {
       const body = await api<ApplicationPageResponse>(

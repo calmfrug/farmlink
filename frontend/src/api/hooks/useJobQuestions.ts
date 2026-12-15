@@ -1,7 +1,8 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type JobQuestionResponse = components['schemas']['JobQuestionItem'];
 type JobQuestionPageResponse = components['schemas']['PageResponseJobQuestionItem'];
@@ -59,7 +60,7 @@ export function questionsQueryKey(jobId: number) {
 }
 
 export function useJobQuestions(jobId: number, params: JobQuestionParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...questionsQueryKey(jobId), params],
     queryFn: async (): Promise<JobQuestionPage> => {
       const body = await api<JobQuestionPageResponse>(

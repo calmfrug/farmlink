@@ -10,6 +10,9 @@ export type CsrfTokenInfo = components['schemas']['CsrfTokenInfo'];
 
 type Navigate = (to: string) => void;
 
+export const REQUEST_TIMEOUT_MS = 15000;
+export const FILE_TIMEOUT_MS = 60000;
+
 const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 const LOGGED_STATUSES = new Set([405, 415]);
 const NO_LOGIN_REDIRECT = new Set(['POST /api/auth/login', 'GET /api/members/me']);
@@ -63,11 +66,11 @@ export function refreshCsrf(): Promise<CsrfTokenInfo> {
 }
 
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await request(path, init);
-  if (response.status === 204) {
-    return readJson<T>(new Response('null'));
+  const exchange = await request(path, init);
+  if (exchange.response.status === 204) {
+    return exchange.read(() => readJson<T>(new Response('null')));
   }
-  return readJson<T>(response);
+  return exchange.read(readJson<T>);
 }
 
 const EXCEL_KIND = {
@@ -112,24 +115,24 @@ export async function download(
   params: Readonly<Record<string, string>> = {},
 ): Promise<Download> {
   const query = new URLSearchParams(params).toString();
-  const response = await request(query === '' ? path : `${path}?${query}`, {});
+  const exchange = await request(query === '' ? path : `${path}?${query}`, {}, true);
   const filename =
-    filenameOf(response.headers.get('Content-Disposition')) ??
+    filenameOf(exchange.response.headers.get('Content-Disposition')) ??
     `farmlink-${EXCEL_KIND[path]}-${todayKst().replaceAll('-', '')}.xlsx`;
-  return { blob: await response.blob(), filename };
+  return { blob: await exchange.read((response) => response.blob()), filename };
 }
 
-async function request(path: string, init: RequestInit): Promise<Response> {
+async function request(path: string, init: RequestInit, fileDownload = false): Promise<Exchange> {
   const method = (init.method ?? 'GET').toUpperCase();
   const generation = sessionGeneration;
-  let result = await send(path, init, method);
+  let result = await send(path, init, method, fileDownload);
   if (
     result instanceof ApiError &&
     result.code === 'CSRF_INVALID' &&
     MUTATING_METHODS.has(method)
   ) {
     await refreshCsrf();
-    result = await send(path, init, method);
+    result = await send(path, init, method, fileDownload);
   }
   if (result instanceof ApiError) {
     if (
@@ -144,25 +147,72 @@ async function request(path: string, init: RequestInit): Promise<Response> {
   return result;
 }
 
-async function send(path: string, init: RequestInit, method: string): Promise<Response | ApiError> {
+type Exchange = {
+  response: Response;
+  read: <T>(reader: (response: Response) => Promise<T>) => Promise<T>;
+};
+
+async function send(
+  path: string,
+  init: RequestInit,
+  method: string,
+  fileDownload: boolean,
+): Promise<Exchange | ApiError> {
   const headers = new Headers(init.headers);
   const token = readCookie('XSRF-TOKEN');
   if (MUTATING_METHODS.has(method) && token !== null) {
     headers.set('X-XSRF-TOKEN', token);
   }
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () => controller.abort(),
+    init.body instanceof FormData || fileDownload ? FILE_TIMEOUT_MS : REQUEST_TIMEOUT_MS,
+  );
+  const exchange = (response: Response): Exchange => ({
+    response,
+    read: async (reader) => {
+      try {
+        return await untilAborted(controller.signal, reader(response));
+      } catch (error) {
+        throw controller.signal.aborted ? unreadableError() : error;
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+  });
   let response: Response;
   try {
-    response = await fetch(path, { ...init, method, headers, credentials: 'include' });
+    response = await fetch(path, {
+      ...init,
+      method,
+      headers,
+      credentials: 'include',
+      signal: controller.signal,
+    });
   } catch {
+    clearTimeout(timer);
     return unreadableError();
   }
-  return response.ok ? response : toApiError(response);
+  const current = exchange(response);
+  return response.ok ? current : toApiError(current);
 }
 
-async function toApiError(response: Response): Promise<ApiError> {
+function untilAborted<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new DOMException('aborted', 'AbortError'));
+    if (signal.aborted) {
+      onAbort();
+    }
+    signal.addEventListener('abort', onAbort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+async function toApiError(exchange: Exchange): Promise<ApiError> {
+  const { response } = exchange;
   let body: unknown;
   try {
-    body = await response.json();
+    body = await exchange.read((value) => value.json());
   } catch {
     return unreadableError();
   }

@@ -549,4 +549,35 @@ describe('관리자 회원 엑셀', () => {
       ),
     );
   });
+  it('(ID 없음) Given 회원 목록, When 2쪽을 받는 중, Then 이전 행이 남고 aria-busy와 "불러오는 중이에요."가 보이며 도착하면 새 행으로 바뀐다', async () => {
+    const user = userEvent.setup();
+    let release: () => void = vi.fn();
+    const base = membersApi();
+    let calls = 0;
+    enter((request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/admin/members?')) {
+        calls += 1;
+        if (calls === 1) {
+          return Promise.resolve(json(200, { ...page([KIM]), totalElements: 41, totalPages: 3 }));
+        }
+        return new Promise((resolve) => {
+          release = () =>
+            resolve(json(200, { ...page([OPERATOR]), totalElements: 41, totalPages: 3 }));
+        });
+      }
+      return base(request);
+    });
+    await row(KIM.name);
+
+    await user.click(await screen.findByRole('button', { name: '2 페이지로 이동' }));
+
+    expect(await screen.findByText('불러오는 중이에요.')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: KIM.name }).closest('[aria-busy="true"]'),
+    ).not.toBeNull();
+    release();
+    expect(await screen.findByRole('link', { name: OPERATOR.name })).toBeVisible();
+    expect(screen.queryByRole('link', { name: KIM.name })).not.toBeInTheDocument();
+    expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
+  });
 });

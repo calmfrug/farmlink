@@ -20,6 +20,7 @@ import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -152,16 +153,20 @@ function DisputeModal({
   );
 }
 
-function Schedules({ applicationId }: { applicationId: number }) {
+function Schedules({
+  applicationId,
+  onPick,
+}: {
+  applicationId: number;
+  onPick: (pending: Pending) => void;
+}) {
   const schedules = useSchedules(applicationId, true);
-  const [pending, setPending] = useState<Pending | null>(null);
   if (schedules.isPending) {
     return <SkeletonRows rows={2} />;
   }
   if (schedules.isError) {
     return <AreaError error={schedules.error} onRetry={() => void schedules.refetch()} />;
   }
-  const close = () => setPending(null);
   return (
     <VStack gap={3}>
       <List aria-label="근무일">
@@ -177,7 +182,7 @@ function Schedules({ applicationId }: { applicationId: number }) {
                   <Button
                     variant="secondary"
                     size="sm"
-                    onClick={() => setPending({ kind: 'checkIn', schedule })}
+                    onClick={() => onPick({ kind: 'checkIn', schedule })}
                   >
                     출근 신고
                   </Button>
@@ -186,7 +191,7 @@ function Schedules({ applicationId }: { applicationId: number }) {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={() => setPending({ kind: 'dispute', schedule })}
+                    onClick={() => onPick({ kind: 'dispute', schedule })}
                   >
                     이의 제기
                   </Button>
@@ -199,12 +204,6 @@ function Schedules({ applicationId }: { applicationId: number }) {
       <Text as="p" type="body" size="sm" color="secondary">
         {SCHEDULE_NOTICE}
       </Text>
-      {pending?.kind === 'checkIn' && (
-        <CheckInModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
-      )}
-      {pending?.kind === 'dispute' && (
-        <DisputeModal applicationId={applicationId} schedule={pending.schedule} onClose={close} />
-      )}
     </VStack>
   );
 }
@@ -212,9 +211,11 @@ function Schedules({ applicationId }: { applicationId: number }) {
 function ApplicationRow({
   item,
   onCancel,
+  onPick,
 }: {
   item: ApplicationView;
   onCancel: (item: ApplicationView) => void;
+  onPick: (applicationId: number, pending: Pending) => void;
 }) {
   const [open, setOpen] = useState(false);
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
@@ -264,7 +265,7 @@ function ApplicationRow({
       {open && actions.schedules && (
         <TableRow>
           <Td colSpan={COLUMNS.length}>
-            <Schedules applicationId={item.id} />
+            <Schedules applicationId={item.id} onPick={(pending) => onPick(item.id, pending)} />
           </Td>
         </TableRow>
       )}
@@ -285,6 +286,52 @@ function ApplicationList({
 }) {
   const applications = useMyApplications(params);
   const [canceling, setCanceling] = useState<ApplicationView | null>(null);
+  const [acting, setActing] = useState<{ applicationId: number; pending: Pending } | null>(null);
+  const close = () => setActing(null);
+  return (
+    <>
+      <ApplicationListView
+        applications={applications}
+        filtered={filtered}
+        page={page}
+        onPage={onPage}
+        onCancel={setCanceling}
+        onPick={(applicationId, pending) => setActing({ applicationId, pending })}
+      />
+      {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
+      {acting?.pending.kind === 'checkIn' && (
+        <CheckInModal
+          applicationId={acting.applicationId}
+          schedule={acting.pending.schedule}
+          onClose={close}
+        />
+      )}
+      {acting?.pending.kind === 'dispute' && (
+        <DisputeModal
+          applicationId={acting.applicationId}
+          schedule={acting.pending.schedule}
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}
+
+function ApplicationListView({
+  applications,
+  filtered,
+  page,
+  onPage,
+  onCancel,
+  onPick,
+}: {
+  applications: ReturnType<typeof useMyApplications>;
+  filtered: boolean;
+  page: number;
+  onPage: (page: number) => void;
+  onCancel: (item: ApplicationView) => void;
+  onPick: (applicationId: number, pending: Pending) => void;
+}) {
   if (applications.isPending) {
     return <SkeletonRows rows={4} />;
   }
@@ -300,19 +347,20 @@ function ApplicationList({
   }
   const pastLastPage = applications.data.content.length === 0;
   return (
-    <VStack gap={4}>
-      {!pastLastPage && (
-        <Table columns={COLUMNS}>
-          {applications.data.content.map((item) => (
-            <ApplicationRow key={item.id} item={item} onCancel={setCanceling} />
-          ))}
-        </Table>
-      )}
-      <HStack justify="center">
-        <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
-      </HStack>
-      {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
-    </VStack>
+    <ListBusy busy={applications.isPlaceholderData}>
+      <VStack gap={4}>
+        {!pastLastPage && (
+          <Table columns={COLUMNS}>
+            {applications.data.content.map((item) => (
+              <ApplicationRow key={item.id} item={item} onCancel={onCancel} onPick={onPick} />
+            ))}
+          </Table>
+        )}
+        <HStack justify="center">
+          <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

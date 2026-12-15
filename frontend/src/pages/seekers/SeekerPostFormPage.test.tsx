@@ -281,6 +281,22 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(screen.getByRole('combobox', { name: /^작업 종류/ })).toHaveTextContent('전정');
   });
 
+  it('[SEK-01] Given 바꾼 내용이 없는 수정 화면, When 렌더하고 제목을 바꿈, Then [저장] 옆에 "바꾼 내용이 없어요."가 보였다가 사라진다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers/7/edit');
+    await loaded();
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title));
+
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAccessibleDescription(
+      '바꾼 내용이 없어요.',
+    );
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+
+    await user.type(screen.getByLabelText('제목'), '!');
+
+    expect(screen.queryByText('바꾼 내용이 없어요.')).toBeNull();
+  });
+
   it('(ID 없음) Given 값을 바꾼 수정 화면, When [취소], Then "수정을 그만할까요?"가 뜨고 [계속 쓰기]는 머무른다', async () => {
     const user = userEvent.setup();
     enter('/seekers/7/edit');

@@ -18,6 +18,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
@@ -84,16 +85,18 @@ function ExecutionList({
     return <EmptyState message="실행 이력이 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {executions.data.content.map((execution) => (
-          <ExecutionRow key={execution.id} execution={execution} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={executions.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={executions.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {executions.data.content.map((execution) => (
+            <ExecutionRow key={execution.id} execution={execution} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={executions.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

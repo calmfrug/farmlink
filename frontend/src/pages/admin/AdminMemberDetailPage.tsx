@@ -19,6 +19,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
@@ -160,16 +161,18 @@ function HistorySection({ id }: { id: number }) {
       return <EmptyState message="변경 이력이 없어요." />;
     }
     return (
-      <>
-        <Table columns={HISTORY_COLUMNS}>
-          {history.data.content.map((item) => (
-            <HistoryRow key={item.id} item={item} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={history.data.totalPages} onChange={changePage} />
-        </HStack>
-      </>
+      <ListBusy busy={history.isPlaceholderData}>
+        <>
+          <Table columns={HISTORY_COLUMNS}>
+            {history.data.content.map((item) => (
+              <HistoryRow key={item.id} item={item} />
+            ))}
+          </Table>
+          <HStack justify="center">
+            <Pagination page={page} totalPages={history.data.totalPages} onChange={changePage} />
+          </HStack>
+        </>
+      </ListBusy>
     );
   }
 

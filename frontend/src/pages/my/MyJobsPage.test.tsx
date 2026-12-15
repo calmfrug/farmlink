@@ -317,6 +317,30 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     expect(requestsOf(fetchMock)).not.toContain('POST /api/jobs/101/cancel');
   });
 
+  it('[JOB-05] Given 모든 요청이 네트워크 오류, When 사유를 넣고 확인, Then 목록이 [다시 시도]로 바뀌어도 모달과 입력한 사유가 그대로다', async () => {
+    const user = userEvent.setup();
+    let offline = false;
+    const online = myJobsApi();
+    enter((request) =>
+      offline && request.url !== '/api/members/me'
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : online(request),
+    );
+    const cells = within(await row());
+
+    await choose(user, cells, '취소');
+    const dialog = within(screen.getByRole('dialog', { name: '공고를 취소할까요?' }));
+    await user.type(dialog.getByLabelText('취소 사유'), '일정이 바뀌었어요');
+    offline = true;
+    await user.click(dialog.getByRole('button', { name: '공고 취소' }));
+
+    expect(
+      await screen.findByRole('button', { name: '다시 시도' }, { timeout: 4000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('dialog', { name: '공고를 취소할까요?' })).toBeVisible();
+    expect(screen.getByLabelText('취소 사유')).toHaveValue('일정이 바뀌었어요');
+  });
+
   it('[JOB-05] Given [취소] 모달, When 렌더, Then 지원 건과 남은 근무가 함께 취소된다는 안내가 보인다', async () => {
     const user = userEvent.setup();
     enter(myJobsApi());
@@ -416,5 +440,34 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     expect(dialog).toBeInTheDocument();
     expect(within(dialog).getByLabelText('취소 사유')).toHaveValue('기상 악화로 취소합니다.');
     expect(screen.getAllByText(INVALID_INPUT)).toHaveLength(1);
+  });
+  it('(ID 없음) Given 내 공고 목록, When 상태 칩으로 다시 받는 중, Then 이전 행이 남고 aria-busy와 "불러오는 중이에요."가 보이며 도착하면 새 행으로 바뀐다', async () => {
+    const user = userEvent.setup();
+    let release: () => void = vi.fn();
+    const base = myJobsApi();
+    let calls = 0;
+    enter((request) => {
+      if (request.method === 'GET' && request.url.startsWith('/api/jobs/mine?')) {
+        calls += 1;
+        if (calls > 1) {
+          return new Promise((resolve) => {
+            release = () => resolve(json(200, page([OTHER])));
+          });
+        }
+      }
+      return base(request);
+    });
+    await row();
+
+    await user.click(screen.getByRole('radio', { name: '내림' }));
+
+    expect(await screen.findByText('불러오는 중이에요.')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: JOB.title }).closest('[aria-busy="true"]'),
+    ).not.toBeNull();
+    release();
+    expect(await screen.findByRole('link', { name: OTHER.title })).toBeVisible();
+    expect(screen.queryByRole('link', { name: JOB.title })).not.toBeInTheDocument();
+    expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
   });
 });

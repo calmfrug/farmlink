@@ -1,8 +1,9 @@
-import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
+import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import type { JobCard } from './useJobs';
+import { useListQuery } from '../listQuery';
 
 type JobPageResponse = components['schemas']['PageResponseJobSummary'];
 
@@ -23,7 +24,7 @@ async function fetchMyJobs(params: MyJobsParams): Promise<MyJobPage> {
 }
 
 export function useMyJobs(params: MyJobsParams) {
-  return useQuery({ queryKey: ['jobs', 'mine', params], queryFn: () => fetchMyJobs(params) });
+  return useListQuery({ queryKey: ['jobs', 'mine', params], queryFn: () => fetchMyJobs(params) });
 }
 
 const DELETE_KEYS: readonly QueryKey[] = [

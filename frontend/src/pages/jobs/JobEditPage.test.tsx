@@ -295,6 +295,21 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(patchBodies(fetchMock)[0]).toEqual({ title: '배 수확 일손 구합니다' });
   });
 
+  it('[JOB-01] Given 바꾼 내용이 없는 수정 화면, When 렌더하고 제목을 바꿈, Then [저장] 옆에 "바꾼 내용이 없어요."가 보였다가 사라진다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+
+    expect(screen.getByRole('button', { name: '저장' })).toHaveAccessibleDescription(
+      '바꾼 내용이 없어요.',
+    );
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+
+    expect(screen.queryByText('바꾼 내용이 없어요.')).toBeNull();
+  });
+
   it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 핀을 옮겨 [저장], Then PATCH 본문에 latitude·longitude가 함께 있다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();

@@ -10,6 +10,7 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
@@ -119,16 +120,18 @@ export function SentOffersTab({ jobId }: { jobId: number }) {
     );
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {offers.data.content.map((item) => (
-          <OfferRow key={item.id} item={item} onCancel={setCanceling} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
-      </HStack>
-      {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
-    </VStack>
+    <ListBusy busy={offers.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {offers.data.content.map((item) => (
+            <OfferRow key={item.id} item={item} onCancel={setCanceling} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
+        </HStack>
+        {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
+      </VStack>
+    </ListBusy>
   );
 }

@@ -15,6 +15,7 @@ import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
@@ -175,16 +176,18 @@ function ReportList({
     return <EmptyState message="조건에 맞는 신고가 없어요." />;
   }
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {reports.data.content.map((report) => (
-          <ReportRowView key={report.id} report={report} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-      </HStack>
-    </VStack>
+    <ListBusy busy={reports.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {reports.data.content.map((report) => (
+            <ReportRowView key={report.id} report={report} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

@@ -21,6 +21,7 @@ import { FilterChips } from '../../components/FilterChips';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
@@ -154,6 +155,35 @@ function MyJobList({
 }) {
   const jobs = useMyJobs(params);
   const [pending, setPending] = useState<Pending>(null);
+  const close = () => setPending(null);
+  return (
+    <>
+      <MyJobListView
+        jobs={jobs}
+        filtered={filtered}
+        page={page}
+        onPage={onPage}
+        onAction={setPending}
+      />
+      {pending?.kind === 'delete' && <DeleteModal jobId={pending.jobId} onClose={close} />}
+      {pending?.kind === 'cancel' && <CancelModal jobId={pending.jobId} onClose={close} />}
+    </>
+  );
+}
+
+function MyJobListView({
+  jobs,
+  filtered,
+  page,
+  onPage,
+  onAction,
+}: {
+  jobs: ReturnType<typeof useMyJobs>;
+  filtered: boolean;
+  page: number;
+  onPage: (page: number) => void;
+  onAction: (pending: Pending) => void;
+}) {
   if (jobs.isPending) {
     return <SkeletonRows rows={4} />;
   }
@@ -171,20 +201,19 @@ function MyJobList({
       />
     );
   }
-  const close = () => setPending(null);
   return (
-    <VStack gap={4}>
-      <Table columns={COLUMNS}>
-        {jobs.data.content.map((job) => (
-          <MyJobRow key={job.id} job={job} onAction={setPending} />
-        ))}
-      </Table>
-      <HStack justify="center">
-        <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </HStack>
-      {pending?.kind === 'delete' && <DeleteModal jobId={pending.jobId} onClose={close} />}
-      {pending?.kind === 'cancel' && <CancelModal jobId={pending.jobId} onClose={close} />}
-    </VStack>
+    <ListBusy busy={jobs.isPlaceholderData}>
+      <VStack gap={4}>
+        <Table columns={COLUMNS}>
+          {jobs.data.content.map((job) => (
+            <MyJobRow key={job.id} job={job} onAction={onAction} />
+          ))}
+        </Table>
+        <HStack justify="center">
+          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
+        </HStack>
+      </VStack>
+    </ListBusy>
   );
 }
 

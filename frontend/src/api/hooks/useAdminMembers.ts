@@ -2,6 +2,7 @@ import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
+import { useListQuery } from '../listQuery';
 
 type MemberResponse = components['schemas']['MemberAdminDetail'];
 type MemberPageResponse = components['schemas']['PageResponseMemberAdminDetail'];
@@ -75,7 +76,7 @@ function jsonRequest(
 }
 
 export function useAdminMembers(params: AdminListParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...MEMBERS_KEY, params],
     queryFn: async () => {
       const body = await api<MemberPageResponse>(
@@ -98,7 +99,7 @@ export function useAdminMember(id: number) {
 }
 
 export function useMemberHistory(id: number, params: AdminListParams) {
-  return useQuery({
+  return useListQuery({
     queryKey: [...historyKey(id), params],
     queryFn: async () => {
       const body = await api<HistoryPageResponse>(

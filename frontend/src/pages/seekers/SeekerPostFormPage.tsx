@@ -54,6 +54,7 @@ type SeekerPostFormValues = {
 };
 
 const MY_POSTS = '/my/seeker-posts';
+const UNCHANGED_ID = 'seeker-post-unchanged';
 const NOTICE = '로그인한 회원만 구직 글을 볼 수 있어요. 연락처는 제안을 수락한 뒤에만 서로 보여요.';
 
 const EMPTY_VALUES: SeekerPostFormValues = {
@@ -154,6 +155,7 @@ function SeekerPostForm({
   const [leaving, setLeaving] = useState(false);
   const dirty = JSON.stringify(form.values) !== JSON.stringify(initial);
   const leaveGuard = useLeaveGuard(dirty && !leaving, mode);
+  const showUnchanged = !pending && unchanged(form.values);
 
   function leave(): void {
     flushSync(() => setLeaving(true));
@@ -273,9 +275,15 @@ function SeekerPostForm({
             type="submit"
             size="lg"
             disabled={pending || unchanged(form.values)}
+            aria-describedby={showUnchanged ? UNCHANGED_ID : undefined}
           >
             {submitLabel}
           </Button>
+          {showUnchanged && (
+            <Text id={UNCHANGED_ID} color="secondary">
+              바꾼 내용이 없어요.
+            </Text>
+          )}
         </HStack>
         {leaveGuard}
       </VStack>

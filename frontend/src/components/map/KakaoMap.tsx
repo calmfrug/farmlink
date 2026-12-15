@@ -2,6 +2,7 @@ import { VStack } from '@astryxdesign/core/VStack';
 import { useEffect, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AreaError } from '../AreaError';
+import { SkeletonRows } from '../Skeleton';
 
 export type MapPoint = { lat: number; lng: number };
 
@@ -102,6 +103,7 @@ export function KakaoMap({ center, level, marker = null, onPick, readOnly }: Kak
   return (
     <VStack gap={3}>
       {failed && <AreaError error={null} message={MAP_LOAD_FAILED} onRetry={retry} />}
+      {!failed && loaded === null && <SkeletonRows rows={4} />}
       <VStack ref={container} data-testid="kakao-map" width="100%" height={failed ? 0 : '16rem'} />
     </VStack>
   );

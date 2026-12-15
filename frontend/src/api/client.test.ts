@@ -191,6 +191,105 @@ describe('api', () => {
     expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
   });
 
+  describe('요청 제한 시간', () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function hangUntilAborted(): void {
+      fetchMock.mockImplementation(
+        (_url, options) =>
+          new Promise<Response>((_resolve, reject) => {
+            options?.signal?.addEventListener('abort', () =>
+              reject(new DOMException('aborted', 'AbortError')),
+            );
+          }),
+      );
+    }
+
+    it('(ID 없음) Given 응답이 15초 안에 오지 않음, When api() 호출, Then 15초에 끊기고 status 0 오류가 난다', async () => {
+      hangUntilAborted();
+
+      const pending = caught(api('/api/jobs'));
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const error = await pending;
+
+      expect(error).toMatchObject({ status: 0, code: null });
+      expect(errorView(error, 'action').message).toBe(GENERIC_MESSAGE);
+    });
+
+    it('(ID 없음) Given 파일 업로드(FormData) 요청, When 응답이 오지 않음, Then 60초에 끊긴다', async () => {
+      hangUntilAborted();
+      const body = new FormData();
+      body.append('file', new Blob(['x']), 'a.png');
+
+      const pending = caught(api('/api/jobs/1/files', { method: 'POST', body }));
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await pending).toMatchObject({ status: 0 });
+    });
+
+    function stalledBody(status: number): Response {
+      return new Response(
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('{'));
+          },
+        }),
+        { status },
+      );
+    }
+
+    it('(ID 없음) Given 200 헤더 뒤 본문이 멈춤, When api() 호출, Then 15초에 status 0 오류가 난다', async () => {
+      fetchMock.mockResolvedValue(stalledBody(200));
+
+      const pending = caught(api('/api/jobs'));
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(await pending).toMatchObject({ status: 0, code: null });
+    });
+
+    it('(ID 없음) Given 500 헤더 뒤 오류 본문이 멈춤, When api() 호출, Then 15초에 status 0 오류가 난다', async () => {
+      fetchMock.mockResolvedValue(stalledBody(500));
+
+      const pending = caught(api('/api/jobs'));
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(await pending).toMatchObject({ status: 0, code: null });
+    });
+
+    it('(ID 없음) Given 엑셀 헤더 뒤 본문이 멈춤, When download() 호출, Then 60초에 status 0 오류가 난다', async () => {
+      fetchMock.mockResolvedValue(stalledBody(200));
+
+      const pending = caught(download('/api/admin/members/excel'));
+      await vi.advanceTimersByTimeAsync(59_999);
+      expect(requestAt(fetchMock, 0).options.signal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(await pending).toMatchObject({ status: 0, code: null });
+    });
+
+    it('(ID 없음) Given CSRF 재발급 뒤 재전송이 응답하지 않음, When api() 호출, Then 재전송도 15초에 끊긴다', async () => {
+      fetchMock
+        .mockResolvedValueOnce(errorResponse(403, 'CSRF_INVALID'))
+        .mockResolvedValueOnce(jsonResponse(200, { token: 't', headerName: 'X-XSRF-TOKEN' }));
+      hangUntilAborted();
+
+      const pending = caught(api('/api/things', { method: 'POST' }));
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      expect(await pending).toMatchObject({ status: 0 });
+    });
+  });
+
   it.each([
     [405, 'METHOD_NOT_ALLOWED'],
     [415, 'UNSUPPORTED_MEDIA_TYPE'],

@@ -46,6 +46,13 @@ export class ApiError extends Error {
   }
 }
 
+export function isStaleOrUnknown(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.status === 409 || error.status === 404 || error.status === 0)
+  );
+}
+
 export function isErrorCode(value: string): value is ErrorCode {
   return ERROR_CODES.some((code) => code === value);
 }

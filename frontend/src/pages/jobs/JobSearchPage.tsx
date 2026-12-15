@@ -20,6 +20,7 @@ import { BasePointModal } from '../../components/map/BasePointModal';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { MultiChips } from '../../components/FilterChips';
+import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { useToast } from '../../components/Toast';
 import { Page, PagePanel } from '../../components/Page';
@@ -71,6 +72,7 @@ const OUTSIDE_MESSAGE = '대한민국 밖의 위치로는 찾을 수 없어요. 
 const DEFAULT_SORT = 'latest';
 
 const CONDITIONS_ID = 'job-search-conditions';
+const RADIUS_REASON_ID = 'job-search-radius-reason';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
 
@@ -297,6 +299,7 @@ function FilterBar({
               name="radiusKm"
               size="medium"
               disabled={!basePoint.hasPoint}
+              aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
               value={basePoint.radius}
               onChange={(event) => basePoint.onRadius(event.target.value)}
             >
@@ -306,6 +309,11 @@ function FilterBar({
                 </option>
               ))}
             </Select>
+            {!basePoint.hasPoint && (
+              <Text id={RADIUS_REASON_ID} color="secondary">
+                기준 위치를 정하면 반경을 고를 수 있어요.
+              </Text>
+            )}
           </HStack>
           <fieldset id={CONDITIONS_ID} hidden={!expanded}>
             <VisuallyHidden as="legend">조건 검색</VisuallyHidden>
@@ -399,16 +407,18 @@ function JobResults({
     );
   }
   return (
-    <VStack gap={4}>
-      <List hasDividers>
-        {jobs.data.content.map((job) => (
-          <JobRow key={job.id} job={job} />
-        ))}
-      </List>
-      <Center axis="horizontal">
-        <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-      </Center>
-    </VStack>
+    <ListBusy busy={jobs.isPlaceholderData}>
+      <VStack gap={4}>
+        <List hasDividers>
+          {jobs.data.content.map((job) => (
+            <JobRow key={job.id} job={job} />
+          ))}
+        </List>
+        <Center axis="horizontal">
+          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
+        </Center>
+      </VStack>
+    </ListBusy>
   );
 }
 
