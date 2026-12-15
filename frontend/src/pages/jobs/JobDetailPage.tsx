@@ -19,7 +19,7 @@ import { errorView } from '../../lib/errors';
 import { BLINDED_NOTICE_TITLE, isBlinded } from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
-import { JobHeading, JobInfo, Panel, PosterRow } from './JobInfo';
+import { JobHeading, JobInfo, JobPhotos, Panel, PosterRow } from './JobInfo';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
 
@@ -212,6 +212,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
         }
       />
       {viewer === 'owner' && <OwnerGuide job={job} />}
+      <JobPhotos key={job.id} job={job} />
       <JobInfo job={job} aside={<PosterRow job={job} showActions={viewer === 'user'} />}>
         <ApplySection key={job.id} job={job} me={me} />
       </JobInfo>

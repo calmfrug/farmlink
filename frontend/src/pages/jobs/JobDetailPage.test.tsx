@@ -165,11 +165,8 @@ describe('공고 상세 /jobs/:id 표시', () => {
 
     expect(screen.getByText('모집중')).toBeVisible();
     expect(
-      screen
-        .getAllByRole('img')
-        .filter((img) => img instanceof HTMLImageElement)
-        .map((img) => img.getAttribute('src')),
-    ).toEqual(['/api/files/55', '/api/files/56']);
+      Array.from(document.querySelectorAll('img')).map((img) => img.getAttribute('src')),
+    ).toEqual(['/api/files/55', '/api/files/55', '/api/files/56']);
     expect(screen.getByText('경북')).toBeVisible();
     expect(screen.getByText('사과')).toBeVisible();
     expect(screen.getByText('수확')).toBeVisible();
@@ -801,5 +798,84 @@ describe('공고 상세 /jobs/:id 신고', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
+  });
+});
+
+describe('공고 상세 사진 카드', () => {
+  const THREE = [55, 56, 57].map((id) => ({
+    id,
+    originalName: `p${id}.jpg`,
+    contentType: 'image/jpeg',
+    sizeBytes: 1000,
+  }));
+  const withFiles = (files: unknown[], extra: object = {}) =>
+    detailApi({ detail: ok(200, { ...DETAIL, ...extra, files }) });
+
+  function bigPhoto(card: { getByRole: typeof screen.getByRole }, n: number): HTMLElement {
+    return card.getByRole('img', { name: `${DETAIL.title} 사진 ${n}` });
+  }
+
+  it('[JOB-02] Given 사진 3장인 공고, When 상세 렌더, Then 사진 카드에 큰 사진 1장과 작은 사진 3개가 있다', async () => {
+    enter(withFiles(THREE), 'guest');
+    await loaded();
+
+    const card = within(screen.getByRole('region', { name: '사진' }));
+    expect(bigPhoto(card, 1)).toHaveAttribute('src', '/api/files/55');
+    expect(card.getAllByRole('group').map((g) => g.getAttribute('aria-label'))).toEqual([
+      '사진 1 크게 보기',
+      '사진 2 크게 보기',
+      '사진 3 크게 보기',
+    ]);
+  });
+
+  it('[JOB-02] Given 사진 3장인 공고, When "사진 2 크게 보기"를 누름, Then 큰 사진이 둘째 사진으로 바뀌고 작은 사진 3개는 그대로다', async () => {
+    enter(withFiles(THREE), 'guest');
+    await loaded();
+
+    const card = within(screen.getByRole('region', { name: '사진' }));
+    await userEvent.click(
+      within(card.getByRole('group', { name: '사진 2 크게 보기' })).getByRole('button'),
+    );
+
+    expect(bigPhoto(card, 2)).toHaveAttribute('src', '/api/files/56');
+    expect(card.queryByRole('img', { name: `${DETAIL.title} 사진 1` })).toBeNull();
+    expect(card.getAllByRole('group')).toHaveLength(3);
+  });
+
+  it('[JOB-02] Given 사진 1장인 공고, When 렌더, Then 큰 사진만 있고 작은 사진 줄이 없다', async () => {
+    enter(withFiles(THREE.slice(0, 1)), 'guest');
+    await loaded();
+
+    const card = within(screen.getByRole('region', { name: '사진' }));
+    expect(bigPhoto(card, 1)).toBeVisible();
+    expect(card.queryAllByRole('group')).toHaveLength(0);
+  });
+
+  it('[JOB-02] Given 사진이 없는 공고, When 렌더, Then 사진 카드가 없다', async () => {
+    enter(withFiles([]), 'guest');
+    await loaded();
+
+    expect(screen.queryByRole('region', { name: '사진' })).toBeNull();
+  });
+
+  it('[JOB-03] Given 사진이 있는 공고, When 렌더, Then 사진 카드가 제목 다음, 공고 내용 카드 앞에 오고 공고 내용 카드에는 이미지가 없다', async () => {
+    enter(withFiles(THREE), 'guest');
+    await loaded();
+
+    const heading = screen.getByRole('heading', { name: DETAIL.title });
+    const photos = screen.getByRole('region', { name: '사진' });
+    const content = screen.getByRole('region', { name: '공고 내용' });
+    expect(heading.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(photos.compareDocumentPosition(content) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(content.querySelectorAll('img')).toHaveLength(0);
+  });
+
+  it('[JOB-03] Given 내가 작성자인 HIDDEN 공고, When 렌더, Then 작성자 안내가 사진 카드보다 앞에 온다', async () => {
+    enter(withFiles(THREE, { ...OWN, status: 'HIDDEN', hiddenReason: '사유' }));
+    await loaded();
+
+    const guide = screen.getByRole('region', { name: '작성자 안내' });
+    const photos = screen.getByRole('region', { name: '사진' });
+    expect(guide.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
