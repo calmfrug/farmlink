@@ -6,9 +6,12 @@ import { AuthProvider } from './auth/AuthContext';
 import { ToastProvider } from './components/Toast';
 import { AppRoutes } from './routes/AppRoutes';
 import { AstryxLocale } from './routes/AstryxProviders';
+import { LoadError } from './routes/LoadError';
 
 export default function App() {
-  const [router] = useState(() => createBrowserRouter([{ path: '*', element: <AppRoutes /> }]));
+  const [router] = useState(() =>
+    createBrowserRouter([{ path: '*', element: <AppRoutes />, errorElement: <LoadError /> }]),
+  );
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

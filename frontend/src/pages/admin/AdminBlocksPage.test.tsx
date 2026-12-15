@@ -119,7 +119,8 @@ describe('관리자 차단 목록', () => {
     await screen.findByText('노쇼 신고 승인');
 
     const cells = within(screen.getByRole('row', { name: /노쇼 신고 승인/ })).getAllByRole('cell');
-    expect(cells.slice(7, 10).map((cell) => cell.textContent)).toEqual(['-', '-', '-']);
+    expect(cells.slice(8, 11).map((cell) => cell.textContent)).toEqual(['-', '-', '-']);
+    expect(within(cells[7]).getByRole('button', { name: '해제' })).toBeVisible();
     expect(screen.queryByText('1970-01-01')).toBeNull();
   });
 

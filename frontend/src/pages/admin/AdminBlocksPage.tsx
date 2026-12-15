@@ -37,10 +37,10 @@ const COLUMNS = [
   '차단자',
   '차단일',
   '상태',
+  '',
   '해제일',
   '해제자',
   '해제 사유',
-  '',
 ] as const;
 
 type FilterValues = { memberId: string; active: string };
@@ -138,9 +138,6 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
       <Td>
         <Badge {...(block.active ? BLOCK_ACTIVE.true : BLOCK_ACTIVE.false)} />
       </Td>
-      <Td>{dateOrDash(block.releasedAt)}</Td>
-      <Td>{block.releasedBy?.name ?? '-'}</Td>
-      <Td wrap>{block.releaseReason ?? '-'}</Td>
       <Td>
         {block.active && (
           <Button variant="outline" size="sm" onClick={onRelease}>
@@ -148,6 +145,9 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
           </Button>
         )}
       </Td>
+      <Td>{dateOrDash(block.releasedAt)}</Td>
+      <Td>{block.releasedBy?.name ?? '-'}</Td>
+      <Td wrap>{block.releaseReason ?? '-'}</Td>
     </TableRow>
   );
 }

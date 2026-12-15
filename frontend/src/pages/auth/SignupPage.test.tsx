@@ -104,7 +104,7 @@ describe('가입 화면', () => {
     await waitFor(() => expect(currentLocation()).toBe('/login?signup=1'));
     expect(bodies).toHaveLength(1);
     expect(client.getQueryData(meQueryKey)).toBeNull();
-    expect(screen.getByText('가입했어요. 로그인해 주세요.')).toBeVisible();
+    expect(await screen.findByText('가입했어요. 로그인해 주세요.')).toBeVisible();
   });
 
   it('(ID 없음) Given 가입 폼에 숫자만 쳐서 낸 연락처, When 제출, Then 요청 본문 phone이 010-1234-5678이다', async () => {
