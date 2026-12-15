@@ -128,12 +128,11 @@ describe('상단 바 로그아웃', () => {
   });
 
   it.each<Session>(['USER', 'ADMIN'])(
-    '[MEM-02] Given 로그인한 %s가 랜딩(/)에 있음, When 랜딩 상단 바 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다',
+    '[MEM-02] Given 로그인한 %s가 랜딩(/)에 있음, When 이름 메뉴의 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 /jobs로 이동하고 비로그인 상태다',
     async (session) => {
       const { client, fetchMock } = enter('/', session, loggingOut());
-      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
 
-      await userEvent.click(await within(nav).findByRole('button', { name: '로그아웃' }));
+      await clickLogout();
 
       await waitFor(() => expect(currentLocation()).toBe('/jobs'));
       expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
@@ -142,19 +141,32 @@ describe('상단 바 로그아웃', () => {
     },
   );
 
-  it.each(['{Enter}', ' '])(
-    '[MEM-02] Given 랜딩 상단 바의 [로그아웃]에 포커스, When 키보드 "%s", Then POST /api/auth/logout 뒤 /jobs로 이동한다',
-    async (key) => {
-      const user = userEvent.setup();
-      const { fetchMock } = enter('/', 'USER', loggingOut());
+  it.each(['/', '/jobs'])(
+    '(ID 없음) Given 비로그인으로 %s에 있음, When 렌더, Then 상단 바 링크 순서가 일자리 찾기, 로그인, 가입으로 같다',
+    async (path) => {
+      enter(path, 'guest', () => undefined);
       const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
-      const button = await within(nav).findByRole('button', { name: '로그아웃' });
 
-      button.focus();
-      await user.keyboard(key);
+      await waitFor(() =>
+        expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
+          'farmlink',
+          '일자리 찾기',
+          '로그인',
+          '가입',
+        ]),
+      );
+    },
+  );
 
-      await waitFor(() => expect(currentLocation()).toBe('/jobs'));
-      expect(requestsOf(fetchMock)).toContain('POST /api/auth/logout');
+  it.each(['/', '/jobs'])(
+    '(ID 없음) Given 좁은 화면의 비로그인으로 %s에 있음, When 렌더, Then 상단 바에는 로고와 [메뉴]만 있다',
+    async (path) => {
+      stubNarrowScreen();
+      enter(path, 'guest', () => undefined);
+      const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
+
+      expect(await within(nav).findByRole('button', { name: '메뉴' })).toBeVisible();
+      expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual(['farmlink']);
     },
   );
 
