@@ -33,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GradeService {
 
+  private static final int RECENT_DAYS = 365;
   private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
   private static final LocalDate DATE_MAX = PeriodRules.DATE_MAX;
   private static final String DATE_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
@@ -111,7 +112,8 @@ public class GradeService {
     if (lockedUntil != null && !lockedUntil.isBefore(targetDate)) {
       return GradeChangeResult.skipped(memberId);
     }
-    GradeStats stats = mapper.findStats(memberId, targetDate);
+    GradeStats stats =
+        mapper.findStats(memberId, targetDate, targetDate.minusDays(RECENT_DAYS - 1));
     String gradeCode =
         mapper.findPoliciesHighestFirst().stream()
             .filter(policy -> policy.accepts(stats))

@@ -41,10 +41,10 @@
 
   <select id="findStats" resultType="com.farmlink.grade.domain.GradeStats">
     <bind name="today" value="targetDate"/>
-    SELECT <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
-           <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="m.id"/></include> AS review_count,
-           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="m.id"/></include>
-            + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="m.id"/></include>) AS completed_count,
+    SELECT <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include> AS rating_sum,
+           <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include> AS review_count,
+           (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include>
+            + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include>) AS completed_count,
            (<include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include>
             + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>
             + <include refid="lostDisputeCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty

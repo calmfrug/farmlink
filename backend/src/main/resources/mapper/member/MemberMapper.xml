@@ -123,28 +123,48 @@
     SELECT status FROM member WHERE id = #{id}
   </select>
 
-  <sql id="ratingSumOf">
+  <sql id="ratingSumSince">
     (SELECT COALESCE(SUM(rv.rating), 0) FROM review rv
-     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &gt;= ${since}
+       AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
-  <sql id="reviewCountOf">
+  <sql id="reviewCountSince">
     (SELECT COUNT(*) FROM review rv
-     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+     WHERE rv.reviewee_id = ${memberId} AND rv.created_at &gt;= ${since}
+       AND rv.created_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
-  <sql id="completedAsWorkerOf">
+  <sql id="completedAsWorkerSince">
     (SELECT COUNT(*) FROM job_application ja
      WHERE ja.applicant_id = ${memberId} AND ja.status = 'COMPLETED'
+       AND ja.finished_at &gt;= ${since}
        AND ja.finished_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
-  <sql id="completedAsPosterOf">
+  <sql id="completedAsPosterSince">
     (SELECT COUNT(*) FROM job_post jp
      WHERE jp.poster_id = ${memberId} AND jp.status = 'COMPLETED'
+       AND jp.completed_at &gt;= ${since}
        AND jp.completed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
        AND EXISTS (SELECT 1 FROM job_application ja
                    WHERE ja.job_post_id = jp.id AND ja.status = 'COMPLETED'))
+  </sql>
+
+  <sql id="ratingSumOf">
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumSince"><property name="memberId" value="${memberId}"/><property name="since" value="'1000-01-01'"/></include>
+  </sql>
+
+  <sql id="reviewCountOf">
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountSince"><property name="memberId" value="${memberId}"/><property name="since" value="'1000-01-01'"/></include>
+  </sql>
+
+  <sql id="completedAsWorkerOf">
+    <include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerSince"><property name="memberId" value="${memberId}"/><property name="since" value="'1000-01-01'"/></include>
+  </sql>
+
+  <sql id="completedAsPosterOf">
+    <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterSince"><property name="memberId" value="${memberId}"/><property name="since" value="'1000-01-01'"/></include>
   </sql>
 
   <sql id="noShowCount90dOf">
