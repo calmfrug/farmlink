@@ -150,6 +150,15 @@ describe('관리자 공고 상세 표시', () => {
     expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
   });
 
+  it('[JOB-02] Given 사진이 있는 공고의 관리자 상세, When 렌더, Then 같은 사진 카드가 보인다', async () => {
+    const files = [55, 56].map((id) => ({ id, originalName: `p${id}.jpg` }));
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, files }) }));
+
+    const card = within(await screen.findByRole('region', { name: '사진' }));
+    expect(card.getByRole('img', { name: `${DETAIL.title} 사진 1` })).toBeVisible();
+    expect(card.getAllByRole('group')).toHaveLength(2);
+  });
+
   it('[JOB-04] Given status CANCELED, When 렌더, Then cancelReason이 보이고 [내리기] [승인] [반려]가 없다', async () => {
     enter(
       detailApi({

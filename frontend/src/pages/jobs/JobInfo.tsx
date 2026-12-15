@@ -3,6 +3,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { Text } from '@astryxdesign/core/Text';
 import { Thumbnail } from '@astryxdesign/core/Thumbnail';
+import { AspectRatio } from '@astryxdesign/core/AspectRatio';
 import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge, BlindedBadge } from '../../components/Badge';
@@ -66,6 +67,35 @@ export function JobHeading({
   );
 }
 
+export function JobPhotos({ job }: { job: JobDetail }) {
+  const files = job.files ?? [];
+  const [picked, setPicked] = useState(0);
+  const current = files[Math.min(picked, files.length - 1)];
+  if (current === undefined) {
+    return null;
+  }
+  const number = files.indexOf(current) + 1;
+  return (
+    <PagePanel label="사진">
+      <AspectRatio ratio={16 / 9} fit="cover">
+        <img src={`/api/files/${current.id}`} alt={`${job.title ?? ''} 사진 ${number}`} />
+      </AspectRatio>
+      {files.length > 1 && (
+        <HStack gap={2} wrap="wrap">
+          {files.map((file, index) => (
+            <Thumbnail
+              key={file.id ?? index}
+              src={`/api/files/${file.id}`}
+              label={`사진 ${index + 1} 크게 보기`}
+              onClick={() => setPicked(index)}
+            />
+          ))}
+        </HStack>
+      )}
+    </PagePanel>
+  );
+}
+
 export function JobInfo({
   job,
   aside,
@@ -75,20 +105,10 @@ export function JobInfo({
   aside?: ReactNode;
   children?: ReactNode;
 }) {
-  const files = job.files ?? [];
   return (
     <Grid columns={{ minWidth: 400 }} gap={6} align="start">
       <VStack gap={6}>
         <Panel label="공고 내용">
-          {files.length > 0 && (
-            <HStack gap={2} wrap="wrap" role="list">
-              {files.map((file, index) => (
-                <HStack key={file.id ?? index} role="listitem">
-                  <Thumbnail src={`/api/files/${file.id}`} alt={file.originalName ?? '공고 사진'} />
-                </HStack>
-              ))}
-            </HStack>
-          )}
           <Facts
             rows={[
               ['지역', job.regionName ?? '-'],

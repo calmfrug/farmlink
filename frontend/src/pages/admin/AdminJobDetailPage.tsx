@@ -24,7 +24,7 @@ import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { isBlinded } from '../../lib/labels';
-import { JobHeading, JobInfo, PosterRow } from '../jobs/JobInfo';
+import { JobHeading, JobInfo, JobPhotos, PosterRow } from '../jobs/JobInfo';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { canHideJob } from './jobActions';
 import { isEntityId } from '../../lib/ids';
@@ -143,6 +143,7 @@ function JobDetailView({ job }: { job: JobDetail }) {
       />
       <Reasons job={job} />
       <Decision job={job} />
+      <JobPhotos key={job.id} job={job} />
       <JobInfo job={job} aside={<PosterRow job={job} showActions={false} />} />
       <Panel label="문의">
         <Heading level={3}>문의</Heading>
