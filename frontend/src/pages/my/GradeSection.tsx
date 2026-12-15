@@ -17,6 +17,7 @@ import { Pagination } from '../../components/Pagination';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
+import { formatRating } from '../../lib/format';
 import { GRADE_CHANGE_TYPE, gradeBadge } from '../../lib/labels';
 import { parseListQuery, type ListSchema } from '../../lib/listParams';
 
@@ -45,7 +46,10 @@ function ProgressLines({ progress }: { progress: GradeProgress }) {
   if (next === undefined || next === null) {
     return null;
   }
-  const rating = progress.avgRating ?? '평가 없음';
+  const rating =
+    progress.avgRating === null || progress.avgRating === undefined
+      ? '평가 없음'
+      : formatRating(progress.avgRating);
   return (
     <List>
       <ListItem
@@ -53,7 +57,7 @@ function ProgressLines({ progress }: { progress: GradeProgress }) {
       />
       {next.minRating !== undefined && next.minRating !== null && (
         <ListItem
-          label={`최근 1년 평점 ${rating} / ${next.minRating} 이상 ${met(nextMet?.rating)}`}
+          label={`최근 1년 평점 ${rating} / ${formatRating(next.minRating)} 이상 ${met(nextMet?.rating)}`}
         />
       )}
       {next.maxPenalty !== undefined && next.maxPenalty !== null && (

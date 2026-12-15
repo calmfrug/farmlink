@@ -645,7 +645,7 @@ describe('마이페이지 등급 진행도', () => {
     const lines = within(grade).getAllByRole('listitem');
     expect(lines.map((line) => line.textContent)).toEqual([
       '최근 1년 완료 4 / 5건 미충족',
-      '최근 1년 평점 4.2 / 4 이상 충족',
+      '최근 1년 평점 4.2 / 4.0 이상 충족',
       '최근 90일 감점 1 / 2 이하 충족',
     ]);
     expect(
@@ -669,7 +669,16 @@ describe('마이페이지 등급 진행도', () => {
 
     const grade = await region('등급');
 
-    expect(await within(grade).findByText(/^최근 1년 평점 평가 없음 \/ 4 이상/)).toBeVisible();
+    expect(await within(grade).findByText(/^최근 1년 평점 평가 없음 \/ 4.0 이상/)).toBeVisible();
+  });
+
+  it('[GRD-09] Given avgRating과 next.minRating이 정수인 응답, When 렌더, Then 평점 줄에 소수 첫째 자리까지 보인다', async () => {
+    const next = { ...PROGRESS.next, minRating: 4 };
+    enter(myPageApi({ progress: ok(200, { ...PROGRESS, avgRating: 4, next }) }).handle);
+
+    const grade = await region('등급');
+
+    expect(await within(grade).findByText('최근 1년 평점 4.0 / 4.0 이상 충족')).toBeVisible();
   });
 
   it('[GRD-09] Given next.minRating과 next.maxPenalty가 null인 응답, When 렌더, Then 완료 줄만 보인다', async () => {
