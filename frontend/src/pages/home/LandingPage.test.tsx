@@ -217,6 +217,7 @@ describe('LandingPage', () => {
 
     const hero = screen.getByRole('region', { name: '첫 화면' });
     expect(hero.querySelector('[aria-hidden="true"]')).toHaveTextContent('2026년 12월');
+    expect(within(hero).getByText('1')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).getAllByText('사과 수확 일손 구합니다')).toHaveLength(
       1,
     );
