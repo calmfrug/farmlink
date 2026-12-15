@@ -7,7 +7,7 @@ import {
   finishSessionEnd,
   redirectIfUnauthorized,
 } from '../client';
-import { meQueryKey } from '../queryClient';
+import { gradeProgressQueryKey, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 import { useEndSession } from './useAuthMutations';
 
@@ -16,6 +16,7 @@ export type ChangePasswordRequest = components['schemas']['ChangePasswordRequest
 export type WithdrawRequest = components['schemas']['WithdrawRequest'];
 export type GradeHistoryPage = components['schemas']['PageResponseGradeHistoryItem'];
 export type GradeHistoryItem = components['schemas']['GradeHistoryItem'];
+export type GradeProgress = components['schemas']['GradeProgress'];
 export type GradeHistoryParams = { page: number };
 
 function jsonRequest(
@@ -75,5 +76,12 @@ export function useGradeHistory(params: GradeHistoryParams) {
       api<GradeHistoryPage>(
         `/api/members/me/grade-history?${new URLSearchParams({ page: String(params.page) }).toString()}`,
       ),
+  });
+}
+
+export function useGradeProgress() {
+  return useQuery({
+    queryKey: gradeProgressQueryKey,
+    queryFn: () => api<GradeProgress>('/api/members/me/grade-progress'),
   });
 }

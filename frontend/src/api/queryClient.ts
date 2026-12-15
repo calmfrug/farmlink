@@ -2,6 +2,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { ApiError } from './apiError';
 
 export const meQueryKey = ['me'] as const;
+export const gradeProgressQueryKey = ['gradeProgress'] as const;
 export const csrfQueryKey = ['csrf'] as const;
 
 const KEPT_ON_SESSION_CHANGE = new Set<unknown>([meQueryKey[0], csrfQueryKey[0]]);

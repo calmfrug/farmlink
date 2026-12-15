@@ -10,6 +10,7 @@ const JOB_DETAIL = ofJob((jobPostId) => `/jobs/${jobPostId}`);
 const RECEIVED_OFFERS: PathOf = () => '/my/offers';
 const SENT_OFFERS = ofJob((jobPostId) => `/my/jobs/${jobPostId}/applicants?tab=offers`);
 const MY_SEEKER_POSTS: PathOf = () => '/my/seeker-posts';
+const MY_PAGE: PathOf = () => '/my';
 
 const PATHS: Readonly<Record<string, PathOf>> = {
   APPLICATION_RECEIVED: APPLICANTS,
@@ -38,6 +39,8 @@ const PATHS: Readonly<Record<string, PathOf>> = {
   OFFER_CANCELED: RECEIVED_OFFERS,
   OFFER_ACCEPTED: APPLICANTS,
   OFFER_DECLINED: SENT_OFFERS,
+  GRADE_UP: MY_PAGE,
+  GRADE_DOWN: MY_PAGE,
 };
 
 export function notificationPath(type: string, jobPostId: number | null): string | null {
