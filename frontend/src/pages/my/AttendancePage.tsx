@@ -23,6 +23,7 @@ import { APPLICATION_STATUS, ATTENDANCE, gradeBadge } from '../../lib/labels';
 import { attendanceActions } from './attendanceActions';
 import { ScheduleNotes } from './ScheduleNotes';
 import { isEntityId } from '../../lib/ids';
+import { usePageTitle } from '../../lib/pageTitle';
 
 const COLUMNS = ['작업일', '결과', '처리'] as const;
 
@@ -103,6 +104,7 @@ function useNow(): Date {
 }
 
 function Attendance({ application }: { application: ApplicationView }) {
+  usePageTitle('출근 체크');
   const schedules = useSchedules(application.id, true);
   const mark = useMarkAttendance(application.id);
   const [confirming, setConfirming] = useState<ScheduleView | null>(null);

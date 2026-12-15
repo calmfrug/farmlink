@@ -152,10 +152,7 @@ describe('LandingPage', () => {
     const closing = within(screen.getByRole('region', { name: /일손을 구하거나/ }));
     expect(closing.getAllByRole('link').map((link) => link.textContent)).toEqual(['가입하기']);
     expect(browse).toHaveAttribute('data-variant', 'primary');
-    expect(hero.getByRole('link', { name: '가입하기' })).toHaveAttribute(
-      'data-variant',
-      'secondary',
-    );
+    expect(hero.getByRole('link', { name: '가입하기' })).not.toHaveAttribute('data-variant');
     expect(closing.getByRole('link', { name: '가입하기' })).toHaveAttribute(
       'data-variant',
       'primary',
@@ -211,13 +208,12 @@ describe('LandingPage', () => {
     expect(poster.getByText('지원자의 평점과 노쇼 기록을 보고 수락해요.')).toBeInTheDocument();
   });
 
-  it('(ID 없음) Given 폭 820px 이하, When / 렌더, Then 히어로 예시 블록에 달력 카드가 있고 공고 카드는 한 번만 있다', async () => {
+  it('(ID 없음) Given 폭 820px 이하, When / 렌더, Then 히어로 예시 블록에 공고 카드가 있고 공고 카드는 한 번만 있다', async () => {
     stubNarrowScreen();
     await renderLanding();
 
     const hero = screen.getByRole('region', { name: '첫 화면' });
-    expect(hero.querySelector('[aria-hidden="true"]')).toHaveTextContent('2026년 12월');
-    expect(within(hero).getByText('1')).toBeInTheDocument();
+    expect(hero.querySelector('[aria-hidden="true"]')).toHaveTextContent('사과 수확 일손 구합니다');
     expect(within(screen.getByRole('main')).getAllByText('사과 수확 일손 구합니다')).toHaveLength(
       1,
     );

@@ -1,6 +1,7 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
+import { usePageTitle } from '../lib/pageTitle';
 
 type PageHeaderProps = {
   title: string;
@@ -19,6 +20,7 @@ export function PageHeader({
   description,
   action,
 }: PageHeaderProps) {
+  usePageTitle(title);
   const heading = (
     <Heading level={1} id={titleId}>
       {title}

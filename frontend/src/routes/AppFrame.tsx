@@ -2,6 +2,7 @@ import { AppShell } from '@astryxdesign/core/AppShell';
 import { Center } from '@astryxdesign/core/Center';
 import { VStack } from '@astryxdesign/core/Stack';
 import type { ReactNode } from 'react';
+import { SiteFooter } from '../components/SiteFooter';
 import { MobileMenu, TopBar } from './TopBar';
 
 export function AppFrame({
@@ -26,11 +27,14 @@ export function AppFrame({
       mobileNav={{ hasToggle: false, content: <MobileMenu extra={mobileExtra} /> }}
       variant="section"
     >
-      <Center axis="horizontal" padding={4}>
+      <VStack minHeight="100%" justify="between" hAlign="center" padding={4} gap={10}>
         <VStack width="100%" maxWidth={sideNav === undefined ? '72rem' : '100%'}>
           {children}
         </VStack>
-      </Center>
+        <VStack width="100%" maxWidth={sideNav === undefined ? '72rem' : '100%'}>
+          <SiteFooter />
+        </VStack>
+      </VStack>
     </AppShell>
   );
 }
