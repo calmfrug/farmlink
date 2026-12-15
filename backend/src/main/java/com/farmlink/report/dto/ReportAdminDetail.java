@@ -23,6 +23,7 @@ public record ReportAdminDetail(
     @Schema(nullable = true) String postStatus,
     @Schema(nullable = true) String postHiddenReason,
     @Schema(nullable = true) LocalDate postLastWorkDate,
+    @Schema(nullable = true) OffsetDateTime postBlindedAt,
     @Schema(nullable = true) Boolean postOwnedByTarget,
     @Schema(requiredMode = REQUIRED) ReportStatus status,
     @Schema(nullable = true) String adminComment,

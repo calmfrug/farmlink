@@ -60,7 +60,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
           "ATTENDANCE_NOTICE",
           "COMPLETE_POSTS",
           "GRADE",
-          "STATS");
+          "STATS",
+          "RESTORE_BLINDED");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -176,7 +177,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 같은 targetDate의 마지막 실행이 COMPLETED면 다시 실행할 때 rerun이 1 늘어난 새 JobInstance가 생기고 여섯 Step이 모두 다시 돈다")
+      "[BAT-01] 같은 targetDate의 마지막 실행이 COMPLETED면 다시 실행할 때 rerun이 1 늘어난 새 JobInstance가 생기고 모든 Step이 다시 돈다")
   void completedRunsAgainAsNewInstance() {
     JobExecution first = runAndWait(TARGET);
     assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
@@ -206,7 +207,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters().getLong(DailyBatchLauncher.RERUN)).isZero();
     assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS");
+        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED");
     verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
@@ -222,7 +223,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters()).isEqualTo(first.getJobParameters());
     assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS");
+        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED");
   }
 
   @Test
@@ -271,13 +272,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 7행이 있다(JobRepository가 JDBC)")
+      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 8행이 있다(JobRepository가 JDBC)")
   void jobRepositoryWritesToMysql() {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(7);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(8);
   }
 
   private void assertNewInstanceFromFirstStep(JobExecution first, JobExecution second) {

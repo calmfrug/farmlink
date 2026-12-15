@@ -7,5 +7,6 @@ public enum DailyStep {
   ATTENDANCE_NOTICE,
   COMPLETE_POSTS,
   GRADE,
-  STATS
+  STATS,
+  RESTORE_BLINDED
 }

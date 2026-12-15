@@ -199,6 +199,7 @@ class ReportProcessServiceTest {
         null,
         null,
         null,
+        null,
         ReportStatus.ACCEPTED,
         COMMENT,
         ADMIN_ID,

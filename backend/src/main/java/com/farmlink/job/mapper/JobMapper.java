@@ -76,11 +76,15 @@ public interface JobMapper {
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,
       @Param("keyword") String keyword,
+      @Param("blinded") boolean blinded,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 
-  long countForAdmin(@Param("status") JobStatus status, @Param("keyword") String keyword);
+  long countForAdmin(
+      @Param("status") JobStatus status,
+      @Param("keyword") String keyword,
+      @Param("blinded") boolean blinded);
 
   JobView findForUpdate(@Param("id") Long id);
 
@@ -117,6 +121,10 @@ public interface JobMapper {
   boolean existsBlindedAccess(@Param("jobPostId") Long jobPostId, @Param("viewerId") Long viewerId);
 
   int blindPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  int unblindPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  List<Long> findExpiredBlindIds(@Param("before") LocalDateTime before);
 
   boolean existsFinishedApplication(@Param("jobPostId") Long jobPostId);
 

@@ -113,6 +113,7 @@ public class DailyJobConfig {
         .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))
         .next(grade)
         .next(steps.tasklet(DailyStep.STATS, tasks::stats))
+        .next(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds))
         .build();
   }
 

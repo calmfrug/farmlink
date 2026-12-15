@@ -44,6 +44,10 @@ public class DailyBatchTasks {
     return jobService.completeFinished(targetDate);
   }
 
+  public long restoreBlinds(LocalDate targetDate) {
+    return jobService.restoreExpiredBlinds(targetDate);
+  }
+
   public long stats(LocalDate targetDate) {
     return adminStatsService.aggregate(targetDate);
   }

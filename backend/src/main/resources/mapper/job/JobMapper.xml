@@ -74,6 +74,16 @@
     UPDATE job_post SET blinded_at = #{now} WHERE id = #{id}
   </update>
 
+  <update id="unblindPost">
+    UPDATE job_post SET blinded_at = NULL, blind_cleared_at = #{now} WHERE id = #{id}
+  </update>
+
+  <select id="findExpiredBlindIds" resultType="long">
+    SELECT id FROM job_post
+    WHERE blinded_at IS NOT NULL AND status &lt;&gt; 'HIDDEN' AND blinded_at &lt; #{before}
+    ORDER BY id
+  </select>
+
   <select id="findTitle" resultType="string">
     SELECT title FROM job_post WHERE id = #{id}
   </select>
@@ -203,6 +213,7 @@
     <where>
       <if test="status != null">AND j.status = #{status}</if>
       <if test="keyword != null">AND j.title LIKE CONCAT('%', #{keyword}, '%')</if>
+      <if test="blinded">AND j.blinded_at IS NOT NULL AND j.status &lt;&gt; 'HIDDEN'</if>
     </where>
   </sql>
 
@@ -211,7 +222,10 @@
     FROM job_post j
     <include refid="summaryJoins"/>
     <include refid="adminWhere"/>
-    ORDER BY j.created_at DESC, j.id DESC
+    <choose>
+      <when test="blinded">ORDER BY j.blinded_at, j.id</when>
+      <otherwise>ORDER BY j.created_at DESC, j.id DESC</otherwise>
+    </choose>
     LIMIT #{limit} OFFSET #{offset}
   </select>
 

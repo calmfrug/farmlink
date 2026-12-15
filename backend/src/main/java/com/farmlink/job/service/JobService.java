@@ -68,6 +68,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class JobService {
 
   private static final Logger log = LoggerFactory.getLogger(JobService.class);
+  private static final int BLIND_REVIEW_DAYS = 7;
   private static final String OFFERED_EDIT_MESSAGE = "응답을 기다리는 제안이 있어서 설명과 사진만 고칠 수 있어요.";
   private static final String OFFERED_DELETE_MESSAGE = "응답을 기다리는 제안이 있어서 삭제할 수 없어요. 제안을 철회해 주세요.";
 
@@ -225,14 +226,17 @@ public class JobService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<JobSummary> listForAdmin(JobStatus status, String keyword, PageRequest page) {
+  public PageResponse<JobSummary> listForAdmin(
+      JobStatus status, String keyword, boolean blinded, PageRequest page) {
     String stripped = keyword == null ? "" : keyword.strip();
     String likeKeyword = stripped.isEmpty() ? null : LikeEscaper.escape(stripped);
     List<JobSummary> content =
-        mapper.findForAdmin(status, likeKeyword, today(), page.size(), page.offset()).stream()
+        mapper
+            .findForAdmin(status, likeKeyword, blinded, today(), page.size(), page.offset())
+            .stream()
             .map(converter::toAdminSummary)
             .toList();
-    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword));
+    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword, blinded));
   }
 
   @Transactional
@@ -304,6 +308,39 @@ public class JobService {
     mapper.blindPost(jobId, now);
     notificationService.notify(
         post.getPosterId(), NotificationType.JOB_BLINDED, jobId, null, post.getTitle());
+    return true;
+  }
+
+  @Transactional
+  public JobDetail unblind(Long jobId, Long adminId) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (!restoreBlind(jobId, now)) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    return get(jobId, adminId, true);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int restoreExpiredBlinds(LocalDate targetDate) {
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    LocalDateTime before = targetDate.minusDays(BLIND_REVIEW_DAYS - 1).atStartOfDay();
+    int restored = 0;
+    for (Long jobId : mapper.findExpiredBlindIds(before)) {
+      if (restoreBlind(jobId, now)) {
+        restored++;
+      }
+    }
+    return restored;
+  }
+
+  private boolean restoreBlind(Long jobId, LocalDateTime now) {
+    JobPost post = lockForUpdate(jobId);
+    if (post.getBlindedAt() == null || post.getStatus() == JobStatus.HIDDEN) {
+      return false;
+    }
+    mapper.unblindPost(jobId, now);
+    notificationService.notify(
+        post.getPosterId(), NotificationType.JOB_UNBLINDED, jobId, null, post.getTitle());
     return true;
   }
 
