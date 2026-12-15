@@ -1,20 +1,17 @@
 import { Center } from '@astryxdesign/core/Center';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { List, ListItem } from '@astryxdesign/core/List';
+import { List } from '@astryxdesign/core/List';
 import { Section } from '@astryxdesign/core/Section';
-import { Heading, Text } from '@astryxdesign/core/Text';
-import { Thumbnail } from '@astryxdesign/core/Thumbnail';
+import { Text } from '@astryxdesign/core/Text';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
-import { useJobSearch, type JobCard, type JobSearchResult } from '../../api/hooks/useJobs';
+import { useJobSearch, type JobSearchResult } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
@@ -27,9 +24,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { useToast } from '../../components/Toast';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { formatRating, formatWon } from '../../lib/format';
 import { GeolocationError, getCurrentPosition } from '../../lib/geolocation';
-import { JOB_STATUS, gradeBadge } from '../../lib/labels';
 import {
   changeFilters,
   codesOf,
@@ -59,6 +54,7 @@ import {
   type LoadedCodes,
   withBasePoint,
 } from './jobSearchFilters';
+import { JobRow } from './JobRow';
 
 const SORTS = [
   { value: 'latest', label: '최신순' },
@@ -371,64 +367,6 @@ function FilterBar({
   );
 }
 
-function workDaysOf(job: JobCard): string {
-  const first = job.firstWorkDate ?? '-';
-  const count = job.workDayCount ?? 1;
-  return count >= 2 ? `${first} 외 ${count - 1}일` : first;
-}
-
-function JobCardItem({ job }: { job: JobCard }) {
-  return (
-    <ListItem
-      label={
-        <HStack gap={4} align="start">
-          {typeof job.thumbnailFileId === 'number' && (
-            <Thumbnail
-              src={`/api/files/${job.thumbnailFileId}`}
-              alt={`${job.title ?? '공고'} 사진`}
-            />
-          )}
-          <VStack gap={2}>
-            <Text color="secondary" size="sm">
-              공고
-            </Text>
-            <HStack gap={2} align="center" wrap="wrap">
-              <Heading level={3}>
-                <Link href={`/jobs/${job.id}`}>{job.title}</Link>
-              </Heading>
-              <Badge {...JOB_STATUS[job.status]} />
-            </HStack>
-            <HStack gap={2} wrap="wrap">
-              <Text color="secondary">{job.regionName ?? '-'}</Text>
-              <Text color="secondary">{job.cropName ?? '-'}</Text>
-              <Text color="secondary">{job.workTypeName ?? '-'}</Text>
-            </HStack>
-            <HStack gap={3} wrap="wrap" align="center">
-              <Text size="lg" weight="bold" hasTabularNumbers>
-                일당 {formatWon(job.dailyWage ?? 0)}
-              </Text>
-              <Text color="secondary" hasTabularNumbers>
-                남은 {job.remainingHeadcount ?? 0} / {job.headcount ?? 0}명
-              </Text>
-              <Text color="secondary" hasTabularNumbers>
-                {workDaysOf(job)}
-              </Text>
-              {typeof job.distanceKm === 'number' && (
-                <Text color="secondary">약 {job.distanceKm.toFixed(1)} km</Text>
-              )}
-            </HStack>
-            <HStack gap={2} wrap="wrap" align="center">
-              <Text color="secondary">구인자 {job.posterName ?? '-'}</Text>
-              <Badge {...gradeBadge(job.posterGradeCode)} />
-              <Text color="secondary">★{formatRating(job.posterAvgRating)}</Text>
-            </HStack>
-          </VStack>
-        </HStack>
-      }
-    />
-  );
-}
-
 function JobResults({
   jobs,
   page,
@@ -464,7 +402,7 @@ function JobResults({
     <VStack gap={4}>
       <List hasDividers>
         {jobs.data.content.map((job) => (
-          <JobCardItem key={job.id} job={job} />
+          <JobRow key={job.id} job={job} />
         ))}
       </List>
       <Center axis="horizontal">

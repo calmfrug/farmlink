@@ -145,7 +145,7 @@ describe('일자리 찾기 /jobs', () => {
     },
   );
 
-  it('[JOB-03] Given posterAvgRating null, When 렌더, Then "-"다', async () => {
+  it('[JOB-03] Given posterAvgRating null, When 렌더, Then 구인자 줄에 평점이 없고 이름과 등급 배지는 있다', async () => {
     enter(
       '/jobs',
       searchApi(() => json(200, page([{ ...JOB, posterAvgRating: null }]))),
@@ -153,24 +153,67 @@ describe('일자리 찾기 /jobs', () => {
 
     const item = within(await card(JOB.title));
 
-    expect(item.getByText('★-')).toBeVisible();
+    expect(item.queryByText(/★/)).not.toBeInTheDocument();
+    expect(item.getByText('구인자 김농부')).toBeVisible();
+    expect(item.getByText('우수')).toBeVisible();
   });
 
-  it('[JOB-03] Given thumbnailFileId 있음과 없음, When 렌더, Then 있으면 /api/files/{id} 이미지가 있고 없으면 이미지가 없다', async () => {
-    const other = { ...JOB, id: 102, title: '배 적과 일손', thumbnailFileId: null };
+  it('[JOB-03] Given thumbnailFileId가 있는 공고, When 렌더, Then 그 행에 /api/files/{id} 이미지가 있고 대체 글이 빈 값이다', async () => {
+    enter('/jobs');
+
+    const image = (await card(JOB.title)).querySelector('img');
+
+    expect(image).toHaveAttribute('src', '/api/files/55');
+    expect(image).toHaveAttribute('alt', '');
+  });
+
+  it('[JOB-03] Given thumbnailFileId가 null인 공고, When 렌더, Then 그 행에 이미지 요소가 없고 사진 자리는 있다', async () => {
     enter(
       '/jobs',
-      searchApi(() => json(200, page([JOB, other]))),
+      searchApi(() => json(200, page([{ ...JOB, thumbnailFileId: null }]))),
     );
 
-    const withThumbnail = within(await card(JOB.title));
-    const withoutThumbnail = within(await card(other.title));
+    const item = await card(JOB.title);
 
-    expect(withThumbnail.getByRole('img', { name: /사진$/ })).toHaveAttribute(
-      'src',
-      '/api/files/55',
-    );
-    expect(withoutThumbnail.queryByRole('img', { name: /사진$/ })).not.toBeInTheDocument();
+    expect(item.querySelector('img')).toBeNull();
+    expect(within(item).getByRole('group', { name: '썸네일' })).toBeVisible();
+  });
+
+  it('[JOB-03] Given 공고 한 건, When 렌더, Then 행의 글이 종류 표시, 제목, 배지, 지역·작물·작업 종류, 일당, 남은 인원, 작업일, 구인자 순서다', async () => {
+    enter('/jobs');
+
+    const text = (await card(JOB.title)).textContent ?? '';
+    const order = [
+      '공고',
+      JOB.title,
+      '모집중',
+      '경북',
+      '사과',
+      '수확',
+      '일당 120,000원',
+      '남은 2 / 5명',
+      '2026-12-10 외 2일',
+      '구인자 김농부',
+      '우수',
+      '★4.6',
+    ];
+    let from = 0;
+    const found = order.map((part) => {
+      const index = text.indexOf(part, from);
+      from = index < 0 ? from : index + part.length;
+      return index;
+    });
+
+    expect(found.every((index) => index >= 0)).toBe(true);
+  });
+
+  it('[JOB-03] Given 공고 한 건, When 렌더, Then 그 행에서 링크는 제목 하나이고 /jobs/{id}를 가리킨다', async () => {
+    enter('/jobs');
+
+    const links = within(await card(JOB.title)).getAllByRole('link');
+
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute('href', `/jobs/${JOB.id}`);
   });
 
   it('[JOB-03] Given URL regionCode=47&sort=wageDesc&page=2, When 렌더, Then GET /api/jobs에 같은 키와 page=1을 보내고 size는 보내지 않는다', async () => {
