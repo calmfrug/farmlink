@@ -44,6 +44,19 @@ describe('JobQuestionList', () => {
     expect(row.queryByText('답변 대기')).not.toBeInTheDocument();
   });
 
+  it('[JOB-07] Given answer가 여러 줄인 문의, When 렌더, Then 줄마다 따로 보이고 "구인자 답변" 글자가 한 번만 있다', () => {
+    render(
+      <JobQuestionList
+        items={[{ ...ANSWERED, answer: '도시락을 드립니다.\n물은 챙겨 오세요.' }]}
+      />,
+    );
+
+    const row = within(screen.getByRole('listitem'));
+    expect(row.getByText('도시락을 드립니다.')).toBeVisible();
+    expect(row.getByText('물은 챙겨 오세요.')).toBeVisible();
+    expect(row.getAllByText('구인자 답변')).toHaveLength(1);
+  });
+
   it('[JOB-06] Given 0건, When 렌더, Then "아직 문의가 없어요."다', () => {
     render(<JobQuestionList items={[]} />);
 
