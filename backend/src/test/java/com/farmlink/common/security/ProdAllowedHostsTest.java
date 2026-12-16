@@ -154,6 +154,8 @@ class ProdAllowedHostsTest {
             List.of(
                 "--server.port=0",
                 "--ADMIN_EMAIL=fake-admin@farm.com",
+                "--VAPID_PRIVATE_KEY=",
+                "--VAPID_SUBJECT=",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
@@ -170,6 +172,8 @@ class ProdAllowedHostsTest {
             List.of(
                 "--server.port=0",
                 "--ADMIN_EMAIL=fake-admin@farm.com",
+                "--VAPID_PRIVATE_KEY=",
+                "--VAPID_SUBJECT=",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));

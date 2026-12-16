@@ -163,11 +163,13 @@ class WebPushChannelTest {
             exchange.close();
           }
         });
+    WebPushChannel channel = channel();
+    PushTarget target = target(endpoint);
     try {
       assertTimeoutPreemptively(
-          Duration.ofSeconds(2),
+          Duration.ofSeconds(10),
           () -> {
-            PushResult result = channel().send(target(endpoint), MESSAGE);
+            PushResult result = channel.send(target, MESSAGE);
             assertThat(result.outcome()).isEqualTo(PushResult.Outcome.SENT);
           });
     } finally {

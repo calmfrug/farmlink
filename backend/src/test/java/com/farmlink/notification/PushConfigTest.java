@@ -19,7 +19,7 @@ import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
 class PushConfigTest {
 
-  private final ApplicationContextRunner runner =
+  private final ApplicationContextRunner baseRunner =
       new ApplicationContextRunner()
           .withUserConfiguration(PushConfig.class)
           .withInitializer(new ConfigDataApplicationContextInitializer())
@@ -27,12 +27,20 @@ class PushConfigTest {
           .withBean(NotificationOutboxMapper.class, () -> mock(NotificationOutboxMapper.class))
           .withBean(PushSubscriptionService.class, () -> mock(PushSubscriptionService.class));
 
+  private ApplicationContextRunner runner(
+      String profile, String publicKey, String privateKey, String subject) {
+    return baseRunner.withPropertyValues(
+        "spring.profiles.active=" + profile,
+        "VAPID_PUBLIC_KEY=" + publicKey,
+        "VAPID_PRIVATE_KEY=" + privateKey,
+        "VAPID_SUBJECT=" + subject);
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"local", "demo", "e2e", "test"})
   @DisplayName("[NOT-04] local·demo·e2e·test 프로필은 키가 없어도 RecordingPushChannel과 발송기를 만든다")
   void nonProdProfilesUseRecordingChannel(String profile) {
-    runner
-        .withPropertyValues("spring.profiles.active=" + profile)
+    runner(profile, "", "", "")
         .run(context -> {
           assertThat(context).hasNotFailed();
           assertThat(context).hasSingleBean(RecordingPushChannel.class);
@@ -46,12 +54,7 @@ class PushConfigTest {
   @DisplayName("[NOT-04] prod 프로필이고 VAPID 값 셋이 있으면 WebPushChannel과 발송기를 만든다")
   void prodWithAllVapidValuesUsesWebPushChannel() {
     VapidKeys.Keys vapid = VapidKeys.generate();
-    runner
-        .withPropertyValues(
-            "spring.profiles.active=prod",
-            "VAPID_PUBLIC_KEY=" + vapid.publicKey(),
-            "VAPID_PRIVATE_KEY=" + vapid.privateKey(),
-            "VAPID_SUBJECT=mailto:ops@farmlink.test")
+    runner("prod", vapid.publicKey(), vapid.privateKey(), "mailto:ops@farmlink.test")
         .run(context -> {
           assertThat(context).hasNotFailed();
           assertThat(context).hasSingleBean(WebPushChannel.class);
@@ -66,14 +69,10 @@ class PushConfigTest {
   @DisplayName("[NOT-04] prod 프로필에서 VAPID 값 셋 중 하나가 비면 발송기를 켜지 않는다")
   void prodWithBlankVapidValueDisablesSender(String blankName) {
     VapidKeys.Keys vapid = VapidKeys.generate();
-    runner
-        .withPropertyValues(
-            "spring.profiles.active=prod",
-            "VAPID_PUBLIC_KEY=" + ("VAPID_PUBLIC_KEY".equals(blankName) ? "" : vapid.publicKey()),
-            "VAPID_PRIVATE_KEY="
-                + ("VAPID_PRIVATE_KEY".equals(blankName) ? "" : vapid.privateKey()),
-            "VAPID_SUBJECT="
-                + ("VAPID_SUBJECT".equals(blankName) ? "" : "mailto:ops@farmlink.test"))
+    String publicKey = "VAPID_PUBLIC_KEY".equals(blankName) ? "" : vapid.publicKey();
+    String privateKey = "VAPID_PRIVATE_KEY".equals(blankName) ? "" : vapid.privateKey();
+    String subject = "VAPID_SUBJECT".equals(blankName) ? "" : "mailto:ops@farmlink.test";
+    runner("prod", publicKey, privateKey, subject)
         .run(context -> {
           assertThat(context).hasNotFailed();
           assertThat(context).doesNotHaveBean(PushChannel.class);
@@ -88,12 +87,7 @@ class PushConfigTest {
     VapidKeys.Keys second = VapidKeys.generate();
     String publicKey = first.publicKey();
     String privateKey = second.privateKey();
-    runner
-        .withPropertyValues(
-            "spring.profiles.active=prod",
-            "VAPID_PUBLIC_KEY=" + publicKey,
-            "VAPID_PRIVATE_KEY=" + privateKey,
-            "VAPID_SUBJECT=mailto:ops@farmlink.test")
+    runner("prod", publicKey, privateKey, "mailto:ops@farmlink.test")
         .run(context -> {
           assertThat(context).hasFailed();
           Throwable root = context.getStartupFailure();
@@ -110,12 +104,7 @@ class PushConfigTest {
   @DisplayName("[NOT-04] prod 프로필에서 VAPID 키 형식이 틀리면 키를 남기지 않고 기동이 실패한다")
   void prodWithMalformedKeyFailsWithoutLeakingKeys() {
     String malformed = "not-a-valid-vapid-key";
-    runner
-        .withPropertyValues(
-            "spring.profiles.active=prod",
-            "VAPID_PUBLIC_KEY=" + malformed,
-            "VAPID_PRIVATE_KEY=" + malformed,
-            "VAPID_SUBJECT=mailto:ops@farmlink.test")
+    runner("prod", malformed, malformed, "mailto:ops@farmlink.test")
         .run(context -> {
           assertThat(context).hasFailed();
           Throwable root = context.getStartupFailure();
@@ -124,6 +113,38 @@ class PushConfigTest {
           }
           assertThat(root).isInstanceOf(IllegalStateException.class);
           assertThat(root.getMessage()).doesNotContain(malformed);
+        });
+  }
+
+  @Test
+  @DisplayName("[NOT-04] prod 프로필에서 VAPID_SUBJECT가 mailto:나 https:로 시작하지 않으면 키와 값을 남기지 않고 기동이 실패한다")
+  void prodWithInvalidSubjectFailsWithoutLeakingValues() {
+    VapidKeys.Keys vapid = VapidKeys.generate();
+    String subject = "ops@farmlink.test";
+    runner("prod", vapid.publicKey(), vapid.privateKey(), subject)
+        .run(context -> {
+          assertThat(context).hasFailed();
+          Throwable root = context.getStartupFailure();
+          while (root.getCause() != null) {
+            root = root.getCause();
+          }
+          assertThat(root).isInstanceOf(IllegalStateException.class);
+          assertThat(root.getMessage())
+              .doesNotContain(vapid.publicKey())
+              .doesNotContain(vapid.privateKey())
+              .doesNotContain(subject);
+        });
+  }
+
+  @Test
+  @DisplayName("[NOT-04] prod 프로필에서 VAPID_SUBJECT가 https://로 시작하면 기동한다")
+  void prodWithHttpsSubjectStarts() {
+    VapidKeys.Keys vapid = VapidKeys.generate();
+    runner("prod", vapid.publicKey(), vapid.privateKey(), "https://farmlink.test/push")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          assertThat(context).hasSingleBean(WebPushChannel.class);
+          assertThat(context).hasSingleBean(PushOutboxSender.class);
         });
   }
 }

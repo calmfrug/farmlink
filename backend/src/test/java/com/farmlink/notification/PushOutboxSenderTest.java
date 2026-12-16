@@ -19,10 +19,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -191,6 +195,12 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(status(outboxId)).isEqualTo("PENDING");
     assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(1));
 
+    setClock(T0.plusSeconds(59));
+    sender.sendPending();
+    assertThat(sends).hasValue(1);
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+
     setClock(T0.plusMinutes(1));
     sender.sendPending();
     assertThat(attemptCount(outboxId)).isEqualTo(2);
@@ -336,6 +346,50 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(status(outboxId)).isEqualTo("SENT");
   }
 
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("statusChangeCases")
+  @DisplayName("[NOT-04] 발송 중 행 상태가 PENDING이 아니게 바뀌면 결과를 쓰지 않는다")
+  void doesNotOverwriteResultWhenStatusChangedDuringSend(
+      String name, PushResult result, int initialAttempt, String changedStatus) {
+    long memberId = insertMember("status-" + name, "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/status-" + name);
+    long outboxId = insertOutbox(insertNotification(memberId, "상태 변경 " + name), memberId, T0, T0);
+    if (initialAttempt > 0) {
+      jdbc.update(
+          "UPDATE notification_outbox SET attempt_count = ? WHERE id = ?",
+          initialAttempt,
+          outboxId);
+    }
+    LocalDateTime marker = T0.minusMinutes(5);
+    AtomicBoolean changed = new AtomicBoolean(false);
+
+    sender(
+            (target, message) -> {
+              if (changed.compareAndSet(false, true)) {
+                jdbc.update(
+                    "UPDATE notification_outbox SET status = ?, sent_at = ? WHERE id = ?",
+                    changedStatus,
+                    marker,
+                    outboxId);
+              }
+              return result;
+            })
+        .sendPending();
+
+    assertThat(status(outboxId)).isEqualTo(changedStatus);
+    assertThat(attemptCount(outboxId)).isEqualTo(initialAttempt);
+    assertThat(lastError(outboxId)).isNull();
+    assertThat(sentAt(outboxId)).isEqualTo(marker);
+  }
+
+  static Stream<Arguments> statusChangeCases() {
+    return Stream.of(
+        Arguments.of("sent", PushResult.sent(), 0, "FAILED"),
+        Arguments.of("skipped", PushResult.gone(), 0, "SENT"),
+        Arguments.of("retry", PushResult.retry("HTTP 503"), 0, "SENT"),
+        Arguments.of("failed", PushResult.retry("HTTP 503"), 4, "SENT"));
+  }
+
   @Test
   @DisplayName("[NOT-04] 발송 중 행 상태가 PENDING이 아니게 바뀌면 결과로 덮어쓰지 않는다")
   void doesNotOverwriteStatusChangedDuringSend() {
@@ -390,26 +444,36 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 채널이 인터럽트 표시를 세우면 남은 행은 처리하지 않고 PENDING으로 남긴다")
-  void stopsProcessingRemainingRowsWhenInterrupted() {
+  @DisplayName("[NOT-04] 채널이 인터럽트 표시를 세우면 남은 구독과 행을 처리하지 않고 결과를 쓰지 않는다")
+  void stopsProcessingRemainingRowsAndSubscriptionsWhenInterrupted() {
     long firstMember = insertMember("interrupt-first", "ACTIVE");
-    insertSubscription(firstMember, "https://fcm.googleapis.com/fcm/send/interrupt-first");
-    insertOutbox(insertNotification(firstMember, "첫 행"), firstMember, T0, T0);
+    insertSubscription(firstMember, "https://fcm.googleapis.com/fcm/send/interrupt-first-a");
+    insertSubscription(firstMember, "https://fcm.googleapis.com/fcm/send/interrupt-first-b");
+    long firstOutbox = insertOutbox(insertNotification(firstMember, "첫 행"), firstMember, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET attempt_count = 4 WHERE id = ?", firstOutbox);
     long secondMember = insertMember("interrupt-second", "ACTIVE");
     insertSubscription(secondMember, "https://fcm.googleapis.com/fcm/send/interrupt-second");
     long secondOutbox =
         insertOutbox(insertNotification(secondMember, "둘째 행"), secondMember, T0, T0);
+    AtomicInteger channelCalls = new AtomicInteger();
 
     try {
       sender(
               (target, message) -> {
+                channelCalls.incrementAndGet();
                 Thread.currentThread().interrupt();
                 return PushResult.retry("HTTP 503");
               })
           .sendPending();
+      Thread.interrupted();
 
-      assertThat(attemptCount(secondOutbox)).isZero();
+      assertThat(channelCalls).hasValue(1);
+      assertThat(status(firstOutbox)).isEqualTo("PENDING");
+      assertThat(attemptCount(firstOutbox)).isEqualTo(4);
+      assertThat(lastError(firstOutbox)).isNull();
+      assertThat(nextAttemptAt(firstOutbox)).isEqualTo(T0);
       assertThat(status(secondOutbox)).isEqualTo("PENDING");
+      assertThat(attemptCount(secondOutbox)).isZero();
       assertThat(sentAt(secondOutbox)).isNull();
     } finally {
       Thread.interrupted();

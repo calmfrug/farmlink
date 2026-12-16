@@ -33,10 +33,7 @@ dependencies {
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.2.1'
     implementation 'org.apache.poi:poi-ooxml:6.0.0'
     implementation('nl.martijndwars:web-push:5.1.2') {
-        exclude group: 'org.asynchttpclient', module: 'async-http-client'
-        exclude group: 'org.apache.httpcomponents', module: 'httpasyncclient'
-        exclude group: 'com.beust', module: 'jcommander'
-        exclude group: 'org.bouncycastle', module: 'bcprov-jdk15on'
+        transitive = false
     }
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
     implementation 'org.bitbucket.b_c:jose4j:0.9.7'

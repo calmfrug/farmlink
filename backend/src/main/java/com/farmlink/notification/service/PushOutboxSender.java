@@ -84,6 +84,9 @@ public class PushOutboxSender {
     String lastError = null;
     for (PushTarget target : targets) {
       PushResult result = send(target, message);
+      if (Thread.currentThread().isInterrupted()) {
+        return;
+      }
       if (result.outcome() == PushResult.Outcome.SENT) {
         sent = true;
       } else if (result.outcome() == PushResult.Outcome.GONE) {

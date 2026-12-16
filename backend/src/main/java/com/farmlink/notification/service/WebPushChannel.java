@@ -48,6 +48,9 @@ public class WebPushChannel implements PushChannel {
     if (!keyPairMatches) {
       throw new IllegalStateException("VAPID 키 쌍이 서로 맞지 않습니다.");
     }
+    if (!validSubject(properties.vapidSubject())) {
+      throw new IllegalStateException("VAPID subject 형식이 올바르지 않습니다.");
+    }
     service = new Service(publicKey, privateKey, properties.vapidSubject());
     httpClient =
         HttpClient.newBuilder()
@@ -93,6 +96,10 @@ public class WebPushChannel implements PushChannel {
     if (Security.getProvider(BouncyCastleProvider.PROVIDER_NAME) == null) {
       Security.addProvider(new BouncyCastleProvider());
     }
+  }
+
+  private static boolean validSubject(String subject) {
+    return subject != null && (subject.startsWith("mailto:") || subject.startsWith("https:"));
   }
 
   private static final class Service extends AbstractPushService<Service> {
