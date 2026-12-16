@@ -96,7 +96,6 @@ class JobUpdateServiceTest {
     when(post.getPosterId()).thenReturn(POSTER_ID);
     when(post.getTitle()).thenReturn("사과 수확 일손");
     when(post.getStartTime()).thenReturn(LocalTime.of(8, 0));
-    when(post.getEndTime()).thenReturn(LocalTime.of(17, 0));
     when(post.getFirstWorkDate()).thenReturn(TODAY.plusDays(10));
     when(post.getLastWorkDate()).thenReturn(TODAY.plusDays(10));
     when(mapper.findPostForUpdate(JOB_ID)).thenReturn(post);
@@ -210,8 +209,8 @@ class JobUpdateServiceTest {
   private void verifyApplied() {
     verify(post)
         .applyEdit(
-            any(), any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(),
-            any(), any(), any(), eq(NOW));
+            any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(),
+            any(), any(), eq(NOW));
   }
 
   private void assertInvalidState(JobUpdateRequest request) {
@@ -231,7 +230,6 @@ class JobUpdateServiceTest {
         Arguments.of("latitude", new BigDecimal("35.1")),
         Arguments.of("longitude", new BigDecimal("127.6")),
         Arguments.of("startTime", LocalTime.of(7, 0)),
-        Arguments.of("endTime", LocalTime.of(18, 0)),
         Arguments.of("headcount", 4),
         Arguments.of("dailyWage", 130000),
         Arguments.of("workDates", List.of(TODAY.plusDays(20))));
@@ -247,7 +245,6 @@ class JobUpdateServiceTest {
     PatchField<BigDecimal> latitude = PatchField.absent();
     PatchField<BigDecimal> longitude = PatchField.absent();
     PatchField<LocalTime> start = PatchField.absent();
-    PatchField<LocalTime> end = PatchField.absent();
     PatchField<Integer> headcount = PatchField.absent();
     PatchField<Integer> wage = PatchField.absent();
     PatchField<String> description = PatchField.absent();
@@ -261,7 +258,6 @@ class JobUpdateServiceTest {
       case "latitude" -> latitude = PatchField.of((BigDecimal) value);
       case "longitude" -> longitude = PatchField.of((BigDecimal) value);
       case "startTime" -> start = PatchField.of((LocalTime) value);
-      case "endTime" -> end = PatchField.of((LocalTime) value);
       case "headcount" -> headcount = PatchField.of((Integer) value);
       case "dailyWage" -> wage = PatchField.of((Integer) value);
       case "description" -> description = PatchField.of((String) value);
@@ -277,7 +273,6 @@ class JobUpdateServiceTest {
         latitude,
         longitude,
         start,
-        end,
         headcount,
         wage,
         description,

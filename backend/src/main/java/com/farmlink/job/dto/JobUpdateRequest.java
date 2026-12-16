@@ -23,7 +23,6 @@ public record JobUpdateRequest(
     PatchField<BigDecimal> latitude,
     PatchField<BigDecimal> longitude,
     @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> startTime,
-    @JsonFormat(pattern = "HH:mm") PatchField<LocalTime> endTime,
     PatchField<Integer> headcount,
     PatchField<Integer> dailyWage,
     PatchField<String> description,
@@ -40,7 +39,6 @@ public record JobUpdateRequest(
     latitude = latitude == null ? PatchField.absent() : latitude;
     longitude = longitude == null ? PatchField.absent() : longitude;
     startTime = startTime == null ? PatchField.absent() : startTime;
-    endTime = endTime == null ? PatchField.absent() : endTime;
     headcount = headcount == null ? PatchField.absent() : headcount;
     dailyWage = dailyWage == null ? PatchField.absent() : dailyWage;
     description = description == null ? PatchField.absent() : description;
@@ -64,7 +62,6 @@ public record JobUpdateRequest(
         && latitude.isAbsent()
         && longitude.isAbsent()
         && startTime.isAbsent()
-        && endTime.isAbsent()
         && headcount.isAbsent()
         && dailyWage.isAbsent()
         && workDates.isAbsent());
@@ -97,7 +94,6 @@ public record JobUpdateRequest(
       errors.add(new FieldError("longitude", LocationLimits.LONGITUDE_MESSAGE));
     }
     requireValue(startTime, "startTime", errors);
-    requireValue(endTime, "endTime", errors);
     requireValue(headcount, "headcount", errors);
     if (headcount.isValue()
         && (headcount.value() < JobInputRules.HEADCOUNT_MIN

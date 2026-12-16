@@ -39,7 +39,6 @@ public record JobDetail(
     @Schema(nullable = true) BigDecimal latitude,
     @Schema(nullable = true) BigDecimal longitude,
     @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-    @Schema(requiredMode = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     @Schema(nullable = true) String description,
     @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) List<DateSlot> dateSlots,

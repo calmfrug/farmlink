@@ -56,7 +56,6 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('list', { name: '검색 결과' }).getByRole('button').first().click();
     await pickDate(page, workDate);
     await page.getByLabel('시작 시간').pressSequentially('08:00');
-    await page.getByLabel('종료 시간').pressSequentially('17:00');
     await page.getByLabel('모집 인원').fill('1');
     await page.getByLabel('일당').fill('100000');
     await page.getByRole('button', { name: '등록', exact: true }).click();

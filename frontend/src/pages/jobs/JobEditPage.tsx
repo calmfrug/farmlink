@@ -28,7 +28,6 @@ import { photoErrors } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
   JOB_EDIT_FORM_RULES,
-  JOB_FORM_DEPENDENTS,
   JobFormFields,
   type CurrentCodes,
   type JobFormValues,
@@ -52,7 +51,6 @@ const TEXT_FIELDS = [
   'workTypeCode',
   'address',
   'startTime',
-  'endTime',
 ] as const;
 
 type PendingAction =
@@ -73,7 +71,6 @@ function valuesOf(job: JobDetail): JobFormValues {
     longitude: job.longitude ?? null,
     workDates: [...(job.workDates ?? [])].sort(),
     startTime: job.startTime ?? '',
-    endTime: job.endTime ?? '',
     headcount: String(job.headcount ?? ''),
     dailyWage: String(job.dailyWage ?? ''),
     description: job.description ?? '',
@@ -154,7 +151,7 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const form = useForm(initial, JOB_EDIT_FORM_RULES, JOB_FORM_DEPENDENTS);
+  const form = useForm(initial, JOB_EDIT_FORM_RULES);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
   const remove = useDeleteJobFile(job.id);

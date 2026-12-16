@@ -19,7 +19,6 @@ public class JobPost {
   private BigDecimal latitude;
   private BigDecimal longitude;
   private LocalTime startTime;
-  private LocalTime endTime;
   private int headcount;
   private int dailyWage;
   private String description;
@@ -43,7 +42,6 @@ public class JobPost {
       BigDecimal latitude,
       BigDecimal longitude,
       LocalTime startTime,
-      LocalTime endTime,
       int headcount,
       int dailyWage,
       String description,
@@ -60,7 +58,6 @@ public class JobPost {
     post.latitude = scaled(latitude);
     post.longitude = scaled(longitude);
     post.startTime = startTime;
-    post.endTime = endTime;
     post.headcount = headcount;
     post.dailyWage = dailyWage;
     post.description = description;
@@ -81,7 +78,6 @@ public class JobPost {
       BigDecimal latitude,
       BigDecimal longitude,
       LocalTime startTime,
-      LocalTime endTime,
       int headcount,
       int dailyWage,
       String description,
@@ -96,7 +92,6 @@ public class JobPost {
     this.latitude = scaled(latitude);
     this.longitude = scaled(longitude);
     this.startTime = startTime;
-    this.endTime = endTime;
     this.headcount = headcount;
     this.dailyWage = dailyWage;
     this.description = description;
@@ -171,10 +166,6 @@ public class JobPost {
 
   public LocalTime getStartTime() {
     return startTime;
-  }
-
-  public LocalTime getEndTime() {
-    return endTime;
   }
 
   public int getHeadcount() {

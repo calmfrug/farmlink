@@ -226,6 +226,16 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[JOB-01] demo 프로필로 기동하면 모든 데모 공고에 시작 시간이 있다")
+  void demoJobsHaveStartTime() {
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_post", Long.class)).isPositive();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_post WHERE start_time IS NULL", Long.class))
+        .isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-08] demo 프로필로 기동하면 모든 공고에 범위 안의 좌표가 있고 지역이 다른 공고의 좌표는 서로 다르다")
   void demoJobsHaveLocations() {
     assertThat(

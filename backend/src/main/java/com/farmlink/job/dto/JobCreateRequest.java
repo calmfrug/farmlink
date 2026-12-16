@@ -16,7 +16,6 @@ import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
 
-@EndAfterStart
 public record JobCreateRequest(
     @NotBlank(message = REQUIRED)
         @Size(
@@ -43,7 +42,6 @@ public record JobCreateRequest(
             message = LocationLimits.LONGITUDE_MESSAGE)
         BigDecimal longitude,
     @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime startTime,
-    @NotNull(message = REQUIRED) @JsonFormat(pattern = "HH:mm") LocalTime endTime,
     @NotNull(message = REQUIRED)
         @Min(value = JobInputRules.HEADCOUNT_MIN, message = JobInputRules.HEADCOUNT_MESSAGE)
         @Max(value = JobInputRules.HEADCOUNT_MAX, message = JobInputRules.HEADCOUNT_MESSAGE)

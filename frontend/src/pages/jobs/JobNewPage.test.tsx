@@ -33,7 +33,6 @@ beforeEach(() => {
 });
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
-const END_TIME = '종료 시간은 시작 시간보다 늦어야 합니다.';
 const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했어요. 수정 화면에서 다시 올려 주세요.';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
@@ -68,7 +67,6 @@ const CREATED = {
   deletable: null,
   address: '경북 안동시 임동면 사과로 12',
   startTime: '08:00',
-  endTime: '17:00',
   description: '점심 제공',
   workDates: ['2026-12-15', '2026-12-17'],
   files: [],
@@ -153,7 +151,6 @@ async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await pickOption(user, '작업 종류', '수확');
   await user.type(screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
-  await user.type(screen.getByLabelText('종료 시간'), '17:00');
   await user.type(screen.getByLabelText('날짜별 모집 인원'), '3');
   await user.type(screen.getByLabelText('일당'), '120000');
   await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
@@ -246,7 +243,6 @@ describe('공고 등록 /jobs/new', () => {
       longitude: 128.725678,
       workDates: ['2026-12-15', '2026-12-17'],
       startTime: '08:00',
-      endTime: '17:00',
       headcount: 3,
       dailyWage: 120000,
       description: '점심 제공',
@@ -431,7 +427,6 @@ describe('공고 등록 /jobs/new', () => {
       '작업 종류',
       '주소',
       '시작 시간',
-      '종료 시간',
       '날짜별 모집 인원',
       '일당',
     ]) {
@@ -522,40 +517,38 @@ describe('공고 등록 /jobs/new', () => {
     expect(screen.queryByText('서버 문구')).not.toBeInTheDocument();
   });
 
-  it('[JOB-01] Given 종료 시간 오류가 보임, When 시작 시간을 종료 시간보다 이르게 바꿈, Then 종료 시간 오류가 사라진다', async () => {
-    const user = setupUser();
+  it('[JOB-01] Given 공고 등록 폼, When 렌더, Then "시작 시간" 입력이 있고 "종료 시간" 입력이 없다', async () => {
     enter();
     await loaded();
-    const start = screen.getByLabelText('시작 시간');
-    const end = screen.getByLabelText('종료 시간');
 
-    await user.type(start, '09:00');
-    await user.type(end, '08:00');
-    await user.tab();
-    expect(end).toHaveAccessibleDescription(END_TIME);
-
-    await user.clear(start);
-    await user.type(start, '07:00');
-
-    expect(end).not.toHaveAccessibleDescription(END_TIME);
+    expect(screen.getByLabelText('시작 시간')).toBeInTheDocument();
+    expect(screen.queryByLabelText('종료 시간')).not.toBeInTheDocument();
   });
 
-  it('[JOB-01] Given 종료 시간이 입력되어 있고 오류 없음, When 시작 시간을 종료 시간보다 늦게 바꿈, Then 종료 시간 오류가 보인다', async () => {
+  it('[JOB-01] Given 필수 값을 채운 폼, When [등록], Then POST /api/jobs 본문에 startTime이 있고 endTime이 없다', async () => {
     const user = setupUser();
-    enter();
+    const { fetchMock } = enter();
     await loaded();
-    const start = screen.getByLabelText('시작 시간');
-    const end = screen.getByLabelText('종료 시간');
 
-    await user.type(start, '07:00');
-    await user.type(end, '08:00');
-    await user.tab();
-    expect(end).not.toHaveAccessibleDescription(END_TIME);
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
 
-    await user.clear(start);
-    await user.type(start, '09:00');
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toHaveProperty('startTime', '08:00');
+    expect(createBodies(fetchMock)[0]).not.toHaveProperty('endTime');
+  });
 
-    expect(end).toHaveAccessibleDescription(END_TIME);
+  it('[JOB-01] Given 시작 시간을 비운 폼, When [등록], Then 시작 시간 아래에 필수 문구가 보이고 요청을 보내지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await fillAll(user);
+    await user.clear(screen.getByLabelText('시작 시간'));
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    expect(screen.getByLabelText('시작 시간')).toHaveAccessibleDescription(REQUIRED);
+    expect(createBodies(fetchMock)).toHaveLength(0);
   });
 
   it('[JOB-01] Given 입력을 모두 채움, When [등록]이 진행 중, Then [등록]과 [취소]가 비활성이다', async () => {

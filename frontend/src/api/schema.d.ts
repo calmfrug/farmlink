@@ -1685,8 +1685,6 @@ export interface components {
             /** Format: int32 */
             dailyWage: number;
             description?: string;
-            /** Format: time-local */
-            endTime: string;
             /** Format: int32 */
             headcount: number;
             latitude: number;
@@ -1713,8 +1711,6 @@ export interface components {
             deletable?: boolean | null;
             description?: string | null;
             editable?: boolean | null;
-            /** Format: time-local */
-            endTime: string;
             files: components["schemas"]["JobFileItem"][];
             /** Format: date */
             firstWorkDate: string;
@@ -1899,8 +1895,6 @@ export interface components {
             /** Format: int32 */
             dailyWage?: number | null;
             description?: string | null;
-            /** Format: time-local */
-            endTime?: string | null;
             /** Format: int32 */
             headcount?: number | null;
             latitude?: number | null;

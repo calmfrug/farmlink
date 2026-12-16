@@ -14,13 +14,7 @@ import { fill } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
 import { FormColumn } from './FormColumn';
-import {
-  EMPTY_JOB_FORM,
-  JOB_FORM_DEPENDENTS,
-  JOB_FORM_RULES,
-  JobFormFields,
-  createBody,
-} from './JobFormFields';
+import { EMPTY_JOB_FORM, JOB_FORM_RULES, JobFormFields, createBody } from './JobFormFields';
 
 type PickedPhoto = { key: string; file: File };
 
@@ -39,7 +33,7 @@ async function uploadInOrder(jobId: number, files: readonly File[]): Promise<num
 }
 
 export function JobNewPage() {
-  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES, JOB_FORM_DEPENDENTS);
+  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES);
   const create = useCreateJob();
   const navigate = useNavigate();
   const toast = useToast();

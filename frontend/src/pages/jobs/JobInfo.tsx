@@ -148,11 +148,10 @@ export function JobInfo({
                 </Text>,
               ],
               [
-                '근무 시간',
-                <Text
-                  key="time"
-                  hasTabularNumbers
-                >{`${job.startTime ?? '-'} ~ ${job.endTime ?? '-'}`}</Text>,
+                '시작 시간',
+                <Text key="time" hasTabularNumbers>
+                  {job.startTime ?? '-'}
+                </Text>,
               ],
               [
                 '작업일',

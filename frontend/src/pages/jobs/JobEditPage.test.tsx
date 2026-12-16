@@ -67,7 +67,6 @@ const DETAIL = {
   latitude: 36.5,
   longitude: 128.7,
   startTime: '08:00',
-  endTime: '17:00',
   description: '점심 제공',
   workDates: ['2026-12-15', '2026-12-17'],
   files: [{ id: 55, originalName: 'orchard.jpg', contentType: 'image/jpeg', sizeBytes: 1000 }],
@@ -185,7 +184,6 @@ const RESTRICTED_LABELS = [
   '작업 종류',
   '주소',
   '시작 시간',
-  '종료 시간',
   '날짜별 모집 인원',
   '일당',
 ];
@@ -211,7 +209,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('combobox', { name: '작업 종류' })).toHaveTextContent('수확');
     expect(screen.getByLabelText('주소')).toHaveValue(DETAIL.address);
     expect(screen.getByLabelText('시작 시간')).toHaveValue('오전 8:00');
-    expect(screen.getByLabelText('종료 시간')).toHaveValue('오후 5:00');
+    expect(screen.queryByLabelText('종료 시간')).not.toBeInTheDocument();
     expect(screen.getByLabelText('날짜별 모집 인원')).toHaveValue('3');
     expect(screen.getByLabelText('날짜별 모집 인원')).toHaveAccessibleDescription(
       '작업일마다 필요한 인원이에요.',
@@ -372,6 +370,19 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await waitFor(() =>
       expect(patchBodies(fetchMock)).toEqual([{ title: '배 수확 일손 구합니다' }]),
     );
+  });
+
+  it('[JOB-01] Given 공고 수정 화면, When 시작 시간만 바꿔 [저장], Then PATCH 본문에 startTime만 있다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+
+    const start = screen.getByLabelText('시작 시간');
+    await user.clear(start);
+    await user.type(start, '09:30');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(patchBodies(fetchMock)).toEqual([{ startTime: '09:30' }]));
   });
 
   it('[JOB-01] Given 값이 있던 description을 비움, When [저장], Then PATCH 본문이 description: null이다', async () => {
