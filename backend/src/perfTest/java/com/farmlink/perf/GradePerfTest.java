@@ -77,6 +77,7 @@ class GradePerfTest {
     Map<String, Long> after = new LinkedHashMap<>();
     Map<String, Long> metrics = new LinkedHashMap<>();
     List<Map<String, Object>> digests = List.of();
+    List<Long> txMicros = List.of();
     long polls;
     volatile Throwable error;
   }
@@ -87,6 +88,7 @@ class GradePerfTest {
     int repeat = Integer.parseInt(System.getenv().getOrDefault("PERF_REPEAT", "3"));
     long userIntervalMs = Long.parseLong(System.getenv().getOrDefault("PERF_USER_MS", "0"));
     String label = System.getenv().getOrDefault("PERF_LABEL", "unlabeled");
+    boolean noReset = System.getenv("PERF_NORESET") != null;
     try (Connection c = dataSource.getConnection()) {
       if (scalar(c, "SELECT COUNT(*) FROM member WHERE email LIKE 'perf-worker%'") == 0) {
         for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
@@ -95,9 +97,10 @@ class GradePerfTest {
       }
       LocalDate target = LocalDate.now().minusDays(1);
       out.append("label ").append(label).append(" targetDate ").append(target).append('\n');
+      enableTransactionHistory(c);
       appendRoundTrip(c);
       for (int i = 0; i <= repeat; i++) {
-        if (i > 0) {
+        if (i > 0 && !noReset) {
           resetGrades(c);
         }
         measureOnce(c, target, i, userIntervalMs);
@@ -131,9 +134,23 @@ class GradePerfTest {
         users.add(user);
       }
     }
+    boolean holdLock = System.getenv("PERF_HOLD_LOCK") != null;
+    Connection holder = null;
     try {
+      if (holdLock) {
+        List<Long> ids = memberIds(c);
+        holder = DriverManager.getConnection(url, "root", "root");
+        holder.setAutoCommit(false);
+        long held = ids.get(ids.size() / 2);
+        scalar(holder, "SELECT id FROM member WHERE id = " + held + " FOR UPDATE");
+        out.append("lock held member ").append(held).append('\n');
+      }
       runJob();
     } finally {
+      if (holder != null) {
+        holder.rollback();
+        holder.close();
+      }
       stop.set(true);
       observer.join();
       for (Thread user : users) {
@@ -145,6 +162,7 @@ class GradePerfTest {
     }
     out.append("\n## run ").append(run == 0 ? "0 (첫 실행, 워밍업 없음)" : run).append('\n');
     appendGradeStep(c);
+    appendJobSteps(c);
     appendWindow(window);
     if (userIntervalMs > 0) {
       appendUser(latencies, errors.get());
@@ -172,6 +190,7 @@ class GradePerfTest {
       try (Statement s = o.createStatement()) {
         s.execute("TRUNCATE TABLE performance_schema.events_statements_summary_by_digest");
         s.execute("SET GLOBAL innodb_monitor_reset = 'lock_row_lock_time_max'");
+        s.execute("TRUNCATE TABLE performance_schema.events_transactions_history_long");
       }
       Map<String, Long> metricsBefore = lockMetrics(o);
       w.before = status(o);
@@ -196,6 +215,7 @@ class GradePerfTest {
         long base = name.endsWith("_max") ? 0 : metricsBefore.get(name);
         w.metrics.put(name, metricsAfter.get(name) - base);
       }
+      w.txMicros = chunkTransactionMicros(o);
       w.digests =
           rows(
               o,
@@ -308,6 +328,7 @@ class GradePerfTest {
         .append(" server_ms ")
         .append(Math.round(serverMs))
         .append('\n');
+    appendTransactions(w.txMicros);
     int shown = 0;
     for (Map<String, Object> row : w.digests) {
       if (shown++ >= 30) {
@@ -330,6 +351,66 @@ class GradePerfTest {
           .append(' ')
           .append(String.valueOf(row.get("text")).replaceAll("\\s+", " "))
           .append('\n');
+    }
+  }
+
+  private void enableTransactionHistory(Connection c) throws SQLException {
+    try (Statement s = c.createStatement()) {
+      s.execute(
+          "UPDATE performance_schema.setup_consumers SET ENABLED = 'YES' WHERE NAME IN"
+              + " ('events_transactions_current', 'events_transactions_history_long')");
+      s.execute(
+          "UPDATE performance_schema.setup_instruments SET ENABLED = 'YES', TIMED = 'YES'"
+              + " WHERE NAME = 'transaction'");
+    }
+  }
+
+  private List<Long> chunkTransactionMicros(Connection o) throws SQLException {
+    List<Long> micros = new ArrayList<>();
+    try (Statement s = o.createStatement();
+        ResultSet rs =
+            s.executeQuery(
+                "SELECT TIMER_WAIT / 1000000 FROM performance_schema.events_transactions_history_long"
+                    + " WHERE AUTOCOMMIT = 'NO' AND THREAD_ID <> (SELECT THREAD_ID FROM"
+                    + " performance_schema.threads WHERE PROCESSLIST_ID = CONNECTION_ID())")) {
+      while (rs.next()) {
+        micros.add(Math.round(rs.getDouble(1)));
+      }
+    }
+    Collections.sort(micros);
+    return micros;
+  }
+
+  private void appendTransactions(List<Long> sortedMicros) {
+    if (sortedMicros.isEmpty()) {
+      out.append("tx count 0\n");
+      return;
+    }
+    out.append("tx count ")
+        .append(sortedMicros.size())
+        .append(" sum_ms ")
+        .append(Math.round(sortedMicros.stream().mapToLong(Long::longValue).sum() / 1000.0))
+        .append(" p50_ms ")
+        .append(sortedMicros.get(sortedMicros.size() / 2) / 1000.0)
+        .append(" p95_ms ")
+        .append(sortedMicros.get(sortedMicros.size() * 95 / 100) / 1000.0)
+        .append(" max_ms ")
+        .append(sortedMicros.getLast() / 1000.0)
+        .append(" gt20ms ")
+        .append(sortedMicros.stream().filter(v -> v > 20_000).count())
+        .append(" gt50ms ")
+        .append(sortedMicros.stream().filter(v -> v > 50_000).count())
+        .append('\n');
+  }
+
+  private void appendJobSteps(Connection c) throws SQLException {
+    for (Map<String, Object> row :
+        rows(
+            c,
+            "SELECT step_name, status FROM BATCH_STEP_EXECUTION WHERE job_execution_id ="
+                + " (SELECT MAX(job_execution_id) FROM BATCH_JOB_EXECUTION)"
+                + " ORDER BY step_execution_id")) {
+      out.append("job_step ").append(row).append('\n');
     }
   }
 
