@@ -288,10 +288,10 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
 
-    const first = await dialog.findByRole('checkbox', { name: /^12\/11 남은 2\/3명/ });
+    const first = await dialog.findByRole('checkbox', { name: /^12\/11 모집 3명 · 수락 1명/ });
     expect(first).toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/12 남은 1\/3명/ })).toBeChecked();
-    const full = dialog.getByRole('checkbox', { name: /^12\/13 마감 3\/3명/ });
+    expect(dialog.getByRole('checkbox', { name: /^12\/12 모집 3명 · 수락 2명/ })).toBeChecked();
+    const full = dialog.getByRole('checkbox', { name: /^12\/13 모집 3명 · 수락 3명 \(마감\)/ });
     expect(full).toHaveAttribute('aria-disabled', 'true');
     expect(full).not.toBeChecked();
     expect(dialog.getAllByText('일할 수 있는 날')).toHaveLength(2);
@@ -304,12 +304,13 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
 
-    expect(await dialog.findByRole('checkbox', { name: /^12\/20 남은 1\/3명/ })).toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/21 마감 3\/3명/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(dialog.getByRole('checkbox', { name: /^12\/22 남은 2\/3명/ })).toBeChecked();
+    expect(
+      await dialog.findByRole('checkbox', { name: /^12\/20 모집 3명 · 수락 2명/ }),
+    ).toBeChecked();
+    expect(
+      dialog.getByRole('checkbox', { name: /^12\/21 모집 3명 · 수락 3명 \(마감\)/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
+    expect(dialog.getByRole('checkbox', { name: /^12\/22 모집 3명 · 수락 1명/ })).toBeChecked();
   });
 
   it('[SEK-03] Given 날짜를 하나도 고르지 않음, When 화면, Then [제안 보내기]가 비활성이다. 날짜를 고르고 보내면 본문에 jobPostId와 workDates가 들어간다', async () => {

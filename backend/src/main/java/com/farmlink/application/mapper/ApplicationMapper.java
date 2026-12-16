@@ -13,6 +13,7 @@ import com.farmlink.application.domain.DisputeRow;
 import com.farmlink.application.domain.DisputeStatus;
 import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.LatestApplicationRow;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
@@ -20,7 +21,6 @@ import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicationParties;
-import com.farmlink.job.dto.MyApplicationRef;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -46,7 +46,7 @@ public interface ApplicationMapper {
 
   Long findPosterIdOfJob(@Param("jobId") Long jobId);
 
-  MyApplicationRef findLatestOf(
+  LatestApplicationRow findLatestOf(
       @Param("jobPostId") Long jobPostId, @Param("applicantId") Long applicantId);
 
   ApplicationParties findPartiesById(@Param("id") Long id);

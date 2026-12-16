@@ -61,7 +61,7 @@
     SELECT poster_id FROM job_post WHERE id = #{jobId}
   </select>
 
-  <select id="findLatestOf" resultType="com.farmlink.job.dto.MyApplicationRef">
+  <select id="findLatestOf" resultType="com.farmlink.application.domain.LatestApplicationRow">
     SELECT id, status
     FROM job_application
     WHERE job_post_id = #{jobPostId} AND applicant_id = #{applicantId}

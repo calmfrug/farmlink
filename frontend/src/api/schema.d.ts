@@ -2032,6 +2032,7 @@ export interface components {
             id: number;
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+            workDates: string[];
         };
         NextMet: {
             completed?: boolean;

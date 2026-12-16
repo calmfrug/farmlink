@@ -1717,9 +1717,16 @@
           "status" : {
             "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
             "type" : "string"
+          },
+          "workDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
           }
         },
-        "required" : [ "id", "status" ],
+        "required" : [ "id", "status", "workDates" ],
         "type" : "object"
       },
       "NextMet" : {

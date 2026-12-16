@@ -37,6 +37,7 @@ class JobApplicationActivityChecker implements ApplicationActivityChecker {
 
   @Override
   public Optional<MyApplicationRef> findLatestOf(Long jobId, Long memberId) {
-    return Optional.ofNullable(mapper.findLatestOf(jobId, memberId));
+    return Optional.ofNullable(mapper.findLatestOf(jobId, memberId))
+        .map(row -> new MyApplicationRef(row.id(), row.status(), mapper.findWorkDates(row.id())));
   }
 }

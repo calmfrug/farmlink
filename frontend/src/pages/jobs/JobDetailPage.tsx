@@ -18,7 +18,12 @@ import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { useHitstop } from '../../lib/impact';
-import { BLINDED_NOTICE_TITLE, isBlinded } from '../../lib/labels';
+import {
+  APPLICATION_STATUS,
+  BLINDED_NOTICE_TITLE,
+  isBlinded,
+  type BadgeLabel,
+} from '../../lib/labels';
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
 import { JobHeading, JobInfo, JobPhotos, Panel, PosterRow } from './JobInfo';
@@ -57,6 +62,16 @@ function workDatesMessage(error: unknown): string | undefined {
   return (
     view.fieldErrors.find((fieldError) => fieldError.field === 'workDates')?.message ?? view.message
   );
+}
+
+function appliedBadges(
+  application: JobDetail['myApplication'],
+): Record<string, BadgeLabel> | undefined {
+  if (application?.status !== 'APPLIED' && application?.status !== 'ACCEPTED') {
+    return undefined;
+  }
+  const badge = APPLICATION_STATUS[application.status];
+  return Object.fromEntries(application.workDates.map((date) => [date, badge]));
 }
 
 const NO_DATES_ID = 'job-apply-no-dates';
@@ -143,12 +158,18 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   return (
     <VStack gap={3}>
       <DateSlotPicker
-        label="지원할 날짜"
+        label={button.kind === 'apply' ? '지원할 날짜' : '날짜별 모집 현황'}
         dateSlots={job.dateSlots}
         headcount={job.headcount ?? 0}
         selection={button.kind === 'apply' ? { selected, onChange: setPicked } : undefined}
         error={button.kind === 'apply' ? workDatesMessage(apply.error) : undefined}
+        badges={appliedBadges(job.myApplication)}
       />
+      {job.myApplication?.status === 'APPLIED' && (
+        <Text color="secondary" size="sm">
+          구인자가 수락하면 근무가 확정돼요.
+        </Text>
+      )}
       {button.kind === 'apply' && (
         <Text color="secondary" size="sm">
           일할 수 있는 날짜를 골라 지원해요.

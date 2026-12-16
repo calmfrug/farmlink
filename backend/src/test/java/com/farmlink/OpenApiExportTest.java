@@ -107,7 +107,8 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(required(schemas, "JobFileItem"))
         .containsExactlyInAnyOrder("id", "originalName", "contentType", "sizeBytes");
     assertThat(required(schemas, "JobPosterSummary")).contains("id", "name", "completedCount");
-    assertThat(required(schemas, "MyApplicationRef")).containsExactlyInAnyOrder("id", "status");
+    assertThat(required(schemas, "MyApplicationRef"))
+        .containsExactlyInAnyOrder("id", "status", "workDates");
 
     assertThat(property(schemas, "JobSummary", "thumbnailFileId").get("type").toString())
         .contains("null");
