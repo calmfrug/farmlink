@@ -11,7 +11,6 @@ import {
   dateRangeRule,
   descriptionRule,
   emailRule,
-  endTimeRule,
   headcountRule,
   lockedUntilRule,
   minWageRule,
@@ -196,7 +195,6 @@ const ADDRESS_MESSAGE = '주소는 200자 이하로 입력하세요.';
 const DESCRIPTION_MESSAGE = '설명은 2,000자 이하로 입력하세요.';
 const HEADCOUNT_MESSAGE = '모집 인원은 1~50명으로 입력하세요.';
 const WAGE_MESSAGE = '일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.';
-const END_TIME_MESSAGE = '종료 시간은 시작 시간보다 늦어야 합니다.';
 
 describe('공고 입력 규칙', () => {
   it.each([
@@ -265,12 +263,6 @@ describe('공고 입력 규칙', () => {
     ['1,000원 배수', '121000'],
   ])('[JOB-01] Given dailyWage가 %s, When blur, Then 통과한다 (PRD 6절)', (_name, value) => {
     expect(dailyWageRule(value)).toBeNull();
-  });
-
-  it('[JOB-01] Given endTime이 startTime과 같거나 빠름, When blur, Then 5절 endTime 문구이고 늦으면 통과한다 (PRD 6절 근무 시간)', () => {
-    expect(endTimeRule('08:00', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
-    expect(endTimeRule('07:30', { startTime: '08:00' })).toBe(END_TIME_MESSAGE);
-    expect(endTimeRule('17:00', { startTime: '08:00' })).toBeNull();
   });
 
   it('[JOB-01] (E-08) Given 작업일 0개와 15개, When 검사, Then 5절 workDates의 0개·최대 초과 문구이고 1개와 14개는 통과한다', () => {

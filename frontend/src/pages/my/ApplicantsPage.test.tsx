@@ -55,7 +55,6 @@ const DETAIL = {
   deletable: null,
   address: '경북 영주시 풍기읍 사과로 1',
   startTime: '08:00',
-  endTime: '17:00',
   description: null,
   workDates: ['2099-12-10', '2099-12-12', '2099-12-15'],
   dateSlots: [

@@ -159,11 +159,6 @@ export const dailyWageRule: Rule<string> = (value) =>
     ? null
     : fill('일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력하세요.');
 
-export const endTimeRule: FormRule<string, { startTime: string }> = (value, { startTime }) =>
-  startTime !== '' && value !== '' && value <= startTime
-    ? '종료 시간은 시작 시간보다 늦어야 합니다.'
-    : null;
-
 export const workDatesRule: Rule<readonly string[]> = (value) => {
   if (value.length === 0) {
     return '작업일을 1일 이상 고르세요.';

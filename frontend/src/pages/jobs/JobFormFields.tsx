@@ -11,12 +11,11 @@ import { JobCalendar } from '../../components/JobCalendar';
 import { LocationPicker } from '../../components/map/LocationPicker';
 import { Textarea } from '../../components/Textarea';
 import { LIMITS } from '../../lib/limits';
-import type { Dependents, Form } from '../../lib/useForm';
+import type { Form } from '../../lib/useForm';
 import {
   addressRule,
   dailyWageRule,
   descriptionRule,
-  endTimeRule,
   headcountRule,
   locationRule,
   required,
@@ -35,7 +34,6 @@ export type JobFormValues = {
   longitude: number | null;
   workDates: string[];
   startTime: string;
-  endTime: string;
   headcount: string;
   dailyWage: string;
   description: string;
@@ -54,7 +52,6 @@ export const EMPTY_JOB_FORM: JobFormValues = {
   longitude: null,
   workDates: [],
   startTime: '',
-  endTime: '',
   headcount: '',
   dailyWage: '',
   description: '',
@@ -70,7 +67,6 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
   longitude: [locationRule],
   workDates: [workDatesRule],
   startTime: [required],
-  endTime: [required, endTimeRule],
   headcount: [required, headcountRule],
   dailyWage: [required, dailyWageRule],
   description: [descriptionRule],
@@ -81,8 +77,6 @@ export const JOB_EDIT_FORM_RULES: Rules<JobFormValues> = {
   latitude: [],
   longitude: [],
 };
-
-export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = { startTime: ['endTime'] };
 
 export function createBody(values: JobFormValues): JobCreateRequest {
   const { latitude, longitude } = values;
@@ -99,7 +93,6 @@ export function createBody(values: JobFormValues): JobCreateRequest {
     longitude,
     workDates: values.workDates,
     startTime: values.startTime,
-    endTime: values.endTime,
     headcount: Number(values.headcount),
     dailyWage: Number(values.dailyWage),
   };
@@ -202,7 +195,6 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
         />
         <Grid columns={{ minWidth: 200 }} gap={4}>
           <Input label="시작 시간" type="time" {...text('startTime')} />
-          <Input label="종료 시간" type="time" {...text('endTime')} />
         </Grid>
       </PagePanel>
       <PagePanel title="모집 조건">

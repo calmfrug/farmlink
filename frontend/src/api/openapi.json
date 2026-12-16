@@ -845,10 +845,6 @@
             "minLength" : 0,
             "type" : "string"
           },
-          "endTime" : {
-            "format" : "time-local",
-            "type" : "string"
-          },
           "headcount" : {
             "format" : "int32",
             "maximum" : 50,
@@ -890,7 +886,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "cropCode", "dailyWage", "endTime", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
+        "required" : [ "address", "cropCode", "dailyWage", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
         "type" : "object"
       },
       "JobDetail" : {
@@ -933,10 +929,6 @@
           },
           "editable" : {
             "type" : [ "boolean", "null" ]
-          },
-          "endTime" : {
-            "format" : "time-local",
-            "type" : "string"
           },
           "files" : {
             "items" : {
@@ -1035,7 +1027,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "endTime", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
+        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobFileItem" : {
@@ -1410,10 +1402,6 @@
             "type" : [ "integer", "null" ]
           },
           "description" : {
-            "type" : [ "string", "null" ]
-          },
-          "endTime" : {
-            "format" : "time-local",
             "type" : [ "string", "null" ]
           },
           "headcount" : {

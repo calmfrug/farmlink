@@ -75,7 +75,6 @@ const DETAIL = {
   latitude: 36.8,
   longitude: 128.5,
   startTime: '08:00',
-  endTime: '17:00',
   description: '사다리 작업이 있습니다.',
   workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
   dateSlots: [
@@ -188,7 +187,10 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(screen.getByText(DETAIL.description)).toBeVisible();
     expect(screen.getByText('2 / 5명')).toBeVisible();
     expect(screen.getByText('120,000원')).toBeVisible();
-    expect(screen.getByText('08:00 ~ 17:00')).toBeVisible();
+    expect(screen.getByText('시작 시간')).toBeVisible();
+    expect(screen.getByText('08:00')).toBeVisible();
+    expect(screen.queryByText('근무 시간')).not.toBeInTheDocument();
+    expect(screen.queryByText(/~/)).not.toBeInTheDocument();
     expect(screen.getByText('2099-12-10, 2099-12-12, 2099-12-14')).toBeVisible();
     const poster = within(screen.getByRole('region', { name: '구인자' }));
     expect(poster.getByText('김농부')).toBeVisible();

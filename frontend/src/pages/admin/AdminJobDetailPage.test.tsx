@@ -26,7 +26,6 @@ const DETAIL = {
   remainingHeadcount: 5,
   dailyWage: 120000,
   startTime: '08:00',
-  endTime: '17:00',
   firstWorkDate: FIRST_WORK_DATE,
   lastWorkDate: FIRST_WORK_DATE,
   workDates: [FIRST_WORK_DATE],
