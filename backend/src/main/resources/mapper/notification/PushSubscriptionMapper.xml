@@ -19,7 +19,7 @@
 
   <delete id="deleteOldest">
     DELETE FROM push_subscription
-    WHERE member_id = #{memberId}
+    WHERE member_id = #{memberId} AND endpoint &lt;&gt; #{endpoint}
     ORDER BY created_at ASC, id ASC
     LIMIT #{limit}
   </delete>

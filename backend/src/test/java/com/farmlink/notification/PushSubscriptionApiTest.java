@@ -14,6 +14,7 @@ import com.farmlink.notification.dto.NotificationInputRules;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+  private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final String VAPID_PUBLIC_KEY = "farmlink-test-vapid-public-key";
   private static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/member";
   private static final String P256DH = "p256dh_key-1";
@@ -88,6 +90,8 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
     Map<String, Object> row = row(ENDPOINT);
     assertThat(row.get("p256dh")).isEqualTo("second_p256dh_2");
     assertThat(row.get("auth")).isEqualTo("second_auth_2");
+    assertThat(row.get("created_at")).isEqualTo(NOW_KST);
+    assertThat(row.get("updated_at")).isEqualTo(NOW_KST.plusSeconds(60));
   }
 
   @Test
@@ -99,6 +103,7 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
             "http://fcm.googleapis.com/fcm/send/member",
             "https://example.com/fcm/send/member",
             "https://fcm.googleapis.com.example.com/fcm/send/member",
+            "https://evilfcm.googleapis.com/x",
             "https://fcm.googleapis.com@example.com/x");
 
     for (String endpoint : endpoints) {
@@ -301,6 +306,62 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
     for (int i = 1; i < 5; i++) {
       assertThat(countByEndpoint(endpoint(i))).isEqualTo(1);
     }
+  }
+
+  @Test
+  @DisplayName("[NOT-03] 443이 아닌 포트가 붙은 허용 호스트 주소를 저장하면 400이고 행이 없으며 :443이 붙은 주소는 200이다")
+  void acceptsOnlyPort443OrNoPort() throws Exception {
+    subscribe(member, "https://fcm.googleapis.com:8443/x", P256DH, AUTH)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("endpoint"))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message").value(NotificationInputRules.ENDPOINT_MESSAGE));
+    assertThat(countAll()).isZero();
+
+    subscribe(member, "https://fcm.googleapis.com:443/x", P256DH, AUTH)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.subscriptionCount").value(1));
+    assertThat(countAll()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[NOT-03] 구독이 6개인 회원이 가장 오래된 endpoint를 다시 저장하면 그 구독은 남고 그다음으로 오래된 것이 없다")
+  void resavingOldestEndpointKeepsItAndDeletesNextOldest() throws Exception {
+    for (int i = 0; i < 6; i++) {
+      LocalDateTime createdAt = NOW_KST.plusSeconds(i);
+      jdbc.update(
+          "INSERT INTO push_subscription (member_id, endpoint, p256dh, auth, created_at, updated_at)"
+              + " VALUES (?, ?, ?, ?, ?, ?)",
+          memberId,
+          endpoint(i),
+          P256DH,
+          AUTH,
+          createdAt,
+          createdAt);
+    }
+
+    subscribeAt(member, endpoint(0), NOW.plusSeconds(60))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.subscriptionCount").value(5));
+
+    assertThat(countAll()).isEqualTo(5);
+    assertThat(countByEndpoint(endpoint(0))).isEqualTo(1);
+    assertThat(countByEndpoint(endpoint(1))).isZero();
+    for (int i = 2; i < 6; i++) {
+      assertThat(countByEndpoint(endpoint(i))).isEqualTo(1);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-03] 내 구독이 있을 때 ASCII가 아닌 endpoint로 해지하면 204이고 내 구독은 남는다")
+  void unsubscribingNonAsciiEndpointDoesNothing() throws Exception {
+    subscribe(member, ENDPOINT, P256DH, AUTH).andExpect(status().isOk());
+
+    unsubscribe(member, "https://fcm.googleapis.com/푸시").andExpect(status().isNoContent());
+
+    assertThat(countByEndpoint(ENDPOINT)).isEqualTo(1);
   }
 
   @Test

@@ -35,8 +35,7 @@ public class PushSubscriptionService {
   }
 
   public String publicKey() {
-    String key = properties.vapidPublicKey();
-    return key == null ? "" : key;
+    return properties.vapidPublicKey();
   }
 
   @Transactional
@@ -46,13 +45,16 @@ public class PushSubscriptionService {
     mapper.upsertSubscription(memberId, request.endpoint(), request.p256dh(), request.auth(), now);
     long count = mapper.countByMember(memberId);
     if (count > MAX_SUBSCRIPTIONS) {
-      mapper.deleteOldest(memberId, (int) (count - MAX_SUBSCRIPTIONS));
+      mapper.deleteOldest(memberId, request.endpoint(), (int) (count - MAX_SUBSCRIPTIONS));
     }
     return setting(memberId);
   }
 
   @Transactional
   public void unsubscribe(Long memberId, String endpoint) {
+    if (!isAsciiPrintable(endpoint)) {
+      return;
+    }
     mapper.deleteByMemberAndEndpoint(memberId, endpoint);
   }
 
@@ -68,7 +70,7 @@ public class PushSubscriptionService {
   }
 
   private void validateEndpoint(String endpoint) {
-    if (endpoint == null || endpoint.chars().anyMatch(c -> c < 0x21 || c > 0x7E)) {
+    if (!isAsciiPrintable(endpoint)) {
       throw invalidEndpoint();
     }
     URI uri;
@@ -78,13 +80,19 @@ public class PushSubscriptionService {
       throw invalidEndpoint();
     }
     String host = uri.getHost();
+    int port = uri.getPort();
     if (!"https".equalsIgnoreCase(uri.getScheme())
         || uri.getRawUserInfo() != null
         || host == null
         || host.isEmpty()
+        || (port != -1 && port != 443)
         || !isAllowedHost(host)) {
       throw invalidEndpoint();
     }
+  }
+
+  private static boolean isAsciiPrintable(String value) {
+    return value != null && value.chars().allMatch(c -> c >= 0x21 && c <= 0x7E);
   }
 
   private boolean isAllowedHost(String host) {

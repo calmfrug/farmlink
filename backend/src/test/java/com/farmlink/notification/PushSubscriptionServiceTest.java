@@ -40,8 +40,22 @@ class PushSubscriptionServiceTest {
         service.subscribe(7L, new PushSubscriptionRequest(ENDPOINT, "p256dh_key", "auth_key"));
 
     verify(mapper).upsertSubscription(7L, ENDPOINT, "p256dh_key", "auth_key", NOW);
-    verify(mapper, never()).deleteOldest(7L, 1);
+    verify(mapper, never()).deleteOldest(7L, ENDPOINT, 1);
     assertThat(setting).isEqualTo(new NotificationSetting(true, 1));
+  }
+
+  @Test
+  @DisplayName("[NOT-03] 구독 수가 7이면 넘은 2개를 지우도록 호출하고 현재 endpoint는 제외한다")
+  void subscribeDeletesExcessOverLimit() {
+    when(mapper.countByMember(7L)).thenReturn(7L, 5L);
+    when(mapper.findPushEnabled(7L)).thenReturn(null);
+
+    NotificationSetting setting =
+        service.subscribe(7L, new PushSubscriptionRequest(ENDPOINT, "p256dh_key", "auth_key"));
+
+    verify(mapper).upsertSubscription(7L, ENDPOINT, "p256dh_key", "auth_key", NOW);
+    verify(mapper).deleteOldest(7L, ENDPOINT, 2);
+    assertThat(setting).isEqualTo(new NotificationSetting(true, 5));
   }
 
   @Test

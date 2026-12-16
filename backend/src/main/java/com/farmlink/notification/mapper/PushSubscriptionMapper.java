@@ -16,7 +16,10 @@ public interface PushSubscriptionMapper {
 
   long countByMember(@Param("memberId") Long memberId);
 
-  int deleteOldest(@Param("memberId") Long memberId, @Param("limit") int limit);
+  int deleteOldest(
+      @Param("memberId") Long memberId,
+      @Param("endpoint") String endpoint,
+      @Param("limit") int limit);
 
   int deleteByMemberAndEndpoint(
       @Param("memberId") Long memberId, @Param("endpoint") String endpoint);

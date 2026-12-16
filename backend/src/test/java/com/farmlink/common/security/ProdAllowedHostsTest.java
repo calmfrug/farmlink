@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.farmlink.FarmlinkApplication;
+import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.ArrayList;
@@ -88,6 +89,14 @@ class ProdAllowedHostsTest {
 
       assertThatThrownBy(() -> firewall.getFirewalledRequest(requestTo("evil.com")))
           .isInstanceOf(RequestRejectedException.class);
+    }
+
+    @Test
+    @DisplayName("[NOT-03] VAPID_PUBLIC_KEY가 없으면 공개 키는 빈 문자열이다")
+    void publicKeyIsEmptyWhenVapidPublicKeyIsNotConfigured() {
+      assumeTrue(notConfigured("VAPID_PUBLIC_KEY"), "VAPID_PUBLIC_KEY가 환경 변수나 시스템 속성으로 설정돼 있음");
+
+      assertThat(context.getBean(PushSubscriptionService.class).publicKey()).isEmpty();
     }
   }
 
