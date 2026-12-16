@@ -94,9 +94,9 @@ class ProdAllowedHostsTest {
     @Test
     @DisplayName("[NOT-03] VAPID_PUBLIC_KEY가 없으면 공개 키는 빈 문자열이다")
     void publicKeyIsEmptyWhenVapidPublicKeyIsNotConfigured() {
-      assumeTrue(notConfigured("VAPID_PUBLIC_KEY"), "VAPID_PUBLIC_KEY가 환경 변수나 시스템 속성으로 설정돼 있음");
+      String expected = System.getenv().getOrDefault("VAPID_PUBLIC_KEY", "");
 
-      assertThat(context.getBean(PushSubscriptionService.class).publicKey()).isEmpty();
+      assertThat(context.getBean(PushSubscriptionService.class).publicKey()).isEqualTo(expected);
     }
   }
 
