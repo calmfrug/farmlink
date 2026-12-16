@@ -56,7 +56,25 @@ tasks.named('test') {
     inputs.property 'ADMIN_PASSWORD_SET', providers.environmentVariable('ADMIN_PASSWORD').map { 'set' }.orElse('')
     inputs.property 'ALLOWED_HOSTS', providers.environmentVariable('ALLOWED_HOSTS').orElse('')
     systemProperty 'farmlink.openapi-export', file('../frontend/src/api/openapi.json').absolutePath
+    dependsOn 'perfTestClasses'
     finalizedBy 'jacocoTestReport'
+}
+
+sourceSets {
+    perfTest {
+        compileClasspath += sourceSets.main.output + sourceSets.test.output + configurations.testCompileClasspath
+        runtimeClasspath += output + compileClasspath + configurations.testRuntimeClasspath
+    }
+}
+
+tasks.register('perfTest', Test) {
+    testClassesDirs = sourceSets.perfTest.output.classesDirs
+    classpath = sourceSets.perfTest.runtimeClasspath
+    useJUnitPlatform()
+    jvmArgs "-Duser.timezone=${serviceTimeZone}"
+    systemProperty 'spring.profiles.active', 'test'
+    environment 'PERF_JDBC_URL', providers.environmentVariable('PERF_JDBC_URL').getOrElse('')
+    outputs.upToDateWhen { false }
 }
 
 spotless {
