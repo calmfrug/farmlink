@@ -4,6 +4,8 @@ import { CheckboxList, CheckboxListItem } from '@astryxdesign/core/CheckboxList'
 import { List, ListItem } from '@astryxdesign/core/List';
 import { VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
+import type { BadgeLabel } from '../lib/labels';
+import { Badge } from './Badge';
 import { Button } from './Button';
 
 type DateSlot = components['schemas']['DateSlot'];
@@ -20,14 +22,14 @@ type DateSlotPickerProps = {
   headcount: number;
   selection?: DateSelection;
   highlighted?: readonly string[];
+  badges?: Readonly<Record<string, BadgeLabel>>;
   error?: string;
 };
 
 function slotText(slot: DateSlot, headcount: number): string {
   const date = formatMonthDay(slot.workDate);
-  return slot.remaining === 0
-    ? `${date} 마감 ${headcount}/${headcount}명`
-    : `${date} 남은 ${slot.remaining}/${headcount}명`;
+  const text = `${date} 모집 ${headcount}명 · 수락 ${slot.acceptedCount}명`;
+  return slot.remaining === 0 ? `${text} (마감)` : text;
 }
 
 export function DateSlotPicker({
@@ -36,6 +38,7 @@ export function DateSlotPicker({
   headcount,
   selection,
   highlighted = [],
+  badges = {},
   error,
 }: DateSlotPickerProps) {
   const choosable = (slot: DateSlot) => selection?.disableFull !== true || slot.remaining > 0;
@@ -47,7 +50,13 @@ export function DateSlotPicker({
     return (
       <List header={label} hasDividers>
         {dateSlots.map((slot) => (
-          <ListItem key={slot.workDate} label={slotText(slot, headcount)} />
+          <ListItem
+            key={slot.workDate}
+            label={slotText(slot, headcount)}
+            endContent={
+              badges[slot.workDate] !== undefined ? <Badge {...badges[slot.workDate]} /> : undefined
+            }
+          />
         ))}
       </List>
     );

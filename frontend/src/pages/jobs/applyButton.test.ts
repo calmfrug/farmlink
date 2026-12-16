@@ -17,7 +17,7 @@ function target(overrides: Partial<ApplyTarget> = {}): ApplyTarget {
 }
 
 function applied(status: NonNullable<JobDetail['myApplication']>['status']) {
-  return { id: 30, status };
+  return { id: 30, status, workDates: [] };
 }
 
 describe('decideApplyButton', () => {

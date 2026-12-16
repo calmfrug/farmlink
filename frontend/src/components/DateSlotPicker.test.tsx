@@ -4,8 +4,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { DateSlotPicker } from './DateSlotPicker';
 
 const slots = [
-  { workDate: '2026-12-15', remaining: 2, acceptedCount: 0 },
-  { workDate: '2026-12-16', remaining: 0, acceptedCount: 0 },
+  { workDate: '2026-12-15', remaining: 2, acceptedCount: 1 },
+  { workDate: '2026-12-16', remaining: 0, acceptedCount: 3 },
   { workDate: '2026-12-17', remaining: 3, acceptedCount: 0 },
 ];
 
@@ -21,10 +21,9 @@ describe('DateSlotPicker', () => {
       />,
     );
 
-    expect(screen.getByRole('checkbox', { name: /12\/16 마감 3\/3명/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(
+      screen.getByRole('checkbox', { name: /12\/16 모집 3명 · 수락 3명 \(마감\)/ }),
+    ).toHaveAttribute('aria-disabled', 'true');
 
     await userEvent.click(screen.getByRole('button', { name: '전체 선택' }));
 
@@ -42,7 +41,7 @@ describe('DateSlotPicker', () => {
       />,
     );
 
-    await userEvent.click(screen.getByRole('checkbox', { name: /12\/15 남은 2\/3명/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /12\/15 모집 3명 · 수락 1명/ }));
 
     expect(onChange).toHaveBeenCalledWith(['2026-12-15', '2026-12-17']);
   });

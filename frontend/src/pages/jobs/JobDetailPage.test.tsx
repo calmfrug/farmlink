@@ -311,7 +311,7 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
         detail: ok(200, {
           ...DETAIL,
           blindedAt: '2099-12-02T10:30:00+09:00',
-          myApplication: { id: 30, status: 'ACCEPTED' },
+          myApplication: { id: 30, status: 'ACCEPTED', workDates: [] },
         }),
       }),
     );
@@ -385,7 +385,9 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
 
   it('[APP-01] Given myApplication.status APPLIED, When 렌더, Then [지원 취소]가 보인다 (판정 4)', async () => {
     enter(
-      detailApi({ detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } }) }),
+      detailApi({
+        detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } }),
+      }),
     );
     await loaded();
 
@@ -485,7 +487,9 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   it('[APP-01] Given [지원 취소], When 클릭하고 단순 확인 모달에서 확인, Then POST /api/applications/{myApplication.id}/cancel 뒤 토스트 "지원을 취소했어요"와 상세 새로고침이다', async () => {
     const user = userEvent.setup();
     const { client, fetchMock } = enter(
-      detailApi({ detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } }) }),
+      detailApi({
+        detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } }),
+      }),
     );
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     await loaded();
@@ -530,7 +534,10 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(
       detailApi({
-        detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'ACCEPTED' } }),
+        detail: ok(200, {
+          ...DETAIL,
+          myApplication: { id: 30, status: 'ACCEPTED', workDates: [] },
+        }),
         cancel: failure(409, 'INVALID_STATE'),
       }),
     );
@@ -553,7 +560,10 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     '[APP-01] Given 지원 %s 뒤 상세 재조회 중, When [지원하기]를 다시 누름, Then 재조회가 끝날 때까지 버튼이 비활성이고 POST는 한 번만 나간다',
     async (_name, apply, message) => {
       const user = userEvent.setup();
-      const refetch = heldRefetch({ ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } });
+      const refetch = heldRefetch({
+        ...DETAIL,
+        myApplication: { id: 30, status: 'APPLIED', workDates: [] },
+      });
       let detailCalls = 0;
       const { fetchMock } = enter(
         detailApi({
@@ -585,7 +595,7 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     '[APP-01] Given 지원 취소 %s 뒤 상세 재조회 중, When 확인을 다시 누름, Then 재조회가 끝날 때까지 모달의 [지원 취소]가 비활성이고 POST는 한 번만 나간다',
     async (_name, cancel, message) => {
       const user = userEvent.setup();
-      const applied = { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } };
+      const applied = { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } };
       const refetch = heldRefetch(DETAIL);
       let detailCalls = 0;
       const { fetchMock } = enter(
@@ -624,6 +634,14 @@ const MIXED = {
   ],
 };
 
+function dateRow(text: string): HTMLElement {
+  const row = screen.getByText(text).closest('li');
+  if (row === null) {
+    throw new Error(`날짜 줄이 없어요: ${text}`);
+  }
+  return row;
+}
+
 function dateBoxes(): HTMLInputElement[] {
   return screen.queryAllByRole<HTMLInputElement>('checkbox');
 }
@@ -642,7 +660,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-01] Given 작업일 3일 중 하루가 마감한 공고를 지원할 수 있는 USER가 봄, When 그림, Then 날짜 세 줄이 "남은 n/m명"과 "마감 m/m명"으로 보이고 체크 상자가 모두 골라져 있다', async () => {
+  it('[APP-01] Given 작업일 3일 중 하루가 마감한 공고를 지원할 수 있는 USER가 봄, When 그림, Then 날짜 세 줄이 "모집 m명 · 수락 n명"으로 보이고 체크 상자가 모두 골라져 있다', async () => {
     enter(detailApi({ detail: ok(200, MIXED) }));
     await loaded();
 
@@ -653,9 +671,9 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
         box.checked,
       ]),
     ).toEqual([
-      ['12/10 남은 2/5명', true],
-      ['12/12 마감 5/5명', true],
-      ['12/14 남은 1/5명', true],
+      ['12/10 모집 5명 · 수락 3명', true],
+      ['12/12 모집 5명 · 수락 5명 (마감)', true],
+      ['12/14 모집 5명 · 수락 4명', true],
     ]);
     expect(screen.getByText('일할 수 있는 날짜를 골라 지원해요.')).toBeVisible();
   });
@@ -712,17 +730,77 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     ['비로그인', 'guest', DETAIL],
     ['관리자', 'ADMIN', DETAIL],
     ['본인 공고', 'USER', OWN],
-    ['APPLIED 지원 상태', 'USER', { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } }],
+    [
+      'APPLIED 지원 상태',
+      'USER',
+      { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } },
+    ],
   ] as const)(
     '[APP-01] Given %s, When 상세를 봄, Then 날짜별 자리는 보이지만 체크 상자는 없다',
     async (_name, session, detail) => {
       enter(detailApi({ detail: ok(200, detail) }), session);
       await loaded();
 
-      expect(screen.getByText('12/10 남은 3/5명')).toBeVisible();
-      expect(screen.getByText('12/14 남은 3/5명')).toBeVisible();
+      expect(screen.getByText('12/10 모집 5명 · 수락 0명')).toBeVisible();
+      expect(screen.getByText('12/14 모집 5명 · 수락 0명')).toBeVisible();
       expect(dateBoxes()).toEqual([]);
       expect(screen.queryByRole('button', { name: '전체 해제' })).not.toBeInTheDocument();
+    },
+  );
+
+  it('[APP-01] Given 지원할 수 있는 USER(판정 7), When 렌더, Then 묶음 이름이 "지원할 날짜"이고 체크 상자가 있으며 배지가 없다', async () => {
+    enter(detailApi({ detail: ok(200, MIXED) }));
+    await loaded();
+
+    expect(screen.getByText('지원할 날짜')).toBeVisible();
+    expect(dateBoxes()).toHaveLength(3);
+    expect(screen.queryByText('신청')).not.toBeInTheDocument();
+    expect(screen.queryByText('수락')).not.toBeInTheDocument();
+  });
+
+  it('[APP-01] Given 12/10과 12/15를 고른 APPLIED 지원이 있는 USER, When 렌더, Then 고른 날짜 줄에만 "신청" 배지가 있고 목록 아래에 수락 대기 안내가 보인다', async () => {
+    const applied = {
+      ...MIXED,
+      myApplication: { id: 30, status: 'APPLIED', workDates: ['2099-12-10', '2099-12-14'] },
+    };
+    enter(detailApi({ detail: ok(200, applied) }));
+    await loaded();
+
+    expect(screen.getByText('날짜별 모집 현황')).toBeVisible();
+    expect(dateBoxes()).toEqual([]);
+    expect(dateRow('12/10 모집 5명 · 수락 3명')).toHaveTextContent('신청');
+    expect(dateRow('12/14 모집 5명 · 수락 4명')).toHaveTextContent('신청');
+    expect(dateRow('12/12 모집 5명 · 수락 5명 (마감)')).not.toHaveTextContent('신청');
+    expect(screen.getByText('구인자가 수락하면 근무가 확정돼요.')).toBeVisible();
+  });
+
+  it('[APP-01] Given 같은 날짜를 고른 ACCEPTED 지원이 있는 USER, When 렌더, Then 그 줄에 "수락" 배지가 있고 수락 대기 안내는 없다', async () => {
+    const accepted = {
+      ...MIXED,
+      myApplication: { id: 30, status: 'ACCEPTED', workDates: ['2099-12-10', '2099-12-14'] },
+    };
+    enter(detailApi({ detail: ok(200, accepted) }));
+    await loaded();
+
+    expect(dateRow('12/10 모집 5명 · 수락 3명')).toHaveTextContent('수락 3명');
+    expect(within(dateRow('12/10 모집 5명 · 수락 3명')).getByText('수락')).toBeVisible();
+    expect(within(dateRow('12/14 모집 5명 · 수락 4명')).getByText('수락')).toBeVisible();
+    expect(within(dateRow('12/12 모집 5명 · 수락 5명 (마감)')).queryByText('수락')).toBeNull();
+    expect(screen.queryByText('구인자가 수락하면 근무가 확정돼요.')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['REJECTED 지원', 'USER', { id: 30, status: 'REJECTED', workDates: ['2099-12-10'] }],
+    ['CANCELED 지원', 'USER', { id: 30, status: 'CANCELED', workDates: ['2099-12-10'] }],
+    ['비로그인', 'guest', null],
+  ] as const)(
+    '[APP-01] Given %s, When 렌더, Then 날짜 줄에 배지가 없다',
+    async (_name, session, myApplication) => {
+      enter(detailApi({ detail: ok(200, { ...MIXED, myApplication }) }), session);
+      await loaded();
+
+      expect(screen.queryByText('신청')).not.toBeInTheDocument();
+      expect(screen.queryByText('수락')).not.toBeInTheDocument();
     },
   );
 
@@ -835,7 +913,10 @@ describe('공고 상세 /jobs/:id 신고', () => {
   }
 
   it('[RPT-01] Given 공고 상세에서 myApplication이 null이 아님, When [신고하기]로 제출, Then 본문에 targetId=poster.id, jobPostId=공고 id가 있고 applicationId는 없다', async () => {
-    const sent = await submitReport({ ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } });
+    const sent = await submitReport({
+      ...DETAIL,
+      myApplication: { id: 30, status: 'APPLIED', workDates: [] },
+    });
 
     expect(sent[0]?.body).toEqual({
       targetId: 12,
@@ -945,7 +1026,12 @@ describe('공고 상세 /jobs/:id 지원 강조', () => {
     let applied = false;
     return detailApi({
       detail: () =>
-        json(200, applied ? { ...DETAIL, myApplication: { id: 30, status: 'APPLIED' } } : DETAIL),
+        json(
+          200,
+          applied
+            ? { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } }
+            : DETAIL,
+        ),
       apply: () => {
         const response = apply();
         applied = response instanceof Response && response.ok;
