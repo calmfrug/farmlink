@@ -1,2 +1,21 @@
 # 아직 구현하지 않은 P1 요구사항 ID. 한 줄에 하나. check_traceability.py가 enforce에서 뺀다(ADR-051).
 # 그 ID의 [ID] 테스트를 처음 넣는 PR이 그 줄을 지운다(지우지 않으면 검사가 실패해 알려 준다).
+PAY-03
+PAY-04
+PAY-05
+PAY-06
+SEK-06
+SEK-07
+PRV-01
+PRV-02
+PRV-03
+PRV-04
+PRV-05
+NOT-03
+NOT-04
+NOT-05
+NOT-06
+NOT-07
+WTH-01
+WTH-02
+WTH-03

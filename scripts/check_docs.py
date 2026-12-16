@@ -8,7 +8,7 @@ DOCS = ROOT / "docs"
 PHASES = ROOT / "phases" / "mvp"
 MIGRATIONS = ROOT / "backend" / "src" / "main" / "resources" / "db" / "migration"
 
-REQ = re.compile(r"\b(MEM|GRD|JOB|APP|PAY|REV|RPT|ADM|BAT|NOT|SEK)-\d{2}\b")
+REQ = re.compile(r"\b(MEM|GRD|JOB|APP|PAY|REV|RPT|ADM|BAT|NOT|SEK|PRV|WTH)-\d{2}\b")
 ERULE = re.compile(r"\bE-\d{2}\b")
 ADR = re.compile(r"\bADR-\d{3}\b")
 CODE = re.compile(r"\b[A-Z][A-Z_]{4,}\b")
