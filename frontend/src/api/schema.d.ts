@@ -11,7 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["list_6"];
         put?: never;
         post?: never;
         delete?: never;
@@ -171,7 +171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["list_5"];
         put?: never;
         post?: never;
         delete?: never;
@@ -398,6 +398,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["withdraw"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/push-outbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["list_4"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/push-outbox/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["summary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/push-outbox/{id}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["retry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2123,6 +2171,40 @@ export interface components {
         NotificationSettingUpdateRequest: {
             pushEnabled: boolean;
         };
+        OutboxItem: {
+            /** Format: int32 */
+            attemptCount: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            lastError?: string | null;
+            /** Format: int64 */
+            memberId: number;
+            message?: string | null;
+            /** Format: date-time */
+            nextAttemptAt: string;
+            /** Format: int64 */
+            notificationId: number;
+            /** Format: date-time */
+            sendAfter: string;
+            /** Format: date-time */
+            sentAt?: string | null;
+            /** @enum {string} */
+            status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
+            /** @enum {string} */
+            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER";
+        };
+        OutboxSummary: {
+            /** Format: int32 */
+            failed: number;
+            /** Format: int32 */
+            pending: number;
+            /** Format: int32 */
+            sent: number;
+            /** Format: int32 */
+            skipped: number;
+        };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
             /** Format: int32 */
@@ -2235,6 +2317,17 @@ export interface components {
         };
         PageResponseNotificationItem: {
             content?: components["schemas"]["NotificationItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalElements?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        PageResponseOutboxItem: {
+            content?: components["schemas"]["OutboxItem"][];
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -2649,7 +2742,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    list_5: {
+    list_6: {
         parameters: {
             query?: {
                 status?: "RECEIVED" | "ACCEPTED" | "DISMISSED";
@@ -2920,7 +3013,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    list_5: {
         parameters: {
             query?: {
                 status?: "OPEN" | "CLOSED" | "COMPLETED" | "CANCELED" | "HIDDEN";
@@ -3338,6 +3431,72 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MemberAdminDetail"];
+                };
+            };
+        };
+    };
+    list_4: {
+        parameters: {
+            query?: {
+                status?: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PageResponseOutboxItem"];
+                };
+            };
+        };
+    };
+    summary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OutboxSummary"];
+                };
+            };
+        };
+    };
+    retry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OutboxItem"];
                 };
             };
         };

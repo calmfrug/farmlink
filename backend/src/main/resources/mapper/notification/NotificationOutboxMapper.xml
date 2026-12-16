@@ -62,4 +62,56 @@
         last_error = #{lastError}
     WHERE id = #{id} AND status = 'PENDING'
   </update>
+
+  <select id="summary" resultType="com.farmlink.notification.dto.OutboxSummary">
+    SELECT COUNT(CASE WHEN status = 'PENDING' THEN 1 END) AS pending,
+           COUNT(CASE WHEN status = 'SENT' THEN 1 END) AS sent,
+           COUNT(CASE WHEN status = 'SKIPPED' THEN 1 END) AS skipped,
+           COUNT(CASE WHEN status = 'FAILED' THEN 1 END) AS failed
+    FROM notification_outbox
+  </select>
+
+  <sql id="adminRowColumns">
+    o.id, o.notification_id, o.member_id, o.type, n.message AS message, o.status,
+    o.attempt_count, o.send_after, o.next_attempt_at, o.last_error, o.sent_at, o.created_at
+  </sql>
+
+  <select id="findAdminRows" resultType="com.farmlink.notification.domain.NotificationOutboxAdminRow">
+    SELECT <include refid="adminRowColumns"/>
+    FROM notification_outbox o
+    LEFT JOIN notification n ON n.id = o.notification_id
+    <where>
+      <if test="status != null">
+        o.status = #{status}
+      </if>
+    </where>
+    ORDER BY o.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countAdminRows" resultType="long">
+    SELECT COUNT(*)
+    FROM notification_outbox o
+    <where>
+      <if test="status != null">
+        o.status = #{status}
+      </if>
+    </where>
+  </select>
+
+  <select id="findAdminRowById" resultType="com.farmlink.notification.domain.NotificationOutboxAdminRow">
+    SELECT <include refid="adminRowColumns"/>
+    FROM notification_outbox o
+    LEFT JOIN notification n ON n.id = o.notification_id
+    WHERE o.id = #{id}
+  </select>
+
+  <update id="retryFailed">
+    UPDATE notification_outbox
+    SET status = 'PENDING',
+        attempt_count = 0,
+        last_error = NULL,
+        next_attempt_at = #{nextAttemptAt}
+    WHERE id = #{id} AND status = 'FAILED'
+  </update>
 </mapper>

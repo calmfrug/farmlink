@@ -1797,6 +1797,80 @@
         "required" : [ "pushEnabled" ],
         "type" : "object"
       },
+      "OutboxItem" : {
+        "properties" : {
+          "attemptCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "lastError" : {
+            "type" : [ "string", "null" ]
+          },
+          "memberId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "message" : {
+            "type" : [ "string", "null" ]
+          },
+          "nextAttemptAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "notificationId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "sendAfter" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "sentAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          },
+          "status" : {
+            "enum" : [ "PENDING", "SENT", "SKIPPED", "FAILED" ],
+            "type" : "string"
+          },
+          "type" : {
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "attemptCount", "createdAt", "id", "memberId", "nextAttemptAt", "notificationId", "sendAfter", "status", "type" ],
+        "type" : "object"
+      },
+      "OutboxSummary" : {
+        "properties" : {
+          "failed" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pending" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "sent" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "skipped" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "failed", "pending", "sent", "skipped" ],
+        "type" : "object"
+      },
       "PageResponseApplicationItem" : {
         "properties" : {
           "content" : {
@@ -2072,6 +2146,33 @@
           "content" : {
             "items" : {
               "$ref" : "#/components/schemas/NotificationItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "PageResponseOutboxItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/OutboxItem"
             },
             "type" : "array"
           },
@@ -3133,7 +3234,7 @@
   "paths" : {
     "/api/admin/attendance-disputes" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -3542,7 +3643,7 @@
     },
     "/api/admin/jobs" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -4210,6 +4311,97 @@
           }
         },
         "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/push-outbox" : {
+      "get" : {
+        "operationId" : "list_4",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "PENDING", "SENT", "SKIPPED", "FAILED" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseOutboxItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-outbox-admin-controller" ]
+      }
+    },
+    "/api/admin/push-outbox/summary" : {
+      "get" : {
+        "operationId" : "summary",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OutboxSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-outbox-admin-controller" ]
+      }
+    },
+    "/api/admin/push-outbox/{id}/retry" : {
+      "post" : {
+        "operationId" : "retry",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OutboxItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-outbox-admin-controller" ]
       }
     },
     "/api/admin/reports" : {
