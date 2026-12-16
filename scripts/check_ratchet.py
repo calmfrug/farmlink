@@ -34,7 +34,8 @@ SUPPRESS = [
 ]
 CONFIG_SUPPRESS = [
     (re.compile(r"^backend/(build|settings)\.gradle$"),
-     re.compile(r"ignoreFailures|\benabled\s*=\s*false|\bexclude\b|failOnNoDiscoveredTests\s*=\s*false"),
+     re.compile(r"ignoreFailures|\benabled\s*=\s*false|failOnNoDiscoveredTests\s*=\s*false"
+                r"|\bexclude\b(?!\s*\(?\s*(group|module)\s*:)"),
      "build.gradle: 테스트·검사를 끄거나 대상에서 빼지 않는다"),
     (re.compile(r"^frontend/eslint\.config\.\w+$"),
      re.compile(r"""["']off["']|:\s*0\s*[,}\]]|["']warn["']"""),
