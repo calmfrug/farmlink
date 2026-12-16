@@ -222,6 +222,16 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: e2e/package-lock.json
+      - uses: actions/setup-java@v4
+        if: steps.guard.outputs.run == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - name: 백엔드 jar 빌드
+        if: steps.guard.outputs.run == 'true'
+        working-directory: backend
+        run: ./gradlew bootJar
       - name: CI 전용 .env 생성
         if: steps.guard.outputs.run == 'true'
         run: cp .env.example .env
