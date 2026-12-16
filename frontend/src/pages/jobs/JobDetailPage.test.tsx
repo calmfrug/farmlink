@@ -758,7 +758,7 @@ describe('공고 상세 /jobs/:id 날짜 선택', () => {
     expect(screen.queryByText('수락')).not.toBeInTheDocument();
   });
 
-  it('[APP-01] Given 12/10과 12/15를 고른 APPLIED 지원이 있는 USER, When 렌더, Then 고른 날짜 줄에만 "신청" 배지가 있고 목록 아래에 수락 대기 안내가 보인다', async () => {
+  it('[APP-01] Given 12/10과 12/14를 고른 APPLIED 지원이 있는 USER, When 렌더, Then 고른 날짜 줄에만 "신청" 배지가 있고 목록 아래에 수락 대기 안내가 보인다', async () => {
     const applied = {
       ...MIXED,
       myApplication: { id: 30, status: 'APPLIED', workDates: ['2099-12-10', '2099-12-14'] },
