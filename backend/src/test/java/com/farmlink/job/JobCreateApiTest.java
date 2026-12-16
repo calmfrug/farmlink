@@ -94,6 +94,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(get("/api/jobs/" + id))
+        .andExpect(status().isOk())
         .andExpect(jsonPath("$.startTime").value("08:00"))
         .andExpect(jsonPath("$.endTime").doesNotExist());
 
