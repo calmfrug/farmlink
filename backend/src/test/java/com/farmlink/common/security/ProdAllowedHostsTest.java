@@ -3,13 +3,17 @@ package com.farmlink.common.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
+import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME;
+import static org.springframework.core.env.StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME;
 
 import com.farmlink.FarmlinkApplication;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -20,6 +24,10 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.core.env.ConfigurableEnvironment;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.env.MutablePropertySources;
+import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -94,9 +102,7 @@ class ProdAllowedHostsTest {
     @Test
     @DisplayName("[NOT-03] VAPID_PUBLIC_KEY가 없으면 공개 키는 빈 문자열이다")
     void publicKeyIsEmptyWhenVapidPublicKeyIsNotConfigured() {
-      String expected = System.getenv().getOrDefault("VAPID_PUBLIC_KEY", "");
-
-      assertThat(context.getBean(PushSubscriptionService.class).publicKey()).isEqualTo(expected);
+      assertThat(context.getBean(PushSubscriptionService.class).publicKey()).isEmpty();
     }
   }
 
@@ -138,6 +144,20 @@ class ProdAllowedHostsTest {
     return System.getenv(name) == null && System.getProperty(name) == null;
   }
 
+  private static void hideVapidPublicKey(ConfigurableEnvironment environment) {
+    Map<String, Object> variables = new HashMap<>(environment.getSystemEnvironment());
+    Map<String, Object> properties = new HashMap<>(environment.getSystemProperties());
+    variables.remove("VAPID_PUBLIC_KEY");
+    properties.remove("VAPID_PUBLIC_KEY");
+    MutablePropertySources sources = environment.getPropertySources();
+    sources.replace(
+        SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+        new SystemEnvironmentPropertySource(SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME, variables));
+    sources.replace(
+        SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME,
+        new MapPropertySource(SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME, properties));
+  }
+
   private static MockHttpServletRequest requestTo(String host) {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/");
     request.setServerName(host);
@@ -148,7 +168,8 @@ class ProdAllowedHostsTest {
     SpringApplicationBuilder app =
         new SpringApplicationBuilder(FarmlinkApplication.class)
             .profiles("prod")
-            .web(WebApplicationType.SERVLET);
+            .web(WebApplicationType.SERVLET)
+            .initializers(context -> hideVapidPublicKey(context.getEnvironment()));
     List<String> args =
         new ArrayList<>(
             List.of(
