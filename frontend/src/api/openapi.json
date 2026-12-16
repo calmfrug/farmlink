@@ -1776,6 +1776,27 @@
         },
         "type" : "object"
       },
+      "NotificationSetting" : {
+        "properties" : {
+          "pushEnabled" : {
+            "type" : "boolean"
+          },
+          "subscriptionCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
+      "NotificationSettingUpdateRequest" : {
+        "properties" : {
+          "pushEnabled" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "pushEnabled" ],
+        "type" : "object"
+      },
       "PageResponseApplicationItem" : {
         "properties" : {
           "content" : {
@@ -2230,6 +2251,48 @@
           }
         },
         "required" : [ "comment" ],
+        "type" : "object"
+      },
+      "PushPublicKey" : {
+        "properties" : {
+          "publicKey" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "PushSubscriptionRequest" : {
+        "properties" : {
+          "auth" : {
+            "maxLength" : 50,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9_-]+",
+            "type" : "string"
+          },
+          "endpoint" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          },
+          "p256dh" : {
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "[A-Za-z0-9_-]+",
+            "type" : "string"
+          }
+        },
+        "required" : [ "auth", "endpoint", "p256dh" ],
+        "type" : "object"
+      },
+      "PushUnsubscribeRequest" : {
+        "properties" : {
+          "endpoint" : {
+            "maxLength" : 500,
+            "minLength" : 0,
+            "type" : "string"
+          }
+        },
+        "required" : [ "endpoint" ],
         "type" : "object"
       },
       "ReasonRequest" : {
@@ -5767,6 +5830,50 @@
         "tags" : [ "grade-controller" ]
       }
     },
+    "/api/members/me/notification-setting" : {
+      "get" : {
+        "operationId" : "getSetting",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-controller" ]
+      },
+      "patch" : {
+        "operationId" : "updateSetting",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotificationSettingUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-controller" ]
+      }
+    },
     "/api/members/me/password" : {
       "patch" : {
         "operationId" : "changePassword",
@@ -6080,6 +6187,73 @@
           }
         },
         "tags" : [ "job-offer-controller" ]
+      }
+    },
+    "/api/push/public-key" : {
+      "get" : {
+        "operationId" : "publicKey",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PushPublicKey"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-controller" ]
+      }
+    },
+    "/api/push/subscriptions" : {
+      "post" : {
+        "operationId" : "subscribe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushSubscriptionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/NotificationSetting"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "push-controller" ]
+      }
+    },
+    "/api/push/subscriptions/unsubscribe" : {
+      "post" : {
+        "operationId" : "unsubscribe",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PushUnsubscribeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "push-controller" ]
       }
     },
     "/api/reports" : {

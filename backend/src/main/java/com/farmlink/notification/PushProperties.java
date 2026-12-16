@@ -1,0 +1,13 @@
+package com.farmlink.notification;
+
+import java.util.List;
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+@ConfigurationProperties("farmlink.push")
+public record PushProperties(List<String> allowedHosts, String vapidPublicKey) {
+
+  @Override
+  public String toString() {
+    return "PushProperties[]";
+  }
+}

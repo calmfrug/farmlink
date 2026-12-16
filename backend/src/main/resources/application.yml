@@ -69,6 +69,9 @@ farmlink:
     max-failures: 5
     duration: 10m
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
+  push:
+    allowed-hosts: fcm.googleapis.com,web.push.apple.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

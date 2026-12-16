@@ -996,6 +996,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/members/me/notification-setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getSetting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["updateSetting"];
+        trace?: never;
+    };
     "/api/members/me/password": {
         parameters: {
             query?: never;
@@ -1166,6 +1182,54 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["decline"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/public-key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["publicKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["subscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/push/subscriptions/unsubscribe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["unsubscribe"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2051,6 +2115,14 @@ export interface components {
             /** @enum {string} */
             type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER";
         };
+        NotificationSetting: {
+            pushEnabled?: boolean;
+            /** Format: int32 */
+            subscriptionCount?: number;
+        };
+        NotificationSettingUpdateRequest: {
+            pushEnabled: boolean;
+        };
         PageResponseApplicationItem: {
             content?: components["schemas"]["ApplicationItem"][];
             /** Format: int32 */
@@ -2234,6 +2306,17 @@ export interface components {
         };
         ProcessRequest: {
             comment: string;
+        };
+        PushPublicKey: {
+            publicKey?: string;
+        };
+        PushSubscriptionRequest: {
+            auth: string;
+            endpoint: string;
+            p256dh: string;
+        };
+        PushUnsubscribeRequest: {
+            endpoint: string;
         };
         ReasonRequest: {
             reason: string;
@@ -4317,6 +4400,50 @@ export interface operations {
             };
         };
     };
+    getSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationSetting"];
+                };
+            };
+        };
+    };
+    updateSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationSettingUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationSetting"];
+                };
+            };
+        };
+    };
     changePassword: {
         parameters: {
             query?: never;
@@ -4556,6 +4683,72 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["JobOfferItem"];
                 };
+            };
+        };
+    };
+    publicKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PushPublicKey"];
+                };
+            };
+        };
+    };
+    subscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushSubscriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["NotificationSetting"];
+                };
+            };
+        };
+    };
+    unsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushUnsubscribeRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

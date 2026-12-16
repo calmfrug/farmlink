@@ -23,7 +23,12 @@ import org.testcontainers.mysql.MySQLContainer;
 @Import(DeadlockWatchConfig.class)
 @ExtendWith(DeadlockWatchExtension.class)
 @ActiveProfiles("test")
-@TestPropertySource(properties = {"ADMIN_EMAIL=", "ADMIN_PASSWORD="})
+@TestPropertySource(
+    properties = {
+      "ADMIN_EMAIL=",
+      "ADMIN_PASSWORD=",
+      "VAPID_PUBLIC_KEY=farmlink-test-vapid-public-key"
+    })
 public abstract class IntegrationTestBase {
 
   private static final MySQLContainer MYSQL =
