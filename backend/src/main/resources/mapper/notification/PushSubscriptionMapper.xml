@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.notification.mapper.PushSubscriptionMapper">
+
+  <insert id="upsertSubscription">
+    INSERT INTO push_subscription (member_id, endpoint, p256dh, auth, created_at, updated_at)
+    VALUES (#{memberId}, #{endpoint}, #{p256dh}, #{auth}, #{now}, #{now}) AS new
+    ON DUPLICATE KEY UPDATE
+      created_at = IF(push_subscription.member_id = new.member_id, push_subscription.created_at, new.created_at),
+      member_id = new.member_id,
+      p256dh = new.p256dh,
+      auth = new.auth,
+      updated_at = new.updated_at
+  </insert>
+
+  <select id="countByMember" resultType="long">
+    SELECT COUNT(*) FROM push_subscription WHERE member_id = #{memberId}
+  </select>
+
+  <delete id="deleteOldest">
+    DELETE FROM push_subscription
+    WHERE member_id = #{memberId} AND endpoint &lt;&gt; #{endpoint}
+    ORDER BY created_at ASC, id ASC
+    LIMIT #{limit}
+  </delete>
+
+  <delete id="deleteByMemberAndEndpoint">
+    DELETE FROM push_subscription
+    WHERE member_id = #{memberId} AND endpoint = #{endpoint}
+  </delete>
+
+  <select id="findPushEnabled" resultType="java.lang.Boolean">
+    SELECT push_enabled FROM notification_setting WHERE member_id = #{memberId}
+  </select>
+
+  <insert id="upsertSetting">
+    INSERT INTO notification_setting (member_id, push_enabled, updated_at)
+    VALUES (#{memberId}, #{pushEnabled}, #{updatedAt}) AS new
+    ON DUPLICATE KEY UPDATE
+      push_enabled = new.push_enabled,
+      updated_at = new.updated_at
+  </insert>
+</mapper>
