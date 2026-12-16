@@ -155,7 +155,7 @@ describe('로그인 화면', () => {
     );
   });
 
-  it('[MEM-09] Given 로그인 API가 423 LOGIN_LOCKED, When 제출, Then 폼 상단 오류 박스에 3절 문구가 보이고 제출 버튼이 10초 동안 비활성이다', async () => {
+  it('[MEM-09] Given 로그인 API가 423 LOGIN_LOCKED, When 제출, Then LOGIN_LOCKED 문구가 폼 상단 오류 박스에 보이고 로그인 화면에 남으며 제출 버튼이 10초 동안 비활성이다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     enter(
       '/login',
@@ -167,6 +167,7 @@ describe('로그인 화면', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.',
     );
+    expect(currentLocation()).toBe('/login');
     const submit = screen.getByRole('button', { name: '로그인' });
     expect(submit).toHaveAttribute('aria-disabled', 'true');
     act(() => {

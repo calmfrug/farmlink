@@ -1,7 +1,6 @@
-package com.farmlink.member;
+package com.farmlink.member.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -10,15 +9,13 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import com.farmlink.common.exception.BusinessException;
-import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.member.LoginLockProperties;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginRequest;
+import com.farmlink.member.dto.LoginResult;
+import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
-import com.farmlink.member.service.AuthService;
-import com.farmlink.member.service.LoginAttemptRecorder;
-import com.farmlink.member.service.MemberService;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -39,10 +36,13 @@ class AuthLoginLockServiceTest {
   private final MemberMapper mapper = mock(MemberMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-  private final LoginAttemptRecorder recorder =
-      new LoginAttemptRecorder(mapper, new LoginLockProperties(5, Duration.ofMinutes(10)), FIXED);
   private final AuthService service =
-      new AuthService(mapper, memberService, encoder, recorder, FIXED);
+      new AuthService(
+          mapper,
+          memberService,
+          encoder,
+          new LoginLockProperties(5, Duration.ofMinutes(10)),
+          FIXED);
 
   @Test
   @DisplayName("[MEM-09] 잠금 시간이 지난 회원이 올바른 비밀번호로 로그인하면 성공하고 login_fail_count를 0으로 한다")
@@ -50,9 +50,38 @@ class AuthLoginLockServiceTest {
     Member member = member(0, NOW.minusSeconds(1));
     stubFound(member, true);
 
+    MemberMe me = mock(MemberMe.class);
+    when(memberService.toMemberMe(member)).thenReturn(me);
+
+    LoginResult result = service.login(new LoginRequest("a@farm.com", "farm1234"));
+
+    assertThat(result).isEqualTo(new LoginResult.LoggedIn(me));
+    verify(mapper).updateLoginFailCount(ID, 0);
+  }
+
+  @Test
+  @DisplayName("[MEM-09] 비밀번호가 맞아도 잠금 읽기 전에 로그인 판정은 FOR UPDATE 재조회를 거친다")
+  void successRereadsForUpdate() {
+    stubFound(member(0, null), true);
+    when(memberService.toMemberMe(any())).thenReturn(mock(MemberMe.class));
+
     service.login(new LoginRequest("a@farm.com", "farm1234"));
 
-    verify(mapper).updateLoginFailCount(ID, 0);
+    verify(mapper).findByIdForUpdate(ID);
+  }
+
+  @Test
+  @DisplayName("[MEM-09] 첫 판정이 성공이어도 다시 읽은 값이 잠금 중이면 423이고 갱신하지 않는다")
+  void lockedBetweenFirstReadAndReread() {
+    when(mapper.findByEmail("a@farm.com")).thenReturn(member(0, null));
+    when(mapper.findByIdForUpdate(ID)).thenReturn(member(0, NOW.plusSeconds(1)));
+    when(encoder.matches(anyString(), any())).thenReturn(true);
+
+    assertThat(service.login(new LoginRequest("a@farm.com", "farm1234")))
+        .isEqualTo(new LoginResult.Locked());
+
+    verify(mapper, never()).updateLoginFailCount(any(), anyInt());
+    verify(mapper, never()).startLoginLock(any(), any());
   }
 
   @Test
@@ -61,10 +90,8 @@ class AuthLoginLockServiceTest {
     Member member = member(0, NOW.minusSeconds(1));
     stubFound(member, false);
 
-    assertThatThrownBy(() -> service.login(new LoginRequest("a@farm.com", "wrong1234")))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+    assertThat(service.login(new LoginRequest("a@farm.com", "wrong1234")))
+        .isEqualTo(new LoginResult.BadCredentials());
 
     verify(mapper).updateLoginFailCount(ID, 1);
     verify(mapper, never()).startLoginLock(any(), any());
@@ -75,10 +102,8 @@ class AuthLoginLockServiceTest {
   void lockedMember() {
     stubFound(member(0, NOW.plusSeconds(1)), true);
 
-    assertThatThrownBy(() -> service.login(new LoginRequest("a@farm.com", "farm1234")))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.LOGIN_LOCKED));
+    assertThat(service.login(new LoginRequest("a@farm.com", "farm1234")))
+        .isEqualTo(new LoginResult.Locked());
 
     verify(mapper, never()).updateLoginFailCount(any(), anyInt());
     verify(mapper, never()).startLoginLock(any(), any());
@@ -88,13 +113,10 @@ class AuthLoginLockServiceTest {
   @Test
   @DisplayName("[MEM-09] 설정값 횟수째 실패하면 잠금 시각을 지금 + 잠금 시간으로 기록하고 401이다")
   void lockedUntilIsNowPlusDuration() {
-    Member member = member(4, null);
-    when(mapper.findByIdForUpdate(ID)).thenReturn(member);
+    stubFound(member(4, null), false);
 
-    assertThatThrownBy(() -> recorder.record(ID, false))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.UNAUTHORIZED));
+    assertThat(service.login(new LoginRequest("a@farm.com", "wrong1234")))
+        .isEqualTo(new LoginResult.BadCredentials());
 
     verify(mapper).startLoginLock(ID, NOW.plusMinutes(10));
   }

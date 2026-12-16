@@ -3,14 +3,15 @@ package com.farmlink.member;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.sql.Timestamp;
-import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,25 +19,30 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-class LoginLockApiTest extends IntegrationTestBase {
+class LoginLockApiTest extends SpyBeansIntegrationTestBase {
 
   private static final String EMAIL = "loginlock@farm.com";
   private static final int MAX_FAILURES = 5;
+  private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+  private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
-  @Autowired PasswordEncoder passwordEncoder;
-  @Autowired Clock clock;
+
+  @BeforeEach
+  void fixClock() {
+    doReturn(NOW).when(clock).instant();
+  }
 
   @AfterEach
   void cleanUp() {
@@ -55,14 +61,14 @@ class LoginLockApiTest extends IntegrationTestBase {
         .andExpect(status().isLocked())
         .andExpect(jsonPath("$.code").value("LOGIN_LOCKED"));
 
-    assertThat(lockedUntil(id)).isAfter(LocalDateTime.now(clock));
+    assertThat(lockedUntil(id)).isEqualTo(NOW_KST.plusMinutes(10));
   }
 
   @Test
   @DisplayName("[MEM-09] 잠금 중에 틀린 비밀번호로 로그인하면 423이고 login_fail_count와 login_locked_until이 바뀌지 않는다")
   void lockedWrongPasswordChangesNothing() throws Exception {
     long id = MemberFixture.insert(jdbc, passwordEncoder, EMAIL, "USER", "ACTIVE");
-    LocalDateTime lockedUntil = LocalDateTime.now(clock).plusMinutes(5).withNano(0);
+    LocalDateTime lockedUntil = NOW_KST.plusMinutes(5);
     jdbc.update(
         "UPDATE member SET login_fail_count = 2, login_locked_until = ? WHERE id = ?",
         Timestamp.valueOf(lockedUntil),
@@ -101,7 +107,7 @@ class LoginLockApiTest extends IntegrationTestBase {
 
     assertThat(statuses).containsExactlyInAnyOrder(401, 423);
     assertThat(failCount(id)).isZero();
-    assertThat(lockedUntil(id)).isAfter(LocalDateTime.now(clock));
+    assertThat(lockedUntil(id)).isEqualTo(NOW_KST.plusMinutes(10));
   }
 
   private List<Integer> race(MockHttpServletRequestBuilder... requests) throws Exception {

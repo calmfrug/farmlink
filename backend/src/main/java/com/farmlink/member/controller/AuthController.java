@@ -1,8 +1,11 @@
 package com.farmlink.member.controller;
 
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.security.LoginMember;
 import com.farmlink.common.security.LoginSessionHandler;
 import com.farmlink.member.dto.LoginRequest;
+import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.PasswordResetRequest;
 import com.farmlink.member.dto.SignupRequest;
@@ -19,6 +22,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 public class AuthController {
+
+  private static final String BAD_CREDENTIALS = "이메일 또는 비밀번호가 올바르지 않습니다.";
 
   private final MemberService memberService;
   private final AuthService authService;
@@ -50,7 +55,15 @@ public class AuthController {
       @Valid @RequestBody LoginRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    MemberMe me = authService.login(request);
+    MemberMe me =
+        switch (authService.login(request)) {
+          case LoginResult.LoggedIn loggedIn -> loggedIn.member();
+          case LoginResult.BadCredentials bad ->
+              throw new BusinessException(ErrorCode.UNAUTHORIZED, BAD_CREDENTIALS);
+          case LoginResult.Locked locked -> throw new BusinessException(ErrorCode.LOGIN_LOCKED);
+          case LoginResult.Suspended suspended ->
+              throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+        };
     loginSessionHandler.establish(
         new LoginMember(me.id(), me.memberType().name()), httpRequest, httpResponse);
     return me;
