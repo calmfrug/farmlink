@@ -128,7 +128,6 @@ public class JobService {
             request.latitude(),
             request.longitude(),
             request.startTime(),
-            request.endTime(),
             request.headcount(),
             request.dailyWage(),
             request.description(),
@@ -463,13 +462,6 @@ public class JobService {
       workDates = validWorkDates(request.workDates().value(), now.toLocalDate());
     }
     LocalTime startTime = pick(request.startTime(), post.getStartTime());
-    LocalTime endTime = pick(request.endTime(), post.getEndTime());
-    if (!startTime.isBefore(endTime)) {
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT,
-          ErrorCode.INVALID_INPUT.message(),
-          List.of(new FieldError("endTime", JobInputRules.END_TIME_MESSAGE)));
-    }
     if (request.latitude().isAbsent() != request.longitude().isAbsent()) {
       String missing = request.latitude().isAbsent() ? "latitude" : "longitude";
       throw new BusinessException(
@@ -493,7 +485,6 @@ public class JobService {
         pick(request.latitude(), post.getLatitude()),
         pick(request.longitude(), post.getLongitude()),
         startTime,
-        endTime,
         pick(request.headcount(), post.getHeadcount()),
         pick(request.dailyWage(), post.getDailyWage()),
         pick(request.description(), post.getDescription()),

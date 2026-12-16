@@ -18,7 +18,6 @@ public record JobDetailRow(
     BigDecimal latitude,
     BigDecimal longitude,
     LocalTime startTime,
-    LocalTime endTime,
     int headcount,
     int remainingHeadcount,
     int dailyWage,

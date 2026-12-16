@@ -10,7 +10,6 @@ public final class JobInputRules {
   public static final String DESCRIPTION_MESSAGE = "설명은 2,000자 이하로 입력하세요.";
   public static final String HEADCOUNT_MESSAGE = "모집 인원은 1~50명으로 입력하세요.";
   public static final String DAILY_WAGE_MESSAGE = "일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력하세요.";
-  public static final String END_TIME_MESSAGE = "종료 시간은 시작 시간보다 늦어야 합니다.";
   public static final String WORK_DATES_EMPTY_MESSAGE = "작업일을 1일 이상 고르세요.";
   public static final String WORK_DATES_TOO_MANY_MESSAGE = "작업일은 최대 14일까지 고르세요.";
   public static final String WORK_DATES_RANGE_MESSAGE = "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요.";

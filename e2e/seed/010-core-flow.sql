@@ -8,10 +8,10 @@ VALUES
 SET @poster = (SELECT id FROM member WHERE email = 'e2e-seed-flow-poster@example.com');
 SET @worker = (SELECT id FROM member WHERE email = 'e2e-seed-flow-worker@example.com');
 
-INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time, end_time,
+INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time,
                       headcount, daily_wage, description, first_work_date, last_work_date,
                       status, completed_at, created_at, updated_at)
-VALUES (@poster, '시드 완료 공고', '47', 'APPLE', 'HARVEST', '경북 영주시 시드로 1', '08:00:00', '17:00:00',
+VALUES (@poster, '시드 완료 공고', '47', 'APPLE', 'HARVEST', '경북 영주시 시드로 1', '08:00:00',
         1, 100000, NULL, CURDATE() - INTERVAL 3 DAY, CURDATE() - INTERVAL 3 DAY,
         'COMPLETED', NOW() - INTERVAL 2 DAY, NOW() - INTERVAL 10 DAY, NOW() - INTERVAL 2 DAY);
 SET @job = LAST_INSERT_ID();

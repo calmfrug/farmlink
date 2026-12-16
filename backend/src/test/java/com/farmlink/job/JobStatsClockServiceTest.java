@@ -202,7 +202,6 @@ class JobStatsClockServiceTest {
         null,
         null,
         LocalTime.of(8, 0),
-        LocalTime.of(17, 0),
         3,
         0,
         120000,

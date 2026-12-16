@@ -247,15 +247,25 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] 요청 시간이 HH:mm이고 endTime이 startTime보다 늦지 않으면 400 endTime이다")
-  void endTimeNotAfterStart() throws Exception {
+  @DisplayName("[JOB-01] 지원이 없는 OPEN 공고의 startTime만 수정하면 200이고 새 시작 시간이 응답에 있다")
+  void updatesStartTimeOnly() throws Exception {
     long id = job("OPEN");
 
     update(id, poster, "{\"startTime\":\"18:00\"}")
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.startTime").value("18:00"))
+        .andExpect(jsonPath("$.endTime").doesNotExist());
+  }
+
+  @Test
+  @DisplayName("[JOB-01] APPLIED 지원이 있는 공고에 같은 startTime을 PATCH하면 409 INVALID_STATE다")
+  void sameStartTimeWithAppliedIsConflict() throws Exception {
+    long id = job("OPEN");
+    ApplicationFixture.insert(jdbc, id, workerId, "APPLIED");
+
+    update(id, poster, "{\"startTime\":\"08:00\"}")
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
   }
 
   @Test

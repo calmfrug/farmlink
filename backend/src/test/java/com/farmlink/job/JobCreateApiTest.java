@@ -78,6 +78,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.workDayCount").value(3))
         .andExpect(jsonPath("$.remainingHeadcount").value(3))
         .andExpect(jsonPath("$.startTime").value("08:00"))
+        .andExpect(jsonPath("$.endTime").doesNotExist())
         .andExpect(jsonPath("$.regionName").value("경북"))
         .andExpect(jsonPath("$.poster.id").value(userId))
         .andExpect(jsonPath("$.poster.completedCount").value(0))
@@ -225,17 +226,16 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] startTime이 endTime 이상이면 400 INVALID_INPUT, field endTime이다")
-  void endTimeNotAfterStart() throws Exception {
+  @DisplayName("[JOB-01] startTime을 빠뜨리면 400 INVALID_INPUT, field startTime이다")
+  void missingStartTime() throws Exception {
     Map<String, Object> fields = fields();
-    fields.put("startTime", "17:00");
-    fields.put("endTime", "17:00");
+    fields.remove("startTime");
 
     create(json.writeValueAsString(fields))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
-        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
-        .andExpect(jsonPath("$.fieldErrors[0].message").value("종료 시간은 시작 시간보다 늦어야 합니다."));
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("startTime"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(REQUIRED));
 
     assertThat(jobCount()).isZero();
   }
@@ -429,9 +429,9 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   private void insertJob(String status) {
     jdbc.update(
         "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address,"
-            + " start_time, end_time, headcount, daily_wage, first_work_date, last_work_date,"
+            + " start_time, headcount, daily_wage, first_work_date, last_work_date,"
             + " status, created_at, updated_at) VALUES (?, '사과 수확 일손', '47', 'APPLE', 'HARVEST',"
-            + " '경북 안동시', '08:00', '17:00', 3, 120000, ?, ?, ?, NOW(), NOW())",
+            + " '경북 안동시', '08:00', 3, 120000, ?, ?, ?, NOW(), NOW())",
         userId,
         today.plusDays(2),
         today.plusDays(2),
@@ -456,7 +456,6 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     fields.put("latitude", 36.567890);
     fields.put("longitude", 128.725678);
     fields.put("startTime", "08:00");
-    fields.put("endTime", "17:00");
     fields.put("headcount", 3);
     fields.put("dailyWage", 120000);
     fields.put("description", "점심 제공");

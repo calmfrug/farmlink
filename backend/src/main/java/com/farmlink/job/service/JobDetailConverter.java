@@ -75,7 +75,6 @@ public class JobDetailConverter {
         row.latitude(),
         row.longitude(),
         row.startTime(),
-        row.endTime(),
         row.description(),
         dateSlots.stream().map(DateSlot::workDate).toList(),
         dateSlots,
