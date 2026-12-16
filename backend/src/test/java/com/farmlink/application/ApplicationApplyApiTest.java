@@ -235,6 +235,42 @@ class ApplicationApplyApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[APP-01] 작업일 3일 중 2일을 골라 지원한 작업자가 공고 상세를 조회하면 myApplication.workDates가 고른 2일이고 오름차순이다")
+  void detailShowsMyApplicationWorkDates() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    LocalDate d2 = today.plusDays(3);
+    LocalDate d3 = today.plusDays(4);
+    long jobId = jobOf("OPEN", d1, d2, d3);
+    apply(jobId, worker, dates(d3, d1)).andExpect(status().isCreated());
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId).session(worker))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.myApplication.workDates").value(contains(d1.toString(), d3.toString())));
+  }
+
+  @Test
+  @DisplayName("[APP-01] 비로그인, 지원한 적 없는 작업자, 관리자가 공고 상세를 조회하면 myApplication은 null이다")
+  void detailHidesMyApplication() throws Exception {
+    long jobId = job("OPEN", today.plusDays(2));
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.myApplication").doesNotExist());
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId).session(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.myApplication").doesNotExist());
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId).session(login("admin@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.myApplication").doesNotExist());
+  }
+
+  @Test
   @DisplayName("[APP-01] APPLIED 지원이 있는 공고를 작성자가 상세 조회하면 hasActiveApplications가 true다")
   void detailShowsActiveApplications() throws Exception {
     long jobId = job("OPEN", today.plusDays(2));
