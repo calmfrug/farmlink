@@ -27,7 +27,9 @@ import org.testcontainers.mysql.MySQLContainer;
     properties = {
       "ADMIN_EMAIL=",
       "ADMIN_PASSWORD=",
-      "VAPID_PUBLIC_KEY=farmlink-test-vapid-public-key"
+      "VAPID_PUBLIC_KEY=farmlink-test-vapid-public-key",
+      "VAPID_PRIVATE_KEY=",
+      "VAPID_SUBJECT="
     })
 public abstract class IntegrationTestBase {
 

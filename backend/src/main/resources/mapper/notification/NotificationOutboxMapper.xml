@@ -10,4 +10,56 @@
       (#{row.notificationId}, #{row.memberId}, #{row.type}, #{row.sendAfter}, #{row.sendAfter}, #{row.createdAt})
     </foreach>
   </insert>
+
+  <select id="findDuePendingIds" resultType="long">
+    SELECT id
+    FROM notification_outbox
+    WHERE status = 'PENDING'
+      AND send_after &lt;= #{now}
+      AND next_attempt_at &lt;= #{now}
+    ORDER BY id ASC
+    LIMIT #{limit}
+  </select>
+
+  <select id="findSendRow" resultType="com.farmlink.notification.domain.NotificationOutboxSendRow">
+    SELECT o.id,
+           o.notification_id,
+           o.member_id,
+           o.status,
+           o.attempt_count,
+           n.message AS message,
+           m.status AS member_status
+    FROM notification_outbox o
+    LEFT JOIN notification n ON n.id = o.notification_id
+    LEFT JOIN member m ON m.id = o.member_id
+    WHERE o.id = #{id}
+  </select>
+
+  <update id="markSent">
+    UPDATE notification_outbox
+    SET status = 'SENT', sent_at = #{sentAt}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+
+  <update id="markSkipped">
+    UPDATE notification_outbox
+    SET status = 'SKIPPED', sent_at = #{sentAt}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+
+  <update id="markRetry">
+    UPDATE notification_outbox
+    SET attempt_count = #{attemptCount},
+        next_attempt_at = #{nextAttemptAt},
+        last_error = #{lastError}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+
+  <update id="markFailed">
+    UPDATE notification_outbox
+    SET status = 'FAILED',
+        attempt_count = #{attemptCount},
+        last_error = #{lastError}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
 </mapper>

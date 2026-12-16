@@ -1,0 +1,612 @@
+package com.farmlink.notification;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doReturn;
+
+import com.farmlink.notification.domain.PushMessage;
+import com.farmlink.notification.domain.PushResult;
+import com.farmlink.notification.mapper.NotificationOutboxMapper;
+import com.farmlink.notification.service.PushChannel;
+import com.farmlink.notification.service.PushOutboxSender;
+import com.farmlink.notification.service.PushSubscriptionService;
+import com.farmlink.notification.service.RecordingPushChannel;
+import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.sql.PreparedStatement;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.aop.support.AopUtils;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
+
+  private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
+  private static final LocalDateTime T0 = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
+
+  @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordEncoder encoder;
+  @Autowired NotificationOutboxMapper outboxMapper;
+  @Autowired PushSubscriptionService subscriptionService;
+  @Autowired PushProperties pushProperties;
+  @Autowired RecordingPushChannel recordingChannel;
+  @Autowired PushOutboxSender scheduledSender;
+
+  @BeforeEach
+  void setUp() {
+    cleanup();
+    recordingChannel.clear();
+    setClock(T0);
+  }
+
+  @AfterEach
+  void tearDown() {
+    cleanup();
+    recordingChannel.clear();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독 두 개인 회원의 PENDING 행을 보내면 기록 채널에 메시지 두 건이 쌓이고 행은 SENT다")
+  void sendsRecordedMessagePerSubscriptionAndMarksSent() {
+    long memberId = insertMember("two-subs", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/two-a");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/two-b");
+    long notificationId = insertNotification(memberId, "지원이 수락되었습니다.");
+    long outboxId = insertOutbox(notificationId, memberId, T0, T0);
+
+    scheduledSender.sendPending();
+
+    assertThat(recordingChannel.messages())
+        .hasSize(2)
+        .allSatisfy(message -> {
+          assertThat(message.title()).isEqualTo("farmlink");
+          assertThat(message.body()).isEqualTo("지원이 수락되었습니다.");
+          assertThat(message.tag()).isEqualTo("notification-" + notificationId);
+          assertThat(message.url()).isEqualTo("/my/notifications");
+        });
+    assertThat(status(outboxId)).isEqualTo("SENT");
+    assertThat(sentAt(outboxId)).isEqualTo(T0);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] send_after가 지금보다 뒤인 행은 보내지 않고 PENDING이다")
+  void doesNotSendBeforeSendAfter() {
+    long memberId = insertMember("future", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/future");
+    long notificationId = insertNotification(memberId, "나중에 보낼 문구");
+    long outboxId = insertOutbox(notificationId, memberId, T0.plusMinutes(1), T0);
+
+    scheduledSender.sendPending();
+
+    assertThat(recordingChannel.messages()).isEmpty();
+    assertThat(status(outboxId)).isEqualTo("PENDING");
+    assertThat(sentAt(outboxId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 수신 설정이 꺼졌거나 구독이 없거나 정지·탈퇴 회원이거나 알림이 지워진 outbox는 SKIPPED다")
+  void skipsIneligibleRows() {
+    long disabled = insertMember("disabled", "ACTIVE");
+    insertSubscription(disabled, "https://fcm.googleapis.com/fcm/send/disabled");
+    jdbc.update(
+        "INSERT INTO notification_setting (member_id, push_enabled, updated_at) VALUES (?, FALSE, ?)",
+        disabled,
+        T0);
+    long disabledOutbox = insertOutbox(insertNotification(disabled, "꺼진 회원"), disabled, T0, T0);
+
+    long noSubscription = insertMember("no-sub", "ACTIVE");
+    long noSubscriptionOutbox =
+        insertOutbox(insertNotification(noSubscription, "구독 없음"), noSubscription, T0, T0);
+
+    long suspended = insertMember("suspended", "SUSPENDED");
+    insertSubscription(suspended, "https://fcm.googleapis.com/fcm/send/suspended");
+    long suspendedOutbox = insertOutbox(insertNotification(suspended, "정지 회원"), suspended, T0, T0);
+
+    long withdrawn = insertMember("withdrawn", "WITHDRAWN");
+    insertSubscription(withdrawn, "https://fcm.googleapis.com/fcm/send/withdrawn");
+    long withdrawnOutbox = insertOutbox(insertNotification(withdrawn, "탈퇴 회원"), withdrawn, T0, T0);
+
+    long deletedNotificationMember = insertMember("deleted-notification", "ACTIVE");
+    insertSubscription(
+        deletedNotificationMember, "https://fcm.googleapis.com/fcm/send/deleted-notification");
+    long deletedNotificationId = insertNotification(deletedNotificationMember, "지워진 알림");
+    long deletedOutbox = insertOutbox(deletedNotificationId, deletedNotificationMember, T0, T0);
+    jdbc.update("DELETE FROM notification WHERE id = ?", deletedNotificationId);
+
+    scheduledSender.sendPending();
+
+    assertThat(recordingChannel.messages()).isEmpty();
+    for (long outboxId :
+        List.of(
+            disabledOutbox,
+            noSubscriptionOutbox,
+            suspendedOutbox,
+            withdrawnOutbox,
+            deletedOutbox)) {
+      assertThat(status(outboxId)).isEqualTo("SKIPPED");
+      assertThat(sentAt(outboxId)).isNotNull();
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독 A는 GONE, B는 SENT면 A를 지우고 행은 SENT다")
+  void deletesGoneSubscriptionAndMarksSentWhenAnotherSucceeds() {
+    long memberId = insertMember("gone-and-sent", "ACTIVE");
+    String goneEndpoint = "https://fcm.googleapis.com/fcm/send/gone-a";
+    String sentEndpoint = "https://fcm.googleapis.com/fcm/send/sent-b";
+    insertSubscription(memberId, goneEndpoint);
+    insertSubscription(memberId, sentEndpoint);
+    long outboxId = insertOutbox(insertNotification(memberId, "일부만 성공"), memberId, T0, T0);
+    PushChannel channel =
+        (target, message) ->
+            target.endpoint().equals(goneEndpoint) ? PushResult.gone() : PushResult.sent();
+
+    sender(channel).sendPending();
+
+    assertThat(endpoints(memberId)).containsExactly(sentEndpoint);
+    assertThat(status(outboxId)).isEqualTo("SENT");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독이 모두 GONE이면 모두 지우고 행은 SKIPPED다")
+  void deletesAllGoneSubscriptionsAndMarksSkipped() {
+    long memberId = insertMember("all-gone", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/all-gone-a");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/all-gone-b");
+    long outboxId = insertOutbox(insertNotification(memberId, "모두 사라짐"), memberId, T0, T0);
+
+    sender((target, message) -> PushResult.gone()).sendPending();
+
+    assertThat(endpoints(memberId)).isEmpty();
+    assertThat(status(outboxId)).isEqualTo("SKIPPED");
+    assertThat(sentAt(outboxId)).isNotNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 일시 실패는 1분·5분·30분·2시간 간격으로 재시도하고 5번째 뒤 FAILED다")
+  void retriesWithGrowingBackoffThenFails() {
+    long memberId = insertMember("retry", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/retry");
+    long outboxId = insertOutbox(insertNotification(memberId, "다시 시도"), memberId, T0, T0);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.retry("HTTP 503");
+        });
+
+    sender.sendPending();
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+    assertThat(status(outboxId)).isEqualTo("PENDING");
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+
+    setClock(T0.plusSeconds(59));
+    sender.sendPending();
+    assertThat(sends).hasValue(1);
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+
+    setClock(T0.plusMinutes(1));
+    sender.sendPending();
+    assertThat(attemptCount(outboxId)).isEqualTo(2);
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(6));
+
+    setClock(T0.plusMinutes(6));
+    sender.sendPending();
+    assertThat(attemptCount(outboxId)).isEqualTo(3);
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(36));
+
+    setClock(T0.plusMinutes(36));
+    sender.sendPending();
+    assertThat(attemptCount(outboxId)).isEqualTo(4);
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(156));
+
+    setClock(T0.plusMinutes(156));
+    sender.sendPending();
+    assertThat(attemptCount(outboxId)).isEqualTo(5);
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(lastError(outboxId)).isEqualTo("HTTP 503");
+    assertThat(lastError(outboxId).length()).isLessThanOrEqualTo(100);
+
+    setClock(T0.plusMinutes(300));
+    sender.sendPending();
+    assertThat(sends).hasValue(5);
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] A는 SENT, B는 RETRY면 다시 시도 때 두 구독 모두 같은 묶음 키로 보내고 B가 SENT면 행이 SENT다")
+  void retriesWholeRowWithSameTagUntilEverySubscriptionSucceeds() {
+    long memberId = insertMember("partial-retry", "ACTIVE");
+    String endpointA = "https://fcm.googleapis.com/fcm/send/partial-a";
+    String endpointB = "https://fcm.googleapis.com/fcm/send/partial-b";
+    insertSubscription(memberId, endpointA);
+    insertSubscription(memberId, endpointB);
+    long notificationId = insertNotification(memberId, "부분 재시도");
+    long outboxId = insertOutbox(notificationId, memberId, T0, T0);
+    AtomicBoolean firstRun = new AtomicBoolean(true);
+    List<String> sentTargets = new ArrayList<>();
+    List<PushMessage> sentMessages = new ArrayList<>();
+    PushChannel channel =
+        (target, message) -> {
+          sentTargets.add(target.endpoint());
+          sentMessages.add(message);
+          if (firstRun.get() && target.endpoint().equals(endpointB)) {
+            return PushResult.retry("HTTP 503");
+          }
+          return PushResult.sent();
+        };
+    PushOutboxSender sender = sender(channel);
+
+    sender.sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("PENDING");
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+    assertThat(sentTargets).containsExactlyInAnyOrder(endpointA, endpointB);
+    assertThat(sentMessages)
+        .extracting(PushMessage::tag)
+        .containsOnly("notification-" + notificationId);
+
+    firstRun.set(false);
+    setClock(T0.plusMinutes(1));
+    sender.sendPending();
+
+    assertThat(sentTargets).containsExactlyInAnyOrder(endpointA, endpointB, endpointA, endpointB);
+    assertThat(sentMessages)
+        .hasSize(4)
+        .extracting(PushMessage::tag)
+        .containsOnly("notification-" + notificationId);
+    assertThat(status(outboxId)).isEqualTo("SENT");
+    assertThat(sentAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] SENT인 행은 발송기를 다시 실행해도 보내지 않는다")
+  void doesNotResendSentRow() {
+    long memberId = insertMember("already-sent", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/already-sent");
+    long outboxId = insertOutbox(insertNotification(memberId, "이미 보냄"), memberId, T0, T0);
+    jdbc.update(
+        "UPDATE notification_outbox SET status = 'SENT', sent_at = ? WHERE id = ?",
+        T0.minusMinutes(1),
+        outboxId);
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(0);
+    assertThat(status(outboxId)).isEqualTo("SENT");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 채널이 예외를 던지는 행은 RETRY 처리되고 다음 정상 행은 SENT다")
+  void channelExceptionMarksRowRetryAndContinuesWithNextRow() {
+    long failingMember = insertMember("channel-exception", "ACTIVE");
+    insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/channel-exception");
+    long failingOutbox =
+        insertOutbox(insertNotification(failingMember, "예외"), failingMember, T0, T0);
+    long normalMember = insertMember("channel-normal", "ACTIVE");
+    insertSubscription(normalMember, "https://fcm.googleapis.com/fcm/send/channel-normal");
+    long normalOutbox = insertOutbox(insertNotification(normalMember, "정상"), normalMember, T0, T0);
+    PushChannel channel =
+        (target, message) -> {
+          if (target.endpoint().endsWith("channel-exception")) {
+            throw new IllegalStateException("boom " + target.endpoint());
+          }
+          return PushResult.sent();
+        };
+
+    sender(channel).sendPending();
+
+    assertThat(status(failingOutbox)).isEqualTo("PENDING");
+    assertThat(attemptCount(failingOutbox)).isEqualTo(1);
+    assertThat(lastError(failingOutbox)).isEqualTo("IllegalStateException");
+    assertThat(nextAttemptAt(failingOutbox)).isEqualTo(T0.plusMinutes(1));
+    assertThat(status(normalOutbox)).isEqualTo("SENT");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 채널을 부르는 동안 활성 트랜잭션이 없다")
+  void channelIsCalledOutsideTransaction() {
+    long memberId = insertMember("outside-tx", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/outside-tx");
+    long outboxId = insertOutbox(insertNotification(memberId, "트랜잭션 밖"), memberId, T0, T0);
+    AtomicBoolean active = new AtomicBoolean(true);
+
+    sender(
+            (target, message) -> {
+              active.set(TransactionSynchronizationManager.isActualTransactionActive());
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(active).isFalse();
+    assertThat(AopUtils.isAopProxy(scheduledSender)).isFalse();
+    assertThat(status(outboxId)).isEqualTo("SENT");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("statusChangeCases")
+  @DisplayName("[NOT-04] 발송 중 행 상태가 PENDING이 아니게 바뀌면 결과를 쓰지 않는다")
+  void doesNotOverwriteResultWhenStatusChangedDuringSend(
+      String name, PushResult result, int initialAttempt, String changedStatus) {
+    long memberId = insertMember("status-" + name, "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/status-" + name);
+    long outboxId = insertOutbox(insertNotification(memberId, "상태 변경 " + name), memberId, T0, T0);
+    if (initialAttempt > 0) {
+      jdbc.update(
+          "UPDATE notification_outbox SET attempt_count = ? WHERE id = ?",
+          initialAttempt,
+          outboxId);
+    }
+    LocalDateTime marker = T0.minusMinutes(5);
+    AtomicBoolean changed = new AtomicBoolean(false);
+
+    sender(
+            (target, message) -> {
+              if (changed.compareAndSet(false, true)) {
+                jdbc.update(
+                    "UPDATE notification_outbox SET status = ?, sent_at = ? WHERE id = ?",
+                    changedStatus,
+                    marker,
+                    outboxId);
+              }
+              return result;
+            })
+        .sendPending();
+
+    assertThat(status(outboxId)).isEqualTo(changedStatus);
+    assertThat(attemptCount(outboxId)).isEqualTo(initialAttempt);
+    assertThat(lastError(outboxId)).isNull();
+    assertThat(sentAt(outboxId)).isEqualTo(marker);
+  }
+
+  static Stream<Arguments> statusChangeCases() {
+    return Stream.of(
+        Arguments.of("sent", PushResult.sent(), 0, "FAILED"),
+        Arguments.of("skipped", PushResult.gone(), 0, "SENT"),
+        Arguments.of("retry", PushResult.retry("HTTP 503"), 0, "SENT"),
+        Arguments.of("failed", PushResult.retry("HTTP 503"), 4, "SENT"));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 발송 중 행 상태가 PENDING이 아니게 바뀌면 결과로 덮어쓰지 않는다")
+  void doesNotOverwriteStatusChangedDuringSend() {
+    long memberId = insertMember("status-changed", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/status-changed");
+    long outboxId = insertOutbox(insertNotification(memberId, "상태 변경"), memberId, T0, T0);
+
+    sender(
+            (target, message) -> {
+              jdbc.update(
+                  "UPDATE notification_outbox SET status = 'FAILED' WHERE id = ?", outboxId);
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(sentAt(outboxId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 보내는 동안 시계가 3분 흐르면 재시도 시각은 결과를 쓸 때의 시각에 1분을 더한다")
+  void readsClockAgainWhenWritingRetryTime() {
+    long memberId = insertMember("slow-retry", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/slow-retry");
+    long outboxId = insertOutbox(insertNotification(memberId, "느린 재시도"), memberId, T0, T0);
+
+    sender(
+            (target, message) -> {
+              setClock(T0.plusMinutes(3));
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(4));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 보내는 동안 시계가 3분 흐르면 SENT의 sent_at은 결과를 쓸 때의 시각이다")
+  void readsClockAgainWhenWritingSentTime() {
+    long memberId = insertMember("slow-sent", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/slow-sent");
+    long outboxId = insertOutbox(insertNotification(memberId, "느린 성공"), memberId, T0, T0);
+
+    sender(
+            (target, message) -> {
+              setClock(T0.plusMinutes(3));
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(sentAt(outboxId)).isEqualTo(T0.plusMinutes(3));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 채널이 인터럽트 표시를 세우면 남은 구독과 행을 처리하지 않고 결과를 쓰지 않는다")
+  void stopsProcessingRemainingRowsAndSubscriptionsWhenInterrupted() {
+    long firstMember = insertMember("interrupt-first", "ACTIVE");
+    insertSubscription(firstMember, "https://fcm.googleapis.com/fcm/send/interrupt-first-a");
+    insertSubscription(firstMember, "https://fcm.googleapis.com/fcm/send/interrupt-first-b");
+    long firstOutbox = insertOutbox(insertNotification(firstMember, "첫 행"), firstMember, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET attempt_count = 4 WHERE id = ?", firstOutbox);
+    long secondMember = insertMember("interrupt-second", "ACTIVE");
+    insertSubscription(secondMember, "https://fcm.googleapis.com/fcm/send/interrupt-second");
+    long secondOutbox =
+        insertOutbox(insertNotification(secondMember, "둘째 행"), secondMember, T0, T0);
+    AtomicInteger channelCalls = new AtomicInteger();
+
+    try {
+      sender(
+              (target, message) -> {
+                channelCalls.incrementAndGet();
+                Thread.currentThread().interrupt();
+                return PushResult.retry("HTTP 503");
+              })
+          .sendPending();
+      Thread.interrupted();
+
+      assertThat(channelCalls).hasValue(1);
+      assertThat(status(firstOutbox)).isEqualTo("PENDING");
+      assertThat(attemptCount(firstOutbox)).isEqualTo(4);
+      assertThat(lastError(firstOutbox)).isNull();
+      assertThat(nextAttemptAt(firstOutbox)).isEqualTo(T0);
+      assertThat(status(secondOutbox)).isEqualTo("PENDING");
+      assertThat(attemptCount(secondOutbox)).isZero();
+      assertThat(sentAt(secondOutbox)).isNull();
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 일시 실패 오류 글은 100자로 잘라 last_error에 넣는다")
+  void truncatesLastErrorTo100Characters() {
+    long memberId = insertMember("long-error", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/long-error");
+    long outboxId = insertOutbox(insertNotification(memberId, "긴 오류"), memberId, T0, T0);
+    String longError = "E".repeat(150);
+
+    sender((target, message) -> PushResult.retry(longError)).sendPending();
+
+    assertThat(lastError(outboxId)).isEqualTo("E".repeat(100));
+    assertThat(lastError(outboxId).length()).isEqualTo(100);
+  }
+
+  private PushOutboxSender sender(PushChannel channel) {
+    return new PushOutboxSender(outboxMapper, subscriptionService, channel, pushProperties, clock);
+  }
+
+  private void setClock(LocalDateTime kst) {
+    doReturn(kst.atZone(ZONE).toInstant()).when(clock).instant();
+  }
+
+  private long insertMember(String name, String status) {
+    return MemberFixture.insert(jdbc, encoder, "push-sender-" + name + "@farm.com", "USER", status);
+  }
+
+  private void insertSubscription(long memberId, String endpoint) {
+    jdbc.update(
+        "INSERT INTO push_subscription (member_id, endpoint, p256dh, auth, created_at, updated_at)"
+            + " VALUES (?, ?, ?, ?, ?, ?)",
+        memberId,
+        endpoint,
+        "p256dh",
+        "auth",
+        T0,
+        T0);
+  }
+
+  private long insertNotification(long memberId, String message) {
+    GeneratedKeyHolder key = new GeneratedKeyHolder();
+    jdbc.update(
+        con -> {
+          PreparedStatement ps =
+              con.prepareStatement(
+                  "INSERT INTO notification (member_id, type, message, created_at)"
+                      + " VALUES (?, ?, ?, ?)",
+                  new String[] {"id"});
+          ps.setLong(1, memberId);
+          ps.setString(2, "APPLICATION_ACCEPTED");
+          ps.setString(3, message);
+          ps.setObject(4, T0);
+          return ps;
+        },
+        key);
+    return key.getKey().longValue();
+  }
+
+  private long insertOutbox(
+      long notificationId, long memberId, LocalDateTime sendAfter, LocalDateTime nextAttemptAt) {
+    GeneratedKeyHolder key = new GeneratedKeyHolder();
+    jdbc.update(
+        con -> {
+          PreparedStatement ps =
+              con.prepareStatement(
+                  "INSERT INTO notification_outbox (notification_id, member_id, type, status,"
+                      + " attempt_count, send_after, next_attempt_at, created_at)"
+                      + " VALUES (?, ?, ?, 'PENDING', 0, ?, ?, ?)",
+                  new String[] {"id"});
+          ps.setLong(1, notificationId);
+          ps.setLong(2, memberId);
+          ps.setString(3, "APPLICATION_ACCEPTED");
+          ps.setObject(4, sendAfter);
+          ps.setObject(5, nextAttemptAt);
+          ps.setObject(6, T0);
+          return ps;
+        },
+        key);
+    return key.getKey().longValue();
+  }
+
+  private String status(long outboxId) {
+    return jdbc.queryForObject(
+        "SELECT status FROM notification_outbox WHERE id = ?", String.class, outboxId);
+  }
+
+  private LocalDateTime sentAt(long outboxId) {
+    return jdbc.queryForObject(
+        "SELECT sent_at FROM notification_outbox WHERE id = ?", LocalDateTime.class, outboxId);
+  }
+
+  private LocalDateTime nextAttemptAt(long outboxId) {
+    return jdbc.queryForObject(
+        "SELECT next_attempt_at FROM notification_outbox WHERE id = ?",
+        LocalDateTime.class,
+        outboxId);
+  }
+
+  private int attemptCount(long outboxId) {
+    return jdbc.queryForObject(
+        "SELECT attempt_count FROM notification_outbox WHERE id = ?", Integer.class, outboxId);
+  }
+
+  private String lastError(long outboxId) {
+    return jdbc.queryForObject(
+        "SELECT last_error FROM notification_outbox WHERE id = ?", String.class, outboxId);
+  }
+
+  private List<String> endpoints(long memberId) {
+    return jdbc.queryForList(
+        "SELECT endpoint FROM push_subscription WHERE member_id = ? ORDER BY created_at, id",
+        String.class,
+        memberId);
+  }
+
+  private void cleanup() {
+    jdbc.update(
+        "DELETE FROM notification_outbox WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'push-sender-%@farm.com')");
+    jdbc.update(
+        "DELETE FROM notification WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'push-sender-%@farm.com')");
+    jdbc.update(
+        "DELETE FROM push_subscription WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'push-sender-%@farm.com')");
+    jdbc.update(
+        "DELETE FROM notification_setting WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'push-sender-%@farm.com')");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'push-sender-%@farm.com'");
+  }
+}

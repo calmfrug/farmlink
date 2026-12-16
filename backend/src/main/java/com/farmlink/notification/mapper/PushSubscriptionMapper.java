@@ -1,6 +1,8 @@
 package com.farmlink.notification.mapper;
 
+import com.farmlink.notification.domain.PushTarget;
 import java.time.LocalDateTime;
+import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -23,6 +25,8 @@ public interface PushSubscriptionMapper {
 
   int deleteByMemberAndEndpoint(
       @Param("memberId") Long memberId, @Param("endpoint") String endpoint);
+
+  List<PushTarget> findByMember(@Param("memberId") Long memberId);
 
   Boolean findPushEnabled(@Param("memberId") Long memberId);
 

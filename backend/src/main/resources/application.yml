@@ -27,6 +27,10 @@ spring:
       enabled: false
     jdbc:
       initialize-schema: never
+  task:
+    scheduling:
+      pool:
+        size: 2
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
@@ -72,7 +76,11 @@ farmlink:
   push:
     allowed-hosts: fcm.googleapis.com,web.push.apple.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com
     vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    vapid-subject: ${VAPID_SUBJECT:}
     batch-send-hour: 9
+    poll-ms: 30000
+    retry-minutes: 1,5,30,120
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

@@ -29,6 +29,13 @@
     WHERE member_id = #{memberId} AND endpoint = #{endpoint}
   </delete>
 
+  <select id="findByMember" resultType="com.farmlink.notification.domain.PushTarget">
+    SELECT endpoint, p256dh, auth
+    FROM push_subscription
+    WHERE member_id = #{memberId}
+    ORDER BY created_at ASC, id ASC
+  </select>
+
   <select id="findPushEnabled" resultType="java.lang.Boolean">
     SELECT push_enabled FROM notification_setting WHERE member_id = #{memberId}
   </select>

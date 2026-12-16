@@ -4,6 +4,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.notification.PushProperties;
+import com.farmlink.notification.domain.PushTarget;
 import com.farmlink.notification.dto.NotificationInputRules;
 import com.farmlink.notification.dto.NotificationSetting;
 import com.farmlink.notification.dto.PushSubscriptionRequest;
@@ -61,6 +62,17 @@ public class PushSubscriptionService {
   @Transactional(readOnly = true)
   public NotificationSetting getSetting(Long memberId) {
     return setting(memberId);
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isPushEnabled(Long memberId) {
+    Boolean pushEnabled = mapper.findPushEnabled(memberId);
+    return pushEnabled == null || pushEnabled;
+  }
+
+  @Transactional(readOnly = true)
+  public List<PushTarget> subscriptions(Long memberId) {
+    return mapper.findByMember(memberId);
   }
 
   @Transactional
