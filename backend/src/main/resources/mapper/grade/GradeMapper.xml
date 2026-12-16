@@ -39,9 +39,10 @@
        AND ad.processed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
-  <select id="findStats" resultType="com.farmlink.grade.domain.GradeStats">
+  <select id="findStatsByIds" resultType="com.farmlink.grade.domain.GradeMemberStats">
     <bind name="today" value="targetDate"/>
-    SELECT <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include> AS rating_sum,
+    SELECT m.id AS member_id,
+           <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include> AS rating_sum,
            <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include> AS review_count,
            (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include>
             + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include>) AS completed_count,
@@ -49,7 +50,7 @@
             + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>
             + <include refid="lostDisputeCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
     FROM member m
-    WHERE m.id = #{memberId}
+    WHERE m.id IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
   </select>
 
   <insert id="insertHistory">

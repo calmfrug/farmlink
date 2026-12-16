@@ -9,6 +9,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.validation.PeriodRules;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
+import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.domain.GradeStats;
 import com.farmlink.grade.dto.GradeAssignRequest;
@@ -17,6 +18,7 @@ import com.farmlink.grade.dto.GradeCriteria;
 import com.farmlink.grade.dto.GradeHistoryItem;
 import com.farmlink.grade.dto.GradeProgress;
 import com.farmlink.grade.mapper.GradeMapper;
+import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
@@ -32,8 +34,12 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -111,20 +117,43 @@ public class GradeService {
     return mapper.findTargetIds(targetDate, afterId, limit);
   }
 
+  @Transactional(readOnly = true)
+  public List<GradePolicy> findPoliciesHighestFirst() {
+    return mapper.findPoliciesHighestFirst();
+  }
+
   @Transactional
-  public GradeChangeResult recalculate(Long memberId, LocalDate targetDate) {
-    List<MemberLock> locks = memberService.lockForUpdate(List.of(memberId));
-    if (locks.isEmpty() || !isGradeTarget(locks.getFirst())) {
-      return GradeChangeResult.skipped(memberId);
+  public List<GradeChangeResult> recalculateAll(
+      List<Long> memberIds, LocalDate targetDate, List<GradePolicy> policies) {
+    Map<Long, MemberGradeLock> targets = new LinkedHashMap<>();
+    for (MemberGradeLock lock : memberService.lockForUpdate(memberIds)) {
+      LocalDate lockedUntil = lock.gradeLockedUntil();
+      if (isGradeTarget(lock) && (lockedUntil == null || lockedUntil.isBefore(targetDate))) {
+        targets.put(lock.id(), lock);
+      }
     }
-    MemberMe member = memberService.getMe(memberId);
-    LocalDate lockedUntil = member.gradeLockedUntil();
-    if (lockedUntil != null && !lockedUntil.isBefore(targetDate)) {
-      return GradeChangeResult.skipped(memberId);
+    Map<Long, GradeStats> stats =
+        targets.isEmpty()
+            ? Map.of()
+            : mapper
+                .findStatsByIds(
+                    List.copyOf(targets.keySet()),
+                    targetDate,
+                    targetDate.minusDays(RECENT_DAYS - 1))
+                .stream()
+                .collect(Collectors.toMap(GradeMemberStats::memberId, GradeMemberStats::stats));
+    List<GradeChangeResult> results = new ArrayList<>();
+    for (Long id : new TreeSet<>(memberIds)) {
+      MemberGradeLock member = targets.get(id);
+      results.add(
+          member == null ? GradeChangeResult.skipped(id) : apply(member, stats.get(id), policies));
     }
-    GradeStats stats =
-        mapper.findStats(memberId, targetDate, targetDate.minusDays(RECENT_DAYS - 1));
-    List<GradePolicy> policies = mapper.findPoliciesHighestFirst();
+    return results;
+  }
+
+  private GradeChangeResult apply(
+      MemberGradeLock member, GradeStats stats, List<GradePolicy> policies) {
+    Long memberId = member.id();
     GradePolicy after =
         policies.stream()
             .filter(policy -> policy.accepts(stats))
@@ -163,7 +192,11 @@ public class GradeService {
   public GradeProgress getProgress(Long memberId) {
     LocalDate today = LocalDate.now(clock);
     MemberMe member = memberService.getMe(memberId);
-    GradeStats stats = mapper.findStats(memberId, today, today.minusDays(RECENT_DAYS - 1));
+    GradeStats stats =
+        mapper
+            .findStatsByIds(List.of(memberId), today, today.minusDays(RECENT_DAYS - 1))
+            .getFirst()
+            .stats();
     List<GradePolicy> policies = mapper.findPoliciesHighestFirst();
     GradePolicy current = findPolicy(policies, member.gradeCode());
     GradePolicy next =
@@ -198,7 +231,7 @@ public class GradeService {
         .orElseThrow(() -> new IllegalStateException("grade_policy에 없는 등급이다: " + gradeCode));
   }
 
-  private static boolean isGradeTarget(MemberLock member) {
+  private static boolean isGradeTarget(MemberGradeLock member) {
     return member.memberType() == MemberType.USER
         && (member.status() == MemberStatus.ACTIVE || member.status() == MemberStatus.SUSPENDED);
   }

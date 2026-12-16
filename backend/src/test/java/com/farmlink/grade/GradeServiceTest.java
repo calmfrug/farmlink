@@ -12,12 +12,13 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.grade.domain.GradeChangeType;
+import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
-import com.farmlink.grade.domain.GradeStats;
 import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.mapper.GradeMapper;
 import com.farmlink.grade.service.GradeService;
+import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
@@ -112,17 +113,16 @@ class GradeServiceTest {
 
   @Test
   @DisplayName(
-      "[GRD-02] recalculate는 등급이 바뀌면 changeGrade에 lockedUntil null을 넘기고 AUTO 이력의 created_at에 Clock 시각을 기록한다")
+      "[GRD-02] recalculateAll은 등급이 바뀌면 changeGrade에 lockedUntil null을 넘기고 AUTO 이력의 created_at에 Clock 시각을 기록한다")
   void recalculateRecordsAutoHistoryAtClockTime() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
     when(memberService.lockForUpdate(List.of(MEMBER_ID)))
-        .thenReturn(List.of(new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.SUSPENDED)));
-    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStats(MEMBER_ID, targetDate, targetDate.minusDays(364)))
-        .thenReturn(new GradeStats(9, 3, 3, 0));
-    when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
+        .thenReturn(List.of(gradeLock(MemberType.USER, MemberStatus.SUSPENDED, "SPROUT", null)));
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+        .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 9, 3, 3, 0)));
 
-    GradeChangeResult result = service.recalculate(MEMBER_ID, targetDate);
+    GradeChangeResult result =
+        service.recalculateAll(List.of(MEMBER_ID), targetDate, POLICIES).getFirst();
 
     assertThat(result.outcome()).isEqualTo(GradeChangeResult.Outcome.CHANGED);
     verify(memberService).changeGrade(MEMBER_ID, "NORMAL", null);
@@ -133,31 +133,24 @@ class GradeServiceTest {
 
   @Test
   @DisplayName(
-      "[GRD-02] recalculate는 잠근 뒤 ADMIN·WITHDRAWN으로 읽힌 회원과 grade_locked_until >= targetDate로 읽힌 회원의 등급을 바꾸지 않고 SKIPPED를 돌려준다")
+      "[GRD-02] recalculateAll은 잠근 뒤 ADMIN·WITHDRAWN으로 읽힌 회원과 grade_locked_until >= targetDate로 읽힌 회원의 등급을 바꾸지 않고 SKIPPED를 돌려준다")
   void recalculateSkipsWhenNotTargetAfterLock() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStats(MEMBER_ID, targetDate, targetDate.minusDays(364)))
-        .thenReturn(new GradeStats(9, 3, 3, 0));
-    when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
-    List<MemberLock> notTargets =
+    List<MemberGradeLock> notTargets =
         List.of(
-            new MemberLock(MEMBER_ID, MemberType.ADMIN, MemberStatus.ACTIVE),
-            new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.WITHDRAWN));
-    for (MemberLock lock : notTargets) {
+            gradeLock(MemberType.ADMIN, MemberStatus.ACTIVE, "SPROUT", null),
+            gradeLock(MemberType.USER, MemberStatus.WITHDRAWN, "SPROUT", null),
+            gradeLock(MemberType.USER, MemberStatus.ACTIVE, "GOOD", targetDate));
+    for (MemberGradeLock lock : notTargets) {
       when(memberService.lockForUpdate(List.of(MEMBER_ID))).thenReturn(List.of(lock));
 
-      assertThat(service.recalculate(MEMBER_ID, targetDate).outcome())
+      assertThat(
+              service.recalculateAll(List.of(MEMBER_ID), targetDate, POLICIES).getFirst().outcome())
           .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
     }
-    when(memberService.lockForUpdate(List.of(MEMBER_ID)))
-        .thenReturn(List.of(new MemberLock(MEMBER_ID, MemberType.USER, MemberStatus.ACTIVE)));
-    when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("GOOD", targetDate));
-
-    assertThat(service.recalculate(MEMBER_ID, targetDate).outcome())
-        .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
     verify(memberService, never()).changeGrade(any(), any(), any());
     verify(mapper, never()).insertHistory(any(), any(), any(), any(), any(), any(), any(), any());
+    verify(mapper, never()).findStatsByIds(any(), any(), any());
   }
 
   @Test
@@ -165,14 +158,19 @@ class GradeServiceTest {
   void progressUsesClockToday() {
     LocalDate today = LocalDate.of(2031, 4, 1);
     when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStats(MEMBER_ID, today, today.minusDays(364)))
-        .thenReturn(new GradeStats(0, 0, 2, 0));
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), today, today.minusDays(364)))
+        .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 0, 0, 2, 0)));
     when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
 
     var progress = service.getProgress(MEMBER_ID);
 
     assertThat(progress.completedCount()).isEqualTo(2);
     assertThat(progress.next().gradeCode()).isEqualTo("NORMAL");
+  }
+
+  private static MemberGradeLock gradeLock(
+      MemberType type, MemberStatus status, String gradeCode, LocalDate lockedUntil) {
+    return new MemberGradeLock(MEMBER_ID, type, status, gradeCode, lockedUntil);
   }
 
   private static MemberMe memberWith(String gradeCode, LocalDate lockedUntil) {

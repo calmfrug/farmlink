@@ -55,14 +55,14 @@ class GradeRecalculateConcurrencyTest extends IntegrationTestBase {
   void assignAndRecalculateInEachOrder() {
     reset();
     service.assign(userId, new GradeAssignRequest("GOOD", REASON, tomorrow()), adminId);
-    GradeChangeResult afterAssign = service.recalculate(userId, targetDate());
+    GradeChangeResult afterAssign = recalculate(targetDate());
 
     assertThat(afterAssign.outcome()).isEqualTo(GradeChangeResult.Outcome.SKIPPED);
     assertThat(gradeCode()).isEqualTo("GOOD");
     assertFinalState(afterAssign);
 
     reset();
-    GradeChangeResult beforeAssign = service.recalculate(userId, targetDate());
+    GradeChangeResult beforeAssign = recalculate(targetDate());
     service.assign(userId, new GradeAssignRequest("GOOD", REASON, tomorrow()), adminId);
 
     assertThat(beforeAssign.outcome()).isEqualTo(GradeChangeResult.Outcome.CHANGED);
@@ -150,11 +150,17 @@ class GradeRecalculateConcurrencyTest extends IntegrationTestBase {
       Future<GradeChangeResult> recalculate =
           executor.submit(() -> {
             start.await();
-            return service.recalculate(userId, targetDate);
+            return recalculate(targetDate);
           });
       start.countDown();
       assign.get();
       return recalculate.get();
     }
+  }
+
+  private GradeChangeResult recalculate(LocalDate targetDate) {
+    return service
+        .recalculateAll(List.of(userId), targetDate, service.findPoliciesHighestFirst())
+        .getFirst();
   }
 }
