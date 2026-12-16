@@ -1,7 +1,10 @@
 package com.farmlink.notification.mapper;
 
+import com.farmlink.notification.domain.NotificationOutboxAdminRow;
 import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationOutboxSendRow;
+import com.farmlink.notification.domain.OutboxStatus;
+import com.farmlink.notification.dto.OutboxSummary;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
@@ -30,4 +33,17 @@ public interface NotificationOutboxMapper {
       @Param("id") Long id,
       @Param("attemptCount") int attemptCount,
       @Param("lastError") String lastError);
+
+  OutboxSummary summary();
+
+  List<NotificationOutboxAdminRow> findAdminRows(
+      @Param("status") OutboxStatus status,
+      @Param("limit") int limit,
+      @Param("offset") long offset);
+
+  long countAdminRows(@Param("status") OutboxStatus status);
+
+  NotificationOutboxAdminRow findAdminRowById(@Param("id") Long id);
+
+  int retryFailed(@Param("id") Long id, @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
 }
