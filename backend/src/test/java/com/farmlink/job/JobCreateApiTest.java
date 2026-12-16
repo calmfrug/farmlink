@@ -67,25 +67,35 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   void createsOpenJob() throws Exception {
     LocalDate first = today.plusDays(3);
     LocalDate last = today.plusDays(10);
-    create(
-            body(
-                "workDates",
-                List.of(last.toString(), first.toString(), today.plusDays(5).toString())))
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.status").value("OPEN"))
-        .andExpect(jsonPath("$.firstWorkDate").value(first.toString()))
-        .andExpect(jsonPath("$.lastWorkDate").value(last.toString()))
-        .andExpect(jsonPath("$.workDayCount").value(3))
-        .andExpect(jsonPath("$.remainingHeadcount").value(3))
+    String response =
+        create(
+                body(
+                    "workDates",
+                    List.of(last.toString(), first.toString(), today.plusDays(5).toString())))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("OPEN"))
+            .andExpect(jsonPath("$.firstWorkDate").value(first.toString()))
+            .andExpect(jsonPath("$.lastWorkDate").value(last.toString()))
+            .andExpect(jsonPath("$.workDayCount").value(3))
+            .andExpect(jsonPath("$.remainingHeadcount").value(3))
+            .andExpect(jsonPath("$.startTime").value("08:00"))
+            .andExpect(jsonPath("$.endTime").doesNotExist())
+            .andExpect(jsonPath("$.regionName").value("경북"))
+            .andExpect(jsonPath("$.poster.id").value(userId))
+            .andExpect(jsonPath("$.poster.completedCount").value(0))
+            .andExpect(jsonPath("$.poster.avgRating").value(org.hamcrest.Matchers.nullValue()))
+            .andExpect(jsonPath("$.files").isEmpty())
+            .andExpect(jsonPath("$.hasActiveApplications").value(false))
+            .andExpect(jsonPath("$.myApplication").value(org.hamcrest.Matchers.nullValue()))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = com.jayway.jsonpath.JsonPath.read(response, "$.id").toString();
+
+    mockMvc
+        .perform(get("/api/jobs/" + id))
         .andExpect(jsonPath("$.startTime").value("08:00"))
-        .andExpect(jsonPath("$.endTime").doesNotExist())
-        .andExpect(jsonPath("$.regionName").value("경북"))
-        .andExpect(jsonPath("$.poster.id").value(userId))
-        .andExpect(jsonPath("$.poster.completedCount").value(0))
-        .andExpect(jsonPath("$.poster.avgRating").value(org.hamcrest.Matchers.nullValue()))
-        .andExpect(jsonPath("$.files").isEmpty())
-        .andExpect(jsonPath("$.hasActiveApplications").value(false))
-        .andExpect(jsonPath("$.myApplication").value(org.hamcrest.Matchers.nullValue()));
+        .andExpect(jsonPath("$.endTime").doesNotExist());
 
     Map<String, Object> row =
         jdbc.queryForMap("SELECT status, first_work_date, last_work_date FROM job_post");
