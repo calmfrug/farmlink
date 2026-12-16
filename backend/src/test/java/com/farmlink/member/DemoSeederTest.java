@@ -180,6 +180,19 @@ class DemoSeederTest {
   }
 
   @Test
+  @DisplayName("[JOB-01] 데모 공고의 품목은 모두 사용 중인 CROP 코드이고 축산 공고와 세부 작업이 있는 공고가 있다")
+  void demoJobsUseItemCategories() {
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_post j WHERE NOT EXISTS (SELECT 1 FROM common_code c"
+                    + " WHERE c.group_code = 'CROP' AND c.code = j.crop_code AND c.use_yn = 'Y')"))
+        .isZero();
+    assertThat(count("SELECT COUNT(*) FROM job_post WHERE crop_code = 'LIVESTOCK'")).isPositive();
+    assertThat(count("SELECT COUNT(*) FROM job_post WHERE work_detail IS NOT NULL")).isPositive();
+    assertThat(count("SELECT COUNT(*) FROM job_post WHERE work_detail IS NULL")).isPositive();
+  }
+
+  @Test
   @DisplayName("시연 데이터의 지원·정산·신고·차단 값은 PRD 4절 상태 안이고 active_key 유니크를 어기지 않으며 화면 상태가 한 건 이상씩 있다")
   void demoDataCoversStates() {
     assertThat(distinct("SELECT DISTINCT status FROM job_post"))

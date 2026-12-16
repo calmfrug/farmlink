@@ -16,6 +16,7 @@ public record JobSummary(
     @Schema(requiredMode = REQUIRED) String cropName,
     @Schema(requiredMode = REQUIRED) String workTypeCode,
     @Schema(requiredMode = REQUIRED) String workTypeName,
+    @Schema(nullable = true) String workDetail,
     @Schema(requiredMode = REQUIRED) LocalDate firstWorkDate,
     @Schema(requiredMode = REQUIRED) LocalDate lastWorkDate,
     @Schema(requiredMode = REQUIRED) int workDayCount,

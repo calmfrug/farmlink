@@ -78,6 +78,13 @@ describe('관리자 공통코드', () => {
     expect(requestsOf(fetchMock)).toContain('GET /api/admin/codes/REGION');
   });
 
+  it('[ADM-01] Given 관리자 공통코드 화면, When 렌더, Then 그룹 선택에 "품목"이 있고 "작물"은 없다', async () => {
+    enter(codesApi(), '/admin/codes');
+
+    expect(await screen.findByRole('radio', { name: '품목' })).toBeVisible();
+    expect(screen.queryByRole('radio', { name: '작물' })).not.toBeInTheDocument();
+  });
+
   it('[ADM-01] Given URL group=CROP, When 렌더, Then CROP 그룹을 조회한다', async () => {
     const { fetchMock } = enter(codesApi(), '/admin/codes?group=CROP');
     await screen.findByText('SEOUL');
@@ -348,7 +355,7 @@ describe('관리자 공통코드', () => {
     }, '/admin/codes?group=WORK_TYPE');
     await screen.findByText('기타 작업');
 
-    await user.click(screen.getByRole('radio', { name: '작물' }));
+    await user.click(screen.getByRole('radio', { name: '품목' }));
     await screen.findByText('기타 작물');
     await user.click(rowOf('ETC').getByRole('button', { name: '수정' }));
     const edit = within(screen.getByRole('form', { name: 'ETC 수정' }));
@@ -361,17 +368,17 @@ describe('관리자 공통코드', () => {
     expect(sent).toEqual([]);
   });
 
-  it('(ID 없음) Given 공통코드, When Segmented의 "작물"을 누름, Then URL이 group=CROP이고 열려 있던 수정 줄이 닫힌다', async () => {
+  it('(ID 없음) Given 공통코드, When Segmented의 "품목"을 누름, Then URL이 group=CROP이고 열려 있던 수정 줄이 닫힌다', async () => {
     const user = userEvent.setup();
     enter(codesApi());
     await screen.findByText('SEOUL');
     await user.click(rowOf('SEOUL').getByRole('button', { name: '수정' }));
     expect(screen.getByRole('form', { name: 'SEOUL 수정' })).toBeVisible();
 
-    await user.click(screen.getByRole('radio', { name: '작물' }));
+    await user.click(screen.getByRole('radio', { name: '품목' }));
 
     expect(currentLocation()).toContain('group=CROP');
-    expect(screen.getByRole('radio', { name: '작물' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: '품목' })).toBeChecked();
     expect(screen.queryByRole('form', { name: 'SEOUL 수정' })).not.toBeInTheDocument();
   });
 

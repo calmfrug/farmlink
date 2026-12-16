@@ -131,6 +131,7 @@ public class JobService {
             request.headcount(),
             request.dailyWage(),
             request.description(),
+            request.workDetail(),
             workDates.get(0),
             workDates.get(workDates.size() - 1),
             now);
@@ -488,6 +489,7 @@ public class JobService {
         pick(request.headcount(), post.getHeadcount()),
         pick(request.dailyWage(), post.getDailyWage()),
         pick(request.description(), post.getDescription()),
+        pick(request.workDetail(), post.getWorkDetail()),
         first,
         last,
         now);

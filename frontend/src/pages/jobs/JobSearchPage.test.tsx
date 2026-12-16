@@ -18,8 +18,8 @@ const CODES: Record<string, { code: string; codeName: string }[]> = {
     { code: '47', codeName: '경북' },
   ],
   CROP: [
-    { code: 'APPLE', codeName: '사과' },
-    { code: 'PEAR', codeName: '배' },
+    { code: 'FRUIT', codeName: '과수' },
+    { code: 'VEGETABLE', codeName: '채소' },
   ],
   WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
 };
@@ -29,8 +29,8 @@ const JOB = {
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
   regionName: '경북',
-  cropCode: 'APPLE',
-  cropName: '사과',
+  cropCode: 'FRUIT',
+  cropName: '과수',
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   firstWorkDate: '2026-12-10',
@@ -115,7 +115,7 @@ describe('일자리 찾기 /jobs', () => {
 
     expect(item.getByText('모집중')).toBeVisible();
     expect(item.getByText('경북')).toBeVisible();
-    expect(item.getByText('사과')).toBeVisible();
+    expect(item.getByText('과수')).toBeVisible();
     expect(item.getByText('수확')).toBeVisible();
     expect(item.getByText('2026-12-10 외 2일')).toBeVisible();
     expect(item.getByText('일당 120,000원')).toBeVisible();
@@ -196,7 +196,7 @@ describe('일자리 찾기 /jobs', () => {
     expect(within(item).getByRole('group', { name: '썸네일' })).toBeVisible();
   });
 
-  it('[JOB-03] Given 공고 한 건, When 렌더, Then 행의 글이 종류 표시, 제목, 배지, 지역·작물·작업 종류, 일당, 남은 인원, 작업일, 구인자 순서다', async () => {
+  it('[JOB-03] Given 공고 한 건, When 렌더, Then 행의 글이 종류 표시, 제목, 배지, 지역·품목·작업 종류, 일당, 남은 인원, 작업일, 구인자 순서다', async () => {
     enter('/jobs');
 
     const text = (await card(JOB.title)).textContent ?? '';
@@ -205,7 +205,7 @@ describe('일자리 찾기 /jobs', () => {
       JOB.title,
       '모집중',
       '경북',
-      '사과',
+      '과수',
       '수확',
       '일당 120,000원',
       '남은 2 / 5명',
@@ -222,6 +222,37 @@ describe('일자리 찾기 /jobs', () => {
     });
 
     expect(found.every((index) => index >= 0)).toBe(true);
+  });
+
+  it('[JOB-03] Given 공고 검색 화면, When 렌더, Then 드롭다운 이름이 "품목"이고 열면 분류 이름이 보이며 "작물" 드롭다운은 없다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+
+    const combobox = await screen.findByRole('combobox', { name: /^품목/ });
+    await user.click(combobox);
+
+    expect(await screen.findByRole('option', { name: '과수' })).toBeVisible();
+    expect(screen.getByRole('option', { name: '채소' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: /^작물/ })).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given workDetail이 "사과 수확"인 공고와 null인 공고, When 목록 렌더, Then 첫 행에는 작업 종류 뒤에 세부 작업이 보이고 둘째 행에는 없다', async () => {
+    const second = { ...JOB, id: 102, title: '둘째 공고입니다', workDetail: null };
+    enter(
+      '/jobs',
+      searchApi(() => json(200, page([{ ...JOB, workDetail: '사과 수확' }, second]))),
+    );
+
+    const first = (await card(JOB.title)).textContent ?? '';
+    const other = (await card(second.title)).textContent ?? '';
+
+    expect(first.indexOf('수확', first.indexOf('경북'))).toBeGreaterThan(-1);
+    expect(first.indexOf('사과 수확', first.indexOf('과수'))).toBeGreaterThan(
+      first.indexOf('과수'),
+    );
+    expect(other).not.toContain('사과 수확');
+    expect(other).toContain('과수');
   });
 
   it('[JOB-03] Given 공고 한 건, When 렌더, Then 그 행에서 링크는 제목 하나이고 /jobs/{id}를 가리킨다', async () => {
@@ -248,7 +279,7 @@ describe('일자리 찾기 /jobs', () => {
     enter('/jobs?sort=wageDesc&page=3');
     await card(JOB.title);
 
-    await toggleOption(user, '작물', '사과');
+    await toggleOption(user, '품목', '과수');
     await toggleOption(user, '지역', '경북');
     await openConditions(user);
     fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-10' } });
@@ -259,14 +290,14 @@ describe('일자리 찾기 /jobs', () => {
       expect(Object.fromEntries(searchParams())).toEqual({
         sort: 'wageDesc',
         regionCode: '47',
-        cropCode: 'APPLE',
+        cropCode: 'FRUIT',
         dateFrom: '2026-12-10',
         minWage: '100000',
       }),
     );
   });
 
-  it.each(['/jobs?keyword=샤인', '/jobs?cropCode=APPLE', '/jobs?sort=wageDesc', '/jobs?page=2'])(
+  it.each(['/jobs?keyword=샤인', '/jobs?cropCode=FRUIT', '/jobs?sort=wageDesc', '/jobs?page=2'])(
     '[JOB-03] Given 조건 버튼 없이 %s, When [초기화], Then 쿼리가 모두 지워진다',
     async (path) => {
       const user = userEvent.setup();
@@ -801,30 +832,30 @@ describe('일자리 찾기 /jobs', () => {
     expect(widen).toBeVisible();
   });
 
-  it('[JOB-03] Given 작물과 작업 종류 칩, When 여러 칩을 켜고 끔, Then 쉼표 목록이 바로 URL에 쓰이고 page가 1이 된다', async () => {
+  it('[JOB-03] Given 품목과 작업 종류 칩, When 여러 칩을 켜고 끔, Then 쉼표 목록이 바로 URL에 쓰이고 page가 1이 된다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter('/jobs?page=3');
     await card(JOB.title);
 
-    await toggleOption(user, '작물', '사과');
-    await toggleOption(user, '작물', '배');
+    await toggleOption(user, '품목', '과수');
+    await toggleOption(user, '품목', '채소');
     await toggleOption(user, '작업 종류', '수확');
 
     await waitFor(() =>
       expect(Object.fromEntries(searchParams())).toEqual({
-        cropCode: 'APPLE,PEAR',
+        cropCode: 'FRUIT,VEGETABLE',
         workTypeCode: 'HARVEST',
       }),
     );
     await waitFor(() =>
       expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
         page: '0',
-        cropCode: 'APPLE,PEAR',
+        cropCode: 'FRUIT,VEGETABLE',
         workTypeCode: 'HARVEST',
       }),
     );
-    await toggleOption(user, '작물', '사과');
-    await waitFor(() => expect(searchParams().get('cropCode')).toBe('PEAR'));
+    await toggleOption(user, '품목', '과수');
+    await waitFor(() => expect(searchParams().get('cropCode')).toBe('VEGETABLE'));
   });
 
   it('[JOB-03] Given 지역 선택, When 두 지역을 고름, Then 선택 수가 보이고 URL regionCode에 둘 다 쓰인다', async () => {

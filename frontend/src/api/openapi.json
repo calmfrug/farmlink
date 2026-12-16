@@ -881,6 +881,11 @@
             },
             "type" : "array"
           },
+          "workDetail" : {
+            "maxLength" : 30,
+            "minLength" : 0,
+            "type" : "string"
+          },
           "workTypeCode" : {
             "minLength" : 1,
             "type" : "string"
@@ -1019,6 +1024,9 @@
           "workDayCount" : {
             "format" : "int32",
             "type" : "integer"
+          },
+          "workDetail" : {
+            "type" : [ "string", "null" ]
           },
           "workTypeCode" : {
             "type" : "string"
@@ -1379,6 +1387,9 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "workDetail" : {
+            "type" : [ "string", "null" ]
+          },
           "workTypeCode" : {
             "type" : "string"
           },
@@ -1430,6 +1441,9 @@
               "type" : "string"
             },
             "type" : [ "array", "null" ]
+          },
+          "workDetail" : {
+            "type" : [ "string", "null" ]
           },
           "workTypeCode" : {
             "type" : [ "string", "null" ]

@@ -231,6 +231,15 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
     assertThat(postCount()).isZero();
   }
 
+  @Test
+  @DisplayName("[SEK-01] 새 작업 종류 MACHINE으로 구직 글을 등록하면 201이다")
+  void createsWithNewWorkType() throws Exception {
+    create(body("workTypeCode", "MACHINE"))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workTypeCode").value("MACHINE"))
+        .andExpect(jsonPath("$.workTypeName").value("농기계·드론 작업"));
+  }
+
   private ResultActions create(String body) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/seeker-posts"))

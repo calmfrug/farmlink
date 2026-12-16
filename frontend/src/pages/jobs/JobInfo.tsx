@@ -112,8 +112,9 @@ export function JobInfo({
           <Facts
             rows={[
               ['지역', job.regionName ?? '-'],
-              ['작물', job.cropName ?? '-'],
+              ['품목', job.cropName ?? '-'],
               ['작업 종류', job.workTypeName ?? '-'],
+              ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
               ['주소', job.address ?? '-'],
               ['설명', <Lines key="description" text={job.description ?? '-'} />],
             ]}

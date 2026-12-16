@@ -21,6 +21,7 @@ import {
   required,
   titleRule,
   workDatesRule,
+  workDetailRule,
   type Rules,
 } from '../../lib/validation';
 
@@ -29,6 +30,7 @@ export type JobFormValues = {
   regionCode: string;
   cropCode: string;
   workTypeCode: string;
+  workDetail: string;
   address: string;
   latitude: number | null;
   longitude: number | null;
@@ -47,6 +49,7 @@ export const EMPTY_JOB_FORM: JobFormValues = {
   regionCode: '',
   cropCode: '',
   workTypeCode: '',
+  workDetail: '',
   address: '',
   latitude: null,
   longitude: null,
@@ -62,6 +65,7 @@ export const JOB_FORM_RULES: Rules<JobFormValues> = {
   regionCode: [required],
   cropCode: [required],
   workTypeCode: [required],
+  workDetail: [workDetailRule],
   address: [addressRule],
   latitude: [locationRule],
   longitude: [locationRule],
@@ -96,12 +100,16 @@ export function createBody(values: JobFormValues): JobCreateRequest {
     headcount: Number(values.headcount),
     dailyWage: Number(values.dailyWage),
   };
-  return values.description === '' ? body : { ...body, description: values.description };
+  const workDetail = values.workDetail.trim();
+  const withDetail = workDetail === '' ? body : { ...body, workDetail };
+  return values.description === ''
+    ? withDetail
+    : { ...withDetail, description: values.description };
 }
 
 const CODE_SELECTS: readonly { field: CodeField; group: CodeGroup; label: string }[] = [
   { field: 'regionCode', group: 'REGION', label: '지역' },
-  { field: 'cropCode', group: 'CROP', label: '작물' },
+  { field: 'cropCode', group: 'CROP', label: '품목' },
   { field: 'workTypeCode', group: 'WORK_TYPE', label: '작업 종류' },
 ];
 
@@ -168,6 +176,17 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
             />
           ))}
         </Grid>
+        <VStack gap={2}>
+          <Input
+            label="세부 작업"
+            mark="optional"
+            hint="품목과 작업을 구체적으로 적어요. 예: 사과 수확, 소 백신접종, 드론 방제"
+            {...text('workDetail')}
+          />
+          <Text color="secondary" size="sm">
+            {form.values.workDetail.length}/{LIMITS.WORK_DETAIL_MAX}
+          </Text>
+        </VStack>
       </PagePanel>
       <PagePanel title="작업 장소">
         <Input label="주소" {...text('address')} />

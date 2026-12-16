@@ -92,59 +92,60 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/api/codes/CROP"))
         .andExpect(jsonPath("$[*].code", hasItem("MELON")))
-        .andExpect(jsonPath("$", hasSize(11)));
+        .andExpect(jsonPath("$", hasSize(7)));
   }
 
   @Test
   @DisplayName("[ADM-01] codeName과 sortOrder를 PATCH하면 공개 목록에 바뀐 이름과 순서로 나온다")
   void patchNameAndOrder() throws Exception {
-    update("CROP", "APPLE", "{\"codeName\":\"홍옥\",\"sortOrder\":99}")
+    update("CROP", "FRUIT", "{\"codeName\":\"홍옥\",\"sortOrder\":99}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.codeName").value("홍옥"))
         .andExpect(jsonPath("$.sortOrder").value(99));
 
     mockMvc
         .perform(get("/api/codes/CROP"))
-        .andExpect(jsonPath("$[9].code").value("APPLE"))
-        .andExpect(jsonPath("$[9].codeName").value("홍옥"))
-        .andExpect(jsonPath("$[9].sortOrder").value(99));
+        .andExpect(jsonPath("$[5].code").value("FRUIT"))
+        .andExpect(jsonPath("$[5].codeName").value("홍옥"))
+        .andExpect(jsonPath("$[5].sortOrder").value(99));
   }
 
   @Test
   @DisplayName("[ADM-01] useYn=N으로 PATCH하면 공개 목록에서 빠지고 관리자 목록에는 N으로 남고 findName은 이름을 준다")
   void disableKeepsRow() throws Exception {
-    update("CROP", "APPLE", "{\"useYn\":\"N\"}")
+    update("CROP", "FRUIT", "{\"useYn\":\"N\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.useYn").value("N"));
 
     mockMvc
         .perform(get("/api/codes/CROP"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$", hasSize(9)))
-        .andExpect(jsonPath("$[*].code", hasItem("PEAR")))
-        .andExpect(jsonPath("$[*].code", not(hasItem("APPLE"))));
+        .andExpect(jsonPath("$", hasSize(5)))
+        .andExpect(jsonPath("$[*].code", hasItem("VEGETABLE")))
+        .andExpect(jsonPath("$[*].code", not(hasItem("FRUIT"))));
     mockMvc
         .perform(get("/api/admin/codes/CROP").session(session("ADMIN")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$", hasSize(10)))
-        .andExpect(jsonPath("$[?(@.code=='APPLE')].useYn", contains("N")));
-    assertThat(service.findNameIncludingInactive("CROP", "APPLE")).isEqualTo("사과");
+        .andExpect(jsonPath("$", hasSize(15)))
+        .andExpect(jsonPath("$[?(@.code=='FRUIT')].useYn", contains("N")));
+    assertThat(service.findNameIncludingInactive("CROP", "FRUIT")).isEqualTo("과수");
   }
 
   @Test
   @DisplayName("[ADM-01] use_yn=N 코드를 useYn=Y로 PATCH하면 공개 목록에 다시 나온다")
   void enableAgain() throws Exception {
-    jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'CROP' AND code = 'PEAR'");
+    jdbc.update(
+        "UPDATE common_code SET use_yn = 'N' WHERE group_code = 'CROP' AND code = 'VEGETABLE'");
 
-    update("CROP", "PEAR", "{\"useYn\":\"Y\"}").andExpect(status().isOk());
+    update("CROP", "VEGETABLE", "{\"useYn\":\"Y\"}").andExpect(status().isOk());
 
-    mockMvc.perform(get("/api/codes/CROP")).andExpect(jsonPath("$[*].code", hasItem("PEAR")));
+    mockMvc.perform(get("/api/codes/CROP")).andExpect(jsonPath("$[*].code", hasItem("VEGETABLE")));
   }
 
   @Test
   @DisplayName("[ADM-01] 이미 있는 code를 같은 그룹에 등록하면 409 DUPLICATE이고 field code다")
   void duplicateInGroup() throws Exception {
-    create("CROP", "{\"code\":\"APPLE\",\"codeName\":\"사과\",\"sortOrder\":1}")
+    create("CROP", "{\"code\":\"FRUIT\",\"codeName\":\"과수\",\"sortOrder\":1}")
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("DUPLICATE"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("code"));
@@ -153,7 +154,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   @Test
   @DisplayName("[ADM-01] 다른 그룹에 있는 code를 이 그룹에 등록하면 201이다")
   void sameCodeInOtherGroup() throws Exception {
-    create("WORK_TYPE", "{\"code\":\"APPLE\",\"codeName\":\"사과 작업\",\"sortOrder\":7}")
+    create("WORK_TYPE", "{\"code\":\"FRUIT\",\"codeName\":\"사과 작업\",\"sortOrder\":7}")
         .andExpect(status().isCreated());
   }
 
@@ -212,7 +213,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   void fractionalSortOrderOnPatch() throws Exception {
     String before = appleRow();
 
-    update("CROP", "APPLE", "{\"sortOrder\":1.5}")
+    update("CROP", "FRUIT", "{\"sortOrder\":1.5}")
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
@@ -251,7 +252,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   void invalidPatch(String body, String field, String message) throws Exception {
     String before = appleRow();
 
-    update("CROP", "APPLE", body)
+    update("CROP", "FRUIT", body)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[0].field").value(field))
@@ -263,7 +264,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   @Test
   @DisplayName("[ADM-01] codeName만 보낸 PATCH는 codeName만 바꾼다")
   void patchOnlyName() throws Exception {
-    update("CROP", "APPLE", "{\"codeName\":\"홍옥\"}")
+    update("CROP", "FRUIT", "{\"codeName\":\"홍옥\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.codeName").value("홍옥"))
         .andExpect(jsonPath("$.sortOrder").value(1))
@@ -275,13 +276,13 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   @Test
   @DisplayName("[ADM-01] 빈 본문 PATCH는 200이고 현재 값 그대로다")
   void emptyPatch() throws Exception {
-    update("CROP", "APPLE", "{}")
+    update("CROP", "FRUIT", "{}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.codeName").value("사과"))
+        .andExpect(jsonPath("$.codeName").value("과수"))
         .andExpect(jsonPath("$.sortOrder").value(1))
         .andExpect(jsonPath("$.useYn").value("Y"));
 
-    assertThat(appleRow()).isEqualTo("사과:1:Y");
+    assertThat(appleRow()).isEqualTo("과수:1:Y");
   }
 
   @Test
@@ -322,13 +323,13 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     mockMvc
         .perform(
-            withToken(patch("/api/admin/codes/CROP/APPLE"))
+            withToken(patch("/api/admin/codes/CROP/FRUIT"))
                 .session(user)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"codeName\":\"홍옥\"}"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
-    assertThat(appleRow()).isEqualTo("사과:1:Y");
+    assertThat(appleRow()).isEqualTo("과수:1:Y");
   }
 
   @Test
@@ -344,11 +345,11 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
   @DisplayName("[ADM-01] DELETE는 405 METHOD_NOT_ALLOWED이고 코드가 남아 있다")
   void deleteNotAllowed() throws Exception {
     mockMvc
-        .perform(withToken(delete("/api/admin/codes/CROP/APPLE")).session(session("ADMIN")))
+        .perform(withToken(delete("/api/admin/codes/CROP/FRUIT")).session(session("ADMIN")))
         .andExpect(status().isMethodNotAllowed())
         .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
 
-    assertThat(appleRow()).isEqualTo("사과:1:Y");
+    assertThat(appleRow()).isEqualTo("과수:1:Y");
   }
 
   private ResultActions create(String groupCode, String body) throws Exception {
@@ -371,7 +372,7 @@ class CommonCodeAdminApiTest extends IntegrationTestBase {
     Map<String, Object> row =
         jdbc.queryForMap(
             "SELECT code_name, sort_order, use_yn FROM common_code"
-                + " WHERE group_code = 'CROP' AND code = 'APPLE'");
+                + " WHERE group_code = 'CROP' AND code = 'FRUIT'");
     return row.get("code_name") + ":" + row.get("sort_order") + ":" + row.get("use_yn");
   }
 

@@ -5,7 +5,7 @@
 공통 조건: `j.status = 'OPEN'`, 작성자 `m.status = 'ACTIVE'`(`member` 기본키 조인).
 
 ## 시드와 확인 방법
-- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
+- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(품목 6개·작업 종류 10개 균등, 세부 작업은 3건 중 1건, OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
 - 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다.
 - 테스트는 시드를 넣을 때마다 통계 표본이 달라 rows 값이 조금씩 바뀐다. 아래 rows는 한 번 실행한 값이다.
 - 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다.
@@ -42,29 +42,29 @@
 - 정렬 `wageDesc`(`daily_wage DESC, id DESC`)는 전용 인덱스가 없다. 기본 목록은 `j ref idx_job_post_status_created [Using where; Using filesort]`로 OPEN 공고를 모두 읽고 정렬한다.
 
 ## 검색어 조건 (keyword, searchType)
-앞에 `%`가 붙는 `LIKE`라 인덱스로 범위를 줄이지 못한다(ADR-047). 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. `JobSearchExplainTest`가 `keyword=사과`에 searchType 네 가지(all·title·content·poster)의 목록·건수 쿼리를 단언한다. 목록은 `j`의 key가 `idx_job_post_status_created`이고, 건수는 `j`의 key가 `idx_job_post_status_`로 시작하며 `j`나 `m`에 `Using where`가 있다.
+앞에 `%`가 붙는 `LIKE`라 인덱스로 범위를 줄이지 못한다(ADR-047). 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. 검색어 조건은 `all`이 제목·설명·세부 작업(`work_detail`)·작성자 이름, `content`가 설명 또는 세부 작업을 `LIKE`로 본다(S137, PRD D271). 세부 작업 컬럼에는 인덱스가 없다. `JobSearchExplainTest`가 `keyword=세부`에 searchType 네 가지(all·title·content·poster)의 목록·건수 쿼리를 단언한다. 목록은 `j`의 key가 `idx_job_post_status_created`이고, 건수는 `j`의 key가 `idx_job_post_status_`로 시작하며 `j`나 `m`에 `Using where`가 있다.
 
 | 쿼리 | table | type | key | rows | Extra |
 |---|---|---|---|---|---|
-| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 5005 | Using where; Backward index scan |
+| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 4859 | Using where; Backward index scan |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 5005 | Using where |
+| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 4859 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 5005 | Using where |
+| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 4859 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` poster | j | ref | `idx_job_post_status_created` | 5005 | Using where |
+| 건수 `countSearch` poster | j | ref | `idx_job_post_status_created` | 4859 | Using where |
 | | m | eq_ref | `PRIMARY` | 1 | Using where |
 
 - 건수는 S124부터 검색어가 없어도 `blinded_at`을 행에서 거르므로 커버링 계획(`idx_job_post_status_poster`, Using index)이 없고, 네 searchType 모두 같은 계획이다.
 - 목록 쿼리는 검색어가 있을 때만 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽게 한다. 힌트가 없으면 searchType=poster에서 옵티마이저가 `member`를 전체 훑고(type ALL, rows 4989) 임시 테이블과 filesort를 썼다. 건수 쿼리는 이미 `STRAIGHT_JOIN`이다(ADR-036).
-- 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=사과`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
+- 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=세부`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
 
 | searchType | 목록 (ms) | 건수 (ms) |
 |---|---|---|
-| all | 29.0 | 9.0 |
-| title | 7.4 | 6.1 |
-| content | 6.7 | 5.7 |
-| poster | 27.4 | 8.0 |
+| all | 8.4 | 9.6 |
+| title | 7.6 | 6.4 |
+| content | 3.7 | 6.8 |
+| poster | 28.5 | 8.4 |
 
 - poster 건수는 가림 조건이 들어가기 전 4.5ms였다. 커버링 계획이 없어지고 `job_post` 행을 읽게 되어 다른 searchType과 비슷한 값이 됐다.
 

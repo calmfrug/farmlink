@@ -5,11 +5,11 @@
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO job_post
       (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,
-       start_time, headcount, daily_wage, description, first_work_date, last_work_date, status,
+       start_time, headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
        created_at, updated_at)
     VALUES
       (#{posterId}, #{title}, #{regionCode}, #{cropCode}, #{workTypeCode}, #{address},
-       #{latitude}, #{longitude}, #{startTime}, #{headcount}, #{dailyWage}, #{description}, #{firstWorkDate},
+       #{latitude}, #{longitude}, #{startTime}, #{headcount}, #{dailyWage}, #{description}, #{workDetail}, #{firstWorkDate},
        #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt})
   </insert>
 
@@ -23,7 +23,7 @@
 
   <select id="findDetailRow" resultType="com.farmlink.job.domain.JobDetailRow">
     SELECT j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
-           c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
+           c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name, j.work_detail,
            j.address, j.latitude, j.longitude, j.start_time, j.headcount,
            (SELECT MAX(j.headcount - d.accepted_count) FROM job_post_date d WHERE d.job_post_id = j.id) AS remaining_headcount, j.daily_wage,
            j.description, j.first_work_date, j.last_work_date, j.status, j.hidden_reason,
@@ -97,7 +97,7 @@
 
   <sql id="summaryColumns">
     j.id, j.title, j.region_code, r.code_name AS region_name, j.crop_code,
-    c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name,
+    c.code_name AS crop_name, j.work_type_code, w.code_name AS work_type_name, j.work_detail,
     j.first_work_date, j.last_work_date,
     (SELECT COUNT(*) FROM job_post_date d WHERE d.job_post_id = j.id) AS work_day_count,
     j.daily_wage, j.headcount,
@@ -155,11 +155,13 @@
     <if test="keyword != null">
       <choose>
         <when test="searchType == 'title'">AND j.title LIKE CONCAT('%', #{keyword}, '%')</when>
-        <when test="searchType == 'content'">AND j.description LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'content'">AND (j.description LIKE CONCAT('%', #{keyword}, '%')
+          OR j.work_detail LIKE CONCAT('%', #{keyword}, '%'))</when>
         <when test="searchType == 'poster'">AND m.name LIKE CONCAT('%', #{keyword}, '%')</when>
         <otherwise>
           AND (j.title LIKE CONCAT('%', #{keyword}, '%')
             OR j.description LIKE CONCAT('%', #{keyword}, '%')
+            OR j.work_detail LIKE CONCAT('%', #{keyword}, '%')
             OR m.name LIKE CONCAT('%', #{keyword}, '%'))
         </otherwise>
       </choose>
@@ -243,7 +245,7 @@
 
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
-           longitude, start_time, headcount, daily_wage, description, first_work_date,
+           longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
            last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
     FROM job_post
     WHERE id = #{id}
@@ -252,7 +254,7 @@
 
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
     SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
-           longitude, start_time, headcount, daily_wage, description, first_work_date,
+           longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
            last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
     FROM job_post
     WHERE id = #{id}
@@ -292,7 +294,7 @@
         work_type_code = #{workTypeCode}, address = #{address}, latitude = #{latitude},
         longitude = #{longitude}, start_time = #{startTime},
         headcount = #{headcount}, daily_wage = #{dailyWage},
-        description = #{description}, first_work_date = #{firstWorkDate},
+        description = #{description}, work_detail = #{workDetail}, first_work_date = #{firstWorkDate},
         last_work_date = #{lastWorkDate}, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>

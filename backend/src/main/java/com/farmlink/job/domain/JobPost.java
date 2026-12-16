@@ -22,6 +22,7 @@ public class JobPost {
   private int headcount;
   private int dailyWage;
   private String description;
+  private String workDetail;
   private LocalDate firstWorkDate;
   private LocalDate lastWorkDate;
   private JobStatus status;
@@ -45,6 +46,7 @@ public class JobPost {
       int headcount,
       int dailyWage,
       String description,
+      String workDetail,
       LocalDate firstWorkDate,
       LocalDate lastWorkDate,
       LocalDateTime now) {
@@ -61,6 +63,7 @@ public class JobPost {
     post.headcount = headcount;
     post.dailyWage = dailyWage;
     post.description = description;
+    post.workDetail = workDetail;
     post.firstWorkDate = firstWorkDate;
     post.lastWorkDate = lastWorkDate;
     post.status = JobStatus.OPEN;
@@ -81,6 +84,7 @@ public class JobPost {
       int headcount,
       int dailyWage,
       String description,
+      String workDetail,
       LocalDate firstWorkDate,
       LocalDate lastWorkDate,
       LocalDateTime now) {
@@ -95,6 +99,7 @@ public class JobPost {
     this.headcount = headcount;
     this.dailyWage = dailyWage;
     this.description = description;
+    this.workDetail = workDetail;
     this.firstWorkDate = firstWorkDate;
     this.lastWorkDate = lastWorkDate;
     this.updatedAt = now;
@@ -174,5 +179,9 @@ public class JobPost {
 
   public String getDescription() {
     return description;
+  }
+
+  public String getWorkDetail() {
+    return workDetail;
   }
 }

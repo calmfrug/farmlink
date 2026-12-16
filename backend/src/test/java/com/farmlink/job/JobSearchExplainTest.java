@@ -151,7 +151,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   void keywordQueriesReadStatusIndex() throws SQLException {
     for (String searchType : List.of("all", "title", "content", "poster")) {
       Map<String, Object> list = listParams(null, null, null);
-      list.put("keyword", "사과");
+      list.put("keyword", "세부");
       list.put("searchType", searchType);
       List<Map<String, Object>> listPlan = explain("search", list);
       assertThat(table(listPlan, "j").get("key"))
@@ -159,7 +159,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
           .isEqualTo("idx_job_post_status_created");
 
       Map<String, Object> count = params(null, null, null);
-      count.put("keyword", "사과");
+      count.put("keyword", "세부");
       count.put("searchType", searchType);
       List<Map<String, Object>> countPlan = explain("countSearch", count);
       assertThat((String) table(countPlan, "j").get("key"))

@@ -35,7 +35,7 @@ const CODES: Record<string, { code: string; codeName: string }[]> = {
     { code: '47', codeName: '경북' },
     { code: '48', codeName: '경남' },
   ],
-  '/api/codes/CROP': [{ code: 'APPLE', codeName: '사과' }],
+  '/api/codes/CROP': [{ code: 'FRUIT', codeName: '과수' }],
   '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
 };
 
@@ -44,8 +44,8 @@ const DETAIL = {
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
   regionName: '경북',
-  cropCode: 'APPLE',
-  cropName: '사과',
+  cropCode: 'FRUIT',
+  cropName: '과수',
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   firstWorkDate: '2026-12-15',
@@ -138,7 +138,7 @@ function setupUser(): UserEvent {
 async function loaded(): Promise<void> {
   await screen.findByRole('heading', { name: '공고 수정' });
   await screen.findByRole('combobox', { name: '지역' });
-  await screen.findByRole('combobox', { name: '작물' });
+  await screen.findByRole('combobox', { name: '품목' });
   await screen.findByRole('combobox', { name: '작업 종류' });
 }
 
@@ -180,7 +180,7 @@ function expectDisabled(element: HTMLElement): void {
 const RESTRICTED_LABELS = [
   '제목',
   '지역',
-  '작물',
+  '품목',
   '작업 종류',
   '주소',
   '시작 시간',
@@ -205,7 +205,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
 
     expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
     expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('경북');
-    expect(screen.getByRole('combobox', { name: '작물' })).toHaveTextContent('사과');
+    expect(screen.getByRole('combobox', { name: '품목' })).toHaveTextContent('과수');
     expect(screen.getByRole('combobox', { name: '작업 종류' })).toHaveTextContent('수확');
     expect(screen.getByLabelText('주소')).toHaveValue(DETAIL.address);
     expect(screen.getByLabelText('시작 시간')).toHaveValue('오전 8:00');
@@ -277,6 +277,43 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
       'aria-disabled',
       'true',
     );
+  });
+
+  it('[JOB-01] Given hasActiveApplications가 true인 공고의 수정 화면, When 열기, Then 세부 작업 입력이 비활성이다', async () => {
+    enter(editApi({ detail: ok(200, { ...DETAIL, status: 'OPEN', hasActiveApplications: true }) }));
+    await loaded();
+
+    expectDisabled(screen.getByLabelText(/^세부 작업(\(선택\))?$/));
+  });
+
+  it('[JOB-01] Given 세부 작업이 있는 공고의 수정 화면, When 세부 작업을 비워 [저장], Then PATCH 본문이 workDetail null이다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: ok(200, { ...DETAIL, workDetail: '사과 수확' }) }),
+    );
+    await loaded();
+    const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
+    expect(input).toHaveValue('사과 수확');
+
+    await user.clear(input);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({ workDetail: null });
+  });
+
+  it('[JOB-01] Given 세부 작업이 있는 공고의 수정 화면, When 다른 항목만 바꿔 [저장], Then PATCH 본문에 workDetail이 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(
+      editApi({ detail: ok(200, { ...DETAIL, workDetail: '사과 수확' }) }),
+    );
+    await loaded();
+
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(patchBodies(fetchMock)).toHaveLength(1));
+    expect(patchBodies(fetchMock)[0]).toEqual({ title: '배 수확 일손 구합니다' });
   });
 
   it('[JOB-01] Given 좌표가 있는 OPEN 공고의 수정 화면, When 열기, Then 핀이 그 좌표에서 시작하고 제목만 바꾸면 좌표는 PATCH 본문에 없다', async () => {

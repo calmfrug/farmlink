@@ -48,8 +48,9 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await page.goto('/jobs/new');
     await page.getByLabel('제목').fill(title);
     await pickOption(page, '지역', '경북');
-    await pickOption(page, '작물', '사과');
+    await pickOption(page, '품목', '과수');
     await pickOption(page, '작업 종류', '수확');
+    await page.getByLabel('세부 작업').fill('사과 수확');
     await page.getByLabel('주소', { exact: true }).fill('경북 영주시 테스트로 1');
     await page.getByLabel('주소 검색').fill('영주 테스트로');
     await page.getByRole('button', { name: '검색', exact: true }).click();
@@ -69,6 +70,8 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await login(page, workerEmail, SEED_PASSWORD);
     await page.goto('/jobs');
     await page.getByRole('link', { name: title }).click();
+    await expect(page.getByText('과수', { exact: true })).toBeVisible();
+    await expect(page.getByText('사과 수확', { exact: true })).toBeVisible();
     const map = page.getByTestId('kakao-map-stub');
     await expect(map).toHaveAttribute('data-lat', String(STUB_LATITUDE));
     await expect(map).toHaveAttribute('data-lng', String(STUB_LONGITUDE));

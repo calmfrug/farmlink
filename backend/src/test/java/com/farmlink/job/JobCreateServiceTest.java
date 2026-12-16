@@ -192,7 +192,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
     return new JobCreateRequest(
         "사과 수확 일손 구합니다",
         "47",
-        "APPLE",
+        "FRUIT",
         "HARVEST",
         "경북 안동시",
         new BigDecimal("36.567890"),
@@ -200,6 +200,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
         LocalTime.of(8, 0),
         3,
         120000,
+        null,
         null,
         workDates);
   }
