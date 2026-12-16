@@ -30,6 +30,10 @@ public interface MemberMapper {
 
   Member findByIdForUpdate(@Param("id") Long id);
 
+  void updateLoginFailCount(@Param("id") Long id, @Param("failCount") int failCount);
+
+  void startLoginLock(@Param("id") Long id, @Param("lockedUntil") LocalDateTime lockedUntil);
+
   MemberLock lockRowForUpdate(@Param("id") Long id);
 
   MemberLock lockRowForShare(@Param("id") Long id);

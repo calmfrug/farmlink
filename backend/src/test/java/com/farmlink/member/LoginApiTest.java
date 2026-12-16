@@ -20,6 +20,7 @@ import com.farmlink.support.SecurityTestSupport;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -35,10 +36,8 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
-import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
-@Transactional
 @Import(ProtectedProbe.class)
 class LoginApiTest extends IntegrationTestBase {
 
@@ -51,6 +50,11 @@ class LoginApiTest extends IntegrationTestBase {
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired SessionRegistry sessionRegistry;
   @Autowired Environment environment;
+
+  @AfterEach
+  void cleanUp() {
+    jdbc.update("DELETE FROM member WHERE email IN (?, ?)", EMAIL, "admin@farm.com");
+  }
 
   @Test
   @DisplayName("[MEM-02] ACTIVE USER가 올바른 비밀번호로 로그인하면 200 MemberMe이고 인증된 세션이 생긴다")
