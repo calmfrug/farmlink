@@ -5,8 +5,10 @@ import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.exception.BusinessException;
+import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.service.GradeService;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.function.ToLongFunction;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -70,7 +72,9 @@ public class DailyJobConfig {
   ItemWriter<Long> gradeWriter(
       GradeService gradeService,
       @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
-    return chunk -> chunk.forEach(id -> gradeService.recalculate(id, targetDate));
+    List<GradePolicy> policies = gradeService.findPoliciesHighestFirst();
+    return chunk ->
+        gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies);
   }
 
   @Bean

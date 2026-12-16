@@ -58,6 +58,14 @@
     SELECT id, member_type, status FROM member WHERE id = #{id} FOR UPDATE
   </select>
 
+  <select id="lockRowsForUpdateOrderById" resultType="com.farmlink.member.domain.MemberGradeLock">
+    SELECT id, member_type, status, grade_code, grade_locked_until
+    FROM member
+    WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
   <select id="lockRowForShare" resultType="com.farmlink.member.domain.MemberLock">
     SELECT id, member_type, status FROM member WHERE id = #{id} FOR SHARE
   </select>

@@ -2,10 +2,11 @@ package com.farmlink.grade.mapper;
 
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
+import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
-import com.farmlink.grade.domain.GradeStats;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -22,8 +23,8 @@ public interface GradeMapper {
       @Param("afterId") long afterId,
       @Param("limit") int limit);
 
-  GradeStats findStats(
-      @Param("memberId") Long memberId,
+  List<GradeMemberStats> findStatsByIds(
+      @Param("memberIds") Collection<Long> memberIds,
       @Param("targetDate") LocalDate targetDate,
       @Param("since") LocalDate since);
 

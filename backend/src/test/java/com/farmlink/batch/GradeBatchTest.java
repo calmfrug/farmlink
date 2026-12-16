@@ -2,6 +2,7 @@ package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -653,6 +654,43 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[GRD-02] 한 chunk에 승급, 강등, 유지, 지정 만료 전 회원이 섞여 있어도 각자의 등급이 회원 한 명씩 산정한 결과와 같고, 변경된 회원만 이력 1행을 갖는다")
+  void mixedChunkKeepsPerMemberOutcomes() {
+    long promoted = member("SPROUT");
+    completed(promoted, 3);
+    ratings(promoted, 3);
+    long demoted = member("BEST");
+    long kept = member("SPROUT");
+    long locked = member("GOOD");
+    lockUntil(locked, TARGET.plusDays(1));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(promoted)).isEqualTo("NORMAL");
+    assertThat(grade(demoted)).isEqualTo("SPROUT");
+    assertThat(grade(kept)).isEqualTo("SPROUT");
+    assertThat(grade(locked)).isEqualTo("GOOD");
+    assertThat(history(promoted)).hasSize(1);
+    assertThat(history(demoted)).hasSize(1);
+    assertThat(history(kept)).isEmpty();
+    assertThat(history(locked)).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 대상 회원이 여러 명이어도 등급 정책은 step에서 한 번만 읽고, 한 chunk의 회원은 한 번의 산정 호출로 처리된다")
+  void policiesAreReadOnceAndChunkIsRecalculatedTogether() {
+    List<Long> members = List.of(member("SPROUT"), member("SPROUT"), member("SPROUT"));
+
+    runAndWait(TARGET);
+
+    GradeService spied = spiedGradeService();
+    Mockito.verify(spied, Mockito.times(1)).findPoliciesHighestFirst();
+    Mockito.verify(spied, Mockito.times(1))
+        .recalculateAll(argThat(ids -> ids.containsAll(members)), any(), any());
+  }
+
+  @Test
+  @DisplayName(
       "[GRD-02] 대상 회원 3명 중 1명에서 recalculate가 BusinessException을 던지면 나머지 2명은 산정되고 GRADE Step은 COMPLETED, skip 수 1이며 그 회원 id와 오류 코드가 WARN 로그에 남는다")
   void businessExceptionIsSkippedAndLogged(CapturedOutput output) {
     long first = member("SPROUT");
@@ -663,7 +701,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     }
     doThrow(new BusinessException(ErrorCode.INVALID_STATE))
         .when(spiedGradeService())
-        .recalculate(eq(skipped), any());
+        .recalculateAll(argThat(ids -> ids.contains(skipped)), any(), any());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -690,7 +728,9 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
         .findRecalculateTargets(TARGET, 0L, 100);
     doReturn(List.of(101L)).when(spied).findRecalculateTargets(TARGET, 100L, 100);
     doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 101L, 100);
-    doThrow(new BusinessException(ErrorCode.INVALID_STATE)).when(spied).recalculate(any(), any());
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spied)
+        .recalculateAll(any(), any(), any());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -717,7 +757,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
               throw new DataAccessResourceFailureException("등급 산정 DB 오류");
             })
         .when(spiedGradeService())
-        .recalculate(eq(members.get(1)), any());
+        .recalculateAll(argThat(ids -> ids.contains(members.get(1))), any(), any());
 
     JobExecution failed = runAndWait(TARGET);
 

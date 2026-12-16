@@ -227,10 +227,10 @@ class PerfBaselineTest {
     }
 
     Map<String, Object> grade = new HashMap<>();
-    grade.put("memberId", viewerId);
+    grade.put("memberIds", List.of(viewerId));
     grade.put("targetDate", target);
     grade.put("since", target.minusDays(364));
-    query(c, "B/grade findStats one member", "GradeMapper.findStats", grade);
+    query(c, "B/grade findStatsByIds one member", "GradeMapper.findStatsByIds", grade);
   }
 
   private void query(Connection c, String label, String statement, Map<String, Object> params)

@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
@@ -75,6 +76,23 @@ class MemberLockMixedTest extends IntegrationTestBase {
 
           assertThat(locks).extracting(MemberLock::id).containsExactly(first, second);
           probe.assertShared("member", second);
+        });
+  }
+
+  @Test
+  @DisplayName("[GRD-02] lockForUpdate는 id 오름차순으로 모든 행을 FOR UPDATE로 잠그고 등급 정보를 함께 읽는다")
+  void lockForUpdateLocksEveryRowAndReadsGrade() {
+    first = MemberFixture.insert(jdbc, passwordEncoder, "lock1@farm.com", "USER", "ACTIVE");
+    second = MemberFixture.insert(jdbc, passwordEncoder, "lock2@farm.com", "USER", "ACTIVE");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          List<MemberGradeLock> locks = memberService.lockForUpdate(List.of(second, first));
+
+          assertThat(locks).extracting(MemberGradeLock::id).containsExactly(first, second);
+          assertThat(locks).extracting(MemberGradeLock::gradeCode).doesNotContainNull();
+          probe.assertExclusive("member", first);
+          probe.assertExclusive("member", second);
         });
   }
 }

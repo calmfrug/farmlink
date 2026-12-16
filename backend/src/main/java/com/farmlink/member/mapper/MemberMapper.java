@@ -2,6 +2,7 @@ package com.farmlink.member.mapper;
 
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberActivityRow;
+import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
@@ -9,6 +10,7 @@ import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -31,6 +33,8 @@ public interface MemberMapper {
   MemberLock lockRowForUpdate(@Param("id") Long id);
 
   MemberLock lockRowForShare(@Param("id") Long id);
+
+  List<MemberGradeLock> lockRowsForUpdateOrderById(@Param("ids") Collection<Long> ids);
 
   void updateProfile(
       @Param("id") Long id,
