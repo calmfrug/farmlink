@@ -7,3 +7,5 @@ springdoc:
 farmlink:
   batch:
     cron: "-"
+  push:
+    poll-ms: 86400000

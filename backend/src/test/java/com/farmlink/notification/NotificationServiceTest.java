@@ -95,7 +95,8 @@ class NotificationServiceTest {
       new NotificationService(
           mapper,
           outboxMapper,
-          new PushProperties(List.of("fcm.googleapis.com"), "vapid-key", 9),
+          new PushProperties(
+              List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120)),
           CLOCK);
 
   @ParameterizedTest

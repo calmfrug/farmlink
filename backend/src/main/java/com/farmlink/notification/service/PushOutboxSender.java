@@ -1,0 +1,137 @@
+package com.farmlink.notification.service;
+
+import com.farmlink.notification.PushProperties;
+import com.farmlink.notification.domain.NotificationOutboxSendRow;
+import com.farmlink.notification.domain.PushMessage;
+import com.farmlink.notification.domain.PushResult;
+import com.farmlink.notification.domain.PushTarget;
+import com.farmlink.notification.mapper.NotificationOutboxMapper;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.scheduling.annotation.Scheduled;
+
+public class PushOutboxSender {
+
+  private static final Logger log = LoggerFactory.getLogger(PushOutboxSender.class);
+  private static final int BATCH_SIZE = 50;
+  private static final int MAX_ERROR_LENGTH = 100;
+  private static final String TITLE = "farmlink";
+  private static final String URL = "/my/notifications";
+
+  private final NotificationOutboxMapper outboxMapper;
+  private final PushSubscriptionService subscriptionService;
+  private final PushChannel channel;
+  private final PushProperties properties;
+  private final Clock clock;
+
+  public PushOutboxSender(
+      NotificationOutboxMapper outboxMapper,
+      PushSubscriptionService subscriptionService,
+      PushChannel channel,
+      PushProperties properties,
+      Clock clock) {
+    this.outboxMapper = outboxMapper;
+    this.subscriptionService = subscriptionService;
+    this.channel = channel;
+    this.properties = properties;
+    this.clock = clock;
+  }
+
+  @Scheduled(
+      fixedDelayString = "${farmlink.push.poll-ms}",
+      initialDelayString = "${farmlink.push.poll-ms}")
+  public void sendPending() {
+    LocalDateTime now = now();
+    List<Long> ids = outboxMapper.findDuePendingIds(now, BATCH_SIZE);
+    for (Long id : ids) {
+      if (Thread.currentThread().isInterrupted()) {
+        break;
+      }
+      try {
+        process(id);
+      } catch (RuntimeException e) {
+        log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
+      }
+    }
+  }
+
+  private void process(Long id) {
+    NotificationOutboxSendRow row = outboxMapper.findSendRow(id);
+    if (row == null || !"PENDING".equals(row.status())) {
+      return;
+    }
+    if (row.message() == null || !"ACTIVE".equals(row.memberStatus())) {
+      outboxMapper.markSkipped(id, now());
+      return;
+    }
+    if (!subscriptionService.isPushEnabled(row.memberId())) {
+      outboxMapper.markSkipped(id, now());
+      return;
+    }
+    List<PushTarget> targets = subscriptionService.subscriptions(row.memberId());
+    if (targets.isEmpty()) {
+      outboxMapper.markSkipped(id, now());
+      return;
+    }
+    PushMessage message =
+        new PushMessage(TITLE, row.message(), "notification-" + row.notificationId(), URL);
+    boolean sent = false;
+    boolean retry = false;
+    String lastError = null;
+    for (PushTarget target : targets) {
+      PushResult result = send(target, message);
+      if (result.outcome() == PushResult.Outcome.SENT) {
+        sent = true;
+      } else if (result.outcome() == PushResult.Outcome.GONE) {
+        subscriptionService.unsubscribe(row.memberId(), target.endpoint());
+      } else {
+        retry = true;
+        lastError = result.error();
+      }
+    }
+    LocalDateTime writtenAt = now();
+    if (retry) {
+      handleRetry(row, writtenAt, lastError);
+      return;
+    }
+    if (sent) {
+      outboxMapper.markSent(id, writtenAt);
+    } else {
+      outboxMapper.markSkipped(id, writtenAt);
+    }
+  }
+
+  private PushResult send(PushTarget target, PushMessage message) {
+    try {
+      return channel.send(target, message);
+    } catch (Exception e) {
+      return PushResult.retry(e.getClass().getSimpleName());
+    }
+  }
+
+  private void handleRetry(NotificationOutboxSendRow row, LocalDateTime now, String lastError) {
+    int attempt = row.attemptCount() + 1;
+    String error = truncate(lastError);
+    if (attempt >= properties.retryMinutes().size() + 1) {
+      outboxMapper.markFailed(row.id(), attempt, error);
+      return;
+    }
+    LocalDateTime nextAttemptAt = now.plusMinutes(properties.retryMinutes().get(attempt - 1));
+    outboxMapper.markRetry(row.id(), attempt, nextAttemptAt, error);
+  }
+
+  private static String truncate(String value) {
+    if (value == null || value.length() <= MAX_ERROR_LENGTH) {
+      return value;
+    }
+    return value.substring(0, MAX_ERROR_LENGTH);
+  }
+
+  private LocalDateTime now() {
+    return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+  }
+}
