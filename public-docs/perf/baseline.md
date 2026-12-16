@@ -19,8 +19,8 @@
 | 공고 건수, 지역 + 기간 | 같은 인덱스 range 100 → m eq_ref | 202 | 599 | 0.3 | 1 |
 | 구직 글 목록(로그인) | p ref `idx_seeker_post_status_created` 9997 (Using temporary; Using filesort) → m eq_ref → b ALL(hash antijoin) | 313,343 | 654,738 | 206.8 | 20 |
 | 구직 글 건수(로그인) | p ref `idx_seeker_post_status_created` 9997 → m eq_ref → b ALL(hash antijoin) | 36,005 | 90,359 | 14.8 | 1 |
-| 지원자 목록, 지원 10건 공고 `appliedAt` | a ref `idx_job_application_job_post` 10 | 178 | 616 | 1.2 | 10 |
-| 지원자 목록, 같은 공고 `reliability` | 위와 같음 | 178 | 616 | 0.7 | 10 |
+| 지원자 목록, 지원 10건 공고 `appliedAt` | j const PRIMARY (Using filesort) → a ref `idx_job_application_job_post` 10 | 178 | 616 | 1.2 | 10 |
+| 지원자 목록, 같은 공고 `reliability` | j const PRIMARY (Using temporary; Using filesort) → a ref `idx_job_application_job_post` 10 | 178 | 616 | 0.7 | 10 |
 | 받은 제안 목록, 제안 3건 작업자 | o ref `idx_job_offer_worker` 3 (Using temporary; Using filesort) | 426 | 923 | 0.7 | 3 |
 
 - 구직 글 목록이 가장 크다. 계획에 `Using temporary; Using filesort`가 있고 Handler_read가 313,343이다. 건수 쿼리는 같은 후보를 읽어 36,005이고, 시드의 OPEN 구직 글은 18,000건이다(추정 rows 9,997은 실제와 다르다). 정렬이 `LIMIT 20` 전에 후보를 모두 읽고 행마다 작성자 통계 서브쿼리가 도는 것으로 읽힌다(Handler_read에서 한 추론이고 서브쿼리 실행 횟수는 재지 않았다).
