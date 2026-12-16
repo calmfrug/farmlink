@@ -52,8 +52,8 @@ const DETAIL = {
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
   regionName: '경북',
-  cropCode: 'APPLE',
-  cropName: '사과',
+  cropCode: 'FRUIT',
+  cropName: '과수',
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   firstWorkDate: '2099-12-10',
@@ -172,6 +172,23 @@ describe('공고 상세 /jobs/:id 표시', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[JOB-03] Given workDetail이 있는 공고 상세, When 렌더, Then "품목" 줄과 "세부 작업" 줄이 보인다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, workDetail: '사과 수확' }) }), 'guest');
+    await loaded();
+
+    expect(screen.getByText('품목')).toBeVisible();
+    expect(screen.getByText('세부 작업')).toBeVisible();
+    expect(screen.getByText('사과 수확')).toBeVisible();
+  });
+
+  it('[JOB-03] Given workDetail이 null인 공고 상세, When 렌더, Then "품목" 줄은 있고 "세부 작업" 줄은 없다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, workDetail: null }) }), 'guest');
+    await loaded();
+
+    expect(screen.getByText('품목')).toBeVisible();
+    expect(screen.queryByText('세부 작업')).not.toBeInTheDocument();
+  });
+
   it('[JOB-03] Given JobDetail, When 렌더, Then 4.5 표시 필드와 구인자 줄이 보이고 GET /api/members/{id}/profile은 부르지 않는다', async () => {
     const { fetchMock } = enter(detailApi(), 'guest');
     await loaded();
@@ -181,7 +198,7 @@ describe('공고 상세 /jobs/:id 표시', () => {
       Array.from(document.querySelectorAll('img')).map((img) => img.getAttribute('src')),
     ).toEqual(['/api/files/55', '/api/files/55', '/api/files/56']);
     expect(screen.getByText('경북')).toBeVisible();
-    expect(screen.getByText('사과')).toBeVisible();
+    expect(screen.getByText('과수')).toBeVisible();
     expect(screen.getByText('수확')).toBeVisible();
     expect(screen.getByText(DETAIL.address)).toBeVisible();
     expect(screen.getByText(DETAIL.description)).toBeVisible();

@@ -26,7 +26,7 @@ public final class JobFixture {
                   "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code,"
                       + " address, start_time, headcount, daily_wage, first_work_date,"
                       + " last_work_date, status, hidden_reason, cancel_reason, created_at,"
-                      + " updated_at) VALUES (?, '사과 수확 일손', '47', 'APPLE', 'HARVEST',"
+                      + " updated_at) VALUES (?, '사과 수확 일손', '47', 'FRUIT', 'HARVEST',"
                       + " '경북 안동시', '08:00', 3, 120000, ?, ?, ?, ?, ?, ?, ?)",
                   new String[] {"id"});
           ps.setLong(1, posterId);

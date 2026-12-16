@@ -505,6 +505,53 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] 지원이 없는 OPEN 공고의 세부 작업만 PATCH하면 200이고 null을 보내면 지워진다")
+  void updatesAndClearsWorkDetail() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"workDetail\":\" 드론 방제 \"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.workDetail").value("드론 방제"));
+    assertThat(column(id, "work_detail")).isEqualTo("드론 방제");
+
+    update(id, poster, "{\"workDetail\":null}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.workDetail").value(org.hamcrest.Matchers.nullValue()));
+    assertThat(column(id, "work_detail")).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 세부 작업이 상한을 1자 넘으면 400 INVALID_INPUT(workDetail)이다")
+  void workDetailTooLong() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"workDetail\":\"" + "가".repeat(31) + "\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDetail"));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-01] APPLIED 지원이 있는 공고와 OFFERED 제안이 있는 공고에 같은 workDetail을 PATCH하면 409 INVALID_STATE이고 설명만 PATCH하면 200이다")
+  void workDetailIsRestricted() throws Exception {
+    long applied = job("OPEN");
+    jdbc.update("UPDATE job_post SET work_detail = '소 백신접종' WHERE id = ?", applied);
+    ApplicationFixture.insert(jdbc, applied, workerId, "APPLIED");
+    long offered = job("OPEN");
+    jdbc.update("UPDATE job_post SET work_detail = '소 백신접종' WHERE id = ?", offered);
+    long seekerPostId =
+        SeekerPostFixture.insert(jdbc, workerId, "OPEN", created(), List.of(today.plusDays(10)));
+    JobOfferFixture.insert(jdbc, offered, seekerPostId, posterId, workerId, "OFFERED");
+
+    for (long id : new long[] {applied, offered}) {
+      update(id, poster, "{\"workDetail\":\"소 백신접종\"}")
+          .andExpect(status().isConflict())
+          .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+      update(id, poster, "{\"description\":\"설명만\"}").andExpect(status().isOk());
+    }
+  }
+
+  @Test
   @DisplayName("[JOB-01] 좌표가 NULL인 옛 공고의 제목만 PATCH하면 200이고 좌표는 NULL이며 두 좌표를 함께 PATCH하면 채워진다")
   void legacyJobWithoutLocation() throws Exception {
     long id = job("OPEN");

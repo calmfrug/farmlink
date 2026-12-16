@@ -3,6 +3,7 @@ package com.farmlink.job.dto;
 import static com.farmlink.job.dto.JobInputRules.REQUIRED;
 
 import com.farmlink.common.limits.LocationLimits;
+import com.farmlink.common.limits.WorkDetailLimits;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -49,4 +50,11 @@ public record JobCreateRequest(
     @NotNull(message = REQUIRED) @DailyWage Integer dailyWage,
     @Size(max = JobInputRules.DESCRIPTION_MAX, message = JobInputRules.DESCRIPTION_MESSAGE)
         String description,
-    @NotNull(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> workDates) {}
+    @Size(max = WorkDetailLimits.WORK_DETAIL_MAX, message = WorkDetailLimits.WORK_DETAIL_MESSAGE)
+        String workDetail,
+    @NotNull(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> workDates) {
+
+  public JobCreateRequest {
+    workDetail = WorkDetailLimits.normalize(workDetail);
+  }
+}

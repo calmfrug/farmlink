@@ -18,7 +18,7 @@ vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   REGION: [{ code: '47', codeName: '경북' }],
-  CROP: [{ code: 'APPLE', codeName: '사과' }],
+  CROP: [{ code: 'FRUIT', codeName: '과수' }],
   WORK_TYPE: [{ code: 'HARVEST', codeName: '수확' }],
 };
 
@@ -34,8 +34,8 @@ function job(overrides: { id: number; title: string; distanceKm: number | null }
   return {
     regionCode: '47',
     regionName: '경북',
-    cropCode: 'APPLE',
-    cropName: '사과',
+    cropCode: 'FRUIT',
+    cropName: '과수',
     workTypeCode: 'HARVEST',
     workTypeName: '수확',
     firstWorkDate: '2026-12-10',

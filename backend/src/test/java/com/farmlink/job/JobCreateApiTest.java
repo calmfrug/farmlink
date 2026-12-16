@@ -437,11 +437,77 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.latitude").value(36.123457));
   }
 
+  @Test
+  @DisplayName("[JOB-01] 축산 공고를 세부 작업과 함께 등록하면 201이고 상세와 목록에 세부 작업이 있다")
+  void createsLivestockJobWithWorkDetail() throws Exception {
+    Map<String, Object> fields = fields();
+    fields.put("cropCode", "LIVESTOCK");
+    fields.put("workTypeCode", "LIVESTOCK_CARE");
+    fields.put("workDetail", "소 백신접종");
+    String response =
+        create(json.writeValueAsString(fields))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.cropName").value("축산"))
+            .andExpect(jsonPath("$.workDetail").value("소 백신접종"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String id = com.jayway.jsonpath.JsonPath.read(response, "$.id").toString();
+
+    mockMvc
+        .perform(get("/api/jobs/" + id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.workDetail").value("소 백신접종"));
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(jsonPath("$.content[0].workDetail").value("소 백신접종"));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 세부 작업을 빠뜨리거나 공백만 넣으면 201이고 null이다")
+  void blankWorkDetailIsNull() throws Exception {
+    create(body())
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workDetail").value(org.hamcrest.Matchers.nullValue()));
+    create(body("workDetail", "   "))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workDetail").value(org.hamcrest.Matchers.nullValue()));
+    assertThat(jdbc.queryForList("SELECT work_detail FROM job_post WHERE work_detail IS NOT NULL"))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 세부 작업의 앞뒤 공백은 지우고 저장한다")
+  void stripsWorkDetail() throws Exception {
+    create(body("workDetail", "  드론 방제 "))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.workDetail").value("드론 방제"));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 세부 작업이 상한과 같으면 201이고 1자 넘으면 400 INVALID_INPUT(workDetail)이다")
+  void workDetailLength() throws Exception {
+    create(body("workDetail", "가".repeat(30))).andExpect(status().isCreated());
+    create(body("workDetail", "가".repeat(31)))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("workDetail"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("세부 작업은 30자 이하로 입력하세요."));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 사용 안 함이 된 옛 품목 코드 APPLE로 등록하면 400 INVALID_INPUT(cropCode)이다")
+  void oldCropCodeIsRejected() throws Exception {
+    create(body("cropCode", "APPLE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("cropCode"));
+  }
+
   private void insertJob(String status) {
     jdbc.update(
         "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address,"
             + " start_time, headcount, daily_wage, first_work_date, last_work_date,"
-            + " status, created_at, updated_at) VALUES (?, '사과 수확 일손', '47', 'APPLE', 'HARVEST',"
+            + " status, created_at, updated_at) VALUES (?, '사과 수확 일손', '47', 'FRUIT', 'HARVEST',"
             + " '경북 안동시', '08:00', 3, 120000, ?, ?, ?, NOW(), NOW())",
         userId,
         today.plusDays(2),
@@ -461,7 +527,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     Map<String, Object> fields = new LinkedHashMap<>();
     fields.put("title", "사과 수확 일손 구합니다");
     fields.put("regionCode", "47");
-    fields.put("cropCode", "APPLE");
+    fields.put("cropCode", "FRUIT");
     fields.put("workTypeCode", "HARVEST");
     fields.put("address", "경북 안동시 임동면 사과로 12");
     fields.put("latitude", 36.567890);

@@ -14,7 +14,7 @@ FROM seq;
 
 INSERT INTO job_post
     (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,
-     start_time, headcount, daily_wage, first_work_date, last_work_date, status,
+     start_time, headcount, daily_wage, work_detail, first_work_date, last_work_date, status,
      completed_at, created_at, updated_at)
 WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 10000),
      post AS (
@@ -32,14 +32,15 @@ SELECT (SELECT MIN(id) FROM member WHERE email LIKE 'perf-poster%') + n % 1000,
        CONCAT('성능 확인 공고 ', n),
        ELT(n % 17 + 1, '11', '26', '27', '28', '29', '30', '31', '36', '41', '51', '43', '44',
            '52', '46', '47', '48', '50'),
-       ELT(n % 10 + 1, 'APPLE', 'PEAR', 'TANGERINE', 'STRAWBERRY', 'PEPPER', 'CABBAGE', 'GARLIC',
-           'ONION', 'RICE', 'ETC'),
-       ELT(n % 6 + 1, 'HARVEST', 'SOW_PLANT', 'THINNING', 'WEEDING', 'PACKING', 'ETC'),
+       ELT(n % 6 + 1, 'FRUIT', 'VEGETABLE', 'GRAIN', 'SPECIAL', 'LIVESTOCK', 'ETC'),
+       ELT(n % 10 + 1, 'HARVEST', 'SOW_PLANT', 'THINNING', 'WEEDING', 'PACKING', 'PEST_CONTROL',
+           'MACHINE', 'LIVESTOCK_CARE', 'FACILITY', 'ETC'),
        '성능 확인용 주소',
        CASE WHEN n % 10 = 0 THEN NULL ELSE ROUND(33.0 + RAND() * 5.7, 6) END,
        CASE WHEN n % 10 = 0 THEN NULL ELSE ROUND(124.5 + RAND() * 7.5, 6) END,
        '08:00:00',
        n % 10 + 1, 100000 + (n % 50) * 1000,
+       CASE WHEN n % 3 = 0 THEN CONCAT('세부 작업 ', n) END,
        CASE WHEN status IN ('CLOSED', 'COMPLETED') THEN CURDATE() - INTERVAL (n % 60 + 3) DAY
             ELSE CURDATE() + INTERVAL (n % 60 + 1) DAY END,
        CASE WHEN status IN ('CLOSED', 'COMPLETED') THEN CURDATE() - INTERVAL (n % 60 + 3 - n % 3) DAY

@@ -66,6 +66,7 @@ function valuesOf(job: JobDetail): JobFormValues {
     regionCode: job.regionCode ?? '',
     cropCode: job.cropCode ?? '',
     workTypeCode: job.workTypeCode ?? '',
+    workDetail: job.workDetail ?? '',
     address: job.address ?? '',
     latitude: job.latitude ?? null,
     longitude: job.longitude ?? null,
@@ -98,6 +99,10 @@ function changedFields(
   }
   if (restricted) {
     return body;
+  }
+  const workDetail = values.workDetail.trim();
+  if (workDetail !== initial.workDetail) {
+    body.workDetail = workDetail === '' ? null : workDetail;
   }
   for (const key of TEXT_FIELDS) {
     if (values[key] !== initial[key]) {

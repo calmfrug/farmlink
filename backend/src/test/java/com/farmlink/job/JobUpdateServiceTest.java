@@ -210,7 +210,7 @@ class JobUpdateServiceTest {
     verify(post)
         .applyEdit(
             any(), any(), any(), any(), any(), any(), any(), any(), anyInt(), anyInt(), any(),
-            any(), any(), eq(NOW));
+            any(), any(), any(), eq(NOW));
   }
 
   private void assertInvalidState(JobUpdateRequest request) {
@@ -224,7 +224,7 @@ class JobUpdateServiceTest {
     return Stream.of(
         Arguments.of("title", "새 제목입니다"),
         Arguments.of("regionCode", "11"),
-        Arguments.of("cropCode", "PEAR"),
+        Arguments.of("cropCode", "VEGETABLE"),
         Arguments.of("workTypeCode", "WEEDING"),
         Arguments.of("address", "경북 영주시"),
         Arguments.of("latitude", new BigDecimal("35.1")),
@@ -232,6 +232,7 @@ class JobUpdateServiceTest {
         Arguments.of("startTime", LocalTime.of(7, 0)),
         Arguments.of("headcount", 4),
         Arguments.of("dailyWage", 130000),
+        Arguments.of("workDetail", "소 백신접종"),
         Arguments.of("workDates", List.of(TODAY.plusDays(20))));
   }
 
@@ -248,6 +249,7 @@ class JobUpdateServiceTest {
     PatchField<Integer> headcount = PatchField.absent();
     PatchField<Integer> wage = PatchField.absent();
     PatchField<String> description = PatchField.absent();
+    PatchField<String> workDetail = PatchField.absent();
     PatchField<List<LocalDate>> workDates = PatchField.absent();
     switch (field) {
       case "title" -> title = PatchField.of((String) value);
@@ -261,6 +263,7 @@ class JobUpdateServiceTest {
       case "headcount" -> headcount = PatchField.of((Integer) value);
       case "dailyWage" -> wage = PatchField.of((Integer) value);
       case "description" -> description = PatchField.of((String) value);
+      case "workDetail" -> workDetail = PatchField.of((String) value);
       case "workDates" -> workDates = PatchField.of((List<LocalDate>) value);
       default -> throw new IllegalArgumentException(field);
     }
@@ -276,6 +279,7 @@ class JobUpdateServiceTest {
         headcount,
         wage,
         description,
+        workDetail,
         workDates);
   }
 }

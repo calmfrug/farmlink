@@ -14,6 +14,7 @@ public record JobDetailRow(
     String cropName,
     String workTypeCode,
     String workTypeName,
+    String workDetail,
     String address,
     BigDecimal latitude,
     BigDecimal longitude,

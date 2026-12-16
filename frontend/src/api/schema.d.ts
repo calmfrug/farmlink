@@ -1694,6 +1694,7 @@ export interface components {
             startTime: string;
             title: string;
             workDates: string[];
+            workDetail?: string;
             workTypeCode: string;
         };
         JobDetail: {
@@ -1746,6 +1747,7 @@ export interface components {
             workDates: string[];
             /** Format: int32 */
             workDayCount: number;
+            workDetail?: string | null;
             workTypeCode: string;
             workTypeName: string;
         };
@@ -1886,6 +1888,7 @@ export interface components {
             title: string;
             /** Format: int32 */
             workDayCount: number;
+            workDetail?: string | null;
             workTypeCode: string;
             workTypeName: string;
         };
@@ -1904,6 +1907,7 @@ export interface components {
             startTime?: string | null;
             title?: string | null;
             workDates?: string[] | null;
+            workDetail?: string | null;
             workTypeCode?: string | null;
         };
         LoginRequest: {

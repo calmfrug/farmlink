@@ -12,6 +12,7 @@ public record JobSummaryRow(
     String cropName,
     String workTypeCode,
     String workTypeName,
+    String workDetail,
     LocalDate firstWorkDate,
     LocalDate lastWorkDate,
     int workDayCount,

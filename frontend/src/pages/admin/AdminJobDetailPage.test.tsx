@@ -18,7 +18,7 @@ const DETAIL = {
   title: '사과 수확 일손 구합니다',
   status: 'OPEN',
   regionName: '경북',
-  cropName: '사과',
+  cropName: '과수',
   workTypeName: '수확',
   address: '경북 안동시 길안면 1',
   description: '사과 따기',

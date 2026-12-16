@@ -40,6 +40,7 @@ export function JobRow({ job }: { job: JobCard }) {
               <Text color="secondary">{job.regionName ?? '-'}</Text>
               <Text color="secondary">{job.cropName ?? '-'}</Text>
               <Text color="secondary">{job.workTypeName ?? '-'}</Text>
+              {job.workDetail != null && <Text color="secondary">{job.workDetail}</Text>}
             </HStack>
             <HStack gap={3} wrap="wrap" align="center">
               <Text size="lg" weight="bold" color="accent" hasTabularNumbers>

@@ -73,7 +73,7 @@ class CoreFlowIntegrationTest extends SpyBeansIntegrationTestBase {
                 post("/api/jobs"),
                 poster,
                 """
-                {"title":"핵심 흐름 공고","regionCode":"47","cropCode":"APPLE","workTypeCode":"HARVEST",
+                {"title":"핵심 흐름 공고","regionCode":"47","cropCode":"FRUIT","workTypeCode":"HARVEST",
                  "address":"경북 영주시 테스트로 1","latitude":36.8,"longitude":128.6,"startTime":"08:00",
                  "headcount":1,"dailyWage":100000,"workDates":["2031-04-05"]}
                 """)

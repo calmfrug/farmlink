@@ -33,8 +33,8 @@ class CommonCodeApiTest extends IntegrationTestBase {
       delimiter = '|',
       value = {
         "REGION|11:서울,26:부산,27:대구,28:인천,29:광주,30:대전,31:울산,36:세종,41:경기,51:강원,43:충북,44:충남,52:전북,46:전남,47:경북,48:경남,50:제주",
-        "CROP|APPLE:사과,PEAR:배,TANGERINE:감귤,STRAWBERRY:딸기,PEPPER:고추,CABBAGE:배추,GARLIC:마늘,ONION:양파,RICE:벼,ETC:기타",
-        "WORK_TYPE|HARVEST:수확,SOW_PLANT:파종·정식,THINNING:적과·순지르기,WEEDING:제초,PACKING:포장·선별,ETC:기타",
+        "CROP|FRUIT:과수,VEGETABLE:채소,GRAIN:식량작물,SPECIAL:특용작물,LIVESTOCK:축산,ETC:기타",
+        "WORK_TYPE|HARVEST:수확,SOW_PLANT:파종·정식,THINNING:적과·순지르기,WEEDING:제초,PACKING:포장·선별,PEST_CONTROL:방제,MACHINE:농기계·드론 작업,LIVESTOCK_CARE:가축 관리,FACILITY:시설 작업,ETC:기타",
         "REPORT_REASON|NO_SHOW:노쇼,UNPAID:임금 미지급,ABUSE:폭언,FAKE_POST:허위 공고,BAD_POST:부적절한 글,ETC:기타"
       })
   @DisplayName("[ADM-01] 비로그인이 코드를 조회하면 초기 데이터가 표 순서대로 온다")
@@ -66,32 +66,33 @@ class CommonCodeApiTest extends IntegrationTestBase {
 
     assertThat(groups)
         .containsExactlyInAnyOrder(
-            "REGION:지역:Y", "CROP:작물:Y", "WORK_TYPE:작업 종류:Y", "REPORT_REASON:신고 사유:Y");
+            "REGION:지역:Y", "CROP:품목:Y", "WORK_TYPE:작업 종류:Y", "REPORT_REASON:신고 사유:Y");
   }
 
   @Test
   @DisplayName("[ADM-01] 사용 안 함 코드는 목록에 없다")
   void inactiveCodeIsHidden() throws Exception {
-    jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'CROP' AND code = 'PEAR'");
+    jdbc.update(
+        "UPDATE common_code SET use_yn = 'N' WHERE group_code = 'CROP' AND code = 'VEGETABLE'");
 
     mockMvc
         .perform(get("/api/codes/CROP"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[*].code", not(hasItem("PEAR"))))
-        .andExpect(jsonPath("$", hasSize(9)));
+        .andExpect(jsonPath("$[*].code", not(hasItem("VEGETABLE"))))
+        .andExpect(jsonPath("$", hasSize(5)));
   }
 
   @Test
   @DisplayName("[ADM-01] 목록은 sort_order 순이다")
   void listFollowsSortOrder() throws Exception {
     jdbc.update(
-        "UPDATE common_code SET sort_order = CASE code WHEN 'APPLE' THEN 2 ELSE 1 END"
-            + " WHERE group_code = 'CROP' AND code IN ('APPLE', 'PEAR')");
+        "UPDATE common_code SET sort_order = CASE code WHEN 'FRUIT' THEN 2 ELSE 1 END"
+            + " WHERE group_code = 'CROP' AND code IN ('FRUIT', 'VEGETABLE')");
 
     mockMvc
         .perform(get("/api/codes/CROP"))
-        .andExpect(jsonPath("$[0].code").value("PEAR"))
-        .andExpect(jsonPath("$[1].code").value("APPLE"));
+        .andExpect(jsonPath("$[0].code").value("VEGETABLE"))
+        .andExpect(jsonPath("$[1].code").value("FRUIT"));
   }
 
   @Test

@@ -26,16 +26,16 @@ class CommonCodeServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[ADM-01] 사용 중인 코드는 requireActive를 통과한다")
   void activeCodePasses() {
-    assertThatCode(() -> service.requireActive("CROP", "APPLE", "cropCode"))
+    assertThatCode(() -> service.requireActive("CROP", "FRUIT", "cropCode"))
         .doesNotThrowAnyException();
   }
 
   @Test
   @DisplayName("[ADM-01] 사용 안 함 코드는 400 INVALID_INPUT이다")
   void inactiveCodeFails() {
-    disableCode("APPLE");
+    disableCode("FRUIT");
 
-    assertInvalidCropCode("APPLE");
+    assertInvalidCropCode("FRUIT");
   }
 
   @ParameterizedTest
@@ -50,7 +50,7 @@ class CommonCodeServiceTest extends IntegrationTestBase {
   void inactiveGroupFails() {
     disableCropGroup();
 
-    assertInvalidCropCode("APPLE");
+    assertInvalidCropCode("FRUIT");
   }
 
   @Test
@@ -58,15 +58,15 @@ class CommonCodeServiceTest extends IntegrationTestBase {
   void findNameIgnoresGroupUseYn() {
     disableCropGroup();
 
-    assertThat(service.findNameIncludingInactive("CROP", "APPLE")).isEqualTo("사과");
+    assertThat(service.findNameIncludingInactive("CROP", "FRUIT")).isEqualTo("과수");
   }
 
   @Test
   @DisplayName("[ADM-01] 사용 안 함 코드도 findNameIncludingInactive는 이름을 준다")
   void findNameIgnoresCodeUseYn() {
-    disableCode("APPLE");
+    disableCode("FRUIT");
 
-    assertThat(service.findNameIncludingInactive("CROP", "APPLE")).isEqualTo("사과");
+    assertThat(service.findNameIncludingInactive("CROP", "FRUIT")).isEqualTo("과수");
   }
 
   private void assertInvalidCropCode(String code) {

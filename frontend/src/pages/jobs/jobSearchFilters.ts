@@ -16,7 +16,7 @@ export type LoadedCodes = Record<CodeKey, CodeOption[]>;
 
 export const CODE_LABELS: Readonly<Record<CodeKey, string>> = {
   regionCode: '지역',
-  cropCode: '작물',
+  cropCode: '품목',
   workTypeCode: '작업 종류',
 };
 

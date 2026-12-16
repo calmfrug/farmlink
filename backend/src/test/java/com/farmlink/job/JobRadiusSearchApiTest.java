@@ -138,7 +138,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     long match = at(posterId, "OPEN", offset(1.0, 1.0));
     String[] updates = {
       "region_code = '11'",
-      "crop_code = 'PEAR'",
+      "crop_code = 'VEGETABLE'",
       "work_type_code = 'PRUNING'",
       "last_work_date = DATE '2020-01-01', first_work_date = DATE '2020-01-01'",
       "daily_wage = 50000",
@@ -157,7 +157,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("lng", "127.0")
                 .param("radiusKm", "10")
                 .param("regionCode", "47")
-                .param("cropCode", "APPLE")
+                .param("cropCode", "FRUIT")
                 .param("workTypeCode", "HARVEST")
                 .param("dateFrom", D.toString())
                 .param("dateTo", D.toString())

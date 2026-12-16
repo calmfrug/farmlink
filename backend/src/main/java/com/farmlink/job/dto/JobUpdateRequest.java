@@ -7,6 +7,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.limits.LocationLimits;
+import com.farmlink.common.limits.WorkDetailLimits;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -26,6 +27,7 @@ public record JobUpdateRequest(
     PatchField<Integer> headcount,
     PatchField<Integer> dailyWage,
     PatchField<String> description,
+    PatchField<String> workDetail,
     PatchField<List<LocalDate>> workDates) {
 
   private static final DailyWage.Validator DAILY_WAGE = new DailyWage.Validator();
@@ -42,6 +44,7 @@ public record JobUpdateRequest(
     headcount = headcount == null ? PatchField.absent() : headcount;
     dailyWage = dailyWage == null ? PatchField.absent() : dailyWage;
     description = description == null ? PatchField.absent() : description;
+    workDetail = normalized(workDetail);
     workDates = workDates == null ? PatchField.absent() : workDates;
   }
 
@@ -64,6 +67,7 @@ public record JobUpdateRequest(
         && startTime.isAbsent()
         && headcount.isAbsent()
         && dailyWage.isAbsent()
+        && workDetail.isAbsent()
         && workDates.isAbsent());
   }
 
@@ -107,6 +111,9 @@ public record JobUpdateRequest(
     if (description.isValue() && description.value().length() > JobInputRules.DESCRIPTION_MAX) {
       errors.add(new FieldError("description", JobInputRules.DESCRIPTION_MESSAGE));
     }
+    if (workDetail.isValue() && workDetail.value().length() > WorkDetailLimits.WORK_DETAIL_MAX) {
+      errors.add(new FieldError("workDetail", WorkDetailLimits.WORK_DETAIL_MESSAGE));
+    }
     requireValue(workDates, "workDates", errors);
     if (workDates.isValue()) {
       List<LocalDate> dates = workDates.value();
@@ -120,6 +127,13 @@ public record JobUpdateRequest(
       throw new BusinessException(
           ErrorCode.INVALID_INPUT, ErrorCode.INVALID_INPUT.message(), errors);
     }
+  }
+
+  private static PatchField<String> normalized(PatchField<String> field) {
+    if (field == null) {
+      return PatchField.absent();
+    }
+    return field.isValue() ? PatchField.of(WorkDetailLimits.normalize(field.value())) : field;
   }
 
   private static void requireText(PatchField<String> field, String name, List<FieldError> errors) {

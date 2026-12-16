@@ -9,10 +9,10 @@ SET @poster = (SELECT id FROM member WHERE email = 'e2e-seed-offer-poster@exampl
 SET @seeker = (SELECT id FROM member WHERE email = 'e2e-seed-offer-seeker@example.com');
 
 INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time,
-                      headcount, daily_wage, description, first_work_date, last_work_date,
+                      headcount, daily_wage, work_detail, description, first_work_date, last_work_date,
                       status, created_at, updated_at)
-VALUES (@poster, '제안용 모집 공고', '47', 'APPLE', 'HARVEST', '경북 영주시 제안로 1', '08:00:00',
-        1, 100000, NULL, CURDATE() + INTERVAL 20 DAY, CURDATE() + INTERVAL 20 DAY,
+VALUES (@poster, '제안용 모집 공고', '47', 'FRUIT', 'HARVEST', '경북 영주시 제안로 1', '08:00:00',
+        1, 100000, '사과 수확', NULL, CURDATE() + INTERVAL 20 DAY, CURDATE() + INTERVAL 20 DAY,
         'OPEN', NOW(), NOW());
 SET @job = LAST_INSERT_ID();
 

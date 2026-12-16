@@ -84,11 +84,11 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
     long match = job(posterId, "OPEN", 1, D, D);
     long otherCrop = job(posterId, "OPEN", 2, D, D);
     long otherWork = job(posterId, "OPEN", 3, D, D);
-    jdbc.update("UPDATE job_post SET crop_code = 'PEAR' WHERE id = ?", otherCrop);
+    jdbc.update("UPDATE job_post SET crop_code = 'VEGETABLE' WHERE id = ?", otherCrop);
     jdbc.update("UPDATE job_post SET work_type_code = 'PRUNING' WHERE id = ?", otherWork);
 
     mockMvc
-        .perform(get("/api/jobs").param("cropCode", "APPLE").param("workTypeCode", "HARVEST"))
+        .perform(get("/api/jobs").param("cropCode", "FRUIT").param("workTypeCode", "HARVEST"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) match)));
@@ -101,7 +101,8 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
     long match2 = job(posterId, "OPEN", 2, D, D);
     long wrongRegion = job(posterId, "OPEN", 3, D, D);
     long wrongCrop = job(posterId, "OPEN", 4, D, D);
-    jdbc.update("UPDATE job_post SET region_code = '11', crop_code = 'PEAR' WHERE id = ?", match2);
+    jdbc.update(
+        "UPDATE job_post SET region_code = '11', crop_code = 'VEGETABLE' WHERE id = ?", match2);
     jdbc.update("UPDATE job_post SET region_code = '26' WHERE id = ?", wrongRegion);
     jdbc.update("UPDATE job_post SET crop_code = 'GRAPE' WHERE id = ?", wrongCrop);
 
@@ -109,7 +110,7 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
         .perform(
             get("/api/jobs")
                 .param("regionCode", "47,11")
-                .param("cropCode", "APPLE", "PEAR")
+                .param("cropCode", "FRUIT", "VEGETABLE")
                 .param("workTypeCode", "HARVEST"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(2))

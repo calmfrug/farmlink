@@ -2,7 +2,7 @@ import type { CodeGroup } from '../../api/hooks/useCodes';
 
 export const CODE_GROUPS: Readonly<Record<CodeGroup, string>> = {
   REGION: '지역',
-  CROP: '작물',
+  CROP: '품목',
   WORK_TYPE: '작업 종류',
   REPORT_REASON: '신고 사유',
 };

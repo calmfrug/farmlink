@@ -93,6 +93,37 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 세부 작업에만 검색어가 있는 공고는 all·content 검색에 나오고 title 검색에는 나오지 않으며 건수도 맞다")
+  void workDetailIsSearchedByAllAndContent() throws Exception {
+    long id = job(plainPosterId, "일손 구합니다 급해요");
+    jdbc.update("UPDATE job_post SET work_detail = '드론 방제' WHERE id = ?", id);
+
+    for (String searchType : new String[] {"all", "content"}) {
+      mockMvc
+          .perform(get("/api/jobs").param("keyword", "드론").param("searchType", searchType))
+          .andExpect(jsonPath("$.totalElements").value(1))
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
+    }
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "드론").param("searchType", "title"))
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 품목이 FRUIT인 공고와 LIVESTOCK인 공고에서 cropCode=LIVESTOCK이면 축산 공고만 온다")
+  void cropCodeFilterMatchesLivestock() throws Exception {
+    long fruit = job(plainPosterId, "과수 일손 구합니다");
+    long livestock = job(plainPosterId, "축산 일손 구합니다");
+    jdbc.update("UPDATE job_post SET crop_code = 'LIVESTOCK' WHERE id = ?", livestock);
+
+    mockMvc
+        .perform(get("/api/jobs").param("cropCode", "LIVESTOCK"))
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) livestock)));
+  }
+
+  @Test
   @DisplayName("[JOB-03] 검색어에 맞지만 지역이 다른 공고는 keyword와 regionCode를 함께 주면 나오지 않고 건수도 맞다")
   void keywordCombinesWithRegionCode() throws Exception {
     long gyeongbuk = job(plainPosterId, "샤인머스캣 수확");

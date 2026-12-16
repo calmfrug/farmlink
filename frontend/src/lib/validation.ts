@@ -149,6 +149,11 @@ export const descriptionRule: Rule<string> = (value) =>
     ? fill('설명은 {DESCRIPTION_MAX}자 이하로 입력하세요.')
     : null;
 
+export const workDetailRule: Rule<string> = (value) =>
+  value.trim().length > LIMITS.WORK_DETAIL_MAX
+    ? fill('세부 작업은 {WORK_DETAIL_MAX}자 이하로 입력하세요.')
+    : null;
+
 export const headcountRule: Rule<string> = (value) =>
   intInRange(value, LIMITS.HEADCOUNT_MIN, LIMITS.HEADCOUNT_MAX)
     ? null

@@ -37,7 +37,7 @@ const PHOTO_FAILED_TOAST = '사진 1장을 올리지 못했어요. 수정 화면
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   '/api/codes/REGION': [{ code: '47', codeName: '경북' }],
-  '/api/codes/CROP': [{ code: 'APPLE', codeName: '사과' }],
+  '/api/codes/CROP': [{ code: 'FRUIT', codeName: '과수' }],
   '/api/codes/WORK_TYPE': [{ code: 'HARVEST', codeName: '수확' }],
 };
 
@@ -46,8 +46,8 @@ const CREATED = {
   title: '사과 수확 일손 구합니다',
   regionCode: '47',
   regionName: '경북',
-  cropCode: 'APPLE',
-  cropName: '사과',
+  cropCode: 'FRUIT',
+  cropName: '과수',
   workTypeCode: 'HARVEST',
   workTypeName: '수확',
   firstWorkDate: '2026-12-15',
@@ -120,7 +120,7 @@ function setupUser(): UserEvent {
 
 async function loaded(): Promise<void> {
   await screen.findByRole('combobox', { name: '지역' });
-  await screen.findByRole('combobox', { name: '작물' });
+  await screen.findByRole('combobox', { name: '품목' });
   await screen.findByRole('combobox', { name: '작업 종류' });
 }
 
@@ -147,7 +147,7 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
 async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), CREATED.title);
   await pickOption(user, '지역', '경북');
-  await pickOption(user, '작물', '사과');
+  await pickOption(user, '품목', '과수');
   await pickOption(user, '작업 종류', '수확');
   await user.type(screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
@@ -236,7 +236,7 @@ describe('공고 등록 /jobs/new', () => {
     expect(createBodies(fetchMock)[0]).toEqual({
       title: CREATED.title,
       regionCode: '47',
-      cropCode: 'APPLE',
+      cropCode: 'FRUIT',
       workTypeCode: 'HARVEST',
       address: CREATED.address,
       latitude: 36.56789,
@@ -247,6 +247,75 @@ describe('공고 등록 /jobs/new', () => {
       dailyWage: 120000,
       description: '점심 제공',
     });
+  });
+
+  it('[JOB-01] Given 공고 등록 폼, When 렌더, Then "품목" 선택과 "세부 작업" 입력, 안내 문구, 글자 수 0/30이 보인다', async () => {
+    enter();
+    await loaded();
+
+    const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
+    expect(input).toBeVisible();
+    expect(input).toHaveAccessibleDescription(
+      '품목과 작업을 구체적으로 적어요. 예: 사과 수확, 소 백신접종, 드론 방제',
+    );
+    expect(screen.getByText('0/30')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 세부 작업에 상한보다 1자 긴 글, When 포커스가 빠짐, Then 오류 문구가 보이고 [등록]해도 요청을 보내지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+
+    const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
+    await user.type(input, '가'.repeat(31));
+    await user.tab();
+
+    expect(input).toHaveAccessibleDescription('세부 작업은 30자 이하로 입력하세요.');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    expect(createBodies(fetchMock)).toHaveLength(0);
+  });
+
+  it('[JOB-01] Given 세부 작업을 적은 폼과 비운 폼, When [등록], Then 본문에 각각 workDetail이 있고 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    await user.type(screen.getByLabelText(/^세부 작업(\(선택\))?$/), '  사과 수확 ');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toMatchObject({ workDetail: '사과 수확' });
+  });
+
+  it('[JOB-01] Given 세부 작업을 비운 폼, When [등록], Then 본문에 workDetail이 없다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).not.toHaveProperty('workDetail');
+  });
+
+  it('[JOB-01] Given 서버가 400(field workDetail)을 돌려줌, When 등록, Then 세부 작업 입력 아래에 서버 메시지가 보인다', async () => {
+    const user = setupUser();
+    enter(
+      newJobApi({
+        create: failure(400, 'INVALID_INPUT', [
+          { field: 'workDetail', message: '세부 작업은 30자 이하로 입력하세요.' },
+        ]),
+      }),
+    );
+    await loaded();
+    await fillAll(user);
+    await user.type(screen.getByLabelText(/^세부 작업(\(선택\))?$/), '소 백신접종');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() =>
+      expect(screen.getByLabelText(/^세부 작업(\(선택\))?$/)).toHaveAccessibleDescription(
+        '세부 작업은 30자 이하로 입력하세요.',
+      ),
+    );
   });
 
   it('[JOB-01] Given 공고 등록 폼, When 주소 검색어를 넣고 [검색]해 결과를 고름, Then 핀과 좌표가 그 점이고 address 입력이 비어 있었다면 그 주소로 채워진다', async () => {
@@ -423,7 +492,7 @@ describe('공고 등록 /jobs/new', () => {
     for (const label of [
       '제목',
       '지역',
-      '작물',
+      '품목',
       '작업 종류',
       '주소',
       '시작 시간',
