@@ -34,9 +34,9 @@ describe('FilterChips', () => {
 
   it('(ID 없음) Given 다중 선택, When 옵션을 고름, Then 옵션 순서대로 선택 목록을 알린다', async () => {
     const onChange = vi.fn();
-    render(<MultiChips label="작물" options={options} selected={['C']} onChange={onChange} />);
+    render(<MultiChips label="품목" options={options} selected={['C']} onChange={onChange} />);
 
-    await toggleOption(userEvent.setup(), '작물', '사과');
+    await toggleOption(userEvent.setup(), '품목', '사과');
 
     expect(onChange).toHaveBeenCalledWith(['A', 'C']);
   });

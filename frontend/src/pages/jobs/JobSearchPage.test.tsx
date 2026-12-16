@@ -237,21 +237,25 @@ describe('일자리 찾기 /jobs', () => {
     expect(screen.queryByRole('combobox', { name: /^작물/ })).not.toBeInTheDocument();
   });
 
-  it('[JOB-03] Given workDetail이 "사과 수확"인 공고와 null인 공고, When 목록 렌더, Then 첫 행에는 작업 종류 뒤에 세부 작업이 보이고 둘째 행에는 없다', async () => {
+  it('[JOB-03] Given workDetail이 "전정 작업"인 공고와 null인 공고, When 목록 렌더, Then 첫 행에는 작업 종류 뒤에 세부 작업이 보이고 둘째 행에는 없다', async () => {
     const second = { ...JOB, id: 102, title: '둘째 공고입니다', workDetail: null };
     enter(
       '/jobs',
-      searchApi(() => json(200, page([{ ...JOB, workDetail: '사과 수확' }, second]))),
+      searchApi(() => json(200, page([{ ...JOB, workDetail: '전정 작업' }, second]))),
     );
 
     const first = (await card(JOB.title)).textContent ?? '';
     const other = (await card(second.title)).textContent ?? '';
 
-    expect(first.indexOf('수확', first.indexOf('경북'))).toBeGreaterThan(-1);
-    expect(first.indexOf('사과 수확', first.indexOf('과수'))).toBeGreaterThan(
-      first.indexOf('과수'),
-    );
-    expect(other).not.toContain('사과 수확');
+    const region = first.indexOf('경북');
+    const crop = first.indexOf('과수', region);
+    const work = first.indexOf('수확', crop);
+    const detail = first.indexOf('전정 작업', work);
+    expect(region).toBeGreaterThan(-1);
+    expect(crop).toBeGreaterThan(region);
+    expect(work).toBeGreaterThan(crop);
+    expect(detail).toBeGreaterThan(work);
+    expect(other).not.toContain('전정 작업');
     expect(other).toContain('과수');
   });
 
