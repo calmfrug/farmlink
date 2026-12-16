@@ -3,6 +3,7 @@ package com.farmlink.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.farmlink.notification.domain.NewNotification;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.mapper.NotificationMapper;
@@ -30,7 +31,7 @@ class NotificationMapperTest extends IntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 회원 id 3개로 insert하면 회원마다 한 행이 생기고 읽지 않은 상태다")
   void insertsOneRowPerMember() {
-    mapper.insert(List.of(101L, 102L, 103L), NotificationType.JOB_CANCELED, "문구", 7L, null, AT);
+    mapper.insert(rows(List.of(101L, 102L, 103L), NotificationType.JOB_CANCELED, "문구", 7L));
 
     List<NotificationRow> rows =
         jdbc.queryForList("SELECT id FROM notification WHERE job_post_id = 7", Long.class).stream()
@@ -98,7 +99,7 @@ class NotificationMapperTest extends IntegrationTestBase {
   @Test
   @DisplayName("[NOT-01] 읽은 알림에 markRead를 다른 시각으로 다시 부르면 0을 돌려주고 read_at이 그대로다")
   void markReadKeepsFirstReadAt() {
-    mapper.insert(List.of(201L), NotificationType.JOB_CANCELED, "문구", 7L, null, AT);
+    mapper.insert(rows(List.of(201L), NotificationType.JOB_CANCELED, "문구", 7L));
     Long id = jdbc.queryForObject("SELECT id FROM notification WHERE member_id = 201", Long.class);
     LocalDateTime first = AT.plusHours(1);
 
@@ -106,5 +107,12 @@ class NotificationMapperTest extends IntegrationTestBase {
     assertThat(mapper.markRead(id, AT.plusHours(2))).isZero();
 
     assertThat(mapper.findById(id).readAt()).isEqualTo(first);
+  }
+
+  private static List<NewNotification> rows(
+      List<Long> memberIds, NotificationType type, String message, Long jobPostId) {
+    return memberIds.stream()
+        .map(memberId -> NewNotification.of(memberId, type, message, jobPostId, null, AT))
+        .toList();
   }
 }

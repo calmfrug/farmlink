@@ -5,11 +5,15 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.notification.PushProperties;
+import com.farmlink.notification.domain.NewNotification;
+import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.dto.NotificationItem;
 import com.farmlink.notification.dto.UnreadCount;
 import com.farmlink.notification.mapper.NotificationMapper;
+import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -24,17 +28,25 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
   private final NotificationMapper mapper;
+  private final NotificationOutboxMapper outboxMapper;
+  private final PushProperties pushProperties;
   private final Clock clock;
 
-  public NotificationService(NotificationMapper mapper, Clock clock) {
+  public NotificationService(
+      NotificationMapper mapper,
+      NotificationOutboxMapper outboxMapper,
+      PushProperties pushProperties,
+      Clock clock) {
     this.mapper = mapper;
+    this.outboxMapper = outboxMapper;
+    this.pushProperties = pushProperties;
     this.clock = clock;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void notify(
       Long memberId, NotificationType type, Long jobPostId, Long applicationId, String jobTitle) {
-    mapper.insert(List.of(memberId), type, type.message(jobTitle), jobPostId, applicationId, now());
+    save(List.of(memberId), type, type.message(jobTitle), jobPostId, applicationId);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -45,8 +57,7 @@ public class NotificationService {
       Long applicationId,
       String jobTitle,
       Map<String, String> params) {
-    mapper.insert(
-        List.of(memberId), type, type.message(jobTitle, params), jobPostId, applicationId, now());
+    save(List.of(memberId), type, type.message(jobTitle, params), jobPostId, applicationId);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -55,7 +66,39 @@ public class NotificationService {
     if (memberIds.isEmpty()) {
       return;
     }
-    mapper.insert(memberIds, type, type.message(jobTitle), jobPostId, null, now());
+    save(memberIds, type, type.message(jobTitle), jobPostId, null);
+  }
+
+  private void save(
+      Collection<Long> memberIds,
+      NotificationType type,
+      String message,
+      Long jobPostId,
+      Long applicationId) {
+    LocalDateTime now = now();
+    List<NewNotification> notifications =
+        memberIds.stream()
+            .map(id -> NewNotification.of(id, type, message, jobPostId, applicationId, now))
+            .toList();
+    mapper.insert(notifications);
+    if (!type.external()) {
+      return;
+    }
+    LocalDateTime sendAfter = sendAfter(type, now);
+    outboxMapper.insertAll(
+        notifications.stream()
+            .map(row ->
+                new NotificationOutboxRow(
+                    row.getId(), row.getMemberId(), row.getType(), sendAfter, now))
+            .toList());
+  }
+
+  private LocalDateTime sendAfter(NotificationType type, LocalDateTime now) {
+    if (!type.batchCreated()) {
+      return now;
+    }
+    LocalDateTime batchSendAt = now.toLocalDate().atTime(pushProperties.batchSendHour(), 0);
+    return now.isBefore(batchSendAt) ? batchSendAt : now;
   }
 
   @Transactional(readOnly = true)

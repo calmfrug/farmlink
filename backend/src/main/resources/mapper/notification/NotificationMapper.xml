@@ -6,11 +6,11 @@
     id, member_id, type, message, job_post_id, application_id, read_at, created_at
   </sql>
 
-  <insert id="insert">
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO notification (member_id, type, message, job_post_id, application_id, created_at)
     VALUES
-    <foreach collection="memberIds" item="memberId" separator=",">
-      (#{memberId}, #{type}, #{message}, #{jobPostId}, #{applicationId}, #{createdAt})
+    <foreach collection="list" item="row" separator=",">
+      (#{row.memberId}, #{row.type}, #{row.message}, #{row.jobPostId}, #{row.applicationId}, #{row.createdAt})
     </foreach>
   </insert>
 

@@ -51,6 +51,7 @@ public abstract class IntegrationTestBase {
   @AfterEach
   void deleteNotificationsLeftByCommittedTests() {
     if (!TestTransaction.isActive()) {
+      notificationCleanupJdbc.update("DELETE FROM notification_outbox");
       notificationCleanupJdbc.update("DELETE FROM notification");
     }
   }

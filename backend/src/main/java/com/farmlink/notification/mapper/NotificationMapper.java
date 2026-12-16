@@ -1,9 +1,8 @@
 package com.farmlink.notification.mapper;
 
+import com.farmlink.notification.domain.NewNotification;
 import com.farmlink.notification.domain.NotificationRow;
-import com.farmlink.notification.domain.NotificationType;
 import java.time.LocalDateTime;
-import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -11,13 +10,7 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 public interface NotificationMapper {
 
-  void insert(
-      @Param("memberIds") Collection<Long> memberIds,
-      @Param("type") NotificationType type,
-      @Param("message") String message,
-      @Param("jobPostId") Long jobPostId,
-      @Param("applicationId") Long applicationId,
-      @Param("createdAt") LocalDateTime createdAt);
+  void insert(List<NewNotification> notifications);
 
   List<NotificationRow> findByMember(
       @Param("memberId") Long memberId, @Param("limit") int limit, @Param("offset") long offset);

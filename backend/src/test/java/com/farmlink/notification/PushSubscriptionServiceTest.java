@@ -28,7 +28,7 @@ class PushSubscriptionServiceTest {
   private final PushSubscriptionMapper mapper = mock(PushSubscriptionMapper.class);
   private final PushSubscriptionService service =
       new PushSubscriptionService(
-          mapper, new PushProperties(List.of("fcm.googleapis.com"), "vapid-key"), CLOCK);
+          mapper, new PushProperties(List.of("fcm.googleapis.com"), "vapid-key", 9), CLOCK);
 
   @Test
   @DisplayName("[NOT-03] subscribe는 허용 호스트 endpoint를 고정 시각으로 업서트하고 현재 설정을 돌려준다")

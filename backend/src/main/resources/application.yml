@@ -72,6 +72,7 @@ farmlink:
   push:
     allowed-hosts: fcm.googleapis.com,web.push.apple.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com
     vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    batch-send-hour: 9
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}
