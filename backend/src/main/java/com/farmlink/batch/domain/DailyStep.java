@@ -8,5 +8,6 @@ public enum DailyStep {
   COMPLETE_POSTS,
   GRADE,
   STATS,
-  RESTORE_BLINDED
+  RESTORE_BLINDED,
+  REMIND_WORK
 }

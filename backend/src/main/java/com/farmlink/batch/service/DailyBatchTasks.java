@@ -53,6 +53,10 @@ public class DailyBatchTasks {
         + seekerPostService.restoreExpiredBlinds(targetDate);
   }
 
+  public long remindWork(LocalDate targetDate) {
+    return applicationService.remindWork(targetDate);
+  }
+
   public long stats(LocalDate targetDate) {
     return adminStatsService.aggregate(targetDate);
   }

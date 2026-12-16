@@ -173,7 +173,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] (E-28) 가득 찬 날짜의 대기 APPLIED 지원이 ACCEPTED 지원의 취소 뒤 자동 승계에서 다른 공고의 ACCEPTED 근무와 날짜가 겹쳐 건너뛰어지면 배치 전에는 APPLIED이고 기한이 지난 targetDate의 배치 실행 뒤 CANCELED(SYSTEM)이며 APPLICATION_EXPIRED가 한 건이다")
+      "[APP-07] (E-28) 가득 찬 날짜의 대기 APPLIED 지원이 ACCEPTED 지원의 취소 뒤 자동 승계에서 다른 공고의 ACCEPTED 근무와 날짜가 겹쳐 건너뛰어지면 배치 전에는 APPLIED이고 기한이 지난 targetDate의 배치 실행 뒤 CANCELED(SYSTEM)이며 작업자에게 APPLICATION_EXPIRED 한 건과 다른 공고 ACCEPTED 지원의 WORK_REMINDER 한 건이 생긴다")
   void skippedBySuccessionIsExpired() {
     LocalDate date = TARGET.plusDays(2);
     long job =
@@ -207,11 +207,25 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_by", "SYSTEM");
     assertThat(notifications(worker))
-        .singleElement()
-        .satisfies(n ->
-            assertThat(n)
-                .containsEntry("type", "APPLICATION_EXPIRED")
-                .containsEntry("application_id", waiting));
+        .containsExactly(
+            Map.of(
+                "type",
+                "APPLICATION_EXPIRED",
+                "message",
+                "\"사과 수확 일손\" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다.",
+                "job_post_id",
+                job,
+                "application_id",
+                waiting),
+            Map.of(
+                "type",
+                "WORK_REMINDER",
+                "message",
+                "내일(4/2) \"사과 수확 일손\" 일이 있어요. 시간과 장소를 확인하세요.",
+                "job_post_id",
+                otherJob,
+                "application_id",
+                conflicting));
   }
 
   @Test
@@ -231,7 +245,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] 지원일 + 3일 <= targetDate인 ACCEPTED·REJECTED·CANCELED·COMPLETED 지원은 배치 실행 뒤 바뀌지 않고 알림이 없다")
+      "[APP-07] 지원일 + 3일 <= targetDate인 ACCEPTED·REJECTED·CANCELED·COMPLETED 지원은 배치 실행 뒤 바뀌지 않고 APPLICATION_EXPIRED가 없으며 ACCEPTED 지원에만 WORK_REMINDER가 한 건 생긴다")
   void otherStatusesAreUntouched() {
     long job = job("OPEN", TARGET.plusDays(2));
     long[] ids = new long[4];
@@ -247,7 +261,8 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     for (int i = 0; i < statuses.length; i++) {
       assertThat(application(ids[i])).containsEntry("status", statuses[i]);
     }
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class)).isZero();
+    assertThat(jdbc.queryForList("SELECT type, application_id FROM notification"))
+        .containsExactly(Map.of("type", "WORK_REMINDER", "application_id", ids[0]));
   }
 
   @Test
@@ -301,7 +316,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
   void stepOrderAndCounts() {
     long job = job("OPEN", TARGET.plusDays(2));
     ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -318,7 +333,8 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
             "COMPLETE_POSTS",
             "GRADE",
             "STATS",
-            "RESTORE_BLINDED");
+            "RESTORE_BLINDED",
+            "REMIND_WORK");
     assertThat(expireStep(execution.getId()))
         .containsEntry("READ_COUNT", 2L)
         .containsEntry("WRITE_COUNT", 2L);

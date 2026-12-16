@@ -132,7 +132,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 일 배치 실행 뒤 steps의 마지막은 RESTORE_BLINDED이고 readCount·writeCount가 다시 보이게 한 수와 같으며 대상이 없으면 0이다")
+      "[BAT-01] 일 배치 실행 뒤 steps에서 RESTORE_BLINDED는 REMIND_WORK 바로 앞이고 readCount·writeCount가 다시 보이게 한 수와 같으며 대상이 없으면 0이다")
   void stepCountsAreRestoredCount() {
     blinded("OPEN", DUE);
     blinded("CLOSED", DUE.minusDays(1));
@@ -140,7 +140,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
 
     JobExecution execution = runAndWait(TARGET);
 
-    assertThat(BatchFixture.stepNames(jdbc, execution.getId())).last().isEqualTo("RESTORE_BLINDED");
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .endsWith("RESTORE_BLINDED", "REMIND_WORK");
     assertThat(restoreStep(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 2L)
@@ -156,7 +157,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] STATS가 실패하면 RESTORE_BLINDED 실행이 없고, 정상으로 돌려 다시 실행하면 STATS부터 재시작해 RESTORE_BLINDED까지 COMPLETED다")
+      "[BAT-01] STATS가 실패하면 RESTORE_BLINDED 실행이 없고, 정상으로 돌려 다시 실행하면 STATS부터 재시작해 REMIND_WORK까지 COMPLETED다")
   void statsFailureSkipsRestoreAndRestartRunsIt() {
     long job = blinded("OPEN", DUE);
     doThrow(new IllegalStateException("통계 집계 실패"))
@@ -175,7 +176,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
-        .containsExactly("STATS", "RESTORE_BLINDED");
+        .containsExactly("STATS", "RESTORE_BLINDED", "REMIND_WORK");
     assertThat(restoreStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
   }
