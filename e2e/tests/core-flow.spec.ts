@@ -70,8 +70,9 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await login(page, workerEmail, SEED_PASSWORD);
     await page.goto('/jobs');
     await page.getByRole('link', { name: title }).click();
-    await expect(page.getByText('과수', { exact: true })).toBeVisible();
-    await expect(page.getByText('사과 수확', { exact: true })).toBeVisible();
+    const content = page.getByRole('region', { name: '공고 내용' });
+    await expect(content.getByText('과수', { exact: true })).toBeVisible();
+    await expect(content.getByText('사과 수확', { exact: true })).toBeVisible();
     const map = page.getByTestId('kakao-map-stub');
     await expect(map).toHaveAttribute('data-lat', String(STUB_LATITUDE));
     await expect(map).toHaveAttribute('data-lng', String(STUB_LONGITUDE));
