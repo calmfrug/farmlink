@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# 성능 기준값 측정(#431): 넓은 시드를 넣은 MySQL에서 목록·후보 쿼리와 일일 배치를 잰다.
+# 사용: scripts/perf-baseline.sh   (인자 없음. Docker 필요. 컨테이너는 끝나면 지운다.)
+# 결과: $PERF_OUT/results.txt (기본 docs/troubleshooting/431-perf-baseline/raw)
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+NAME="perf431-mysql"
+OUT="${PERF_OUT:-$ROOT/docs/troubleshooting/431-perf-baseline/raw}"
+
+cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+trap cleanup EXIT
+cleanup
+
+docker run -d --name "$NAME" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
+  -p 127.0.0.1::3306 mysql:8.4 \
+  --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
+  --default-time-zone=+09:00 --max-connections=500 >/dev/null
+for _ in $(seq 1 90); do
+  if docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+  sleep 2
+done
+docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1
+PORT="$(docker port "$NAME" 3306/tcp | head -1 | sed 's/.*://')"
+
+mkdir -p "$OUT"
+{
+  git -C "$ROOT" rev-parse HEAD
+  git -C "$ROOT" status --short -- backend scripts | sed 's/^/dirty /'
+  date
+  uname -srm
+  sysctl -n hw.ncpu 2>/dev/null || nproc
+} > "$OUT/machine.txt"
+
+cd "$ROOT/backend"
+PERF_OUT="$OUT" \
+PERF_JDBC_URL="jdbc:mysql://127.0.0.1:$PORT/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false" \
+  ./gradlew cleanTest test --tests 'com.farmlink.perf.PerfBaselineTest'
+echo "결과: $OUT/results.txt"
