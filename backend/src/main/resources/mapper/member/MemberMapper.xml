@@ -47,6 +47,14 @@
     WHERE m.id = #{id}
   </select>
 
+  <update id="updateLoginFailCount">
+    UPDATE member SET login_fail_count = #{failCount} WHERE id = #{id}
+  </update>
+
+  <update id="startLoginLock">
+    UPDATE member SET login_fail_count = 0, login_locked_until = #{lockedUntil} WHERE id = #{id}
+  </update>
+
   <select id="findByIdForUpdate" resultType="com.farmlink.member.domain.Member">
     SELECT m.password, <include refid="memberRowColumns"/>
     FROM member m

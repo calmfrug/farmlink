@@ -155,7 +155,7 @@ describe('로그인 화면', () => {
     );
   });
 
-  it('(ID 없음) Given 로그인 API가 423 LOGIN_LOCKED, When 제출, Then 폼 상단 오류 박스에 3절 문구가 보이고 제출 버튼이 10초 동안 비활성이다', async () => {
+  it('[MEM-09] Given 로그인 API가 423 LOGIN_LOCKED, When 제출, Then 폼 상단 오류 박스에 3절 문구가 보이고 제출 버튼이 10초 동안 비활성이다', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     enter(
       '/login',

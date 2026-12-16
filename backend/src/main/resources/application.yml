@@ -65,6 +65,9 @@ farmlink:
   batch:
     cron: "0 10 0 * * *"
   cookie-secure: false
+  login-lock:
+    max-failures: 5
+    duration: 10m
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
   admin:
     email: ${ADMIN_EMAIL:}

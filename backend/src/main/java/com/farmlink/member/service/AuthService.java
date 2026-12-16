@@ -7,9 +7,11 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginRequest;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class AuthService {
@@ -20,33 +22,54 @@ public class AuthService {
   private final MemberService memberService;
   private final PasswordEncoder passwordEncoder;
 
+  private final LoginAttemptRecorder recorder;
+  private final Clock clock;
   private final String timingEqualizerHash;
 
   public AuthService(
-      MemberMapper mapper, MemberService memberService, PasswordEncoder passwordEncoder) {
+      MemberMapper mapper,
+      MemberService memberService,
+      PasswordEncoder passwordEncoder,
+      LoginAttemptRecorder recorder,
+      Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
     this.passwordEncoder = passwordEncoder;
+    this.recorder = recorder;
+    this.clock = clock;
     this.timingEqualizerHash = passwordEncoder.encode("timing-equalizer-0");
   }
 
-  @Transactional(readOnly = true)
   public MemberMe login(LoginRequest request) {
     Member member = mapper.findByEmail(request.email());
     if (member == null || member.getStatus() == MemberStatus.WITHDRAWN) {
       passwordEncoder.matches(request.password(), timingEqualizerHash);
       throw badCredentials();
     }
-    if (!passwordEncoder.matches(request.password(), member.getPassword())) {
-      throw badCredentials();
+    if (isLocked(member)) {
+      throw new BusinessException(ErrorCode.LOGIN_LOCKED);
     }
-    if (member.getStatus() == MemberStatus.SUSPENDED) {
-      throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+    boolean passwordMatches = passwordEncoder.matches(request.password(), member.getPassword());
+    if (passwordMatches
+        && member.getLoginFailCount() == 0
+        && member.getLoginLockedUntil() == null) {
+      if (member.getStatus() == MemberStatus.SUSPENDED) {
+        throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+      }
+    } else {
+      recorder.record(member.getId(), passwordMatches);
     }
     return memberService.toMemberMe(member);
   }
 
-  private static BusinessException badCredentials() {
+  private boolean isLocked(Member member) {
+    return member.getLoginLockedUntil() != null
+        && member
+            .getLoginLockedUntil()
+            .isAfter(LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+  }
+
+  static BusinessException badCredentials() {
     return new BusinessException(ErrorCode.UNAUTHORIZED, BAD_CREDENTIALS);
   }
 }
