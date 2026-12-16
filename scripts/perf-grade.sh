@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# 등급 배치 측정(#432): 넓은 시드를 넣은 MySQL에서 GRADE step의 시간, 회원당 쿼리 수, 등급 결과 해시를 잰다.
-# 사용: PERF_LABEL=<이름> [PERF_REPEAT=3] [PERF_PROBE=1] scripts/perf-grade.sh
+# 등급 배치 측정(#432): 넓은 시드를 넣은 MySQL에서 GRADE step의 시간, 서버 실행 시간, 쿼리 수, 등급 결과 해시를 잰다. PERF_USER_MS가 있으면 회원 행을 잠그는 사용자 요청(MemberService#updateMe)을 그 간격으로 함께 보낸다.
+# 사용: PERF_LABEL=<이름> [PERF_REPEAT=3] [PERF_USER_MS=2 PERF_USER_THREADS=4] scripts/perf-grade.sh
 # 결과: $PERF_OUT/<PERF_LABEL>.txt (기본 docs/troubleshooting/432-grade-batch/raw)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

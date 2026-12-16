@@ -3,6 +3,8 @@ package com.farmlink.perf;
 import static org.awaitility.Awaitility.await;
 
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.member.dto.UpdateMemberRequest;
+import com.farmlink.member.service.MemberService;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -47,20 +49,43 @@ import org.springframework.test.context.TestPropertySource;
 class GradePerfTest {
 
   private static final Duration BATCH_WAIT = Duration.ofMinutes(60);
-  private static final long PROBE_WAIT_MS = 3;
+  private static final long POLL_MS = 5;
+  private static final List<String> STATUS_NAMES =
+      List.of(
+          "Questions",
+          "Com_commit",
+          "Bytes_sent",
+          "Bytes_received",
+          "Innodb_rows_read",
+          "Innodb_row_lock_waits",
+          "Innodb_row_lock_time");
+  private static final List<String> LOCK_METRICS =
+      List.of("lock_row_lock_waits", "lock_row_lock_time", "lock_row_lock_time_max");
 
   @Autowired DataSource dataSource;
   @Autowired DailyBatchLauncher launcher;
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
+  @Autowired MemberService memberService;
 
   private final StringBuilder out = new StringBuilder();
 
+  private static final class Window {
+    volatile boolean open;
+    volatile boolean done;
+    Map<String, Long> before = new LinkedHashMap<>();
+    Map<String, Long> after = new LinkedHashMap<>();
+    Map<String, Long> metrics = new LinkedHashMap<>();
+    List<Map<String, Object>> digests = List.of();
+    long polls;
+    volatile Throwable error;
+  }
+
   @Test
-  @DisplayName("GRADE step 측정: 등급을 초기화하고 일일 Job을 다시 돌려 step 시간, 쿼리 수, 등급 결과 해시를 낸다")
+  @DisplayName("GRADE step 측정: 등급을 초기화하고 일일 Job을 다시 돌려 step 시간, 쿼리 수, 서버 실행 시간, 등급 결과 해시를 낸다")
   void measureGrade() throws Exception {
     int repeat = Integer.parseInt(System.getenv().getOrDefault("PERF_REPEAT", "3"));
-    boolean probe = "1".equals(System.getenv("PERF_PROBE"));
+    long userIntervalMs = Long.parseLong(System.getenv().getOrDefault("PERF_USER_MS", "0"));
     String label = System.getenv().getOrDefault("PERF_LABEL", "unlabeled");
     try (Connection c = dataSource.getConnection()) {
       if (scalar(c, "SELECT COUNT(*) FROM member WHERE email LIKE 'perf-worker%'") == 0) {
@@ -70,20 +95,12 @@ class GradePerfTest {
       }
       LocalDate target = LocalDate.now().minusDays(1);
       out.append("label ").append(label).append(" targetDate ").append(target).append('\n');
-      runJob(c, target);
-      for (int i = 1; i <= repeat; i++) {
-        resetGrades(c);
-        try (Statement s = c.createStatement()) {
-          s.execute("TRUNCATE TABLE performance_schema.events_statements_summary_by_digest");
+      appendRoundTrip(c);
+      for (int i = 0; i <= repeat; i++) {
+        if (i > 0) {
+          resetGrades(c);
         }
-        List<Long> waits = probe ? runWithProbe(c, target) : runJob(c, target);
-        out.append("\n## run ").append(i).append('\n');
-        appendGradeStep(c);
-        appendDigests(c);
-        out.append("hash ").append(gradeHash(c)).append('\n');
-        if (probe) {
-          appendWaits(waits);
-        }
+        measureOnce(c, target, i, userIntervalMs);
       }
     }
     Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-grade"));
@@ -91,54 +108,255 @@ class GradePerfTest {
     Files.writeString(dir.resolve(label + ".txt"), out.toString());
   }
 
-  private List<Long> runWithProbe(Connection c, LocalDate target) throws Exception {
-    List<Long> waits = Collections.synchronizedList(new ArrayList<>());
-    AtomicBoolean stop = new AtomicBoolean();
-    AtomicLong probes = new AtomicLong();
-    long maxId = scalar(c, "SELECT MAX(id) FROM member");
+  private void measureOnce(Connection c, LocalDate target, int run, long userIntervalMs)
+      throws Exception {
+    long lastStepId =
+        scalar(c, "SELECT COALESCE(MAX(step_execution_id), 0) FROM BATCH_STEP_EXECUTION");
     String url = c.getMetaData().getURL();
-    Thread prober =
-        new Thread(() -> {
-          try (Connection p = DriverManager.getConnection(url, "root", "root")) {
-            p.setAutoCommit(true);
-            while (!stop.get()) {
-              long id = ThreadLocalRandom.current().nextLong(1, maxId + 1);
-              long start = System.nanoTime();
-              try (Statement s = p.createStatement()) {
-                s.execute("SELECT id FROM member WHERE id = " + id + " FOR UPDATE");
-              }
-              long ms = (System.nanoTime() - start) / 1_000_000;
-              if (ms >= PROBE_WAIT_MS) {
-                waits.add(ms);
-              }
-              probes.incrementAndGet();
-            }
-          } catch (Exception e) {
-            throw new IllegalStateException(e);
-          }
-        });
-    prober.start();
+    Window window = new Window();
+    AtomicBoolean stop = new AtomicBoolean();
+    List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
+    AtomicLong errors = new AtomicLong();
+    Thread observer = new Thread(() -> observe(url, lastStepId, window, stop));
+    observer.start();
+    List<Thread> users = List.of();
+    if (userIntervalMs > 0) {
+      List<Long> ids = memberIds(c);
+      int threads = Integer.parseInt(System.getenv().getOrDefault("PERF_USER_THREADS", "1"));
+      users = new ArrayList<>();
+      for (int t = 0; t < threads; t++) {
+        Thread user =
+            new Thread(() -> userRequests(ids, window, stop, userIntervalMs, latencies, errors));
+        user.start();
+        users.add(user);
+      }
+    }
     try {
-      runJob(c, target);
+      runJob();
     } finally {
       stop.set(true);
-      prober.join();
+      observer.join();
+      for (Thread user : users) {
+        user.join();
+      }
     }
-    waits.add(-probes.get());
-    return waits;
+    if (window.error != null) {
+      throw new IllegalStateException(window.error);
+    }
+    out.append("\n## run ").append(run == 0 ? "0 (첫 실행, 워밍업 없음)" : run).append('\n');
+    appendGradeStep(c);
+    appendWindow(window);
+    if (userIntervalMs > 0) {
+      appendUser(latencies, errors.get());
+    }
+    out.append("hash ").append(gradeHash(c)).append('\n');
   }
 
-  private void appendWaits(List<Long> waits) {
-    List<Long> sorted = new ArrayList<>(waits.stream().filter(w -> w >= 0).toList());
+  private void observe(String url, long lastStepId, Window w, AtomicBoolean stop) {
+    try (Connection o = DriverManager.getConnection(url, "root", "root")) {
+      long stepId = 0;
+      while (stepId == 0 && !stop.get()) {
+        stepId =
+            scalar(
+                o,
+                "SELECT COALESCE(MAX(step_execution_id), 0) AS poller_marker FROM"
+                    + " BATCH_STEP_EXECUTION WHERE step_name = 'GRADE' AND step_execution_id > "
+                    + lastStepId);
+        if (stepId == 0) {
+          Thread.sleep(POLL_MS);
+        }
+      }
+      if (stepId == 0) {
+        return;
+      }
+      try (Statement s = o.createStatement()) {
+        s.execute("TRUNCATE TABLE performance_schema.events_statements_summary_by_digest");
+        s.execute("SET GLOBAL innodb_monitor_reset = 'lock_row_lock_time_max'");
+      }
+      Map<String, Long> metricsBefore = lockMetrics(o);
+      w.before = status(o);
+      w.open = true;
+      while (true) {
+        String st =
+            string(
+                o,
+                "SELECT status AS poller_marker FROM BATCH_STEP_EXECUTION WHERE"
+                    + " step_execution_id = "
+                    + stepId);
+        w.polls++;
+        if (!"STARTING".equals(st) && !"STARTED".equals(st)) {
+          break;
+        }
+        Thread.sleep(POLL_MS);
+      }
+      w.open = false;
+      w.after = status(o);
+      Map<String, Long> metricsAfter = lockMetrics(o);
+      for (String name : LOCK_METRICS) {
+        long base = name.endsWith("_max") ? 0 : metricsBefore.get(name);
+        w.metrics.put(name, metricsAfter.get(name) - base);
+      }
+      w.digests =
+          rows(
+              o,
+              "SELECT COUNT_STAR AS cnt, SUM_ROWS_EXAMINED AS examined,"
+                  + " ROUND(SUM_TIMER_WAIT / 1000000000, 1) AS ms,"
+                  + " ROUND(AVG_TIMER_WAIT / 1000000000, 2) AS avg_ms,"
+                  + " ROUND(QUANTILE_95 / 1000000000, 2) AS p95_ms,"
+                  + " ROUND(QUANTILE_99 / 1000000000, 2) AS p99_ms,"
+                  + " ROUND(MAX_TIMER_WAIT / 1000000000, 2) AS max_ms, DIGEST_TEXT AS text"
+                  + " FROM performance_schema.events_statements_summary_by_digest"
+                  + " WHERE SCHEMA_NAME IS NOT NULL AND DIGEST_TEXT NOT LIKE '%poller_marker%'"
+                  + " AND DIGEST_TEXT NOT LIKE '%GLOBAL STATUS%'"
+                  + " AND DIGEST_TEXT NOT LIKE '%INNODB_METRICS%'"
+                  + " AND DIGEST_TEXT NOT LIKE '%events_statements_summary_by_digest%'"
+                  + " ORDER BY COUNT_STAR DESC");
+      w.done = true;
+    } catch (Exception e) {
+      w.error = e;
+    } finally {
+      w.open = false;
+    }
+  }
+
+  private void userRequests(
+      List<Long> ids,
+      Window w,
+      AtomicBoolean stop,
+      long intervalMs,
+      List<Long> latencies,
+      AtomicLong errors) {
+    try {
+      while (!stop.get()) {
+        if (!w.open) {
+          Thread.sleep(1);
+          continue;
+        }
+        long id = ids.get(ThreadLocalRandom.current().nextInt(ids.size()));
+        long start = System.nanoTime();
+        try {
+          memberService.updateMe(id, new UpdateMemberRequest(null, null, null));
+          latencies.add((System.nanoTime() - start) / 1_000);
+        } catch (RuntimeException e) {
+          errors.incrementAndGet();
+        }
+        Thread.sleep(intervalMs);
+      }
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+    }
+  }
+
+  private List<Long> memberIds(Connection c) throws SQLException {
+    List<Long> ids = new ArrayList<>();
+    try (Statement s = c.createStatement();
+        ResultSet rs =
+            s.executeQuery(
+                "SELECT id FROM member WHERE member_type = 'USER' AND status = 'ACTIVE'")) {
+      while (rs.next()) {
+        ids.add(rs.getLong(1));
+      }
+    }
+    return ids;
+  }
+
+  private Map<String, Long> status(Connection o) throws SQLException {
+    Map<String, Long> map = new LinkedHashMap<>();
+    try (Statement s = o.createStatement();
+        ResultSet rs = s.executeQuery("SHOW GLOBAL STATUS")) {
+      while (rs.next()) {
+        if (STATUS_NAMES.contains(rs.getString(1))) {
+          map.put(rs.getString(1), Long.parseLong(rs.getString(2)));
+        }
+      }
+    }
+    return map;
+  }
+
+  private Map<String, Long> lockMetrics(Connection o) throws SQLException {
+    Map<String, Long> map = new LinkedHashMap<>();
+    try (Statement s = o.createStatement();
+        ResultSet rs =
+            s.executeQuery(
+                "SELECT NAME, COUNT FROM information_schema.INNODB_METRICS WHERE NAME LIKE"
+                    + " 'lock_row_lock%'")) {
+      while (rs.next()) {
+        map.put(rs.getString(1), rs.getLong(2));
+      }
+    }
+    return map;
+  }
+
+  private void appendWindow(Window w) {
+    long statements = 0;
+    double serverMs = 0;
+    for (Map<String, Object> row : w.digests) {
+      statements += ((Number) row.get("cnt")).longValue();
+      serverMs += ((Number) row.get("ms")).doubleValue();
+    }
+    out.append("window poll_queries ").append(w.polls).append('\n');
+    for (String name : STATUS_NAMES) {
+      out.append("window status ")
+          .append(name)
+          .append(" delta ")
+          .append(w.after.get(name) - w.before.get(name))
+          .append('\n');
+    }
+    out.append("window innodb_metrics ").append(w.metrics).append('\n');
+    out.append("window digest_statements ")
+        .append(statements)
+        .append(" server_ms ")
+        .append(Math.round(serverMs))
+        .append('\n');
+    int shown = 0;
+    for (Map<String, Object> row : w.digests) {
+      if (shown++ >= 30) {
+        break;
+      }
+      out.append("digest ")
+          .append(row.get("cnt"))
+          .append(" examined ")
+          .append(row.get("examined"))
+          .append(" ms ")
+          .append(row.get("ms"))
+          .append(" avg ")
+          .append(row.get("avg_ms"))
+          .append(" p95 ")
+          .append(row.get("p95_ms"))
+          .append(" p99 ")
+          .append(row.get("p99_ms"))
+          .append(" max ")
+          .append(row.get("max_ms"))
+          .append(' ')
+          .append(String.valueOf(row.get("text")).replaceAll("\\s+", " "))
+          .append('\n');
+    }
+  }
+
+  private void appendRoundTrip(Connection c) throws SQLException {
+    int n = 20_000;
+    try (Statement s = c.createStatement()) {
+      for (int i = 0; i < 2_000; i++) {
+        s.executeQuery("SELECT 1").close();
+      }
+      long start = System.nanoTime();
+      for (int i = 0; i < n; i++) {
+        s.executeQuery("SELECT 1").close();
+      }
+      out.append("roundtrip SELECT 1 avg_us ")
+          .append(Math.round((System.nanoTime() - start) / 1000.0 / n))
+          .append(" n ")
+          .append(n)
+          .append('\n');
+    }
+  }
+
+  private void appendUser(List<Long> latenciesMicros, long errors) {
+    List<Long> sorted = new ArrayList<>(latenciesMicros);
     Collections.sort(sorted);
-    out.append("probe total ")
-        .append(-waits.stream().filter(w -> w < 0).findFirst().orElse(0L))
-        .append(" waits>=")
-        .append(PROBE_WAIT_MS)
-        .append("ms count ")
-        .append(sorted.size());
+    out.append("user updateMe calls ").append(sorted.size()).append(" errors ").append(errors);
     if (!sorted.isEmpty()) {
-      out.append(" p50 ")
+      out.append(" client_us p50 ")
           .append(sorted.get(sorted.size() / 2))
           .append(" p95 ")
           .append(sorted.get(sorted.size() * 95 / 100))
@@ -148,15 +366,14 @@ class GradePerfTest {
     out.append('\n');
   }
 
-  private List<Long> runJob(Connection c, LocalDate target) throws SQLException {
-    launcher.run(target);
+  private void runJob() {
+    launcher.run(LocalDate.now().minusDays(1));
     await()
         .atMost(BATCH_WAIT)
         .pollInterval(Duration.ofSeconds(1))
         .until(() ->
             jobRepository.findRunningJobExecutions(DailyBatchLauncher.JOB_NAME).isEmpty()
                 && batchTaskExecutor.getActiveCount() == 0);
-    return List.of();
   }
 
   private void resetGrades(Connection c) throws SQLException {
@@ -179,26 +396,6 @@ class GradePerfTest {
     }
   }
 
-  private void appendDigests(Connection c) throws SQLException {
-    for (Map<String, Object> row :
-        rows(
-            c,
-            "SELECT COUNT_STAR AS cnt, SUM_ROWS_EXAMINED AS examined,"
-                + " ROUND(SUM_TIMER_WAIT / 1000000000) AS ms, DIGEST_TEXT AS text"
-                + " FROM performance_schema.events_statements_summary_by_digest"
-                + " WHERE SCHEMA_NAME IS NOT NULL ORDER BY COUNT_STAR DESC LIMIT 25")) {
-      out.append("digest ")
-          .append(row.get("cnt"))
-          .append(" examined ")
-          .append(row.get("examined"))
-          .append(" ms ")
-          .append(row.get("ms"))
-          .append(' ')
-          .append(String.valueOf(row.get("text")).replaceAll("\\s+", " "))
-          .append('\n');
-    }
-  }
-
   private String gradeHash(Connection c) throws SQLException {
     try (Statement s = c.createStatement();
         ResultSet rs =
@@ -217,6 +414,13 @@ class GradePerfTest {
           + history
           + " notifications="
           + notifications;
+    }
+  }
+
+  private static String string(Connection c, String sql) throws SQLException {
+    try (Statement s = c.createStatement();
+        ResultSet rs = s.executeQuery(sql)) {
+      return rs.next() ? rs.getString(1) : null;
     }
   }
 
