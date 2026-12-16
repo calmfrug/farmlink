@@ -13,16 +13,24 @@ class IntegrationTestBaseNotificationCleanupTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
 
   @Test
-  @DisplayName("커밋한 테스트가 남긴 알림 행은 매 테스트 뒤 정리 메서드가 지운다")
+  @DisplayName("커밋한 테스트가 남긴 알림과 outbox 행은 매 테스트 뒤 정리 메서드가 지운다")
   void cleanupDeletesCommittedNotificationRows() throws Exception {
     jdbc.update(
         "INSERT INTO notification (member_id, type, message, job_post_id, created_at)"
             + " VALUES (5, 'JOB_CANCELED', '남은 알림', 1, NOW())");
+    jdbc.update(
+        "INSERT INTO notification_outbox (notification_id, member_id, type, send_after,"
+            + " next_attempt_at, created_at)"
+            + " VALUES (99, 5, 'JOB_CANCELED', NOW(), NOW(), NOW())");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification", Long.class)).isEqualTo(1L);
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Long.class))
+        .isEqualTo(1L);
 
     deleteNotificationsLeftByCommittedTests();
 
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification", Long.class)).isZero();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification_outbox", Long.class))
+        .isZero();
     assertThat(
             IntegrationTestBase.class
                 .getDeclaredMethod("deleteNotificationsLeftByCommittedTests")

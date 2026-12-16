@@ -3,7 +3,6 @@ package com.farmlink.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -12,15 +11,16 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.notification.domain.NewNotification;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.mapper.NotificationMapper;
+import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import com.farmlink.notification.service.NotificationService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
@@ -90,7 +90,13 @@ class NotificationServiceTest {
               "\"%s\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요."));
 
   private final NotificationMapper mapper = mock(NotificationMapper.class);
-  private final NotificationService service = new NotificationService(mapper, CLOCK);
+  private final NotificationOutboxMapper outboxMapper = mock(NotificationOutboxMapper.class);
+  private final NotificationService service =
+      new NotificationService(
+          mapper,
+          outboxMapper,
+          new PushProperties(List.of("fcm.googleapis.com"), "vapid-key", 9),
+          CLOCK);
 
   @ParameterizedTest
   @EnumSource(NotificationType.class)
@@ -98,14 +104,7 @@ class NotificationServiceTest {
   void notifyBuildsMessageFromType(NotificationType type) {
     service.notify(7L, type, 11L, 13L, TITLE);
 
-    verify(mapper)
-        .insert(
-            eq(List.of(7L)),
-            eq(type),
-            eq(MESSAGES.get(type).formatted(TITLE)),
-            eq(11L),
-            eq(13L),
-            eq(NOW));
+    assertInsertedRow(type, MESSAGES.get(type).formatted(TITLE));
   }
 
   @Test
@@ -114,14 +113,9 @@ class NotificationServiceTest {
     service.notify(
         7L, NotificationType.ATTENDANCE_NO_SHOW, 11L, 13L, TITLE, Map.of("workDate", "4/1"));
 
-    verify(mapper)
-        .insert(
-            eq(List.of(7L)),
-            eq(NotificationType.ATTENDANCE_NO_SHOW),
-            eq("\"" + TITLE + "\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
-            eq(11L),
-            eq(13L),
-            eq(NOW));
+    assertInsertedRow(
+        NotificationType.ATTENDANCE_NO_SHOW,
+        "\"" + TITLE + "\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다.");
   }
 
   @Test
@@ -132,14 +126,9 @@ class NotificationServiceTest {
     service.notify(
         7L, NotificationType.ATTENDANCE_NO_SHOW, 11L, 13L, title, Map.of("workDate", "4/1"));
 
-    verify(mapper)
-        .insert(
-            eq(List.of(7L)),
-            eq(NotificationType.ATTENDANCE_NO_SHOW),
-            eq("\"사과 {workDate} 수확\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다."),
-            eq(11L),
-            eq(13L),
-            eq(NOW));
+    assertInsertedRow(
+        NotificationType.ATTENDANCE_NO_SHOW,
+        "\"사과 {workDate} 수확\" 공고 4/1 근무가 노쇼로 처리되었습니다. 출근을 신고했다면 내 지원에서 이의를 제기할 수 있습니다.");
   }
 
   @Test
@@ -153,16 +142,20 @@ class NotificationServiceTest {
   void notifyAllInsertsOnce() {
     service.notifyAll(List.of(1L, 2L, 3L), NotificationType.JOB_CANCELED, 11L, TITLE);
 
-    ArgumentCaptor<Collection<Long>> ids = ArgumentCaptor.forClass(Collection.class);
-    verify(mapper)
-        .insert(
-            ids.capture(),
-            eq(NotificationType.JOB_CANCELED),
-            eq("\"" + TITLE + "\" 공고가 취소되어 지원도 함께 취소되었습니다."),
-            eq(11L),
-            eq(null),
-            eq(NOW));
-    assertThat(ids.getValue()).containsExactly(1L, 2L, 3L);
+    ArgumentCaptor<List<NewNotification>> rows = ArgumentCaptor.forClass(List.class);
+    verify(mapper).insert(rows.capture());
+    assertThat(rows.getValue())
+        .hasSize(3)
+        .extracting(NewNotification::getMemberId)
+        .containsExactly(1L, 2L, 3L);
+    assertThat(rows.getValue())
+        .allSatisfy(row -> {
+          assertThat(row.getType()).isEqualTo(NotificationType.JOB_CANCELED);
+          assertThat(row.getMessage()).isEqualTo("\"" + TITLE + "\" 공고가 취소되어 지원도 함께 취소되었습니다.");
+          assertThat(row.getJobPostId()).isEqualTo(11L);
+          assertThat(row.getApplicationId()).isNull();
+          assertThat(row.getCreatedAt()).isEqualTo(NOW);
+        });
   }
 
   @Test
@@ -170,7 +163,7 @@ class NotificationServiceTest {
   void notifyAllWithEmptyListDoesNothing() {
     service.notifyAll(List.of(), NotificationType.JOB_CANCELED, 11L, TITLE);
 
-    verifyNoInteractions(mapper);
+    verifyNoInteractions(mapper, outboxMapper);
   }
 
   @Test
@@ -218,6 +211,21 @@ class NotificationServiceTest {
     service.markAllRead(7L);
 
     verify(mapper).markAllRead(7L, NOW);
+  }
+
+  private void assertInsertedRow(NotificationType type, String message) {
+    ArgumentCaptor<List<NewNotification>> rows = ArgumentCaptor.forClass(List.class);
+    verify(mapper).insert(rows.capture());
+    assertThat(rows.getValue())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.getMemberId()).isEqualTo(7L);
+          assertThat(row.getType()).isEqualTo(type);
+          assertThat(row.getMessage()).isEqualTo(message);
+          assertThat(row.getJobPostId()).isEqualTo(11L);
+          assertThat(row.getApplicationId()).isEqualTo(13L);
+          assertThat(row.getCreatedAt()).isEqualTo(NOW);
+        });
   }
 
   private static NotificationRow row(long id, long memberId, LocalDateTime readAt) {

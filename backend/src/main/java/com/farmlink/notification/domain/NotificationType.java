@@ -1,6 +1,8 @@
 package com.farmlink.notification.domain;
 
+import java.util.EnumSet;
 import java.util.Map;
+import java.util.Set;
 
 public enum NotificationType {
   APPLICATION_RECEIVED("\"{title}\" 공고에 새 지원이 들어왔습니다."),
@@ -33,6 +35,29 @@ public enum NotificationType {
   BACKFILL_ACCEPTED_TO_POSTER(
       "\"{title}\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요.");
 
+  private static final Set<NotificationType> EXTERNAL =
+      EnumSet.of(
+          APPLICATION_RECEIVED,
+          APPLICATION_ACCEPTED,
+          APPLICATION_REJECTED,
+          APPLICATION_CANCELED_BY_WORKER,
+          APPLICATION_CANCELED_BY_POSTER,
+          JOB_CANCELED,
+          JOB_HIDDEN,
+          SETTLEMENT_PAID,
+          ATTENDANCE_NO_SHOW,
+          ATTENDANCE_DISPUTED,
+          DISPUTE_RESULT_TO_POSTER,
+          DISPUTE_RESULT_TO_WORKER,
+          OFFER_RECEIVED,
+          OFFER_ACCEPTED,
+          BACKFILL_ACCEPTED_TO_WORKER,
+          APPLICATION_EXPIRED,
+          AUTO_ATTENDANCE_SOON);
+
+  private static final Set<NotificationType> BATCH_CREATED =
+      EnumSet.of(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED);
+
   private final String template;
 
   NotificationType(String template) {
@@ -49,5 +74,13 @@ public enum NotificationType {
       message = message.replace("{" + param.getKey() + "}", param.getValue());
     }
     return jobTitle == null ? message : message.replace("{title}", jobTitle);
+  }
+
+  public boolean external() {
+    return EXTERNAL.contains(this);
+  }
+
+  public boolean batchCreated() {
+    return BATCH_CREATED.contains(this);
   }
 }

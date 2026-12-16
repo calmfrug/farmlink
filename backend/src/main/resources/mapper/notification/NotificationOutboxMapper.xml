@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.notification.mapper.NotificationOutboxMapper">
+
+  <insert id="insertAll">
+    INSERT INTO notification_outbox
+      (notification_id, member_id, type, send_after, next_attempt_at, created_at)
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{row.notificationId}, #{row.memberId}, #{row.type}, #{row.sendAfter}, #{row.sendAfter}, #{row.createdAt})
+    </foreach>
+  </insert>
+</mapper>
