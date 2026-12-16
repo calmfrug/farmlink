@@ -83,6 +83,28 @@ class RatchetTest(unittest.TestCase):
         self.assertEqual([], reasons("backend/build.gradle", "    useJUnitPlatform()"))
         self.assertEqual([], reasons(".github/workflows/ci.yml", "        run: ./gradlew test"))
 
+    def test_gradle_dependency_excludes_pass(self):
+        cases = [
+            "    exclude group: 'org.asynchttpclient', module: 'async-http-client'",
+            "    exclude group: 'org.asynchttpclient'",
+            "    exclude module: 'async-http-client'",
+            "    exclude(group: 'org.asynchttpclient', module: 'async-http-client')",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                self.assertEqual([], reasons("backend/build.gradle", text))
+
+    def test_gradle_test_excludes_are_flagged(self):
+        cases = [
+            "        exclude '**/*ConcurrencyTest*'",
+            "        exclude('**/*ConcurrencyTest*')",
+            '        exclude "**/group/*Test*"',
+            "        exclude group: 'g', module: 'm'; exclude '**/*ConcurrencyTest*'",
+        ]
+        for text in cases:
+            with self.subTest(text=text):
+                self.assertTrue(reasons("backend/build.gradle", text))
+
     def test_renamed_file_lines_are_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             def run(*args):
