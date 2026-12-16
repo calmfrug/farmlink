@@ -4,6 +4,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.farmlink.application.domain.ApplicantSort;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.job.dto.JobSearchLocation;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -26,7 +27,6 @@ import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -38,7 +38,6 @@ import org.springframework.test.context.TestPropertySource;
 
 @SpringBootTest
 @ActiveProfiles("test")
-@EnabledIfEnvironmentVariable(named = "PERF_JDBC_URL", matches = ".+")
 @TestPropertySource(
     properties = {
       "ADMIN_EMAIL=",
@@ -418,18 +417,15 @@ class PerfBaselineTest {
   }
 
   private static Map<String, Object> location() {
-    double lat = 37.5;
-    double lng = 127.0;
-    double dLat = 10 / 110.0;
-    double dLng = 10 / (110.0 * Math.cos(Math.toRadians(lat)));
+    JobSearchLocation box = JobSearchLocation.of(37.5, 127.0, JobSearchLocation.DEFAULT_RADIUS_KM);
     Map<String, Object> location = new HashMap<>();
-    location.put("lat", lat);
-    location.put("lng", lng);
-    location.put("radiusKm", 10);
-    location.put("minLat", lat - dLat);
-    location.put("maxLat", lat + dLat);
-    location.put("minLng", lng - dLng);
-    location.put("maxLng", lng + dLng);
+    location.put("lat", box.lat());
+    location.put("lng", box.lng());
+    location.put("radiusKm", box.radiusKm());
+    location.put("minLat", box.minLat());
+    location.put("maxLat", box.maxLat());
+    location.put("minLng", box.minLng());
+    location.put("maxLng", box.maxLng());
     return location;
   }
 
