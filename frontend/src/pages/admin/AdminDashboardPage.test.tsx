@@ -218,6 +218,100 @@ describe('관리자 대시보드', () => {
     expect(await screen.findByText('기간에 맞는 통계가 없어요.')).toBeVisible();
   });
 
+  it('[ADM-02] Given 모집·수락 크기가 다른 두 행, When 렌더, Then 기간 합계 카드가 합계와 단순 평균과 다른 매칭률을 순서대로 보인다', async () => {
+    const first = {
+      ...ROW,
+      postedCount: 3,
+      headcountSum: 10,
+      acceptedCount: 8,
+      matchRate: 80.0,
+      applicationCount: 5,
+      settlementAmount: 100000,
+    };
+    const second = {
+      ...ROW,
+      month: '2026-12',
+      regionCode: '11',
+      regionName: '서울특별시',
+      postedCount: 2,
+      headcountSum: 30,
+      acceptedCount: 10,
+      matchRate: 33.3,
+      applicationCount: 7,
+      settlementAmount: 250000,
+    };
+    enter(dashboardApi({ rows: [first, second] }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const card = screen.getByRole('region', { name: '기간 합계' });
+    const labels = within(card)
+      .getAllByText(/^(공고 수|매칭률|지원 수|정산 금액)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual(['공고 수', '매칭률', '지원 수', '정산 금액']);
+    expect(within(card).getByText('5')).toBeVisible();
+    expect(within(card).getByText('45.0%')).toBeVisible();
+    expect(within(card).getByText('12')).toBeVisible();
+    expect(within(card).getByText('350,000원')).toBeVisible();
+  });
+
+  it('[ADM-02] Given 수락 1과 모집 16, When 렌더, Then 매칭률을 HALF_UP으로 반올림해 "6.3%"다', async () => {
+    const first = {
+      ...ROW,
+      postedCount: 1,
+      headcountSum: 16,
+      acceptedCount: 1,
+      matchRate: 6.3,
+      applicationCount: 0,
+      settlementAmount: 0,
+    };
+    const second = {
+      ...ZERO_ROW,
+      month: '2026-12',
+      regionCode: '11',
+      regionName: '서울특별시',
+    };
+    enter(dashboardApi({ rows: [first, second] }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const card = screen.getByRole('region', { name: '기간 합계' });
+    expect(within(card).getByText('6.3%')).toBeVisible();
+  });
+
+  it('[ADM-02] Given 모든 행의 headcountSum이 0, When 렌더, Then 기간 합계 매칭률은 "0.0%"다', async () => {
+    const other = {
+      ...ZERO_ROW,
+      month: '2026-11',
+      regionCode: '47',
+      regionName: '경상북도',
+    };
+    enter(dashboardApi({ rows: [other, ZERO_ROW] }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const card = screen.getByRole('region', { name: '기간 합계' });
+    expect(within(card).getByText('0.0%')).toBeVisible();
+  });
+
+  it('[ADM-02] Given 행이 하나, When 렌더, Then "기간 합계"가 없다', async () => {
+    enter(dashboardApi({ rows: [ROW] }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    expect(screen.queryByRole('region', { name: '기간 합계' })).toBeNull();
+  });
+
+  it('[ADM-02] Given 0건, When 렌더, Then "기간 합계"가 없다', async () => {
+    enter(dashboardApi({ rows: [] }));
+    await screen.findByText('기간에 맞는 통계가 없어요.');
+
+    expect(screen.queryByRole('region', { name: '기간 합계' })).toBeNull();
+  });
+
+  it('[ADM-02] Given 통계 조회 오류, When 렌더, Then "기간 합계"가 없다', async () => {
+    enter(dashboardApi({ stats: () => failure(404, 'NOT_FOUND') }));
+    await screen.findByText('요청한 내용을 찾을 수 없어요');
+
+    expect(screen.queryByRole('region', { name: '기간 합계' })).toBeNull();
+  });
+
   it('[ADM-02] Given 통계 조회가 400 INVALID_INPUT, When 렌더, Then INVALID_INPUT 폼 상단 문구다', async () => {
     enter(dashboardApi({ stats: () => failure(400, 'INVALID_INPUT') }));
 

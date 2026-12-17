@@ -2,8 +2,11 @@ import { useState, type FormEvent } from 'react';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { HStack } from '@astryxdesign/core/Layout';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { Section } from '@astryxdesign/core/Section';
 import { TableRow } from '@astryxdesign/core/Table';
+import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
+import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
@@ -167,6 +170,65 @@ function StatsRowView({ row }: { row: StatsRow }) {
   );
 }
 
+type PeriodTotals = {
+  postedCount: number;
+  matchRate: number;
+  applicationCount: number;
+  settlementAmount: number;
+};
+
+function periodTotals(rows: readonly StatsRow[]): PeriodTotals {
+  const sums = rows.reduce(
+    (acc, row) => ({
+      postedCount: acc.postedCount + row.postedCount,
+      headcountSum: acc.headcountSum + row.headcountSum,
+      acceptedCount: acc.acceptedCount + row.acceptedCount,
+      applicationCount: acc.applicationCount + row.applicationCount,
+      settlementAmount: acc.settlementAmount + row.settlementAmount,
+    }),
+    {
+      postedCount: 0,
+      headcountSum: 0,
+      acceptedCount: 0,
+      applicationCount: 0,
+      settlementAmount: 0,
+    },
+  );
+  return {
+    postedCount: sums.postedCount,
+    matchRate:
+      sums.headcountSum === 0
+        ? 0
+        : Math.round((sums.acceptedCount * 1000) / sums.headcountSum) / 10,
+    applicationCount: sums.applicationCount,
+    settlementAmount: sums.settlementAmount,
+  };
+}
+
+function PeriodTotalCard({ rows }: { rows: readonly StatsRow[] }) {
+  const isMobile = useMediaQuery('(max-width: 820px)');
+  const totals = periodTotals(rows);
+  const items: readonly (readonly [string, string])[] = [
+    ['공고 수', String(totals.postedCount)],
+    ['매칭률', `${totals.matchRate.toFixed(1)}%`],
+    ['지원 수', String(totals.applicationCount)],
+    ['정산 금액', formatWon(totals.settlementAmount)],
+  ];
+  return (
+    <PagePanel title="기간 합계">
+      <MetadataList columns={isMobile ? 2 : 4} label={{ position: 'top' }}>
+        {items.map(([label, value]) => (
+          <MetadataListItem key={label} label={label}>
+            <Text size="lg" weight="bold" hasTabularNumbers>
+              {value}
+            </Text>
+          </MetadataListItem>
+        ))}
+      </MetadataList>
+    </PagePanel>
+  );
+}
+
 function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
   if (stats.isPending) {
     return <SkeletonRows rows={5} />;
@@ -186,11 +248,14 @@ function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
     return <EmptyState message="기간에 맞는 통계가 없어요." />;
   }
   return (
-    <Table columns={COLUMNS}>
-      {stats.data.map((row) => (
-        <StatsRowView key={`${row.month}/${row.regionCode}`} row={row} />
-      ))}
-    </Table>
+    <>
+      {stats.data.length > 1 && <PeriodTotalCard rows={stats.data} />}
+      <Table columns={COLUMNS}>
+        {stats.data.map((row) => (
+          <StatsRowView key={`${row.month}/${row.regionCode}`} row={row} />
+        ))}
+      </Table>
+    </>
   );
 }
 
