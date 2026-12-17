@@ -174,6 +174,22 @@ describe('알림 /my/notifications', () => {
     await waitFor(() => expect(currentLocation()).toBe('/my/seeker-posts'));
   });
 
+  it('[NOT-06] Given WORK_REMINDER 알림 행, When 클릭, Then 읽음 요청 뒤 /my/applications로 이동한다', async () => {
+    const reminder = {
+      ...UNREAD_ITEM,
+      id: 5,
+      type: 'WORK_REMINDER',
+      message: '내일(12/16) "사과 수확" 일이 있어요. 시간과 장소를 확인하세요.',
+      jobPostId: 101,
+    };
+    const { fetchMock } = enter(notificationsApi({ items: [reminder] }));
+
+    await userEvent.click(await rowOf(reminder.message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/applications'));
+    expect(requestsOf(fetchMock)).toContain('POST /api/notifications/5/read');
+  });
+
   it('[APP-07] Given 알림 목록에 APPLICATION_EXPIRED 알림, When 알림을 누름, Then 읽음 처리 뒤 /my/applications로 이동한다', async () => {
     const expired = {
       ...UNREAD_ITEM,

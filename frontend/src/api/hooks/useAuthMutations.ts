@@ -10,6 +10,9 @@ import {
 } from '../client';
 import { clearCacheExceptMe, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
+import { getDevicePushSubscription, unsubscribePush } from '../../lib/push';
+import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
+import type { PushUnsubscribeRequest } from './usePushSettings';
 
 export type LoginRequest = components['schemas']['LoginRequest'];
 export type SignupRequest = components['schemas']['SignupRequest'];
@@ -58,15 +61,35 @@ export function useEndSession(): () => Promise<void> {
   };
 }
 
+async function unsubscribeDeviceBeforeLogout(): Promise<void> {
+  const subscription = await getDevicePushSubscription();
+  if (subscription === null) {
+    return;
+  }
+  const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
+  await api<null>('/api/push/subscriptions/unsubscribe', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  }).catch(() => undefined);
+  await unsubscribePush(subscription).catch(() => undefined);
+}
+
 export function useLogout() {
+  const client = useQueryClient();
   const endSession = useEndSession();
   return useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       beginSessionEnd();
+      await unsubscribeDeviceBeforeLogout();
       return api<null>('/api/auth/logout', { method: 'POST' });
     },
     onSuccess: endSession,
-    onError: redirectIfUnauthorized,
+    onError: (error) => {
+      redirectIfUnauthorized(error);
+      void client.invalidateQueries({ queryKey: pushSettingQueryKey });
+      void client.invalidateQueries({ queryKey: pushDeviceQueryKey });
+    },
     onSettled: finishSessionEnd,
   });
 }

@@ -1,0 +1,514 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it } from 'vitest';
+import { AppRoutes } from '../../routes/AppRoutes';
+import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
+import { json, renderAt, requestsOf, type ApiHandler, type Session } from '../../testing/session';
+
+const USER_ME = {
+  id: 1,
+  email: 'farmer@example.com',
+  name: '김농부',
+  phone: '010-1234-5678',
+  regionCode: '46',
+  regionName: '전남',
+  memberType: 'USER',
+  status: 'ACTIVE',
+  gradeCode: 'GOOD',
+  gradeName: '우수',
+  gradeLockedUntil: null,
+  createdAt: '2026-03-01T09:00:00+09:00',
+};
+
+const ADMIN_ME = {
+  id: 2,
+  email: 'admin@example.com',
+  name: '관리자',
+  phone: null,
+  regionCode: null,
+  memberType: 'ADMIN',
+  status: 'ACTIVE',
+  gradeCode: null,
+  gradeName: null,
+  gradeLockedUntil: null,
+  createdAt: '2026-03-01T09:00:00+09:00',
+};
+
+const REGIONS = [{ groupCode: 'REGION', code: '46', codeName: '전남', sortOrder: 1, useYn: 'Y' }];
+
+const PROGRESS = {
+  gradeCode: 'NORMAL',
+  gradeName: '일반',
+  gradeLockedUntil: null,
+  completedCount: 0,
+  avgRating: null,
+  penalty: 0,
+  current: {
+    gradeCode: 'NORMAL',
+    gradeName: '일반',
+    minCompleted: 0,
+    minRating: null,
+    maxPenalty: null,
+  },
+  next: null,
+  nextMet: null,
+};
+
+const DESCRIPTION = '수락, 취소, 작업 전날, 날씨 경보 같은 중요한 알림을 휴대폰으로 받아요.';
+const DENIED = '브라우저 설정에서 알림을 허용해 주세요.';
+const NO_KEY = '푸시 알림을 지금은 쓸 수 없어요.';
+const UNSUPPORTED = '홈 화면에 추가하면 푸시 알림을 받을 수 있어요.';
+const IPHONE_HINT = 'iPhone은 공유 버튼에서 홈 화면에 추가를 누른 뒤 앱을 열어 주세요.';
+const GENERIC_ERROR = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
+
+type Sent = { method: string; url: string; body: unknown };
+
+type PushApiOptions = {
+  me?: object;
+  pushEnabled?: boolean;
+  subscriptionCount?: number;
+  publicKey?: string;
+  settingFails?: number;
+  publicKeyFails?: number;
+  saveStatus?: number;
+  unsubscribeStatus?: number;
+  updateStatus?: number;
+  sent?: Sent[];
+};
+
+function errorBody(code: string) {
+  return { code, message: '', fieldErrors: [] };
+}
+
+function pushApi({
+  me = USER_ME,
+  pushEnabled = false,
+  subscriptionCount = 0,
+  publicKey = 'test-public-key',
+  settingFails = 0,
+  publicKeyFails = 0,
+  saveStatus = 200,
+  unsubscribeStatus = 204,
+  updateStatus = 200,
+  sent = [],
+}: PushApiOptions = {}): ApiHandler {
+  const state = { pushEnabled, subscriptionCount };
+  let remainingSettingFails = settingFails;
+  let remainingPublicKeyFails = publicKeyFails;
+  const setting = () =>
+    json(200, { pushEnabled: state.pushEnabled, subscriptionCount: state.subscriptionCount });
+  return ({ method, url, body }) => {
+    const pushRequest =
+      url.startsWith('/api/push/') || url === '/api/members/me/notification-setting';
+    if (pushRequest) {
+      sent.push({ method, url, body });
+    }
+    if (method === 'GET' && url === '/api/members/me') {
+      return Promise.resolve(json(200, me));
+    }
+    if (method === 'GET' && url === '/api/codes/REGION') {
+      return Promise.resolve(json(200, REGIONS));
+    }
+    if (method === 'GET' && url.startsWith('/api/members/me/grade-history')) {
+      return Promise.resolve(
+        json(200, { content: [], page: 0, size: 20, totalElements: 0, totalPages: 0 }),
+      );
+    }
+    if (method === 'GET' && url === '/api/members/me/grade-progress') {
+      return Promise.resolve(json(200, PROGRESS));
+    }
+    if (method === 'GET' && url === '/api/members/me/notification-setting') {
+      if (remainingSettingFails > 0) {
+        remainingSettingFails -= 1;
+        return Promise.resolve(json(404, errorBody('NOT_FOUND')));
+      }
+      return Promise.resolve(setting());
+    }
+    if (method === 'GET' && url === '/api/push/public-key') {
+      if (remainingPublicKeyFails > 0) {
+        remainingPublicKeyFails -= 1;
+        return Promise.resolve(json(404, errorBody('NOT_FOUND')));
+      }
+      return Promise.resolve(json(200, { publicKey }));
+    }
+    if (method === 'POST' && url === '/api/push/subscriptions') {
+      if (saveStatus !== 200) {
+        return Promise.resolve(json(saveStatus, errorBody('INTERNAL_ERROR')));
+      }
+      state.subscriptionCount += 1;
+      return Promise.resolve(setting());
+    }
+    if (method === 'POST' && url === '/api/push/subscriptions/unsubscribe') {
+      if (unsubscribeStatus !== 204) {
+        return Promise.resolve(json(unsubscribeStatus, errorBody('INTERNAL_ERROR')));
+      }
+      state.subscriptionCount = Math.max(0, state.subscriptionCount - 1);
+      return Promise.resolve(new Response(null, { status: 204 }));
+    }
+    if (method === 'PATCH' && url === '/api/members/me/notification-setting') {
+      if (updateStatus !== 200) {
+        return Promise.resolve(json(updateStatus, errorBody('INTERNAL_ERROR')));
+      }
+      state.pushEnabled =
+        typeof body === 'object' &&
+        body !== null &&
+        'pushEnabled' in body &&
+        body.pushEnabled === true;
+      return Promise.resolve(setting());
+    }
+    return undefined;
+  };
+}
+
+function enter(handle: ApiHandler, session: Session = 'USER') {
+  return renderAt({ path: '/my', session, routes: <AppRoutes />, handle });
+}
+
+function card() {
+  return screen.findByRole('region', { name: '알림 설정' });
+}
+
+describe('마이페이지 알림 설정 카드', () => {
+  afterEach(() => {
+    cleanupPushFake();
+  });
+
+  it('[NOT-07] Given 푸시를 쓸 수 있는 환경과 pushEnabled true·구독 0대, When 마이페이지 렌더, Then 카드에 꺼진 스위치, 설명, "이 계정으로 켠 기기 0대"가 보인다', async () => {
+    installPushFake();
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 0 }));
+
+    const section = await card();
+
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    expect(within(section).getByText(DESCRIPTION)).toBeVisible();
+    expect(push).not.toBeChecked();
+    expect(within(section).getByText('이 계정으로 켠 기기 0대')).toBeVisible();
+  });
+
+  it('[NOT-03] Given 권한이 허용되는 환경, When 스위치를 켬, Then 공개 키 조회 뒤 구독 저장과 설정 PATCH를 보내고 토스트가 보인다', async () => {
+    const fake = installPushFake();
+    const sent: Sent[] = [];
+    enter(pushApi({ sent }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(sent.filter((request) => request.method === 'GET')).toHaveLength(2));
+
+    await user.click(push);
+
+    expect(await screen.findByText('푸시 알림을 켰어요')).toBeVisible();
+    const subscription = sent.find(
+      (request) => request.method === 'POST' && request.url === '/api/push/subscriptions',
+    );
+    expect(subscription?.body).toEqual({
+      endpoint: fake.endpoint,
+      p256dh: fake.keys.p256dh,
+      auth: fake.keys.auth,
+    });
+    const patch = sent.find(
+      (request) =>
+        request.method === 'PATCH' && request.url === '/api/members/me/notification-setting',
+    );
+    expect(patch?.body).toEqual({ pushEnabled: true });
+    expect(fake.subscription).not.toBeNull();
+    const requests = sent.map((request) => `${request.method} ${request.url}`);
+    expect(requests.indexOf('GET /api/push/public-key')).toBeLessThan(
+      requests.indexOf('POST /api/push/subscriptions'),
+    );
+    expect(requests.indexOf('POST /api/push/subscriptions')).toBeLessThan(
+      requests.indexOf('PATCH /api/members/me/notification-setting'),
+    );
+  });
+
+  it('[NOT-03] Given 사용자가 권한 요청을 거부, When 스위치를 켬, Then 구독·설정 요청 없이 스위치는 꺼진 채이고 거부 안내가 보인다', async () => {
+    const fake = installPushFake({ permissionAnswer: 'denied' });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: false, subscriptionCount: 0 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(sent).toHaveLength(2));
+
+    await user.click(push);
+
+    expect(await within(section).findByText(DENIED)).toBeVisible();
+    expect(within(section).getByRole('switch', { name: '푸시 알림' })).not.toBeChecked();
+    expect(sent.some((request) => request.method === 'POST' || request.method === 'PATCH')).toBe(
+      false,
+    );
+    expect(fake.calls.subscribe).toBe(0);
+    expect(screen.queryByText('푸시 알림을 켰어요')).not.toBeInTheDocument();
+  });
+
+  it('[NOT-07] Given 권한이 이미 denied, When 렌더, Then 스위치가 비활성이고 같은 안내가 보인다', async () => {
+    const fake = installPushFake({ permission: 'denied' });
+    enter(pushApi());
+
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    expect(push).toHaveAttribute('aria-disabled', 'true');
+    expect(within(section).getByText(DENIED)).toBeVisible();
+    expect(fake.calls.requestPermission).toBe(0);
+  });
+
+  it('[NOT-07] Given PushManager가 없는 환경, When 렌더, Then 스위치가 없고 설치 안내 두 문구가 보이며 서버를 조회하지 않는다', async () => {
+    installPushFake({ pushManager: false });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent }));
+
+    const section = await card();
+
+    expect(within(section).queryByRole('switch', { name: '푸시 알림' })).not.toBeInTheDocument();
+    expect(within(section).getByText(UNSUPPORTED)).toBeVisible();
+    expect(within(section).getByText(IPHONE_HINT)).toBeVisible();
+    expect(sent).toEqual([]);
+  });
+
+  it('[NOT-07] Given 공개 키가 빈 문자열, When 렌더, Then 스위치가 비활성이고 사용할 수 없다는 안내가 보인다', async () => {
+    installPushFake();
+    enter(pushApi({ publicKey: '' }));
+
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    expect(push).toHaveAttribute('aria-disabled', 'true');
+    expect(within(section).getByText(NO_KEY)).toBeVisible();
+  });
+
+  it('[NOT-07] Given 권한이 denied이고 공개 키도 빈 문자열, When 렌더, Then 빈 공개 키 안내만 보인다', async () => {
+    installPushFake({ permission: 'denied' });
+    enter(pushApi({ publicKey: '' }));
+
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    expect(push).toHaveAttribute('aria-disabled', 'true');
+    expect(within(section).getByText(NO_KEY)).toBeVisible();
+    expect(within(section).queryByText(DENIED)).not.toBeInTheDocument();
+  });
+
+  it('[NOT-03] Given 켜진 스위치, When 끔, Then PATCH false와 이 기기 해지 요청 뒤 브라우저 구독을 해지하고 토스트가 보인다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).toBeChecked());
+
+    await user.click(push);
+
+    expect(await screen.findByText('푸시 알림을 껐어요')).toBeVisible();
+    const patch = sent.find(
+      (request) =>
+        request.method === 'PATCH' && request.url === '/api/members/me/notification-setting',
+    );
+    expect(patch?.body).toEqual({ pushEnabled: false });
+    const unsubscribe = sent.find(
+      (request) =>
+        request.method === 'POST' && request.url === '/api/push/subscriptions/unsubscribe',
+    );
+    expect(unsubscribe?.body).toEqual({ endpoint: fake.endpoint });
+    const requests = sent.map((request) => `${request.method} ${request.url}`);
+    expect(requests.indexOf('PATCH /api/members/me/notification-setting')).toBeLessThan(
+      requests.indexOf('POST /api/push/subscriptions/unsubscribe'),
+    );
+    expect(fake.subscription).toBeNull();
+    expect(fake.calls.unsubscribe).toBe(1);
+  });
+
+  it('[NOT-03] Given 구독 저장이 500, When 켬, Then 오류 토스트가 보이고 브라우저 구독을 해지하며 스위치는 서버 값으로 돌아간다', async () => {
+    const fake = installPushFake();
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 0, saveStatus: 500 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).not.toBeChecked());
+
+    await user.click(push);
+
+    expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
+    await waitFor(async () =>
+      expect(within(await card()).getByRole('switch', { name: '푸시 알림' })).not.toBeChecked(),
+    );
+    expect(fake.calls.subscribe).toBe(1);
+    expect(fake.calls.unsubscribe).toBe(1);
+    expect(fake.subscription).toBeNull();
+    expect(
+      sent.some(
+        (request) =>
+          request.method === 'PATCH' && request.url === '/api/members/me/notification-setting',
+      ),
+    ).toBe(false);
+  });
+
+  it('[NOT-03] Given 해지 요청이 500, When 끔, Then 오류 토스트가 보이고 브라우저 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1, unsubscribeStatus: 500 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    expect(push).toBeChecked();
+
+    await user.click(push);
+
+    expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
+    await waitFor(() => expect(push).not.toBeChecked());
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
+    expect(screen.queryByText('푸시 알림을 껐어요')).not.toBeInTheDocument();
+  });
+
+  it('[NOT-03] Given 구독 저장은 성공하고 설정 변경이 500, When 켬, Then 오류 토스트가 보이고 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
+    const fake = installPushFake();
+    enter(pushApi({ pushEnabled: false, updateStatus: 500 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    await user.click(push);
+
+    expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
+    expect(await within(section).findByText('이 계정으로 켠 기기 1대')).toBeVisible();
+    expect(push).not.toBeChecked();
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
+  });
+
+  it('[NOT-07] Given 이 기기에 브라우저 구독이 남았지만 구독 수가 0, When 렌더, Then 스위치는 꺼짐이다', async () => {
+    installPushFake({ subscribed: true });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 0 }));
+
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    expect(push).not.toBeChecked();
+  });
+
+  it('[NOT-03] Given 권한 창을 고르지 않고 닫힘, When 스위치를 켬, Then 요청과 안내 없이 꺼진 채 활성 상태다', async () => {
+    const fake = installPushFake({ permissionAnswer: 'default' });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).not.toBeChecked());
+
+    await user.click(push);
+
+    await waitFor(() => expect(fake.calls.requestPermission).toBe(1));
+    await waitFor(() =>
+      expect(within(section).getByRole('switch', { name: '푸시 알림' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    const current = within(section).getByRole('switch', { name: '푸시 알림' });
+    expect(current).not.toBeChecked();
+    expect(sent.some((request) => request.method === 'POST' || request.method === 'PATCH')).toBe(
+      false,
+    );
+    expect(within(section).queryByText(DENIED)).not.toBeInTheDocument();
+    expect(within(section).queryByText(NO_KEY)).not.toBeInTheDocument();
+
+    await user.click(current);
+    await waitFor(() => expect(fake.calls.requestPermission).toBe(2));
+  });
+
+  it('[NOT-07] Given 수신 설정 조회가 실패, When 렌더, Then 카드 안에만 AreaError와 [다시 시도]가 보이고 다시 시도하면 그린다', async () => {
+    installPushFake();
+    enter(pushApi({ settingFails: 1 }));
+    const user = userEvent.setup();
+
+    const section = await card();
+    const retry = await within(section).findByRole('button', { name: '다시 시도' });
+    expect(within(section).queryByRole('switch', { name: '푸시 알림' })).not.toBeInTheDocument();
+
+    await user.click(retry);
+
+    expect(await within(section).findByRole('switch', { name: '푸시 알림' })).toBeVisible();
+  });
+
+  it('[NOT-03] Given 권한 요청이 진행 중, When 스위치를 누름, Then 즉시 권한을 묻고 공개 키를 다시 조회하지 않으며 다시 누를 수 없다', async () => {
+    const fake = installPushFake();
+    let answerPermission: (value: NotificationPermission) => void = () => undefined;
+    fake.setRequestPermission(
+      () =>
+        new Promise<NotificationPermission>((resolve) => {
+          answerPermission = resolve;
+        }),
+    );
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).not.toBeChecked());
+    await waitFor(() => expect(sent.filter((request) => request.method === 'GET')).toHaveLength(2));
+
+    await user.click(push);
+
+    expect(fake.calls.requestPermission).toBe(1);
+    const publicKeyRequests = () =>
+      sent.filter((request) => request.method === 'GET' && request.url === '/api/push/public-key');
+    expect(publicKeyRequests()).toHaveLength(1);
+    expect(sent.some((request) => request.method === 'POST')).toBe(false);
+    const busy = within(section).getByRole('switch', { name: '푸시 알림' });
+    expect(busy).toHaveAttribute('aria-disabled', 'true');
+    await user.click(busy);
+    expect(fake.calls.requestPermission).toBe(1);
+
+    fake.permission = 'granted';
+    answerPermission('granted');
+
+    expect(await screen.findByText('푸시 알림을 켰어요')).toBeVisible();
+    expect(publicKeyRequests()).toHaveLength(1);
+    expect(sent.filter((request) => request.method === 'POST')).toHaveLength(1);
+  });
+
+  it('[NOT-07] Given 관리자 계정, When 마이페이지 렌더, Then 알림 설정 카드가 없고 푸시 API를 부르지 않는다', async () => {
+    installPushFake();
+    const sent: Sent[] = [];
+    enter(pushApi({ me: ADMIN_ME, sent }), 'ADMIN');
+
+    await screen.findByRole('region', { name: '내 정보' });
+    expect(screen.queryByRole('region', { name: '알림 설정' })).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('[NOT-07] Given USER, When 마이페이지 렌더, Then 카드는 등급과 탈퇴 사이에 있다', async () => {
+    installPushFake();
+    enter(pushApi());
+
+    await card();
+    const names = screen
+      .getAllByRole('region')
+      .map((element) => element.getAttribute('aria-label'));
+    expect(names).toEqual(['내 정보', '비밀번호 변경', '등급', '알림 설정', '탈퇴']);
+  });
+});
+
+describe('마이페이지 알림 설정 서버 요청 기록', () => {
+  afterEach(() => {
+    cleanupPushFake();
+  });
+
+  it('[NOT-03] Given 수신 설정 조회, When 렌더, Then 수신 설정과 공개 키를 조회한다', async () => {
+    installPushFake();
+    const { fetchMock } = renderAt({
+      path: '/my',
+      session: 'USER',
+      routes: <AppRoutes />,
+      handle: pushApi(),
+    });
+
+    await card();
+    await waitFor(() => {
+      const requests = requestsOf(fetchMock);
+      expect(requests).toContain('GET /api/members/me/notification-setting');
+      expect(requests).toContain('GET /api/push/public-key');
+    });
+  });
+});
