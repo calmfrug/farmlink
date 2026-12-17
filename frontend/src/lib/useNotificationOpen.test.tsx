@@ -128,13 +128,14 @@ describe('알림 이동 메시지', () => {
     expect(currentLocation()).toBe('/my/notifications');
   });
 
-  it('[NOT-07] Given 모르는 메시지, When 받으면, Then 무시하고 화면을 옮기지 않는다', async () => {
+  it('[NOT-07] Given 모르는 메시지, When 받으면, Then 무시하고 화면을 옮기지 않으며 포트로 답을 보내지 않는다', async () => {
     const receiver = installMessageReceiver();
     renderAt({ path: '/', session: 'USER', routes: <AppRoutes />, handle: notificationsApi() });
     await screen.findByRole('navigation', { name: '주 메뉴' });
 
+    const answer = await emitMessage(receiver, { type: 'other', url: '/my/notifications' });
+    expect(answer).toBe(false);
     await act(async () => {
-      receiver.emit({ type: 'other', url: '/my/notifications' });
       receiver.emit({ type: 'open-notification', url: 123 });
       await Promise.resolve();
     });
