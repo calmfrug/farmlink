@@ -72,6 +72,7 @@ type PushApiOptions = {
   publicKeyFails?: number;
   saveStatus?: number;
   unsubscribeStatus?: number;
+  updateStatus?: number;
   sent?: Sent[];
 };
 
@@ -88,6 +89,7 @@ function pushApi({
   publicKeyFails = 0,
   saveStatus = 200,
   unsubscribeStatus = 204,
+  updateStatus = 200,
   sent = [],
 }: PushApiOptions = {}): ApiHandler {
   const state = { pushEnabled, subscriptionCount };
@@ -144,6 +146,9 @@ function pushApi({
       return Promise.resolve(new Response(null, { status: 204 }));
     }
     if (method === 'PATCH' && url === '/api/members/me/notification-setting') {
+      if (updateStatus !== 200) {
+        return Promise.resolve(json(updateStatus, errorBody('INTERNAL_ERROR')));
+      }
       state.pushEnabled =
         typeof body === 'object' &&
         body !== null &&
@@ -337,6 +342,39 @@ describe('마이페이지 알림 설정 카드', () => {
           request.method === 'PATCH' && request.url === '/api/members/me/notification-setting',
       ),
     ).toBe(false);
+  });
+
+  it('[NOT-03] Given 해지 요청이 500, When 끔, Then 오류 토스트가 보이고 브라우저 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1, unsubscribeStatus: 500 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    expect(push).toBeChecked();
+
+    await user.click(push);
+
+    expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
+    await waitFor(() => expect(push).not.toBeChecked());
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
+    expect(screen.queryByText('푸시 알림을 껐어요')).not.toBeInTheDocument();
+  });
+
+  it('[NOT-03] Given 구독 저장은 성공하고 설정 변경이 500, When 켬, Then 오류 토스트가 보이고 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
+    const fake = installPushFake();
+    enter(pushApi({ pushEnabled: false, updateStatus: 500 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+
+    await user.click(push);
+
+    expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
+    expect(await within(section).findByText('이 계정으로 켠 기기 1대')).toBeVisible();
+    expect(push).not.toBeChecked();
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
   });
 
   it('[NOT-07] Given 이 기기에 브라우저 구독이 남았지만 구독 수가 0, When 렌더, Then 스위치는 꺼짐이다', async () => {
