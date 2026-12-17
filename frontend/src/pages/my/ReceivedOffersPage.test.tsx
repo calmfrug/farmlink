@@ -184,16 +184,15 @@ describe('받은 제안 /my/offers', () => {
     ]);
   });
 
-  it('[SEK-04] Given 수락 모달, When 열림, Then 본문에 제안한 날짜가 M/d로 들어 있다', async () => {
+  it('[SEK-04] Given 수락 모달, When 열림, Then 본문에 제안한 날짜가 M/d로 들어 있고 근로계약서 안내가 보인다', async () => {
     enter(offersApi({ items: [{ ...OFFERED, workDates: ['2099-12-12'] }] }));
     const user = userEvent.setup();
     await user.click(within(await row(JOB.title)).getByRole('button', { name: '수락' }));
 
-    expect(
-      within(screen.getByRole('alertdialog')).getByText(
-        /12\/12 근무가 바로 확정돼요\. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요\./,
-      ),
-    ).toBeVisible();
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toHaveAccessibleDescription(
+      '12/12 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요.',
+    );
   });
 
   it('[SEK-04] Given acceptable true인 OFFERED 제안, When 수락 모달에서 수락, Then 토스트 "제안을 수락했어요. 근무가 확정됐어요."가 뜬다', async () => {
