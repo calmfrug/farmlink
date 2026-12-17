@@ -47,7 +47,8 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
           "COMPLETE_POSTS",
           "GRADE",
           "STATS",
-          "RESTORE_BLINDED");
+          "RESTORE_BLINDED",
+          "REMIND_WORK");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -177,6 +178,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
+                        "COMPLETED",
                         "COMPLETED")));
   }
 
@@ -210,10 +212,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[0].steps[*].readCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0)))
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0)))
         .andExpect(
             jsonPath("$.content[0].steps[*].writeCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0)));
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0)));
   }
 
   @Test

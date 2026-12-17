@@ -33,7 +33,8 @@ public enum NotificationType {
   GRADE_UP("등급이 올라 {grade} 등급이 되었습니다. 마이페이지에서 다음 등급 기준을 확인하세요."),
   GRADE_DOWN("등급이 내려가 {grade} 등급이 되었습니다. 마이페이지에서 등급 기준을 확인하세요."),
   BACKFILL_ACCEPTED_TO_POSTER(
-      "\"{title}\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요.");
+      "\"{title}\" 공고에서 취소된 자리에 대기 지원 {count}건이 자동으로 수락되었습니다. 지원자 관리에서 확인하세요."),
+  WORK_REMINDER("내일({workDate}) \"{title}\" 일이 있어요. 시간과 장소를 확인하세요.");
 
   private static final Set<NotificationType> EXTERNAL =
       EnumSet.of(
@@ -53,10 +54,11 @@ public enum NotificationType {
           OFFER_ACCEPTED,
           BACKFILL_ACCEPTED_TO_WORKER,
           APPLICATION_EXPIRED,
-          AUTO_ATTENDANCE_SOON);
+          AUTO_ATTENDANCE_SOON,
+          WORK_REMINDER);
 
   private static final Set<NotificationType> BATCH_CREATED =
-      EnumSet.of(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED);
+      EnumSet.of(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER);
 
   private final String template;
 

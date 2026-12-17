@@ -406,6 +406,19 @@
     ORDER BY a.id
   </select>
 
+  <select id="findWorkReminderTargets"
+          resultType="com.farmlink.application.domain.WorkReminderTarget">
+    SELECT a.id AS applicationId, a.applicant_id AS workerId, j.id AS jobPostId,
+           j.title AS jobTitle
+    FROM job_application_date d
+    JOIN job_application a ON a.id = d.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE d.work_date = #{workDate}
+      AND a.status = 'ACCEPTED'
+      AND j.status IN ('OPEN', 'CLOSED')
+    ORDER BY a.id
+  </select>
+
   <select id="findWaiting" resultType="com.farmlink.application.domain.WaitingApplication">
     SELECT a.id, a.applicant_id FROM job_application a
     WHERE a.job_post_id = #{jobId} AND a.status = 'APPLIED'

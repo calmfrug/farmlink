@@ -10,6 +10,7 @@ public class NewNotification {
   private String message;
   private Long jobPostId;
   private Long applicationId;
+  private String dedupeKey;
   private LocalDateTime createdAt;
 
   public NewNotification() {}
@@ -21,12 +22,24 @@ public class NewNotification {
       Long jobPostId,
       Long applicationId,
       LocalDateTime createdAt) {
+    return of(memberId, type, message, jobPostId, applicationId, null, createdAt);
+  }
+
+  public static NewNotification of(
+      Long memberId,
+      NotificationType type,
+      String message,
+      Long jobPostId,
+      Long applicationId,
+      String dedupeKey,
+      LocalDateTime createdAt) {
     NewNotification notification = new NewNotification();
     notification.memberId = memberId;
     notification.type = type;
     notification.message = message;
     notification.jobPostId = jobPostId;
     notification.applicationId = applicationId;
+    notification.dedupeKey = dedupeKey;
     notification.createdAt = createdAt;
     return notification;
   }
@@ -53,6 +66,10 @@ public class NewNotification {
 
   public Long getApplicationId() {
     return applicationId;
+  }
+
+  public String getDedupeKey() {
+    return dedupeKey;
   }
 
   public LocalDateTime getCreatedAt() {

@@ -19,6 +19,7 @@ import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WaitingApplication;
+import com.farmlink.application.domain.WorkReminderTarget;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicantHistory;
 import com.farmlink.application.dto.ApplicationItem;
@@ -87,6 +88,7 @@ public class ApplicationService {
   private static final int CHECKIN_FAIL_LIMIT = 5;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int NOTICE_BEFORE_DAYS = 2;
+  private static final int REMIND_BEFORE_DAYS = 2;
   private static final DateTimeFormatter WORK_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d");
 
   private final ApplicationMapper mapper;
@@ -409,6 +411,31 @@ public class ApplicationService {
           target.jobTitle());
     }
     return targets.size();
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int remindWork(LocalDate targetDate) {
+    LocalDate workDate = targetDate.plusDays(REMIND_BEFORE_DAYS);
+    if (!workDate.isAfter(today())) {
+      return 0;
+    }
+    int created = 0;
+    String formattedWorkDate = WORK_DATE_FORMAT.format(workDate);
+    for (WorkReminderTarget target : mapper.findWorkReminderTargets(workDate)) {
+      boolean inserted =
+          notificationService.notifyOnce(
+              target.workerId(),
+              NotificationType.WORK_REMINDER,
+              target.jobPostId(),
+              target.applicationId(),
+              target.jobTitle(),
+              Map.of("workDate", formattedWorkDate),
+              "WORK_REMINDER:" + target.applicationId() + ":" + workDate);
+      if (inserted) {
+        created++;
+      }
+    }
+    return created;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

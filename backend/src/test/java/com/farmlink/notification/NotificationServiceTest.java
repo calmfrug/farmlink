@@ -81,6 +81,7 @@ class NotificationServiceTest {
           Map.entry(
               NotificationType.BACKFILL_ACCEPTED_TO_WORKER,
               "\"%s\" 공고에 자리가 나서 지원이 자동으로 수락되었습니다. 내 지원에서 구인자 연락처를 확인하세요."),
+          Map.entry(NotificationType.WORK_REMINDER, "내일({workDate}) \"%s\" 일이 있어요. 시간과 장소를 확인하세요."),
           Map.entry(
               NotificationType.GRADE_UP, "등급이 올라 {grade} 등급이 되었습니다. 마이페이지에서 다음 등급 기준을 확인하세요."),
           Map.entry(

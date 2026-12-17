@@ -7,10 +7,12 @@
   </sql>
 
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-    INSERT INTO notification (member_id, type, message, job_post_id, application_id, created_at)
+    INSERT INTO notification
+      (member_id, type, message, job_post_id, application_id, dedupe_key, created_at)
     VALUES
     <foreach collection="list" item="row" separator=",">
-      (#{row.memberId}, #{row.type}, #{row.message}, #{row.jobPostId}, #{row.applicationId}, #{row.createdAt})
+      (#{row.memberId}, #{row.type}, #{row.message}, #{row.jobPostId}, #{row.applicationId},
+       #{row.dedupeKey}, #{row.createdAt})
     </foreach>
   </insert>
 
