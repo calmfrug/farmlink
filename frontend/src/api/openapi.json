@@ -4,7 +4,7 @@
       "AccessLogItem" : {
         "properties" : {
           "action" : {
-            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL", "DOCUMENT_DOWNLOAD" ],
+            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL" ],
             "type" : "string"
           },
           "adminId" : {
@@ -3341,7 +3341,7 @@
           "name" : "action",
           "required" : false,
           "schema" : {
-            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL", "DOCUMENT_DOWNLOAD" ],
+            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL" ],
             "type" : "string"
           }
         }, {

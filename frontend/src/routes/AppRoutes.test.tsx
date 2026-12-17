@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { currentLocation, renderAt, type Session } from '../testing/session';
 import { AppRoutes } from './AppRoutes';
@@ -92,11 +92,29 @@ describe('AppRoutes', () => {
       '공통코드',
       '배치',
       '외부 알림 발송 현황',
+      '접근 기록',
     ]);
     expect(within(sidebar).getByRole('link', { name: '대시보드' })).toHaveAttribute(
       'aria-current',
       'page',
     );
+  });
+
+  it('[PRV-05] Given 일반회원 로그인, When /admin/access-logs 접근, Then 권한 없음 화면이다. 관리자 메뉴에는 "접근 기록" 항목이 관리자에게만 보인다', async () => {
+    enter('/admin/access-logs', 'ADMIN');
+    const sidebar = await screen.findByRole('navigation', { name: '관리자 메뉴' });
+    expect(within(sidebar).getByRole('link', { name: '접근 기록' })).toHaveAttribute(
+      'href',
+      '/admin/access-logs',
+    );
+
+    cleanup();
+    vi.unstubAllGlobals();
+    enter('/admin/access-logs', 'USER');
+
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
+    expect(screen.queryByRole('navigation', { name: '관리자 메뉴' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '접근 기록' })).toBeNull();
   });
 
   it('(ID 없음) Given 좁은 화면의 ADMIN, When 관리자 레이아웃 렌더, Then 사이드바는 열기 버튼 뒤로 접힌다', async () => {
