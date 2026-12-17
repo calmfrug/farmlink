@@ -131,6 +131,28 @@
     WHERE id = #{id}
   </update>
 
+  <sql id="purgeTargetCondition">
+    status = 'WITHDRAWN' AND purged_at IS NULL AND withdrawn_at &lt; #{before}
+  </sql>
+
+  <select id="findPurgeTargets" resultType="long">
+    SELECT id FROM member
+    WHERE <include refid="purgeTargetCondition"/>
+    ORDER BY id
+  </select>
+
+  <select id="lockForPurge" resultType="long">
+    SELECT id FROM member
+    WHERE id = #{memberId} AND <include refid="purgeTargetCondition"/>
+    FOR UPDATE
+  </select>
+
+  <update id="markPurged">
+    UPDATE member
+    SET region_code = NULL, purged_at = #{now}, updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
   <select id="findIdByEmail" resultType="long">
     SELECT id FROM member WHERE email = #{email}
   </select>
