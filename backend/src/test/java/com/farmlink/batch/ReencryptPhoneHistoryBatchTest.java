@@ -95,7 +95,7 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[PRV-01] Given 평문 이력, 키 1 암호문, 한쪽만 옛 버전인 이력, 활성 버전 이력, null·키 없음·changes NULL 행, When REENCRYPT_HISTORY_PHONE 실행, Then 앞의 셋은 v2:로 바뀌고 복호화 값이 같으며 나머지는 그대로이고 다시 실행하면 writeCount가 0이다")
+      "[PRV-01] Given 평문 이력, 키 1 암호문, before나 after 한쪽만 옛 버전인 이력, after만 있는 평문 이력, 활성 버전 이력, null·키 없음·changes NULL 행, When REENCRYPT_HISTORY_PHONE 실행, Then 활성 버전 이력 앞의 다섯은 v2:로 바뀌고 복호화 값이 같으며 나머지는 그대로이고 다시 실행하면 writeCount가 0이다")
   void reencryptsHistoryPhoneValuesAndSkipsOthers() {
     String plainChanges =
         "{\"name\":{\"before\":\"김농부\",\"after\":\"박농부\"},"
@@ -103,14 +103,20 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
     String oldStoredBefore = KEY1_CIPHER.encrypt("010-3333-3333");
     String oldStoredAfter = KEY1_CIPHER.encrypt("010-4444-4444");
     String oldChanges = phoneChanges(oldStoredBefore, oldStoredAfter);
-    String mixedChanges = phoneChanges(KEY1_CIPHER.encrypt("010-5555-5555"), "010-6666-6666");
+    String oldBeforeChanges =
+        phoneChanges(KEY1_CIPHER.encrypt("010-5555-5555"), REAL_CIPHER.encrypt("010-6666-6666"));
+    String oldAfterChanges =
+        phoneChanges(REAL_CIPHER.encrypt("010-5555-5555"), KEY1_CIPHER.encrypt("010-6666-6666"));
+    String createdChanges = "{\"phone\":{\"after\":\"010-9999-9999\"}}";
     String activeChanges =
         phoneChanges(REAL_CIPHER.encrypt("010-7777-7777"), REAL_CIPHER.encrypt("010-8888-8888"));
     String nullPhoneChanges = phoneChanges(null, null);
     String noPhoneChanges = "{\"gradeCode\":{\"before\":\"SPROUT\",\"after\":\"NORMAL\"}}";
     long plainId = insertHistory(plainChanges);
     long oldId = insertHistory(oldChanges);
-    long mixedId = insertHistory(mixedChanges);
+    long oldBeforeId = insertHistory(oldBeforeChanges);
+    long oldAfterId = insertHistory(oldAfterChanges);
+    long createdId = insertHistory(createdChanges);
     long activeId = insertHistory(activeChanges);
     long nullPhoneId = insertHistory(nullPhoneChanges);
     long noPhoneId = insertHistory(noPhoneChanges);
@@ -124,7 +130,15 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(plain.get("name").get("after").asString()).isEqualTo("박농부");
     assertHistoryReencrypted(plain, "010-1111-1111", "010-2222-2222");
     assertHistoryReencrypted(JSON.readTree(rawChanges(oldId)), "010-3333-3333", "010-4444-4444");
-    assertHistoryReencrypted(JSON.readTree(rawChanges(mixedId)), "010-5555-5555", "010-6666-6666");
+    assertHistoryReencrypted(
+        JSON.readTree(rawChanges(oldBeforeId)), "010-5555-5555", "010-6666-6666");
+    assertHistoryReencrypted(
+        JSON.readTree(rawChanges(oldAfterId)), "010-5555-5555", "010-6666-6666");
+    JsonNode createdPhone = JSON.readTree(rawChanges(createdId)).get("phone");
+    assertThat(createdPhone.propertyNames()).containsExactly("after");
+    assertThat(createdPhone.get("after").asString()).startsWith("v2:");
+    assertThat(REAL_CIPHER.decrypt(createdPhone.get("after").asString()))
+        .isEqualTo("010-9999-9999");
     assertThat(JSON.readTree(rawChanges(activeId))).isEqualTo(JSON.readTree(activeChanges));
     assertThat(JSON.readTree(rawChanges(nullPhoneId))).isEqualTo(JSON.readTree(nullPhoneChanges));
     assertThat(JSON.readTree(rawChanges(noPhoneId))).isEqualTo(JSON.readTree(noPhoneChanges));
@@ -132,8 +146,8 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
     Map<String, Object> firstStep = historyStep(first.getId());
     assertThat(firstStep)
         .containsEntry("STATUS", "COMPLETED")
-        .containsEntry("READ_COUNT", 3L)
-        .containsEntry("WRITE_COUNT", 3L);
+        .containsEntry("READ_COUNT", 5L)
+        .containsEntry("WRITE_COUNT", 5L);
 
     JobExecution second = runAndWait();
 
