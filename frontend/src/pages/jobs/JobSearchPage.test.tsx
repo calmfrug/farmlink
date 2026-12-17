@@ -1,8 +1,10 @@
 import { pickOption, queryAlert } from './testHelpers';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { stubScreen } from '../../testing/media';
 import { toggleOption } from '../../testing/multiSelect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { filterCountOf } from './jobSearchFilters';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
@@ -889,6 +891,221 @@ describe('일자리 찾기 /jobs', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: '공고 목록' })).toBeVisible();
     expect(item.queryByText('공고')).toBeNull();
+  });
+});
+
+describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function openFilters(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    const toggle = screen.getByRole('button', { name: '필터' });
+    await user.click(toggle);
+    return toggle;
+  }
+
+  it('[JOB-03] Given 적용된 조건 값, When 필터 수를 셈, Then 없으면 0이고 종류별로 하나씩 세며 검색 범위 전체는 세지 않는다', () => {
+    expect(filterCountOf({})).toBe(0);
+    expect(filterCountOf({ searchType: 'all' })).toBe(0);
+    expect(filterCountOf({ regionCode: '47' })).toBe(1);
+    expect(filterCountOf({ cropCode: 'FRUIT' })).toBe(1);
+    expect(filterCountOf({ workTypeCode: 'HARVEST' })).toBe(1);
+    expect(filterCountOf({ dateFrom: '2026-12-10' })).toBe(1);
+    expect(filterCountOf({ dateTo: '2026-12-14' })).toBe(1);
+    expect(filterCountOf({ dateFrom: '2026-12-10', dateTo: '2026-12-14' })).toBe(1);
+    expect(filterCountOf({ minWage: '100000' })).toBe(1);
+    expect(filterCountOf({ lat: '36.5', lng: '127.8' })).toBe(1);
+    expect(filterCountOf({ searchType: 'title' })).toBe(1);
+    expect(
+      filterCountOf({
+        keyword: '사과',
+        sort: 'wageDesc',
+        regionCode: '47',
+        cropCode: 'FRUIT',
+        workTypeCode: 'HARVEST',
+        dateFrom: '2026-12-10',
+        dateTo: '2026-12-14',
+        minWage: '100000',
+        lat: '36.5',
+        lng: '127.8',
+        searchType: 'poster',
+      }),
+    ).toBe(7);
+  });
+
+  it('[JOB-03] Given 좁은 화면, When 공고 목록을 처음 엶, Then 검색어·[검색]·[필터]만 보이고 나머지는 접근할 수 없으며 [필터]가 접혀 있다', async () => {
+    stubScreen(true);
+    enter('/jobs');
+    await card(JOB.title);
+
+    const toggle = screen.getByRole('button', { name: '필터' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    const region = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute('hidden');
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '검색' })).toBeVisible();
+    expect(screen.queryByRole('combobox', { name: '검색 범위' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: /^품목/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: '조건 검색' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '내 위치에서 찾기' })).toBeNull();
+    expect(screen.queryByRole('combobox', { name: '반경' })).toBeNull();
+  });
+
+  it('[JOB-03] Given 좁은 화면, 적용된 조건 없이 [조건 검색]을 폄, When [필터]를 접음, Then [초기화]가 남지 않는다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    const toggle = await openFilters(user);
+    await user.click(screen.getByRole('button', { name: '조건 검색' }));
+    expect(screen.getByRole('button', { name: '초기화' })).toBeVisible();
+
+    await user.click(toggle);
+
+    expect(screen.queryByRole('button', { name: '초기화' })).toBeNull();
+  });
+
+  it('[JOB-03] Given 좁은 화면, When [필터]를 누름, Then 필터 항목이 보이고 다시 누르면 접히며 aria-expanded가 바뀐다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+
+    const toggle = await openFilters(user);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: '필터' })).toBeVisible();
+    expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).not.toHaveAttribute(
+      'hidden',
+    );
+    expect(screen.getByRole('combobox', { name: '검색 범위' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^품목/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^작업 종류/ })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^지역/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: '조건 검색' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '지도에서 위치 고르기' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: '반경' })).toBeVisible();
+
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: '검색 범위' })).toBeNull();
+  });
+
+  it('[JOB-03] Given 좁은 화면에서 필터를 펴고 값을 입력한 뒤 접음, When [검색], Then 접힌 값이 남아 요청과 URL에 실린다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+
+    const toggle = await openFilters(user);
+    await pickOption(user, '검색 범위', '제목');
+    await user.click(screen.getByRole('button', { name: '조건 검색' }));
+    await user.type(screen.getByLabelText('최소 일당'), '100000');
+    await user.click(toggle);
+
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과{Enter}');
+
+    await waitFor(() =>
+      expect(Object.fromEntries(searchParams())).toEqual({
+        keyword: '사과',
+        searchType: 'title',
+        minWage: '100000',
+      }),
+    );
+  });
+
+  it('[JOB-03] Given 좁은 화면과 적용된 조건이 있는 URL, When 렌더, Then 조건 버튼과 [초기화]가 접힌 채로 보이고 칩을 누르면 조건이 지워진다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs?regionCode=47&minWage=100000');
+    await card(JOB.title);
+
+    const toggle = screen.getByRole('button', { name: '필터 2' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: '지역: 경북 조건 지우기' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '최소 일당: 100,000원 조건 지우기' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '초기화' })).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: '지역: 경북 조건 지우기' }));
+
+    await waitFor(() => expect(Object.fromEntries(searchParams())).toEqual({ minWage: '100000' }));
+    expect(screen.queryByRole('button', { name: '지역: 경북 조건 지우기' })).toBeNull();
+    expect(screen.getByRole('button', { name: '필터 1' })).toBeVisible();
+  });
+
+  it('[JOB-03] Given 좁은 화면에서 URL 기간이 틀림, When 렌더, Then [필터]와 조건 검색 영역이 펴지고 기간 문구가 보인다', async () => {
+    stubScreen(true);
+    enter('/jobs?dateFrom=2026-12-20&dateTo=2026-12-10');
+
+    expect(await screen.findByText(RANGE_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('button', { name: /^필터/ })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: /^조건 검색/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+    expect(screen.getByLabelText('작업일 시작')).toBeVisible();
+  });
+
+  it('[JOB-03] Given 좁은 화면에서 접힌 필터 안 최소 일당이 abc, When 검색어 줄에서 제출, Then [필터]와 조건 영역이 펴진 뒤 최소 일당에 포커스가 간다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+
+    const toggle = await openFilters(user);
+    await user.click(screen.getByRole('button', { name: '조건 검색' }));
+    await user.type(screen.getByLabelText('최소 일당'), 'abc');
+    await user.click(screen.getByRole('button', { name: '조건 검색' }));
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('작업일 시작')).not.toBeVisible();
+    const searchbox = screen.getByRole('searchbox', { name: '검색어' });
+    await user.type(searchbox, '사과');
+    const focused: { name: string; hidden: boolean }[] = [];
+    vi.spyOn(HTMLElement.prototype, 'focus').mockImplementation(function (this: HTMLElement) {
+      focused.push({
+        name: this.getAttribute('name') ?? '',
+        hidden: this.closest('[hidden]') !== null,
+      });
+    });
+
+    try {
+      await user.type(searchbox, '{Enter}');
+
+      await waitFor(() => expect(screen.getByLabelText('최소 일당')).toBeVisible());
+      expect(screen.getByRole('button', { name: /^필터/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(screen.getByRole('button', { name: /^조건 검색/ })).toHaveAttribute(
+        'aria-expanded',
+        'true',
+      );
+      expect(focused.filter((call) => call.name === 'minWage').at(-1)).toEqual({
+        name: 'minWage',
+        hidden: false,
+      });
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it('[JOB-03] Given 넓은 화면, When 공고 목록을 엶, Then [필터] 버튼이 없고 검색 범위와 필터가 처음부터 보인다', async () => {
+    stubScreen(false);
+    enter('/jobs');
+    await card(JOB.title);
+
+    expect(screen.queryByRole('button', { name: /^필터/ })).toBeNull();
+    expect(screen.getByRole('combobox', { name: '검색 범위' })).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^품목/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: '조건 검색' })).toBeVisible();
+    expect(screen.getByRole('button', { name: '내 위치에서 찾기' })).toBeVisible();
   });
 });
 

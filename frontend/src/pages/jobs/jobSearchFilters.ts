@@ -83,6 +83,20 @@ export function chipsOf(applied: Readonly<Record<string, string>>, codes: Loaded
   return chips;
 }
 
+export function filterCountOf(applied: Readonly<Record<string, string>>): number {
+  const present = (key: string) => (applied[key] ?? '') !== '';
+  let count = 0;
+  if (present('regionCode')) count += 1;
+  if (present('cropCode')) count += 1;
+  if (present('workTypeCode')) count += 1;
+  if (present('dateFrom') || present('dateTo')) count += 1;
+  if (present('minWage')) count += 1;
+  if (present('lat') && present('lng')) count += 1;
+  const searchType = applied.searchType ?? 'all';
+  if (searchType !== '' && searchType !== 'all') count += 1;
+  return count;
+}
+
 export function queryChangesOf(values: FilterValues): Record<string, string> {
   const keyword = values.keyword.trim();
   const scoped = keyword !== '' && values.searchType !== 'all';
