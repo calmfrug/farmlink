@@ -94,7 +94,7 @@ public class JobOfferService {
   @Transactional
   public JobOfferItem offer(Long seekerPostId, Long posterId, JobOfferRequest request) {
     Long workerId = requireViewablePost(seekerPostId, posterId).getMemberId();
-    OfferGate gate = lockForOffer(workerId, posterId, request);
+    OfferGate gate = prepareOffer(workerId, posterId, request);
     LocalDate today = gate.now().toLocalDate();
     SeekerPost post = seekerPostMapper.findByIdForShare(seekerPostId);
     if (workerId.equals(posterId)) {
@@ -111,14 +111,14 @@ public class JobOfferService {
   @Transactional(propagation = Propagation.MANDATORY)
   public JobOfferItem offerWithoutSeekerPost(
       Long workerId, Long posterId, JobOfferRequest request) {
-    OfferGate gate = lockForOffer(workerId, posterId, request);
+    OfferGate gate = prepareOffer(workerId, posterId, request);
     if (!isActive(gate.locks(), workerId)) {
       throw invalidState(WORKER_NOT_ACTIVE);
     }
     return insertOffer(gate, null, posterId, workerId, request, WORKER);
   }
 
-  private OfferGate lockForOffer(Long workerId, Long posterId, JobOfferRequest request) {
+  private OfferGate prepareOffer(Long workerId, Long posterId, JobOfferRequest request) {
     JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
     List<LocalDate> workDates = jobService.requireWorkDatesOf(job.getId(), request.workDates());
     LocalDateTime now = now();

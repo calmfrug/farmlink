@@ -112,7 +112,7 @@ class FavoriteWorkerServiceTest {
   }
 
   @Test
-  @DisplayName("[SEK-07] 담은 작업자 제안에서 협력 서비스가 FORBIDDEN을 던지면 그대로 나가고 저장하지 않는다")
+  @DisplayName("[SEK-07] 담은 작업자 제안에서 협력 서비스가 FORBIDDEN을 던지면 그대로 나간다")
   void offerDelegatedForbiddenIsPropagated() {
     JobOfferRequest request = new JobOfferRequest(5L, List.of(LocalDate.of(2031, 3, 15)), null);
     when(mapper.existsFavorite(POSTER_ID, WORKER_ID)).thenReturn(true);
@@ -122,8 +122,6 @@ class FavoriteWorkerServiceTest {
     assertThatThrownBy(() -> service.offer(WORKER_ID, POSTER_ID, request))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
-
-    verify(mapper, never()).insert(any());
   }
 
   @Test

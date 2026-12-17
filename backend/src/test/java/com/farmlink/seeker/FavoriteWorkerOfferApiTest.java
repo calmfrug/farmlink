@@ -3,6 +3,7 @@ package com.farmlink.seeker;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,12 +88,46 @@ class FavoriteWorkerOfferApiTest extends JobOfferApiBase {
   }
 
   @Test
-  @DisplayName("[SEK-07] 담지 않은 작업자에게 제안하면 404 NOT_FOUND이고 제안 행이 없다")
+  @DisplayName("[SEK-07] 다른 구인자만 담은 작업자에게 제안하면 404 NOT_FOUND이고 제안 행이 없다")
   void notFavoritedWorkerIsNotFound() throws Exception {
+    favorite(otherId, workerId);
+
     mockMvc
         .perform(favoriteOfferRequest(workerId, offerBody(jobId)))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 관리자가 다시 부르기 제안을 보내면 403 FORBIDDEN이고 제안 행이 없다")
+  void adminIsForbidden() throws Exception {
+    favorite(posterId, workerId);
+
+    mockMvc
+        .perform(favoriteOfferRequest(admin, workerId, offerBody(jobId)))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+    assertThat(offerCount(jobId, "OFFERED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[SEK-07] jobPostId가 없으면 400 INVALID_INPUT(field jobPostId) 하나이고 제안 행이 없다")
+  void missingJobPostIdIsInvalidInput() throws Exception {
+    favorite(posterId, workerId);
+
+    mockMvc
+        .perform(
+            favoriteOfferRequest(
+                poster, workerId, "{\"workDates\":[\"%s\"]}".formatted(TODAY.plusDays(5))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(1)))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("jobPostId")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("필수 항목입니다. 값을 입력하거나 고르세요.")));
 
     assertThat(offerCount(jobId, "OFFERED")).isZero();
   }
