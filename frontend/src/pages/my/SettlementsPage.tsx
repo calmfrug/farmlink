@@ -90,9 +90,9 @@ function SettlementRow({
     <TableRow>
       <Td wrap>{item.jobTitle}</Td>
       <Td>{counterpart.name}</Td>
-      <Td numeric>{formatWon(item.dailyWage)}</Td>
-      <Td numeric>{`${item.workDays}일`}</Td>
-      <Td numeric>{formatWon(item.amount)}</Td>
+      <Td align="end">{formatWon(item.dailyWage)}</Td>
+      <Td align="end">{`${item.workDays}일`}</Td>
+      <Td align="end">{formatWon(item.amount)}</Td>
       <Td>
         <ImpactTarget active={emphasized} onDone={onEmphasized}>
           <Badge {...SETTLEMENT_STATUS[item.status]} />
@@ -148,9 +148,9 @@ function SettlementList({
             columns={[
               '공고',
               counterpartColumn,
-              '일당',
-              '근무일수',
-              '금액',
+              { label: '일당', align: 'end' },
+              { label: '근무일수', align: 'end' },
+              { label: '금액', align: 'end' },
               '상태',
               '지급 시각',
               '생성 시각',

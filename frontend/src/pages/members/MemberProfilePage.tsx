@@ -9,8 +9,8 @@ import { useMemberProfile, useMemberReviews } from '../../api/hooks/useReviews';
 import type { MemberProfileView } from '../../api/hooks/useReviews';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
 import { ReportModal } from '../../components/ReportModal';
 import { Page, PagePanel } from '../../components/Page';
@@ -22,7 +22,6 @@ import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
-import { gradeBadge } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { isEntityId } from '../../lib/ids';
 
@@ -51,7 +50,7 @@ function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean 
     <VStack as="section" aria-label="회원 요약" gap={6}>
       <PageHeader
         title={profile.name}
-        badge={<Badge {...gradeBadge(profile.gradeCode)} />}
+        badge={<GradeToken code={profile.gradeCode} />}
         action={
           !mine && (
             <Button variant="outline" size="sm" onClick={() => setReporting(true)}>

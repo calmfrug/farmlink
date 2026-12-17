@@ -11,7 +11,7 @@ import {
 } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
 import { AreaError } from '../../components/AreaError';
-import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
@@ -19,7 +19,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { formatRating } from '../../lib/format';
-import { GRADE_CHANGE_TYPE, gradeBadge } from '../../lib/labels';
+import { GRADE_CHANGE_TYPE, gradeLabel } from '../../lib/labels';
 import { parseListQuery, type ListSchema } from '../../lib/listParams';
 
 const HISTORY_LIST: ListSchema = { fields: {} };
@@ -30,7 +30,7 @@ function HistoryRow({ item }: { item: GradeHistoryItem }) {
     <TableRow>
       <Td numeric>{item.createdAt === undefined ? '-' : formatDateTime(item.createdAt)}</Td>
       <Td>
-        {gradeBadge(item.beforeGrade).label} → {gradeBadge(item.afterGrade).label}
+        {gradeLabel(item.beforeGrade)} → {gradeLabel(item.afterGrade)}
       </Td>
       <Td>{item.changeType === undefined ? '-' : GRADE_CHANGE_TYPE[item.changeType]}</Td>
       <Td wrap>{item.reason ?? '-'}</Td>
@@ -83,9 +83,7 @@ function GradeProgressArea() {
   return (
     <VStack gap={3}>
       <Text type="body" weight="bold">
-        {data.next
-          ? `다음 등급 ${gradeBadge(data.next.gradeCode).label}까지`
-          : '가장 높은 등급이에요.'}
+        {data.next ? `다음 등급 ${gradeLabel(data.next.gradeCode)}까지` : '가장 높은 등급이에요.'}
       </Text>
       <ProgressLines progress={data} />
       <Text type="body" size="sm" color="secondary">
@@ -142,7 +140,7 @@ export function GradeSection({ me }: { me: Me }) {
   return (
     <VStack gap={6}>
       <HStack gap={3} align="center">
-        <Badge {...gradeBadge(me.gradeCode)} />
+        <GradeToken code={me.gradeCode} />
         {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
           <Text type="body" size="sm" color="secondary">{`${lockedUntil}까지 관리자 지정`}</Text>
         )}

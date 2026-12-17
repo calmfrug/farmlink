@@ -196,12 +196,11 @@ describe('일자리 찾기 /jobs', () => {
     expect(within(item).getByRole('group', { name: '썸네일' })).toBeVisible();
   });
 
-  it('[JOB-03] Given 공고 한 건, When 렌더, Then 행의 글이 종류 표시, 제목, 배지, 지역·품목·작업 종류, 일당, 남은 인원, 작업일, 구인자 순서다', async () => {
+  it('[JOB-03] Given 공고 한 건, When 렌더, Then 행의 글이 제목, 배지, 지역·품목·작업 종류, 일당, 남은 인원, 작업일, 구인자 순서다', async () => {
     enter('/jobs');
 
     const text = (await card(JOB.title)).textContent ?? '';
     const order = [
-      '공고',
       JOB.title,
       '모집중',
       '경북',
@@ -883,13 +882,13 @@ describe('일자리 찾기 /jobs', () => {
     ]);
   });
 
-  it('[JOB-03] Given 공고 목록 응답, When 렌더, Then 제목이 공고 목록이고 카드에 공고 배지가 보인다', async () => {
+  it('[JOB-03] Given 공고 목록 응답, When 렌더, Then 제목이 공고 목록이고 카드에 종류 글자 "공고"는 없다', async () => {
     enter('/jobs');
 
     const item = within(await card(JOB.title));
 
     expect(screen.getByRole('heading', { level: 1, name: '공고 목록' })).toBeVisible();
-    expect(item.getByText('공고')).toBeVisible();
+    expect(item.queryByText('공고')).toBeNull();
   });
 });
 

@@ -44,7 +44,7 @@ const COLUMNS = [
   '구인자',
   '작업 기간',
   '지원한 날짜',
-  '일당',
+  { label: '일당', align: 'end' },
   '상태',
   '지원 시각',
   '처리',
@@ -233,7 +233,7 @@ function ApplicationRow({
         </Td>
         <Td numeric>{`${item.job.firstWorkDate}~${item.job.lastWorkDate}`}</Td>
         <Td wrap>{formatMonthDays(item.workDates)}</Td>
-        <Td numeric>{formatWon(item.job.dailyWage)}</Td>
+        <Td align="end">{formatWon(item.job.dailyWage)}</Td>
         <Td wrap>
           <VStack gap={1}>
             <Badge {...APPLICATION_STATUS[item.status]} />

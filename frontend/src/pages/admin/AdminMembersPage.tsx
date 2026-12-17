@@ -14,6 +14,7 @@ import {
 } from '../../api/hooks/useAdminMembers';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { DownloadButton } from '../../components/DownloadButton';
 import { EmptyState } from '../../components/EmptyState';
@@ -25,7 +26,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
-import { GRADE, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
+import { GRADE, MEMBER_STATUS, MEMBER_TYPE } from '../../lib/labels';
 import {
   changeFilters,
   parseListQuery,
@@ -160,11 +161,7 @@ function MemberRow({ member }: { member: AdminMember }) {
         <Badge {...MEMBER_STATUS[member.status]} />
       </Td>
       <Td>
-        {member.gradeCode === undefined || member.gradeCode === null ? (
-          '-'
-        ) : (
-          <Badge {...gradeBadge(member.gradeCode)} />
-        )}
+        <GradeToken code={member.gradeCode} />
       </Td>
       <Td>{member.createdAt === undefined ? '-' : formatDate(member.createdAt)}</Td>
       <Td>

@@ -54,7 +54,7 @@ const PROGRESS = {
   nextMet: null,
 };
 
-const DESCRIPTION = '수락, 취소, 작업 전날, 날씨 경보 같은 중요한 알림을 휴대폰으로 받아요.';
+const DESCRIPTION = '지원 결과와 날씨 경보 등을 휴대폰으로 알려요.';
 const DENIED = '브라우저 설정에서 알림을 허용해 주세요.';
 const NO_KEY = '푸시 알림을 지금은 쓸 수 없어요.';
 const UNSUPPORTED = '홈 화면에 추가하면 푸시 알림을 받을 수 있어요.';

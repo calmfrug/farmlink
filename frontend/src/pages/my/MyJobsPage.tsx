@@ -40,7 +40,15 @@ const STATUS_OPTIONS = [
   ...Object.entries(JOB_STATUS).map(([value, { label }]) => ({ value, label })),
 ];
 
-const COLUMNS = ['제목', '상태', '작업 기간', '남은 인원', '일당', '등록일', '관리'] as const;
+const COLUMNS = [
+  '제목',
+  '상태',
+  '작업 기간',
+  { label: '남은 인원', align: 'end' },
+  { label: '일당', align: 'end' },
+  '등록일',
+  '관리',
+] as const;
 
 type Pending = { kind: 'delete' | 'cancel'; jobId: number } | null;
 
@@ -113,8 +121,8 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
           </HStack>
         </Td>
         <Td numeric>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
-        <Td numeric>{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
-        <Td numeric>{formatWon(job.dailyWage ?? 0)}</Td>
+        <Td align="end">{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
+        <Td align="end">{formatWon(job.dailyWage ?? 0)}</Td>
         <Td numeric>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
         <Td>
           <HStack gap={2} align="center">

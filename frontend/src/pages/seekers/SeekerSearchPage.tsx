@@ -191,7 +191,7 @@ function FilterBar({
               onChange={(next) => onCodes('regionCode', next)}
             />
           </HStack>
-          <Grid columns={{ minWidth: 192 }} gap={3} align="end">
+          <Grid columns={{ minWidth: 192 }} gap={3} align="start">
             <Input
               label="날짜 시작"
               name="dateFrom"
@@ -233,9 +233,6 @@ function SeekerPostRow({ post }: { post: SeekerPostSummary }) {
     <ListItem
       label={
         <VStack gap={2}>
-          <Text color="secondary" size="sm">
-            구직 글
-          </Text>
           <Heading level={3}>
             <Link href={`/seekers/${post.id}`} color="primary" type="inherit">
               {post.title}

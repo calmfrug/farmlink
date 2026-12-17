@@ -1,10 +1,10 @@
-export type Tone = 'accent' | 'success' | 'warning' | 'danger' | 'neutral';
+export type Tone = 'success' | 'warning' | 'danger' | 'neutral';
 export type BadgeLabel = { label: string; tone: Tone };
 
 export const JOB_STATUS = {
   OPEN: { label: '모집중', tone: 'success' },
   CLOSED: { label: '마감', tone: 'neutral' },
-  COMPLETED: { label: '완료', tone: 'accent' },
+  COMPLETED: { label: '완료', tone: 'neutral' },
   CANCELED: { label: '취소', tone: 'neutral' },
   HIDDEN: { label: '내림', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
@@ -28,7 +28,7 @@ export const APPLICATION_STATUS = {
   ACCEPTED: { label: '수락', tone: 'success' },
   REJECTED: { label: '거절', tone: 'danger' },
   CANCELED: { label: '취소', tone: 'neutral' },
-  COMPLETED: { label: '근무완료', tone: 'accent' },
+  COMPLETED: { label: '근무완료', tone: 'neutral' },
   NO_SHOW: { label: '노쇼', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
@@ -82,22 +82,32 @@ export const PUSH_STATUS = {
   FAILED: { label: '실패', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export type GradeColor = 'default' | 'green' | 'yellow';
+export type GradeLabel = { label: string; color: GradeColor };
+
 export const GRADE = {
-  SPROUT: { label: '새싹', tone: 'neutral' },
-  NORMAL: { label: '일반', tone: 'neutral' },
-  GOOD: { label: '우수', tone: 'success' },
-  BEST: { label: '최우수', tone: 'accent' },
-} as const satisfies Record<string, BadgeLabel>;
+  SPROUT: { label: '새싹', color: 'default' },
+  NORMAL: { label: '일반', color: 'default' },
+  GOOD: { label: '우수', color: 'green' },
+  BEST: { label: '최우수', color: 'yellow' },
+} as const satisfies Record<string, GradeLabel>;
 
 function isGradeCode(code: string): code is keyof typeof GRADE {
   return Object.hasOwn(GRADE, code);
 }
 
-export function gradeBadge(code: string | null | undefined): BadgeLabel {
+export function gradeLabel(code: string | null | undefined): string {
   if (code === undefined || code === null) {
-    return { label: '-', tone: 'neutral' };
+    return '-';
   }
-  return isGradeCode(code) ? GRADE[code] : { label: code, tone: 'neutral' };
+  return isGradeCode(code) ? GRADE[code].label : code;
+}
+
+export function gradeColor(code: string | null | undefined): GradeColor {
+  if (code === undefined || code === null) {
+    return 'default';
+  }
+  return isGradeCode(code) ? GRADE[code].color : 'default';
 }
 
 export const CANCELED_BY = {

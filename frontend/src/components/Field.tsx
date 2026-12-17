@@ -1,5 +1,5 @@
 import { Field as AstryxField } from '@astryxdesign/core/Field';
-import { HStack } from '@astryxdesign/core/Layout';
+import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { useId, type ReactNode } from 'react';
 
@@ -26,7 +26,14 @@ export function fieldLabel(label: string, mark: 'required' | 'optional' | undefi
 }
 
 export function FieldAction({ children }: { children: ReactNode }) {
-  return <HStack gap={2}>{children}</HStack>;
+  return (
+    <VStack gap={1}>
+      <Text type="label" aria-hidden="true">
+        {'\u00A0'}
+      </Text>
+      <HStack gap={2}>{children}</HStack>
+    </VStack>
+  );
 }
 
 export function Field({

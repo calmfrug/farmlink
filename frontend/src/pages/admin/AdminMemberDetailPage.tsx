@@ -13,6 +13,7 @@ import {
 } from '../../api/hooks/useAdminMembers';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -26,7 +27,7 @@ import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { formatRating, formatWon } from '../../lib/format';
-import { ADMIN_ACTION, MEMBER_STATUS, MEMBER_TYPE, gradeBadge } from '../../lib/labels';
+import { ADMIN_ACTION, MEMBER_STATUS, MEMBER_TYPE } from '../../lib/labels';
 import { parseListQuery } from '../../lib/listParams';
 import { Fields as FieldList, Panel } from './Panel';
 import { memberActions, type MemberActions } from './memberActions';
@@ -73,7 +74,7 @@ function basicFields(member: AdminMember): FieldItem[] {
     ['지역', textOrDash(member.regionName)],
     ['회원 유형', MEMBER_TYPE[member.memberType]],
     ['상태', <Badge key="status" {...MEMBER_STATUS[member.status]} />],
-    ['등급', <Badge key="grade" {...gradeBadge(member.gradeCode)} />],
+    ['등급', <GradeToken key="grade" code={member.gradeCode} />],
     ['등급 고정 만료일', textOrDash(member.gradeLockedUntil)],
     ['가입일', dateTimeOrDash(member.createdAt)],
     ['탈퇴일', dateTimeOrDash(member.withdrawnAt)],

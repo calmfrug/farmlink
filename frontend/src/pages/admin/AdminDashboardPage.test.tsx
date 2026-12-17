@@ -145,6 +145,27 @@ describe('관리자 대시보드', () => {
     expect(cells).toEqual(['2026-11', '경상북도', '12', '40', '30', '75.0%', '55', '4,500,000원']);
   });
 
+  it('[ADM-02] Given 통계 표, When 렌더, Then 숫자 열 머리글과 값만 end 정렬이고 월·지역은 아니다', async () => {
+    enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    const headers = screen.getAllByRole('columnheader');
+    const alignedHeaders = ['공고 수', '모집 인원', '수락 인원', '매칭률', '지원 수', '정산 금액'];
+    for (const header of headers) {
+      if (alignedHeaders.includes(header.textContent ?? '')) {
+        expect(header).toHaveAttribute('data-align', 'end');
+      } else {
+        expect(header).not.toHaveAttribute('data-align');
+      }
+    }
+    const cells = within(screen.getByRole('row', { name: /경상북도/ })).getAllByRole('cell');
+    expect(cells[0]).not.toHaveAttribute('data-align');
+    expect(cells[1]).not.toHaveAttribute('data-align');
+    for (const cell of cells.slice(2)) {
+      expect(cell).toHaveAttribute('data-align', 'end');
+    }
+  });
+
   it('[ADM-02] (E-09) Given matchRate 0.0, When 렌더, Then "0.0%"로 보인다', async () => {
     enter();
     await screen.findByRole('cell', { name: '서울특별시' });

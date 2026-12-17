@@ -9,6 +9,7 @@ import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { Page } from '../../components/Page';
 import { Forbidden } from '../../components/Forbidden';
@@ -19,7 +20,7 @@ import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { formatTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
-import { APPLICATION_STATUS, ATTENDANCE, gradeBadge } from '../../lib/labels';
+import { APPLICATION_STATUS, ATTENDANCE } from '../../lib/labels';
 import { attendanceActions } from './attendanceActions';
 import { ScheduleNotes } from './ScheduleNotes';
 import { isEntityId } from '../../lib/ids';
@@ -83,7 +84,7 @@ function Summary({
         <Text type="large" weight="bold">
           {applicant.name}
         </Text>
-        <Badge {...gradeBadge(applicant.gradeCode)} />
+        <GradeToken code={applicant.gradeCode} />
         <Text color="secondary">{`★${formatRating(applicant.avgRating)}`}</Text>
         <Text>{application.job.title}</Text>
         <Badge {...APPLICATION_STATUS[application.status]} />

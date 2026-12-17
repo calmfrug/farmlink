@@ -174,7 +174,7 @@ export const workDatesRule: Rule<readonly string[]> = (value) => {
 };
 
 export const LOCATION_REQUIRED_MESSAGE =
-  '작업 장소 위치를 정하세요. 주소를 검색하거나 지도에서 핀을 고르세요.';
+  '주소를 검색하거나 지도를 눌러 작업 장소를 정하세요.';
 
 export const locationRule: Rule<number | null> = (value) =>
   value === null ? LOCATION_REQUIRED_MESSAGE : null;

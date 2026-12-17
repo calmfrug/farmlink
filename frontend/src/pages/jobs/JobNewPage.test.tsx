@@ -17,7 +17,7 @@ import { pickOption, queryAlert } from './testHelpers';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 
-const LOCATION_REQUIRED = '작업 장소 위치를 정하세요. 주소를 검색하거나 지도에서 핀을 고르세요.';
+const LOCATION_REQUIRED = '주소를 검색하거나 지도를 눌러 작업 장소를 정하세요.';
 const NO_RESULT =
   '검색 결과가 없어요. 다른 주소나 장소 이름으로 찾거나 지도를 눌러 위치를 정하세요.';
 const SEARCH_FAILED =
@@ -256,7 +256,7 @@ describe('공고 등록 /jobs/new', () => {
     const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
     expect(input).toBeVisible();
     expect(input).toHaveAccessibleDescription(
-      '품목과 작업을 구체적으로 적어요. 예: 사과 수확, 소 백신접종, 드론 방제',
+      '예: 사과 수확, 소 백신접종, 드론 방제',
     );
     expect(screen.getByText('0/30')).toBeVisible();
   });

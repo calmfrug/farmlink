@@ -27,12 +27,12 @@ import { dateRangeRule, periodRule } from '../../lib/validation';
 const COLUMNS = [
   '월',
   '지역',
-  '공고 수',
-  '모집 인원',
-  '수락 인원',
-  '매칭률',
-  '지원 수',
-  '정산 금액',
+  { label: '공고 수', align: 'end' },
+  { label: '모집 인원', align: 'end' },
+  { label: '수락 인원', align: 'end' },
+  { label: '매칭률', align: 'end' },
+  { label: '지원 수', align: 'end' },
+  { label: '정산 금액', align: 'end' },
 ] as const;
 
 type Period = { from: string; to: string; regionCode: string };
@@ -157,12 +157,12 @@ function StatsRowView({ row }: { row: StatsRow }) {
     <TableRow>
       <Td>{row.month}</Td>
       <Td>{row.regionName}</Td>
-      <Td>{row.postedCount}</Td>
-      <Td>{row.headcountSum}</Td>
-      <Td>{row.acceptedCount}</Td>
-      <Td>{`${row.matchRate.toFixed(1)}%`}</Td>
-      <Td>{row.applicationCount}</Td>
-      <Td>{formatWon(row.settlementAmount)}</Td>
+      <Td align="end">{row.postedCount}</Td>
+      <Td align="end">{row.headcountSum}</Td>
+      <Td align="end">{row.acceptedCount}</Td>
+      <Td align="end">{`${row.matchRate.toFixed(1)}%`}</Td>
+      <Td align="end">{row.applicationCount}</Td>
+      <Td align="end">{formatWon(row.settlementAmount)}</Td>
     </TableRow>
   );
 }
