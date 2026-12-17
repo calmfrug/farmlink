@@ -2,6 +2,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
@@ -14,6 +15,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
@@ -87,7 +89,26 @@ function CancelModal({ jobId, onClose }: { jobId: number; onClose: () => void })
   );
 }
 
-function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
+function JobStatus({ job }: { job: MyJob }) {
+  return (
+    <HStack gap={2} align="center" wrap="wrap">
+      <Badge {...JOB_STATUS[job.status]} />
+      <BlindedBadge post={job} />
+    </HStack>
+  );
+}
+
+function HiddenJobNotice({ job }: { job: MyJob }) {
+  return (
+    <Text
+      type="body"
+      size="sm"
+      color="secondary"
+    >{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</Text>
+  );
+}
+
+function JobActions({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
   const actions = myJobActions(job, todayKst());
   const navigate = useNavigate();
   const menuItems: RowMenuItem[] = [];
@@ -110,15 +131,30 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
   }
   return (
     <>
+      {actions.applicants && (
+        <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
+          지원자 관리
+        </LinkButton>
+      )}
+      <RowMenu items={menuItems} />
+    </>
+  );
+}
+
+function hasJobActions(job: MyJob): boolean {
+  const actions = myJobActions(job, todayKst());
+  return actions.applicants || actions.edit || actions.delete || actions.cancel;
+}
+
+function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
+  return (
+    <>
       <TableRow>
         <Td wrap>
           <Link href={`/jobs/${job.id}`}>{job.title}</Link>
         </Td>
         <Td>
-          <HStack gap={2} align="center" wrap="wrap">
-            <Badge {...JOB_STATUS[job.status]} />
-            <BlindedBadge post={job} />
-          </HStack>
+          <JobStatus job={job} />
         </Td>
         <Td numeric>{`${job.firstWorkDate} ~ ${job.lastWorkDate}`}</Td>
         <Td align="end">{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Td>
@@ -126,27 +162,39 @@ function MyJobRow({ job, onAction }: { job: MyJob; onAction: (pending: Pending) 
         <Td numeric>{job.createdAt === undefined ? '-' : formatDate(job.createdAt)}</Td>
         <Td>
           <HStack gap={2} align="center">
-            {actions.applicants && (
-              <LinkButton variant="secondary" size="sm" to={`/my/jobs/${job.id}/applicants`}>
-                지원자 관리
-              </LinkButton>
-            )}
-            <RowMenu items={menuItems} />
+            <JobActions job={job} onAction={onAction} />
           </HStack>
         </Td>
       </TableRow>
       {job.status === 'HIDDEN' && (
         <TableRow>
           <Td colSpan={7}>
-            <Text
-              type="body"
-              size="sm"
-              color="secondary"
-            >{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</Text>
+            <HiddenJobNotice job={job} />
           </Td>
         </TableRow>
       )}
     </>
+  );
+}
+
+function MyJobItem({ job, onAction }: { job: MyJob; onAction: (pending: Pending) => void }) {
+  return (
+    <MobileListItem
+      title={
+        <Link href={`/jobs/${job.id}`} color="primary" weight="bold">
+          {job.title}
+        </Link>
+      }
+      status={<JobStatus job={job} />}
+      amount={`일당 ${formatWon(job.dailyWage ?? 0)}`}
+      details={[
+        `${job.firstWorkDate} ~ ${job.lastWorkDate}`,
+        `남은 ${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`,
+      ]}
+      actions={hasJobActions(job) ? <JobActions job={job} onAction={onAction} /> : null}
+    >
+      {job.status === 'HIDDEN' && <HiddenJobNotice job={job} />}
+    </MobileListItem>
   );
 }
 
@@ -192,6 +240,7 @@ function MyJobListView({
   onPage: (page: number) => void;
   onAction: (pending: Pending) => void;
 }) {
+  const narrow = useMediaQuery('(max-width: 820px)');
   if (jobs.isPending) {
     return <SkeletonRows rows={4} />;
   }
@@ -212,11 +261,19 @@ function MyJobListView({
   return (
     <ListBusy busy={jobs.isPlaceholderData}>
       <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {jobs.data.content.map((job) => (
-            <MyJobRow key={job.id} job={job} onAction={onAction} />
-          ))}
-        </Table>
+        {narrow ? (
+          <MobileList label="내 공고">
+            {jobs.data.content.map((job) => (
+              <MyJobItem key={job.id} job={job} onAction={onAction} />
+            ))}
+          </MobileList>
+        ) : (
+          <Table columns={COLUMNS}>
+            {jobs.data.content.map((job) => (
+              <MyJobRow key={job.id} job={job} onAction={onAction} />
+            ))}
+          </Table>
+        )}
         <HStack justify="center">
           <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
         </HStack>

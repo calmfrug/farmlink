@@ -2,6 +2,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -13,6 +14,7 @@ import { AreaError } from '../../components/AreaError';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
@@ -37,6 +39,42 @@ const COLUMNS = [
   '관리',
 ] as const;
 
+function SeekerPostStatus({ post }: { post: SeekerPostSummary }) {
+  return (
+    <HStack gap={2} align="center" wrap="wrap">
+      <Badge {...SEEKER_POST_STATUS[post.status]} />
+      <BlindedBadge post={post} />
+    </HStack>
+  );
+}
+
+function SeekerPostNotice({ post }: { post: SeekerPostSummary }) {
+  return (
+    <Text
+      type="body"
+      size="sm"
+      color="secondary"
+    >{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</Text>
+  );
+}
+
+function SeekerPostActions({
+  post,
+  onClose,
+}: {
+  post: SeekerPostSummary;
+  onClose: (postId: number) => void;
+}) {
+  return (
+    <>
+      <LinkButton variant="secondary" size="sm" to={`/seekers/${post.id}/edit`}>
+        수정
+      </LinkButton>
+      <RowMenu items={[{ label: '마감', onSelect: () => onClose(post.id) }]} />
+    </>
+  );
+}
+
 function SeekerPostRow({
   post,
   onClose,
@@ -51,10 +89,7 @@ function SeekerPostRow({
           <Link href={`/seekers/${post.id}`}>{post.title}</Link>
         </Td>
         <Td>
-          <HStack gap={2} align="center" wrap="wrap">
-            <Badge {...SEEKER_POST_STATUS[post.status]} />
-            <BlindedBadge post={post} />
-          </HStack>
+          <SeekerPostStatus post={post} />
         </Td>
         <Td numeric>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
         <Td align="end">{formatWon(post.desiredWage)}</Td>
@@ -62,10 +97,7 @@ function SeekerPostRow({
         <Td>
           {post.status === 'OPEN' && (
             <HStack gap={2} align="center">
-              <LinkButton variant="secondary" size="sm" to={`/seekers/${post.id}/edit`}>
-                수정
-              </LinkButton>
-              <RowMenu items={[{ label: '마감', onSelect: () => onClose(post.id) }]} />
+              <SeekerPostActions post={post} onClose={onClose} />
             </HStack>
           )}
         </Td>
@@ -73,15 +105,35 @@ function SeekerPostRow({
       {post.status === 'HIDDEN' && (
         <TableRow>
           <Td colSpan={COLUMNS.length}>
-            <Text
-              type="body"
-              size="sm"
-              color="secondary"
-            >{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</Text>
+            <SeekerPostNotice post={post} />
           </Td>
         </TableRow>
       )}
     </>
+  );
+}
+
+function SeekerPostItem({
+  post,
+  onClose,
+}: {
+  post: SeekerPostSummary;
+  onClose: (postId: number) => void;
+}) {
+  return (
+    <MobileListItem
+      title={
+        <Link href={`/seekers/${post.id}`} color="primary" weight="bold">
+          {post.title}
+        </Link>
+      }
+      status={<SeekerPostStatus post={post} />}
+      amount={`희망 ${formatWon(post.desiredWage)}`}
+      details={[`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`]}
+      actions={post.status === 'OPEN' ? <SeekerPostActions post={post} onClose={onClose} /> : null}
+    >
+      {post.status === 'HIDDEN' && <SeekerPostNotice post={post} />}
+    </MobileListItem>
   );
 }
 
@@ -95,6 +147,7 @@ function SeekerPostList({
   onPage: (page: number) => void;
 }) {
   const posts = useMySeekerPosts(params);
+  const narrow = useMediaQuery('(max-width: 820px)');
   const [closing, setClosing] = useState<number | null>(null);
   if (posts.isPending) {
     return <SkeletonRows rows={4} />;
@@ -113,11 +166,19 @@ function SeekerPostList({
   return (
     <ListBusy busy={posts.isPlaceholderData}>
       <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {posts.data.content.map((post) => (
-            <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
-          ))}
-        </Table>
+        {narrow ? (
+          <MobileList label="내 구직 글">
+            {posts.data.content.map((post) => (
+              <SeekerPostItem key={post.id} post={post} onClose={setClosing} />
+            ))}
+          </MobileList>
+        ) : (
+          <Table columns={COLUMNS}>
+            {posts.data.content.map((post) => (
+              <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
+            ))}
+          </Table>
+        )}
         <HStack justify="center">
           <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
         </HStack>

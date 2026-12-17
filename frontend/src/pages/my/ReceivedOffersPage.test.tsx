@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const JOB = {
@@ -250,5 +251,92 @@ describe('받은 제안 /my/offers', () => {
 
     await waitFor(() => expect(visited.at(-1)).toBe('/my/offers?status=OFFERED'));
     expect(filter.getByRole('radio', { name: '응답 대기' })).toBeChecked();
+  });
+});
+
+describe('받은 제안 /my/offers 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function item(title: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name: title });
+    const li = link.closest('li');
+    if (li === null) {
+      throw new Error(`${title} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[SEK-03] Given 좁은 화면, When 받은 제안을 그림, Then 표가 없고 "받은 제안" 목록 항목에 값이 보이며 받은 시각은 없다', async () => {
+    stubScreen(true);
+    enter(offersApi());
+    await screen.findByRole('list', { name: '받은 제안' });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const cells = within(await item(JOB.title));
+    expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(cells.getByText('응답 대기')).toBeVisible();
+    expect(cells.getByText('일당 120,000원')).toBeVisible();
+    expect(cells.getByText('2099-12-10~2099-12-14')).toBeVisible();
+    expect(cells.getByText('제안한 날짜 12/10, 12/12')).toBeVisible();
+    expect(cells.getByText('김농부')).toBeVisible();
+    expect(cells.getByText('우수')).toBeVisible();
+    expect(cells.getByText('와 주세요.')).toBeVisible();
+    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+  });
+
+  it('[SEK-04] Given 좁은 화면 OFFERED 제안, When [수락]을 확인, Then 수락 요청과 토스트 뒤 ACCEPTED 항목이 된다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    enter(
+      offersApi({
+        sent,
+        afterAccept: [{ ...OFFERED, status: 'ACCEPTED', acceptable: false }],
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: '받은 제안' });
+
+    await user.click(within(await item(JOB.title)).getByRole('button', { name: '수락' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '이 제안을 수락할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '수락' }));
+
+    expect(await screen.findByText('제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/offers/61/accept',
+    ]);
+    await waitFor(async () =>
+      expect(within(await item(JOB.title)).getByText('수락')).toBeVisible(),
+    );
+    const accepted = within(await item(JOB.title));
+    expect(accepted.getByRole('link', { name: '내 지원에서 보기' })).toHaveAttribute(
+      'href',
+      '/my/applications',
+    );
+    expect(accepted.queryByRole('button', { name: '수락' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-04] Given 좁은 화면 거절된 제안, When 항목을 그림, Then 버튼이 없다', async () => {
+    stubScreen(true);
+    enter(
+      offersApi({
+        items: [
+          { ...OFFERED, id: 63, status: 'DECLINED', job: { ...JOB, id: 103, title: '거절 공고' } },
+        ],
+      }),
+    );
+    await screen.findByRole('list', { name: '받은 제안' });
+
+    expect(within(await item('거절 공고')).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[SEK-03] Given 넓은 화면, When 받은 제안을 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(offersApi());
+    await row(JOB.title);
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: '받은 제안' })).not.toBeInTheDocument();
   });
 });

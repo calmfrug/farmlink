@@ -5,6 +5,7 @@ import { Section } from '@astryxdesign/core/Section';
 import { Tab, TabList } from '@astryxdesign/core/TabList';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useCallback, useId, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -24,6 +25,7 @@ import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
 import { ImpactTarget } from '../../components/ImpactTarget';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { ReportModal } from '../../components/ReportModal';
@@ -37,7 +39,7 @@ import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
-import { formatRating } from '../../lib/format';
+import { formatRating, ratingDetail } from '../../lib/format';
 import { useHitstop } from '../../lib/impact';
 import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
@@ -153,6 +155,20 @@ function closedDatesOf(job: JobDetail): ReadonlySet<string> {
   return new Set(job.dateSlots.filter((slot) => slot.remaining === 0).map((slot) => slot.workDate));
 }
 
+function hasClosedDate(item: ApplicantItem, closedDates: ReadonlySet<string>): boolean {
+  return item.workDates.some((date) => closedDates.has(date));
+}
+
+function workDatesText(item: ApplicantItem, closedDates: ReadonlySet<string>): string {
+  return item.workDates
+    .map((date) =>
+      item.status === 'APPLIED' && closedDates.has(date)
+        ? `${formatMonthDay(date)} (마감)`
+        : formatMonthDay(date),
+    )
+    .join(', ');
+}
+
 function Contact({ item }: { item: ApplicantItem }) {
   const contact = contactOf(item.status, item.applicant.phone);
   switch (contact.kind) {
@@ -173,6 +189,69 @@ function Review({ item }: { item: ApplicantItem }) {
   return null;
 }
 
+function ApplicantStatus({
+  item,
+  emphasized,
+  onEmphasized,
+}: {
+  item: ApplicantItem;
+  emphasized: boolean;
+  onEmphasized: () => void;
+}) {
+  return (
+    <ImpactTarget active={emphasized} onDone={onEmphasized}>
+      <Badge {...APPLICATION_STATUS[item.status]} />
+    </ImpactTarget>
+  );
+}
+
+function ApplicantControls({
+  job,
+  item,
+  closedDates,
+  onAction,
+}: {
+  job: JobDetail;
+  item: ApplicantItem;
+  closedDates: ReadonlySet<string>;
+  onAction: (pending: Pending) => void;
+}) {
+  const actions = applicantActions(item.status, job, todayKst());
+  const closed = hasClosedDate(item, closedDates);
+  return (
+    <>
+      {actions.accept !== 'hidden' && (
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={actions.accept === 'disabled' || closed}
+          onClick={() => onAction({ kind: 'accept', item })}
+        >
+          수락
+        </Button>
+      )}
+      {actions.accept !== 'hidden' && closed && (
+        <Text color="secondary">마감한 날짜가 있어요.</Text>
+      )}
+      {actions.reject && (
+        <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
+          거절
+        </Button>
+      )}
+      {actions.cancel && (
+        <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'cancel', item })}>
+          취소
+        </Button>
+      )}
+      {actions.attendance && <Link href={`/my/applications/${item.id}/attendance`}>출근 체크</Link>}
+      <Review item={item} />
+      <RowMenu
+        items={[{ label: '신고하기', onSelect: () => onAction({ kind: 'report', item }) }]}
+      />
+    </>
+  );
+}
+
 function ApplicantRow({
   job,
   item,
@@ -186,10 +265,8 @@ function ApplicantRow({
   onEmphasized: () => void;
   onAction: (pending: Pending) => void;
 }) {
-  const actions = applicantActions(item.status, job, todayKst());
   const { applicant } = item;
   const closedDates = closedDatesOf(job);
-  const hasClosedDate = item.workDates.some((date) => closedDates.has(date));
   return (
     <TableRow>
       <Td>
@@ -201,19 +278,9 @@ function ApplicantRow({
       <Td numeric>{formatRating(applicant.avgRating)}</Td>
       <Td align="end">{applicant.completedCount ?? 0}</Td>
       <Td align="end">{applicant.noShowCount90d ?? 0}</Td>
+      <Td>{workDatesText(item, closedDates)}</Td>
       <Td>
-        {item.workDates
-          .map((date) =>
-            item.status === 'APPLIED' && closedDates.has(date)
-              ? `${formatMonthDay(date)} (마감)`
-              : formatMonthDay(date),
-          )
-          .join(', ')}
-      </Td>
-      <Td>
-        <ImpactTarget active={emphasized} onDone={onEmphasized}>
-          <Badge {...APPLICATION_STATUS[item.status]} />
-        </ImpactTarget>
+        <ApplicantStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />
       </Td>
       <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
       <Td numeric>{responseDeadlineText(item)}</Td>
@@ -222,39 +289,53 @@ function ApplicantRow({
       </Td>
       <Td>
         <HStack gap={2} align="center">
-          {actions.accept !== 'hidden' && (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={actions.accept === 'disabled' || hasClosedDate}
-              onClick={() => onAction({ kind: 'accept', item })}
-            >
-              수락
-            </Button>
-          )}
-          {actions.accept !== 'hidden' && hasClosedDate && (
-            <Text color="secondary">마감한 날짜가 있어요.</Text>
-          )}
-          {actions.reject && (
-            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'reject', item })}>
-              거절
-            </Button>
-          )}
-          {actions.cancel && (
-            <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'cancel', item })}>
-              취소
-            </Button>
-          )}
-          {actions.attendance && (
-            <Link href={`/my/applications/${item.id}/attendance`}>출근 체크</Link>
-          )}
-          <Review item={item} />
-          <RowMenu
-            items={[{ label: '신고하기', onSelect: () => onAction({ kind: 'report', item }) }]}
-          />
+          <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />
         </HStack>
       </Td>
     </TableRow>
+  );
+}
+
+function ApplicantItem({
+  job,
+  item,
+  emphasized,
+  onEmphasized,
+  onAction,
+}: {
+  job: JobDetail;
+  item: ApplicantItem;
+  emphasized: boolean;
+  onEmphasized: () => void;
+  onAction: (pending: Pending) => void;
+}) {
+  const { applicant } = item;
+  const closedDates = closedDatesOf(job);
+  const deadline = responseDeadlineText(item);
+  const contact = contactOf(item.status, applicant.phone);
+  return (
+    <MobileListItem
+      title={
+        <>
+          <Link href={`/members/${applicant.id}`} color="primary" weight="bold">
+            {applicant.name}
+          </Link>
+          <GradeToken code={applicant.gradeCode} />
+        </>
+      }
+      status={<ApplicantStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />}
+      details={[
+        ratingDetail(applicant.avgRating),
+        `완료 ${applicant.completedCount ?? 0}`,
+        `노쇼 ${applicant.noShowCount90d ?? 0}`,
+        workDatesText(item, closedDates),
+        deadline === '-' ? null : deadline,
+        contact.kind === 'tel' || contact.text !== '-' ? <Contact item={item} /> : null,
+      ]}
+      actions={[
+        <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />,
+      ]}
+    />
   );
 }
 
@@ -335,6 +416,7 @@ function ApplicantListView({
   onEmphasized: () => void;
   onAction: (pending: Pending) => void;
 }) {
+  const narrow = useMediaQuery('(max-width: 820px)');
   if (applicants.isPending) {
     return <SkeletonRows rows={4} />;
   }
@@ -349,18 +431,33 @@ function ApplicantListView({
   return (
     <ListBusy busy={applicants.isPlaceholderData}>
       <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {applicants.data.content.map((item) => (
-            <ApplicantRow
-              key={item.id}
-              job={job}
-              item={item}
-              emphasized={emphasizedId === item.id}
-              onEmphasized={onEmphasized}
-              onAction={onAction}
-            />
-          ))}
-        </Table>
+        {narrow ? (
+          <MobileList label={job.title}>
+            {applicants.data.content.map((item) => (
+              <ApplicantItem
+                key={item.id}
+                job={job}
+                item={item}
+                emphasized={emphasizedId === item.id}
+                onEmphasized={onEmphasized}
+                onAction={onAction}
+              />
+            ))}
+          </MobileList>
+        ) : (
+          <Table columns={COLUMNS}>
+            {applicants.data.content.map((item) => (
+              <ApplicantRow
+                key={item.id}
+                job={job}
+                item={item}
+                emphasized={emphasizedId === item.id}
+                onEmphasized={onEmphasized}
+                onAction={onAction}
+              />
+            ))}
+          </Table>
+        )}
         <Text type="body" size="sm" color="secondary" as="p">
           {CONTACT_NOTICE}
         </Text>
@@ -417,7 +514,7 @@ function Applicants({ job }: { job: JobDetail }) {
         <Tab value="offers" label="보낸 제안" panelId={panelId} />
       </TabList>
       <VStack gap={6} id={panelId} role="tabpanel">
-        {offersTab && <SentOffersTab jobId={job.id} />}
+        {offersTab && <SentOffersTab jobId={job.id} label={job.title} />}
         {!offersTab && (
           <HStack gap={4} wrap="wrap" align="start">
             <Select

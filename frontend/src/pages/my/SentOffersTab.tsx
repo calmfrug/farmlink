@@ -2,6 +2,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
@@ -10,13 +11,14 @@ import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
-import { formatRating } from '../../lib/format';
+import { formatRating, ratingDetail } from '../../lib/format';
 import { CANCELED_BY, OFFER_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest } from '../../lib/listParams';
 
@@ -52,16 +54,50 @@ function CancelModal({ item, onClose }: { item: JobOffer; onClose: () => void })
   );
 }
 
+function WorkerName({ item }: { item: JobOffer }) {
+  const { worker } = item;
+  if (worker === null || worker === undefined) {
+    return <>-</>;
+  }
+  return <Link href={`/members/${worker.id}`}>{worker.name}</Link>;
+}
+
+function SentOfferStatus({ item }: { item: JobOffer }) {
+  return (
+    <VStack gap={1}>
+      <Badge {...OFFER_STATUS[item.status]} />
+      {item.status === 'CANCELED' && item.canceledBy != null && (
+        <Text as="p" color="secondary">
+          {CANCELED_BY[item.canceledBy]}
+        </Text>
+      )}
+    </VStack>
+  );
+}
+
+function CancelOfferAction({
+  item,
+  onCancel,
+}: {
+  item: JobOffer;
+  onCancel: (item: JobOffer) => void;
+}) {
+  if (item.status !== 'OFFERED') {
+    return null;
+  }
+  return (
+    <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
+      철회
+    </Button>
+  );
+}
+
 function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
   const { worker } = item;
   return (
     <TableRow>
       <Td>
-        {worker === null || worker === undefined ? (
-          '-'
-        ) : (
-          <Link href={`/members/${worker.id}`}>{worker.name}</Link>
-        )}
+        <WorkerName item={item} />
       </Td>
       <Td>
         <GradeToken code={worker?.gradeCode} />
@@ -73,32 +109,47 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
       <Td>{formatMonthDays(item.workDates)}</Td>
       <Td numeric>{formatDateTime(item.offeredAt)}</Td>
       <Td>
-        <VStack gap={1}>
-          <Badge {...OFFER_STATUS[item.status]} />
-          {item.status === 'CANCELED' && item.canceledBy != null && (
-            <Text as="p" color="secondary">
-              {CANCELED_BY[item.canceledBy]}
-            </Text>
-          )}
-        </VStack>
+        <SentOfferStatus item={item} />
       </Td>
       <Td>
-        {item.status === 'OFFERED' && (
-          <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
-            철회
-          </Button>
-        )}
+        <CancelOfferAction item={item} onCancel={onCancel} />
       </Td>
     </TableRow>
   );
 }
 
-export function SentOffersTab({ jobId }: { jobId: number }) {
+function OfferItem({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffer) => void }) {
+  const { worker } = item;
+  return (
+    <MobileListItem
+      title={
+        <>
+          <WorkerName item={item} />
+          <GradeToken code={worker?.gradeCode} />
+        </>
+      }
+      status={<SentOfferStatus item={item} />}
+      details={[
+        ratingDetail(worker?.avgRating),
+        `완료 ${worker?.completedCount ?? 0}`,
+        `노쇼 ${worker?.noShowCount90d ?? 0}`,
+        formatMonthDays(item.workDates),
+        item.message,
+      ]}
+      actions={
+        item.status === 'OFFERED' ? <CancelOfferAction item={item} onCancel={onCancel} /> : null
+      }
+    />
+  );
+}
+
+export function SentOffersTab({ jobId, label }: { jobId: number; label: string }) {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, { fields: {} });
   const request = toApiRequest(query, { fields: {} });
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
   const offers = useJobOffers(jobId, params);
+  const narrow = useMediaQuery('(max-width: 820px)');
   const [canceling, setCanceling] = useState<JobOffer | null>(null);
 
   function changePage(next: number): void {
@@ -123,11 +174,19 @@ export function SentOffersTab({ jobId }: { jobId: number }) {
   return (
     <ListBusy busy={offers.isPlaceholderData}>
       <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {offers.data.content.map((item) => (
-            <OfferRow key={item.id} item={item} onCancel={setCanceling} />
-          ))}
-        </Table>
+        {narrow ? (
+          <MobileList label={label}>
+            {offers.data.content.map((item) => (
+              <OfferItem key={item.id} item={item} onCancel={setCanceling} />
+            ))}
+          </MobileList>
+        ) : (
+          <Table columns={COLUMNS}>
+            {offers.data.content.map((item) => (
+              <OfferRow key={item.id} item={item} onCancel={setCanceling} />
+            ))}
+          </Table>
+        )}
         <HStack justify="center">
           <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
         </HStack>

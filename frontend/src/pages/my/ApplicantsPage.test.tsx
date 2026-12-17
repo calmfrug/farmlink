@@ -19,6 +19,7 @@ import {
   stubMotion,
 } from '../../testing/impact';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
+import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
@@ -979,5 +980,129 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락 강조', () => {
     expect(within(await row('이영희')).getByText('수락')).toBeVisible();
     expect(pulses).toEqual([]);
     expect(clock.pending('back')).toBe(0);
+  });
+});
+
+describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  async function item(name: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name });
+    const li = link.closest('li');
+    if (li === null) {
+      throw new Error(`${name} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[GRD-07] Given 좁은 화면, When 지원자 관리를 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보이며 지원 시각은 없다', async () => {
+    stubScreen(true);
+    enter(applicantsApi());
+    await screen.findByRole('list', { name: DETAIL.title });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const applied = within(await item('이영희'));
+    expect(applied.getByRole('link', { name: '이영희' })).toHaveAttribute('href', '/members/21');
+    expect(applied.getByText('우수')).toBeVisible();
+    expect(applied.getByText('신청')).toBeVisible();
+    expect(applied.getByText('평점 4.7')).toBeVisible();
+    expect(applied.getByText('완료 15')).toBeVisible();
+    expect(applied.getByText('노쇼 0')).toBeVisible();
+    expect(applied.getByText('12/10, 12/15')).toBeVisible();
+    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+
+    const accepted = within(await item('최민수'));
+    expect(accepted.getByText('출근 체크')).toBeVisible();
+    expect(accepted.getByRole('link', { name: '010-0000-0005' })).toHaveAttribute(
+      'href',
+      'tel:010-0000-0005',
+    );
+    expect(accepted.getByRole('button', { name: '더보기' })).toBeVisible();
+  });
+
+  it('[APP-07] Given 좁은 화면, When 지원자 목록을 그림, Then 답변 기한이 항목에 보인다', async () => {
+    stubScreen(true);
+    enter(
+      applicantsApi({ applicants: [{ ...APPLIED, responseDeadline: '2099-12-20' }, ACCEPTED] }),
+    );
+    await screen.findByRole('list', { name: DETAIL.title });
+
+    expect(within(await item('이영희')).getByText('12/20까지')).toBeVisible();
+    expect(within(await item('최민수')).queryByText('-')).toBeNull();
+  });
+
+  it('[APP-02] Given 좁은 화면, APPLIED 지원 둘 중 하나는 마감한 날짜를 고름, When 렌더, Then 그 행의 날짜 옆에 "마감"이 있고 [수락]이 비활성이며 "마감한 날짜가 있어요."가 보이고 다른 행의 [수락]은 활성이다', async () => {
+    stubScreen(true);
+    const full = {
+      ...APPLIED,
+      id: 33,
+      workDates: ['2099-12-10', '2099-12-12'],
+      applicant: { ...APPLIED.applicant, id: 23, name: '정수진' },
+    };
+    enter(applicantsApi({ applicants: [APPLIED, full] }));
+    const open = within(await item('이영희'));
+    const closed = within(await item('정수진'));
+
+    expect(open.getByText('12/10, 12/15')).toBeVisible();
+    expect(open.getByRole('button', { name: '수락' })).not.toHaveAttribute('aria-disabled', 'true');
+    expect(open.queryByText('마감한 날짜가 있어요.')).not.toBeInTheDocument();
+    expect(closed.getByText('12/10, 12/12 (마감)')).toBeVisible();
+    expect(closed.getByRole('button', { name: '수락' })).toHaveAttribute('aria-disabled', 'true');
+    expect(closed.getAllByText('마감한 날짜가 있어요.')).toHaveLength(1);
+  });
+
+  it('[APP-02] Given 좁은 화면, When APPLIED 항목의 [수락]을 확인, Then 요청과 토스트와 새로고침이 끝난다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(applicantsApi({ sent }));
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: DETAIL.title });
+
+    await user.click(within(await item('이영희')).getByRole('button', { name: '수락' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '지원을 수락할까요?' }));
+    expect(dialog.getByText('이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요.')).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '수락' }));
+
+    expect(await screen.findByText('수락했어요')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/applications/30/accept',
+    ]);
+    await waitFor(() => expect(listRequests(fetchMock)).toBe(2));
+    expect(detailRequests(fetchMock)).toBeGreaterThanOrEqual(2);
+  });
+
+  it('[APP-02] Given 좁은 화면 거절된 지원자, When 항목을 그림, Then 처리 버튼이 없고 더보기 메뉴만 있다', async () => {
+    stubScreen(true);
+    enter(
+      applicantsApi({
+        applicants: [
+          {
+            ...APPLIED,
+            status: 'REJECTED',
+            applicant: { ...APPLIED.applicant, name: '박철수' },
+          },
+        ],
+      }),
+    );
+    await screen.findByRole('list', { name: DETAIL.title });
+    const rejected = within(await item('박철수'));
+
+    for (const name of ['수락', '거절', '취소']) {
+      expect(rejected.queryByRole('button', { name })).not.toBeInTheDocument();
+    }
+    expect(rejected.queryByRole('link', { name: '출근 체크' })).not.toBeInTheDocument();
+    expect(rejected.getByRole('button', { name: '더보기' })).toBeVisible();
+  });
+
+  it('[APP-02] Given 넓은 화면, When 지원자 관리를 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(applicantsApi());
+    await row('이영희');
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
   });
 });

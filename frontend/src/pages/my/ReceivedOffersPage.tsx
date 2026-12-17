@@ -2,6 +2,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -16,6 +17,7 @@ import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterChips } from '../../components/FilterChips';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
@@ -87,6 +89,49 @@ function DeclineModal({ item, onClose }: { item: JobOffer; onClose: () => void }
   );
 }
 
+function OfferActions({
+  item,
+  onAction,
+}: {
+  item: JobOffer;
+  onAction: (pending: Pending) => void;
+}) {
+  return (
+    <>
+      {item.status === 'OFFERED' && (
+        <>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!item.acceptable}
+            onClick={() => onAction({ kind: 'accept', item })}
+          >
+            수락
+          </Button>
+          {!item.acceptable && <Text color="secondary">지금은 수락할 수 없어요.</Text>}
+          <Button variant="outline" size="sm" onClick={() => onAction({ kind: 'decline', item })}>
+            거절
+          </Button>
+        </>
+      )}
+      {item.status === 'ACCEPTED' && <Link href="/my/applications">내 지원에서 보기</Link>}
+    </>
+  );
+}
+
+function OfferPoster({ item }: { item: JobOffer }) {
+  const { poster } = item;
+  if (poster === null || poster === undefined) {
+    return <>-</>;
+  }
+  return (
+    <>
+      <Text>{poster.name}</Text>
+      <GradeToken code={poster.gradeCode} />
+    </>
+  );
+}
+
 function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
   const { job, poster } = item;
   return (
@@ -127,30 +172,43 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
       <Td numeric>{formatDateTime(item.offeredAt)}</Td>
       <Td>
         <HStack gap={2} align="center">
-          {item.status === 'OFFERED' && (
-            <>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={!item.acceptable}
-                onClick={() => onAction({ kind: 'accept', item })}
-              >
-                수락
-              </Button>
-              {!item.acceptable && <Text color="secondary">지금은 수락할 수 없어요.</Text>}
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => onAction({ kind: 'decline', item })}
-              >
-                거절
-              </Button>
-            </>
-          )}
-          {item.status === 'ACCEPTED' && <Link href="/my/applications">내 지원에서 보기</Link>}
+          <OfferActions item={item} onAction={onAction} />
         </HStack>
       </Td>
     </TableRow>
+  );
+}
+
+function OfferItem({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
+  const { job, poster } = item;
+  return (
+    <MobileListItem
+      title={
+        <Link href={`/jobs/${job.id}`} color="primary" weight="bold">
+          {job.title}
+        </Link>
+      }
+      status={<Badge {...OFFER_STATUS[item.status]} />}
+      amount={`일당 ${formatWon(job.dailyWage)}`}
+      details={[
+        `${job.firstWorkDate}~${job.lastWorkDate}`,
+        `제안한 날짜 ${formatMonthDays(item.workDates)}`,
+        item.workDates.join() !== job.workDates.join()
+          ? `전체 작업일 ${formatMonthDays(job.workDates)}`
+          : null,
+        poster === null || poster === undefined ? null : (
+          <HStack gap={2} align="center" wrap="wrap">
+            <OfferPoster item={item} />
+          </HStack>
+        ),
+        item.message,
+      ]}
+      actions={
+        item.status === 'OFFERED' || item.status === 'ACCEPTED' ? (
+          <OfferActions item={item} onAction={onAction} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -166,6 +224,7 @@ function OfferList({
   onPage: (page: number) => void;
 }) {
   const offers = useReceivedOffers(params);
+  const narrow = useMediaQuery('(max-width: 820px)');
   const [pending, setPending] = useState<Pending>(null);
   if (offers.isPending) {
     return <SkeletonRows rows={4} />;
@@ -180,11 +239,19 @@ function OfferList({
   return (
     <ListBusy busy={offers.isPlaceholderData}>
       <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {offers.data.content.map((item) => (
-            <OfferRow key={item.id} item={item} onAction={setPending} />
-          ))}
-        </Table>
+        {narrow ? (
+          <MobileList label="받은 제안">
+            {offers.data.content.map((item) => (
+              <OfferItem key={item.id} item={item} onAction={setPending} />
+            ))}
+          </MobileList>
+        ) : (
+          <Table columns={COLUMNS}>
+            {offers.data.content.map((item) => (
+              <OfferRow key={item.id} item={item} onAction={setPending} />
+            ))}
+          </Table>
+        )}
         <HStack justify="center">
           <Pagination page={page} totalPages={offers.data.totalPages} onChange={onPage} />
         </HStack>

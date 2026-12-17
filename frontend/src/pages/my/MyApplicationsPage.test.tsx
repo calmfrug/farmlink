@@ -2,6 +2,7 @@ import { screen, waitFor, within, type BoundFunctions, type queries } from '@tes
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
 
 const JOB = {
@@ -882,5 +883,154 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
 
     expect(within(itemOf(list.getByText('2099-12-10'))).getByText('자동 처리')).toBeVisible();
     expect(within(itemOf(list.getByText('2099-12-12'))).getByText('관리자 판정')).toBeVisible();
+  });
+});
+
+describe('내 지원 /my/applications 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  async function item(title: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name: title });
+    const li = link.closest('li');
+    if (li === null) {
+      throw new Error(`${title} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[APP-01] Given 좁은 화면, When 내 지원을 그림, Then 표가 없고 "내 지원" 목록 항목에 값이 보이며 지원 시각은 없다', async () => {
+    stubScreen(true);
+    enter(myApi());
+    await screen.findByRole('list', { name: '내 지원' });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const applied = within(await item(JOB.title));
+    expect(applied.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(applied.getByText('신청')).toBeVisible();
+    expect(applied.getByText('일당 120,000원')).toBeVisible();
+    expect(applied.getByText('12/10')).toBeVisible();
+    expect(applied.getByText('김농부')).toBeVisible();
+    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+
+    const accepted = within(await item('배 수확 일손'));
+    expect(accepted.getByText('수락')).toBeVisible();
+    expect(accepted.getByRole('link', { name: '010-0000-0008' })).toHaveAttribute(
+      'href',
+      'tel:010-0000-0008',
+    );
+  });
+
+  it('[APP-07] Given 좁은 화면, When 거절·취소 사유와 응답 기한이 있는 지원을 그림, Then 안내가 항목에 보인다', async () => {
+    stubScreen(true);
+    enter(
+      myApi({
+        items: [
+          {
+            ...APPLIED,
+            id: 32,
+            status: 'REJECTED',
+            rejectReason: '인원이 찼습니다.',
+            job: { ...JOB, title: '거절 공고' },
+          },
+          {
+            ...APPLIED,
+            id: 33,
+            status: 'CANCELED',
+            canceledBy: 'POSTER',
+            cancelReason: '일정이 바뀌었습니다.',
+            job: { ...JOB, title: '취소 공고' },
+          },
+          {
+            ...APPLIED,
+            id: 34,
+            responseDeadline: '2099-12-20',
+            job: { ...JOB, title: '기한 공고' },
+          },
+        ],
+      }),
+    );
+    await screen.findByRole('list', { name: '내 지원' });
+
+    expect(within(await item('거절 공고')).getByText('인원이 찼습니다.')).toBeVisible();
+    const canceled = within(await item('취소 공고'));
+    expect(canceled.getByText(/구인자 취소/)).toBeVisible();
+    expect(canceled.getByText(/일정이 바뀌었습니다\./)).toBeVisible();
+    expect(
+      within(await item('기한 공고')).getByText('12월 20일까지 답이 없으면 취소돼요'),
+    ).toBeVisible();
+  });
+
+  it('[APP-01] Given 좁은 화면, When APPLIED 항목의 [취소]를 확인, Then 지원을 취소하고 토스트와 새로고침이 끝난다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(myApi({ sent }));
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: '내 지원' });
+
+    await user.click(within(await item(JOB.title)).getByRole('button', { name: '취소' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '지원을 취소할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '지원 취소' }));
+
+    expect(await screen.findByText('지원을 취소했어요')).toBeVisible();
+    expect(sent.find((request) => request.method === 'POST')?.url).toBe(
+      '/api/applications/30/cancel',
+    );
+    await waitFor(() =>
+      expect(
+        requestsOf(fetchMock).filter((request) =>
+          request.startsWith('GET /api/applications/mine?'),
+        ),
+      ).toHaveLength(2),
+    );
+  });
+
+  it('[APP-01] Given 좁은 화면 거절된 지원, When 항목을 그림, Then 처리할 수 없어 버튼이 없다', async () => {
+    stubScreen(true);
+    enter(
+      myApi({
+        items: [{ ...APPLIED, status: 'REJECTED', rejectReason: '인원이 찼습니다.' }],
+      }),
+    );
+    await screen.findByRole('list', { name: '내 지원' });
+
+    expect(within(await item(JOB.title)).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[APP-04] Given 좁은 화면 ACCEPTED 항목, When [근무일]을 펼치고 [출근 신고]를 확인, Then 근무일과 출근 신고 요청이 보인다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    enter(
+      workApi({
+        schedules: [work(701, '2099-12-10', { checkinAvailable: true })],
+        sent,
+      }),
+    );
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: '내 지원' });
+
+    await user.click(within(await item('배 수확 일손')).getByRole('button', { name: '근무일' }));
+    const schedules = within(await screen.findByRole('list', { name: '근무일' }));
+    expect(schedules.getByText('2099-12-10')).toBeVisible();
+
+    await user.click(schedules.getByRole('button', { name: '출근 신고' }));
+    const dialog = within(screen.getByRole('dialog'));
+    await user.click(dialog.getByRole('button', { name: '출근 신고' }));
+
+    expect(await screen.findByText('출근을 신고했어요')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/schedules/701/check-in',
+    ]);
+  });
+
+  it('[APP-01] Given 넓은 화면, When 내 지원을 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(myApi());
+    await row(JOB.title);
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: '내 지원' })).not.toBeInTheDocument();
   });
 });
