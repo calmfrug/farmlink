@@ -107,7 +107,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
     patch(userId, "{\"name\":\"새이름\",\"reason\":\"" + REASON + "\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("새이름"))
-        .andExpect(jsonPath("$.phone").value("010-1234-5678"))
+        .andExpect(jsonPath("$.phone").value("***-****-5678"))
         .andExpect(jsonPath("$.regionCode").value("46"));
   }
 
@@ -187,7 +187,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
     patch(userId, "{\"reason\":\"" + REASON + "\"}")
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("김농부"))
-        .andExpect(jsonPath("$.phone").value("010-1234-5678"))
+        .andExpect(jsonPath("$.phone").value("***-****-5678"))
         .andExpect(jsonPath("$.regionCode").value("46"));
 
     assertThat(historyCount()).isZero();

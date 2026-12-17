@@ -60,8 +60,8 @@ public class MemberAdminController {
   }
 
   @GetMapping("/api/admin/members/{id}")
-  MemberAdminDetail get(@PathVariable Long id) {
-    return service.get(id);
+  MemberAdminDetail get(@PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return service.get(id, login.id());
   }
 
   @PostMapping("/api/admin/members/{id}/suspend")

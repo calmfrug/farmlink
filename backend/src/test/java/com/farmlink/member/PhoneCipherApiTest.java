@@ -115,7 +115,7 @@ class PhoneCipherApiTest extends IntegrationTestBase {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"010-2222-3333\",\"reason\":\"본인 요청으로 정보를 정정함\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.phone").value("010-2222-3333"));
+        .andExpect(jsonPath("$.phone").value("***-****-3333"));
     String updatedStored = storedPhone(TARGET_EMAIL);
     assertThat(updatedStored).startsWith("v1:").doesNotContain("010-2222-3333");
     assertThat(phoneCipher.decrypt(updatedStored)).isEqualTo("010-2222-3333");

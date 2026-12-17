@@ -5,6 +5,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.member.domain.Member;
@@ -58,7 +59,8 @@ class AdminMemberDismissPasswordResetServiceTest {
           commonCodeService,
           JsonMapper.builder().build(),
           FIXED,
-          events);
+          events,
+          mock(AdminAccessLogService.class));
 
   @Test
   @DisplayName(

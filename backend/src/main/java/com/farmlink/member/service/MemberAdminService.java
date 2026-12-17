@@ -1,5 +1,7 @@
 package com.farmlink.member.service;
 
+import com.farmlink.admin.domain.AccessAction;
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.dto.PageRequest;
@@ -7,6 +9,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.member.domain.EmailNormalizer;
 import com.farmlink.member.domain.Member;
@@ -26,6 +29,7 @@ import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberActivity;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
+import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
@@ -55,6 +59,7 @@ public class MemberAdminService {
   private final JsonMapper jsonMapper;
   private final Clock clock;
   private final ApplicationEventPublisher events;
+  private final AdminAccessLogService accessLogService;
 
   public MemberAdminService(
       MemberMapper mapper,
@@ -63,7 +68,8 @@ public class MemberAdminService {
       CommonCodeService commonCodeService,
       JsonMapper jsonMapper,
       Clock clock,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      AdminAccessLogService accessLogService) {
     this.mapper = mapper;
     this.historyMapper = historyMapper;
     this.memberService = memberService;
@@ -71,6 +77,7 @@ public class MemberAdminService {
     this.jsonMapper = jsonMapper;
     this.clock = clock;
     this.events = events;
+    this.accessLogService = accessLogService;
   }
 
   @Transactional(readOnly = true)
@@ -81,7 +88,7 @@ public class MemberAdminService {
         mapper
             .search(request, keywords.name(), keywords.email(), page.size(), page.offset())
             .stream()
-            .map(member -> toDetail(member, null))
+            .map(member -> toDetail(member, null, true))
             .toList();
     return PageResponse.of(
         content, page, mapper.countSearch(request, keywords.name(), keywords.email()));
@@ -91,7 +98,7 @@ public class MemberAdminService {
   public List<MemberAdminDetail> searchAll(AdminMemberSearchRequest request, int limit) {
     Keywords keywords = Keywords.of(request);
     return mapper.search(request, keywords.name(), keywords.email(), limit, 0).stream()
-        .map(member -> toDetail(member, null))
+        .map(member -> toDetail(member, null, true))
         .toList();
   }
 
@@ -106,13 +113,24 @@ public class MemberAdminService {
     }
   }
 
-  @Transactional(readOnly = true)
-  public MemberAdminDetail get(Long memberId) {
+  @Transactional
+  public MemberAdminDetail get(Long memberId, Long adminId) {
     Member member = mapper.findById(memberId);
     if (member == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    return toDetail(member, activityOf(memberId));
+    MemberAdminDetail detail = toDetail(member, activityOf(memberId), false);
+    accessLogService.record(adminId, AccessAction.MEMBER_VIEW, memberId, null);
+    return detail;
+  }
+
+  @Transactional(readOnly = true)
+  public MemberAdminDetail getMasked(Long memberId) {
+    Member member = mapper.findById(memberId);
+    if (member == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return toDetail(member, activityOf(memberId), true);
   }
 
   @Transactional
@@ -137,7 +155,7 @@ public class MemberAdminService {
             .created("memberType", member.getMemberType())
             .created("gradeCode", member.getGradeCode());
     record(member.getId(), adminId, MemberHistoryAction.CREATE, changes, request.reason(), now);
-    return toDetail(member, activityOf(member.getId()));
+    return toDetail(member, activityOf(member.getId()), true);
   }
 
   @Transactional
@@ -165,7 +183,7 @@ public class MemberAdminService {
       mapper.updateProfile(memberId, name, phone, regionCode, now);
       record(memberId, adminId, MemberHistoryAction.UPDATE, changes, request.reason(), now);
     }
-    return toDetail(mapper.findById(memberId), activityOf(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId), true);
   }
 
   @Transactional
@@ -176,7 +194,7 @@ public class MemberAdminService {
     }
     changeStatus(target, adminId, MemberStatus.SUSPENDED, MemberHistoryAction.SUSPEND, request);
     events.publishEvent(new MemberSuspendedEvent(memberId));
-    return toDetail(mapper.findById(memberId), activityOf(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId), true);
   }
 
   @Transactional
@@ -186,7 +204,7 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     changeStatus(target, adminId, MemberStatus.ACTIVE, MemberHistoryAction.RESUME, request);
-    return toDetail(mapper.findById(memberId), activityOf(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId), true);
   }
 
   @Transactional
@@ -204,7 +222,7 @@ public class MemberAdminService {
         request.reason(),
         now());
     events.publishEvent(new MemberWithdrawnEvent(memberId));
-    return toDetail(mapper.findById(memberId), activityOf(memberId));
+    return toDetail(mapper.findById(memberId), activityOf(memberId), true);
   }
 
   @Transactional
@@ -326,9 +344,26 @@ public class MemberAdminService {
     return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
   }
 
-  private MemberAdminDetail toDetail(Member member, MemberActivity activity) {
+  private MemberAdminDetail toDetail(Member member, MemberActivity activity, boolean maskPhone) {
+    MemberMe me = memberService.toMemberMe(member);
+    if (maskPhone) {
+      me =
+          new MemberMe(
+              me.id(),
+              me.email(),
+              me.name(),
+              PersonalDataMasker.maskPhone(me.phone()),
+              me.regionCode(),
+              me.regionName(),
+              me.memberType(),
+              me.status(),
+              me.gradeCode(),
+              me.gradeName(),
+              me.gradeLockedUntil(),
+              me.createdAt());
+    }
     return MemberAdminDetail.of(
-        memberService.toMemberMe(member),
+        me,
         toOffset(member.getWithdrawnAt()),
         toOffset(member.getPasswordResetRequestedAt()),
         toOffset(member.getTermsAgreedAt()),

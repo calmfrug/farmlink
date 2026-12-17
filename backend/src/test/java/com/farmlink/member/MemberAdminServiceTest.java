@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
@@ -45,7 +46,8 @@ class MemberAdminServiceTest {
           commonCodeService,
           JsonMapper.builder().build(),
           Clock.systemUTC(),
-          mock(org.springframework.context.ApplicationEventPublisher.class));
+          mock(org.springframework.context.ApplicationEventPublisher.class),
+          mock(AdminAccessLogService.class));
 
   @Test
   @DisplayName("[MEM-06] 목록의 지역 이름은 검색 결과에서 가져오고 회원마다 공통코드를 읽지 않는다")

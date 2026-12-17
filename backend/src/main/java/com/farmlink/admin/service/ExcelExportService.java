@@ -1,9 +1,11 @@
 package com.farmlink.admin.service;
 
+import com.farmlink.admin.domain.AccessAction;
 import com.farmlink.admin.dto.StatsRequest;
 import com.farmlink.admin.dto.StatsRow;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.service.MemberAdminService;
@@ -14,12 +16,14 @@ import java.io.OutputStream;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ExcelExportService {
@@ -58,23 +62,32 @@ public class ExcelExportService {
   private final MemberAdminService memberAdminService;
   private final SettlementService settlementService;
   private final AdminStatsService adminStatsService;
+  private final AdminAccessLogService accessLogService;
 
   public ExcelExportService(
       MemberAdminService memberAdminService,
       SettlementService settlementService,
-      AdminStatsService adminStatsService) {
+      AdminStatsService adminStatsService,
+      AdminAccessLogService accessLogService) {
     this.memberAdminService = memberAdminService;
     this.settlementService = settlementService;
     this.adminStatsService = adminStatsService;
+    this.accessLogService = accessLogService;
   }
 
-  public void exportMembers(AdminMemberSearchRequest request, OutputStream out) throws IOException {
+  @Transactional
+  public void exportMembers(AdminMemberSearchRequest request, Long adminId, OutputStream out)
+      throws IOException {
     List<MemberAdminDetail> members =
         withinLimit(memberAdminService.searchAll(request, MAX_ROWS + 1));
     write(out, "members", MEMBER_HEADER, members.stream().map(ExcelExportService::cells).toList());
+    accessLogService.record(
+        adminId, AccessAction.MEMBER_EXCEL, null, memberSummary(request, members.size()));
   }
 
-  public void exportSettlements(LocalDate from, LocalDate to, OutputStream out) throws IOException {
+  @Transactional
+  public void exportSettlements(LocalDate from, LocalDate to, Long adminId, OutputStream out)
+      throws IOException {
     List<SettlementItem> settlements =
         withinLimit(settlementService.listCreatedBetween(from, to, MAX_ROWS + 1));
     write(
@@ -82,6 +95,11 @@ public class ExcelExportService {
         "settlements",
         SETTLEMENT_HEADER,
         settlements.stream().map(ExcelExportService::cells).toList());
+    accessLogService.record(
+        adminId,
+        AccessAction.SETTLEMENT_EXCEL,
+        null,
+        settlementSummary(from, to, settlements.size()));
   }
 
   public void exportStats(StatsRequest request, OutputStream out) throws IOException {
@@ -99,8 +117,8 @@ public class ExcelExportService {
   private static List<Object> cells(MemberAdminDetail m) {
     return Arrays.asList(
         m.id(),
-        m.email(),
-        m.name(),
+        PersonalDataMasker.maskEmail(m.email()),
+        PersonalDataMasker.maskName(m.name()),
         m.memberType(),
         m.status(),
         m.gradeName(),
@@ -114,15 +132,43 @@ public class ExcelExportService {
         s.applicationId(),
         s.jobTitle(),
         s.poster().id(),
-        s.poster().name(),
+        PersonalDataMasker.maskName(s.poster().name()),
         s.worker().id(),
-        s.worker().name(),
+        PersonalDataMasker.maskName(s.worker().name()),
         s.dailyWage(),
         s.workDays(),
         s.amount(),
         s.status(),
         s.paidAt(),
         s.createdAt());
+  }
+
+  private static String memberSummary(AdminMemberSearchRequest request, int rowCount) {
+    List<String> conditions = new ArrayList<>();
+    String keyword = request.keyword() == null ? "" : request.keyword().strip();
+    if (!keyword.isEmpty()) {
+      conditions.add("검색어 있음");
+    }
+    if (request.status() != null) {
+      conditions.add("상태 " + request.status());
+    }
+    if (request.gradeCode() != null) {
+      conditions.add("등급 조건 있음");
+    }
+    if (request.memberType() != null) {
+      conditions.add("회원 유형 " + request.memberType());
+    }
+    if (request.resetRequested() != null) {
+      conditions.add(request.resetRequested() ? "재설정 요청 있음" : "재설정 요청 없음");
+    }
+    if (conditions.isEmpty()) {
+      return "조건 없음, " + rowCount + "행";
+    }
+    return String.join(", ", conditions) + ", " + rowCount + "행";
+  }
+
+  private static String settlementSummary(LocalDate from, LocalDate to, int rowCount) {
+    return "기간 " + from + "~" + to + ", " + rowCount + "행";
   }
 
   private static List<Object> cells(StatsRow s) {
