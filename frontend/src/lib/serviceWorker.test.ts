@@ -4,7 +4,7 @@ import swSource from '../../public/sw.js?raw';
 type Listener = (event: unknown) => void;
 
 type SwWindow = {
-  navigate: (url: string) => Promise<unknown>;
+  postMessage: (message: unknown, transfer?: Transferable[]) => void;
   focus: () => Promise<unknown>;
 };
 
@@ -67,6 +67,12 @@ function emptyClients(): Clients {
     matchAll: vi.fn(() => Promise.resolve([])),
     openWindow: vi.fn(() => Promise.resolve(null)),
   };
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let index = 0; index < 10; index++) {
+    await Promise.resolve();
+  }
 }
 
 describe('서비스 워커 push', () => {
@@ -146,25 +152,26 @@ describe('서비스 워커 push', () => {
 
 describe('서비스 워커 notificationclick', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
-  it('[NOT-07] Given notificationclick과 열린 창이 있는 경우와 없는 경우, When 처리, Then 각각 그 창을 옮겨 포커스하거나 새 창을 연다', async () => {
+  it('[NOT-07] Given 열린 창이 답하면, When notificationclick 처리, Then 이동 메시지를 포트와 함께 보내고 답 전에는 포커스하지 않으며 답 뒤에 포커스한다', async () => {
     const order: string[] = [];
-    const navigate = vi.fn((url: string) => {
-      order.push(`navigate:${url}`);
-      return Promise.resolve(null);
+    const transferred: Transferable[] = [];
+    const postMessage = vi.fn((message: unknown, transfer?: Transferable[]) => {
+      order.push(`message:${JSON.stringify(message)}`);
+      for (const port of transfer ?? []) {
+        transferred.push(port);
+      }
     });
     const focus = vi.fn(() => {
       order.push('focus');
       return Promise.resolve(null);
     });
-    const openWindow = vi.fn((url: string) => {
-      order.push(`open:${url}`);
-      return Promise.resolve(null);
-    });
+    const openWindow = vi.fn(() => Promise.resolve(null));
     const clients: Clients = {
-      matchAll: vi.fn(() => Promise.resolve([{ navigate, focus }])),
+      matchAll: vi.fn(() => Promise.resolve([{ postMessage, focus }])),
       openWindow,
     };
 
@@ -175,66 +182,87 @@ describe('서비스 워커 notificationclick', () => {
       waitUntil: opened.waitUntil,
       notification: { close, data: { url: '/my/notifications' } },
     });
-    await opened.settled();
+    await flushMicrotasks();
 
     expect(close).toHaveBeenCalledTimes(1);
     expect(clients.matchAll).toHaveBeenCalledWith({
       type: 'window',
       includeUncontrolled: true,
     });
-    expect(navigate).toHaveBeenCalledWith('/my/notifications');
+    expect(postMessage).toHaveBeenCalledTimes(1);
+    expect(postMessage.mock.calls[0][0]).toEqual({
+      type: 'open-notification',
+      url: '/my/notifications',
+    });
+    expect(transferred).toHaveLength(1);
+    expect(focus).not.toHaveBeenCalled();
+    expect(order).toEqual(['message:{"type":"open-notification","url":"/my/notifications"}']);
+
+    const replyPort = transferred[0];
+    if (!(replyPort instanceof MessagePort)) {
+      throw new Error('전달된 포트가 없습니다.');
+    }
+    replyPort.postMessage({ ok: true });
+    await opened.settled();
+
     expect(focus).toHaveBeenCalledTimes(1);
     expect(openWindow).not.toHaveBeenCalled();
-    expect(order).toEqual(['navigate:/my/notifications', 'focus']);
-
-    const clientsWithoutWindow = emptyClients();
-    const noWindowClick = listenerOf(
-      await loadServiceWorker(clientsWithoutWindow),
-      'notificationclick',
-    );
-    const noWindowWait = waitUntilOf();
-    noWindowClick({
-      waitUntil: noWindowWait.waitUntil,
-      notification: { close, data: { url: '/my/notifications' } },
-    });
-    await noWindowWait.settled();
-
-    expect(clientsWithoutWindow.openWindow).toHaveBeenCalledWith('/my/notifications');
-
-    const rejectedNavigate = vi.fn(() => Promise.reject(new TypeError('제어하지 않는 창')));
-    const rejectedFocus = vi.fn(() => Promise.resolve(null));
-    const rejectedClients: Clients = {
-      matchAll: vi.fn(() =>
-        Promise.resolve([{ navigate: rejectedNavigate, focus: rejectedFocus }]),
-      ),
-      openWindow: vi.fn(() => Promise.resolve(null)),
-    };
-    const rejectedClick = listenerOf(await loadServiceWorker(rejectedClients), 'notificationclick');
-    const rejectedWait = waitUntilOf();
-    rejectedClick({
-      waitUntil: rejectedWait.waitUntil,
-      notification: { close, data: { url: '/my/notifications' } },
-    });
-    await rejectedWait.settled();
-
-    expect(rejectedFocus).not.toHaveBeenCalled();
-    expect(rejectedClients.openWindow).toHaveBeenCalledWith('/my/notifications');
+    expect(order).toEqual([
+      'message:{"type":"open-notification","url":"/my/notifications"}',
+      'focus',
+    ]);
   });
 
-  it('[NOT-07] Given navigate가 새 창을 돌려줌, When notificationclick 처리, Then 새 창의 focus만 한 번 부른다', async () => {
-    const oldFocus = vi.fn(() => Promise.resolve(null));
-    const newFocus = vi.fn(() => Promise.resolve(null));
-    const navigated = { navigate: vi.fn(() => Promise.resolve(null)), focus: newFocus };
-    const client = {
-      navigate: vi.fn((url: string) => {
-        expect(url).toBe('/my/notifications');
-        return Promise.resolve(navigated);
-      }),
-      focus: oldFocus,
-    };
+  it('[NOT-07] Given 열린 창이 0.5초 안에 답하지 않으면, When notificationclick 처리, Then 새 창을 열고 포커스하지 않는다', async () => {
+    const postMessage = vi.fn();
+    const focus = vi.fn(() => Promise.resolve(null));
+    const openWindow = vi.fn(() => Promise.resolve(null));
     const clients: Clients = {
-      matchAll: vi.fn(() => Promise.resolve([client])),
-      openWindow: vi.fn(() => Promise.resolve(null)),
+      matchAll: vi.fn(() => Promise.resolve([{ postMessage, focus }])),
+      openWindow,
+    };
+
+    const click = listenerOf(await loadServiceWorker(clients), 'notificationclick');
+    vi.useFakeTimers();
+    const opened = waitUntilOf();
+    click({
+      waitUntil: opened.waitUntil,
+      notification: { close: vi.fn(), data: { url: '/my/notifications' } },
+    });
+    await flushMicrotasks();
+    expect(postMessage).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(499);
+    expect(openWindow).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    await opened.settled();
+
+    expect(openWindow).toHaveBeenCalledWith('/my/notifications');
+    expect(focus).not.toHaveBeenCalled();
+  });
+
+  it('[NOT-07] Given 열린 창이 없으면, When notificationclick 처리, Then 새 창을 연다', async () => {
+    const clientsWithoutWindow = emptyClients();
+    const click = listenerOf(await loadServiceWorker(clientsWithoutWindow), 'notificationclick');
+    const opened = waitUntilOf();
+    click({
+      waitUntil: opened.waitUntil,
+      notification: { close: vi.fn(), data: { url: '/my/notifications' } },
+    });
+    await opened.settled();
+
+    expect(clientsWithoutWindow.openWindow).toHaveBeenCalledWith('/my/notifications');
+  });
+
+  it('[NOT-07] Given 열린 창의 postMessage가 예외를 던지면, When notificationclick 처리, Then 새 창을 열고 포커스하지 않는다', async () => {
+    const postMessage = vi.fn(() => {
+      throw new TypeError('닫힌 창');
+    });
+    const focus = vi.fn(() => Promise.resolve(null));
+    const openWindow = vi.fn(() => Promise.resolve(null));
+    const clients: Clients = {
+      matchAll: vi.fn(() => Promise.resolve([{ postMessage, focus }])),
+      openWindow,
     };
 
     const click = listenerOf(await loadServiceWorker(clients), 'notificationclick');
@@ -245,8 +273,7 @@ describe('서비스 워커 notificationclick', () => {
     });
     await opened.settled();
 
-    expect(oldFocus).not.toHaveBeenCalled();
-    expect(newFocus).toHaveBeenCalledTimes(1);
-    expect(clients.openWindow).not.toHaveBeenCalled();
+    expect(openWindow).toHaveBeenCalledWith('/my/notifications');
+    expect(focus).not.toHaveBeenCalled();
   });
 });
