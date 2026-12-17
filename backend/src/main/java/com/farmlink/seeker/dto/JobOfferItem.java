@@ -17,7 +17,7 @@ public record JobOfferItem(
     @Schema(requiredMode = REQUIRED) OffsetDateTime offeredAt,
     @Schema(nullable = true) OffsetDateTime respondedAt,
     @Schema(nullable = true) OffsetDateTime canceledAt,
-    @Schema(requiredMode = REQUIRED) Long seekerPostId,
+    @Schema(nullable = true) Long seekerPostId,
     @Schema(nullable = true) Long applicationId,
     @Schema(requiredMode = REQUIRED) List<LocalDate> workDates,
     @Schema(requiredMode = REQUIRED) JobOfferJob job,

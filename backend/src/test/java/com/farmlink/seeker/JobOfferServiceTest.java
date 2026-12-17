@@ -119,6 +119,35 @@ class JobOfferServiceTest {
   }
 
   @Test
+  @DisplayName("[SEK-07] 다른 회원의 공고로 다시 부르기 제안을 보내면 공고 잠금의 FORBIDDEN이 그대로 나가고 제안을 넣지 않는다")
+  void offerWithoutSeekerPostWithOthersJobIsForbidden() {
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() ->
+            service.offerWithoutSeekerPost(
+                WORKER_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 다시 부르기 제안은 seeker_post_id 없이 고정 시계의 시각을 제안 시각으로 넣는다")
+  void offerWithoutSeekerPostRecordsFixedClockTime() {
+    givenOfferableState();
+
+    service.offerWithoutSeekerPost(
+        WORKER_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null));
+
+    ArgumentCaptor<JobOffer> inserted = ArgumentCaptor.forClass(JobOffer.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().getSeekerPostId()).isNull();
+    assertThat(inserted.getValue().getOfferedAt()).isEqualTo(LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
   @DisplayName("[SEK-03] 제안하면 고정 시계의 시각을 제안 시각으로 넣는다")
   void offerRecordsFixedClockTime() {
     givenOfferableState();

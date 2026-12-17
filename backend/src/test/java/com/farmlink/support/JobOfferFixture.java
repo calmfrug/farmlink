@@ -15,7 +15,7 @@ public final class JobOfferFixture {
   public static long insert(
       JdbcTemplate jdbc,
       long jobId,
-      long seekerPostId,
+      Long seekerPostId,
       long posterId,
       long workerId,
       String status) {
@@ -25,7 +25,7 @@ public final class JobOfferFixture {
   public static long insert(
       JdbcTemplate jdbc,
       long jobId,
-      long seekerPostId,
+      Long seekerPostId,
       long posterId,
       long workerId,
       String status,
@@ -41,7 +41,7 @@ public final class JobOfferFixture {
                       + " canceled_at) VALUES (?, ?, ?, ?, ?, ?, '함께 일해 주세요.', ?, ?, ?, ?)",
                   new String[] {"id"});
           ps.setLong(1, jobId);
-          ps.setLong(2, seekerPostId);
+          ps.setObject(2, seekerPostId);
           ps.setLong(3, posterId);
           ps.setLong(4, workerId);
           ps.setString(5, status);
@@ -66,7 +66,7 @@ public final class JobOfferFixture {
   public static long insert(
       JdbcTemplate jdbc,
       long jobId,
-      long seekerPostId,
+      Long seekerPostId,
       long posterId,
       long workerId,
       String status,

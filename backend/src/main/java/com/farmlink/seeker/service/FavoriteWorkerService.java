@@ -16,6 +16,8 @@ import com.farmlink.seeker.domain.FavoriteWorker;
 import com.farmlink.seeker.domain.FavoriteWorkerRow;
 import com.farmlink.seeker.dto.FavoriteState;
 import com.farmlink.seeker.dto.FavoriteWorkerItem;
+import com.farmlink.seeker.dto.JobOfferItem;
+import com.farmlink.seeker.dto.JobOfferRequest;
 import com.farmlink.seeker.dto.SeekerSummary;
 import com.farmlink.seeker.mapper.FavoriteWorkerMapper;
 import java.time.Clock;
@@ -40,18 +42,29 @@ public class FavoriteWorkerService {
 
   private final FavoriteWorkerMapper mapper;
   private final MemberService memberService;
+  private final JobOfferService jobOfferService;
   private final MemberBlockPolicy blockPolicy;
   private final Clock clock;
 
   public FavoriteWorkerService(
       FavoriteWorkerMapper mapper,
       MemberService memberService,
+      JobOfferService jobOfferService,
       ObjectProvider<MemberBlockPolicy> blockPolicy,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
+    this.jobOfferService = jobOfferService;
     this.blockPolicy = blockPolicy.getIfAvailable(NoMemberBlockPolicy::new);
     this.clock = clock;
+  }
+
+  @Transactional
+  public JobOfferItem offer(Long workerId, Long posterId, JobOfferRequest request) {
+    if (!mapper.existsFavorite(posterId, workerId)) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return jobOfferService.offerWithoutSeekerPost(workerId, posterId, request);
   }
 
   @Transactional

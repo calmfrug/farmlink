@@ -177,6 +177,66 @@ class JobOfferSystemCancelApiTest extends JobOfferApiBase {
         .isZero();
   }
 
+  @Test
+  @DisplayName("[SEK-07] (E-26) seeker_post_id가 NULL인 OFFERED 제안의 작업자를 정지하면 CANCELED(SYSTEM)다")
+  void suspendCancelsOfferWithoutSeekerPost() throws Exception {
+    long offerId = JobOfferFixture.insert(jdbc, jobId, null, posterId, workerId, "OFFERED");
+
+    suspend(workerId).andExpect(status().isOk());
+
+    assertSystemCanceled(offerId);
+  }
+
+  @Test
+  @DisplayName("[SEK-07] (E-26) seeker_post_id가 NULL인 OFFERED 제안의 작업자가 탈퇴하면 CANCELED(SYSTEM)다")
+  void withdrawCancelsOfferWithoutSeekerPost() throws Exception {
+    long offerId = JobOfferFixture.insert(jdbc, jobId, null, posterId, workerId, "OFFERED");
+
+    mockMvc
+        .perform(
+            withToken(delete("/api/members/me"))
+                .session(worker)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"%s\"}".formatted(PASSWORD)))
+        .andExpect(status().isNoContent());
+
+    assertSystemCanceled(offerId);
+  }
+
+  @Test
+  @DisplayName("[SEK-07] (E-26) seeker_post_id가 NULL인 제안의 구인자와 작업자 사이에 차단이 생기면 CANCELED(SYSTEM)다")
+  void blockCancelsOfferWithoutSeekerPost() throws Exception {
+    long offerId = JobOfferFixture.insert(jdbc, jobId, null, posterId, workerId, "OFFERED");
+    long reportId = ReportFixture.insert(jdbc, posterId, workerId, CREATED_AT);
+
+    mockMvc
+        .perform(
+            withToken(post("/api/admin/reports/{id}/accept", reportId))
+                .session(admin)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"comment\":\"사실을 확인했습니다.\"}"))
+        .andExpect(status().isOk());
+
+    assertSystemCanceled(offerId);
+  }
+
+  @Test
+  @DisplayName(
+      "[SEK-07] (E-26) seeker_post_id가 NULL인 OFFERED 제안이 있는 공고를 구인자가 취소하면 CANCELED(SYSTEM)다")
+  void jobCancelCancelsOfferWithoutSeekerPost() throws Exception {
+    long offerId = JobOfferFixture.insert(jdbc, jobId, null, posterId, workerId, "OFFERED");
+
+    mockMvc
+        .perform(
+            withToken(post("/api/jobs/{id}/cancel", jobId))
+                .session(poster)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"비가 와서 취소합니다.\"}"))
+        .andExpect(status().isOk());
+
+    assertSystemCanceled(offerId);
+  }
+
   private ResultActions suspend(long memberId) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/admin/members/{id}/suspend", memberId))

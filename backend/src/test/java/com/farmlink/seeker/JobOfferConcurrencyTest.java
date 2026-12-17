@@ -41,6 +41,7 @@ class JobOfferConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM favorite_worker");
     jdbc.update("DELETE FROM job_offer");
     jdbc.update("DELETE FROM seeker_post_date");
     jdbc.update("DELETE FROM seeker_post");
@@ -90,6 +91,52 @@ class JobOfferConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isEqualTo(1);
   }
 
+  @RepeatedTest(5)
+  @DisplayName(
+      "[SEK-07] 같은 공고·작업자에게 구직 글 경로와 다시 부르기 경로의 제안을 동시에 보내면 하나만 201이고 하나는 409 DUPLICATE이며 OFFERED는 1건이다")
+  void concurrentSeekerPostAndFavoriteOffersLeaveOneOffered() throws Exception {
+    doReturn(NOW).when(clock).instant();
+    long posterId =
+        MemberFixture.insert(jdbc, passwordEncoder, "ocrace-poster@farm.com", "USER", "ACTIVE");
+    long workerId =
+        MemberFixture.insert(jdbc, passwordEncoder, "ocrace-worker@farm.com", "USER", "ACTIVE");
+    long jobId = JobFixture.insert(jdbc, posterId, "OPEN", CREATED_AT, List.of(TODAY.plusDays(5)));
+    long postId =
+        SeekerPostFixture.insert(jdbc, workerId, "OPEN", CREATED_AT, List.of(TODAY.plusDays(2)));
+    jdbc.update(
+        "INSERT INTO favorite_worker (poster_id, worker_id, created_at) VALUES (?, ?, ?)",
+        posterId,
+        workerId,
+        CREATED_AT);
+    MockHttpSession first = login("ocrace-poster@farm.com");
+    MockHttpSession second = login("ocrace-poster@farm.com");
+    CountDownLatch start = new CountDownLatch(1);
+
+    List<String> results;
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      Future<String> a =
+          executor.submit(() -> {
+            start.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return perform(offerRequest(first, postId, jobId));
+          });
+      Future<String> b =
+          executor.submit(() -> {
+            start.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return perform(favoriteOfferRequest(second, workerId, jobId));
+          });
+      start.countDown();
+      results = List.of(a.get(), b.get());
+    }
+
+    assertThat(results).containsExactlyInAnyOrder("201", "409 DUPLICATE");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
+                Integer.class,
+                jobId))
+        .isEqualTo(1);
+  }
+
   private String offerBody(long jobId) {
     List<String> dates =
         jdbc.queryForList(
@@ -103,6 +150,14 @@ class JobOfferConcurrencyTest extends SpyBeansIntegrationTestBase {
   private MockHttpServletRequestBuilder offerRequest(
       MockHttpSession session, long postId, long jobId) {
     return withToken(post("/api/seeker-posts/{id}/offers", postId))
+        .session(session)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(offerBody(jobId));
+  }
+
+  private MockHttpServletRequestBuilder favoriteOfferRequest(
+      MockHttpSession session, long workerId, long jobId) {
+    return withToken(post("/api/favorite-workers/{workerId}/offers", workerId))
         .session(session)
         .contentType(MediaType.APPLICATION_JSON)
         .content(offerBody(jobId));

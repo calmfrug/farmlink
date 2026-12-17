@@ -52,10 +52,16 @@ public class JobOfferService {
   private static final String OWN_POST = "내 구직 글에는 제안할 수 없어요.";
   private static final String NOT_ACCEPTING = "지금은 제안을 받지 않는 구직 글이에요.";
   private static final String BLOCKED = "차단 관계인 회원에게는 제안할 수 없어요.";
-  private static final String ALREADY_APPLIED = "이 구직자가 이미 이 공고에 지원했어요. 지원자 관리에서 수락해 주세요.";
+  private static final String SEEKER = "구직자";
+  private static final String WORKER = "작업자";
+  private static final String ALREADY_APPLIED = "이 %s가 이미 이 공고에 지원했어요. 지원자 관리에서 수락해 주세요.";
   private static final String ALREADY_OFFERED = "이 공고로 보낸 제안이 아직 응답을 기다리고 있어요.";
-  private static final String NO_REOFFER = "이 공고로는 이 구직자에게 다시 제안할 수 없어요.";
+  private static final String NO_REOFFER = "이 공고로는 이 %s에게 다시 제안할 수 없어요.";
+  private static final String WORKER_NOT_ACTIVE = "지금은 제안을 받을 수 없는 작업자예요.";
   private static final String TOO_MANY = "응답을 기다리는 제안이 많아 더 보낼 수 없어요. 지난 제안을 정리해 주세요.";
+
+  private record OfferGate(
+      JobPost job, List<LocalDate> workDates, LocalDateTime now, List<MemberLock> locks) {}
 
   private final JobOfferMapper mapper;
   private final SeekerPostMapper seekerPostMapper;
@@ -88,30 +94,63 @@ public class JobOfferService {
   @Transactional
   public JobOfferItem offer(Long seekerPostId, Long posterId, JobOfferRequest request) {
     Long workerId = requireViewablePost(seekerPostId, posterId).getMemberId();
-    JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
-    List<LocalDate> workDates = jobService.requireWorkDatesOf(job.getId(), request.workDates());
-    LocalDateTime now = now();
-    LocalDate today = now.toLocalDate();
-    List<MemberLock> locks = memberService.lockForShare(List.of(posterId, workerId), posterId);
+    OfferGate gate = lockForOffer(workerId, posterId, request);
+    LocalDate today = gate.now().toLocalDate();
     SeekerPost post = seekerPostMapper.findByIdForShare(seekerPostId);
     if (workerId.equals(posterId)) {
       throw invalidState(OWN_POST);
     }
-    if (!post.isInProgress(today) || post.getBlindedAt() != null || !isActive(locks, workerId)) {
+    if (!post.isInProgress(today)
+        || post.getBlindedAt() != null
+        || !isActive(gate.locks(), workerId)) {
       throw invalidState(NOT_ACCEPTING);
     }
-    requireOfferable(job, workDates, today);
+    return insertOffer(gate, seekerPostId, posterId, workerId, request, SEEKER);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public JobOfferItem offerWithoutSeekerPost(
+      Long workerId, Long posterId, JobOfferRequest request) {
+    OfferGate gate = lockForOffer(workerId, posterId, request);
+    if (!isActive(gate.locks(), workerId)) {
+      throw invalidState(WORKER_NOT_ACTIVE);
+    }
+    return insertOffer(gate, null, posterId, workerId, request, WORKER);
+  }
+
+  private OfferGate lockForOffer(Long workerId, Long posterId, JobOfferRequest request) {
+    JobPost job = jobService.lockOwnedForUpdate(request.jobPostId(), posterId);
+    List<LocalDate> workDates = jobService.requireWorkDatesOf(job.getId(), request.workDates());
+    LocalDateTime now = now();
+    List<MemberLock> locks = memberService.lockForShare(List.of(posterId, workerId), posterId);
+    return new OfferGate(job, workDates, now, locks);
+  }
+
+  private JobOfferItem insertOffer(
+      OfferGate gate,
+      Long seekerPostId,
+      Long posterId,
+      Long workerId,
+      JobOfferRequest request,
+      String partyLabel) {
+    LocalDate today = gate.now().toLocalDate();
+    requireOfferable(gate.job(), gate.workDates(), today);
     if (blockPolicy.isBlocked(posterId, workerId)) {
       throw new BusinessException(ErrorCode.BLOCKED, BLOCKED);
     }
-    requireNoDuplicateOrReoffer(job.getId(), workerId);
+    requireNoDuplicateOrReoffer(gate.job().getId(), workerId, partyLabel);
     JobOffer offer =
         JobOffer.offer(
-            job.getId(), seekerPostId, posterId, workerId, blankToNull(request.message()), now);
+            gate.job().getId(),
+            seekerPostId,
+            posterId,
+            workerId,
+            blankToNull(request.message()),
+            gate.now());
     mapper.insert(offer);
-    mapper.insertDates(offer.getId(), workDates);
+    mapper.insertDates(offer.getId(), gate.workDates());
     notificationService.notify(
-        workerId, NotificationType.OFFER_RECEIVED, job.getId(), null, job.getTitle());
+        workerId, NotificationType.OFFER_RECEIVED, gate.job().getId(), null, gate.job().getTitle());
     return toItem(mapper.findRowById(offer.getId(), today), today, false);
   }
 
@@ -297,16 +336,16 @@ public class JobOfferService {
     }
   }
 
-  private void requireNoDuplicateOrReoffer(Long jobId, Long workerId) {
+  private void requireNoDuplicateOrReoffer(Long jobId, Long workerId, String partyLabel) {
     ApplicantHistory history = applicationService.findHistory(jobId, workerId);
     if (history.active()) {
-      throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_APPLIED);
+      throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_APPLIED.formatted(partyLabel));
     }
     if (mapper.existsOffered(jobId, workerId)) {
       throw new BusinessException(ErrorCode.DUPLICATE, ALREADY_OFFERED);
     }
     if (history.rejected() || mapper.existsDeclined(jobId, workerId)) {
-      throw invalidState(NO_REOFFER);
+      throw invalidState(NO_REOFFER.formatted(partyLabel));
     }
     if (mapper.countOffered(jobId) >= SeekerPostInputRules.OFFERS_PER_JOB_MAX) {
       throw invalidState(TOO_MANY);

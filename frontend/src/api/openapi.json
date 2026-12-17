@@ -1190,7 +1190,7 @@
           },
           "seekerPostId" : {
             "format" : "int64",
-            "type" : "integer"
+            "type" : [ "integer", "null" ]
           },
           "status" : {
             "enum" : [ "OFFERED", "ACCEPTED", "DECLINED", "CANCELED" ],
@@ -1211,7 +1211,7 @@
             } ]
           }
         },
-        "required" : [ "acceptable", "id", "job", "offeredAt", "seekerPostId", "status", "workDates" ],
+        "required" : [ "acceptable", "id", "job", "offeredAt", "status", "workDates" ],
         "type" : "object"
       },
       "JobOfferJob" : {
@@ -5481,6 +5481,43 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          }
+        },
+        "tags" : [ "favorite-worker-controller" ]
+      }
+    },
+    "/api/favorite-workers/{workerId}/offers" : {
+      "post" : {
+        "operationId" : "offer_1",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workerId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/JobOfferRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobOfferItem"
+                }
+              }
+            },
+            "description" : "Created"
           }
         },
         "tags" : [ "favorite-worker-controller" ]

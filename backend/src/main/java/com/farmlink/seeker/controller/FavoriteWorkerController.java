@@ -6,6 +6,8 @@ import com.farmlink.common.security.LoginMember;
 import com.farmlink.seeker.dto.FavoriteState;
 import com.farmlink.seeker.dto.FavoriteWorkerAddRequest;
 import com.farmlink.seeker.dto.FavoriteWorkerItem;
+import com.farmlink.seeker.dto.JobOfferItem;
+import com.farmlink.seeker.dto.JobOfferRequest;
 import com.farmlink.seeker.service.FavoriteWorkerService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -44,6 +46,15 @@ public class FavoriteWorkerController {
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody FavoriteWorkerAddRequest request) {
     return favoriteWorkerService.add(login.id(), request.workerId());
+  }
+
+  @PostMapping("/api/favorite-workers/{workerId:\\d+}/offers")
+  @ResponseStatus(HttpStatus.CREATED)
+  JobOfferItem offer(
+      @PathVariable Long workerId,
+      @AuthenticationPrincipal LoginMember login,
+      @Valid @RequestBody JobOfferRequest request) {
+    return favoriteWorkerService.offer(workerId, login.id(), request);
   }
 
   @DeleteMapping("/api/favorite-workers/{workerId:\\d+}")

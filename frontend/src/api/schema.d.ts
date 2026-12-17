@@ -852,6 +852,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/favorite-workers/{workerId}/offers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["offer_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/favorite-workers/{workerId}/state": {
         parameters: {
             query?: never;
@@ -1988,7 +2004,7 @@ export interface components {
             /** Format: date-time */
             respondedAt?: string | null;
             /** Format: int64 */
-            seekerPostId: number;
+            seekerPostId?: number | null;
             /** @enum {string} */
             status: "OFFERED" | "ACCEPTED" | "DECLINED" | "CANCELED";
             workDates: string[];
@@ -4247,6 +4263,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    offer_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workerId: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JobOfferRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["JobOfferItem"];
+                };
             };
         };
     };
