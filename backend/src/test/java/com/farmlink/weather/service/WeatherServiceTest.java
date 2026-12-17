@@ -288,6 +288,25 @@ class WeatherServiceTest extends IntegrationTestBase {
     assertThat(result).isEqualTo(new ForecastCollection(7, 1));
   }
 
+  @Test
+  @DisplayName("[WTH-01] 실패 3번 뒤 이번 발표가 저장된 격자를 지나 다시 실패 2번이면 거기서 멈춰 남은 격자를 부르지 않는다")
+  void stopsAfterStoredGridBetweenFailures() {
+    List<Grid> ordered = sevenJobsSorted();
+    for (int index : new int[] {0, 1, 2, 4, 5}) {
+      client.failFor(ordered.get(index).nx(), ordered.get(index).ny());
+    }
+    Grid stored = ordered.get(3);
+    saveRow(stored.nx(), stored.ny(), TODAY.atTime(9, 0), BASE_AT);
+
+    ForecastCollection result = service(SERVICE_KEY, 1000).collect(TODAY);
+
+    assertThat(client.calls)
+        .containsExactlyElementsOf(
+            List.of(
+                ordered.get(0), ordered.get(1), ordered.get(2), ordered.get(4), ordered.get(5)));
+    assertThat(result).isEqualTo(new ForecastCollection(7, 1));
+  }
+
   private List<Grid> sevenJobsSorted() {
     double[][] coords = {
       {37.5, 127.0},
