@@ -57,7 +57,7 @@ function AcceptModal({ item, onClose }: { item: JobOffer; onClose: () => void })
   return (
     <Modal
       title="이 제안을 수락할까요?"
-      description={`${formatMonthDays(item.workDates)} 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요.`}
+      description={`${formatMonthDays(item.workDates)} 근무가 바로 확정돼요. 확정되면 내 지원에서 구인자 연락처를 볼 수 있어요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요.`}
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}

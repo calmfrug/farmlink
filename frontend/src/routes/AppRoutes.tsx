@@ -2,7 +2,8 @@ import { lazy, Suspense, type ComponentType } from 'react';
 import { Route, Routes } from 'react-router-dom';
 import { NotFound } from '../components/NotFound';
 import { SkeletonRows } from '../components/Skeleton';
-import { useServiceWorker } from '../lib/useServiceWorker';
+import { useNotificationOpen } from '../lib/useNotificationOpen';
+import { usePushSubscriptionOwnerCleanup, useServiceWorker } from '../lib/useServiceWorker';
 import { AdminLayout, AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
 import { GuestOnly, Home, RequireAdmin, RequireAuth, RequireUser } from './guards';
@@ -56,6 +57,8 @@ const reviewPage = page(() => import('../pages/review'), 'ReviewPage');
 
 export function AppRoutes() {
   useServiceWorker();
+  usePushSubscriptionOwnerCleanup();
+  useNotificationOpen();
   return (
     <AstryxProviders>
       <AppRouteTable />

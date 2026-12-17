@@ -218,6 +218,7 @@ describe('마이페이지 알림 설정 카드', () => {
     expect(requests.indexOf('POST /api/push/subscriptions')).toBeLessThan(
       requests.indexOf('PATCH /api/members/me/notification-setting'),
     );
+    expect(localStorage.getItem('push.memberId')).toBe('1');
   });
 
   it('[NOT-03] Given 사용자가 권한 요청을 거부, When 스위치를 켬, Then 구독·설정 요청 없이 스위치는 꺼진 채이고 거부 안내가 보인다', async () => {
@@ -316,6 +317,7 @@ describe('마이페이지 알림 설정 카드', () => {
     );
     expect(fake.subscription).toBeNull();
     expect(fake.calls.unsubscribe).toBe(1);
+    expect(localStorage.getItem('push.memberId')).toBeNull();
   });
 
   it('[NOT-03] Given 구독 저장이 500, When 켬, Then 오류 토스트가 보이고 브라우저 구독을 해지하며 스위치는 서버 값으로 돌아간다', async () => {
@@ -510,5 +512,114 @@ describe('마이페이지 알림 설정 서버 요청 기록', () => {
       expect(requests).toContain('GET /api/members/me/notification-setting');
       expect(requests).toContain('GET /api/push/public-key');
     });
+  });
+});
+
+describe('다른 회원의 푸시 구독 정리', () => {
+  afterEach(() => {
+    cleanupPushFake();
+  });
+
+  it('[NOT-03] Given 다른 회원이 만든 브라우저 구독과 pushEnabled true·구독 1대, When 렌더, Then 스위치는 꺼져 있고 브라우저 구독을 해지한다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 2 });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1 }));
+
+    const section = await card();
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+
+    expect(await within(section).findByRole('switch', { name: '푸시 알림' })).not.toBeChecked();
+    expect(fake.subscription).toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBeNull();
+  });
+
+  it('[NOT-03] Given 다른 회원의 구독 해지가 실패, When 렌더, Then 화면에 오류 없이 스위치는 꺼져 있다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 2 });
+    fake.unsubscribeFails = true;
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1 }));
+
+    const section = await card();
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+
+    expect(await within(section).findByRole('switch', { name: '푸시 알림' })).not.toBeChecked();
+    expect(screen.queryByText(GENERIC_ERROR)).not.toBeInTheDocument();
+  });
+
+  it('[NOT-03] Given 같은 회원이 남긴 구독, When 렌더, Then 해지하지 않고 스위치는 켜져 있다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 1 });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1 }));
+
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).toBeChecked());
+
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBe('1');
+  });
+
+  it('[NOT-03] Given 적힌 회원 id가 없는 구독, When 렌더, Then 브라우저 구독을 해지하고 스위치는 꺼져 있다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: null });
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1 }));
+
+    const section = await card();
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+
+    expect(await within(section).findByRole('switch', { name: '푸시 알림' })).not.toBeChecked();
+    expect(fake.subscription).toBeNull();
+  });
+
+  it('[NOT-03] Given ADMIN으로 로그인했고 이전 회원의 구독이 있으면, When 렌더, Then 서버 해지 요청 없이 브라우저 구독을 해지한다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 9 });
+    const sent: Sent[] = [];
+    enter(pushApi({ me: ADMIN_ME, sent }), 'ADMIN');
+
+    await screen.findByRole('region', { name: '내 정보' });
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+
+    expect(fake.subscription).toBeNull();
+    expect(sent).toEqual([]);
+  });
+
+  it('[NOT-03] Given 다른 회원의 구독 해지가 끝나지 않음, When 스위치를 켜면, Then 해지가 끝날 때까지 subscribe를 부르지 않고 끝난 뒤 새 구독과 새 회원 id를 남긴다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 2 });
+    let finishUnsubscribe: () => void = () => undefined;
+    fake.unsubscribeGate = new Promise<void>((resolve) => {
+      finishUnsubscribe = resolve;
+    });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+    const registersBefore = fake.calls.register;
+
+    await user.click(push);
+    await waitFor(() => expect(fake.calls.register).toBe(registersBefore + 1));
+    for (let index = 0; index < 5; index++) {
+      await Promise.resolve();
+    }
+    try {
+      expect(fake.calls.subscribe).toBe(0);
+    } finally {
+      finishUnsubscribe();
+    }
+
+    expect(await screen.findByText('푸시 알림을 켰어요')).toBeVisible();
+    await waitFor(() => expect(fake.calls.subscribe).toBe(1));
+    expect(fake.subscription).not.toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBe('1');
+  });
+
+  it('[NOT-03] Given 비로그인 상태이고 이전 회원의 구독이 있으면, When 렌더, Then 구독을 그대로 둔다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 2 });
+    renderAt({ path: '/', session: 'guest', routes: <AppRoutes /> });
+
+    await screen.findByRole('link', { name: '로그인' });
+    await Promise.resolve();
+
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBe('2');
   });
 });

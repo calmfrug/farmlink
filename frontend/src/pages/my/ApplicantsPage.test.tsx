@@ -495,7 +495,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락해요. {지원이 고른 날짜} 근무가 확정돼요."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
+  it('[APP-02] Given [수락], When 클릭, Then 확인 모달에 "{applicant.name}님을 수락해요. {지원이 고른 날짜} 근무가 확정돼요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요."가 보이고 확인해야 POST /api/applications/{id}/accept를 보낸다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter(applicantsApi());
     const cells = within(await row('이영희'));
@@ -504,7 +504,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
     const dialog = screen.getByRole('alertdialog');
 
     expect(dialog).toHaveAccessibleDescription(
-      '이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요.',
+      '이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요.',
     );
     expect(requestsOf(fetchMock)).not.toContain('POST /api/applications/30/accept');
 
@@ -1063,7 +1063,11 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
 
     await user.click(within(await item('이영희')).getByRole('button', { name: '수락' }));
     const dialog = within(screen.getByRole('alertdialog', { name: '지원을 수락할까요?' }));
-    expect(dialog.getByText('이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요.')).toBeVisible();
+    expect(
+      dialog.getByText(
+        '이영희님을 수락해요. 12/10, 12/15 근무가 확정돼요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요.',
+      ),
+    ).toBeVisible();
     await user.click(dialog.getByRole('button', { name: '수락' }));
 
     expect(await screen.findByText('수락했어요')).toBeVisible();

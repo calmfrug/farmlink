@@ -99,7 +99,7 @@ function AcceptModal({
   return (
     <Modal
       title="지원을 수락할까요?"
-      description={`${item.applicant.name}님을 수락해요. ${formatMonthDays(item.workDates)} 근무가 확정돼요.`}
+      description={`${item.applicant.name}님을 수락해요. ${formatMonthDays(item.workDates)} 근무가 확정돼요. 근로계약서는 일을 시작하기 전에 두 분이 직접 작성해 주세요.`}
       cancelLabel="닫기"
       closeDisabled={accept.isPending}
       onClose={onClose}

@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -233,6 +234,100 @@ class WeatherServiceTest extends IntegrationTestBase {
 
     assertThat(countAt(TODAY.minusDays(1).atTime(23, 0))).isZero();
     assertThat(countAt(TODAY.atStartOfDay())).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[WTH-01] 서로 다른 격자 7개가 모두 실패하면 연속 5번 실패에서 멈춰 호출은 5번이고 결과는 (7, 0), 어제 예보 행은 지워지며 WARN이 한 번이다")
+  void stopsFetchingAfterFiveConsecutiveFailures(CapturedOutput output) {
+    List<Grid> ordered = sevenJobsSorted();
+    for (Grid grid : ordered) {
+      client.failFor(grid.nx(), grid.ny());
+    }
+    saveRow(1, 1, TODAY.minusDays(1).atTime(23, 0), BASE_AT);
+
+    ForecastCollection result = service(SERVICE_KEY, 1000).collect(TODAY);
+
+    assertThat(client.calls).containsExactlyElementsOf(ordered.subList(0, 5));
+    assertThat(result).isEqualTo(new ForecastCollection(7, 0));
+    assertThat(countAt(TODAY.minusDays(1).atTime(23, 0))).isZero();
+    assertThat(occurrences(output.getOut(), "남은 격자를 부르지 않습니다")).isEqualTo(1);
+    assertThat(output.getOut()).doesNotContain(SERVICE_KEY);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 4번 연속 실패 뒤 성공하고 다시 2번 실패하면 7개 격자를 모두 호출하고 결과는 (7, 1)이다")
+  void resetsConsecutiveFailuresAfterSuccess() {
+    List<Grid> ordered = sevenJobsSorted();
+    for (int index = 0; index < 4; index++) {
+      client.failFor(ordered.get(index).nx(), ordered.get(index).ny());
+    }
+    for (int index = 5; index < 7; index++) {
+      client.failFor(ordered.get(index).nx(), ordered.get(index).ny());
+    }
+
+    ForecastCollection result = service(SERVICE_KEY, 1000).collect(TODAY);
+
+    assertThat(client.calls).containsExactlyElementsOf(ordered);
+    assertThat(result).isEqualTo(new ForecastCollection(7, 1));
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 5번 실패로 멈춘 뒤 남은 격자에 이번 발표가 저장돼 있으면 호출 없이 성공 수에 센다")
+  void countsStoredGridWithoutCallingAfterStopped() {
+    List<Grid> ordered = sevenJobsSorted();
+    for (Grid grid : ordered.subList(0, 5)) {
+      client.failFor(grid.nx(), grid.ny());
+    }
+    Grid stored = ordered.get(5);
+    saveRow(stored.nx(), stored.ny(), TODAY.atTime(9, 0), BASE_AT);
+
+    ForecastCollection result = service(SERVICE_KEY, 1000).collect(TODAY);
+
+    assertThat(client.calls).containsExactlyElementsOf(ordered.subList(0, 5));
+    assertThat(result).isEqualTo(new ForecastCollection(7, 1));
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 실패 3번 뒤 이번 발표가 저장된 격자를 지나 다시 실패 2번이면 거기서 멈춰 남은 격자를 부르지 않는다")
+  void stopsAfterStoredGridBetweenFailures() {
+    List<Grid> ordered = sevenJobsSorted();
+    for (int index : new int[] {0, 1, 2, 4, 5}) {
+      client.failFor(ordered.get(index).nx(), ordered.get(index).ny());
+    }
+    Grid stored = ordered.get(3);
+    saveRow(stored.nx(), stored.ny(), TODAY.atTime(9, 0), BASE_AT);
+
+    ForecastCollection result = service(SERVICE_KEY, 1000).collect(TODAY);
+
+    assertThat(client.calls)
+        .containsExactlyElementsOf(
+            List.of(
+                ordered.get(0), ordered.get(1), ordered.get(2), ordered.get(4), ordered.get(5)));
+    assertThat(result).isEqualTo(new ForecastCollection(7, 1));
+  }
+
+  private List<Grid> sevenJobsSorted() {
+    double[][] coords = {
+      {37.5, 127.0},
+      {37.6, 127.1},
+      {35.1, 129.0},
+      {36.0, 128.0},
+      {34.0, 127.5},
+      {37.0, 126.5},
+      {38.0, 127.5},
+    };
+    List<Grid> grids = new ArrayList<>();
+    for (double[] coord : coords) {
+      job("OPEN", coord[0], coord[1], TODAY);
+      grids.add(GridConverter.toGrid(coord[0], coord[1]));
+    }
+    grids.sort(Comparator.comparingInt(Grid::nx).thenComparingInt(Grid::ny));
+    return grids;
+  }
+
+  private static int occurrences(String text, String word) {
+    return text.split(word, -1).length - 1;
   }
 
   private WeatherService service(String key, int maxGrids) {

@@ -39,6 +39,8 @@ async function showPush(event) {
   });
 }
 
+const OPEN_ACK_TIMEOUT_MS = 500;
+
 async function openNotification(event) {
   const notification = event.notification;
   notification.close();
@@ -54,16 +56,36 @@ async function openNotification(event) {
     return;
   }
   const client = windows[0];
-  let navigated;
-  try {
-    navigated = await client.navigate(url);
-  } catch {
-    await globalThis.clients.openWindow(url);
-    return;
-  }
-  if (navigated) {
-    await navigated.focus();
-  } else {
+  const answered = await askToOpen(client, url);
+  if (answered) {
     await client.focus();
+  } else {
+    await globalThis.clients.openWindow(url);
   }
+}
+
+function askToOpen(client, url) {
+  return new Promise((resolve) => {
+    const channel = new globalThis.MessageChannel();
+    let timer;
+    let settled = false;
+    function finish(answered) {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      globalThis.clearTimeout(timer);
+      channel.port1.onmessage = null;
+      channel.port1.close();
+      channel.port2.close();
+      resolve(answered);
+    }
+    timer = globalThis.setTimeout(() => finish(false), OPEN_ACK_TIMEOUT_MS);
+    channel.port1.onmessage = () => finish(true);
+    try {
+      client.postMessage({ type: 'open-notification', url }, [channel.port2]);
+    } catch {
+      finish(false);
+    }
+  });
 }

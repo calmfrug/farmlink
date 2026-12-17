@@ -81,6 +81,7 @@ describe('useLogout 푸시 해지', () => {
     expect(logout).toBeGreaterThan(unsubscribe);
     expect(fake.calls.unsubscribe).toBe(1);
     expect(fake.subscription).toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBeNull();
     expect(client.getQueryData(meQueryKey)).toBeNull();
   });
 
