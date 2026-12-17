@@ -1,5 +1,6 @@
 import { Center } from '@astryxdesign/core/Center';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { List } from '@astryxdesign/core/List';
 import { Section } from '@astryxdesign/core/Section';
@@ -48,6 +49,7 @@ import {
   SCOPED_TYPES,
   SEARCH_SCOPES,
   chipsOf,
+  filterCountOf,
   queryChangesOf,
   type CodeKey,
   type Chip,
@@ -72,6 +74,7 @@ const OUTSIDE_MESSAGE = '대한민국 밖의 위치로는 찾을 수 없어요. 
 const DEFAULT_SORT = 'latest';
 
 const CONDITIONS_ID = 'job-search-conditions';
+const FILTERS_ID = 'job-search-filters';
 const RADIUS_REASON_ID = 'job-search-radius-reason';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
@@ -144,6 +147,7 @@ type FilterBarProps = {
   initial: FilterValues;
   selected: Readonly<Record<CodeKey, string[]>>;
   chips: readonly Chip[];
+  filterCount: number;
   queryApplied: boolean;
   expanded: boolean;
   urlRangeError: string | null;
@@ -170,6 +174,7 @@ function FilterBar({
   initial,
   selected,
   chips,
+  filterCount,
   queryApplied,
   expanded,
   urlRangeError,
@@ -181,14 +186,27 @@ function FilterBar({
   onRemoveChip,
   onReset,
 }: FilterBarProps) {
+  const narrow = useMediaQuery('(max-width: 820px)');
   const form = useForm(initial, FILTER_RULES);
   const [rangeError, setRangeError] = useState(urlRangeError);
+  const errorKey = `${urlRangeError ?? ''} ${Object.values(serverErrors).join(' ')}`.trim();
+  const [filtersOpen, setFiltersOpen] = useState(errorKey !== '');
+  const [seenErrorKey, setSeenErrorKey] = useState(errorKey);
+  if (seenErrorKey !== errorKey) {
+    setSeenErrorKey(errorKey);
+    if (errorKey !== '') {
+      setFiltersOpen(true);
+    }
+  }
   const initialKey = JSON.stringify(initial);
   const [seenKey, setSeenKey] = useState(initialKey);
   if (seenKey !== initialKey) {
     setSeenKey(initialKey);
     form.reset();
     setRangeError(urlRangeError);
+    if (urlRangeError !== null) {
+      setFiltersOpen(true);
+    }
   }
   const conditionCount = chips.filter(
     (chip) => !isRegionChip(chip) && !isBasePointChip(chip),
@@ -202,13 +220,17 @@ function FilterBar({
   function reset(): void {
     form.reset();
     setRangeError(null);
+    setFiltersOpen(false);
     onReset();
   }
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     if (Object.keys(validate(form.values, FILTER_RULES)).length > 0) {
-      flushSync(onReveal);
+      flushSync(() => {
+        onReveal();
+        setFiltersOpen(true);
+      });
     }
     if (!form.validateForSubmit(event.currentTarget)) {
       return;
@@ -219,7 +241,189 @@ function FilterBar({
       onSearch(form.values);
     } else {
       onReveal();
+      setFiltersOpen(true);
     }
+  }
+
+  const keywordInput = (
+    <Input
+      label="검색어"
+      name="keyword"
+      type="search"
+      size="medium"
+      maxLength={LIMITS.KEYWORD_MAX}
+      value={form.values.keyword}
+      onChange={(event) => form.change('keyword', event.target.value)}
+    />
+  );
+  const searchButton = <Button type="submit">검색</Button>;
+  const scopeSelect = (
+    <Select
+      label="검색 범위"
+      name="searchType"
+      size="medium"
+      value={form.values.searchType}
+      onChange={(event) => form.change('searchType', event.target.value)}
+    >
+      {SEARCH_SCOPES.map((scope) => (
+        <option key={scope.value} value={scope.value}>
+          {scope.label}
+        </option>
+      ))}
+    </Select>
+  );
+  const codeAndPointControls = (
+    <HStack gap={2} wrap="wrap" align="end">
+      <MultiChips
+        label={CODE_LABELS.cropCode}
+        options={codes.cropCode}
+        selected={selected.cropCode}
+        onChange={(next) => onCodes('cropCode', next)}
+      />
+      <MultiChips
+        label={CODE_LABELS.workTypeCode}
+        options={codes.workTypeCode}
+        selected={selected.workTypeCode}
+        onChange={(next) => onCodes('workTypeCode', next)}
+      />
+      <MultiChips
+        label={CODE_LABELS.regionCode}
+        options={codes.regionCode}
+        selected={selected.regionCode}
+        onChange={(next) => onCodes('regionCode', next)}
+      />
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-expanded={expanded}
+        aria-controls={CONDITIONS_ID}
+        onClick={onToggle}
+      >
+        {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
+      </Button>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={basePoint.locating}
+        onClick={basePoint.onLocate}
+      >
+        {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
+      </Button>
+      <Button variant="secondary" size="sm" onClick={basePoint.onPickOnMap}>
+        지도에서 위치 고르기
+      </Button>
+      <Select
+        label="반경"
+        name="radiusKm"
+        size="medium"
+        disabled={!basePoint.hasPoint}
+        aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
+        value={basePoint.radius}
+        onChange={(event) => basePoint.onRadius(event.target.value)}
+      >
+        {RADIUS_OPTIONS.map((radius) => (
+          <option key={radius} value={radius}>
+            {radius}km
+          </option>
+        ))}
+      </Select>
+      {!basePoint.hasPoint && (
+        <Text id={RADIUS_REASON_ID} color="secondary">
+          기준 위치를 정하면 반경을 고를 수 있어요.
+        </Text>
+      )}
+    </HStack>
+  );
+  const conditionsFieldset = (
+    <fieldset id={CONDITIONS_ID} hidden={!expanded}>
+      <VisuallyHidden as="legend">조건 검색</VisuallyHidden>
+      <Grid columns={{ minWidth: 160 }} gap={3} align="start">
+        <Input
+          label="작업일 시작"
+          name="dateFrom"
+          type="date"
+          size="medium"
+          value={form.values.dateFrom}
+          onChange={(event) => changeDate('dateFrom', event.target.value)}
+          error={serverErrors.dateFrom}
+        />
+        <Input
+          label="작업일 종료"
+          name="dateTo"
+          type="date"
+          size="medium"
+          value={form.values.dateTo}
+          onChange={(event) => changeDate('dateTo', event.target.value)}
+          error={rangeError ?? serverErrors.dateTo}
+        />
+        <Input
+          label="최소 일당"
+          name="minWage"
+          inputMode="numeric"
+          size="medium"
+          value={form.values.minWage}
+          onChange={(event) => form.change('minWage', event.target.value)}
+          onBlur={() => form.blur('minWage')}
+          error={form.errors.minWage}
+        />
+        <FieldAction>
+          <Button type="submit">적용</Button>
+        </FieldAction>
+      </Grid>
+    </fieldset>
+  );
+  const chipsRow =
+    chips.length > 0 || queryApplied || expanded ? (
+      <HStack gap={2} wrap="wrap" align="center">
+        {chips.map((chip) => (
+          <Button
+            key={chip.text}
+            variant="secondary"
+            size="sm"
+            aria-label={`${chip.text} 조건 지우기`}
+            onClick={() => onRemoveChip(chip)}
+          >
+            {chip.text}
+          </Button>
+        ))}
+        <Button variant="ghost" size="sm" onClick={reset}>
+          초기화
+        </Button>
+      </HStack>
+    ) : null;
+
+  if (narrow) {
+    return (
+      <PagePanel label="검색 조건">
+        <form noValidate onSubmit={submit}>
+          <VStack gap={4}>
+            <Grid columns={{ minWidth: 160 }} gap={3} align="end">
+              {keywordInput}
+              <HStack gap={2} align="end">
+                {searchButton}
+                <Button
+                  variant="secondary"
+                  aria-expanded={filtersOpen}
+                  aria-controls={FILTERS_ID}
+                  onClick={() => setFiltersOpen((current) => !current)}
+                >
+                  {filterCount > 0 ? `필터 ${filterCount}` : '필터'}
+                </Button>
+              </HStack>
+            </Grid>
+            <fieldset id={FILTERS_ID} hidden={!filtersOpen}>
+              <VisuallyHidden as="legend">필터</VisuallyHidden>
+              <VStack gap={4}>
+                {scopeSelect}
+                {codeAndPointControls}
+                {conditionsFieldset}
+              </VStack>
+            </fieldset>
+            {chipsRow}
+          </VStack>
+        </form>
+      </PagePanel>
+    );
   }
 
   return (
@@ -227,148 +431,13 @@ function FilterBar({
       <form noValidate onSubmit={submit}>
         <VStack gap={4}>
           <Grid columns={{ minWidth: 160 }} gap={3} align="end">
-            <Select
-              label="검색 범위"
-              name="searchType"
-              size="medium"
-              value={form.values.searchType}
-              onChange={(event) => form.change('searchType', event.target.value)}
-            >
-              {SEARCH_SCOPES.map((scope) => (
-                <option key={scope.value} value={scope.value}>
-                  {scope.label}
-                </option>
-              ))}
-            </Select>
-            <GridSpan columns={2}>
-              <Input
-                label="검색어"
-                name="keyword"
-                type="search"
-                size="medium"
-                maxLength={LIMITS.KEYWORD_MAX}
-                value={form.values.keyword}
-                onChange={(event) => form.change('keyword', event.target.value)}
-              />
-            </GridSpan>
-            <HStack>
-              <Button type="submit">검색</Button>
-            </HStack>
+            {scopeSelect}
+            <GridSpan columns={2}>{keywordInput}</GridSpan>
+            <HStack>{searchButton}</HStack>
           </Grid>
-          <HStack gap={2} wrap="wrap" align="end">
-            <MultiChips
-              label={CODE_LABELS.cropCode}
-              options={codes.cropCode}
-              selected={selected.cropCode}
-              onChange={(next) => onCodes('cropCode', next)}
-            />
-            <MultiChips
-              label={CODE_LABELS.workTypeCode}
-              options={codes.workTypeCode}
-              selected={selected.workTypeCode}
-              onChange={(next) => onCodes('workTypeCode', next)}
-            />
-            <MultiChips
-              label={CODE_LABELS.regionCode}
-              options={codes.regionCode}
-              selected={selected.regionCode}
-              onChange={(next) => onCodes('regionCode', next)}
-            />
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-expanded={expanded}
-              aria-controls={CONDITIONS_ID}
-              onClick={onToggle}
-            >
-              {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
-            </Button>
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={basePoint.locating}
-              onClick={basePoint.onLocate}
-            >
-              {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
-            </Button>
-            <Button variant="secondary" size="sm" onClick={basePoint.onPickOnMap}>
-              지도에서 위치 고르기
-            </Button>
-            <Select
-              label="반경"
-              name="radiusKm"
-              size="medium"
-              disabled={!basePoint.hasPoint}
-              aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
-              value={basePoint.radius}
-              onChange={(event) => basePoint.onRadius(event.target.value)}
-            >
-              {RADIUS_OPTIONS.map((radius) => (
-                <option key={radius} value={radius}>
-                  {radius}km
-                </option>
-              ))}
-            </Select>
-            {!basePoint.hasPoint && (
-              <Text id={RADIUS_REASON_ID} color="secondary">
-                기준 위치를 정하면 반경을 고를 수 있어요.
-              </Text>
-            )}
-          </HStack>
-          <fieldset id={CONDITIONS_ID} hidden={!expanded}>
-            <VisuallyHidden as="legend">조건 검색</VisuallyHidden>
-            <Grid columns={{ minWidth: 160 }} gap={3} align="start">
-              <Input
-                label="작업일 시작"
-                name="dateFrom"
-                type="date"
-                size="medium"
-                value={form.values.dateFrom}
-                onChange={(event) => changeDate('dateFrom', event.target.value)}
-                error={serverErrors.dateFrom}
-              />
-              <Input
-                label="작업일 종료"
-                name="dateTo"
-                type="date"
-                size="medium"
-                value={form.values.dateTo}
-                onChange={(event) => changeDate('dateTo', event.target.value)}
-                error={rangeError ?? serverErrors.dateTo}
-              />
-              <Input
-                label="최소 일당"
-                name="minWage"
-                inputMode="numeric"
-                size="medium"
-                value={form.values.minWage}
-                onChange={(event) => form.change('minWage', event.target.value)}
-                onBlur={() => form.blur('minWage')}
-                error={form.errors.minWage}
-              />
-              <FieldAction>
-                <Button type="submit">적용</Button>
-              </FieldAction>
-            </Grid>
-          </fieldset>
-          {(chips.length > 0 || queryApplied || expanded) && (
-            <HStack gap={2} wrap="wrap" align="center">
-              {chips.map((chip) => (
-                <Button
-                  key={chip.text}
-                  variant="secondary"
-                  size="sm"
-                  aria-label={`${chip.text} 조건 지우기`}
-                  onClick={() => onRemoveChip(chip)}
-                >
-                  {chip.text}
-                </Button>
-              ))}
-              <Button variant="ghost" size="sm" onClick={reset}>
-                초기화
-              </Button>
-            </HStack>
-          )}
+          {codeAndPointControls}
+          {conditionsFieldset}
+          {chipsRow}
         </VStack>
       </form>
     </PagePanel>
@@ -505,6 +574,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         initial={filters}
         selected={selected}
         chips={chips}
+        filterCount={filterCountOf(query.values)}
         queryApplied={Object.keys(query.values).length > 0 || query.page > 1}
         expanded={open}
         urlRangeError={urlRangeError}

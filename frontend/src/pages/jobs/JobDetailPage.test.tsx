@@ -14,6 +14,7 @@ import {
   stubMotion,
 } from '../../testing/impact';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
+import { stubScreen } from '../../testing/media';
 import {
   REPORT_CONTENT,
   REPORT_REASONS,
@@ -1089,6 +1090,116 @@ describe('공고 상세 /jobs/:id 작업일 예보', () => {
     await screen.findByRole('region', { name: '구인자' });
 
     expect(screen.queryByRole('region', { name: '작업일 예보' })).toBeNull();
+  });
+});
+
+describe('공고 상세 /jobs/:id 좁은 화면 배치', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const WEATHER = [
+    {
+      workDate: '2099-12-10',
+      tempMin: 3,
+      tempMax: 14,
+      popMax: 20,
+      precipitation: 'NONE',
+      windMax: 3.2,
+      alerts: [],
+    },
+  ];
+
+  function regionsInOrder(names: readonly string[]): HTMLElement[] {
+    return names.map((name) => screen.getByRole('region', { name }));
+  }
+
+  function expectOrder(regions: readonly HTMLElement[]): void {
+    for (let index = 0; index + 1 < regions.length; index += 1) {
+      const current = regions[index];
+      const next = regions[index + 1];
+      if (current === undefined || next === undefined) {
+        throw new Error('구역이 순서대로 있지 않습니다.');
+      }
+      expect(current.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  }
+
+  it('[JOB-03] Given 좁은 화면과 작업일 예보가 있는 공고, When 렌더, Then 구역이 근무 조건, 작업일 예보, 구인자, 공고 내용, 작업 장소 위치 순서다', async () => {
+    stubScreen(true);
+    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
+    await loaded();
+
+    expectOrder(
+      regionsInOrder(['근무 조건', '작업일 예보', '구인자', '공고 내용', '작업 장소 위치']),
+    );
+  });
+
+  it('[JOB-03] Given 넓은 화면과 작업일 예보가 있는 공고, When 렌더, Then 구역이 공고 내용, 작업 장소 위치, 근무 조건, 작업일 예보, 구인자 순서다', async () => {
+    stubScreen(false);
+    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
+    await loaded();
+
+    expectOrder(
+      regionsInOrder(['공고 내용', '작업 장소 위치', '근무 조건', '작업일 예보', '구인자']),
+    );
+  });
+
+  it('[APP-01] Given 좁은 화면에서 날짜 하나를 해제함, When 폭을 바꿈, Then 고른 날짜가 그대로이고 지원 요청의 workDates가 맞다', async () => {
+    const screenStub = stubScreen(true);
+    const user = userEvent.setup();
+    const bodies: unknown[] = [];
+    enter(withApplyBodies(detailApi({ detail: ok(200, MIXED) }), bodies));
+    await loaded();
+
+    await user.click(screen.getByRole('checkbox', { name: /^12\/10/ }));
+    expect(dateBoxes().map((box) => box.checked)).toEqual([false, true, true]);
+
+    screenStub.resize(false);
+    expect(dateBoxes().map((box) => box.checked)).toEqual([false, true, true]);
+    screenStub.resize(true);
+    expect(dateBoxes().map((box) => box.checked)).toEqual([false, true, true]);
+
+    await user.click(screen.getByRole('button', { name: '지원하기' }));
+
+    expect(await screen.findByText('지원했어요')).toBeVisible();
+    expect(bodies).toEqual([{ workDates: ['2099-12-12', '2099-12-14'] }]);
+  });
+
+  it('[RPT-01] Given 좁은 화면에서 신고 창을 엶, When 폭을 바꿈, Then 신고 창이 그대로 열려 있다', async () => {
+    const screenStub = stubScreen(true);
+    const user = userEvent.setup();
+    enter(detailApi());
+    await loaded();
+
+    await user.click(
+      within(screen.getByRole('region', { name: '구인자' })).getByRole('button', {
+        name: '신고하기',
+      }),
+    );
+    expect(await screen.findByRole('dialog')).toBeVisible();
+
+    screenStub.resize(false);
+
+    expect(await screen.findByRole('dialog')).toBeVisible();
+  });
+
+  it('[APP-01] Given 좁은 화면에서 지원 취소 창을 엶, When 폭을 바꿈, Then 지원 취소 창이 그대로 열려 있다', async () => {
+    const screenStub = stubScreen(true);
+    const user = userEvent.setup();
+    enter(
+      detailApi({
+        detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'APPLIED', workDates: [] } }),
+      }),
+    );
+    await loaded();
+
+    await user.click(screen.getByRole('button', { name: '지원 취소' }));
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
+
+    screenStub.resize(false);
+
+    expect(await screen.findByRole('alertdialog')).toBeVisible();
   });
 });
 

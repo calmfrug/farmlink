@@ -27,6 +27,7 @@ import {
 import { decideApplyButton, viewerOf } from './applyButton';
 import { JobNotFound } from './JobNotFound';
 import { JobHeading, JobInfo, JobPhotos, Panel, PosterRow } from './JobInfo';
+import { ReportModal } from '../../components/ReportModal';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
 
@@ -76,9 +77,7 @@ function appliedBadges(
 
 const NO_DATES_ID = 'job-apply-no-dates';
 
-function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
-  const navigate = useNavigate();
-  const location = useLocation();
+function useApplySection(job: JobDetail, me: Me | null) {
   const hold = useHitstop();
   const apply = useApply(job.id, hold);
   const [emphasized, setEmphasized] = useState(false);
@@ -92,6 +91,39 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
   const closedPicked = job.dateSlots.some(
     (slot) => slot.remaining === 0 && selected.includes(slot.workDate),
   );
+  return {
+    apply,
+    emphasized,
+    setEmphasized,
+    clearEmphasis,
+    confirmingId,
+    setConfirmingId,
+    picked,
+    setPicked,
+    button,
+    selected,
+    noDates,
+    closedPicked,
+  };
+}
+
+type ApplyPanel = ReturnType<typeof useApplySection>;
+
+function ApplySection({ job, panel }: { job: JobDetail; panel: ApplyPanel }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const {
+    apply,
+    emphasized,
+    setEmphasized,
+    clearEmphasis,
+    setConfirmingId,
+    setPicked,
+    button,
+    selected,
+    noDates,
+    closedPicked,
+  } = panel;
 
   function action(): ReactNode {
     switch (button.kind) {
@@ -181,9 +213,6 @@ function ApplySection({ job, me }: { job: JobDetail; me: Me | null }) {
         </Text>
       )}
       {action()}
-      {confirmingId !== null && (
-        <CancelModal applicationId={confirmingId} onClose={() => setConfirmingId(null)} />
-      )}
     </VStack>
   );
 }
@@ -237,6 +266,8 @@ function OwnerGuide({ job }: { job: JobDetail }) {
 
 function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
   const viewer = viewerOf(job, me);
+  const applyPanel = useApplySection(job, me);
+  const [reporting, setReporting] = useState(false);
   return (
     <>
       <Link href="/jobs">목록으로</Link>
@@ -252,10 +283,32 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       />
       {viewer === 'owner' && <OwnerGuide job={job} />}
       <JobPhotos key={job.id} job={job} />
-      <JobInfo job={job} aside={<PosterRow job={job} showActions={viewer === 'user'} />}>
-        <ApplySection key={job.id} job={job} me={me} />
+      <JobInfo
+        job={job}
+        aside={
+          <PosterRow
+            job={job}
+            showActions={viewer === 'user'}
+            onReport={() => setReporting(true)}
+          />
+        }
+      >
+        <ApplySection key={job.id} job={job} panel={applyPanel} />
       </JobInfo>
       <JobQuestions job={job} me={me} />
+      {applyPanel.confirmingId !== null && (
+        <CancelModal
+          applicationId={applyPanel.confirmingId}
+          onClose={() => applyPanel.setConfirmingId(null)}
+        />
+      )}
+      {reporting && (
+        <ReportModal
+          targetId={job.poster.id}
+          jobPostId={job.id}
+          onClose={() => setReporting(false)}
+        />
+      )}
     </>
   );
 }
@@ -276,9 +329,9 @@ function JobDetailContent({ id }: { id: number }) {
     case 'error':
       return <AreaError error={auth.error} onRetry={auth.retry} />;
     case 'guest':
-      return <JobDetailView job={detail.data} me={null} />;
+      return <JobDetailView key={detail.data.id} job={detail.data} me={null} />;
     case 'member':
-      return <JobDetailView job={detail.data} me={auth.me} />;
+      return <JobDetailView key={detail.data.id} job={detail.data} me={auth.me} />;
   }
 }
 

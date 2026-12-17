@@ -4,6 +4,7 @@ import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList'
 import { Text } from '@astryxdesign/core/Text';
 import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import { AspectRatio } from '@astryxdesign/core/AspectRatio';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge, BlindedBadge } from '../../components/Badge';
@@ -12,7 +13,6 @@ import { Button, LinkButton } from '../../components/Button';
 import { KakaoMap } from '../../components/map/KakaoMap';
 import { PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
-import { ReportModal } from '../../components/ReportModal';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
 import { JobWeather } from './JobWeather';
@@ -107,75 +107,97 @@ export function JobInfo({
   aside?: ReactNode;
   children?: ReactNode;
 }) {
+  const narrow = useMediaQuery('(max-width: 820px)');
+  const content = (
+    <>
+      <Panel label="공고 내용">
+        <Facts
+          rows={[
+            ['지역', job.regionName ?? '-'],
+            ['품목', job.cropName ?? '-'],
+            ['작업 종류', job.workTypeName ?? '-'],
+            ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
+            ['주소', job.address ?? '-'],
+            ['설명', <Lines key="description" text={job.description ?? '-'} />],
+          ]}
+        />
+      </Panel>
+      {job.latitude != null && job.longitude != null && (
+        <PagePanel title="작업 장소 위치">
+          <KakaoMap
+            center={{ lat: job.latitude, lng: job.longitude }}
+            level={4}
+            marker={{ lat: job.latitude, lng: job.longitude }}
+            readOnly
+          />
+        </PagePanel>
+      )}
+    </>
+  );
+  const work = (
+    <>
+      <PagePanel label="근무 조건" isAccent>
+        <Facts
+          rows={[
+            [
+              '남은 인원',
+              <Text
+                key="headcount"
+                hasTabularNumbers
+              >{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Text>,
+            ],
+            [
+              '일당',
+              <Text key="wage" weight="bold" color="accent" hasTabularNumbers>
+                {formatWon(job.dailyWage ?? 0)}
+              </Text>,
+            ],
+            [
+              '시작 시간',
+              <Text key="time" hasTabularNumbers>
+                {job.startTime ?? '-'}
+              </Text>,
+            ],
+            [
+              '작업일',
+              <Text key="dates" hasTabularNumbers>
+                {(job.workDates ?? []).join(', ')}
+              </Text>,
+            ],
+          ]}
+        />
+        {children}
+      </PagePanel>
+      <JobWeather weather={job.weather} />
+      {aside}
+    </>
+  );
+  if (narrow) {
+    return (
+      <VStack gap={6}>
+        {work}
+        {content}
+      </VStack>
+    );
+  }
   return (
     <Grid columns={{ minWidth: 400 }} gap={6} align="start">
-      <VStack gap={6}>
-        <Panel label="공고 내용">
-          <Facts
-            rows={[
-              ['지역', job.regionName ?? '-'],
-              ['품목', job.cropName ?? '-'],
-              ['작업 종류', job.workTypeName ?? '-'],
-              ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
-              ['주소', job.address ?? '-'],
-              ['설명', <Lines key="description" text={job.description ?? '-'} />],
-            ]}
-          />
-        </Panel>
-        {job.latitude != null && job.longitude != null && (
-          <PagePanel title="작업 장소 위치">
-            <KakaoMap
-              center={{ lat: job.latitude, lng: job.longitude }}
-              level={4}
-              marker={{ lat: job.latitude, lng: job.longitude }}
-              readOnly
-            />
-          </PagePanel>
-        )}
-      </VStack>
-      <VStack gap={6}>
-        <PagePanel label="근무 조건" isAccent>
-          <Facts
-            rows={[
-              [
-                '남은 인원',
-                <Text
-                  key="headcount"
-                  hasTabularNumbers
-                >{`${job.remainingHeadcount ?? 0} / ${job.headcount ?? 0}명`}</Text>,
-              ],
-              [
-                '일당',
-                <Text key="wage" weight="bold" color="accent" hasTabularNumbers>
-                  {formatWon(job.dailyWage ?? 0)}
-                </Text>,
-              ],
-              [
-                '시작 시간',
-                <Text key="time" hasTabularNumbers>
-                  {job.startTime ?? '-'}
-                </Text>,
-              ],
-              [
-                '작업일',
-                <Text key="dates" hasTabularNumbers>
-                  {(job.workDates ?? []).join(', ')}
-                </Text>,
-              ],
-            ]}
-          />
-          {children}
-        </PagePanel>
-        <JobWeather weather={job.weather} />
-        {aside}
-      </VStack>
+      <VStack gap={6}>{content}</VStack>
+      <VStack gap={6}>{work}</VStack>
     </Grid>
   );
 }
 
-export function PosterRow({ job, showActions }: { job: JobDetail; showActions: boolean }) {
+export function PosterRow({
+  job,
+  showActions,
+  onReport,
+}: {
+  job: JobDetail;
+  showActions: boolean;
+  onReport?: () => void;
+}) {
   const { poster } = job;
-  const [reporting, setReporting] = useState(false);
   return (
     <PagePanel label="구인자">
       <HStack gap={3} align="center" wrap="wrap">
@@ -189,15 +211,12 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
             <LinkButton to={`/members/${poster.id}`} variant="secondary" size="sm">
               프로필
             </LinkButton>
-            <Button variant="secondary" size="sm" onClick={() => setReporting(true)}>
+            <Button variant="secondary" size="sm" onClick={onReport}>
               신고하기
             </Button>
           </HStack>
         )}
       </HStack>
-      {reporting && (
-        <ReportModal targetId={poster.id} jobPostId={job.id} onClose={() => setReporting(false)} />
-      )}
     </PagePanel>
   );
 }
