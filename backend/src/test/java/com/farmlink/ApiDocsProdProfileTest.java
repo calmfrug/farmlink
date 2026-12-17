@@ -20,7 +20,9 @@ import org.springframework.test.web.servlet.request.RequestPostProcessor;
     properties = {
       "ALLOWED_HOSTS=localhost",
       "ADMIN_EMAIL=fake-admin@farm.com",
-      "ADMIN_PASSWORD=fakeadmin1234"
+      "ADMIN_PASSWORD=fakeadmin1234",
+      "PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+      "PRIVACY_ACTIVE_KEY_VERSION=1"
     })
 class ApiDocsProdProfileTest extends IntegrationTestBase {
 

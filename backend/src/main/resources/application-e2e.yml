@@ -10,3 +10,6 @@ farmlink:
     password: ${ADMIN_PASSWORD:}
   weather:
     service-key: fake
+  privacy:
+    keys: ${PRIVACY_ENCRYPTION_KEYS:}
+    active-key-version: ${PRIVACY_ACTIVE_KEY_VERSION:}

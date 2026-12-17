@@ -7,6 +7,7 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
+import com.farmlink.member.domain.StoredPhone;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -99,4 +100,14 @@ public interface MemberMapper {
       @Param("condition") AdminMemberSearchRequest condition,
       @Param("nameKeyword") String nameKeyword,
       @Param("emailKeyword") String emailKeyword);
+
+  List<StoredPhone> findPhoneReencryptTargets(
+      @Param("lastId") long lastId,
+      @Param("activePrefix") String activePrefix,
+      @Param("limit") int limit);
+
+  int reencryptPhone(
+      @Param("id") Long id,
+      @Param("newPhone") String newPhone,
+      @Param("storedPhone") String storedPhone);
 }

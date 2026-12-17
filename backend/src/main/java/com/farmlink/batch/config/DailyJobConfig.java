@@ -7,6 +7,10 @@ import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.service.GradeService;
+import com.farmlink.member.domain.StoredHistoryChanges;
+import com.farmlink.member.domain.StoredPhone;
+import com.farmlink.member.service.HistoryPhoneReencryptService;
+import com.farmlink.member.service.PhoneReencryptService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.function.ToLongFunction;
@@ -33,6 +37,8 @@ public class DailyJobConfig {
 
   static final int AUTO_ATTENDANCE_CHUNK_SIZE = 1;
   static final int GRADE_CHUNK_SIZE = 100;
+  static final int REENCRYPT_PHONE_CHUNK_SIZE = 1_000;
+  static final int REENCRYPT_HISTORY_PHONE_CHUNK_SIZE = 1_000;
   static final int SKIP_LIMIT = 100;
 
   @Bean
@@ -80,6 +86,49 @@ public class DailyJobConfig {
   }
 
   @Bean
+  @StepScope
+  ReencryptPhoneTargetReader reencryptPhoneTargetReader(
+      PhoneReencryptService phoneReencryptService) {
+    return new ReencryptPhoneTargetReader(phoneReencryptService);
+  }
+
+  @Bean
+  @StepScope
+  ItemWriter<StoredPhone> reencryptPhoneWriter(PhoneReencryptService phoneReencryptService) {
+    return chunk -> {
+      var iterator = chunk.iterator();
+      while (iterator.hasNext()) {
+        StoredPhone target = iterator.next();
+        if (!phoneReencryptService.reencrypt(target)) {
+          iterator.remove();
+        }
+      }
+    };
+  }
+
+  @Bean
+  @StepScope
+  ReencryptHistoryPhoneTargetReader reencryptHistoryPhoneTargetReader(
+      HistoryPhoneReencryptService historyPhoneReencryptService) {
+    return new ReencryptHistoryPhoneTargetReader(historyPhoneReencryptService);
+  }
+
+  @Bean
+  @StepScope
+  ItemWriter<StoredHistoryChanges> reencryptHistoryPhoneWriter(
+      HistoryPhoneReencryptService historyPhoneReencryptService) {
+    return chunk -> {
+      var iterator = chunk.iterator();
+      while (iterator.hasNext()) {
+        StoredHistoryChanges target = iterator.next();
+        if (!historyPhoneReencryptService.reencrypt(target)) {
+          iterator.remove();
+        }
+      }
+    };
+  }
+
+  @Bean
   Job dailyJob(
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
@@ -87,7 +136,11 @@ public class DailyJobConfig {
       AutoAttendTargetReader autoAttendTargetReader,
       ItemWriter<Long> autoAttendWriter,
       GradeTargetReader gradeTargetReader,
-      ItemWriter<Long> gradeWriter) {
+      ItemWriter<Long> gradeWriter,
+      ReencryptPhoneTargetReader reencryptPhoneTargetReader,
+      ItemWriter<StoredPhone> reencryptPhoneWriter,
+      ReencryptHistoryPhoneTargetReader reencryptHistoryPhoneTargetReader,
+      ItemWriter<StoredHistoryChanges> reencryptHistoryPhoneWriter) {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
@@ -111,6 +164,20 @@ public class DailyJobConfig {
             .skipLimit(SKIP_LIMIT)
             .skipListener(new GradeSkipListener())
             .build();
+    Step reencryptPhone =
+        new StepBuilder(DailyStep.REENCRYPT_PHONE.name(), jobRepository)
+            .<StoredPhone, StoredPhone>chunk(REENCRYPT_PHONE_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(reencryptPhoneTargetReader)
+            .writer(reencryptPhoneWriter)
+            .build();
+    Step reencryptHistoryPhone =
+        new StepBuilder(DailyStep.REENCRYPT_HISTORY_PHONE.name(), jobRepository)
+            .<StoredHistoryChanges, StoredHistoryChanges>chunk(REENCRYPT_HISTORY_PHONE_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(reencryptHistoryPhoneTargetReader)
+            .writer(reencryptHistoryPhoneWriter)
+            .build();
     Step collectWeather =
         new StepBuilder(DailyStep.COLLECT_WEATHER.name(), jobRepository)
             .tasklet(new WeatherCollectTasklet(tasks), transactionManager)
@@ -129,6 +196,8 @@ public class DailyJobConfig {
         .next(steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork))
         .next(collectWeather)
         .next(steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather))
+        .next(reencryptPhone)
+        .next(reencryptHistoryPhone)
         .build();
   }
 

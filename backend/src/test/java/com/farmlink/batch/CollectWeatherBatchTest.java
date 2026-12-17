@@ -94,6 +94,7 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
     long worker =
         MemberFixture.insert(jdbc, passwordEncoder, "cwb-worker@farm.com", "USER", "ACTIVE");
     ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
+    jdbc.update("UPDATE member SET phone = NULL WHERE id IN (?, ?)", poster, worker);
     doThrow(new ForecastException("항상 실패"))
         .when(spiedFakeForecastClient())
         .fetch(anyInt(), anyInt(), any(LocalDateTime.class));
@@ -166,7 +167,12 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .endsWith("REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER");
+        .endsWith(
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE");
     assertThat(dailyBatchTasks.collectWeather()).isEqualTo(new ForecastCollection(1, 1));
   }
 
@@ -186,7 +192,7 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .endsWith("COLLECT_WEATHER", "ALERT_WEATHER");
+        .endsWith("COLLECT_WEATHER", "ALERT_WEATHER", "REENCRYPT_PHONE", "REENCRYPT_HISTORY_PHONE");
     assertThat(step(execution.getId(), "ALERT_WEATHER"))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 0L)

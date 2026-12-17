@@ -50,7 +50,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
           "RESTORE_BLINDED",
           "REMIND_WORK",
           "COLLECT_WEATHER",
-          "ALERT_WEATHER");
+          "ALERT_WEATHER",
+          "REENCRYPT_PHONE",
+          "REENCRYPT_HISTORY_PHONE");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -183,6 +185,8 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
+                        "COMPLETED",
+                        "COMPLETED",
                         "COMPLETED")));
   }
 
@@ -206,6 +210,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
       "[BAT-01] 처리할 대상 데이터가 없는 실행이 끝나면 실행 이력의 STATS를 뺀 steps readCount와 writeCount는 0이고 STATS는 REGION 코드 수다 (D72)")
   void runWithoutTargetsCountsZero() throws Exception {
     jdbc.update("DELETE FROM member WHERE email = 'batch-user@farm.com'");
+    jdbc.update("UPDATE member SET phone = NULL WHERE email = 'batch-admin@farm.com'");
     int regions =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM common_code WHERE group_code = 'REGION'", Integer.class);
@@ -216,10 +221,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[0].steps[*].readCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0)))
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0)))
         .andExpect(
             jsonPath("$.content[0].steps[*].writeCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0)));
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0)));
   }
 
   @Test

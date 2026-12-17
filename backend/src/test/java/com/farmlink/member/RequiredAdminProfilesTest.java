@@ -62,7 +62,9 @@ class RequiredAdminProfilesTest {
                 "--DEMO_PASSWORD=FakeDemo1234!",
                 "--spring.datasource.url=" + url,
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
-                "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
+                "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
+                "--PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+                "--PRIVACY_ACTIVE_KEY_VERSION=1"));
     args.addAll(List.of(adminArgs));
     return new SpringApplicationBuilder(FarmlinkApplication.class)
         .profiles(profile)
