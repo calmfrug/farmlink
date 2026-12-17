@@ -172,7 +172,8 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
             "COLLECT_WEATHER",
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE");
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(dailyBatchTasks.collectWeather()).isEqualTo(new ForecastCollection(1, 1));
   }
 
@@ -192,7 +193,12 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .endsWith("COLLECT_WEATHER", "ALERT_WEATHER", "REENCRYPT_PHONE", "REENCRYPT_HISTORY_PHONE");
+        .endsWith(
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(step(execution.getId(), "ALERT_WEATHER"))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 0L)

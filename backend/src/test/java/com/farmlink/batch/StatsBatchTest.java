@@ -277,7 +277,8 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
             "COLLECT_WEATHER",
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE");
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(statsStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(statRowCount(TARGET)).isEqualTo(regionCount());
     assertThat(stats(TARGET, "47"))

@@ -147,7 +147,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "COLLECT_WEATHER",
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE");
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(restoreStep(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 2L)
@@ -189,7 +190,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "COLLECT_WEATHER",
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE");
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(restoreStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
   }
