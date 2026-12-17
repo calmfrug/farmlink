@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CROPS, harvestCropsIn } from './cropCalendarData';
+import { CROPS, harvestCropsIn, joinNames } from './cropCalendarData';
 
 describe('cropCalendar', () => {
   it('(ID 없음) Given 1~12월, When harvestCropsIn, Then 모든 달에 수확 작물이 하나 이상이다', () => {
@@ -20,5 +20,12 @@ describe('cropCalendar', () => {
       { work: '수확', start: 1, end: 5 },
       { work: '수확', start: 12, end: 12 },
     ]);
+  });
+
+  it('(ID 없음) Given 작물 이름, When joinNames, Then 받침에 맞는 조사로 잇는다', () => {
+    expect(joinNames(['딸기'])).toBe('딸기');
+    expect(joinNames(['감귤', '딸기'])).toBe('감귤과 딸기');
+    expect(joinNames(['고추', '배'])).toBe('고추와 배');
+    expect(joinNames(['딸기', '마늘', '양파'])).toBe('딸기와 마늘, 양파');
   });
 });

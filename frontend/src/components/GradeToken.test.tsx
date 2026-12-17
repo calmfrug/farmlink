@@ -29,11 +29,11 @@ describe('GradeToken', () => {
     },
   );
 
-  it('[GRD-10] Given 등급 코드가 null, When 렌더, Then "-" 글자와 기본색 Token이다', () => {
+  it('[GRD-10] Given 등급 코드가 null, When 렌더, Then Token 없이 "-" 글자만 있다', () => {
     const { container } = renderToken(null);
 
     expect(screen.getByText('-')).toBeVisible();
-    expect(container.querySelector('[data-color]')).toHaveAttribute('data-color', 'default');
+    expect(container.querySelector('[data-color="default"][data-size]')).toBeNull();
   });
 
   it('[GRD-10] Given 모르는 등급 코드, When 렌더, Then 코드 글자 그대로와 기본색 Token이다', () => {

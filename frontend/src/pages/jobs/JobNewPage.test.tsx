@@ -255,9 +255,7 @@ describe('공고 등록 /jobs/new', () => {
 
     const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
     expect(input).toBeVisible();
-    expect(input).toHaveAccessibleDescription(
-      '예: 사과 수확, 소 백신접종, 드론 방제',
-    );
+    expect(input).toHaveAccessibleDescription('예: 사과 수확, 소 백신접종, 드론 방제');
     expect(screen.getByText('0/30')).toBeVisible();
   });
 

@@ -15,6 +15,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { ReportModal } from '../../components/ReportModal';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
+import { JobWeather } from './JobWeather';
 
 export function Panel({ label, children }: { label: string; children: ReactNode }) {
   return <PagePanel label={label}>{children}</PagePanel>;
@@ -165,6 +166,7 @@ export function JobInfo({
           />
           {children}
         </PagePanel>
+        <JobWeather weather={job.weather} />
         {aside}
       </VStack>
     </Grid>
