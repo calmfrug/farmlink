@@ -30,6 +30,7 @@ const adminReportDetailPage = page(() => import('../pages/admin'), 'AdminReportD
 const adminReportsPage = page(() => import('../pages/admin'), 'AdminReportsPage');
 const adminMemberDetailPage = page(() => import('../pages/admin'), 'AdminMemberDetailPage');
 const adminMembersPage = page(() => import('../pages/admin'), 'AdminMembersPage');
+const adminPushPage = page(() => import('../pages/admin'), 'AdminPushPage');
 const loginPage = page(() => import('../pages/auth'), 'LoginPage');
 const passwordResetPage = page(() => import('../pages/auth'), 'PasswordResetPage');
 const signupPage = page(() => import('../pages/auth'), 'SignupPage');
@@ -70,6 +71,7 @@ function AppRouteTable() {
           <Route element={<AdminLayout />}>
             <Route index element={adminDashboardPage} />
             <Route path="batch" element={adminBatchPage} />
+            <Route path="push" element={adminPushPage} />
             <Route path="members" element={adminMembersPage} />
             <Route path="members/:id" element={adminMemberDetailPage} />
             <Route path="jobs" element={adminJobsPage} />

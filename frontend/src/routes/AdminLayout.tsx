@@ -13,6 +13,7 @@ const ADMIN_MENU = [
   { to: '/admin/blocks', label: '차단 목록' },
   { to: '/admin/codes', label: '공통코드' },
   { to: '/admin/batch', label: '배치' },
+  { to: '/admin/push', label: '외부 알림 발송 현황' },
 ] as const;
 
 function AdminSection() {

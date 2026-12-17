@@ -75,6 +75,13 @@ export const BATCH_STATUS = {
   FAILED: { label: '실패', tone: 'danger' },
 } as const satisfies Record<string, BadgeLabel>;
 
+export const PUSH_STATUS = {
+  PENDING: { label: '대기', tone: 'neutral' },
+  SENT: { label: '완료', tone: 'success' },
+  SKIPPED: { label: '건너뜀', tone: 'neutral' },
+  FAILED: { label: '실패', tone: 'danger' },
+} as const satisfies Record<string, BadgeLabel>;
+
 export const GRADE = {
   SPROUT: { label: '새싹', tone: 'neutral' },
   NORMAL: { label: '일반', tone: 'neutral' },
