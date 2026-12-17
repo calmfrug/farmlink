@@ -1,10 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, renderHook } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
+import { json, memberOf, requestsOf, stubSession } from '../../testing/session';
 import { createQueryClient, meQueryKey } from '../queryClient';
-import { memberOf, stubSession } from '../../testing/session';
-import { useEndSession } from './useAuthMutations';
+import { useEndSession, useLogout } from './useAuthMutations';
+import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
 
 const navigate = vi.hoisted(() => vi.fn());
 
@@ -12,6 +14,14 @@ vi.mock('react-router-dom', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react-router-dom')>()),
   useNavigate: () => navigate,
 }));
+
+function wrapperFor(client: ReturnType<typeof createQueryClient>) {
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  };
+}
+
+const errorBody = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] };
 
 describe('useEndSession', () => {
   afterEach(() => {
@@ -30,13 +40,100 @@ describe('useEndSession', () => {
         events.push(`me ${String(event.query.state.data)}`);
       }
     });
-    const wrapper = ({ children }: { children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    );
-    const { result } = renderHook(() => useEndSession(), { wrapper });
+    const { result } = renderHook(() => useEndSession(), {
+      wrapper: wrapperFor(client),
+    });
 
     await act(() => result.current());
 
     expect(events.slice(0, 2)).toEqual(['navigate /jobs', 'me null']);
+  });
+});
+
+describe('useLogout 푸시 해지', () => {
+  afterEach(() => {
+    cleanupPushFake();
+    navigate.mockReset();
+  });
+
+  it('[NOT-03] Given 구독이 있는 USER, When 로그아웃, Then 해지 요청 뒤 브라우저 구독을 해지하고 해지가 500이어도 로그아웃을 끝낸다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    const fetchMock = stubSession('USER', ({ method, url }) => {
+      if (method === 'POST' && url === '/api/push/subscriptions/unsubscribe') {
+        return Promise.resolve(json(500, errorBody));
+      }
+      if (method === 'POST' && url === '/api/auth/logout') {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      return undefined;
+    });
+    const client = createQueryClient();
+    client.setQueryData(meQueryKey, memberOf('USER'));
+    const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const requests = requestsOf(fetchMock);
+    const unsubscribe = requests.indexOf('POST /api/push/subscriptions/unsubscribe');
+    const logout = requests.indexOf('POST /api/auth/logout');
+    expect(unsubscribe).toBeGreaterThan(-1);
+    expect(logout).toBeGreaterThan(unsubscribe);
+    expect(fake.calls.unsubscribe).toBe(1);
+    expect(fake.subscription).toBeNull();
+    expect(client.getQueryData(meQueryKey)).toBeNull();
+  });
+
+  it('[NOT-03] Given 로그아웃 POST가 500, When 로그아웃, Then 수신 설정과 기기 상태 쿼리를 무효화한다', async () => {
+    installPushFake({ subscribed: true });
+    stubSession('USER', ({ method, url }) => {
+      if (method === 'POST' && url === '/api/push/subscriptions/unsubscribe') {
+        return Promise.resolve(new Response(null, { status: 204 }));
+      }
+      if (method === 'POST' && url === '/api/auth/logout') {
+        return Promise.resolve(json(500, errorBody));
+      }
+      return undefined;
+    });
+    const client = createQueryClient();
+    const invalidate = vi.spyOn(client, 'invalidateQueries');
+    const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pushSettingQueryKey });
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: pushDeviceQueryKey });
+  });
+
+  it('[NOT-03] Given 푸시 미지원 환경, When 로그아웃, Then 해지 요청을 보내지 않는다', async () => {
+    const fetchMock = stubSession('USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : undefined,
+    );
+    const client = createQueryClient();
+    const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(requestsOf(fetchMock)).not.toContain('POST /api/push/subscriptions/unsubscribe');
+  });
+
+  it('[NOT-03] Given 이 기기에 구독이 없음, When 로그아웃, Then 해지 요청을 보내지 않는다', async () => {
+    installPushFake({ subscribed: false });
+    const fetchMock = stubSession('USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : undefined,
+    );
+    const client = createQueryClient();
+    const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(requestsOf(fetchMock)).not.toContain('POST /api/push/subscriptions/unsubscribe');
   });
 });

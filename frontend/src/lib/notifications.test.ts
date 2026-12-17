@@ -64,6 +64,11 @@ describe('알림 이동 경로', () => {
     },
   );
 
+  it('[NOT-06] Given WORK_REMINDER 알림, When 경로 함수 호출, Then /my/applications다', () => {
+    expect(notificationPath('WORK_REMINDER', JOB)).toBe('/my/applications');
+    expect(notificationPath('WORK_REMINDER', null)).toBe('/my/applications');
+  });
+
   it.each(OFFER_TABLE)('[SEK-03] Given type %s, When 경로 함수 호출, Then %s다', (type, path) => {
     expect(notificationPath(type, JOB)).toBe(path);
   });

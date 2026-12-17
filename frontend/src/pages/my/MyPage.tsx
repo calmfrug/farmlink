@@ -6,6 +6,7 @@ import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { GradeSection } from './GradeSection';
 import { PasswordForm } from './PasswordForm';
 import { ProfileForm } from './ProfileForm';
+import { PushSection } from './PushSection';
 import { WithdrawSection } from './WithdrawSection';
 
 export function MyPage() {
@@ -30,6 +31,9 @@ export function MyPage() {
         <>
           <PagePanel title="등급">
             <GradeSection me={me} />
+          </PagePanel>
+          <PagePanel title="알림 설정">
+            <PushSection />
           </PagePanel>
           <PagePanel title="탈퇴">
             <WithdrawSection />
