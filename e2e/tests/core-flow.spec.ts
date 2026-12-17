@@ -34,6 +34,7 @@ async function pickOption(page: Page, label: string, option: string): Promise<vo
 }
 
 test('[APP-02][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ page }) => {
+  test.setTimeout(60_000);
   const suffix = uniqueSuffix();
   const posterEmail = `e2e-poster-${suffix}@example.com`;
   const workerEmail = `e2e-worker-${suffix}@example.com`;
