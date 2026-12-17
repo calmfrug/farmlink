@@ -166,6 +166,36 @@ class PhoneCipherApiTest extends IntegrationTestBase {
     }
   }
 
+  @Test
+  @DisplayName(
+      "[PRV-01] Given 수락된 지원과 암호문으로 저장된 작업자 전화번호, When 구인자가 GET /api/applications/{id}, Then applicant.phone이 평문이다")
+  void acceptedApplicationApplicantPhoneReadsCiphertext() throws Exception {
+    long posterId =
+        MemberFixture.insert(jdbc, passwordEncoder, "phone-poster@farm.com", "USER", "ACTIVE");
+    long workerId =
+        MemberFixture.insert(jdbc, passwordEncoder, "phone-worker@farm.com", "USER", "ACTIVE");
+    jdbc.update(
+        "UPDATE member SET phone = ? WHERE id = ?", phoneCipher.encrypt("010-3333-4444"), workerId);
+    long applicationId =
+        ApplicationFixture.insert(
+            jdbc,
+            JobFixture.insert(
+                jdbc,
+                posterId,
+                "OPEN",
+                LocalDateTime.of(2031, 3, 1, 9, 0),
+                List.of(java.time.LocalDate.of(2031, 4, 1))),
+            workerId,
+            "ACCEPTED");
+
+    mockMvc
+        .perform(
+            get("/api/applications/{id}", applicationId)
+                .session(login("phone-poster@farm.com", PASSWORD)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applicant.phone").value("010-3333-4444"));
+  }
+
   private ResultActions signup() throws Exception {
     return mockMvc.perform(
         withToken(post("/api/auth/signup"))
