@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,6 +34,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Transactional
@@ -57,6 +59,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   private long posterId;
   private LocalDate D;
   private int hour;
+  private boolean committed;
 
   @BeforeEach
   void setUp() {
@@ -64,6 +67,20 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     D = LocalDate.now(clock);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
     hour = 0;
+  }
+
+  @AfterEach
+  void cleanUpCommittedRows() {
+    if (!committed) {
+      return;
+    }
+    jdbc.update("DELETE FROM member_block");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update(
+        "DELETE FROM member WHERE email IN"
+            + " ('poster@farm.com', 'sus@farm.com', 'blk@farm.com', 'viewer@farm.com',"
+            + " 'admin@farm.com')");
   }
 
   @ParameterizedTest
@@ -133,8 +150,10 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
   @DisplayName("[JOB-03] 반경과 지역·작물·작업 종류·기간·최소 일당·검색어를 함께 주면 모두 만족하는 공고만 온다")
   void radiusCombinesWithOtherFilters() throws Exception {
+    committed = true;
     long match = at(posterId, "OPEN", offset(1.0, 1.0));
     String[] updates = {
       "region_code = '11'",
