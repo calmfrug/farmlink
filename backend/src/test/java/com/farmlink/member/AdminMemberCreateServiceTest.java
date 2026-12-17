@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.AdminMemberCreateRequest;
@@ -48,7 +49,8 @@ class AdminMemberCreateServiceTest extends IntegrationTestBase {
             commonCodeService,
             JsonMapper.builder().build(),
             fixed,
-            Mockito.mock(ApplicationEventPublisher.class));
+            Mockito.mock(ApplicationEventPublisher.class),
+            Mockito.mock(AdminAccessLogService.class));
 
     var created =
         service.create(

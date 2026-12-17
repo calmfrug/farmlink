@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
@@ -69,7 +70,8 @@ class AdminMemberWithdrawServiceTest {
           commonCodeService,
           JsonMapper.builder().build(),
           FIXED,
-          events);
+          events,
+          mock(AdminAccessLogService.class));
 
   @Test
   @DisplayName(

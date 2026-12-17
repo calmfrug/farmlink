@@ -3,6 +3,7 @@ package com.farmlink.member;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
@@ -79,7 +80,8 @@ class MemberGradeChangeClockTest extends IntegrationTestBase {
             commonCodeService,
             JsonMapper.builder().build(),
             FIXED,
-            mock(ApplicationEventPublisher.class));
+            mock(ApplicationEventPublisher.class),
+            mock(AdminAccessLogService.class));
 
     service.recordGradeAssigned(
         userId, "SPROUT", "GOOD", null, LOCKED_UNTIL, "우수 활동 회원으로 지정합니다.", adminId);

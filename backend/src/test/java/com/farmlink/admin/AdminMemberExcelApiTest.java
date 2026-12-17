@@ -101,8 +101,8 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
     List<String> cells = rows.stream().flatMap(List::stream).toList();
     String passwordHash =
         jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, ids.get(0));
-    assertThat(cells).contains("m0@farm.com");
-    assertThat(cells).doesNotContain(passwordHash, "010-1234-5678");
+    assertThat(cells).contains("m***@farm.com", "김*부");
+    assertThat(cells).doesNotContain(passwordHash, "010-1234-5678", "m0@farm.com", "김농부");
   }
 
   @Test
@@ -142,7 +142,7 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[ADM-03] 조건에 맞는 회원이 행 한도 + 1이면 409 TOO_MANY_ROWS JSON이고 xlsx 본문과 Content-Disposition이 없다")
+      "[ADM-03] [PRV-03] 조건에 맞는 회원이 행 한도 + 1이면 409 TOO_MANY_ROWS JSON이고 xlsx 본문과 Content-Disposition이 없으며 접근 기록이 생기지 않는다")
   void overLimitIsTooManyRows() throws Exception {
     MemberFixture.insertMany(jdbc, "bulk", MAX_ROWS + 1, "SUSPENDED");
 
@@ -151,6 +151,8 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.code").value("TOO_MANY_ROWS"))
         .andExpect(header().doesNotExist("Content-Disposition"));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
+        .isZero();
   }
 
   @Test

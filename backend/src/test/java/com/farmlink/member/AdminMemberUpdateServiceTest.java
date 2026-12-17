@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.PatchField;
 import com.farmlink.common.dto.ReasonRequest;
@@ -48,7 +49,8 @@ class AdminMemberUpdateServiceTest extends IntegrationTestBase {
             commonCodeService,
             JsonMapper.builder().build(),
             fixed,
-            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
+            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
+            org.mockito.Mockito.mock(AdminAccessLogService.class));
 
     service.update(
         userId,
@@ -79,7 +81,8 @@ class AdminMemberUpdateServiceTest extends IntegrationTestBase {
             commonCodeService,
             JsonMapper.builder().build(),
             fixed,
-            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
+            org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
+            org.mockito.Mockito.mock(AdminAccessLogService.class));
     LocalDateTime expected = LocalDateTime.of(2030, 1, 2, 12, 4, 5);
 
     service.suspend(userId, new ReasonRequest("허위 정보로 가입한 사실이 확인됨"), adminId);

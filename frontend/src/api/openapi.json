@@ -1,6 +1,38 @@
 {
   "components" : {
     "schemas" : {
+      "AccessLogItem" : {
+        "properties" : {
+          "action" : {
+            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL", "DOCUMENT_DOWNLOAD" ],
+            "type" : "string"
+          },
+          "adminId" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "adminName" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "id" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "summary" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetMemberId" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          }
+        },
+        "required" : [ "action", "adminId", "adminName", "createdAt", "id" ],
+        "type" : "object"
+      },
       "AdminMemberCreateRequest" : {
         "properties" : {
           "email" : {
@@ -1877,6 +1909,33 @@
         "required" : [ "failed", "pending", "sent", "skipped" ],
         "type" : "object"
       },
+      "PageResponseAccessLogItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/AccessLogItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseApplicationItem" : {
         "properties" : {
           "content" : {
@@ -3274,6 +3333,60 @@
   },
   "openapi" : "3.1.0",
   "paths" : {
+    "/api/admin/access-logs" : {
+      "get" : {
+        "operationId" : "list_7",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "action",
+          "required" : false,
+          "schema" : {
+            "enum" : [ "MEMBER_VIEW", "MEMBER_EXCEL", "SETTLEMENT_EXCEL", "DOCUMENT_DOWNLOAD" ],
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "adminId",
+          "required" : false,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseAccessLogItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-access-log-controller" ]
+      }
+    },
     "/api/admin/attendance-disputes" : {
       "get" : {
         "operationId" : "list_6",

@@ -48,13 +48,14 @@ public abstract class IntegrationTestBase {
     MYSQL.start();
   }
 
-  @Autowired private JdbcTemplate notificationCleanupJdbc;
+  @Autowired private JdbcTemplate committedTestCleanupJdbc;
 
   @AfterEach
-  void deleteNotificationsLeftByCommittedTests() {
+  void deleteRowsLeftByCommittedTests() {
     if (!TestTransaction.isActive()) {
-      notificationCleanupJdbc.update("DELETE FROM notification_outbox");
-      notificationCleanupJdbc.update("DELETE FROM notification");
+      committedTestCleanupJdbc.update("DELETE FROM notification_outbox");
+      committedTestCleanupJdbc.update("DELETE FROM notification");
+      committedTestCleanupJdbc.update("DELETE FROM admin_access_log");
     }
   }
 

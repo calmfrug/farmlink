@@ -109,7 +109,7 @@ public class GradeService {
         request.lockedUntil(),
         request.reason(),
         adminId);
-    return memberAdminService.get(memberId);
+    return memberAdminService.getMasked(memberId);
   }
 
   @Transactional(readOnly = true)

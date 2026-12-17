@@ -118,6 +118,18 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PRV-02] 정산 엑셀의 posterName과 workerName은 가린 이름이고 원문 이름이 없다")
+  void masksPosterAndWorkerNames() throws Exception {
+    settlement("UNPAID", LocalDateTime.of(2031, 4, 1, 18, 0));
+
+    List<List<String>> rows = ExcelReader.rows(download("2031-04-01", "2031-04-02"));
+
+    assertThat(rows.get(1).get(4)).isEqualTo("김*부");
+    assertThat(rows.get(1).get(6)).isEqualTo("김*부");
+    assertThat(rows.stream().flatMap(List::stream).toList()).doesNotContain("김농부");
+  }
+
+  @Test
   @DisplayName(
       "[ADM-03] created_at이 from 00:00:00, to 23:59:59, to 다음 날 00:00:00, from 전날 23:59:59인 정산 중 앞의 2건만 담긴다")
   void periodIncludesBothEnds() throws Exception {
@@ -176,7 +188,7 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[ADM-03] 기간 안 정산이 행 한도 + 1이면 409 TOO_MANY_ROWS다")
+  @DisplayName("[ADM-03] [PRV-03] 기간 안 정산이 행 한도 + 1이면 409 TOO_MANY_ROWS이고 접근 기록이 생기지 않는다")
   void overLimitIsTooManyRows() throws Exception {
     SettlementFixture.insertMany(
         jdbc, jobId, posterId, workerId, MAX_ROWS + 1, LocalDateTime.of(2031, 4, 1, 12, 0));
@@ -186,6 +198,8 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.code").value("TOO_MANY_ROWS"))
         .andExpect(header().doesNotExist("Content-Disposition"));
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
+        .isZero();
   }
 
   @Test

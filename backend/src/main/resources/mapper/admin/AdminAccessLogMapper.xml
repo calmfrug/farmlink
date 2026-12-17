@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.admin.mapper.AdminAccessLogMapper">
+
+  <insert id="insert">
+    INSERT INTO admin_access_log (admin_id, action, target_member_id, summary, created_at)
+    VALUES (#{adminId}, #{action}, #{targetMemberId}, #{summary}, #{createdAt})
+  </insert>
+
+  <resultMap id="accessLogRowMap" type="com.farmlink.admin.domain.AdminAccessLogRow">
+    <constructor>
+      <arg column="id" name="id" javaType="java.lang.Long"/>
+      <arg column="admin_id" name="adminId" javaType="java.lang.Long"/>
+      <arg column="admin_name" name="adminName" javaType="java.lang.String"/>
+      <arg column="action" name="action" javaType="com.farmlink.admin.domain.AccessAction"/>
+      <arg column="target_member_id" name="targetMemberId" javaType="java.lang.Long"/>
+      <arg column="summary" name="summary" javaType="java.lang.String"/>
+      <arg column="created_at" name="createdAt" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findRows" resultMap="accessLogRowMap">
+    SELECT l.id, l.admin_id, a.name AS admin_name, l.action, l.target_member_id, l.summary,
+           l.created_at
+    FROM admin_access_log l
+    LEFT JOIN member a ON a.id = l.admin_id
+    <where>
+      <if test="condition.action != null">
+        l.action = #{condition.action}
+      </if>
+      <if test="condition.adminId != null">
+        AND l.admin_id = #{condition.adminId}
+      </if>
+    </where>
+    ORDER BY l.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countRows" resultType="long">
+    SELECT COUNT(*)
+    FROM admin_access_log l
+    <where>
+      <if test="condition.action != null">
+        l.action = #{condition.action}
+      </if>
+      <if test="condition.adminId != null">
+        AND l.admin_id = #{condition.adminId}
+      </if>
+    </where>
+  </select>
+</mapper>

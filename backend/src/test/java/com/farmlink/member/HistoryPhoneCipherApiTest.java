@@ -86,7 +86,7 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"phone\":\"010-9999-8888\",\"reason\":\"" + UPDATE_REASON + "\"}"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.phone").value("010-9999-8888"));
+        .andExpect(jsonPath("$.phone").value("***-****-8888"));
     String rawChanges = latestHistoryChanges(targetId, "UPDATE");
     JsonNode changes = json.readTree(rawChanges);
     String storedBefore = changes.get("phone").get("before").asString();

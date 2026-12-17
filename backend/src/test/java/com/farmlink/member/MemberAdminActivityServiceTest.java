@@ -2,6 +2,7 @@ package com.farmlink.member;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.member.dto.MemberActivity;
 import com.farmlink.member.mapper.MemberHistoryMapper;
@@ -55,7 +56,8 @@ class MemberAdminActivityServiceTest extends IntegrationTestBase {
             commonCodeService,
             JsonMapper.builder().build(),
             FIXED,
-            Mockito.mock(ApplicationEventPublisher.class));
+            Mockito.mock(ApplicationEventPublisher.class),
+            Mockito.mock(AdminAccessLogService.class));
     target = MemberFixture.insert(jdbc, encoder, "target@farm.com", "USER", "ACTIVE");
     other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
   }
@@ -66,7 +68,7 @@ class MemberAdminActivityServiceTest extends IntegrationTestBase {
     StatsFixture.noShowOn(jdbc, other, target, TODAY.minusDays(89));
     StatsFixture.noShowOn(jdbc, other, target, TODAY.minusDays(90));
 
-    assertThat(service.get(target).activity().noShowDays90d()).isEqualTo(1);
+    assertThat(service.get(target, 1L).activity().noShowDays90d()).isEqualTo(1);
   }
 
   @Test
@@ -78,7 +80,7 @@ class MemberAdminActivityServiceTest extends IntegrationTestBase {
     StatsFixture.reviewOfWorker(jdbc, other, target, 5, tomorrow);
     StatsFixture.reviewOfWorker(jdbc, other, target, 3, tomorrow.minusSeconds(1));
 
-    MemberActivity activity = service.get(target).activity();
+    MemberActivity activity = service.get(target, 1L).activity();
 
     assertThat(activity.completedAsWorker()).isZero();
     assertThat(activity.reviewCount()).isEqualTo(1);
