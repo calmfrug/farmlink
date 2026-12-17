@@ -6,6 +6,7 @@ export { AdminJobDetailPage } from './AdminJobDetailPage';
 export { AdminJobsPage } from './AdminJobsPage';
 export { AdminMemberDetailPage } from './AdminMemberDetailPage';
 export { AdminMembersPage } from './AdminMembersPage';
+export { AdminPushPage } from './AdminPushPage';
 export { AdminReportDetailPage } from './AdminReportDetailPage';
 export { AdminReportsPage } from './AdminReportsPage';
 export { AdminSeekerPostsPage } from './AdminSeekerPostsPage';

@@ -92,6 +92,7 @@ describe('AppRoutes', () => {
       '차단 목록',
       '공통코드',
       '배치',
+      '외부 알림 발송 현황',
     ]);
     expect(within(sidebar).getByRole('link', { name: '대시보드' })).toHaveAttribute(
       'aria-current',
