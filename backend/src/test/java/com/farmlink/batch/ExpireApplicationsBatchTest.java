@@ -316,7 +316,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
   void stepOrderAndCounts() {
     long job = job("OPEN", TARGET.plusDays(2));
     ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -338,7 +338,8 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
             "COLLECT_WEATHER",
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE");
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(expireStep(execution.getId()))
         .containsEntry("READ_COUNT", 2L)
         .containsEntry("WRITE_COUNT", 2L);

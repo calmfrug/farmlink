@@ -52,7 +52,8 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
           "COLLECT_WEATHER",
           "ALERT_WEATHER",
           "REENCRYPT_PHONE",
-          "REENCRYPT_HISTORY_PHONE");
+          "REENCRYPT_HISTORY_PHONE",
+          "PURGE_WITHDRAWN");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -187,6 +188,7 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
+                        "COMPLETED",
                         "COMPLETED")));
   }
 
@@ -221,10 +223,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[0].steps[*].readCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0)))
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0)))
         .andExpect(
             jsonPath("$.content[0].steps[*].writeCount")
-                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0)));
+                .value(contains(0, 0, 0, 0, 0, 0, regions, 0, 0, 0, 0, 0, 0, 0)));
   }
 
   @Test

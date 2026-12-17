@@ -4,12 +4,14 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.batch.service.DailyBatchTasks;
+import com.farmlink.batch.service.PurgeWithdrawnService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.service.GradeService;
 import com.farmlink.member.domain.StoredHistoryChanges;
 import com.farmlink.member.domain.StoredPhone;
 import com.farmlink.member.service.HistoryPhoneReencryptService;
+import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.PhoneReencryptService;
 import java.time.LocalDate;
 import java.util.List;
@@ -39,6 +41,7 @@ public class DailyJobConfig {
   static final int GRADE_CHUNK_SIZE = 100;
   static final int REENCRYPT_PHONE_CHUNK_SIZE = 1_000;
   static final int REENCRYPT_HISTORY_PHONE_CHUNK_SIZE = 1_000;
+  static final int PURGE_WITHDRAWN_CHUNK_SIZE = 1;
   static final int SKIP_LIMIT = 100;
 
   @Bean
@@ -129,6 +132,30 @@ public class DailyJobConfig {
   }
 
   @Bean
+  @StepScope
+  PurgeTargetReader purgeTargetReader(
+      MemberService memberService,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+    return new PurgeTargetReader(memberService, targetDate);
+  }
+
+  @Bean
+  @StepScope
+  ItemWriter<Long> purgeWithdrawnWriter(
+      PurgeWithdrawnService purgeWithdrawnService,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+    return chunk -> {
+      var iterator = chunk.iterator();
+      while (iterator.hasNext()) {
+        Long memberId = iterator.next();
+        if (!purgeWithdrawnService.purge(memberId, targetDate)) {
+          iterator.remove();
+        }
+      }
+    };
+  }
+
+  @Bean
   Job dailyJob(
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
@@ -140,7 +167,9 @@ public class DailyJobConfig {
       ReencryptPhoneTargetReader reencryptPhoneTargetReader,
       ItemWriter<StoredPhone> reencryptPhoneWriter,
       ReencryptHistoryPhoneTargetReader reencryptHistoryPhoneTargetReader,
-      ItemWriter<StoredHistoryChanges> reencryptHistoryPhoneWriter) {
+      ItemWriter<StoredHistoryChanges> reencryptHistoryPhoneWriter,
+      PurgeTargetReader purgeTargetReader,
+      ItemWriter<Long> purgeWithdrawnWriter) {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
@@ -178,6 +207,17 @@ public class DailyJobConfig {
             .reader(reencryptHistoryPhoneTargetReader)
             .writer(reencryptHistoryPhoneWriter)
             .build();
+    Step purgeWithdrawn =
+        new StepBuilder(DailyStep.PURGE_WITHDRAWN.name(), jobRepository)
+            .<Long, Long>chunk(PURGE_WITHDRAWN_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(purgeTargetReader)
+            .writer(purgeWithdrawnWriter)
+            .faultTolerant()
+            .skip(BusinessException.class)
+            .skipLimit(SKIP_LIMIT)
+            .skipListener(new PurgeWithdrawnSkipListener())
+            .build();
     Step collectWeather =
         new StepBuilder(DailyStep.COLLECT_WEATHER.name(), jobRepository)
             .tasklet(new WeatherCollectTasklet(tasks), transactionManager)
@@ -198,6 +238,7 @@ public class DailyJobConfig {
         .next(steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather))
         .next(reencryptPhone)
         .next(reencryptHistoryPhone)
+        .next(purgeWithdrawn)
         .build();
   }
 
