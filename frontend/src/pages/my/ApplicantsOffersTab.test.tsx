@@ -204,6 +204,7 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('응답 대기')).toBeVisible();
     expect(cells.getByText('평점 4.7')).toBeVisible();
+    expect(cells.queryByText('-')).toBeNull();
     expect(cells.getByText('완료 15')).toBeVisible();
     expect(cells.getByText('노쇼 2')).toBeVisible();
     expect(cells.getByText('12/10, 12/12')).toBeVisible();
@@ -229,7 +230,7 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     await waitFor(async () => {
       const canceled = within(await item('이영희'));
       expect(canceled.getByText('취소')).toBeVisible();
-      expect(canceled.getByText('구인자')).toBeVisible();
+      expect(canceled.getByText('구인자 취소')).toBeVisible();
       expect(canceled.queryByRole('button', { name: '철회' })).not.toBeInTheDocument();
     });
   });
@@ -244,7 +245,7 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
     await screen.findByRole('list', { name: DETAIL.title });
     const canceled = within(await item('이영희'));
 
-    expect(canceled.getByText('구인자')).toBeVisible();
+    expect(canceled.getByText('구인자 취소')).toBeVisible();
     expect(canceled.queryByRole('button')).not.toBeInTheDocument();
   });
 

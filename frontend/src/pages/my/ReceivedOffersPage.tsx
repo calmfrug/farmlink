@@ -17,7 +17,7 @@ import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterChips } from '../../components/FilterChips';
-import { MobileList, MobileListItem } from '../../components/MobileList';
+import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
@@ -26,7 +26,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
-import { formatRating, formatWon } from '../../lib/format';
+import { formatRating, formatWon, ratingDetail } from '../../lib/format';
 import { OFFER_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 
@@ -119,19 +119,6 @@ function OfferActions({
   );
 }
 
-function OfferPoster({ item }: { item: JobOffer }) {
-  const { poster } = item;
-  if (poster === null || poster === undefined) {
-    return <>-</>;
-  }
-  return (
-    <>
-      <Text>{poster.name}</Text>
-      <GradeToken code={poster.gradeCode} />
-    </>
-  );
-}
-
 function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pending) => void }) {
   const { job, poster } = item;
   return (
@@ -191,16 +178,19 @@ function OfferItem({ item, onAction }: { item: JobOffer; onAction: (pending: Pen
       status={<Badge {...OFFER_STATUS[item.status]} />}
       amount={`일당 ${formatWon(job.dailyWage)}`}
       details={[
+        job.regionName,
         `${job.firstWorkDate}~${job.lastWorkDate}`,
         `제안한 날짜 ${formatMonthDays(item.workDates)}`,
         item.workDates.join() !== job.workDates.join()
           ? `전체 작업일 ${formatMonthDays(job.workDates)}`
           : null,
-        poster === null || poster === undefined ? null : (
+        poster == null ? null : (
           <HStack gap={2} align="center" wrap="wrap">
-            <OfferPoster item={item} />
+            <MobileDetail>{poster.name}</MobileDetail>
+            <GradeToken code={poster.gradeCode} />
           </HStack>
         ),
+        ratingDetail(poster?.avgRating),
         item.message,
       ]}
       actions={

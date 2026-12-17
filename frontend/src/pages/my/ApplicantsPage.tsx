@@ -296,6 +296,13 @@ function ApplicantRow({
   );
 }
 
+function contactDetailOf(contact: ReturnType<typeof contactOf>) {
+  if (contact.kind === 'tel') {
+    return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
+  }
+  return contact.text === '미등록' ? '연락처 미등록' : null;
+}
+
 function ApplicantItem({
   job,
   item,
@@ -330,7 +337,7 @@ function ApplicantItem({
         `노쇼 ${applicant.noShowCount90d ?? 0}`,
         workDatesText(item, closedDates),
         deadline === '-' ? null : deadline,
-        contact.kind === 'tel' || contact.text !== '-' ? <Contact item={item} /> : null,
+        contactDetailOf(contact),
       ]}
       actions={[
         <ApplicantControls job={job} item={item} closedDates={closedDates} onAction={onAction} />,

@@ -123,18 +123,25 @@ function OfferItem({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOff
   return (
     <MobileListItem
       title={
-        <>
-          <WorkerName item={item} />
-          <GradeToken code={worker?.gradeCode} />
-        </>
+        worker == null ? null : (
+          <>
+            <Link href={`/members/${worker.id}`} color="primary" weight="bold">
+              {worker.name}
+            </Link>
+            <GradeToken code={worker.gradeCode} />
+          </>
+        )
       }
-      status={<SentOfferStatus item={item} />}
+      status={<Badge {...OFFER_STATUS[item.status]} />}
       details={[
         ratingDetail(worker?.avgRating),
         `완료 ${worker?.completedCount ?? 0}`,
         `노쇼 ${worker?.noShowCount90d ?? 0}`,
         formatMonthDays(item.workDates),
         item.message,
+        item.status === 'CANCELED' && item.canceledBy != null
+          ? `${CANCELED_BY[item.canceledBy]} 취소`
+          : null,
       ]}
       actions={
         item.status === 'OFFERED' ? <CancelOfferAction item={item} onCancel={onCancel} /> : null

@@ -17,6 +17,14 @@ function present(nodes: NodeInput): ReactNode[] {
   );
 }
 
+export function MobileDetail({ children }: { children: ReactNode }) {
+  return (
+    <Text type="body" size="sm" color="secondary">
+      {children}
+    </Text>
+  );
+}
+
 export function MobileList({ label, children }: { label: string; children: ReactNode }) {
   return (
     <List aria-label={label} hasDividers edge="flush">
@@ -59,9 +67,7 @@ export function MobileListItem({
             <HStack gap={2} align="center" wrap="wrap">
               {detailNodes.map((detail, index) =>
                 typeof detail === 'string' || typeof detail === 'number' ? (
-                  <Text key={index} type="body" size="sm" color="secondary">
-                    {detail}
-                  </Text>
+                  <MobileDetail key={index}>{detail}</MobileDetail>
                 ) : (
                   <Fragment key={index}>{detail}</Fragment>
                 ),

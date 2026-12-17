@@ -17,7 +17,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
-import { MobileList, MobileListItem } from '../../components/MobileList';
+import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
 import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
@@ -79,36 +79,60 @@ function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => 
   );
 }
 
-function Contact({ item }: { item: ApplicationView }) {
+function Contact({ item, isDetail = false }: { item: ApplicationView; isDetail?: boolean }) {
   const contact = contactOf(item.status, item.poster?.phone);
   if (contact.kind === 'tel') {
     return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
   }
-  return contact.text === '미등록' ? <Text color="secondary">연락처 미등록</Text> : null;
+  if (contact.text !== '미등록') {
+    return null;
+  }
+  return isDetail ? (
+    <MobileDetail>연락처 미등록</MobileDetail>
+  ) : (
+    <Text color="secondary">연락처 미등록</Text>
+  );
 }
 
-function StatusNote({ item }: { item: ApplicationView }) {
+function deadlineNoteOf(item: ApplicationView): string | null {
+  if (item.status !== 'APPLIED' || item.responseDeadline == null) {
+    return null;
+  }
+  const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
+  const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
+  return `${until}까지 답이 없으면 취소돼요`;
+}
+
+function reasonNoteOf(item: ApplicationView): string | null {
   if (item.status === 'REJECTED' && item.rejectReason) {
-    return (
-      <Text as="p" color="secondary">
-        {item.rejectReason}
-      </Text>
-    );
+    return item.rejectReason;
   }
   if (item.status === 'CANCELED' && item.canceledBy) {
     const reason = item.cancelReason ? `: ${item.cancelReason}` : '';
-    return <Text as="p" color="secondary">{`${CANCELED_BY[item.canceledBy]} 취소${reason}`}</Text>;
+    return `${CANCELED_BY[item.canceledBy]} 취소${reason}`;
   }
-  if (item.status === 'APPLIED' && item.responseDeadline != null) {
-    const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
-    const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
+  return null;
+}
+
+function statusNoteOf(item: ApplicationView): string | null {
+  return reasonNoteOf(item) ?? deadlineNoteOf(item);
+}
+
+function StatusNote({ item }: { item: ApplicationView }) {
+  const reason = reasonNoteOf(item);
+  if (reason !== null) {
     return (
-      <Text
-        as="p"
-        type="body"
-        size="sm"
-        color="secondary"
-      >{`${until}까지 답이 없으면 취소돼요`}</Text>
+      <Text as="p" color="secondary">
+        {reason}
+      </Text>
+    );
+  }
+  const deadline = deadlineNoteOf(item);
+  if (deadline !== null) {
+    return (
+      <Text as="p" type="body" size="sm" color="secondary">
+        {deadline}
+      </Text>
     );
   }
   return null;
@@ -322,9 +346,9 @@ function ApplicationItem({
       amount={`일당 ${formatWon(item.job.dailyWage)}`}
       details={[
         formatMonthDays(item.workDates),
-        item.poster?.name ?? '-',
-        <Contact item={item} />,
-        <StatusNote item={item} />,
+        item.poster?.name,
+        <Contact item={item} isDetail />,
+        statusNoteOf(item),
       ]}
       actions={
         hasApplicationActions(item) ? (

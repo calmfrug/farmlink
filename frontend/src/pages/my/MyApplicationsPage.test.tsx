@@ -1025,6 +1025,26 @@ describe('내 지원 /my/applications 좁은 화면', () => {
     ]);
   });
 
+  it('[APP-04] Given 좁은 화면에서 근무일과 출근 신고 창을 엶, When 화면이 넓어지고 다시 좁아짐, Then 창과 펼친 근무일이 그대로다', async () => {
+    const media = stubScreen(true);
+    enter(workApi({ schedules: [work(701, '2099-12-10', { checkinAvailable: true })] }));
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: '내 지원' });
+    await user.click(within(await item('배 수확 일손')).getByRole('button', { name: '근무일' }));
+    await user.click(await screen.findByRole('button', { name: '출근 신고' }));
+    expect(screen.getByRole('dialog')).toBeVisible();
+
+    media.resize(false);
+    expect(screen.queryByRole('list', { name: '내 지원', hidden: true })).toBeNull();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(await screen.findByRole('list', { name: '근무일', hidden: true })).toBeInTheDocument();
+
+    media.resize(true);
+    expect(screen.getByRole('list', { name: '내 지원', hidden: true })).toBeInTheDocument();
+    expect(screen.getByRole('dialog')).toBeVisible();
+    expect(await screen.findByRole('list', { name: '근무일', hidden: true })).toBeInTheDocument();
+  });
+
   it('[APP-01] Given 넓은 화면, When 내 지원을 그림, Then 표가 있고 목록은 없다', async () => {
     stubScreen(false);
     enter(myApi());

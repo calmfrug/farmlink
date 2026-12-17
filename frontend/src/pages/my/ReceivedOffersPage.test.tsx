@@ -280,6 +280,8 @@ describe('받은 제안 /my/offers 좁은 화면', () => {
     expect(cells.getByText('일당 120,000원')).toBeVisible();
     expect(cells.getByText('2099-12-10~2099-12-14')).toBeVisible();
     expect(cells.getByText('제안한 날짜 12/10, 12/12')).toBeVisible();
+    expect(cells.getByText('경북')).toBeVisible();
+    expect(cells.getByText('평점 4.6')).toBeVisible();
     expect(cells.getByText('김농부')).toBeVisible();
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('와 주세요.')).toBeVisible();
