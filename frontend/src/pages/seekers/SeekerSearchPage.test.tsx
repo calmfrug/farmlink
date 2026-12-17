@@ -314,13 +314,13 @@ describe('작업자 찾기 /seekers', () => {
     });
   });
 
-  it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 구직 글 목록이고 카드에 구직 글 배지가 보인다', async () => {
+  it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 구직 글 목록이고 카드에 종류 글자 "구직 글"은 없다', async () => {
     enter('/seekers');
 
     const first = within(await card(FIRST.title));
 
     expect(screen.getByRole('heading', { level: 1, name: '구직 글 목록' })).toBeVisible();
-    expect(first.getByText('구직 글')).toBeVisible();
+    expect(first.queryByText('구직 글')).toBeNull();
   });
 
   it('[SEK-02] Given 검색어 입력에 포커스, When Enter로 검색, Then 같은 입력에 포커스가 남는다', async () => {

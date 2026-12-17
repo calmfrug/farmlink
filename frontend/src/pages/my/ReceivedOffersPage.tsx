@@ -12,6 +12,7 @@ import {
 } from '../../api/hooks/useOffers';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { FilterChips } from '../../components/FilterChips';
@@ -24,7 +25,7 @@ import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating, formatWon } from '../../lib/format';
-import { OFFER_STATUS, gradeBadge } from '../../lib/labels';
+import { OFFER_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 
 const SCHEMA: ListSchema = {
@@ -40,7 +41,7 @@ const COLUMNS = [
   '공고',
   '구인자',
   '작업 기간',
-  '일당',
+  { label: '일당', align: 'end' },
   '남긴 말',
   '상태',
   '받은 시각',
@@ -104,7 +105,7 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
         ) : (
           <HStack gap={2} align="center">
             <Text>{poster.name}</Text>
-            <Badge {...gradeBadge(poster.gradeCode)} />
+            <GradeToken code={poster.gradeCode} />
             <Text>{formatRating(poster.avgRating)}</Text>
           </HStack>
         )}
@@ -118,7 +119,7 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
           )}
         </VStack>
       </Td>
-      <Td numeric>{formatWon(job.dailyWage)}</Td>
+      <Td align="end">{formatWon(job.dailyWage)}</Td>
       <Td wrap>{item.message ?? '-'}</Td>
       <Td>
         <Badge {...OFFER_STATUS[item.status]} />

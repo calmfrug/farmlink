@@ -24,6 +24,10 @@ export const farmlinkTheme = defineTheme({
       family: 'Pretendard Variable',
       fallbacks: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
     },
+    body: {
+      family: 'Pretendard Variable',
+      fallbacks: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+    },
   },
   onDark: {
     tokens: { '--color-on-accent': '#256428' },

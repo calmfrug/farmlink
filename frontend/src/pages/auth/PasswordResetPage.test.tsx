@@ -15,7 +15,7 @@ const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const EMAIL_MESSAGE = '이메일 형식이 맞지 않습니다. name@example.com처럼 100자 이하로 입력하세요.';
 const DONE = '요청을 받았어요. 관리자가 확인하면 가입한 연락처로 임시 비밀번호를 알려요.';
 const INTRO =
-  '가입한 이메일을 입력하면 관리자에게 비밀번호 재설정을 요청해요. 관리자가 가입한 연락처로 본인을 확인한 뒤 임시 비밀번호를 알려요.';
+  '가입한 이메일을 입력해 주세요. 관리자가 연락처로 본인인지 확인하고 임시 비밀번호를 알려요.';
 
 type Sent = { method: string; url: string; body: unknown };
 

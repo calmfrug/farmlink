@@ -20,6 +20,7 @@ import { AreaError } from '../../components/AreaError';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge, BlindedBadge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { SkeletonRows } from '../../components/Skeleton';
@@ -37,7 +38,6 @@ import {
   REPORT_STATUS,
   REPORTER_ROLE,
   SEEKER_POST_STATUS,
-  gradeBadge,
   isBlinded,
   type BadgeLabel,
 } from '../../lib/labels';
@@ -49,16 +49,22 @@ import { HideModal as JobHideModal, UnblindJobButton } from './AdminJobDetailPag
 import { HideModal as SeekerHideModal, UnblindSeekerPostButton } from './AdminSeekerPostsPage';
 
 const LIST_PATH = '/admin/reports';
-const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이의 신청 상태 지원은 취소돼요.';
+const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이에 신청 중인 지원은 취소돼요.';
 const WITHDRAWN_NOTICE = '탈퇴한 회원이 있으면 승인해도 차단하지 않아요.';
-const DEALING_COLUMNS = ['공고', '신고자 역할', '지원일', '지원 상태', '노쇼 날수'] as const;
+const DEALING_COLUMNS = [
+  '공고',
+  '신고자 역할',
+  '지원일',
+  '지원 상태',
+  { label: '노쇼 날수', align: 'end' },
+] as const;
 const PAST_COLUMNS = ['방향', '사유 유형', '상태', '접수일'] as const;
 
 function Party({ party }: { party: ReportParty }) {
   return (
     <HStack gap={2} align="center" wrap="wrap">
       <Text>{party.name}</Text>
-      <Badge {...gradeBadge(party.gradeCode)} />
+      <GradeToken code={party.gradeCode} />
       <Badge {...MEMBER_STATUS[party.status]} />
     </HStack>
   );
@@ -161,7 +167,7 @@ function DealingRow({ dealing }: { dealing: Dealing }) {
       <Td>
         <Badge {...APPLICATION_STATUS[dealing.status]} />
       </Td>
-      <Td>{dealing.noShowDays}</Td>
+      <Td align="end">{dealing.noShowDays}</Td>
     </TableRow>
   );
 }

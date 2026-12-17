@@ -19,27 +19,27 @@ function WorkRecordExample() {
   return (
     <VStack gap={2}>
       <VStack aria-hidden="true">
-        <Table columns={['날짜', '출근', '일당']}>
+        <Table columns={['날짜', '출근', { label: '일당', align: 'end' }]}>
           <TableRow>
             <Td>12/19 (토)</Td>
             <Td>확인</Td>
-            <Td numeric>120,000원</Td>
+            <Td align="end">120,000원</Td>
           </TableRow>
           <TableRow>
             <Td>12/20 (일)</Td>
             <Td>확인</Td>
-            <Td numeric>120,000원</Td>
+            <Td align="end">120,000원</Td>
           </TableRow>
           <TableRow>
             <Td>12/21 (월)</Td>
             <Td>확인</Td>
-            <Td numeric>120,000원</Td>
+            <Td align="end">120,000원</Td>
           </TableRow>
           <TableRow>
             <Td colSpan={2}>
               <Text weight="bold">정산</Text>
             </Td>
-            <Td numeric>
+            <Td align="end">
               <Text weight="bold">360,000원</Text>
             </Td>
           </TableRow>

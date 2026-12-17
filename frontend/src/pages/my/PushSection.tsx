@@ -12,7 +12,7 @@ import { AreaError } from '../../components/AreaError';
 import { SkeletonRows } from '../../components/Skeleton';
 import { pushSupport } from '../../lib/pushSupport';
 
-const DESCRIPTION = '수락, 취소, 작업 전날, 날씨 경보 같은 중요한 알림을 휴대폰으로 받아요.';
+const DESCRIPTION = '지원 결과와 날씨 경보 등을 휴대폰으로 알려요.';
 const UNSUPPORTED = '홈 화면에 추가하면 푸시 알림을 받을 수 있어요.';
 const IPHONE_HINT = 'iPhone은 공유 버튼에서 홈 화면에 추가를 누른 뒤 앱을 열어 주세요.';
 const DENIED = '브라우저 설정에서 알림을 허용해 주세요.';

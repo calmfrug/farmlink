@@ -7,6 +7,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
@@ -16,15 +17,15 @@ import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating } from '../../lib/format';
-import { CANCELED_BY, OFFER_STATUS, gradeBadge } from '../../lib/labels';
+import { CANCELED_BY, OFFER_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest } from '../../lib/listParams';
 
 const COLUMNS = [
   '이름',
   '등급',
   '평점',
-  '완료',
-  '노쇼',
+  { label: '완료', align: 'end' },
+  { label: '노쇼', align: 'end' },
   '남긴 말',
   '제안한 날짜',
   '제안 시각',
@@ -63,11 +64,11 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
         )}
       </Td>
       <Td>
-        <Badge {...gradeBadge(worker?.gradeCode)} />
+        <GradeToken code={worker?.gradeCode} />
       </Td>
       <Td numeric>{formatRating(worker?.avgRating)}</Td>
-      <Td numeric>{worker?.completedCount ?? 0}</Td>
-      <Td numeric>{worker?.noShowCount90d ?? 0}</Td>
+      <Td align="end">{worker?.completedCount ?? 0}</Td>
+      <Td align="end">{worker?.noShowCount90d ?? 0}</Td>
       <Td wrap>{item.message ?? '-'}</Td>
       <Td>{formatMonthDays(item.workDates)}</Td>
       <Td numeric>{formatDateTime(item.offeredAt)}</Td>

@@ -113,7 +113,7 @@ const MESSAGES = {
 
 const REQUIRED = '필수 항목입니다. 값을 입력하거나 고르세요.';
 const TEMPORARY_NOTICE =
-  '이 창을 닫으면 다시 볼 수 없어요. 회원에게 전달해 주세요. 로그인한 뒤 마이페이지에서 비밀번호를 바꾸게 해 주세요.';
+  '창을 닫으면 다시 볼 수 없어요. 회원에게 전달하고 로그인한 뒤 바꾸라고 알려 주세요.';
 const TEMPORARY_PASSWORD = 'Tmp4x9Kq2mZa';
 const COPY_FAILED = '복사하지 못했어요. 임시 비밀번호를 직접 선택해 복사해 주세요.';
 

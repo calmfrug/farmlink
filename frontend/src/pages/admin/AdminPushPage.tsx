@@ -51,7 +51,7 @@ const COLUMNS = [
   '알림 종류',
   '알림 문구',
   '받는 회원 ID',
-  '시도 횟수',
+  { label: '시도 횟수', align: 'end' },
   '마지막 오류',
   '만든 시각',
 ] as const;
@@ -95,7 +95,7 @@ function RetryModal({ item, onClose }: { item: OutboxItem; onClose: () => void }
   return (
     <Modal
       title="다시 보낼까요?"
-      description="푸시를 다시 보내 보고 결과를 이 목록에서 확인해요."
+      description="푸시를 다시 보내요. 결과는 이 목록에 나와요."
       cancelLabel="닫기"
       closeDisabled={retry.isPending}
       onClose={onClose}
@@ -125,7 +125,7 @@ function PushRow({ item, onRetry }: { item: OutboxItem; onRetry: () => void }) {
       <Td>{item.type}</Td>
       <Td wrap>{item.message ?? '-'}</Td>
       <Td>{item.memberId}</Td>
-      <Td numeric>{item.attemptCount}</Td>
+      <Td align="end">{item.attemptCount}</Td>
       <Td wrap>{item.lastError ?? '-'}</Td>
       <Td>{formatDateTime(item.createdAt)}</Td>
     </TableRow>

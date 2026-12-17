@@ -4,7 +4,6 @@ import { Text } from '@astryxdesign/core/Text';
 import { BLINDED, isBlinded, type BadgeLabel, type Tone } from '../lib/labels';
 
 const VARIANT = {
-  accent: 'accent',
   success: 'success',
   warning: 'warning',
   danger: 'error',

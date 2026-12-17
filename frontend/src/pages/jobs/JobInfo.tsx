@@ -7,13 +7,14 @@ import { AspectRatio } from '@astryxdesign/core/AspectRatio';
 import { useState, type ReactNode } from 'react';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import { Badge, BlindedBadge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button, LinkButton } from '../../components/Button';
 import { KakaoMap } from '../../components/map/KakaoMap';
 import { PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { ReportModal } from '../../components/ReportModal';
 import { formatRating, formatWon } from '../../lib/format';
-import { JOB_STATUS, gradeBadge } from '../../lib/labels';
+import { JOB_STATUS } from '../../lib/labels';
 import { JobWeather } from './JobWeather';
 
 export function Panel({ label, children }: { label: string; children: ReactNode }) {
@@ -180,7 +181,7 @@ export function PosterRow({ job, showActions }: { job: JobDetail; showActions: b
       <HStack gap={3} align="center" wrap="wrap">
         <Text color="secondary">구인자</Text>
         <Text weight="semibold">{poster.name ?? '-'}</Text>
-        <Badge {...gradeBadge(poster.gradeCode)} />
+        <GradeToken code={poster.gradeCode} />
         <Text>평점 ★{formatRating(poster.avgRating)}</Text>
         <Text>완료 {poster.completedCount ?? 0}건</Text>
         {showActions && (

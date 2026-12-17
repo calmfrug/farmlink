@@ -8,6 +8,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { FieldAction } from '../../components/Field';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -71,7 +72,7 @@ function FilterForm({
   return (
     <form aria-label="차단 검색" noValidate onSubmit={submit}>
       <PagePanel label="검색 조건">
-        <HStack gap={3} align="end" wrap="wrap">
+        <HStack gap={3} align="start" wrap="wrap">
           <Input
             label="회원 번호"
             name="memberId"
@@ -93,7 +94,9 @@ function FilterForm({
             <option value="true">{BLOCK_ACTIVE.true.label}</option>
             <option value="false">{BLOCK_ACTIVE.false.label}</option>
           </Select>
-          <Button type="submit">검색</Button>
+          <FieldAction>
+            <Button type="submit">검색</Button>
+          </FieldAction>
         </HStack>
       </PagePanel>
     </form>

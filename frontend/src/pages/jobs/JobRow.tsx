@@ -5,8 +5,9 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { Thumbnail } from '@astryxdesign/core/Thumbnail';
 import type { JobCard } from '../../api/hooks/useJobs';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { formatRating, formatWon } from '../../lib/format';
-import { JOB_STATUS, gradeBadge } from '../../lib/labels';
+import { JOB_STATUS } from '../../lib/labels';
 
 function workDaysOf(job: JobCard): string {
   const first = job.firstWorkDate ?? '-';
@@ -25,9 +26,6 @@ export function JobRow({ job }: { job: JobCard }) {
             <Thumbnail />
           )}
           <VStack gap={2}>
-            <Text color="secondary" size="sm">
-              공고
-            </Text>
             <HStack gap={2} align="center" wrap="wrap">
               <Heading level={3}>
                 <Link href={`/jobs/${job.id}`} color="primary" type="inherit">
@@ -58,7 +56,7 @@ export function JobRow({ job }: { job: JobCard }) {
             </HStack>
             <HStack gap={2} wrap="wrap" align="center">
               <Text color="secondary">구인자 {job.posterName ?? '-'}</Text>
-              <Badge {...gradeBadge(job.posterGradeCode)} />
+              <GradeToken code={job.posterGradeCode} />
               {typeof job.posterAvgRating === 'number' && (
                 <Text color="secondary">★{formatRating(job.posterAvgRating)}</Text>
               )}

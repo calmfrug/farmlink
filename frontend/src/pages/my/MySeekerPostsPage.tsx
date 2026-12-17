@@ -28,7 +28,14 @@ import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listPar
 
 const SCHEMA: ListSchema = { fields: {} };
 
-const COLUMNS = ['제목', '상태', '날짜', '희망 일당', '올린 날', '관리'] as const;
+const COLUMNS = [
+  '제목',
+  '상태',
+  '날짜',
+  { label: '희망 일당', align: 'end' },
+  '올린 날',
+  '관리',
+] as const;
 
 function SeekerPostRow({
   post,
@@ -50,7 +57,7 @@ function SeekerPostRow({
           </HStack>
         </Td>
         <Td numeric>{`${post.firstAvailableDate} ~ ${post.lastAvailableDate}`}</Td>
-        <Td numeric>{formatWon(post.desiredWage)}</Td>
+        <Td align="end">{formatWon(post.desiredWage)}</Td>
         <Td numeric>{formatDate(post.createdAt)}</Td>
         <Td>
           {post.status === 'OPEN' && (

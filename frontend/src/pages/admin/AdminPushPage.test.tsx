@@ -194,7 +194,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     await user.click(failedRow.getByRole('button', { name: '다시 보내기' }));
     const dialog = within(screen.getByRole('alertdialog', { name: '다시 보낼까요?' }));
     expect(screen.getByRole('alertdialog', { name: '다시 보낼까요?' })).toHaveAccessibleDescription(
-      '푸시를 다시 보내 보고 결과를 이 목록에서 확인해요.',
+      '푸시를 다시 보내요. 결과는 이 목록에 나와요.',
     );
     await user.click(dialog.getByRole('button', { name: '다시 보내기' }));
 

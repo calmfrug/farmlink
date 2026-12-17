@@ -251,9 +251,9 @@ function FilterBar({
                 onChange={(event) => form.change('keyword', event.target.value)}
               />
             </GridSpan>
-            <FieldAction>
+            <HStack>
               <Button type="submit">검색</Button>
-            </FieldAction>
+            </HStack>
           </Grid>
           <HStack gap={2} wrap="wrap" align="end">
             <MultiChips
@@ -317,7 +317,7 @@ function FilterBar({
           </HStack>
           <fieldset id={CONDITIONS_ID} hidden={!expanded}>
             <VisuallyHidden as="legend">조건 검색</VisuallyHidden>
-            <Grid columns={{ minWidth: 160 }} gap={3} align="end">
+            <Grid columns={{ minWidth: 160 }} gap={3} align="start">
               <Input
                 label="작업일 시작"
                 name="dateFrom"

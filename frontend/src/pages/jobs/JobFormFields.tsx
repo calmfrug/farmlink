@@ -180,7 +180,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
           <Input
             label="세부 작업"
             mark="optional"
-            hint="품목과 작업을 구체적으로 적어요. 예: 사과 수확, 소 백신접종, 드론 방제"
+            hint="예: 사과 수확, 소 백신접종, 드론 방제"
             {...text('workDetail')}
           />
           <Text color="secondary" size="sm">

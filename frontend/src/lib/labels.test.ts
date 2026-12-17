@@ -9,6 +9,7 @@ import {
   CHECKIN_TYPE,
   DISPUTE_STATUS,
   GRADE,
+  gradeLabel,
   GRADE_CHANGE_TYPE,
   JOB_STATUS,
   MEMBER_STATUS,
@@ -22,14 +23,14 @@ describe('labels', () => {
   it.each([
     ['공고', 'OPEN', '모집중', 'success', JOB_STATUS],
     ['공고', 'CLOSED', '마감', 'neutral', JOB_STATUS],
-    ['공고', 'COMPLETED', '완료', 'accent', JOB_STATUS],
+    ['공고', 'COMPLETED', '완료', 'neutral', JOB_STATUS],
     ['공고', 'CANCELED', '취소', 'neutral', JOB_STATUS],
     ['공고', 'HIDDEN', '내림', 'danger', JOB_STATUS],
     ['지원', 'APPLIED', '신청', 'warning', APPLICATION_STATUS],
     ['지원', 'ACCEPTED', '수락', 'success', APPLICATION_STATUS],
     ['지원', 'REJECTED', '거절', 'danger', APPLICATION_STATUS],
     ['지원', 'CANCELED', '취소', 'neutral', APPLICATION_STATUS],
-    ['지원', 'COMPLETED', '근무완료', 'accent', APPLICATION_STATUS],
+    ['지원', 'COMPLETED', '근무완료', 'neutral', APPLICATION_STATUS],
     ['지원', 'NO_SHOW', '노쇼', 'danger', APPLICATION_STATUS],
     ['출근', 'ATTENDED', '출근', 'success', ATTENDANCE],
     ['출근', 'NO_SHOW', '노쇼', 'danger', ATTENDANCE],
@@ -49,16 +50,33 @@ describe('labels', () => {
     ['출근 이의', 'RECEIVED', '접수', 'warning', DISPUTE_STATUS],
     ['출근 이의', 'ACCEPTED', '인정', 'success', DISPUTE_STATUS],
     ['출근 이의', 'DISMISSED', '기각', 'neutral', DISPUTE_STATUS],
-    ['등급', 'SPROUT', '새싹', 'neutral', GRADE],
-    ['등급', 'NORMAL', '일반', 'neutral', GRADE],
-    ['등급', 'GOOD', '우수', 'success', GRADE],
-    ['등급', 'BEST', '최우수', 'accent', GRADE],
   ])(
     '(ID 없음) Given %s 배지 표, When %s 조회, Then 라벨 "%s"와 톤 %s다',
     (_target, value, label, tone, map: Readonly<Record<string, unknown>>) => {
       expect(map[value]).toEqual({ label, tone });
     },
   );
+
+  it.each([
+    ['SPROUT', '새싹', 'default'],
+    ['NORMAL', '일반', 'default'],
+    ['GOOD', '우수', 'green'],
+    ['BEST', '최우수', 'yellow'],
+  ])(
+    '(ID 없음) Given 등급 표, When %s 조회, Then 라벨 "%s"와 Token 색 %s다',
+    (value, label, color) => {
+      expect(Object.entries(GRADE)).toContainEqual([value, { label, color }]);
+    },
+  );
+
+  it.each([
+    ['GOOD', '우수'],
+    [null, '-'],
+    [undefined, '-'],
+    ['UNKNOWN', 'UNKNOWN'],
+  ])('(ID 없음) Given 등급 코드 %s, When 라벨 조회, Then "%s"다', (code, label) => {
+    expect(gradeLabel(code)).toBe(label);
+  });
 
   it('[JOB-03] Given 공고 상태 배지 목록, When 라벨 표를 확인, Then PENDING·REJECTED 공고 라벨은 없다', () => {
     expect(Object.keys(JOB_STATUS)).toEqual(['OPEN', 'CLOSED', 'COMPLETED', 'CANCELED', 'HIDDEN']);

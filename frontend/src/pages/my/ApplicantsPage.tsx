@@ -19,6 +19,7 @@ import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
+import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Forbidden } from '../../components/Forbidden';
@@ -38,7 +39,7 @@ import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../..
 import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
 import { useHitstop } from '../../lib/impact';
-import { APPLICATION_STATUS, JOB_STATUS, gradeBadge } from '../../lib/labels';
+import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { viewerOf } from '../jobs/applyButton';
 import { JobNotFound } from '../jobs/JobNotFound';
@@ -57,8 +58,8 @@ const COLUMNS = [
   '이름',
   '등급',
   '평점',
-  '완료',
-  '노쇼',
+  { label: '완료', align: 'end' },
+  { label: '노쇼', align: 'end' },
   '고른 날짜',
   '지원 상태',
   '지원 시각',
@@ -195,11 +196,11 @@ function ApplicantRow({
         <Link href={`/members/${applicant.id}`}>{applicant.name}</Link>
       </Td>
       <Td>
-        <Badge {...gradeBadge(applicant.gradeCode)} />
+        <GradeToken code={applicant.gradeCode} />
       </Td>
       <Td numeric>{formatRating(applicant.avgRating)}</Td>
-      <Td numeric>{applicant.completedCount ?? 0}</Td>
-      <Td numeric>{applicant.noShowCount90d ?? 0}</Td>
+      <Td align="end">{applicant.completedCount ?? 0}</Td>
+      <Td align="end">{applicant.noShowCount90d ?? 0}</Td>
       <Td>
         {item.workDates
           .map((date) =>
