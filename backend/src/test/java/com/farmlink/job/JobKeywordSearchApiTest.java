@@ -375,22 +375,22 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     jdbc.update(
         "UPDATE job_post SET daily_wage = 200000, first_work_date = ?, last_work_date = ?"
             + " WHERE id = ?",
-        workDate.plusDays(2),
-        workDate.plusDays(2),
+        workDate.plusDays(4),
+        workDate.plusDays(4),
         highWage);
     long midWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
     jdbc.update(
         "UPDATE job_post SET daily_wage = 150000, first_work_date = ?, last_work_date = ?"
             + " WHERE id = ?",
-        workDate.plusDays(3),
-        workDate.plusDays(3),
+        workDate.plusDays(2),
+        workDate.plusDays(2),
         midWage);
     long lowWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
     jdbc.update(
         "UPDATE job_post SET daily_wage = 100000, first_work_date = ?, last_work_date = ?"
             + " WHERE id = ?",
-        workDate.plusDays(4),
-        workDate.plusDays(4),
+        workDate.plusDays(3),
+        workDate.plusDays(3),
         lowWage);
     long otherRegion = jobWith(plainPosterId, "사과 수확", "사과밭", null);
     jdbc.update(
@@ -467,7 +467,7 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[*].id")
-                .value(contains((int) highWage, (int) midWage, (int) lowWage)));
+                .value(contains((int) midWage, (int) lowWage, (int) highWage)));
   }
 
   @Test
