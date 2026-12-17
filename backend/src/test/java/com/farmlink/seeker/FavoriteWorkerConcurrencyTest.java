@@ -148,9 +148,9 @@ class FavoriteWorkerConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isZero();
   }
 
-  @RepeatedTest(5)
-  @DisplayName("[SEK-06] 같은 favorite_worker 행을 빼기와 deleteOf가 동시에 지워도 교착 없이 행이 사라진다")
-  void removeAndDeleteOfDoNotDeadlock() throws Exception {
+  @Test
+  @DisplayName("[SEK-06] 파기가 먼저 잠근 favorite_worker 행을 빼면 기다렸다가 404이고, 파기의 deleteOf는 교착 없이 행을 지운다")
+  void removeWaitsForPurgeWithoutDeadlock() throws Exception {
     long posterId = member("fwrace-poster@farm.com", "USER", "ACTIVE");
     long workerId = member("fwrace-worker@farm.com", "USER", "ACTIVE");
     jdbc.update(
@@ -158,39 +158,30 @@ class FavoriteWorkerConcurrencyTest extends SpyBeansIntegrationTestBase {
         posterId,
         workerId,
         CREATED_AT);
+    long id = jdbc.queryForObject("SELECT id FROM favorite_worker", Long.class);
     MockHttpSession poster = login("fwrace-poster@farm.com");
-    CountDownLatch start = new CountDownLatch(1);
 
-    List<String> results;
-    try (var executor = Executors.newFixedThreadPool(2)) {
+    String removed;
+    try (var executor = Executors.newSingleThreadExecutor()) {
       Future<String> remove =
-          executor.submit(() -> {
-            start.await(GATE_SECONDS, TimeUnit.SECONDS);
-            return perform(deleteRequest(poster, workerId));
-          });
-      Future<String> purge =
-          executor.submit(() -> {
-            start.await(GATE_SECONDS, TimeUnit.SECONDS);
-            new TransactionTemplate(transactionManager)
-                .executeWithoutResult(tx -> favoriteWorkerService.deleteOf(workerId));
-            return "OK";
-          });
-      start.countDown();
-      results = List.of(remove.get(), purge.get());
+          new TransactionTemplate(transactionManager)
+              .execute(tx -> {
+                jdbc.queryForObject(
+                    "SELECT id FROM favorite_worker WHERE id = ? FOR UPDATE", Long.class, id);
+                Future<String> waiting =
+                    executor.submit(() -> perform(deleteRequest(poster, workerId)));
+                awaitLockWait();
+                favoriteWorkerService.deleteOf(workerId);
+                return waiting;
+              });
+      removed = remove.get(GATE_SECONDS * 2, TimeUnit.SECONDS);
     }
 
-    assertThat(results.get(0)).isIn("204", "404 NOT_FOUND");
-    assertThat(results.get(1)).isEqualTo("OK");
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM favorite_worker WHERE poster_id = ? AND worker_id = ?",
-                Integer.class,
-                posterId,
-                workerId))
-        .isZero();
+    assertThat(removed).isEqualTo("404 NOT_FOUND");
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM favorite_worker", Integer.class)).isZero();
   }
 
-  private void awaitLockWait() throws SQLException {
+  private void awaitLockWait() {
     try (Connection root = DriverManager.getConnection(jdbcUrl(), "root", dbPassword());
         Statement statement = root.createStatement()) {
       long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(GATE_SECONDS);
@@ -202,8 +193,10 @@ class FavoriteWorkerConcurrencyTest extends SpyBeansIntegrationTestBase {
           }
         }
       }
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
     }
-    throw new IllegalStateException("add did not wait for the member lock");
+    throw new IllegalStateException("no lock wait was observed");
   }
 
   private long member(String email, String type, String status) {
