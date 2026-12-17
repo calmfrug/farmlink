@@ -251,6 +251,7 @@ function MemberDetail({ member }: { member: AdminMember }) {
             }
           />
         )}
+      <Banner status="info" title="이 화면을 열면 열람 기록이 남아요." />
       <PageHeader
         title={textOrDash(member.name)}
         action={

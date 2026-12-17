@@ -18,6 +18,7 @@ function page<Name extends string>(load: () => Promise<Record<Name, ComponentTyp
   );
 }
 
+const adminAccessLogsPage = page(() => import('../pages/admin'), 'AdminAccessLogsPage');
 const adminBatchPage = page(() => import('../pages/admin'), 'AdminBatchPage');
 const adminBlocksPage = page(() => import('../pages/admin'), 'AdminBlocksPage');
 const adminCodesPage = page(() => import('../pages/admin'), 'AdminCodesPage');
@@ -77,6 +78,7 @@ function AppRouteTable() {
             <Route path="push" element={adminPushPage} />
             <Route path="members" element={adminMembersPage} />
             <Route path="members/:id" element={adminMemberDetailPage} />
+            <Route path="access-logs" element={adminAccessLogsPage} />
             <Route path="jobs" element={adminJobsPage} />
             <Route path="jobs/:id" element={adminJobDetailPage} />
             <Route path="seeker-posts" element={adminSeekerPostsPage} />

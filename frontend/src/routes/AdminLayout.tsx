@@ -14,6 +14,7 @@ const ADMIN_MENU = [
   { to: '/admin/codes', label: '공통코드' },
   { to: '/admin/batch', label: '배치' },
   { to: '/admin/push', label: '외부 알림 발송 현황' },
+  { to: '/admin/access-logs', label: '접근 기록' },
 ] as const;
 
 function AdminSection() {

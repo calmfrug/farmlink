@@ -147,6 +147,12 @@ export const ADMIN_ACTION = {
   RESET_DISMISS: '재설정 요청 무시',
 } as const;
 
+export const ACCESS_ACTION = {
+  MEMBER_VIEW: '회원 상세 열람',
+  MEMBER_EXCEL: '회원 엑셀',
+  SETTLEMENT_EXCEL: '정산 엑셀',
+} as const;
+
 export const MEMBER_TYPE = {
   USER: '일반회원',
   ADMIN: '관리자',

@@ -1,3 +1,4 @@
+export { AdminAccessLogsPage } from './AdminAccessLogsPage';
 export { AdminBatchPage } from './AdminBatchPage';
 export { AdminBlocksPage } from './AdminBlocksPage';
 export { AdminCodesPage } from './AdminCodesPage';

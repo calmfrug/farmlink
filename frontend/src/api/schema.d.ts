@@ -1498,7 +1498,7 @@ export interface components {
     schemas: {
         AccessLogItem: {
             /** @enum {string} */
-            action: "MEMBER_VIEW" | "MEMBER_EXCEL" | "SETTLEMENT_EXCEL" | "DOCUMENT_DOWNLOAD";
+            action: "MEMBER_VIEW" | "MEMBER_EXCEL" | "SETTLEMENT_EXCEL";
             /** Format: int64 */
             adminId: number;
             adminName: string;
@@ -2801,7 +2801,7 @@ export interface operations {
     list_7: {
         parameters: {
             query?: {
-                action?: "MEMBER_VIEW" | "MEMBER_EXCEL" | "SETTLEMENT_EXCEL" | "DOCUMENT_DOWNLOAD";
+                action?: "MEMBER_VIEW" | "MEMBER_EXCEL" | "SETTLEMENT_EXCEL";
                 adminId?: number;
                 page?: number;
                 size?: number;

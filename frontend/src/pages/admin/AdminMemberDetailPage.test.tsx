@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { addDays, todayKst } from '../../lib/date';
@@ -374,6 +375,35 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     await waitFor(() => expect(sent).toHaveLength(1));
     expect(new URL(sent[0]?.url ?? '', 'http://localhost').searchParams.get('page')).toBe('1');
   });
+
+  it('[PRV-03] Given 회원 상세, When 렌더, Then "이 화면을 열면 열람 기록이 남아요."가 연락처 위에 보인다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    const notice = screen.getByText('이 화면을 열면 열람 기록이 남아요.');
+    const contact = screen.getByText('연락처', { selector: 'dt' });
+    const title = screen.getByRole('heading', { name: '김농부', level: 1 });
+    expect(notice).toBeVisible();
+    expect(notice.compareDocumentPosition(contact) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notice.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('[PRV-03] Given 회원 상세가 열려 있음, When 창 포커스가 나갔다가 돌아옴, Then GET /api/admin/members/{id}를 다시 부르지 않는다', async () => {
+    const { fetchMock } = enter(detailApi());
+    await loaded();
+    await waitFor(() => expect(historyRequests(fetchMock)).toBe(1));
+
+    try {
+      act(() => {
+        focusManager.setFocused(false);
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
+      expect(detailRequests(fetchMock)).toBe(1);
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  });
 });
 
 describe('회원 상세 /admin/members/:id 처리', () => {
@@ -534,6 +564,32 @@ describe('회원 상세 /admin/members/:id 처리', () => {
       await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
     },
   );
+
+  it('[PRV-02] Given 상세 응답의 phone이 전체 값이고 처리 응답의 phone이 `***-****-5678`, When [수정] 모달을 열고 제출, Then 입력 칸의 미리 채움은 상세의 전체 값이다. 가린 값이 요청 본문에 실리지 않는다', async () => {
+    const sent: Sent[] = [];
+    const masked = { ...KIM, phone: '***-****-5678' };
+    const { fetchMock } = enter(detailApi({ sent, actions: { suspend: () => json(200, masked) } }));
+    await loaded();
+
+    await confirmReason('정지', '정지 사유', '정지', '신고 누적');
+    expect(await screen.findByText('처리했어요')).toBeVisible();
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
+    await waitFor(() => expect(queryAnyDialog()).not.toBeInTheDocument());
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: '수정' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    expect(dialog.getByLabelText(/^연락처/)).toHaveValue('010-1234-5678');
+    await user.clear(dialog.getByLabelText(/^이름/));
+    await user.type(dialog.getByLabelText(/^이름/), '김농장');
+    await user.type(dialog.getByLabelText(/^수정 사유/), '이름 정정');
+    await user.click(dialog.getByRole('button', { name: '저장' }));
+
+    await waitFor(() => expect(posts(sent, 'PATCH')).toHaveLength(1));
+    expect(posts(sent, 'PATCH')[0]?.body).toEqual({ name: '김농장', reason: '이름 정정' });
+    expect(JSON.stringify(posts(sent, 'PATCH')[0]?.body)).not.toContain('***-****-5678');
+  });
 
   it('[MEM-06] Given GET /api/codes/REGION이 500, When [수정] 모달에서 [다시 시도] 클릭, Then 지역 선택 영역에 3절 5xx 문구가 보이고 다시 조회해 코드가 보인다', async () => {
     let regionRequests = 0;

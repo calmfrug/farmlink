@@ -95,6 +95,7 @@ export function useAdminMember(id: number) {
         await api<MemberResponse>(`/api/admin/members/${id}`),
         'GET /api/admin/members/{id}',
       ),
+    refetchOnWindowFocus: false,
   });
 }
 
