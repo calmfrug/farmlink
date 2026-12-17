@@ -26,18 +26,32 @@ public final class ForecastConverter {
       RowBuilder builder = byFcstAt.computeIfAbsent(row.fcstAt(), key -> new RowBuilder());
       switch (row.category()) {
         case "TMP" -> builder.tmp = integerValue(row.value());
-        case "POP" -> builder.pop = integerValue(row.value());
-        case "PTY" -> builder.pty = integerValue(row.value());
-        case "SKY" -> builder.sky = integerValue(row.value());
+        case "POP" -> builder.pop = byteValue(row.value());
+        case "PTY" -> builder.pty = byteValue(row.value());
+        case "SKY" -> builder.sky = byteValue(row.value());
         case "WSD" -> builder.wsd = decimalValue(row.value());
         case "PCP" -> builder.pcp = textValue(row.value());
         case "SNO" -> builder.sno = textValue(row.value());
         default -> {}
       }
     }
+    if (byFcstAt.isEmpty()) {
+      throw new ForecastException("사용 요소 없음");
+    }
     return byFcstAt.entrySet().stream()
         .map(entry -> entry.getValue().build(nx, ny, entry.getKey(), baseAt, fetchedAt))
         .toList();
+  }
+
+  private static Integer byteValue(String value) {
+    Integer parsed = integerValue(value);
+    if (parsed == null) {
+      return null;
+    }
+    if (parsed < Byte.MIN_VALUE || parsed > Byte.MAX_VALUE) {
+      throw new ForecastException("TINYINT 범위 초과");
+    }
+    return parsed;
   }
 
   private static Integer integerValue(String value) {

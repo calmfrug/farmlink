@@ -25,6 +25,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class KmaForecastClient implements ForecastClient {
 
   private static final int NUM_OF_ROWS = 1000;
+  private static final int MAX_PAGES = 10;
   private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd");
   private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("HHmm");
   private static final DateTimeFormatter DATE_TIME_FORMAT =
@@ -46,17 +47,17 @@ public class KmaForecastClient implements ForecastClient {
   @Override
   public List<ForecastRow> fetch(int nx, int ny, LocalDateTime baseAt) {
     List<ForecastRow> rows = new ArrayList<>();
-    int pageNo = 1;
-    Page page;
-    do {
-      page = parse(send(request(nx, ny, baseAt, pageNo)));
+    for (int pageNo = 1; pageNo <= MAX_PAGES; pageNo++) {
+      Page page = parse(send(request(nx, ny, baseAt, pageNo)));
       if (page.rows().isEmpty()) {
         throw new ForecastException("빈 응답");
       }
       rows.addAll(page.rows());
-      pageNo++;
-    } while (rows.size() < page.totalCount());
-    return rows;
+      if (rows.size() >= page.totalCount()) {
+        return rows;
+      }
+    }
+    throw new ForecastException("쪽 수 초과");
   }
 
   private HttpRequest request(int nx, int ny, LocalDateTime baseAt, int pageNo) {
@@ -102,18 +103,19 @@ public class KmaForecastClient implements ForecastClient {
 
   private Page parse(String json) {
     try {
-      JsonNode response = jsonMapper.readTree(json).required("response");
-      String resultCode = response.required("header").required("resultCode").stringValue();
+      JsonNode response = requiredValue(jsonMapper.readTree(json), "response");
+      String resultCode =
+          requiredValue(requiredValue(response, "header"), "resultCode").stringValue();
       if (!"00".equals(resultCode)) {
         throw new ForecastException(
             resultCode.matches("[0-9]{2}") ? "resultCode " + resultCode : "resultCode 형식 오류");
       }
-      JsonNode body = response.required("body");
+      JsonNode body = requiredValue(response, "body");
       List<ForecastRow> rows = new ArrayList<>();
       for (JsonNode item : body.required("items").required("item")) {
         rows.add(toRow(item));
       }
-      return new Page(rows, body.required("totalCount").intValue());
+      return new Page(rows, requiredValue(body, "totalCount").intValue());
     } catch (JacksonException | DateTimeException e) {
       throw failure(e);
     }
@@ -121,11 +123,20 @@ public class KmaForecastClient implements ForecastClient {
 
   private static ForecastRow toRow(JsonNode item) {
     String fcstAt =
-        item.required("fcstDate").stringValue() + item.required("fcstTime").stringValue();
+        requiredValue(item, "fcstDate").stringValue()
+            + requiredValue(item, "fcstTime").stringValue();
     return new ForecastRow(
-        item.required("category").stringValue(),
+        requiredValue(item, "category").stringValue(),
         LocalDateTime.parse(fcstAt, DATE_TIME_FORMAT),
-        item.required("fcstValue").stringValue());
+        requiredValue(item, "fcstValue").stringValue());
+  }
+
+  private static JsonNode requiredValue(JsonNode node, String field) {
+    JsonNode value = node.required(field);
+    if (value.isNull()) {
+      throw new ForecastException("null 필드");
+    }
+    return value;
   }
 
   private static ForecastException failure(Throwable cause) {

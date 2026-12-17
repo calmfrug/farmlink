@@ -163,27 +163,76 @@ class KmaForecastClientTest {
   }
 
   @Test
-  @DisplayName("[WTH-01] 깨진 JSON 응답이면 원인을 붙이지 않고 메시지에 키가 없는 ForecastException이다")
+  @DisplayName("[WTH-01] 깨진 JSON 응답이면 원인을 붙이지 않고 메시지에 키와 본문 표식이 없는 ForecastException이다")
   void brokenJsonThrows() throws Exception {
-    String baseUrl = start(exchange -> respond(exchange, 200, "{not-json"));
+    String marker = "BODY_MARKER";
+    String baseUrl = start(exchange -> respond(exchange, 200, "{broken-" + marker));
 
     Throwable thrown = fetchFailure(baseUrl, KEY, 3000, 5000);
 
     assertThat(thrown).isInstanceOf(ForecastException.class);
-    assertThat(thrown.getMessage()).isNotBlank().doesNotContain(KEY);
+    assertThat(thrown.getMessage()).isNotBlank().doesNotContain(KEY).doesNotContain(marker);
     assertThat(thrown.getCause()).isNull();
   }
 
   @Test
-  @DisplayName("[WTH-01] totalCount보다 행이 적은 채 빈 쪽이 오면 ForecastException이고 메시지에 키가 없다")
+  @DisplayName("[WTH-01] 두 자리 숫자가 아닌 resultCode면 표식이 메시지에 없는 ForecastException이다")
+  void nonTwoDigitResultCodeThrows() throws Exception {
+    String marker = "CODE_MARKER";
+    String baseUrl =
+        start(exchange ->
+            respond(
+                exchange,
+                200,
+                "{\"response\":{\"header\":{\"resultCode\":\""
+                    + marker
+                    + "\",\"resultMsg\":\"ERROR\"}}}"));
+
+    Throwable thrown = fetchFailure(baseUrl, KEY, 3000, 5000);
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
+    assertThat(thrown.getMessage()).isNotBlank().doesNotContain(KEY).doesNotContain(marker);
+    assertThat(thrown.getCause()).isNull();
+  }
+
+  @Test
+  @DisplayName("[WTH-01] totalCount보다 행이 적은 채 빈 쪽이 오면 두 번 호출하고 ForecastException이고 메시지에 키가 없다")
   void emptyPageBeforeTotalCountThrows() throws Exception {
-    String baseUrl = start(exchange -> respond(exchange, 200, response(List.of(), 2)));
+    AtomicInteger calls = new AtomicInteger();
+    String baseUrl =
+        start(exchange -> {
+          String body =
+              calls.incrementAndGet() == 1
+                  ? response(List.of(item("TMP", "0600", "20")), 2)
+                  : response(List.of(), 2);
+          respond(exchange, 200, body);
+        });
 
     Throwable thrown = fetchFailure(baseUrl, KEY, 3000, 5000);
 
     assertThat(thrown).isInstanceOf(ForecastException.class);
     assertThat(thrown.getMessage()).isNotBlank().doesNotContain(KEY);
     assertThat(thrown.getCause()).isNull();
+    assertThat(calls).hasValue(2);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 쪽 수가 상한을 넘어도 totalCount에 닿지 않으면 10번 호출하고 ForecastException이다")
+  void moreThanTenPagesThrows() throws Exception {
+    AtomicInteger calls = new AtomicInteger();
+    String baseUrl =
+        start(exchange -> {
+          calls.incrementAndGet();
+          respond(exchange, 200, response(List.of(item("TMP", "0600", "20")), 100000));
+        });
+
+    Throwable thrown =
+        assertTimeoutPreemptively(
+            Duration.ofSeconds(3), () -> fetchFailure(baseUrl, KEY, 3000, 5000));
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
+    assertThat(thrown.getMessage()).isNotBlank().doesNotContain(KEY);
+    assertThat(calls).hasValue(10);
   }
 
   @Test
@@ -209,7 +258,13 @@ class KmaForecastClientTest {
             response(List.of(item("TMP", "9999", "20")), 1),
             "{\"response\":{\"header\":{\"resultCode\":\"00\"}}}",
             "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[]},\"totalCount\":\"many\"}}}",
-            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":\"20261217\",\"fcstTime\":\"0600\"}]},\"totalCount\":1}}}");
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":\"20261217\",\"fcstTime\":\"0600\"}]},\"totalCount\":1}}}",
+            "{\"response\":{\"header\":{\"resultCode\":null}}}",
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":null,\"fcstDate\":\"20261217\",\"fcstTime\":\"0600\",\"fcstValue\":\"20\"}]},\"totalCount\":1}}}",
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":null,\"fcstTime\":\"0600\",\"fcstValue\":\"20\"}]},\"totalCount\":1}}}",
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":\"20261217\",\"fcstTime\":null,\"fcstValue\":\"20\"}]},\"totalCount\":1}}}",
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":\"20261217\",\"fcstTime\":\"0600\",\"fcstValue\":null}]},\"totalCount\":1}}}",
+            "{\"response\":{\"header\":{\"resultCode\":\"00\"},\"body\":{\"items\":{\"item\":[{\"category\":\"TMP\",\"fcstDate\":\"20261217\",\"fcstTime\":\"0600\",\"fcstValue\":\"20\"}]},\"totalCount\":null}}}");
 
     for (String invalid : invalidBodies) {
       body.set(invalid);

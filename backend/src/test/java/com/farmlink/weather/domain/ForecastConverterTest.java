@@ -9,6 +9,8 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ForecastConverterTest {
 
@@ -83,6 +85,61 @@ class ForecastConverterTest {
 
     assertThat(saved).hasSize(4);
     assertThat(saved).extracting(WeatherForecastRow::tmp).containsExactly(null, null, 899, -899);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] POP 127은 값 그대로이고 POP 900은 null이다")
+  void popBoundaryAndMissingValue() {
+    List<ForecastRow> rows =
+        List.of(
+            new ForecastRow("POP", at("0600"), "127"), new ForecastRow("POP", at("0700"), "900"));
+
+    List<WeatherForecastRow> saved = ForecastConverter.toRows(rows, 60, 127, BASE_AT, FETCHED_AT);
+
+    assertThat(saved).extracting(WeatherForecastRow::pop).containsExactly(127, null);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] POP 128이면 ForecastException이다")
+  void popOverByteRangeThrows() {
+    List<ForecastRow> rows = List.of(new ForecastRow("POP", at("0600"), "128"));
+
+    Throwable thrown =
+        catchThrowable(() -> ForecastConverter.toRows(rows, 60, 127, BASE_AT, FETCHED_AT));
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"POP", "PTY", "SKY"})
+  @DisplayName("[WTH-01] POP·PTY·SKY가 128이면 ForecastException이다")
+  void tinyIntOverRangeThrows(String category) {
+    List<ForecastRow> rows = List.of(new ForecastRow(category, at("0600"), "128"));
+
+    Throwable thrown =
+        catchThrowable(() -> ForecastConverter.toRows(rows, 60, 127, BASE_AT, FETCHED_AT));
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 쓰는 요소가 없는 빈 목록이면 ForecastException이다")
+  void emptyRowsThrows() {
+    Throwable thrown =
+        catchThrowable(() -> ForecastConverter.toRows(List.of(), 60, 127, BASE_AT, FETCHED_AT));
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
+  }
+
+  @Test
+  @DisplayName("[WTH-01] 쓰지 않는 TMN만 있는 목록이면 ForecastException이다")
+  void onlyUnusedCategoriesThrows() {
+    List<ForecastRow> rows = List.of(new ForecastRow("TMN", at("0600"), "10"));
+
+    Throwable thrown =
+        catchThrowable(() -> ForecastConverter.toRows(rows, 60, 127, BASE_AT, FETCHED_AT));
+
+    assertThat(thrown).isInstanceOf(ForecastException.class);
   }
 
   @Test

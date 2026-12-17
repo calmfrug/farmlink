@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDateTime;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -29,6 +28,8 @@ class GridConverterTest {
     "2026-12-17T02:10, 2026-12-17T02:00",
     "2026-12-17T05:09, 2026-12-17T02:00",
     "2026-12-17T14:10, 2026-12-17T14:00",
+    "2026-12-17T23:09, 2026-12-17T20:00",
+    "2026-12-17T23:10, 2026-12-17T23:00",
     "2026-12-17T23:59, 2026-12-17T23:00",
     "2026-12-17T00:10, 2026-12-16T23:00"
   })
@@ -39,13 +40,5 @@ class GridConverterTest {
     LocalDateTime baseAt = GridConverter.latestBaseAt(nowKst);
 
     assertThat(baseAt).isEqualTo(LocalDateTime.parse(expected));
-  }
-
-  @Test
-  @DisplayName("[WTH-01] latestBaseAt은 정확히 발표시각 + 10분이면 그 발표를 택한다")
-  void announcementIsAvailableAtExactTenMinutes() {
-    LocalDateTime baseAt = GridConverter.latestBaseAt(LocalDateTime.of(2026, 12, 17, 0, 10));
-
-    assertThat(baseAt).isEqualTo(LocalDateTime.of(2026, 12, 16, 23, 0));
   }
 }

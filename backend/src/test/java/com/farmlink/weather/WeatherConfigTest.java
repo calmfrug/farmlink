@@ -45,4 +45,24 @@ class WeatherConfigTest {
           assertThat(context.getBean(ForecastClient.class)).isInstanceOf(KmaForecastClient.class);
         });
   }
+
+  @Test
+  @DisplayName("[WTH-01] prod 프로필의 날씨 설정값은 application.yml의 환경 변수·기본값이고 키는 문자열에 없다")
+  void prodProfileBindsWeatherPropertiesWithoutLeakingKey() {
+    runner
+        .withPropertyValues("spring.profiles.active=prod", "KMA_SERVICE_KEY=test-key")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          WeatherProperties properties = context.getBean(WeatherProperties.class);
+
+          assertThat(properties.serviceKey()).isEqualTo("test-key");
+          assertThat(properties.baseUrl())
+              .isEqualTo("https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0");
+          assertThat(properties.connectTimeoutMs()).isEqualTo(3000);
+          assertThat(properties.readTimeoutMs()).isEqualTo(5000);
+          assertThat(properties.toString())
+              .isEqualTo("WeatherProperties[]")
+              .doesNotContain("test-key");
+        });
+  }
 }
