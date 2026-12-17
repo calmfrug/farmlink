@@ -5,6 +5,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.review.service.ReviewService;
+import com.farmlink.seeker.service.FavoriteWorkerService;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.seeker.service.SeekerPostService;
 import java.time.LocalDate;
@@ -18,6 +19,7 @@ public class PurgeWithdrawnService {
   private final JobService jobService;
   private final MemberService memberService;
   private final JobOfferService jobOfferService;
+  private final FavoriteWorkerService favoriteWorkerService;
   private final SeekerPostService seekerPostService;
   private final ReviewService reviewService;
   private final NotificationService notificationService;
@@ -27,6 +29,7 @@ public class PurgeWithdrawnService {
       JobService jobService,
       MemberService memberService,
       JobOfferService jobOfferService,
+      FavoriteWorkerService favoriteWorkerService,
       SeekerPostService seekerPostService,
       ReviewService reviewService,
       NotificationService notificationService,
@@ -34,6 +37,7 @@ public class PurgeWithdrawnService {
     this.jobService = jobService;
     this.memberService = memberService;
     this.jobOfferService = jobOfferService;
+    this.favoriteWorkerService = favoriteWorkerService;
     this.seekerPostService = seekerPostService;
     this.reviewService = reviewService;
     this.notificationService = notificationService;
@@ -47,6 +51,7 @@ public class PurgeWithdrawnService {
       return false;
     }
     jobOfferService.clearMessagesOf(memberId);
+    favoriteWorkerService.deleteOf(memberId);
     jobService.clearPosts(postIds);
     jobService.clearQuestionsOf(memberId);
     seekerPostService.clearIntroOf(memberId);

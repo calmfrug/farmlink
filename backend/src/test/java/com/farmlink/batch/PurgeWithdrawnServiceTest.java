@@ -13,6 +13,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.review.service.ReviewService;
+import com.farmlink.seeker.service.FavoriteWorkerService;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.seeker.service.SeekerPostService;
 import java.time.LocalDate;
@@ -29,6 +30,7 @@ class PurgeWithdrawnServiceTest {
   private final JobService jobService = mock(JobService.class);
   private final MemberService memberService = mock(MemberService.class);
   private final JobOfferService jobOfferService = mock(JobOfferService.class);
+  private final FavoriteWorkerService favoriteWorkerService = mock(FavoriteWorkerService.class);
   private final SeekerPostService seekerPostService = mock(SeekerPostService.class);
   private final ReviewService reviewService = mock(ReviewService.class);
   private final NotificationService notificationService = mock(NotificationService.class);
@@ -39,6 +41,7 @@ class PurgeWithdrawnServiceTest {
           jobService,
           memberService,
           jobOfferService,
+          favoriteWorkerService,
           seekerPostService,
           reviewService,
           notificationService,
@@ -59,6 +62,7 @@ class PurgeWithdrawnServiceTest {
             jobService,
             memberService,
             jobOfferService,
+            favoriteWorkerService,
             seekerPostService,
             reviewService,
             notificationService,
@@ -66,6 +70,7 @@ class PurgeWithdrawnServiceTest {
     order.verify(jobService).lockPostsOfPoster(MEMBER_ID);
     order.verify(memberService).lockForPurge(MEMBER_ID, TARGET_DATE);
     order.verify(jobOfferService).clearMessagesOf(MEMBER_ID);
+    order.verify(favoriteWorkerService).deleteOf(MEMBER_ID);
     order.verify(jobService).clearPosts(postIds);
     order.verify(jobService).clearQuestionsOf(MEMBER_ID);
     order.verify(seekerPostService).clearIntroOf(MEMBER_ID);
@@ -85,6 +90,7 @@ class PurgeWithdrawnServiceTest {
 
     assertThat(purged).isFalse();
     verify(jobOfferService, never()).clearMessagesOf(MEMBER_ID);
+    verify(favoriteWorkerService, never()).deleteOf(MEMBER_ID);
     verify(jobService, never()).clearPosts(List.of(11L));
     verify(jobService, never()).clearQuestionsOf(MEMBER_ID);
     verify(seekerPostService, never()).clearIntroOf(MEMBER_ID);

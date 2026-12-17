@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.seeker.mapper.FavoriteWorkerMapper">
+
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
+    INSERT INTO favorite_worker (poster_id, worker_id, created_at)
+    VALUES (#{posterId}, #{workerId}, #{createdAt})
+  </insert>
+
+  <sql id="activeBlockCondition">
+    b.released_at IS NULL
+    AND b.member_low_id = LEAST(${a}, ${b})
+    AND b.member_high_id = GREATEST(${a}, ${b})
+  </sql>
+
+  <sql id="rowColumns">
+    m.id AS worker_id, m.name AS worker_name, m.grade_code AS worker_grade_code,
+    m.status AS worker_status,
+    <include refid="com.farmlink.member.mapper.MemberMapper.ratingSumOf"><property name="memberId" value="m.id"/></include> AS worker_rating_sum,
+    <include refid="com.farmlink.member.mapper.MemberMapper.reviewCountOf"><property name="memberId" value="m.id"/></include> AS worker_review_count,
+    (<include refid="com.farmlink.member.mapper.MemberMapper.completedAsWorkerOf"><property name="memberId" value="m.id"/></include> + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterOf"><property name="memberId" value="m.id"/></include>) AS worker_completed_count,
+    <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS worker_no_show_count90d,
+    (SELECT COUNT(*) FROM job_application ja
+     JOIN job_post jp ON jp.id = ja.job_post_id
+     WHERE jp.poster_id = fw.poster_id AND ja.applicant_id = fw.worker_id
+       AND ja.status = 'COMPLETED') AS together_count,
+    (SELECT DATE(MAX(ja.finished_at)) FROM job_application ja
+     JOIN job_post jp ON jp.id = ja.job_post_id
+     WHERE jp.poster_id = fw.poster_id AND ja.applicant_id = fw.worker_id
+       AND ja.status = 'COMPLETED') AS last_worked_on,
+    fw.created_at AS favorited_at
+  </sql>
+
+  <select id="findRowById" resultType="com.farmlink.seeker.domain.FavoriteWorkerRow">
+    SELECT <include refid="rowColumns"/>
+    FROM favorite_worker fw
+    JOIN member m ON m.id = fw.worker_id
+    WHERE fw.id = #{id}
+  </select>
+
+  <sql id="listWhere">
+    WHERE fw.poster_id = #{posterId}
+      AND NOT EXISTS (
+        SELECT 1 FROM member_block b
+        WHERE <include refid="activeBlockCondition">
+          <property name="a" value="fw.poster_id"/>
+          <property name="b" value="fw.worker_id"/>
+        </include>)
+  </sql>
+
+  <select id="findRows" resultType="com.farmlink.seeker.domain.FavoriteWorkerRow">
+    SELECT <include refid="rowColumns"/>
+    FROM favorite_worker fw
+    JOIN member m ON m.id = fw.worker_id
+    <include refid="listWhere"/>
+    ORDER BY fw.created_at DESC, fw.id DESC
+    LIMIT #{limit} OFFSET #{offset}
+  </select>
+
+  <select id="countRows" resultType="long">
+    SELECT COUNT(*) FROM favorite_worker fw
+    <include refid="listWhere"/>
+  </select>
+
+  <select id="existsCompletedApplication" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_application ja
+      JOIN job_post jp ON jp.id = ja.job_post_id
+      WHERE jp.poster_id = #{posterId} AND ja.applicant_id = #{workerId}
+        AND ja.status = 'COMPLETED')
+  </select>
+
+  <select id="findId" resultType="long">
+    SELECT id FROM favorite_worker
+    WHERE poster_id = #{posterId} AND worker_id = #{workerId}
+  </select>
+
+  <delete id="deleteById">
+    DELETE FROM favorite_worker WHERE id = #{id}
+  </delete>
+
+  <select id="findIdsByMember" resultType="long">
+    SELECT id FROM favorite_worker
+    WHERE poster_id = #{memberId} OR worker_id = #{memberId}
+    ORDER BY id
+  </select>
+
+  <select id="findMember" resultType="com.farmlink.member.domain.MemberLock">
+    SELECT id, member_type, status FROM member WHERE id = #{id}
+  </select>
+
+  <select id="existsFavorite" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM favorite_worker
+      WHERE poster_id = #{posterId} AND worker_id = #{workerId})
+  </select>
+
+  <select id="existsActiveBlock" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM member_block b
+      WHERE <include refid="activeBlockCondition">
+        <property name="a" value="#{posterId}"/>
+        <property name="b" value="#{workerId}"/>
+      </include>)
+  </select>
+</mapper>

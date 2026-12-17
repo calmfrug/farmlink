@@ -312,6 +312,35 @@ class PurgeWithdrawnBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[PRV-04] Given 탈퇴 30일이 지난 회원이 구인자·작업자로 담긴 favorite_worker 행, When PURGE_WITHDRAWN 실행, Then 두 행이 없고 무관한 행은 그대로다")
+  void deletesFavoriteWorkerRowsOfWithdrawnMember() {
+    long target = withdrawn("pwb-t12-target@farm.com");
+    long poster = active("pwb-t12-poster@farm.com");
+    long worker = active("pwb-t12-worker@farm.com");
+    long asPoster = favorite(target, worker);
+    long asWorker = favorite(poster, target);
+    long unrelated = favorite(poster, worker);
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(asPoster).isNotEqualTo(asWorker);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM favorite_worker WHERE poster_id IN (?, ?, ?)"
+                    + " OR worker_id IN (?, ?, ?) ORDER BY id",
+                Long.class,
+                target,
+                poster,
+                worker,
+                target,
+                poster,
+                worker))
+        .containsExactly(unrelated);
+  }
+
+  @Test
+  @DisplayName(
       "[PRV-04] Given 탈퇴 회원의 정산·지원·근무, 신고·차단·노쇼 이의의 사유, password 해시, When 실행, Then 모든 행과 해시가 실행 전과 같다")
   void preservesRetainedRowsAndPasswordHash() {
     long target = withdrawn("pwb-t6@farm.com");
@@ -663,6 +692,19 @@ class PurgeWithdrawnBatchTest extends SpyBeansIntegrationTestBase {
         NOW);
   }
 
+  private long favorite(long posterId, long workerId) {
+    jdbc.update(
+        "INSERT INTO favorite_worker (poster_id, worker_id, created_at) VALUES (?, ?, ?)",
+        posterId,
+        workerId,
+        NOW);
+    return jdbc.queryForObject(
+        "SELECT id FROM favorite_worker WHERE poster_id = ? AND worker_id = ?",
+        Long.class,
+        posterId,
+        workerId);
+  }
+
   private int count(String table, long memberId) {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM " + table + " WHERE member_id = ?", Integer.class, memberId);
@@ -805,6 +847,12 @@ class PurgeWithdrawnBatchTest extends SpyBeansIntegrationTestBase {
         "DELETE FROM member_history WHERE member_id IN ("
             + inIds
             + ") OR admin_id IN ("
+            + inIds
+            + ")");
+    jdbc.update(
+        "DELETE FROM favorite_worker WHERE poster_id IN ("
+            + inIds
+            + ") OR worker_id IN ("
             + inIds
             + ")");
     jdbc.update("DELETE FROM member WHERE id IN (" + inIds + ")");
