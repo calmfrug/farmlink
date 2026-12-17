@@ -944,7 +944,6 @@ describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
     const region = document.getElementById(toggle.getAttribute('aria-controls') ?? '');
     expect(region).not.toBeNull();
     expect(region).toHaveAttribute('hidden');
-    expect(screen.getByRole('group', { name: '필터', hidden: true })).toBe(region);
     expect(screen.getByRole('searchbox', { name: '검색어' })).toBeVisible();
     expect(screen.getByRole('button', { name: '검색' })).toBeVisible();
     expect(screen.queryByRole('combobox', { name: '검색 범위' })).toBeNull();
@@ -963,6 +962,7 @@ describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
     const toggle = await openFilters(user);
 
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('group', { name: '필터' })).toBeVisible();
     expect(document.getElementById(toggle.getAttribute('aria-controls') ?? '')).not.toHaveAttribute(
       'hidden',
     );
