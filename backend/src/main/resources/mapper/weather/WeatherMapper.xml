@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.farmlink.weather.mapper.WeatherMapper">
+
+  <insert id="upsertAll">
+    INSERT INTO weather_forecast (
+      nx, ny, fcst_at, base_at, tmp, pop, pty, sky, wsd, pcp, sno, fetched_at
+    )
+    VALUES
+    <foreach collection="rows" item="row" separator=",">
+      (#{row.nx}, #{row.ny}, #{row.fcstAt}, #{row.baseAt}, #{row.tmp}, #{row.pop},
+       #{row.pty}, #{row.sky}, #{row.wsd}, #{row.pcp}, #{row.sno}, #{row.fetchedAt})
+    </foreach>
+    AS new
+    ON DUPLICATE KEY UPDATE
+      tmp = IF(new.base_at &gt;= weather_forecast.base_at, new.tmp, weather_forecast.tmp),
+      pop = IF(new.base_at &gt;= weather_forecast.base_at, new.pop, weather_forecast.pop),
+      pty = IF(new.base_at &gt;= weather_forecast.base_at, new.pty, weather_forecast.pty),
+      sky = IF(new.base_at &gt;= weather_forecast.base_at, new.sky, weather_forecast.sky),
+      wsd = IF(new.base_at &gt;= weather_forecast.base_at, new.wsd, weather_forecast.wsd),
+      pcp = IF(new.base_at &gt;= weather_forecast.base_at, new.pcp, weather_forecast.pcp),
+      sno = IF(new.base_at &gt;= weather_forecast.base_at, new.sno, weather_forecast.sno),
+      fetched_at = IF(new.base_at &gt;= weather_forecast.base_at, new.fetched_at, weather_forecast.fetched_at),
+      base_at = IF(new.base_at &gt;= weather_forecast.base_at, new.base_at, weather_forecast.base_at)
+  </insert>
+
+  <select id="findLatestBaseAt" resultType="java.time.LocalDateTime">
+    SELECT MAX(base_at)
+    FROM weather_forecast
+    WHERE nx = #{nx} AND ny = #{ny}
+  </select>
+</mapper>
