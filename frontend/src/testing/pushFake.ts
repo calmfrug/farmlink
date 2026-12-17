@@ -13,6 +13,8 @@ export type PushFake = {
   keys: { p256dh: string; auth: string };
   subscription: FakePushSubscription | null;
   unsubscribeFails: boolean;
+  unsubscribeGate: Promise<void> | null;
+  getSubscriptionGate: Promise<void> | null;
   calls: {
     requestPermission: number;
     register: number;
@@ -55,6 +57,8 @@ export function installPushFake(options: PushFakeOptions = {}): PushFake {
     keys: options.keys ?? DEFAULT_KEYS,
     subscription: null,
     unsubscribeFails: false,
+    unsubscribeGate: null,
+    getSubscriptionGate: null,
     calls: {
       requestPermission: 0,
       register: 0,
@@ -81,13 +85,19 @@ export function installPushFake(options: PushFakeOptions = {}): PushFake {
       toJSON: () => ({ endpoint, keys: { ...keys } }),
       unsubscribe: () => {
         fake.calls.unsubscribe += 1;
-        if (fake.unsubscribeFails) {
-          return Promise.reject(new Error('브라우저 구독 해지 실패'));
+        const finish = (): Promise<boolean> => {
+          if (fake.unsubscribeFails) {
+            return Promise.reject(new Error('브라우저 구독 해지 실패'));
+          }
+          if (fake.subscription === subscription) {
+            fake.subscription = null;
+          }
+          return Promise.resolve(true);
+        };
+        if (fake.unsubscribeGate !== null) {
+          return fake.unsubscribeGate.then(finish);
         }
-        if (fake.subscription === subscription) {
-          fake.subscription = null;
-        }
-        return Promise.resolve(true);
+        return finish();
       },
     };
     return subscription;
@@ -96,6 +106,9 @@ export function installPushFake(options: PushFakeOptions = {}): PushFake {
     pushManager: {
       getSubscription: () => {
         fake.calls.getSubscription += 1;
+        if (fake.getSubscriptionGate !== null) {
+          return fake.getSubscriptionGate.then(() => fake.subscription);
+        }
         return Promise.resolve(fake.subscription);
       },
       subscribe: (subscribeOptions: PushSubscriptionOptionsInit) => {

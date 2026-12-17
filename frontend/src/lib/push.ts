@@ -50,12 +50,55 @@ export function getDevicePushSubscription(): Promise<PushSubscription | null> {
   return readRegistrationSubscription();
 }
 
+let pendingRelease: Promise<boolean> | null = null;
+
+async function releaseSubscription(memberId: number, isCurrent: () => boolean): Promise<boolean> {
+  try {
+    const subscription = await getDevicePushSubscription();
+    if (!isCurrent()) {
+      return false;
+    }
+    if (subscription === null) {
+      return false;
+    }
+    if (readPushMemberId() === String(memberId)) {
+      return false;
+    }
+    await unsubscribePush(subscription).catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function releaseOtherMemberSubscription(
+  memberId: number,
+  isCurrent: () => boolean,
+): Promise<boolean> {
+  const previous = pendingRelease;
+  const task = (
+    previous === null
+      ? releaseSubscription(memberId, isCurrent)
+      : previous.then(() => releaseSubscription(memberId, isCurrent))
+  ).catch(() => false);
+  pendingRelease = task;
+  void task.then(() => {
+    if (pendingRelease === task) {
+      pendingRelease = null;
+    }
+  });
+  return task;
+}
+
 export async function subscribePush(
   publicKey: string,
   memberId: number,
 ): Promise<PushSubscription> {
   await navigator.serviceWorker.register('/sw.js');
   const registration = await navigator.serviceWorker.ready;
+  while (pendingRelease !== null) {
+    await pendingRelease;
+  }
   const subscription = await registration.pushManager.subscribe({
     userVisibleOnly: true,
     applicationServerKey: publicKey,

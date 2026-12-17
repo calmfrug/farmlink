@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { pushDeviceQueryKey } from '../api/hooks/usePushSettings';
 import { useAuth } from '../auth/useAuth';
-import { getDevicePushSubscription, readPushMemberId, unsubscribePush } from './push';
+import { releaseOtherMemberSubscription } from './push';
 import { pushSupport } from './pushSupport';
 
 export function useServiceWorker() {
@@ -25,24 +25,12 @@ export function usePushSubscriptionOwnerCleanup() {
       return;
     }
     let active = true;
-    async function cleanup(): Promise<void> {
-      try {
-        const subscription = await getDevicePushSubscription();
-        if (subscription === null) {
-          return;
-        }
-        if (readPushMemberId() === String(memberId)) {
-          return;
-        }
-        await unsubscribePush(subscription).catch(() => undefined);
-        if (active) {
-          await client.invalidateQueries({ queryKey: pushDeviceQueryKey }).catch(() => undefined);
-        }
-      } catch {
-        return;
+    void releaseOtherMemberSubscription(memberId, () => active).then((attempted) => {
+      if (attempted && active) {
+        return client.invalidateQueries({ queryKey: pushDeviceQueryKey }).catch(() => undefined);
       }
-    }
-    void cleanup();
+      return undefined;
+    });
     return () => {
       active = false;
     };

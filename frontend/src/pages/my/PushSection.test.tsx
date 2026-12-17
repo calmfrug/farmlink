@@ -580,6 +580,37 @@ describe('다른 회원의 푸시 구독 정리', () => {
     expect(sent).toEqual([]);
   });
 
+  it('[NOT-03] Given 다른 회원의 구독 해지가 끝나지 않음, When 스위치를 켜면, Then 해지가 끝날 때까지 subscribe를 부르지 않고 끝난 뒤 새 구독과 새 회원 id를 남긴다', async () => {
+    const fake = installPushFake({ subscribed: true, ownerId: 2 });
+    let finishUnsubscribe: () => void = () => undefined;
+    fake.unsubscribeGate = new Promise<void>((resolve) => {
+      finishUnsubscribe = resolve;
+    });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(fake.calls.unsubscribe).toBe(1));
+    const registersBefore = fake.calls.register;
+
+    await user.click(push);
+    await waitFor(() => expect(fake.calls.register).toBe(registersBefore + 1));
+    for (let index = 0; index < 5; index++) {
+      await Promise.resolve();
+    }
+    try {
+      expect(fake.calls.subscribe).toBe(0);
+    } finally {
+      finishUnsubscribe();
+    }
+
+    expect(await screen.findByText('푸시 알림을 켰어요')).toBeVisible();
+    await waitFor(() => expect(fake.calls.subscribe).toBe(1));
+    expect(fake.subscription).not.toBeNull();
+    expect(localStorage.getItem('push.memberId')).toBe('1');
+  });
+
   it('[NOT-03] Given 비로그인 상태이고 이전 회원의 구독이 있으면, When 렌더, Then 구독을 그대로 둔다', async () => {
     const fake = installPushFake({ subscribed: true, ownerId: 2 });
     renderAt({ path: '/', session: 'guest', routes: <AppRoutes /> });
