@@ -18,12 +18,12 @@ describe('AppRoutes', () => {
     vi.unstubAllGlobals();
   });
 
-  it.each<[Session, string[], string]>([
-    ['USER', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부'], '/my'],
-    ['ADMIN', ['관리자'], '/admin'],
+  it.each<[Session, string[]]>([
+    ['USER', ['일자리 찾기', '작업자 찾기', '공고 등록', '알림', '김농부']],
+    ['ADMIN', ['관리자']],
   ])(
-    '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 다른 화면과 같은 상단 바 %j로 그리고 가입 버튼 대신 %s로 가는 [내 화면으로]가 있다',
-    async (session, menu, home) => {
+    '(ID 없음) Given %s, When / 진입, Then 이동하지 않고 랜딩을 다른 화면과 같은 상단 바 %j로 그리고 가입하기와 [내 화면으로]가 없다',
+    async (session, menu) => {
       enter('/', session);
 
       expect(await screen.findByRole('heading', { level: 1 })).toBeVisible();
@@ -32,8 +32,7 @@ describe('AppRoutes', () => {
       expect(currentLocation()).toBe('/');
       const main = within(screen.getByRole('main'));
       expect(main.queryByRole('link', { name: '가입하기' })).toBeNull();
-      const entries = main.getAllByRole('link', { name: '내 화면으로' });
-      expect(entries.map((link) => link.getAttribute('href'))).toEqual([home, home]);
+      expect(main.queryByRole('link', { name: '내 화면으로' })).toBeNull();
     },
   );
 

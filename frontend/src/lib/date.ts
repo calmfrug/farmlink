@@ -50,3 +50,10 @@ export function formatMonthDay(isoDate: string): string {
 export function formatMonthDays(isoDates: readonly string[]): string {
   return isoDates.map(formatMonthDay).join(', ');
 }
+
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'] as const;
+
+export function weekdayOf(isoDate: string): string {
+  const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
+  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()] ?? '';
+}

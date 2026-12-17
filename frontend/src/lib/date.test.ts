@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { formatDate, formatDateTime, formatTime, todayKst } from './date';
+import { formatDate, formatDateTime, formatTime, todayKst, weekdayOf } from './date';
 
 describe('todayKst', () => {
   afterEach(() => {
@@ -18,6 +18,14 @@ describe('todayKst', () => {
     vi.setSystemTime(new Date('2026-12-07T14:59:00Z'));
 
     expect(todayKst()).toBe('2026-12-07');
+  });
+});
+
+describe('weekdayOf', () => {
+  it('(ID 없음) Given KST 날짜 문자열, When weekdayOf, Then 시간대와 관계없이 요일을 돌려준다', () => {
+    expect(weekdayOf('2026-12-19')).toBe('토');
+    expect(weekdayOf('2026-12-20')).toBe('일');
+    expect(weekdayOf('2026-12-21')).toBe('월');
   });
 });
 
