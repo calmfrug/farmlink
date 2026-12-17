@@ -30,8 +30,14 @@ export const farmlinkTheme = defineTheme({
   },
   components: {
     section: {
-      'variant:green': { backgroundColor: 'var(--color-background-green)' },
-      'variant:accent': { backgroundColor: 'var(--color-accent)' },
+      'variant:green': {
+        backgroundColor: 'var(--color-background-green)',
+        borderRadius: 'var(--radius-inner)',
+      },
+      'variant:accent': {
+        backgroundColor: 'var(--color-accent)',
+        borderRadius: 'var(--radius-inner)',
+      },
     },
     'top-nav-item': {
       selected: {

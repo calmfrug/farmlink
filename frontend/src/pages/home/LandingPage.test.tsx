@@ -1,123 +1,128 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { json, renderAt, requestsOf } from '../../testing/session';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ApiHandler } from '../../testing/session';
+import { currentLocation, json, renderAt, requestsOf } from '../../testing/session';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { pickOption } from '../jobs/testHelpers';
 
-const HERO_TITLE = '일손이 필요한 농가와 일하고 싶은 사람을 잇다';
+const HERO_TITLE = '언제, 어디서 일할까요?';
 
-async function renderLanding() {
-  const rendered = renderAt({ path: '/', session: 'guest', routes: <AppRoutes /> });
+const REGION_CODES = [{ code: '47', codeName: '경북' }];
+const CROP_CODES = [{ code: 'FRUIT', codeName: '과수' }];
+const WORK_TYPE_CODES = [{ code: 'HARVEST', codeName: '수확' }];
+
+function openJob(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 101,
+    title: '사과 수확 일손 구합니다',
+    regionCode: '47',
+    regionName: '경북',
+    cropCode: 'FRUIT',
+    cropName: '과수',
+    workTypeCode: 'HARVEST',
+    workTypeName: '수확',
+    workDetail: '사과 수확',
+    firstWorkDate: '2026-12-19',
+    lastWorkDate: '2026-12-21',
+    workDayCount: 3,
+    dailyWage: 130000,
+    headcount: 3,
+    remainingHeadcount: 2,
+    status: 'OPEN',
+    posterId: 12,
+    posterName: '김농부',
+    posterGradeCode: 'GOOD',
+    posterAvgRating: 4.6,
+    thumbnailFileId: 55,
+    createdAt: '2026-12-10T09:40:00+09:00',
+    ...overrides,
+  };
+}
+
+function page(content: unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 10,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
+const ERROR_BODY = { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] };
+
+type HandlerOptions = {
+  jobs?: unknown[];
+  jobsStatus?: number;
+  codesStatus?: number;
+};
+
+function landingHandler({
+  jobs = [openJob()],
+  jobsStatus = 200,
+  codesStatus = 200,
+}: HandlerOptions = {}): ApiHandler {
+  return ({ method, url }) => {
+    if (method !== 'GET') {
+      return undefined;
+    }
+    if (url === '/api/codes/REGION') {
+      return Promise.resolve(
+        codesStatus === 200 ? json(200, REGION_CODES) : json(codesStatus, ERROR_BODY),
+      );
+    }
+    if (url === '/api/codes/CROP') {
+      return Promise.resolve(
+        codesStatus === 200 ? json(200, CROP_CODES) : json(codesStatus, ERROR_BODY),
+      );
+    }
+    if (url === '/api/codes/WORK_TYPE') {
+      return Promise.resolve(json(200, WORK_TYPE_CODES));
+    }
+    if (url.startsWith('/api/jobs?')) {
+      return Promise.resolve(
+        jobsStatus === 200 ? json(200, page(jobs)) : json(jobsStatus, ERROR_BODY),
+      );
+    }
+    return undefined;
+  };
+}
+
+async function renderLanding(options: HandlerOptions = {}) {
+  const rendered = renderAt({
+    path: '/',
+    session: 'guest',
+    routes: <AppRoutes />,
+    handle: landingHandler(options),
+  });
   const heading = await screen.findByRole('heading', { level: 1 });
   return { ...rendered, heading };
 }
 
-function stubIntersectionObserver() {
-  const observed: Element[] = [];
-  vi.stubGlobal(
-    'IntersectionObserver',
-    class {
-      observe(element: Element) {
-        observed.push(element);
-      }
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-  return observed;
-}
-
-function stubObservers() {
-  const observers: FakeObserver[] = [];
-  class FakeObserver implements IntersectionObserver {
-    readonly root = null;
-    readonly rootMargin = '';
-    readonly scrollMargin = '';
-    readonly thresholds: readonly number[] = [];
-    target: Element | null = null;
-    disconnected = false;
-    constructor(private readonly callback: IntersectionObserverCallback) {
-      observers.push(this);
-    }
-    observe(target: Element) {
-      this.target = target;
-    }
-    unobserve() {}
-    disconnect() {
-      this.disconnected = true;
-    }
-    takeRecords() {
-      return [];
-    }
-    fire(isIntersecting: boolean) {
-      const { target } = this;
-      if (target === null) {
-        return;
-      }
-      const rect = target.getBoundingClientRect();
-      act(() =>
-        this.callback(
-          [
-            {
-              target,
-              isIntersecting,
-              intersectionRatio: isIntersecting ? 1 : 0,
-              time: 0,
-              rootBounds: null,
-              boundingClientRect: rect,
-              intersectionRect: rect,
-            },
-          ],
-          this,
-        ),
-      );
-    }
+function listItemOf(link: HTMLElement): HTMLElement {
+  const item = link.closest('li');
+  if (!(item instanceof HTMLElement)) {
+    throw new Error('공고 링크가 목록 항목 안에 없습니다.');
   }
-  vi.stubGlobal('IntersectionObserver', FakeObserver);
-  return observers;
+  return item;
 }
 
-function hiddenWrappers(main: HTMLElement) {
-  return Array.from(main.querySelectorAll<HTMLElement>('*')).filter(
-    (node) => node.style.opacity === '0',
-  );
-}
-
-function stubReducedMotion(isReduced: boolean) {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: isReduced && query.includes('prefers-reduced-motion'),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
-
-function stubNarrowScreen() {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: query.includes('max-width'),
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-}
-
-function hiddenAncestors(main: HTMLElement) {
-  const found = new Set<HTMLElement>();
-  for (const preview of main.querySelectorAll('[aria-hidden="true"]')) {
-    for (
-      let node = preview.parentElement;
-      node !== null && node !== main;
-      node = node.parentElement
-    ) {
-      if (node.style.opacity === '0') {
-        found.add(node);
-      }
-    }
-  }
-  return found;
+function jobLinksIn(region: HTMLElement): string[] {
+  return within(region)
+    .getAllByRole('link')
+    .map((link) => link.getAttribute('href') ?? '')
+    .filter((href) => href.startsWith('/jobs/'));
 }
 
 describe('LandingPage', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-17T03:00:00Z'));
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -125,6 +130,7 @@ describe('LandingPage', () => {
     const { heading } = await renderLanding();
 
     expect(heading).toHaveTextContent(HERO_TITLE);
+    expect(screen.getByText('농가의 일자리를 지역과 날짜로 찾아요.')).toBeVisible();
     const nav = await screen.findByRole('navigation', { name: '주 메뉴' });
     await waitFor(() =>
       expect(Array.from(nav.querySelectorAll('a'), (a) => a.textContent)).toEqual([
@@ -136,120 +142,294 @@ describe('LandingPage', () => {
     );
   });
 
-  it('(ID 없음) Given 랜딩, When 렌더, Then 주 버튼은 공고 둘러보기와 마지막 안내의 가입하기이고 이동 링크가 4.1 표대로다', async () => {
+  it('(ID 없음) Given 랜딩, When 렌더, Then 4.1 문구와 h2 순서대로이고 주 버튼은 [공고 찾기] 하나다', async () => {
     await renderLanding();
     const main = screen.getByRole('main');
+    await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
 
-    const hero = within(screen.getByRole('region', { name: '첫 화면' }));
-    const browse = hero.getByRole('link', { name: '공고 둘러보기' });
-    expect(browse).toHaveAttribute('href', '/jobs');
-    const signups = within(main).getAllByRole('link', { name: '가입하기' });
-    expect(signups.map((link) => link.getAttribute('href'))).toEqual(['/signup', '/signup']);
-    expect(hero.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      '공고 둘러보기',
-      '가입하기',
-    ]);
-    const closing = within(screen.getByRole('region', { name: /일손을 구하거나/ }));
-    expect(closing.getAllByRole('link').map((link) => link.textContent)).toEqual(['가입하기']);
-    expect(browse).toHaveAttribute('data-variant', 'primary');
-    expect(hero.getByRole('link', { name: '가입하기' })).not.toHaveAttribute('data-variant');
-    expect(closing.getByRole('link', { name: '가입하기' })).toHaveAttribute(
-      'data-variant',
-      'primary',
-    );
-    expect(within(main).queryAllByRole('button')).toEqual([]);
-    expect(within(main).queryByRole('link', { name: '로그인' })).toBeNull();
-    for (const preview of main.querySelectorAll('[aria-hidden="true"]')) {
-      expect(preview.querySelector('a, button')).toBeNull();
-    }
-  });
-
-  it('(ID 없음) Given me가 401, When / 렌더, Then 히어로 h1과 섹션 h2가 4.1 문구와 순서대로다', async () => {
-    const { heading } = await renderLanding();
-
-    expect(heading.textContent?.replace(/\s+/g, ' ').trim()).toBe(HERO_TITLE);
+    expect(screen.getByRole('search', { name: '공고 찾기' })).toBeVisible();
     const titles = screen
       .getAllByRole('heading', { level: 2 })
       .map((title) => title.textContent?.replace(/\s+/g, ' ').trim());
     expect(titles).toEqual([
-      '공고는 바로 게시',
-      '가까운 농가 일을 골라 지원',
-      '일손을 구하거나 일을 찾는다',
+      '작업일이 가까운 공고',
+      '12월은 감귤, 딸기 수확철이에요',
+      '일한 날과 받을 돈을 한 표에서 봐요',
+      '일손이 필요한 농가라면',
     ]);
-    const main = screen.getByRole('main');
-    for (const text of ['일손 구하기', '일 찾기', '01', '02', '03']) {
-      expect(within(main).getByText(text)).toBeInTheDocument();
-    }
-    const closing = within(screen.getByRole('region', { name: /일손을 구하거나/ }));
-    for (const text of ['서로 상생하는 농촌 팜링크가 도와드려요.', '출근 기록', '정산 내역']) {
-      expect(closing.getByText(text)).toBeInTheDocument();
-    }
-    expect(within(main).getByText('화면 속 공고와 금액은 예시예요.')).toBeInTheDocument();
-    expect(screen.getByText('farmlink는 포트폴리오용 데모 서비스예요.')).toBeInTheDocument();
+    const jobs = within(screen.getByRole('region', { name: '작업일이 가까운 공고' }));
+    expect(jobs.getByRole('link', { name: '공고 모두 보기' })).toHaveAttribute('href', '/jobs');
+    const calendar = within(screen.getByRole('region', { name: '12월은 감귤, 딸기 수확철이에요' }));
+    expect(calendar.getByText('작물 이름을 누르면 공고를 찾아요.')).toBeVisible();
+    expect(calendar.getByText('시기는 지역과 품종에 따라 달라요. 자료: 농촌진흥청')).toBeVisible();
+    const work = within(screen.getByRole('region', { name: '일한 날과 받을 돈을 한 표에서 봐요' }));
+    expect(work.getByText('출근한 날의 일당을 더해 정산해요.')).toBeVisible();
+    expect(work.getByText('표의 날짜와 금액은 예시예요.')).toBeVisible();
+    const poster = within(screen.getByRole('region', { name: '일손이 필요한 농가라면' }));
+    expect(poster.getByText('작업일, 일당, 인원을 적으면 공고가 바로 올라가요.')).toBeVisible();
+    const register = poster.getByRole('link', { name: '공고 등록하기' });
+    expect(register).toHaveAttribute('href', '/jobs/new');
+    expect(register).not.toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByText('farmlink는 포트폴리오용 데모 서비스예요.')).toBeVisible();
+
+    const primary = main.querySelectorAll('[data-variant="primary"]');
+    expect(primary).toHaveLength(1);
+    expect(primary[0]).toHaveTextContent('공고 찾기');
+    expect(within(main).queryByRole('link', { name: '가입하기' })).toBeNull();
+    expect(within(main).queryByRole('link', { name: '내 화면으로' })).toBeNull();
   });
 
-  it('(ID 없음) Given 랜딩, When 렌더, Then 구인자 섹션은 공고 등록하기(/jobs/new), 작업자 섹션은 공고 둘러보기(/jobs) 글자 링크를 가진다', async () => {
-    await renderLanding();
-
-    const poster = within(screen.getByRole('region', { name: '공고는 바로 게시' }));
-    expect(poster.getByRole('link', { name: '공고 등록하기' })).toHaveAttribute(
-      'href',
-      '/jobs/new',
-    );
-    const worker = within(screen.getByRole('region', { name: '가까운 농가 일을 골라 지원' }));
-    expect(worker.getByRole('link', { name: '공고 둘러보기' })).toHaveAttribute('href', '/jobs');
-  });
-
-  it('(ID 없음) Given 넓은 화면, When / 렌더, Then 구인자 섹션 설명 두 문장이 서로 다른 줄이다', async () => {
-    await renderLanding();
-
-    const poster = within(screen.getByRole('region', { name: '공고는 바로 게시' }));
-    expect(poster.getByText('작업일, 일당, 인원을 적어요.')).toBeInTheDocument();
-    expect(poster.getByText('지원자의 평점과 노쇼 기록을 보고 수락해요.')).toBeInTheDocument();
-  });
-
-  it('(ID 없음) Given 폭 820px 이하, When / 렌더, Then 히어로 예시 블록에 공고 카드가 있고 공고 카드는 한 번만 있다', async () => {
-    stubNarrowScreen();
-    await renderLanding();
-
-    const hero = screen.getByRole('region', { name: '첫 화면' });
-    expect(hero.querySelector('[aria-hidden="true"]')).toHaveTextContent('사과 수확 일손 구합니다');
-    expect(within(screen.getByRole('main')).getAllByText('사과 수확 일손 구합니다')).toHaveLength(
-      1,
-    );
-  });
-
-  it('(ID 없음) Given 랜딩, When 렌더, Then 미리보기가 aria-hidden이고 이미지 요소가 없다', async () => {
-    await renderLanding();
-    const main = screen.getByRole('main');
-
-    const hidden = Array.from(main.querySelectorAll('[aria-hidden="true"]'));
-    const text = hidden.map((element) => element.textContent).join(' ');
-    for (const label of ['2026년 12월', '모집중', '지원하기', '지원했어요', '신청']) {
-      expect(text).toContain(label);
-    }
-    expect(text).not.toContain('승인 대기');
-    expect(main.querySelector('img, picture, video, canvas')).toBeNull();
-  });
-
-  it('[JOB-01] Given 랜딩 페이지, When 구인자 섹션, Then 미리보기 배지가 "모집중"이고 "승인 대기"는 없다', async () => {
-    await renderLanding();
-    const poster = within(screen.getByRole('main'));
-
-    expect(poster.getAllByText('모집중').length).toBeGreaterThan(0);
-    expect(poster.queryByText('승인 대기')).not.toBeInTheDocument();
-    expect(poster.getByText(/공고는 바로 게시/)).toBeInTheDocument();
-  });
-
-  it('(ID 없음) Given 랜딩, When 렌더, Then me와 csrf 밖의 요청을 보내지 않는다', async () => {
+  it('(ID 없음) Given 지역·날짜·품목 선택, When 제출, Then 고른 값만 담아 /jobs로 간다', async () => {
+    const user = userEvent.setup();
     const { fetchMock } = await renderLanding();
 
-    await waitFor(() => expect(requestsOf(fetchMock).length).toBeGreaterThan(0));
+    await pickOption(user, '지역', '경북');
+    fireEvent.change(screen.getByLabelText('작업일'), { target: { value: '2026-12-20' } });
+    await pickOption(user, '품목', '과수');
+    await user.click(screen.getByRole('button', { name: '공고 찾기' }));
 
-    const others = requestsOf(fetchMock).filter(
-      (request) => request !== 'GET /api/members/me' && request !== 'GET /api/auth/csrf',
+    await waitFor(() =>
+      expect(currentLocation()).toBe(
+        '/jobs?regionCode=47&dateFrom=2026-12-20&dateTo=2026-12-20&cropCode=FRUIT',
+      ),
     );
-    expect(others).toEqual([]);
+    expect(requestsOf(fetchMock).some((request) => request.includes('/api/jobs?'))).toBe(true);
+  });
+
+  it('(ID 없음) Given 아무것도 고르지 않음, When 제출, Then /jobs로 간다', async () => {
+    const user = userEvent.setup();
+    await renderLanding();
+
+    await user.click(screen.getByRole('button', { name: '공고 찾기' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
+  it('(ID 없음) Given 코드 조회 실패, When 렌더와 제출, Then 기본 항목만 있고 오류 없이 폼이 제출된다', async () => {
+    const user = userEvent.setup();
+    await renderLanding({ codesStatus: 500 });
+
+    expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('전국');
+    expect(screen.getByRole('combobox', { name: '품목' })).toHaveTextContent('전체');
+    expect(
+      screen.queryAllByRole('alert').filter((element) => element.textContent?.trim() !== ''),
+    ).toEqual([]);
+
+    fireEvent.change(screen.getByLabelText('작업일'), { target: { value: '2026-12-20' } });
+    await user.click(screen.getByRole('button', { name: '공고 찾기' }));
+
+    await waitFor(() =>
+      expect(currentLocation()).toBe('/jobs?dateFrom=2026-12-20&dateTo=2026-12-20'),
+    );
+  });
+
+  it('(ID 없음) Given 공고 목록, When 렌더, Then 요청 조건과 OPEN·남은 자리 필터, 4건 제한이 적용된다', async () => {
+    const jobs = [
+      openJob({ id: 1, title: '공고 1' }),
+      openJob({ id: 2, title: '공고 2' }),
+      openJob({ id: 3, title: '공고 3' }),
+      openJob({ id: 4, title: '공고 4' }),
+      openJob({ id: 5, title: '공고 5' }),
+      openJob({ id: 6, title: '마감 공고', status: 'CLOSED' }),
+      openJob({ id: 7, title: '자리 없는 공고', remainingHeadcount: 0 }),
+    ];
+    const { fetchMock } = await renderLanding({ jobs });
+
+    await screen.findByRole('link', { name: '공고 1' });
+    const region = screen.getByRole('region', { name: '작업일이 가까운 공고' });
+    expect(jobLinksIn(region)).toEqual(['/jobs/1', '/jobs/2', '/jobs/3', '/jobs/4']);
+    expect(screen.queryByRole('link', { name: '공고 5' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '마감 공고' })).toBeNull();
+    expect(screen.queryByRole('link', { name: '자리 없는 공고' })).toBeNull();
+
+    const jobRequests = requestsOf(fetchMock).filter((request) =>
+      request.startsWith('GET /api/jobs?'),
+    );
+    expect(jobRequests).toHaveLength(1);
+    const params = new URLSearchParams(jobRequests[0]?.slice('GET /api/jobs?'.length));
+    expect(Object.fromEntries(params)).toEqual({
+      dateFrom: '2026-12-17',
+      sort: 'workDateAsc',
+      size: '10',
+    });
+  });
+
+  it('(ID 없음) Given 공고 행, When 렌더, Then 날짜·요일·지역·세부 작업·일당·남은 자리·링크가 보인다', async () => {
+    await renderLanding({
+      jobs: [
+        openJob(),
+        openJob({
+          id: 102,
+          title: '배 수확 일손 구합니다',
+          workDetail: null,
+          cropName: '과수',
+          firstWorkDate: '2026-12-20',
+          lastWorkDate: '2026-12-20',
+          workDayCount: 1,
+          dailyWage: 120000,
+          remainingHeadcount: 1,
+        }),
+      ],
+    });
+
+    const first = await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
+    expect(first).toHaveAttribute('href', '/jobs/101');
+    const firstRow = within(listItemOf(first));
+    expect(firstRow.getByText('12/19')).toBeVisible();
+    expect(firstRow.getByText('토요일')).toBeVisible();
+    expect(firstRow.getByText('경북, 사과 수확, 3일')).toBeVisible();
+    expect(firstRow.getByText('130,000원')).toBeVisible();
+    expect(firstRow.getByText('2자리 남음')).toBeVisible();
+
+    const second = await screen.findByRole('link', { name: '배 수확 일손 구합니다' });
+    const secondRow = within(listItemOf(second));
+    expect(secondRow.getByText('12/20')).toBeVisible();
+    expect(secondRow.getByText('일요일')).toBeVisible();
+    expect(secondRow.getByText('경북, 과수')).toBeVisible();
+    expect(secondRow.getByText('120,000원')).toBeVisible();
+    expect(secondRow.getByText('1자리 남음')).toBeVisible();
+  });
+
+  it.each<[string, HandlerOptions]>([
+    ['0건', { jobs: [] }],
+    ['500', { jobs: [], jobsStatus: 500 }],
+  ])(
+    '(ID 없음) Given 공고 %s, When 렌더, Then 공고 구역을 통째로 빼고 나머지 구역은 보인다',
+    async (_label, options) => {
+      await renderLanding(options);
+
+      await waitFor(
+        () =>
+          expect(
+            screen.queryByRole('heading', { name: '작업일이 가까운 공고' }),
+          ).not.toBeInTheDocument(),
+        { timeout: 3000 },
+      );
+      expect(screen.getByRole('heading', { name: HERO_TITLE })).toBeVisible();
+      expect(screen.getByRole('heading', { name: '12월은 감귤, 딸기 수확철이에요' })).toBeVisible();
+      expect(
+        screen.getByRole('heading', { name: '일한 날과 받을 돈을 한 표에서 봐요' }),
+      ).toBeVisible();
+      expect(screen.getByRole('heading', { name: '일손이 필요한 농가라면' })).toBeVisible();
+    },
+  );
+
+  it('(ID 없음) Given 12월, When 농사 달력 렌더, Then 제목·강조 막대·작물 링크·숨긴 시기 글이 4.1 표대로다', async () => {
+    await renderLanding();
+
+    const heading = screen.getByRole('heading', { name: '12월은 감귤, 딸기 수확철이에요' });
+    expect(heading).toBeVisible();
+    const region = screen.getByRole('region', { name: '12월은 감귤, 딸기 수확철이에요' });
+    const links = within(region).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      '감귤',
+      '딸기',
+      '마늘',
+      '양파',
+      '고추',
+      '배',
+    ]);
+    for (const name of ['감귤', '딸기', '마늘', '양파', '고추', '배']) {
+      expect(within(region).getByRole('link', { name })).toHaveAttribute(
+        'href',
+        `/jobs?keyword=${encodeURIComponent(name)}`,
+      );
+    }
+    expect(within(region).getByText('수확 12월~5월')).toBeInTheDocument();
+    expect(within(region).getByText('수확 10월~12월')).toBeInTheDocument();
+    expect(within(region).getByText('수확 5월~6월')).toBeInTheDocument();
+    expect(within(region).getByText('심기 9월~10월')).toBeInTheDocument();
+
+    const accentBars = Array.from(region.querySelectorAll('[data-bar][data-variant="accent"]'));
+    expect(accentBars).toHaveLength(3);
+    for (const bar of accentBars) {
+      expect(bar.querySelector('[data-astryx-media="dark"]')).not.toBeNull();
+    }
+    const greenBars = region.querySelectorAll('[data-bar][data-variant="green"]');
+    expect(greenBars.length).toBeGreaterThan(0);
+    const bars = Array.from(region.querySelectorAll('[data-bar]'));
+    expect(bars.some((bar) => bar.textContent?.trim() === '')).toBe(true);
+    expect(bars.some((bar) => bar.textContent === '수확')).toBe(true);
+    expect(bars.some((bar) => bar.textContent === '심기')).toBe(true);
+  });
+
+  it('(ID 없음) Given 7월, When 농사 달력 렌더, Then 고추만 이번 달 막대다', async () => {
+    vi.setSystemTime(new Date('2026-07-15T03:00:00Z'));
+    await renderLanding();
+
+    const region = screen.getByRole('region', { name: '7월은 고추 수확철이에요' });
+    expect(region).toBeVisible();
+    expect(region.querySelectorAll('[data-bar][data-variant="accent"]')).toHaveLength(1);
+  });
+
+  it('(ID 없음) Given 1월, When 농사 달력 렌더, Then 딸기 막대 두 개가 모두 이번 달 막대다', async () => {
+    vi.setSystemTime(new Date('2026-01-15T03:00:00Z'));
+    await renderLanding();
+
+    const region = screen.getByRole('region', { name: '1월은 딸기 수확철이에요' });
+    expect(region).toBeVisible();
+    expect(region.querySelectorAll('[data-bar][data-variant="accent"]')).toHaveLength(2);
+  });
+
+  it('(ID 없음) Given 근무 기록 예시 표, When 렌더, Then 표가 aria-hidden이고 고정 예시 값이다', async () => {
+    await renderLanding({ jobs: [] });
+    const main = screen.getByRole('main');
+
+    expect(screen.queryByRole('table')).toBeNull();
+    const table = main.querySelector('table');
+    expect(table).not.toBeNull();
+    const hidden = table?.closest('[aria-hidden="true"]');
+    expect(hidden).not.toBeNull();
+    const text = hidden?.textContent ?? '';
+    for (const value of [
+      '날짜',
+      '출근',
+      '일당',
+      '12/19 (토)',
+      '12/20 (일)',
+      '12/21 (월)',
+      '120,000원',
+      '정산',
+      '360,000원',
+    ]) {
+      expect(text).toContain(value);
+    }
+  });
+
+  it('(ID 없음) Given me가 pending, When / 렌더, Then 본문이 바로 보인다', async () => {
+    renderAt({
+      path: '/',
+      session: 'pending',
+      routes: <AppRoutes />,
+      handle: landingHandler({ jobs: [] }),
+    });
+
+    expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(HERO_TITLE);
+    expect(screen.getByRole('search', { name: '공고 찾기' })).toBeVisible();
+  });
+
+  it('(ID 없음) Given 랜딩, When 렌더, Then 요청은 me·csrf·codes 둘·jobs 하나뿐이다', async () => {
+    const { fetchMock } = await renderLanding();
+
+    await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
+    await waitFor(() => expect(requestsOf(fetchMock).length).toBe(5));
+    const requests = requestsOf(fetchMock);
+    const jobsRequests = requests.filter((request) => request.startsWith('GET /api/jobs?'));
+    expect(jobsRequests).toHaveLength(1);
+    const params = new URLSearchParams(jobsRequests[0]?.slice('GET /api/jobs?'.length));
+    expect(Object.fromEntries(params)).toEqual({
+      dateFrom: '2026-12-17',
+      sort: 'workDateAsc',
+      size: '10',
+    });
+    expect(requests.filter((request) => !request.startsWith('GET /api/jobs?')).sort()).toEqual(
+      [
+        'GET /api/auth/csrf',
+        'GET /api/codes/CROP',
+        'GET /api/codes/REGION',
+        'GET /api/members/me',
+      ].sort(),
+    );
   });
 
   it('(ID 없음) Given 처음 me 조회가 500, When / 렌더, Then /jobs로 이동하지 않고 랜딩을 그린다', async () => {
@@ -257,80 +437,17 @@ describe('LandingPage', () => {
       path: '/',
       session: 'guest',
       routes: <AppRoutes />,
-      handle: ({ url }) =>
-        url === '/api/members/me'
-          ? Promise.resolve(json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }))
-          : undefined,
+      handle: ({ url, method }) => {
+        if (method === 'GET' && url === '/api/members/me') {
+          return Promise.resolve(json(500, ERROR_BODY));
+        }
+        return landingHandler({ jobs: [] })({ url, method, body: undefined });
+      },
     });
 
     const heading = await screen.findByRole('heading', { level: 1 }, { timeout: 3000 });
 
     expect(heading).toHaveTextContent(HERO_TITLE);
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
-  });
-
-  it('(ID 없음) Given 모션 줄이기 설정이 없다, When 렌더, Then 예시 화면은 보일 때까지 숨겨 두고 관찰한다', async () => {
-    stubReducedMotion(false);
-    const observed = stubIntersectionObserver();
-    await renderLanding();
-
-    const hidden = hiddenAncestors(screen.getByRole('main'));
-    expect(hidden.size).toBe(3);
-    expect(observed).toEqual(expect.arrayContaining([...hidden]));
-  });
-
-  it('(ID 없음) Given 모션 줄이기 설정, When 렌더, Then 기다리지 않고 바로 보이고 관찰하지 않는다', async () => {
-    stubReducedMotion(true);
-    const observed = stubIntersectionObserver();
-    await renderLanding();
-
-    expect(hiddenAncestors(screen.getByRole('main')).size).toBe(0);
-    expect(observed).toEqual([]);
-  });
-
-  it('(ID 없음) Given IntersectionObserver가 없는 환경, When 렌더, Then 모든 구간이 처음부터 보인다', async () => {
-    stubReducedMotion(false);
-    vi.stubGlobal('IntersectionObserver', undefined);
-    await renderLanding();
-
-    const main = screen.getByRole('main');
-    expect(hiddenWrappers(main)).toHaveLength(0);
-    for (const heading of within(main).getAllByRole('heading', { level: 2 })) {
-      expect(heading).toBeVisible();
-    }
-    expect(within(main).getAllByRole('link', { name: '공고 둘러보기' })[0]).toBeVisible();
-  });
-
-  it('(ID 없음) Given 모션이 켜진 환경, When 구간이 화면에 들어오면, Then 그 구간만 한 번 보이고 관찰을 끊는다', async () => {
-    stubReducedMotion(false);
-    const observers = stubObservers();
-    await renderLanding();
-    const main = screen.getByRole('main');
-
-    const wrappers = hiddenWrappers(main);
-    expect(wrappers).toHaveLength(7);
-    expect(observers.map((observer) => observer.target)).toEqual(wrappers);
-    const real = wrappers.filter(
-      (wrapper) => wrapper.querySelector('[aria-hidden="true"]') === null,
-    );
-    expect(real.length).toBeGreaterThan(0);
-    expect(real.some((wrapper) => wrapper.querySelector('a') !== null)).toBe(true);
-
-    observers[0]?.fire(false);
-    expect(observers[0]?.disconnected).toBe(false);
-    expect(hiddenWrappers(main)).toHaveLength(7);
-
-    for (const observer of observers) {
-      observer.fire(true);
-    }
-
-    await waitFor(() => expect(hiddenWrappers(main)).toHaveLength(0));
-    expect(observers.every((observer) => observer.disconnected)).toBe(true);
-    for (const wrapper of wrappers) {
-      expect(wrapper).toBeVisible();
-    }
-    for (const link of real.flatMap((wrapper) => Array.from(wrapper.querySelectorAll('a')))) {
-      expect(link).toBeVisible();
-    }
   });
 });

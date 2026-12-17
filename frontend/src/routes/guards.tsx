@@ -55,9 +55,5 @@ export function GuestOnly() {
 }
 
 export function Home() {
-  const auth = useAuth();
-  if (auth.status === 'member') {
-    return <LandingPage member={auth.me} />;
-  }
-  return <LandingPage isLoading={auth.status === 'loading'} />;
+  return <LandingPage />;
 }
