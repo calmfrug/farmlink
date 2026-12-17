@@ -208,6 +208,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   private JobService serviceWith(Clock clock) {
     return new JobService(
         mapper,
+        null,
         memberService,
         commonCodeService,
         converter,

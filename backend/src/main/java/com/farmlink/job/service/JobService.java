@@ -34,6 +34,7 @@ import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.dto.JobView;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
+import com.farmlink.job.mapper.JobQuestionMapper;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationType;
@@ -47,6 +48,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
@@ -73,6 +75,7 @@ public class JobService {
   private static final String OFFERED_DELETE_MESSAGE = "응답을 기다리는 제안이 있어서 삭제할 수 없어요. 제안을 철회해 주세요.";
 
   private final JobMapper mapper;
+  private final JobQuestionMapper questionMapper;
   private final MemberService memberService;
   private final CommonCodeService commonCodeService;
   private final JobDetailConverter converter;
@@ -86,6 +89,7 @@ public class JobService {
 
   public JobService(
       JobMapper mapper,
+      JobQuestionMapper questionMapper,
       MemberService memberService,
       CommonCodeService commonCodeService,
       JobDetailConverter converter,
@@ -97,6 +101,7 @@ public class JobService {
       NotificationService notificationService,
       Clock clock) {
     this.mapper = mapper;
+    this.questionMapper = questionMapper;
     this.memberService = memberService;
     this.commonCodeService = commonCodeService;
     this.converter = converter;
@@ -296,6 +301,38 @@ public class JobService {
   @Transactional(propagation = Propagation.MANDATORY)
   public List<Long> idsOfPoster(Long posterId) {
     return mapper.findIdsByPoster(posterId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<Long> lockPostsOfPoster(Long memberId) {
+    List<Long> locked = new ArrayList<>();
+    for (Long postId : mapper.findIdsByPoster(memberId)) {
+      if (mapper.findPostForUpdate(postId) != null) {
+        locked.add(postId);
+      }
+    }
+    return locked;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void clearPosts(Collection<Long> postIds) {
+    if (postIds.isEmpty()) {
+      return;
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<String> storedNames = new ArrayList<>();
+    for (Long postId : postIds) {
+      mapper.clearPost(postId, now);
+      storedNames.addAll(mapper.findStoredNames(postId));
+      mapper.deleteFilesOfPost(postId);
+      questionMapper.findIdsByJob(postId).forEach(questionMapper::clearAnswer);
+    }
+    eventPublisher.publishEvent(new JobFilesDeletedEvent(storedNames));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void clearQuestionsOf(Long memberId) {
+    questionMapper.findIdsByAsker(memberId).forEach(questionMapper::clearContent);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

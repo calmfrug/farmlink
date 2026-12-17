@@ -63,6 +63,7 @@ class JobDeleteServiceTest {
     service =
         new JobService(
             mapper,
+            null,
             mock(MemberService.class),
             mock(CommonCodeService.class),
             mock(JobDetailConverter.class),

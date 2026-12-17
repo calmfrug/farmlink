@@ -163,4 +163,8 @@ public interface JobMapper {
   boolean existsAcceptedApplication(@Param("jobPostId") Long jobPostId);
 
   int complete(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  int clearPost(@Param("id") Long id, @Param("now") LocalDateTime now);
+
+  int deleteFilesOfPost(@Param("jobPostId") Long jobPostId);
 }

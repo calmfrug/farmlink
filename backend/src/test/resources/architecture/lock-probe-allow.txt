@@ -7,7 +7,6 @@ com.farmlink.application.mapper.ApplicationMapper.lockPendingScheduleIds(java.la
 com.farmlink.common.code.mapper.CommonCodeMapper.findOneForUpdate(java.lang.String, java.lang.String)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
 com.farmlink.job.mapper.JobMapper.findForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
 com.farmlink.job.mapper.JobMapper.findPostForShare(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
-com.farmlink.job.mapper.JobMapper.findPostForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
 com.farmlink.member.mapper.MemberMapper.findByIdForUpdate(java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
 com.farmlink.report.mapper.BlockMapper.existsActiveForShare(java.lang.Long, java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
 com.farmlink.report.mapper.BlockMapper.findActiveIdForShare(java.lang.Long, java.lang.Long)	#197: 이 검사 전에 있던 잠금. 잠금 절을 지웠을 때 실패하는 테스트가 있는지 확인하지 않았다
