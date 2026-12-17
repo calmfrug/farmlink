@@ -10,3 +10,5 @@ farmlink:
     password: ${ADMIN_PASSWORD:}
   demo:
     password: ${DEMO_PASSWORD:}
+  weather:
+    service-key: fake

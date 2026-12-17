@@ -297,7 +297,7 @@ class KmaForecastClientTest {
 
   private static WeatherProperties properties(
       String baseUrl, String key, int connectMs, int readMs) {
-    return new WeatherProperties(baseUrl, key, connectMs, readMs);
+    return new WeatherProperties(baseUrl, key, connectMs, readMs, 1000);
   }
 
   private String start(HttpHandler handler) throws IOException {

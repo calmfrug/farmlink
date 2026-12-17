@@ -9,3 +9,5 @@ farmlink:
     cron: "-"
   push:
     poll-ms: 86400000
+  weather:
+    service-key: fake

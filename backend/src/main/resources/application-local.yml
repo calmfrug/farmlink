@@ -10,3 +10,5 @@ springdoc:
 
 farmlink:
   upload-dir: build/uploads
+  weather:
+    service-key: fake

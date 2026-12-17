@@ -13,6 +13,8 @@ import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.mapper.SeekerPostMapper;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.settlement.mapper.SettlementMapper;
+import com.farmlink.weather.mapper.WeatherMapper;
+import com.farmlink.weather.service.FakeForecastClient;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
@@ -44,6 +46,8 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected NotificationService notificationService;
   @MockitoSpyBean protected SeekerPostMapper seekerPostMapper;
   @MockitoSpyBean protected JobOfferService jobOfferService;
+  @MockitoSpyBean protected WeatherMapper weatherMapper;
+  @MockitoSpyBean protected FakeForecastClient fakeForecastClient;
 
   @DynamicPropertySource
   static void uploadDirProperty(DynamicPropertyRegistry registry) {

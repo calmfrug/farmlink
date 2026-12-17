@@ -5,6 +5,9 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.job.service.JobService;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.seeker.service.SeekerPostService;
+import com.farmlink.weather.domain.ForecastCollection;
+import com.farmlink.weather.service.WeatherService;
+import java.time.Clock;
 import java.time.LocalDate;
 import org.springframework.stereotype.Service;
 
@@ -16,18 +19,24 @@ public class DailyBatchTasks {
   private final AdminStatsService adminStatsService;
   private final JobOfferService jobOfferService;
   private final SeekerPostService seekerPostService;
+  private final WeatherService weatherService;
+  private final Clock clock;
 
   public DailyBatchTasks(
       JobService jobService,
       ApplicationService applicationService,
       AdminStatsService adminStatsService,
       JobOfferService jobOfferService,
-      SeekerPostService seekerPostService) {
+      SeekerPostService seekerPostService,
+      WeatherService weatherService,
+      Clock clock) {
     this.seekerPostService = seekerPostService;
     this.jobService = jobService;
     this.applicationService = applicationService;
     this.adminStatsService = adminStatsService;
     this.jobOfferService = jobOfferService;
+    this.weatherService = weatherService;
+    this.clock = clock;
   }
 
   public long closeRecruiting(LocalDate targetDate) {
@@ -59,5 +68,9 @@ public class DailyBatchTasks {
 
   public long stats(LocalDate targetDate) {
     return adminStatsService.aggregate(targetDate);
+  }
+
+  public ForecastCollection collectWeather() {
+    return weatherService.collect(LocalDate.now(clock));
   }
 }

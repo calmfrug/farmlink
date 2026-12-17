@@ -24,6 +24,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 
 @Configuration
 @EnableScheduling
@@ -109,6 +111,12 @@ public class DailyJobConfig {
             .skipLimit(SKIP_LIMIT)
             .skipListener(new GradeSkipListener())
             .build();
+    Step collectWeather =
+        new StepBuilder(DailyStep.COLLECT_WEATHER.name(), jobRepository)
+            .tasklet(new WeatherCollectTasklet(tasks), transactionManager)
+            .transactionAttribute(
+                new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED))
+            .build();
     return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
         .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
         .next(steps.tasklet(DailyStep.EXPIRE_APPLICATIONS, tasks::expireApplications))
@@ -119,6 +127,7 @@ public class DailyJobConfig {
         .next(steps.tasklet(DailyStep.STATS, tasks::stats))
         .next(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds))
         .next(steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork))
+        .next(collectWeather)
         .build();
   }
 

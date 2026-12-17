@@ -9,5 +9,6 @@ public enum DailyStep {
   GRADE,
   STATS,
   RESTORE_BLINDED,
-  REMIND_WORK
+  REMIND_WORK,
+  COLLECT_WEATHER
 }
