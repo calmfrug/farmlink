@@ -54,11 +54,16 @@ async function openNotification(event) {
     return;
   }
   const client = windows[0];
+  let navigated;
   try {
-    await client.navigate(url);
+    navigated = await client.navigate(url);
   } catch {
     await globalThis.clients.openWindow(url);
     return;
   }
-  await client.focus();
+  if (navigated) {
+    await navigated.focus();
+  } else {
+    await client.focus();
+  }
 }

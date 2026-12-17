@@ -47,7 +47,10 @@ function waitUntilOf() {
     waitUntil: (promise: Promise<unknown>) => {
       promises.push(promise);
     },
-    settled: () => Promise.all(promises),
+    settled: async () => {
+      expect(promises).toHaveLength(1);
+      await Promise.all(promises);
+    },
   };
 }
 
@@ -216,5 +219,34 @@ describe('서비스 워커 notificationclick', () => {
 
     expect(rejectedFocus).not.toHaveBeenCalled();
     expect(rejectedClients.openWindow).toHaveBeenCalledWith('/my/notifications');
+  });
+
+  it('[NOT-07] Given navigate가 새 창을 돌려줌, When notificationclick 처리, Then 새 창의 focus만 한 번 부른다', async () => {
+    const oldFocus = vi.fn(() => Promise.resolve(null));
+    const newFocus = vi.fn(() => Promise.resolve(null));
+    const navigated = { navigate: vi.fn(() => Promise.resolve(null)), focus: newFocus };
+    const client = {
+      navigate: vi.fn((url: string) => {
+        expect(url).toBe('/my/notifications');
+        return Promise.resolve(navigated);
+      }),
+      focus: oldFocus,
+    };
+    const clients: Clients = {
+      matchAll: vi.fn(() => Promise.resolve([client])),
+      openWindow: vi.fn(() => Promise.resolve(null)),
+    };
+
+    const click = listenerOf(await loadServiceWorker(clients), 'notificationclick');
+    const opened = waitUntilOf();
+    click({
+      waitUntil: opened.waitUntil,
+      notification: { close: vi.fn(), data: { url: '/my/notifications' } },
+    });
+    await opened.settled();
+
+    expect(oldFocus).not.toHaveBeenCalled();
+    expect(newFocus).toHaveBeenCalledTimes(1);
+    expect(clients.openWindow).not.toHaveBeenCalled();
   });
 });
