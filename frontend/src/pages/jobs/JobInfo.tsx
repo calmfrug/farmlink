@@ -101,10 +101,12 @@ export function JobPhotos({ job }: { job: JobDetail }) {
 export function JobInfo({
   job,
   aside,
+  isWorkFirst = false,
   children,
 }: {
   job: JobDetail;
   aside?: ReactNode;
+  isWorkFirst?: boolean;
   children?: ReactNode;
 }) {
   const narrow = useMediaQuery('(max-width: 820px)');
@@ -175,8 +177,8 @@ export function JobInfo({
   if (narrow) {
     return (
       <VStack gap={6}>
-        {work}
-        {content}
+        {isWorkFirst ? work : content}
+        {isWorkFirst ? content : work}
       </VStack>
     );
   }

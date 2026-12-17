@@ -285,6 +285,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       <JobPhotos key={job.id} job={job} />
       <JobInfo
         job={job}
+        isWorkFirst
         aside={
           <PosterRow
             job={job}

@@ -373,7 +373,7 @@ function FilterBar({
     </fieldset>
   );
   const chipsRow =
-    chips.length > 0 || queryApplied || expanded ? (
+    chips.length > 0 || queryApplied || (expanded && (!narrow || filtersOpen)) ? (
       <HStack gap={2} wrap="wrap" align="center">
         {chips.map((chip) => (
           <Button

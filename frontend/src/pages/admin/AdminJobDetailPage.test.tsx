@@ -10,6 +10,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { stubScreen } from '../../testing/media';
 
 const FIRST_WORK_DATE = addDays(todayKst(), 5);
 
@@ -148,6 +149,15 @@ describe('관리자 공고 상세 표시', () => {
     expect(screen.getByText('김농부')).toBeVisible();
     expect(screen.getByText('내린 사유: 부적절한 내용입니다.')).toBeVisible();
     expect(screen.queryByRole('button', { name: '내리기' })).toBeNull();
+  });
+
+  it('[JOB-04] Given 좁은 화면, When 관리자 상세 렌더, Then 공고 내용이 근무 조건보다 먼저다', async () => {
+    stubScreen(true);
+    enter(detailApi({ detail: () => json(200, { ...DETAIL, status: 'COMPLETED' }) }));
+    const content = await screen.findByRole('region', { name: '공고 내용' });
+    const work = screen.getByRole('region', { name: '근무 조건' });
+
+    expect(content.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 
   it('[JOB-02] Given 사진이 있는 공고의 관리자 상세, When 렌더, Then 같은 사진 카드가 보인다', async () => {

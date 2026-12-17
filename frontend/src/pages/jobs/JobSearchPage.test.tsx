@@ -953,6 +953,20 @@ describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
     expect(screen.queryByRole('combobox', { name: '반경' })).toBeNull();
   });
 
+  it('[JOB-03] Given 좁은 화면, 적용된 조건 없이 [조건 검색]을 폄, When [필터]를 접음, Then [초기화]가 남지 않는다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    const toggle = await openFilters(user);
+    await user.click(screen.getByRole('button', { name: '조건 검색' }));
+    expect(screen.getByRole('button', { name: '초기화' })).toBeVisible();
+
+    await user.click(toggle);
+
+    expect(screen.queryByRole('button', { name: '초기화' })).toBeNull();
+  });
+
   it('[JOB-03] Given 좁은 화면, When [필터]를 누름, Then 필터 항목이 보이고 다시 누르면 접히며 aria-expanded가 바뀐다', async () => {
     stubScreen(true);
     const user = userEvent.setup();
