@@ -56,8 +56,8 @@ class PurgeJobLockTest extends IntegrationTestBase {
   @Test
   @DisplayName("[PRV-04] lockPostsOfPoster는 그 구인자의 공고를 id 오름차순으로 FOR UPDATE로 잠근다")
   void lockPostsOfPosterLocksEachPostForUpdate() {
-    long first = JobFixture.insert(jdbc, memberId, "OPEN");
-    long second = JobFixture.insert(jdbc, memberId, "OPEN");
+    long first = JobFixture.insert(jdbc, memberId, "COMPLETED");
+    long second = JobFixture.insert(jdbc, memberId, "CANCELED");
     jobIds = List.of(first, second);
 
     new TransactionTemplate(transactionManager)

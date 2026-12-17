@@ -59,6 +59,24 @@ class PurgeJobServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PRV-04] clearPosts는 다른 구인자의 공고 내용·사진 행·문의 답변을 그대로 둔다")
+  void clearPostsKeepsOtherPostersRows() {
+    long member = MemberFixture.insert(jdbc, encoder, "purge-post@farm.com", "USER", "WITHDRAWN");
+    long other = MemberFixture.insert(jdbc, encoder, "purge-post-other@farm.com", "USER", "ACTIVE");
+    long mine = answeredJobWithPhoto(member, other, "purge-mine");
+    long theirs = answeredJobWithPhoto(other, member, "purge-theirs");
+
+    jobService.clearPosts(jobService.lockPostsOfPoster(member));
+
+    assertThat(addressOf(mine)).isEqualTo("삭제된 주소");
+    assertThat(photosOf(mine)).isZero();
+    assertThat(answersOf(mine)).isZero();
+    assertThat(addressOf(theirs)).isEqualTo("경북 안동시");
+    assertThat(photosOf(theirs)).isEqualTo(1);
+    assertThat(answersOf(theirs)).isEqualTo(1);
+  }
+
+  @Test
   @DisplayName("[PRV-04] clearQuestionsOf는 그 회원이 쓴 문의 content만 \"삭제된 문의입니다\"로 바꾼다")
   void clearQuestionsReplacesOnlyMembersContent() {
     long asker = MemberFixture.insert(jdbc, encoder, "purge-asker@farm.com", "USER", "WITHDRAWN");
@@ -78,6 +96,31 @@ class PurgeJobServiceTest extends IntegrationTestBase {
 
     assertThat(contentOf(mine)).isEqualTo("삭제된 문의입니다");
     assertThat(contentOf(theirs)).isEqualTo("몇 시까지 하나요?");
+  }
+
+  private long answeredJobWithPhoto(long posterId, long askerId, String storedName) {
+    long jobId = JobFixture.insert(jdbc, posterId, "COMPLETED");
+    jdbc.update("UPDATE job_post SET address = '경북 안동시' WHERE id = ?", jobId);
+    JobFixture.insertFile(jdbc, jobId, storedName);
+    long questionId =
+        JobQuestionFixture.insert(
+            jdbc, jobId, askerId, "주차할 수 있나요?", LocalDateTime.of(2031, 3, 2, 9, 0));
+    JobQuestionFixture.answer(jdbc, questionId, LocalDateTime.of(2031, 3, 3, 9, 0));
+    return jobId;
+  }
+
+  private String addressOf(long jobId) {
+    return jdbc.queryForObject("SELECT address FROM job_post WHERE id = ?", String.class, jobId);
+  }
+
+  private int photosOf(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM job_post_file WHERE job_post_id = ?", Integer.class, jobId);
+  }
+
+  private int answersOf(long jobId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(answer) FROM job_question WHERE job_post_id = ?", Integer.class, jobId);
   }
 
   private String contentOf(long questionId) {
