@@ -42,6 +42,20 @@ class WeatherSummaryTest {
   }
 
   @Test
+  @DisplayName("[WTH-02] 시작 08:00에서 07:59 한 행뿐이면 빈 결과이고 08:00 한 행이면 이유가 있다")
+  void startTimeBoundary() {
+    assertThat(
+            WeatherSummary.summarize(
+                WORK_DATE, START, List.of(row(WORK_DATE.atTime(7, 59), 33, 10, 0, "2.0"))))
+        .isEmpty();
+    WeatherDay atStart =
+        WeatherSummary.summarize(
+                WORK_DATE, START, List.of(row(WORK_DATE.atTime(8, 0), 33, 10, 0, "2.0")))
+            .orElseThrow();
+    assertThat(atStart.alerts()).containsExactly(AlertReason.HEAT);
+  }
+
+  @Test
   @DisplayName("[WTH-02] 시작 08:00이면 시작 후 8시간 정각은 제외하고 직전까지 보며 시작 20:00이면 자정 전까지만 본다")
   void windowBoundaries() {
     WeatherDay lastMinute =

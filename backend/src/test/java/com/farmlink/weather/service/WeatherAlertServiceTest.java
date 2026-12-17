@@ -232,6 +232,38 @@ class WeatherAlertServiceTest extends SpyBeansIntegrationTestBase {
     verify(weatherMapper, times(1)).findForecast(eq(60), eq(127), any(), any());
   }
 
+  @Test
+  @DisplayName(
+      "[WTH-02] CLOSED 공고의 모레 작업일을 고른 ACCEPTED 작업자와 구인자가 경보를 받고 알림 키가 공고 id·작업일·회원 id 형식이다")
+  void closedJobOnDayAfterTomorrowAlertsPosterAndWorkerWithKeys() {
+    LocalDate workDate = TODAY.plusDays(2);
+    long job = job(poster, "CLOSED", LAT_A, LON_A, workDate);
+    long worker = member("was-closed-worker@farm.com");
+    ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED", List.of(workDate));
+    forecast(60, 127, workDate.atTime(9, 0), 20, 10, 0, "9.0");
+
+    int created = weatherService.alert(TODAY);
+
+    assertThat(created).isEqualTo(2);
+    List<Map<String, Object>> notifications =
+        jdbc.queryForList(
+            "SELECT member_id, dedupe_key FROM notification"
+                + " WHERE type = 'WEATHER_ALERT' AND job_post_id = ?",
+            job);
+    assertThat(notifications)
+        .containsExactlyInAnyOrder(
+            Map.of(
+                "member_id",
+                poster,
+                "dedupe_key",
+                "WEATHER_ALERT:" + job + ":" + workDate + ":" + poster),
+            Map.of(
+                "member_id",
+                worker,
+                "dedupe_key",
+                "WEATHER_ALERT:" + job + ":" + workDate + ":" + worker));
+  }
+
   private long member(String email) {
     return MemberFixture.insert(jdbc, passwordEncoder, email, "USER", "ACTIVE");
   }
