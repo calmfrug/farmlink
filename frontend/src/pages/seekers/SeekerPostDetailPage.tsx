@@ -135,7 +135,9 @@ function SeekerPostView({
           onClose={() => setModal(null)}
         />
       )}
-      {modal === 'offer' && <OfferModal post={post} onClose={() => setModal(null)} />}
+      {modal === 'offer' && (
+        <OfferModal target={{ kind: 'post', post }} onClose={() => setModal(null)} />
+      )}
       {modal === 'close' && (
         <CloseSeekerPostModal postId={post.id} onClose={() => setModal(null)} />
       )}

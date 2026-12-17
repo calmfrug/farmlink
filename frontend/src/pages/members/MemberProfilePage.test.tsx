@@ -1,9 +1,16 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
-import { json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
+import {
+  flushQueryNotifications,
+  json,
+  renderAt,
+  requestsOf,
+  urlOf,
+  type ApiHandler,
+} from '../../testing/session';
 
 const PROFILE = {
   id: 7,
@@ -38,6 +45,22 @@ const REVIEWS = [
 
 type Sent = { method: string; url: string; body: unknown };
 
+const FAVORITE_ITEM = {
+  worker: {
+    id: 7,
+    name: '김농부',
+    gradeCode: 'GOOD',
+    avgRating: 4.6,
+    completedCount: 31,
+    noShowCount90d: 2,
+  },
+  workerStatus: 'ACTIVE',
+  offerable: true,
+  togetherCount: 1,
+  lastWorkedOn: '2099-11-30',
+  favoritedAt: '2099-12-01T09:00:00+09:00',
+};
+
 function page(content: readonly unknown[]) {
   return {
     content,
@@ -52,10 +75,20 @@ function memberApi({
   profile = () => json(200, PROFILE),
   reviews = REVIEWS,
   sent = [],
+  state = () => json(200, { eligible: true, favorited: false }),
+  add = () => json(201, FAVORITE_ITEM),
+  remove = () => new Response(null, { status: 204 }),
+  stateRequests = [],
+  favoriteRequests = [],
 }: {
   profile?: () => Response;
   reviews?: readonly unknown[];
   sent?: Sent[];
+  state?: () => Response;
+  add?: () => Response;
+  remove?: () => Response;
+  stateRequests?: Sent[];
+  favoriteRequests?: Sent[];
 } = {}): ApiHandler {
   return (request) => {
     const { method, url } = request;
@@ -65,6 +98,18 @@ function memberApi({
     if (method === 'GET' && url.startsWith('/api/members/7/reviews?')) {
       sent.push(request);
       return Promise.resolve(json(200, page(reviews)));
+    }
+    if (method === 'GET' && url === '/api/favorite-workers/7/state') {
+      stateRequests.push(request);
+      return Promise.resolve(state());
+    }
+    if (method === 'POST' && url === '/api/favorite-workers') {
+      favoriteRequests.push(request);
+      return Promise.resolve(add());
+    }
+    if (method === 'DELETE' && url === '/api/favorite-workers/7') {
+      favoriteRequests.push(request);
+      return Promise.resolve(remove());
     }
     return undefined;
   };
@@ -195,5 +240,135 @@ describe('회원 프로필 /members/:id 신고', () => {
       reasonType: 'NO_SHOW',
       content: REPORT_CONTENT,
     });
+  });
+});
+
+describe('회원 프로필 /members/:id 다시 부르기', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-06] Given 함께 일한 작업자의 프로필(`eligible` true, `favorited` false), When 렌더, Then [다시 부르기에 담기]가 있고 누르면 `POST /api/favorite-workers`를 보내고 토스트 "다시 부르기에 담았어요"가 보인다 (Vitest, MSW)', async () => {
+    const stateRequests: Sent[] = [];
+    const favoriteRequests: Sent[] = [];
+    enter(
+      memberApi({
+        state: () => json(200, { eligible: true, favorited: favoriteRequests.length > 0 }),
+        stateRequests,
+        favoriteRequests,
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '다시 부르기에 담기' }));
+
+    expect(await screen.findByText('다시 부르기에 담았어요')).toBeVisible();
+    expect(await screen.findByRole('button', { name: '담은 작업자 빼기' })).toBeVisible();
+    expect(favoriteRequests.map(({ method, url, body }) => ({ method, url, body }))).toEqual([
+      { method: 'POST', url: '/api/favorite-workers', body: { workerId: 7 } },
+    ]);
+    await waitFor(() => expect(stateRequests).toHaveLength(2));
+  });
+
+  it('[SEK-06] Given `favorited`가 true인 프로필, When 렌더, Then [담은 작업자 빼기]가 있고 누르면 `DELETE`를 보내고 토스트 "다시 부르기에서 뺐어요"가 보인다 (Vitest, MSW)', async () => {
+    const stateRequests: Sent[] = [];
+    const favoriteRequests: Sent[] = [];
+    enter(
+      memberApi({
+        state: () => json(200, { eligible: false, favorited: true }),
+        stateRequests,
+        favoriteRequests,
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '담은 작업자 빼기' }));
+
+    expect(await screen.findByText('다시 부르기에서 뺐어요')).toBeVisible();
+    expect(favoriteRequests.map(({ method, url }) => `${method} ${url}`)).toEqual([
+      'DELETE /api/favorite-workers/7',
+    ]);
+    await waitFor(() => expect(stateRequests).toHaveLength(2));
+  });
+
+  it('[SEK-06] Given `eligible`과 `favorited`가 모두 false인 프로필, When 렌더, Then 담기 버튼이 없다. 내 프로필에서도 없고 상태 요청을 보내지 않는다 (Vitest, MSW)', async () => {
+    const stateRequests: Sent[] = [];
+    enter(
+      memberApi({
+        state: () => json(200, { eligible: false, favorited: false }),
+        stateRequests,
+      }),
+    );
+
+    await screen.findByRole('heading', { name: '김농부' });
+    await waitFor(() => expect(stateRequests).toHaveLength(1));
+    await flushQueryNotifications();
+    expect(screen.queryByRole('button', { name: '다시 부르기에 담기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '담은 작업자 빼기' })).not.toBeInTheDocument();
+
+    cleanup();
+    const fetchMock = enter(
+      (request) =>
+        request.url === '/api/members/1/profile'
+          ? Promise.resolve(json(200, { ...PROFILE, id: 1, name: '김농부' }))
+          : request.url.startsWith('/api/members/1/reviews?')
+            ? Promise.resolve(json(200, page([])))
+            : undefined,
+      '/members/1',
+    ).fetchMock;
+    await screen.findByRole('heading', { name: '김농부' });
+    expect(screen.queryByRole('button', { name: '다시 부르기에 담기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '담은 작업자 빼기' })).not.toBeInTheDocument();
+    expect(requestsOf(fetchMock).some((request) => request.includes('/api/favorite-workers'))).toBe(
+      false,
+    );
+  });
+
+  it('[SEK-06] Given 담기가 409 BLOCKED를 돌려줌, When [다시 부르기에 담기], Then 서버 message 토스트가 보이고 상태를 다시 읽는다 (Vitest, MSW)', async () => {
+    const stateRequests: Sent[] = [];
+    const message = '차단 관계인 회원은 담을 수 없어요.';
+    enter(
+      memberApi({
+        add: () => json(409, { code: 'BLOCKED', message, fieldErrors: [] }),
+        stateRequests,
+      }),
+    );
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: '다시 부르기에 담기' }));
+
+    expect(await screen.findByText(message)).toBeVisible();
+    await waitFor(() => expect(stateRequests).toHaveLength(2));
+  });
+
+  it('[SEK-06] Given 관리자가 회원 프로필 경로에 들어감, When 렌더, Then 상태 요청을 보내지 않는다 (Vitest, MSW)', async () => {
+    const { fetchMock } = renderAt({
+      path: '/members/7',
+      session: 'ADMIN',
+      routes: <AppRoutes />,
+      handle: memberApi(),
+    });
+
+    expect(await screen.findByRole('heading', { name: '접근 권한이 없어요.' })).toBeVisible();
+    expect(requestsOf(fetchMock).some((request) => request.includes('/api/favorite-workers'))).toBe(
+      false,
+    );
+  });
+
+  it('[SEK-06] Given 상태 조회가 실패함, When 렌더, Then 프로필은 그대로 보이고 담기 버튼이 없다 (Vitest, MSW)', async () => {
+    const stateRequests: Sent[] = [];
+    enter(
+      memberApi({
+        state: () => json(404, { code: 'NOT_FOUND', message: '', fieldErrors: [] }),
+        stateRequests,
+      }),
+    );
+
+    expect(await screen.findByRole('heading', { name: '김농부' })).toBeVisible();
+    await waitFor(() => expect(stateRequests).toHaveLength(1));
+    await flushQueryNotifications();
+    expect(screen.queryByRole('button', { name: '다시 부르기에 담기' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: '담은 작업자 빼기' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '신고하기' })).toBeVisible();
   });
 });

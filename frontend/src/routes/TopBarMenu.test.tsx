@@ -2,7 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderAt, type Session } from '../testing/session';
+import { currentLocation, renderAt, type Session } from '../testing/session';
 import { AstryxProviders } from './AstryxProviders';
 import { AppLayout } from './AppLayout';
 
@@ -49,6 +49,7 @@ const NAME_MENU = [
   '받은 제안',
   '내 구직 글',
   '내 공고',
+  '다시 부르기',
   '정산',
   '내 신고',
   '마이페이지',
@@ -82,6 +83,16 @@ describe('상단 바 이름 메뉴', () => {
     expect(menu.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(NAME_MENU);
     expect(menu.getByText('일 찾기')).toBeVisible();
     expect(menu.getByText('일손 구하기')).toBeVisible();
+  });
+
+  it('[SEK-06] Given 구인자로 로그인, When 이름 메뉴를 염, Then "일손 구하기" 묶음에 "다시 부르기" 링크가 있다 (Vitest)', async () => {
+    enter('/jobs', 'USER');
+
+    const menu = await openNameMenu('김농부');
+    const item = menu.getByRole('menuitem', { name: '다시 부르기' });
+    expect(item).toBeVisible();
+    await userEvent.click(item);
+    await waitFor(() => expect(currentLocation()).toBe('/my/favorites'));
   });
 
   it('(ID 없음) Given USER가 이름 메뉴의 [내 공고]를 누름, When 이동, Then /my/jobs로 가고 이름 버튼이 현재 위치다', async () => {

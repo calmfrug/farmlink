@@ -62,25 +62,35 @@ export function useSeekerPostSearch(params: SeekerSearchParams, enabled = true) 
   });
 }
 
-export function useSendOffer(postId: number) {
+export function useOfferMutation(
+  path: string,
+  successKeys: readonly QueryKey[],
+  staleKeys: readonly QueryKey[],
+) {
   const result = useActionResult('일을 제안했어요. 작업자가 응답하면 알림이 와요.');
   const invalidate = useInvalidate();
-  const keys = [detailKey(postId)];
-  const staleKeys = [...keys, MY_JOBS_KEY];
   return useMutation({
     mutationFn: (body: components['schemas']['JobOfferRequest']) =>
-      api<unknown>(`/api/seeker-posts/${postId}/offers`, {
+      api<unknown>(path, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       }),
-    onSuccess: () => result.succeeded(keys),
+    onSuccess: () => result.succeeded(successKeys),
     onError: async (error) => {
       if (refreshesData(error)) {
         await invalidate(staleKeys);
       }
     },
   });
+}
+
+export function useSendOffer(postId: number) {
+  return useOfferMutation(
+    `/api/seeker-posts/${postId}/offers`,
+    [detailKey(postId)],
+    [detailKey(postId), MY_JOBS_KEY],
+  );
 }
 
 export function useMySeekerPosts(params: MySeekerPostsParams) {

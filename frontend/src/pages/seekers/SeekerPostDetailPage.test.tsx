@@ -342,6 +342,23 @@ describe('구직 글 상세 /seekers/:id', () => {
     expect(sent[0]?.body).toEqual({ jobPostId: 101, workDates: ['2099-12-13'] });
   });
 
+  it('[SEK-07] Given 구직 글 상세의 일 제안 모달, When 열고 보냄, Then 기존과 같이 `POST /api/seeker-posts/{id}/offers`로 간다 (Vitest, MSW)', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(detailApi({ sent, offer: () => json(201, { id: 1 }) }));
+    const dialog = within(await openModal(user));
+
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]?.method).toBe('POST');
+    expect(sent[0]?.url).toBe('/api/seeker-posts/5/offers');
+    expect(
+      await screen.findByText('일을 제안했어요. 작업자가 응답하면 알림이 와요.'),
+    ).toBeVisible();
+  });
+
   it('[SEK-03] Given 겹치는 날이 0인 공고, When 고르고 [제안 보내기], Then 막지 않고 본문이 { jobPostId, message? }다. 성공하면 모달이 닫히고 토스트가 보인다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];

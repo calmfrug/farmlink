@@ -42,6 +42,7 @@ const jobNewPage = page(() => import('../pages/jobs'), 'JobNewPage');
 const jobSearchPage = page(() => import('../pages/jobs'), 'JobSearchPage');
 const applicantsPage = page(() => import('../pages/my'), 'ApplicantsPage');
 const attendancePage = page(() => import('../pages/my'), 'AttendancePage');
+const favoriteWorkersPage = page(() => import('../pages/my'), 'FavoriteWorkersPage');
 const myApplicationsPage = page(() => import('../pages/my'), 'MyApplicationsPage');
 const myJobsPage = page(() => import('../pages/my'), 'MyJobsPage');
 const myPage = page(() => import('../pages/my'), 'MyPage');
@@ -109,6 +110,7 @@ function AppRouteTable() {
           <Route path="seekers/new" element={seekerPostFormPage} />
           <Route path="seekers/:id/edit" element={seekerPostFormPage} />
           <Route path="my/seeker-posts" element={mySeekerPostsPage} />
+          <Route path="my/favorites" element={favoriteWorkersPage} />
           <Route path="my/offers" element={receivedOffersPage} />
           <Route path="my/applications" element={myApplicationsPage} />
           <Route path="my/applications/:id/attendance" element={attendancePage} />
