@@ -46,9 +46,9 @@
 
 | searchType | FULLTEXT일 때 조건 | 인덱스 |
 |---|---|---|
-| title | `AND MATCH(j.title) AGAINST (?)` | `ft_job_post_title` |
-| content | `AND MATCH(j.description, j.work_detail) AGAINST (?)` | `ft_job_post_content` |
-| all | `JOIN (SELECT id FROM job_post WHERE MATCH(title, description, work_detail) AGAINST (?) UNION SELECT p.id FROM job_post p JOIN member w ON w.id = p.poster_id WHERE w.name LIKE ?) hit ON hit.id = j.id` | `ft_job_post_all` |
+| title | `AND MATCH(j.title) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_title` |
+| content | `AND MATCH(j.description, j.work_detail) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_content` |
+| all | `JOIN (SELECT id FROM job_post WHERE MATCH(title, description, work_detail) AGAINST (? IN BOOLEAN MODE) UNION SELECT p.id FROM job_post p JOIN member w ON w.id = p.poster_id WHERE w.name LIKE ?) hit ON hit.id = j.id` | `ft_job_post_all` |
 | poster | `AND m.name LIKE ?` (늘 LIKE) | 없음 |
 
 ### 시드의 검색어
@@ -106,7 +106,7 @@ S164에서 시드에 검색어로 쓸 한글 낱말을 넣었다. 설명은 모�
 - 흔한 낱말은 FULLTEXT가 느리다. 목록은 LIKE가 앞쪽 20건에서 멈추는 반면 FULLTEXT는 일치한 공고(최대 약 6천 건)를 모두 읽고 정렬한다. all은 파생 테이블과 `member` 전체 훑기가 더해져 가장 느리다(57.8ms).
 
 ### 결론
-ADR-083 "다시 볼 때"(FULLTEXT 갈래가 LIKE보다 나아지지 않음)에 걸린다. 드문 낱말은 나아졌지만 흔한 낱말은 목록·건수 모두 나빠졌다. 특히 all 목록은 0.6ms에서 57.8ms가 됐다. 다시 정한 결과는 FULLTEXT 유지다. LIKE는 일치가 드물수록 OPEN 공고를 더 읽어 비용이 공고 수에 따라 늘고, 이 시드에서 가장 느린 FULLTEXT 값도 60ms 아래다(ADR-083).
+ADR-083 "다시 볼 때"(FULLTEXT 갈래가 LIKE보다 나아지지 않음)에 걸린다. 드문 낱말은 목록·건수 모두 나아졌다. 흔한 낱말은 목록이 모두 나빠졌고, 모든 공고에 든 낱말(`일손`·`공고`)은 건수도 나빠졌다(`수확` 건수는 나아졌다). 특히 all 목록은 0.6ms에서 57.8ms가 됐다. 다시 정한 결과는 FULLTEXT 유지다. LIKE는 일치가 드물수록 OPEN 공고를 더 읽어 비용이 공고 수에 따라 늘고, 이 시드에서 가장 느린 FULLTEXT 값도 60ms 아래다(ADR-083). ADR-047 "다시 볼 때"(OPEN 공고 수만 건)에는 이 시드(OPEN 약 6천 건)가 아직 이르지 않는다.
 
 ## 반경 검색 (lat, lng, radiusKm)
 기준 위치(37.5, 127.0)와 기본 반경 10km로 `search`(정렬 latest)와 `countSearch`를 EXPLAIN한다(`JobSearchExplainTest`). 시드는 공고의 90%에 PRD 6절 범위 안의 임의 좌표를 넣고 10%는 NULL로 둔다. 조건은 위도·경도 경계 상자(`BETWEEN`)와 `ST_Distance_Sphere`다. 컬럼에 함수를 씌우지 않는다.
