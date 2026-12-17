@@ -33,15 +33,17 @@ export function JobWeather({ weather }: { weather: readonly WeatherDay[] }) {
           {weather.map((day) => (
             <ListItem
               key={day.workDate}
-              label={<Text>{forecastText(day)}</Text>}
-              endContent={
-                day.alerts.length === 0 ? undefined : (
-                  <HStack gap={2} wrap="wrap">
-                    {day.alerts.map((alert) => (
-                      <Badge key={alert} {...WEATHER_ALERT_REASON[alert]} />
-                    ))}
-                  </HStack>
-                )
+              label={
+                <HStack gap={2} justify="between" align="center" wrap="wrap">
+                  <Text>{forecastText(day)}</Text>
+                  {day.alerts.length > 0 && (
+                    <HStack gap={2} wrap="wrap">
+                      {day.alerts.map((alert) => (
+                        <Badge key={alert} {...WEATHER_ALERT_REASON[alert]} />
+                      ))}
+                    </HStack>
+                  )}
+                </HStack>
               }
             />
           ))}
