@@ -181,6 +181,40 @@ class FavoriteWorkerConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM favorite_worker", Integer.class)).isZero();
   }
 
+  @Test
+  @DisplayName(
+      "[SEK-06] 빼기가 먼저 잠근 favorite_worker 행을 deleteOf가 기다렸다가, 빼기가 지우고 커밋하면 둘 다 예외 없이 끝나고 행이 없다")
+  void deleteOfWaitsForRemoveWithoutDeadlock() throws Exception {
+    long posterId = member("fwrace-poster@farm.com", "USER", "ACTIVE");
+    long workerId = member("fwrace-worker@farm.com", "USER", "ACTIVE");
+    jdbc.update(
+        "INSERT INTO favorite_worker (poster_id, worker_id, created_at) VALUES (?, ?, ?)",
+        posterId,
+        workerId,
+        CREATED_AT);
+    long id = jdbc.queryForObject("SELECT id FROM favorite_worker", Long.class);
+
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<String> purge =
+          new TransactionTemplate(transactionManager)
+              .execute(tx -> {
+                jdbc.queryForObject(
+                    "SELECT id FROM favorite_worker WHERE id = ? FOR UPDATE", Long.class, id);
+                Future<String> waiting =
+                    executor.submit(() -> {
+                      new TransactionTemplate(transactionManager)
+                          .executeWithoutResult(inner -> favoriteWorkerService.deleteOf(workerId));
+                      return "OK";
+                    });
+                awaitLockWait();
+                favoriteWorkerService.remove(posterId, workerId);
+                return waiting;
+              });
+      assertThat(purge.get(GATE_SECONDS * 2, TimeUnit.SECONDS)).isEqualTo("OK");
+    }
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM favorite_worker", Integer.class)).isZero();
+  }
+
   private void awaitLockWait() {
     try (Connection root = DriverManager.getConnection(jdbcUrl(), "root", dbPassword());
         Statement statement = root.createStatement()) {

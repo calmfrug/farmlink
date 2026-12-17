@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BlockFixture;
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.JobOfferFixture;
+import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.StatsFixture;
 import com.jayway.jsonpath.JsonPath;
 import java.time.LocalDateTime;
@@ -54,9 +56,9 @@ class FavoriteWorkerApiTest extends FavoriteWorkerApiBase {
   }
 
   @Test
-  @DisplayName("[SEK-06] 작업자의 지원이 NO_SHOW·취소·진행 중뿐이면 담기는 409 INVALID_STATE이고 행을 만들지 않는다")
+  @DisplayName("[SEK-06] 작업자의 지원이 NO_SHOW·취소·진행 중·수락됨뿐이면 담기는 409 INVALID_STATE이고 행을 만들지 않는다")
   void nonCompletedApplicationsAreInvalidState() throws Exception {
-    for (String status : List.of("NO_SHOW", "CANCELED", "APPLIED")) {
+    for (String status : List.of("NO_SHOW", "CANCELED", "APPLIED", "ACCEPTED")) {
       long jobId =
           JobFixture.insert(jdbc, posterId, "OPEN", CREATED_AT, List.of(TODAY.plusDays(5)));
       ApplicationFixture.insert(jdbc, jobId, workerId, status);
@@ -302,6 +304,12 @@ class FavoriteWorkerApiTest extends FavoriteWorkerApiBase {
   @DisplayName("[SEK-06] 구인자가 담은 작업자의 받은 제안·내 정보·알림 목록 응답에는 담겼다는 값이 없고 알림이 생기지 않는다")
   void favoritingIsInvisibleToWorkerAndCreatesNoNotification() throws Exception {
     completedApplication(posterId, workerId, FINISHED_AT);
+    long offerJobId =
+        JobFixture.insert(jdbc, posterId, "OPEN", CREATED_AT, List.of(TODAY.plusDays(5)));
+    long seekerPostId =
+        SeekerPostFixture.insert(jdbc, workerId, "OPEN", CREATED_AT, List.of(TODAY.plusDays(3)));
+    long offerId =
+        JobOfferFixture.insert(jdbc, offerJobId, seekerPostId, posterId, workerId, "OFFERED");
     mockMvc.perform(addRequest(workerId)).andExpect(status().isCreated());
 
     String meBody =
@@ -315,6 +323,8 @@ class FavoriteWorkerApiTest extends FavoriteWorkerApiBase {
         mockMvc
             .perform(get("/api/offers/received").session(worker))
             .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content", hasSize(1)))
+            .andExpect(jsonPath("$.content[0].id").value(offerId))
             .andReturn()
             .getResponse()
             .getContentAsString();
