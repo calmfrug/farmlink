@@ -190,6 +190,22 @@ describe('알림 /my/notifications', () => {
     expect(requestsOf(fetchMock)).toContain('POST /api/notifications/5/read');
   });
 
+  it('[WTH-02] Given WEATHER_ALERT 알림 행(jobPostId 7), When 클릭, Then 읽음 요청 뒤 /jobs/7로 이동한다', async () => {
+    const alert = {
+      ...UNREAD_ITEM,
+      id: 6,
+      type: 'WEATHER_ALERT',
+      message: '"사과 수확" 12/10 작업일에 비·눈 예보가 있어요. 공고에서 예보를 확인하세요.',
+      jobPostId: 7,
+    };
+    const { fetchMock } = enter(notificationsApi({ items: [alert] }));
+
+    await userEvent.click(await rowOf(alert.message));
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs/7'));
+    expect(requestsOf(fetchMock)).toContain('POST /api/notifications/6/read');
+  });
+
   it('[APP-07] Given 알림 목록에 APPLICATION_EXPIRED 알림, When 알림을 누름, Then 읽음 처리 뒤 /my/applications로 이동한다', async () => {
     const expired = {
       ...UNREAD_ITEM,

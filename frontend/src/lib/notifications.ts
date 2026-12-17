@@ -42,6 +42,7 @@ const PATHS: Readonly<Record<string, PathOf>> = {
   OFFER_DECLINED: SENT_OFFERS,
   GRADE_UP: MY_PAGE,
   GRADE_DOWN: MY_PAGE,
+  WEATHER_ALERT: JOB_DETAIL,
 };
 
 export function notificationPath(type: string, jobPostId: number | null): string | null {

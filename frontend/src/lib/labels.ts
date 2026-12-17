@@ -151,3 +151,18 @@ export const REPORTER_ROLE = {
   POSTER: '구인자',
   WORKER: '작업자',
 } as const;
+
+export const WEATHER_PRECIPITATION = {
+  NONE: '강수 없음',
+  RAIN: '비',
+  RAIN_SNOW: '비·눈',
+  SNOW: '눈',
+  SHOWER: '소나기',
+} as const;
+
+export const WEATHER_ALERT_REASON = {
+  RAIN_SNOW: { label: '비·눈', tone: 'warning' },
+  WIND: { label: '강풍', tone: 'warning' },
+  HEAT: { label: '폭염', tone: 'warning' },
+  COLD: { label: '한파', tone: 'warning' },
+} as const satisfies Record<string, BadgeLabel>;
