@@ -1,16 +1,20 @@
 package com.farmlink.seeker;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
@@ -18,8 +22,11 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.seeker.domain.FavoriteWorker;
 import com.farmlink.seeker.domain.FavoriteWorkerRow;
 import com.farmlink.seeker.dto.FavoriteWorkerItem;
+import com.farmlink.seeker.dto.JobOfferItem;
+import com.farmlink.seeker.dto.JobOfferRequest;
 import com.farmlink.seeker.mapper.FavoriteWorkerMapper;
 import com.farmlink.seeker.service.FavoriteWorkerService;
+import com.farmlink.seeker.service.JobOfferService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -43,11 +50,13 @@ class FavoriteWorkerServiceTest {
 
   private final FavoriteWorkerMapper mapper = mock(FavoriteWorkerMapper.class);
   private final MemberService memberService = mock(MemberService.class);
+  private final JobOfferService jobOfferService = mock(JobOfferService.class);
   private final MemberBlockPolicy blockPolicy = mock(MemberBlockPolicy.class);
   private final FavoriteWorkerService service =
       new FavoriteWorkerService(
           mapper,
           memberService,
+          jobOfferService,
           new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
               .getBeanProvider(MemberBlockPolicy.class),
           CLOCK);
@@ -76,6 +85,43 @@ class FavoriteWorkerServiceTest {
     assertThat(inserted.getValue().getPosterId()).isEqualTo(POSTER_ID);
     assertThat(inserted.getValue().getWorkerId()).isEqualTo(WORKER_ID);
     assertThat(inserted.getValue().getCreatedAt()).isEqualTo(LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 담지 않은 작업자에게 제안하면 404 NOT_FOUND이고 제안 서비스를 부르지 않는다")
+  void offerToNotFavoritedWorkerIsNotFound() {
+    JobOfferRequest request = new JobOfferRequest(5L, List.of(LocalDate.of(2031, 3, 15)), null);
+    when(mapper.existsFavorite(POSTER_ID, WORKER_ID)).thenReturn(false);
+
+    assertThatThrownBy(() -> service.offer(WORKER_ID, POSTER_ID, request))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+    verify(jobOfferService, never()).offerWithoutSeekerPost(WORKER_ID, POSTER_ID, request);
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 담은 작업자에게 제안하면 잠금을 더하지 않고 seeker_post_id 없이 제안 서비스에 넘긴다")
+  void offerToFavoritedWorkerDelegatesWithoutSeekerPost() {
+    JobOfferRequest request = new JobOfferRequest(5L, List.of(LocalDate.of(2031, 3, 15)), null);
+    JobOfferItem item = mock(JobOfferItem.class);
+    when(mapper.existsFavorite(POSTER_ID, WORKER_ID)).thenReturn(true);
+    when(jobOfferService.offerWithoutSeekerPost(WORKER_ID, POSTER_ID, request)).thenReturn(item);
+
+    assertThat(service.offer(WORKER_ID, POSTER_ID, request)).isSameAs(item);
+    verify(memberService, never()).lockForShare(any(), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 담은 작업자 제안에서 협력 서비스가 FORBIDDEN을 던지면 그대로 나간다")
+  void offerDelegatedForbiddenIsPropagated() {
+    JobOfferRequest request = new JobOfferRequest(5L, List.of(LocalDate.of(2031, 3, 15)), null);
+    when(mapper.existsFavorite(POSTER_ID, WORKER_ID)).thenReturn(true);
+    when(jobOfferService.offerWithoutSeekerPost(WORKER_ID, POSTER_ID, request))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() -> service.offer(WORKER_ID, POSTER_ID, request))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
   }
 
   @Test

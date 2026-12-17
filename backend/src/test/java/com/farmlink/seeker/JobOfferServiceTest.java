@@ -103,6 +103,26 @@ class JobOfferServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-07] 다시 부르기 제안은 공고 lockOwnedForUpdate, 구인자·작업자 member lockForShare, 차단 확인, INSERT 순서로 호출하고 구직 글을 읽지 않는다")
+  void offerWithoutSeekerPostLocksInOrder() {
+    givenOfferableState();
+
+    service.offerWithoutSeekerPost(
+        WORKER_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null));
+
+    InOrder order = inOrder(jobService, memberService, blockPolicy, mapper);
+    order.verify(jobService).lockOwnedForUpdate(JOB_ID, POSTER_ID);
+    order.verify(memberService).lockForShare(List.of(POSTER_ID, WORKER_ID), POSTER_ID);
+    order.verify(blockPolicy).isBlocked(POSTER_ID, WORKER_ID);
+    order.verify(mapper).insert(any());
+    order.verify(mapper).insertDates(any(), eq(WORK_DATES));
+    verify(seekerPostMapper, never()).findById(any());
+    verify(seekerPostMapper, never()).findByIdForShare(any());
+    verify(seekerPostMapper, never()).isVisibleTo(any(), any());
+  }
+
+  @Test
   @DisplayName("[RPT-08] 제안을 보내는 사이 구직 글이 가려져 잠근 뒤 다시 읽은 글이 가려져 있으면 409 INVALID_STATE이고 제안을 넣지 않는다")
   void postBlindedWhileOfferingIsInvalidState() {
     givenOfferableState();
@@ -116,6 +136,35 @@ class JobOfferServiceTest {
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
     verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 다른 회원의 공고로 다시 부르기 제안을 보내면 공고 잠금의 FORBIDDEN이 그대로 나가고 제안을 넣지 않는다")
+  void offerWithoutSeekerPostWithOthersJobIsForbidden() {
+    when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID))
+        .thenThrow(new BusinessException(ErrorCode.FORBIDDEN));
+
+    assertThatThrownBy(() ->
+            service.offerWithoutSeekerPost(
+                WORKER_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null)))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).insert(any());
+  }
+
+  @Test
+  @DisplayName("[SEK-07] 다시 부르기 제안은 seeker_post_id 없이 고정 시계의 시각을 제안 시각으로 넣는다")
+  void offerWithoutSeekerPostRecordsFixedClockTime() {
+    givenOfferableState();
+
+    service.offerWithoutSeekerPost(
+        WORKER_ID, POSTER_ID, new JobOfferRequest(JOB_ID, WORK_DATES, null));
+
+    ArgumentCaptor<JobOffer> inserted = ArgumentCaptor.forClass(JobOffer.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().getSeekerPostId()).isNull();
+    assertThat(inserted.getValue().getOfferedAt()).isEqualTo(LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
