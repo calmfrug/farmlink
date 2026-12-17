@@ -33,7 +33,7 @@ async function pickOption(page: Page, label: string, option: string): Promise<vo
   await page.getByRole('option', { name: option, exact: true }).click();
 }
 
-test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
+test('[APP-02][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ page }) => {
   const suffix = uniqueSuffix();
   const posterEmail = `e2e-poster-${suffix}@example.com`;
   const workerEmail = `e2e-worker-${suffix}@example.com`;
@@ -125,5 +125,36 @@ test('[APP-02][JOB-08] 구인·구직 전체 흐름', async ({ page }) => {
     await page.getByRole('button', { name: '저장' }).click();
     await expect(toast(page, '평가를 저장했어요')).toBeVisible();
     await expect(page).toHaveURL(/\/my\/jobs\/\d+\/applicants/);
+  });
+
+  await test.step('구인자가 시드작업자를 다시 부르기에 담고 공고와 날짜를 골라 제안한다', async () => {
+    await page.getByRole('link', { name: '시드작업자' }).click();
+    await page.getByRole('button', { name: '다시 부르기에 담기' }).click();
+    await expect(toast(page, '다시 부르기에 담았어요')).toBeVisible();
+
+    await page.goto('/my/favorites');
+    const row = page.getByRole('row').filter({ hasText: '시드작업자' });
+    await row.getByRole('button', { name: '일 제안 보내기' }).click();
+    const dialog = page.getByRole('dialog', { name: '시드작업자님께 일 제안' });
+    await dialog.getByRole('radio', { name: /다시 부르기 모집 공고/ }).check();
+    await expect(dialog.getByRole('checkbox', { name: /모집 1명/ }).first()).toBeChecked();
+    await dialog.getByRole('button', { name: '제안 보내기' }).click();
+    await expect(toast(page, '일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
+    await logout(page);
+  });
+
+  await test.step('시드작업자가 제안을 수락하고 내 지원에서 근무를 확인한다', async () => {
+    await login(page, 'e2e-seed-flow-worker@example.com', SEED_PASSWORD);
+    await page.goto('/my/offers');
+    const row = page.getByRole('row').filter({ hasText: '다시 부르기 모집 공고' });
+    await row.getByRole('button', { name: '수락' }).click();
+    await page
+      .getByRole('alertdialog', { name: '이 제안을 수락할까요?' })
+      .getByRole('button', { name: '수락' })
+      .click();
+    await expect(toast(page, '제안을 수락했어요. 근무가 확정됐어요.')).toBeVisible();
+    await row.getByRole('link', { name: '내 지원에서 보기' }).click();
+    const application = page.getByRole('row').filter({ hasText: '다시 부르기 모집 공고' });
+    await expect(application.getByText('수락', { exact: true })).toBeVisible();
   });
 });
