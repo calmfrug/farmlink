@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.common.privacy.PhoneCipher;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.time.LocalDateTime;
@@ -44,6 +45,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired PhoneCipher phoneCipher;
 
   private final JsonMapper json = JsonMapper.builder().build();
   private MockHttpSession admin;
@@ -161,7 +163,9 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.regionCode").value(nullValue()));
 
     JsonNode changes = changes();
-    assertThat(changes.get("phone").get("before").asString()).isEqualTo("010-1234-5678");
+    String storedBefore = changes.get("phone").get("before").asString();
+    assertThat(storedBefore).startsWith("v1:").doesNotContain("010-1234-5678");
+    assertThat(phoneCipher.decrypt(storedBefore)).isEqualTo("010-1234-5678");
     assertThat(changes.get("phone").get("after").isNull()).isTrue();
     assertThat(changes.get("regionCode").get("before").asString()).isEqualTo("46");
     assertThat(changes.get("regionCode").get("after").isNull()).isTrue();

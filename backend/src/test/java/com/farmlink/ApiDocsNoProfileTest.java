@@ -14,7 +14,12 @@ import org.springframework.test.web.servlet.MockMvc;
 @ActiveProfiles(
     profiles = {},
     inheritProfiles = false)
-@TestPropertySource(properties = "spring.profiles.active=")
+@TestPropertySource(
+    properties = {
+      "spring.profiles.active=",
+      "farmlink.privacy.keys=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+      "farmlink.privacy.active-key-version=1"
+    })
 class ApiDocsNoProfileTest extends IntegrationTestBase {
 
   private static final org.springframework.test.web.servlet.request.RequestPostProcessor ADMIN =

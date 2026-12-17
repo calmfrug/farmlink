@@ -54,6 +54,7 @@ class LoginApiTest extends IntegrationTestBase {
   @AfterEach
   void cleanUp() {
     jdbc.update("DELETE FROM member WHERE email IN (?, ?)", EMAIL, "admin@farm.com");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'withdrawn-%@deleted.invalid'");
   }
 
   @Test

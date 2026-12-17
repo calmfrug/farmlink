@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.common.privacy.PhoneCipher;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
@@ -46,6 +47,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired PhoneCipher phoneCipher;
 
   private final JsonMapper json = JsonMapper.builder().build();
   private MockHttpSession admin;
@@ -108,7 +110,9 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
             "email", "name", "phone", "regionCode", "memberType", "gradeCode");
     assertThat(changes.get("email").get("after").asString()).isEqualTo("new@farm.com");
     assertThat(changes.get("name").get("after").asString()).isEqualTo("박농부");
-    assertThat(changes.get("phone").get("after").asString()).isEqualTo("010-1111-2222");
+    String storedPhone = changes.get("phone").get("after").asString();
+    assertThat(storedPhone).startsWith("v1:").doesNotContain("010-1111-2222");
+    assertThat(phoneCipher.decrypt(storedPhone)).isEqualTo("010-1111-2222");
     assertThat(changes.get("regionCode").get("after").asString()).isEqualTo("46");
     assertThat(changes.get("memberType").get("after").asString()).isEqualTo("USER");
     assertThat(changes.get("gradeCode").get("after").asString()).isEqualTo("SPROUT");

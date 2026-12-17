@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.FarmlinkApplication;
+import com.farmlink.common.privacy.PhoneCipher;
 import com.farmlink.member.service.DemoSeeder;
 import com.farmlink.support.IntegrationTestBase;
 import java.time.Clock;
@@ -34,6 +35,7 @@ import org.springframework.web.context.WebApplicationContext;
 class DemoSeederTest {
 
   private static final String DEMO_PASSWORD = "FakeDemo1234!";
+  private static final String PRIVACY_KEY = "MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=";
   private static final String ADMIN_EMAIL = "fake-admin@farm.com";
   private static final String NON_KST_SESSION = "&sessionVariables=time_zone='%2B14:00'";
   private static final List<String> SEED_EMAILS =
@@ -120,7 +122,9 @@ class DemoSeederTest {
             "SELECT phone FROM member WHERE email LIKE '%@demo.local' ORDER BY email",
             String.class);
 
-    assertThat(phones)
+    assertThat(phones).allSatisfy(phone -> assertThat(phone).startsWith("v1:"));
+    PhoneCipher phoneCipher = context.getBean(PhoneCipher.class);
+    assertThat(phones.stream().map(phoneCipher::decrypt).toList())
         .containsExactly(
             "010-0000-0001",
             "010-0000-0002",
@@ -440,7 +444,9 @@ class DemoSeederTest {
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
                 "--ADMIN_EMAIL=" + ADMIN_EMAIL,
-                "--ADMIN_PASSWORD=fakeadmin1234"));
+                "--ADMIN_PASSWORD=fakeadmin1234",
+                "--PRIVACY_ENCRYPTION_KEYS=1=" + PRIVACY_KEY,
+                "--PRIVACY_ACTIVE_KEY_VERSION=1"));
     args.addAll(List.of(demoArgs));
     return new SpringApplicationBuilder(FarmlinkApplication.class)
         .profiles("demo")

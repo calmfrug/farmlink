@@ -4,10 +4,25 @@
 
   <insert id="insert">
     INSERT INTO member_history (member_id, admin_id, action, changes, reason, created_at)
-    VALUES (#{memberId}, #{adminId}, #{action}, #{changes}, #{reason}, #{createdAt})
+    VALUES (#{memberId}, #{adminId}, #{action},
+            #{changes, typeHandler=com.farmlink.member.service.HistoryPhoneTypeHandler},
+            #{reason}, #{createdAt})
   </insert>
 
-  <select id="findByMemberId" resultType="com.farmlink.member.domain.MemberHistoryRow">
+  <resultMap id="historyRowMap" type="com.farmlink.member.domain.MemberHistoryRow">
+    <constructor>
+      <arg column="id" name="id" javaType="java.lang.Long"/>
+      <arg column="admin_id" name="adminId" javaType="java.lang.Long"/>
+      <arg column="admin_name" name="adminName" javaType="java.lang.String"/>
+      <arg column="action" name="action" javaType="com.farmlink.member.domain.MemberHistoryAction"/>
+      <arg column="changes" name="changes" javaType="java.lang.String"
+           typeHandler="com.farmlink.member.service.HistoryPhoneTypeHandler"/>
+      <arg column="reason" name="reason" javaType="java.lang.String"/>
+      <arg column="created_at" name="createdAt" javaType="java.time.LocalDateTime"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findByMemberId" resultMap="historyRowMap">
     SELECT h.id, h.admin_id, a.name AS admin_name, h.action, h.changes, h.reason, h.created_at
     FROM member_history h
     JOIN member a ON a.id = h.admin_id
@@ -27,5 +42,27 @@
         '$.name.before', NULL, '$.name.after', NULL,
         '$.phone.before', NULL, '$.phone.after', NULL)
     WHERE member_id = #{memberId}
+  </update>
+
+  <resultMap id="storedHistoryChangesMap"
+             type="com.farmlink.member.domain.StoredHistoryChanges">
+    <constructor>
+      <arg column="id" name="id" javaType="java.lang.Long"/>
+      <arg column="changes" name="changes" javaType="java.lang.String"/>
+    </constructor>
+  </resultMap>
+
+  <select id="findPhoneReencryptTargets" resultMap="storedHistoryChangesMap">
+    SELECT id, changes FROM member_history
+    WHERE id &gt; #{lastId}
+      AND (JSON_VALUE(changes, '$.phone.before') NOT LIKE CONCAT(#{activePrefix}, '%')
+        OR JSON_VALUE(changes, '$.phone.after') NOT LIKE CONCAT(#{activePrefix}, '%'))
+    ORDER BY id
+    LIMIT #{limit}
+  </select>
+
+  <update id="reencryptPhoneChanges">
+    UPDATE member_history SET changes = #{newChanges}
+    WHERE id = #{id} AND changes = CAST(#{storedChanges} AS JSON)
   </update>
 </mapper>

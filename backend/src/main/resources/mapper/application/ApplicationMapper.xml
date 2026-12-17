@@ -80,6 +80,47 @@
     (a.status = 'ACCEPTED' OR st.status = 'UNPAID')
   </sql>
 
+  <resultMap id="applicationRowMap" type="com.farmlink.application.domain.ApplicationRow">
+    <constructor>
+      <arg column="id" name="id" javaType="java.lang.Long"/>
+      <arg column="status" name="status"
+           javaType="com.farmlink.application.domain.ApplicationStatus"/>
+      <arg column="canceled_by" name="canceledBy"
+           javaType="com.farmlink.application.domain.CanceledBy"/>
+      <arg column="applied_at" name="appliedAt" javaType="java.time.LocalDateTime"/>
+      <arg column="decided_at" name="decidedAt" javaType="java.time.LocalDateTime"/>
+      <arg column="accepted_at" name="acceptedAt" javaType="java.time.LocalDateTime"/>
+      <arg column="canceled_at" name="canceledAt" javaType="java.time.LocalDateTime"/>
+      <arg column="finished_at" name="finishedAt" javaType="java.time.LocalDateTime"/>
+      <arg column="cancel_reason" name="cancelReason" javaType="java.lang.String"/>
+      <arg column="reject_reason" name="rejectReason" javaType="java.lang.String"/>
+      <arg column="job_id" name="jobId" javaType="java.lang.Long"/>
+      <arg column="job_title" name="jobTitle" javaType="java.lang.String"/>
+      <arg column="job_status" name="jobStatus" javaType="com.farmlink.job.domain.JobStatus"/>
+      <arg column="first_work_date" name="firstWorkDate" javaType="java.time.LocalDate"/>
+      <arg column="last_work_date" name="lastWorkDate" javaType="java.time.LocalDate"/>
+      <arg column="daily_wage" name="dailyWage" javaType="_int"/>
+      <arg column="poster_id" name="posterId" javaType="java.lang.Long"/>
+      <arg column="poster_name" name="posterName" javaType="java.lang.String"/>
+      <arg column="poster_phone" name="posterPhone" javaType="java.lang.String"
+           typeHandler="com.farmlink.common.privacy.PhoneTypeHandler"/>
+      <arg column="applicant_id" name="applicantId" javaType="java.lang.Long"/>
+      <arg column="applicant_name" name="applicantName" javaType="java.lang.String"/>
+      <arg column="applicant_phone" name="applicantPhone" javaType="java.lang.String"
+           typeHandler="com.farmlink.common.privacy.PhoneTypeHandler"/>
+      <arg column="applicant_grade_code" name="applicantGradeCode" javaType="java.lang.String"/>
+      <arg column="applicant_rating_sum" name="applicantRatingSum" javaType="_long"/>
+      <arg column="applicant_review_count" name="applicantReviewCount" javaType="_int"/>
+      <arg column="applicant_completed_count" name="applicantCompletedCount" javaType="_int"/>
+      <arg column="applicant_no_show_count90d" name="applicantNoShowCount90d"
+           javaType="_int"/>
+      <arg column="applicant_review_written" name="applicantReviewWritten"
+           javaType="_boolean"/>
+      <arg column="poster_review_written" name="posterReviewWritten" javaType="_boolean"/>
+      <arg column="waiting" name="waiting" javaType="_boolean"/>
+    </constructor>
+  </resultMap>
+
   <sql id="rowColumns">
     a.id, a.status, a.canceled_by, a.applied_at, a.decided_at, a.accepted_at, a.canceled_at,
     a.finished_at, a.cancel_reason, a.reject_reason,
@@ -203,14 +244,14 @@
     WHERE application_id = #{applicationId} AND attendance = 'PENDING' AND work_date &gt;= #{today}
   </delete>
 
-  <select id="findRowById" resultType="com.farmlink.application.domain.ApplicationRow">
+  <select id="findRowById" resultMap="applicationRowMap">
     SELECT <include refid="rowColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
     WHERE a.id = #{id}
   </select>
 
-  <select id="findMineRows" resultType="com.farmlink.application.domain.ApplicationRow">
+  <select id="findMineRows" resultMap="applicationRowMap">
     SELECT <include refid="rowColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
@@ -226,7 +267,7 @@
     <if test="status != null">AND a.status = #{status}</if>
   </select>
 
-  <select id="findByJobRows" resultType="com.farmlink.application.domain.ApplicationRow">
+  <select id="findByJobRows" resultMap="applicationRowMap">
     SELECT <include refid="rowColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>

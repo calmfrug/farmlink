@@ -11,3 +11,6 @@ farmlink:
     poll-ms: 86400000
   weather:
     service-key: fake
+  privacy:
+    keys: 1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+    active-key-version: 1

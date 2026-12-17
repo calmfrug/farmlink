@@ -179,7 +179,9 @@ class ProdAllowedHostsTest {
                 "--VAPID_SUBJECT=",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
-                "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
+                "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
+                "--PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+                "--PRIVACY_ACTIVE_KEY_VERSION=1"));
     if (List.of(extraArgs).stream().noneMatch(a -> a.startsWith("--ADMIN_PASSWORD"))) {
       args.add("--ADMIN_PASSWORD=fakeadmin1234");
     }
@@ -197,7 +199,9 @@ class ProdAllowedHostsTest {
                 "--VAPID_SUBJECT=",
                 "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
-                "--spring.datasource.password=" + IntegrationTestBase.dbPassword()));
+                "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
+                "--PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",
+                "--PRIVACY_ACTIVE_KEY_VERSION=1"));
     args.addAll(List.of(extraArgs));
     return new SpringApplicationBuilder(FarmlinkApplication.class)
         .profiles("prod")

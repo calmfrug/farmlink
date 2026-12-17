@@ -12,3 +12,6 @@ farmlink:
   upload-dir: build/uploads
   weather:
     service-key: fake
+  privacy:
+    keys: 1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=
+    active-key-version: 1
