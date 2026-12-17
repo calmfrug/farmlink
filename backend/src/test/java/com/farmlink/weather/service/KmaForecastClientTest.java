@@ -166,7 +166,7 @@ class KmaForecastClientTest {
   @DisplayName("[WTH-01] 깨진 JSON 응답이면 원인을 붙이지 않고 메시지에 키와 본문 표식이 없는 ForecastException이다")
   void brokenJsonThrows() throws Exception {
     String marker = "BODY_MARKER";
-    String baseUrl = start(exchange -> respond(exchange, 200, "{broken-" + marker));
+    String baseUrl = start(exchange -> respond(exchange, 200, "{\"response\":" + marker + "}"));
 
     Throwable thrown = fetchFailure(baseUrl, KEY, 3000, 5000);
 
