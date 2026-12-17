@@ -25,6 +25,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
+import com.farmlink.support.WeatherProviders;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -178,7 +179,7 @@ class JobStatsClockServiceTest {
         mapper,
         null,
         null,
-        new JobDetailConverter(provider, OfferCheckers.none()),
+        new JobDetailConverter(provider, OfferCheckers.none(), WeatherProviders.none()),
         provider,
         OfferCheckers.none(),
         ReportCheckers.none(),

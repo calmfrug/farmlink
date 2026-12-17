@@ -24,12 +24,15 @@ public class JobDetailConverter {
 
   private final ApplicationActivityChecker activityChecker;
   private final OfferActivityChecker offerChecker;
+  private final JobWeatherProvider weatherProvider;
 
   public JobDetailConverter(
       ObjectProvider<ApplicationActivityChecker> activityChecker,
-      ObjectProvider<OfferActivityChecker> offerChecker) {
+      ObjectProvider<OfferActivityChecker> offerChecker,
+      ObjectProvider<JobWeatherProvider> weatherProvider) {
     this.activityChecker = activityChecker.getIfAvailable(NoApplicationActivityChecker::new);
     this.offerChecker = offerChecker.getIfAvailable(NoOfferActivityChecker::new);
+    this.weatherProvider = weatherProvider.getIfAvailable(NoJobWeatherProvider::new);
   }
 
   JobDetail toPosterView(JobDetailRow row, List<DateSlot> dateSlots) {
@@ -93,7 +96,8 @@ public class JobDetailConverter {
             ? activityChecker.hasActiveApplication(row.id())
                 || offerChecker.hasOfferedOffer(row.id())
             : null,
-        toOffset(row.blindedAt()));
+        toOffset(row.blindedAt()),
+        weatherProvider.daysOf(row.id()));
   }
 
   JobSummary toSearchSummary(JobSummaryRow row) {

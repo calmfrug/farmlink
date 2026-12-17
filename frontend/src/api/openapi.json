@@ -448,7 +448,7 @@
       "BatchStepItem" : {
         "properties" : {
           "name" : {
-            "enum" : [ "CLOSE_RECRUITING", "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER" ],
+            "enum" : [ "CLOSE_RECRUITING", "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER" ],
             "type" : "string"
           },
           "readCount" : {
@@ -1014,6 +1014,12 @@
           "title" : {
             "type" : "string"
           },
+          "weather" : {
+            "items" : {
+              "$ref" : "#/components/schemas/WeatherDay"
+            },
+            "type" : "array"
+          },
           "workDates" : {
             "items" : {
               "format" : "date",
@@ -1035,7 +1041,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
+        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "weather", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobFileItem" : {
@@ -1770,7 +1776,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WORK_REMINDER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
             "type" : "string"
           }
         },
@@ -1842,7 +1848,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WORK_REMINDER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
             "type" : "string"
           }
         },
@@ -3212,6 +3218,42 @@
             "type" : [ "string", "null" ]
           }
         },
+        "type" : "object"
+      },
+      "WeatherDay" : {
+        "properties" : {
+          "alerts" : {
+            "items" : {
+              "enum" : [ "RAIN_SNOW", "WIND", "HEAT", "COLD" ],
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "popMax" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "precipitation" : {
+            "enum" : [ "NONE", "RAIN", "RAIN_SNOW", "SNOW", "SHOWER" ],
+            "type" : "string"
+          },
+          "tempMax" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "tempMin" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "windMax" : {
+            "type" : [ "number", "null" ]
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "alerts", "precipitation", "workDate" ],
         "type" : "object"
       },
       "WithdrawRequest" : {

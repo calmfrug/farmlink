@@ -270,7 +270,8 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
-        .containsExactly("STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER");
+        .containsExactly(
+            "STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER");
     assertThat(statsStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(statRowCount(TARGET)).isEqualTo(regionCount());
     assertThat(stats(TARGET, "47"))

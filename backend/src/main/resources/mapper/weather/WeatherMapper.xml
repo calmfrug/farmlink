@@ -49,4 +49,64 @@
     DELETE FROM weather_forecast
     WHERE fcst_at &lt; #{cutoff}
   </delete>
+
+  <select id="findAlertTargets" resultType="com.farmlink.weather.domain.WeatherAlertTarget">
+    SELECT t.job_post_id, t.job_title, t.work_date, t.latitude, t.longitude, t.start_time,
+           t.member_id, t.application_id, t.dedupe_key
+    FROM (
+      SELECT j.id AS job_post_id, j.title AS job_title, d.work_date AS work_date,
+             j.latitude AS latitude, j.longitude AS longitude, j.start_time AS start_time,
+             j.poster_id AS member_id, NULL AS application_id,
+             CONVERT(CONCAT('WEATHER_ALERT:', j.id, ':', d.work_date, ':', j.poster_id) USING utf8mb4)
+               COLLATE utf8mb4_0900_ai_ci AS dedupe_key
+      FROM job_post j
+      JOIN job_post_date d ON d.job_post_id = j.id
+      WHERE j.status IN ('OPEN', 'CLOSED')
+        AND j.latitude IS NOT NULL
+        AND j.longitude IS NOT NULL
+        AND j.first_work_date &lt;= #{toDate}
+        AND j.last_work_date &gt;= #{fromDate}
+        AND d.work_date BETWEEN #{fromDate} AND #{toDate}
+      UNION ALL
+      SELECT j.id, j.title, d.work_date, j.latitude, j.longitude, j.start_time,
+             a.applicant_id, a.id,
+             CONVERT(CONCAT('WEATHER_ALERT:', j.id, ':', d.work_date, ':', a.applicant_id) USING utf8mb4)
+               COLLATE utf8mb4_0900_ai_ci
+      FROM job_post j
+      JOIN job_post_date d ON d.job_post_id = j.id
+      JOIN job_application a ON a.job_post_id = j.id AND a.status = 'ACCEPTED'
+      JOIN job_application_date ad ON ad.application_id = a.id AND ad.work_date = d.work_date
+      WHERE j.status IN ('OPEN', 'CLOSED')
+        AND j.latitude IS NOT NULL
+        AND j.longitude IS NOT NULL
+        AND j.first_work_date &lt;= #{toDate}
+        AND j.last_work_date &gt;= #{fromDate}
+        AND d.work_date BETWEEN #{fromDate} AND #{toDate}
+    ) t
+    WHERE NOT EXISTS (
+      SELECT 1 FROM notification n WHERE n.dedupe_key = t.dedupe_key
+    )
+    ORDER BY t.job_post_id, t.work_date, t.member_id
+  </select>
+
+  <select id="findForecast" resultType="com.farmlink.weather.domain.WeatherForecastRow">
+    SELECT nx, ny, fcst_at, base_at, tmp, pop, pty, sky, wsd, pcp, sno, fetched_at
+    FROM weather_forecast
+    WHERE nx = #{nx} AND ny = #{ny}
+      AND fcst_at &gt;= #{from} AND fcst_at &lt; #{to}
+    ORDER BY fcst_at
+  </select>
+
+  <select id="findJobProfile" resultType="com.farmlink.weather.domain.WeatherJobProfile">
+    SELECT latitude, longitude, start_time
+    FROM job_post
+    WHERE id = #{jobPostId}
+  </select>
+
+  <select id="findWorkDates" resultType="java.time.LocalDate">
+    SELECT work_date
+    FROM job_post_date
+    WHERE job_post_id = #{jobPostId}
+    ORDER BY work_date
+  </select>
 </mapper>

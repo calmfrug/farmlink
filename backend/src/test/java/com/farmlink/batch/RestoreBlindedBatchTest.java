@@ -141,7 +141,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .endsWith("RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER");
+        .endsWith("RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER");
     assertThat(restoreStep(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 2L)
@@ -176,7 +176,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
-        .containsExactly("STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER");
+        .containsExactly(
+            "STATS", "RESTORE_BLINDED", "REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER");
     assertThat(restoreStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
   }

@@ -2,6 +2,7 @@ package com.farmlink.weather.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.weather.WeatherProperties;
@@ -50,6 +51,7 @@ class WeatherServiceTest extends IntegrationTestBase {
   private static final double LON_C = 126.533208333333;
 
   @Autowired WeatherMapper mapper;
+  @Autowired NotificationService notificationService;
   @Autowired JdbcTemplate jdbc;
 
   private long poster;
@@ -238,6 +240,7 @@ class WeatherServiceTest extends IntegrationTestBase {
         mapper,
         client,
         new WeatherProperties("http://localhost", key, 3000, 5000, maxGrids),
+        notificationService,
         FIXED);
   }
 
