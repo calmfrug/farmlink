@@ -18,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -27,9 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
-@Transactional
 class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
@@ -51,6 +50,14 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     plainPosterId = MemberFixture.insert(jdbc, encoder, "kw-plain@farm.com", "USER", "ACTIVE");
     namedPosterId = MemberFixture.insert(jdbc, encoder, "kw-named@farm.com", "USER", "ACTIVE");
     jdbc.update("UPDATE member SET name = ? WHERE id = ?", "샤인농장", namedPosterId);
+  }
+
+  @AfterEach
+  void cleanUp() {
+    jdbc.update("DELETE FROM member_block");
+    jdbc.update("DELETE FROM job_post_date");
+    jdbc.update("DELETE FROM job_post");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'kw-%@farm.com'");
   }
 
   @Test
@@ -108,6 +115,150 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/jobs").param("keyword", "드론").param("searchType", "title"))
         .andExpect(jsonPath("$.totalElements").value(0))
         .andExpect(jsonPath("$.content").isEmpty());
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 제목 사과 수확·설명 드론방제·세부 소 백신접종 공고를 검색어별 all·title·content로 찾으면 범위에 맞는 공고만 온다")
+  void fulltextMatchesEachSearchTypeScope() throws Exception {
+    long titleJob = job(plainPosterId, "사과 수확");
+    long contentJob = jobWith(plainPosterId, "일손 모집", "드론방제", null);
+    long detailJob = jobWith(plainPosterId, "일손 모집", null, "소 백신접종");
+
+    onlyFulltextHit("사과 수확", "all", titleJob);
+    onlyFulltextHit("사과 수확", "title", titleJob);
+    expectNoHit("사과 수확", "content");
+    onlyFulltextHit("드론방제", "all", contentJob);
+    onlyFulltextHit("드론방제", "content", contentJob);
+    expectNoHit("드론방제", "title");
+    onlyFulltextHit("백신접종", "all", detailJob);
+    onlyFulltextHit("백신접종", "content", detailJob);
+    expectNoHit("백신접종", "title");
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 설명에 사과밭만 있는 공고와 사과만 있는 공고에서 keyword=사과밭은 사과밭 공고만 온다")
+  void fulltextPhraseDoesNotMatchPartialWord() throws Exception {
+    long orchard = jobWith(plainPosterId, "일손 모집", "사과밭", null);
+    jobWith(plainPosterId, "일손 모집", "사과", null);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "사과밭"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) orchard)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 설명에 SmartFarm이 든 공고는 keyword=smartfarm으로 LIKE 검색되어 대소문자를 가리지 않고 나온다")
+  void englishKeywordFallsBackToLikeCaseInsensitive() throws Exception {
+    long id = jobWith(plainPosterId, "일손 모집", "SmartFarm", null);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "smartfarm"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 제목에 to do와 in field가 든 공고는 keyword=to·in으로 LIKE 검색되어 나온다")
+  void shortEnglishKeywordsFallBackToLike() throws Exception {
+    long toJob = job(plainPosterId, "to do");
+    long inJob = job(plainPosterId, "in field");
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "to"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) toJob)));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "in"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) inJob)));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-03] 작성자 이름 김농장인 공고와 제목에 김농장이 든 공고를 keyword=김농장으로 all·poster 검색하면 all은 맞는 공고를 중복 없이, poster는 작성자가 같은 공고만 돌려주고 totalElements도 같다")
+  void posterNameAndFulltextUnionDoNotDuplicate() throws Exception {
+    long kimPoster = MemberFixture.insert(jdbc, encoder, "kw-kim@farm.com", "USER", "ACTIVE");
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", "김농장", kimPoster);
+    long titleOnly = job(plainPosterId, "김농장 일손");
+    long posterOnly = job(kimPoster, "일손 모집");
+    long both = job(kimPoster, "김농장 수확");
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "김농장"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(
+            jsonPath("$.content[*].id")
+                .value(containsInAnyOrder((int) titleOnly, (int) posterOnly, (int) both)));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "김농장").param("searchType", "poster"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(
+            jsonPath("$.content[*].id").value(containsInAnyOrder((int) posterOnly, (int) both)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 설명에 소 백신이 든 공고는 keyword=소와 keyword=소 백신으로 LIKE 검색되어 나온다")
+  void oneCharWordFallsBackToLike() throws Exception {
+    long id = jobWith(plainPosterId, "일손 모집", "소 백신", null);
+
+    for (String keyword : new String[] {"소", "소 백신"}) {
+      mockMvc
+          .perform(get("/api/jobs").param("keyword", keyword))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(1))
+          .andExpect(jsonPath("$.content[*].id").value(contains((int) id)));
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-03] keyword=100%·a_b·\"사과\"는 %·_·따옴표를 글자로 찾아 제목에 그 글자가 있는 공고만 온다")
+  void percentUnderscoreAndQuoteAreLiteral() throws Exception {
+    long percent = job(plainPosterId, "100%");
+    job(plainPosterId, "100개");
+    long underscore = job(plainPosterId, "a_b");
+    job(plainPosterId, "axb");
+    long quoted = job(plainPosterId, "\"사과\"");
+    job(plainPosterId, "사과");
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "100%"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) percent)));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "a_b"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) underscore)));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "\"사과\""))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) quoted)));
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 검색어 사과 수확과 사과  수확은 공백 개수를 가리지 않고 사과 수확이 든 공고를 돌려준다")
+  void fulltextPhraseIgnoresWhitespaceCount() throws Exception {
+    long oneSpace = job(plainPosterId, "사과 수확");
+    long twoSpaces = job(plainPosterId, "사과  수확");
+
+    for (String keyword : new String[] {"사과 수확", "사과  수확"}) {
+      mockMvc
+          .perform(get("/api/jobs").param("keyword", keyword))
+          .andExpect(status().isOk())
+          .andExpect(jsonPath("$.totalElements").value(2))
+          .andExpect(
+              jsonPath("$.content[*].id")
+                  .value(containsInAnyOrder((int) oneSpace, (int) twoSpaces)));
+    }
   }
 
   @Test
@@ -216,12 +367,182 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.totalElements").value(2));
   }
 
+  @Test
+  @DisplayName(
+      "[JOB-03] FULLTEXT 검색어와 지역·품목·작업 종류·기간·최소 일당을 함께 주면 모두 만족하는 OPEN 공고만 나오고 정렬과 페이징이 같다")
+  void fulltextCombinesWithFiltersSortingAndPaging() throws Exception {
+    long highWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET daily_wage = 200000, first_work_date = ?, last_work_date = ?"
+            + " WHERE id = ?",
+        workDate.plusDays(2),
+        workDate.plusDays(2),
+        highWage);
+    long midWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET daily_wage = 150000, first_work_date = ?, last_work_date = ?"
+            + " WHERE id = ?",
+        workDate.plusDays(3),
+        workDate.plusDays(3),
+        midWage);
+    long lowWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET daily_wage = 100000, first_work_date = ?, last_work_date = ?"
+            + " WHERE id = ?",
+        workDate.plusDays(4),
+        workDate.plusDays(4),
+        lowWage);
+    long otherRegion = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET region_code = '11', first_work_date = ?, last_work_date = ? WHERE id = ?",
+        workDate.plusDays(3),
+        workDate.plusDays(3),
+        otherRegion);
+    long otherWorkType = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET work_type_code = 'PRUNING', first_work_date = ?, last_work_date = ? WHERE id = ?",
+        workDate.plusDays(3),
+        workDate.plusDays(3),
+        otherWorkType);
+    for (String mismatch : List.of("crop_code = 'LIVESTOCK'", "daily_wage = 99999")) {
+      long other = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+      jdbc.update(
+          "UPDATE job_post SET first_work_date = ?, last_work_date = ?, "
+              + mismatch
+              + " WHERE id = ?",
+          workDate.plusDays(3),
+          workDate.plusDays(3),
+          other);
+    }
+    long otherDate = jobWith(plainPosterId, "사과 수확", "사과밭", null);
+    jdbc.update(
+        "UPDATE job_post SET first_work_date = ?, last_work_date = ? WHERE id = ?",
+        workDate.plusDays(10),
+        workDate.plusDays(11),
+        otherDate);
+
+    mockMvc
+        .perform(
+            get("/api/jobs")
+                .param("keyword", "사과 수확")
+                .param("regionCode", "47")
+                .param("cropCode", "FRUIT")
+                .param("workTypeCode", "HARVEST")
+                .param("dateFrom", workDate.plusDays(2).toString())
+                .param("dateTo", workDate.plusDays(4).toString())
+                .param("minWage", "100000")
+                .param("sort", "wageDesc")
+                .param("size", "2")
+                .param("page", "0"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) highWage, (int) midWage)));
+    mockMvc
+        .perform(
+            get("/api/jobs")
+                .param("keyword", "사과 수확")
+                .param("regionCode", "47")
+                .param("cropCode", "FRUIT")
+                .param("workTypeCode", "HARVEST")
+                .param("dateFrom", workDate.plusDays(2).toString())
+                .param("dateTo", workDate.plusDays(4).toString())
+                .param("minWage", "100000")
+                .param("sort", "wageDesc")
+                .param("size", "2")
+                .param("page", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) lowWage)));
+    mockMvc
+        .perform(
+            get("/api/jobs")
+                .param("keyword", "사과 수확")
+                .param("regionCode", "47")
+                .param("cropCode", "FRUIT")
+                .param("workTypeCode", "HARVEST")
+                .param("dateFrom", workDate.plusDays(2).toString())
+                .param("dateTo", workDate.plusDays(4).toString())
+                .param("minWage", "100000")
+                .param("sort", "workDateAsc"))
+        .andExpect(status().isOk())
+        .andExpect(
+            jsonPath("$.content[*].id")
+                .value(contains((int) highWage, (int) midWage, (int) lowWage)));
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-03] all FULLTEXT 검색은 제목으로 맞는 글과 작성자 이름으로 맞는 글 모두에서 HIDDEN·blinded·정지 구인자·차단 관계 구인자의 공고를 뺀다")
+  void fulltextAllExcludesFilteredJobsInBothUnionBranches() throws Exception {
+    long visibleByTitle = job(plainPosterId, "사과 수확");
+    long namePoster = MemberFixture.insert(jdbc, encoder, "kw-name@farm.com", "USER", "ACTIVE");
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", "사과농장", namePoster);
+    long visibleByName = job(namePoster, "일손 모집");
+
+    long hiddenByTitle = job(plainPosterId, "사과 선별");
+    jdbc.update(
+        "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '사유' WHERE id = ?", hiddenByTitle);
+    long hiddenByName = job(namePoster, "일손 모집");
+    jdbc.update(
+        "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '사유' WHERE id = ?", hiddenByName);
+
+    long blindedByTitle = job(plainPosterId, "사과 포장");
+    jdbc.update("UPDATE job_post SET blinded_at = NOW() WHERE id = ?", blindedByTitle);
+    long blindedByName = job(namePoster, "일손 모집");
+    jdbc.update("UPDATE job_post SET blinded_at = NOW() WHERE id = ?", blindedByName);
+
+    long suspendedByTitlePoster =
+        MemberFixture.insert(jdbc, encoder, "kw-susp2@farm.com", "USER", "SUSPENDED");
+    job(suspendedByTitlePoster, "사과 정선");
+    long suspendedByNamePoster =
+        MemberFixture.insert(jdbc, encoder, "kw-susp3@farm.com", "USER", "SUSPENDED");
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", "사과밭", suspendedByNamePoster);
+    job(suspendedByNamePoster, "일손 모집");
+
+    long viewer = MemberFixture.insert(jdbc, encoder, "kw-viewer2@farm.com", "USER", "ACTIVE");
+    long admin = MemberFixture.insert(jdbc, encoder, "kw-admin2@farm.com", "ADMIN", "ACTIVE");
+    long blockedByTitlePoster =
+        MemberFixture.insert(jdbc, encoder, "kw-blocked2@farm.com", "USER", "ACTIVE");
+    job(blockedByTitlePoster, "사과 출하");
+    BlockFixture.active(jdbc, viewer, blockedByTitlePoster, admin);
+    long blockedByNamePoster =
+        MemberFixture.insert(jdbc, encoder, "kw-blocked3@farm.com", "USER", "ACTIVE");
+    jdbc.update("UPDATE member SET name = ? WHERE id = ?", "사과원", blockedByNamePoster);
+    job(blockedByNamePoster, "일손 모집");
+    BlockFixture.active(jdbc, viewer, blockedByNamePoster, admin);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "사과").session(login("kw-viewer2@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(
+            jsonPath("$.content[*].id")
+                .value(containsInAnyOrder((int) visibleByTitle, (int) visibleByName)));
+  }
+
   private void onlyHit(String searchType, long expectedId) throws Exception {
     mockMvc
         .perform(get("/api/jobs").param("keyword", "샤인").param("searchType", searchType))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) expectedId)));
+  }
+
+  private void onlyFulltextHit(String keyword, String searchType, long expectedId)
+      throws Exception {
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", keyword).param("searchType", searchType))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) expectedId)));
+  }
+
+  private void expectNoHit(String keyword, String searchType) throws Exception {
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", keyword).param("searchType", searchType))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content").isEmpty());
   }
 
   private record Seed(long title, long content, long poster, long none) {}
@@ -240,6 +561,16 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDate));
     jdbc.update("UPDATE job_post SET title = ? WHERE id = ?", title, id);
+    return id;
+  }
+
+  private long jobWith(long posterId, String title, String description, String workDetail) {
+    long id = job(posterId, title);
+    jdbc.update(
+        "UPDATE job_post SET description = ?, work_detail = ? WHERE id = ?",
+        description,
+        workDetail,
+        id);
     return id;
   }
 
