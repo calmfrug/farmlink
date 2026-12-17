@@ -34,6 +34,7 @@ const DETAIL = {
   hiddenReason: null,
   cancelReason: null,
   myApplication: null,
+  weather: [],
 };
 
 const QUESTION = {

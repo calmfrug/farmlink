@@ -30,6 +30,7 @@ const DETAIL = {
   files: [],
   poster: { id: 12, name: '김농부', gradeCode: 'GOOD', avgRating: 4.6, completedCount: 12 },
   myApplication: null,
+  weather: [],
 };
 
 const OWN = { ...DETAIL, poster: { ...DETAIL.poster, id: MY_ID } };
