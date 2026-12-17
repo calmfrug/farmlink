@@ -91,6 +91,7 @@ const DETAIL = {
   cancelReason: null,
   myApplication: null,
   hasActiveApplications: null,
+  weather: [],
 };
 
 const OWN = { ...DETAIL, posterId: MY_ID, poster: { ...DETAIL.poster, id: MY_ID } };
@@ -1033,6 +1034,61 @@ describe('공고 상세 사진 카드', () => {
     const guide = screen.getByRole('region', { name: '작성자 안내' });
     const photos = screen.getByRole('region', { name: '사진' });
     expect(guide.compareDocumentPosition(photos) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe('공고 상세 /jobs/:id 작업일 예보', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const WEATHER = [
+    {
+      workDate: '2099-12-10',
+      tempMin: 3,
+      tempMax: 14,
+      popMax: 20,
+      precipitation: 'NONE',
+      windMax: 3.2,
+      alerts: [],
+    },
+    {
+      workDate: '2099-12-12',
+      tempMin: 5,
+      tempMax: 16,
+      popMax: 10,
+      precipitation: 'RAIN',
+      windMax: 2,
+      alerts: [],
+    },
+  ];
+
+  it('[WTH-03] Given weather에 두 날짜가 있는 공고 상세, When 렌더, Then "작업일 예보" 카드에 날짜마다 한 줄이 있고 "12/10 최저 3℃ 최고 14℃ 강수확률 20% 강수 없음 바람 3.2m/s" 형식으로 보인다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: WEATHER }) }), 'guest');
+    await loaded();
+
+    const card = within(screen.getByRole('region', { name: '작업일 예보' }));
+    expect(card.getAllByRole('listitem')).toHaveLength(2);
+    expect(
+      card.getByText('12/10 최저 3℃ 최고 14℃ 강수확률 20% 강수 없음 바람 3.2m/s'),
+    ).toBeVisible();
+    expect(card.getByText('12/12 최저 5℃ 최고 16℃ 강수확률 10% 비 바람 2.0m/s')).toBeVisible();
+
+    const conditions = screen.getByRole('region', { name: '근무 조건' });
+    const weather = screen.getByRole('region', { name: '작업일 예보' });
+    const poster = screen.getByRole('region', { name: '구인자' });
+    expect(
+      conditions.compareDocumentPosition(weather) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(weather.compareDocumentPosition(poster) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('[WTH-03] Given weather가 빈 배열, When 렌더, Then "작업일 예보" 카드가 없다', async () => {
+    enter(detailApi({ detail: ok(200, { ...DETAIL, weather: [] }) }), 'guest');
+    await loaded();
+    await screen.findByRole('region', { name: '구인자' });
+
+    expect(screen.queryByRole('region', { name: '작업일 예보' })).toBeNull();
   });
 });
 
