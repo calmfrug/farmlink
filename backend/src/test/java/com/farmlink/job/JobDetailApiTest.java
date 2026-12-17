@@ -4,6 +4,11 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -13,6 +18,8 @@ import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.weather.domain.WeatherForecastRow;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -273,6 +280,110 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.dateSlots[0].acceptedCount").value(1))
         .andExpect(jsonPath("$.dateSlots[0].remaining").value(2));
+  }
+
+  @Test
+  @DisplayName(
+      "[WTH-03] 예보가 저장된 작업일 둘 중 하나만 있으면 weather에 그 날짜 하나만 작업 시간대의 최저·최고 기온, 최대 강수확률, 강수 형태, 최대 풍속, 이유 목록이 온다")
+  void weatherHasOnlyStoredWorkDateSummary() throws Exception {
+    LocalDate stored = LocalDate.of(2031, 4, 2);
+    LocalDate missing = LocalDate.of(2031, 4, 3);
+    long id =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(stored, missing));
+    jdbc.update(
+        "UPDATE job_post SET latitude = ?, longitude = ? WHERE id = ?",
+        BigDecimal.valueOf(37.5703777777777),
+        BigDecimal.valueOf(126.981641666666),
+        id);
+    insertForecast(60, 127, stored.atTime(7, 59), -20, 99, 2, "20.0");
+    insertForecast(60, 127, stored.atTime(8, 0), 20, 10, 0, "2.0");
+    insertForecast(60, 127, stored.atTime(9, 0), 36, 70, 1, "6.0");
+    insertForecast(60, 127, stored.atTime(10, 0), 18, 80, 3, "10.0");
+    insertForecast(60, 127, stored.atTime(16, 0), 40, 90, 2, "15.0");
+    clearInvocations(weatherMapper);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weather.length()").value(1))
+        .andExpect(jsonPath("$.weather[0].workDate").value(stored.toString()))
+        .andExpect(jsonPath("$.weather[0].tempMin").value(18))
+        .andExpect(jsonPath("$.weather[0].tempMax").value(36))
+        .andExpect(jsonPath("$.weather[0].popMax").value(80))
+        .andExpect(jsonPath("$.weather[0].precipitation").value("RAIN"))
+        .andExpect(jsonPath("$.weather[0].windMax").value(10.0))
+        .andExpect(jsonPath("$.weather[0].alerts").value(contains("RAIN_SNOW", "WIND", "HEAT")));
+    verify(weatherMapper, times(1)).findForecast(eq(60), eq(127), any(), any());
+  }
+
+  @Test
+  @DisplayName("[WTH-03] 좌표가 없는 공고와 예보가 없는 공고는 비로그인 상세 조회에서도 weather가 빈 배열이다")
+  void weatherIsEmptyWithoutLocationOrForecast() throws Exception {
+    long noCoords = JobFixture.insert(jdbc, posterId, "OPEN");
+    LocalDate workDate = LocalDate.of(2031, 4, 2);
+    long noForecast =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDate));
+    jdbc.update(
+        "UPDATE job_post SET latitude = ?, longitude = ? WHERE id = ?",
+        BigDecimal.valueOf(37.5703777777777),
+        BigDecimal.valueOf(126.981641666666),
+        noForecast);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", noCoords))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weather").isEmpty());
+    mockMvc
+        .perform(get("/api/jobs/{id}", noForecast))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weather").isEmpty());
+  }
+
+  @Test
+  @DisplayName("[WTH-03] 예보 값 일부가 null이면 그 항목만 null이고 나머지는 계산된다")
+  void weatherKeepsNullElementsNullAndComputesOthers() throws Exception {
+    LocalDate workDate = LocalDate.of(2031, 4, 2);
+    long id =
+        JobFixture.insert(
+            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(workDate));
+    jdbc.update(
+        "UPDATE job_post SET latitude = ?, longitude = ? WHERE id = ?",
+        BigDecimal.valueOf(37.5703777777777),
+        BigDecimal.valueOf(126.981641666666),
+        id);
+    insertForecast(60, 127, workDate.atTime(9, 0), null, 10, null, "2.0");
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", id))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.weather.length()").value(1))
+        .andExpect(jsonPath("$.weather[0].tempMin").value(nullValue()))
+        .andExpect(jsonPath("$.weather[0].tempMax").value(nullValue()))
+        .andExpect(jsonPath("$.weather[0].popMax").value(10))
+        .andExpect(jsonPath("$.weather[0].precipitation").value("NONE"))
+        .andExpect(jsonPath("$.weather[0].windMax").value(2.0))
+        .andExpect(jsonPath("$.weather[0].alerts").isEmpty());
+  }
+
+  private void insertForecast(
+      int nx, int ny, LocalDateTime fcstAt, Integer tmp, Integer pop, Integer pty, String wsd) {
+    weatherMapper.upsertAll(
+        List.of(
+            new WeatherForecastRow(
+                nx,
+                ny,
+                fcstAt,
+                fcstAt.minusHours(3),
+                tmp,
+                pop,
+                pty,
+                1,
+                new BigDecimal(wsd),
+                null,
+                null,
+                fcstAt)));
   }
 
   private void setAccepted(long jobId, LocalDate date, int count) {

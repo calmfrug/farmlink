@@ -63,7 +63,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
           "STATS",
           "RESTORE_BLINDED",
           "REMIND_WORK",
-          "COLLECT_WEATHER");
+          "COLLECT_WEATHER",
+          "ALERT_WEATHER");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -215,7 +216,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
             "STATS",
             "RESTORE_BLINDED",
             "REMIND_WORK",
-            "COLLECT_WEATHER");
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER");
     verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
@@ -237,7 +239,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
             "STATS",
             "RESTORE_BLINDED",
             "REMIND_WORK",
-            "COLLECT_WEATHER");
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER");
   }
 
   @Test
@@ -292,7 +295,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(10);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(11);
   }
 
   private void assertNewInstanceFromFirstStep(JobExecution first, JobExecution second) {

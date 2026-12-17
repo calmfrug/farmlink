@@ -42,6 +42,7 @@ import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.annotation.Transactional;
 
 class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
@@ -156,7 +157,8 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 일 배치 Job이 끝나면 Step 목록에 COLLECT_WEATHER가 REMIND_WORK 뒤에 있다")
+  @DisplayName(
+      "[BAT-01] 일 배치 Job이 끝나면 Step 목록에 COLLECT_WEATHER가 REMIND_WORK 뒤에, ALERT_WEATHER가 COLLECT_WEATHER 뒤에 있다")
   void collectWeatherStepFollowsRemindWork() {
     job("OPEN", LAT_A, LON_A, TODAY);
 
@@ -164,8 +166,64 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .endsWith("REMIND_WORK", "COLLECT_WEATHER");
+        .endsWith("REMIND_WORK", "COLLECT_WEATHER", "ALERT_WEATHER");
     assertThat(dailyBatchTasks.collectWeather()).isEqualTo(new ForecastCollection(1, 1));
+  }
+
+  @Test
+  @DisplayName(
+      "[WTH-02] 일 배치 Job이 끝나면 ALERT_WEATHER가 COLLECT_WEATHER 뒤에 있고 수집이 모두 실패해 예보가 없어도 COMPLETED이며 건수가 0이다")
+  void alertWeatherStepRunsAfterCollectEvenWhenCollectionFails() {
+    long jobId = job("OPEN", LAT_A, LON_A, TODAY);
+    long worker =
+        MemberFixture.insert(jdbc, passwordEncoder, "cwb-worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, jobId, worker, "ACCEPTED");
+    doThrow(new ForecastException("항상 실패"))
+        .when(spiedFakeForecastClient())
+        .fetch(anyInt(), anyInt(), any(LocalDateTime.class));
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .endsWith("COLLECT_WEATHER", "ALERT_WEATHER");
+    assertThat(step(execution.getId(), "ALERT_WEATHER"))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("READ_COUNT", 0L)
+        .containsEntry("WRITE_COUNT", 0L);
+  }
+
+  @Test
+  @Transactional
+  @DisplayName("[BAT-01] ALERT_WEATHER는 targetDate가 아니라 실행일 기준 오늘 예보로 경보를 만든다")
+  void alertWeatherUsesExecutionDayNotTargetDate() {
+    long jobId = job("OPEN", LAT_A, LON_A, TODAY);
+    long worker =
+        MemberFixture.insert(jdbc, passwordEncoder, "cwb-worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, jobId, worker, "ACCEPTED");
+    weatherMapper.upsertAll(
+        List.of(
+            new WeatherForecastRow(
+                60,
+                127,
+                TODAY.atTime(9, 0),
+                TODAY.atTime(2, 0),
+                20,
+                10,
+                0,
+                1,
+                new BigDecimal("9.0"),
+                null,
+                null,
+                TODAY.atTime(2, 11))));
+
+    long created = dailyBatchTasks.alertWeather(TARGET);
+
+    assertThat(created).isEqualTo(2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type = 'WEATHER_ALERT'", Integer.class))
+        .isEqualTo(2);
   }
 
   private long job(String status, double latitude, double longitude, LocalDate workDate) {

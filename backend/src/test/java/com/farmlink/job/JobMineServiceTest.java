@@ -17,6 +17,7 @@ import com.farmlink.job.service.JobService;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
+import com.farmlink.support.WeatherProviders;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -91,7 +92,7 @@ class JobMineServiceTest {
         mapper,
         null,
         null,
-        new JobDetailConverter(provider, OfferCheckers.none()),
+        new JobDetailConverter(provider, OfferCheckers.none(), WeatherProviders.none()),
         provider,
         OfferCheckers.none(),
         ReportCheckers.none(),

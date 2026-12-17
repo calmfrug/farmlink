@@ -1649,7 +1649,7 @@ export interface components {
         };
         BatchStepItem: {
             /** @enum {string} */
-            name: "CLOSE_RECRUITING" | "EXPIRE_APPLICATIONS" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS" | "RESTORE_BLINDED" | "REMIND_WORK" | "COLLECT_WEATHER";
+            name: "CLOSE_RECRUITING" | "EXPIRE_APPLICATIONS" | "AUTO_ATTENDANCE" | "ATTENDANCE_NOTICE" | "COMPLETE_POSTS" | "GRADE" | "STATS" | "RESTORE_BLINDED" | "REMIND_WORK" | "COLLECT_WEATHER" | "ALERT_WEATHER";
             /** Format: int64 */
             readCount: number;
             /** @enum {string} */
@@ -1856,6 +1856,7 @@ export interface components {
             /** Format: int64 */
             thumbnailFileId?: number | null;
             title: string;
+            weather: components["schemas"]["WeatherDay"][];
             workDates: string[];
             /** Format: int32 */
             workDayCount: number;
@@ -2161,7 +2162,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WORK_REMINDER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
         };
         NotificationSetting: {
             pushEnabled?: boolean;
@@ -2193,7 +2194,7 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
             /** @enum {string} */
-            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WORK_REMINDER";
+            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
         };
         OutboxSummary: {
             /** Format: int32 */
@@ -2729,6 +2730,20 @@ export interface components {
             phone?: string | null;
             /** @description REGION 공통코드. null이면 지역을 지운다 */
             regionCode?: string | null;
+        };
+        WeatherDay: {
+            alerts: ("RAIN_SNOW" | "WIND" | "HEAT" | "COLD")[];
+            /** Format: int32 */
+            popMax?: number | null;
+            /** @enum {string} */
+            precipitation: "NONE" | "RAIN" | "RAIN_SNOW" | "SNOW" | "SHOWER";
+            /** Format: int32 */
+            tempMax?: number | null;
+            /** Format: int32 */
+            tempMin?: number | null;
+            windMax?: number | null;
+            /** Format: date */
+            workDate: string;
         };
         WithdrawRequest: {
             password: string;

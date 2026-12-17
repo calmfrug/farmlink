@@ -128,6 +128,7 @@ public class DailyJobConfig {
         .next(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds))
         .next(steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork))
         .next(collectWeather)
+        .next(steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather))
         .build();
   }
 

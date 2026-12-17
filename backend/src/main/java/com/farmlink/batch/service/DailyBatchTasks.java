@@ -73,4 +73,8 @@ public class DailyBatchTasks {
   public ForecastCollection collectWeather() {
     return weatherService.collect(LocalDate.now(clock));
   }
+
+  public long alertWeather(LocalDate targetDate) {
+    return weatherService.alert(LocalDate.now(clock));
+  }
 }
