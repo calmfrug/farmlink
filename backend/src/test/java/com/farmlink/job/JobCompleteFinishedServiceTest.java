@@ -44,6 +44,7 @@ class JobCompleteFinishedServiceTest {
           mapper,
           null,
           null,
+          null,
           mock(JobDetailConverter.class),
           new StaticListableBeanFactory().getBeanProvider(ApplicationActivityChecker.class),
           OfferCheckers.none(),

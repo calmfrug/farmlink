@@ -187,4 +187,12 @@
     SELECT COUNT(*) FROM job_offer o
     <include refid="receivedWhere"/>
   </select>
+
+  <select id="findIdsByPoster" resultType="long">
+    SELECT id FROM job_offer WHERE poster_id = #{posterId} ORDER BY id
+  </select>
+
+  <update id="clearMessage">
+    UPDATE job_offer SET message = NULL WHERE id = #{id}
+  </update>
 </mapper>

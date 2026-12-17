@@ -92,6 +92,7 @@ class JobMineServiceTest {
         mapper,
         null,
         null,
+        null,
         new JobDetailConverter(provider, OfferCheckers.none(), WeatherProviders.none()),
         provider,
         OfferCheckers.none(),

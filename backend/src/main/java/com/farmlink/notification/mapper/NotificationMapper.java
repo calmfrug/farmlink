@@ -24,4 +24,6 @@ public interface NotificationMapper {
   int markRead(@Param("id") Long id, @Param("readAt") LocalDateTime readAt);
 
   int markAllRead(@Param("memberId") Long memberId, @Param("readAt") LocalDateTime readAt);
+
+  int deleteOfMember(@Param("memberId") Long memberId);
 }

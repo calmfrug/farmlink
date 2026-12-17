@@ -53,4 +53,20 @@
   <delete id="delete">
     DELETE FROM job_question WHERE id = #{id}
   </delete>
+
+  <select id="findIdsByJob" resultType="long">
+    SELECT id FROM job_question WHERE job_post_id = #{jobPostId} ORDER BY id
+  </select>
+
+  <select id="findIdsByAsker" resultType="long">
+    SELECT id FROM job_question WHERE asker_id = #{askerId} ORDER BY id
+  </select>
+
+  <update id="clearAnswer">
+    UPDATE job_question SET answer = NULL, answered_at = NULL WHERE id = #{id}
+  </update>
+
+  <update id="clearContent">
+    UPDATE job_question SET content = '삭제된 문의입니다' WHERE id = #{id}
+  </update>
 </mapper>

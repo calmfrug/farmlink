@@ -64,6 +64,7 @@ class JobCancelServiceTest {
                 mapper,
                 null,
                 null,
+                null,
                 mock(JobDetailConverter.class),
                 new StaticListableBeanFactory()
                     .getBeanProvider(com.farmlink.job.service.ApplicationActivityChecker.class),

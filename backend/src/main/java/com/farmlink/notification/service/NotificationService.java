@@ -170,6 +170,11 @@ public class NotificationService {
     mapper.markAllRead(memberId, now());
   }
 
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void deleteOf(Long memberId) {
+    mapper.deleteOfMember(memberId);
+  }
+
   private LocalDateTime now() {
     return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
   }

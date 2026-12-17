@@ -350,8 +350,19 @@
   </delete>
 
   <select id="findIdsByPoster" resultType="long">
-    SELECT id FROM job_post WHERE poster_id = #{posterId}
+    SELECT id FROM job_post WHERE poster_id = #{posterId} ORDER BY id
   </select>
+
+  <update id="clearPost">
+    UPDATE job_post
+    SET description = NULL, work_detail = NULL, latitude = NULL, longitude = NULL,
+        address = '삭제된 주소', updated_at = #{now}
+    WHERE id = #{id}
+  </update>
+
+  <delete id="deleteFilesOfPost">
+    DELETE FROM job_post_file WHERE job_post_id = #{jobPostId}
+  </delete>
 
   <select id="existsInProgressByPoster" resultType="boolean">
     SELECT EXISTS (

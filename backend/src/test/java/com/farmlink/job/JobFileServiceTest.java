@@ -80,6 +80,7 @@ class JobFileServiceTest {
     service =
         new JobService(
             mapper,
+            null,
             memberService,
             null,
             mock(JobDetailConverter.class),

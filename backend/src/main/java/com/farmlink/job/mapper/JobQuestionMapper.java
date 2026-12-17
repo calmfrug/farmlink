@@ -34,4 +34,12 @@ public interface JobQuestionMapper {
   int deleteUnanswered(@Param("id") Long id);
 
   int delete(@Param("id") Long id);
+
+  List<Long> findIdsByJob(@Param("jobPostId") Long jobPostId);
+
+  List<Long> findIdsByAsker(@Param("askerId") Long askerId);
+
+  int clearAnswer(@Param("id") Long id);
+
+  int clearContent(@Param("id") Long id);
 }

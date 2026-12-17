@@ -158,6 +158,14 @@ public class SeekerPostService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public void clearIntroOf(Long memberId) {
+    LocalDateTime now = now();
+    for (Long postId : mapper.findIdsByMember(memberId)) {
+      mapper.clearIntro(postId, now);
+    }
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public void closeOpenOfMember(Long memberId) {
     SeekerPost open = mapper.findOpenByMemberForUpdate(memberId);
     if (open != null) {

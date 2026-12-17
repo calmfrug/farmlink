@@ -110,4 +110,10 @@ public interface MemberMapper {
       @Param("id") Long id,
       @Param("newPhone") String newPhone,
       @Param("storedPhone") String storedPhone);
+
+  List<Long> findPurgeTargets(@Param("before") LocalDateTime before);
+
+  Long lockForPurge(@Param("memberId") Long memberId, @Param("before") LocalDateTime before);
+
+  void markPurged(@Param("id") Long id, @Param("now") LocalDateTime now);
 }

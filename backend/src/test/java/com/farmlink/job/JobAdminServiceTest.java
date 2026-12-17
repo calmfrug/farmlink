@@ -59,6 +59,7 @@ class JobAdminServiceTest {
   private final JobService service =
       new JobService(
           mapper,
+          null,
           memberService,
           null,
           mock(JobDetailConverter.class),

@@ -32,4 +32,8 @@
   <select id="existsUser" resultType="boolean">
     SELECT EXISTS (SELECT 1 FROM member WHERE id = #{memberId} AND member_type = 'USER')
   </select>
+
+  <update id="clearCommentsByReviewer">
+    UPDATE review SET comment = NULL WHERE reviewer_id = #{reviewerId}
+  </update>
 </mapper>

@@ -44,6 +44,7 @@ public class MemberService {
 
   private static final String REGION = "REGION";
   private static final String DUPLICATE_EMAIL = "이미 가입된 이메일입니다.";
+  private static final int PURGE_RETENTION_DAYS = 30;
 
   private final MemberMapper mapper;
   private final MemberHistoryMapper historyMapper;
@@ -248,6 +249,25 @@ public class MemberService {
   @Transactional(propagation = Propagation.MANDATORY)
   public void changeGrade(Long memberId, String gradeCode, LocalDate lockedUntil) {
     mapper.updateGrade(memberId, gradeCode, lockedUntil, now());
+  }
+
+  @Transactional(readOnly = true)
+  public List<Long> findPurgeTargets(LocalDate targetDate) {
+    return mapper.findPurgeTargets(purgeCutoff(targetDate));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public boolean lockForPurge(Long memberId, LocalDate targetDate) {
+    return mapper.lockForPurge(memberId, purgeCutoff(targetDate)) != null;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void markPurged(Long memberId) {
+    mapper.markPurged(memberId, now());
+  }
+
+  private static LocalDateTime purgeCutoff(LocalDate targetDate) {
+    return targetDate.minusDays(PURGE_RETENTION_DAYS - 1).atStartOfDay();
   }
 
   private Member lockActive(Long memberId) {

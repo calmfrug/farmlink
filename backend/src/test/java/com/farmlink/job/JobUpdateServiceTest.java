@@ -80,6 +80,7 @@ class JobUpdateServiceTest {
     service =
         new JobService(
             mapper,
+            null,
             memberService,
             codes,
             mock(JobDetailConverter.class),
