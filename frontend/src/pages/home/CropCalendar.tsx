@@ -12,6 +12,7 @@ import {
   CROPS,
   barSpan,
   harvestCropsIn,
+  joinNames,
   workIsActive,
   type Crop,
   type CropBar,
@@ -30,9 +31,7 @@ function MonthLabel({ children }: { children: string }) {
 function MonthHeader({ month, isMobile }: { month: number; isMobile: boolean }) {
   return (
     <Grid columns={14} gap={0.5} align="center">
-      <GridSpan columns={2}>
-        <VisuallyHidden>작물</VisuallyHidden>
-      </GridSpan>
+      <GridSpan columns={2}>{null}</GridSpan>
       {MONTHS.map((item) => (
         <GridSpan key={item} columns={1}>
           {item === month ? (
@@ -142,7 +141,7 @@ export function CropCalendar() {
   const isMobile = useMediaQuery('(max-width: 820px)');
   const month = Number(todayKst().slice(5, 7));
   const crops = harvestCropsIn(month);
-  const title = `${month}월은 ${crops.map((crop) => crop.name).join(', ')} 수확철이에요`;
+  const title = `${month}월은 ${joinNames(crops.map((crop) => crop.name))} 철`;
 
   return (
     <VStack
@@ -153,17 +152,19 @@ export function CropCalendar() {
     >
       <VStack gap={2}>
         <LandingHeading id="landing-calendar-title">{title}</LandingHeading>
-        <Text color="secondary">작물 이름을 누르면 공고를 찾아요.</Text>
+        <Text color="secondary">작물을 누르면 공고가 나와요.</Text>
       </VStack>
       <VStack gap={2}>
-        <MonthHeader month={month} isMobile={isMobile} />
+        <VStack aria-hidden="true">
+          <MonthHeader month={month} isMobile={isMobile} />
+        </VStack>
         {CROPS.map((crop) => (
           <CropRow key={crop.name} crop={crop} month={month} />
         ))}
       </VStack>
       <HStack>
         <Text size="sm" color="secondary">
-          시기는 지역과 품종에 따라 달라요. 자료: 농촌진흥청
+          지역과 품종마다 시기가 달라요. (농촌진흥청 자료)
         </Text>
       </HStack>
     </VStack>

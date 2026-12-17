@@ -17,11 +17,10 @@ function isVisibleJob(job: JobCard): boolean {
   return job.status === 'OPEN' && job.remainingHeadcount >= 1;
 }
 
-function subtitleOf(job: JobCard): string {
+function detailsOf(job: JobCard): string {
   const work =
     job.workDetail != null && job.workDetail.trim() !== '' ? job.workDetail : job.cropName;
-  const base = `${job.regionName}, ${work}`;
-  return job.workDayCount >= 2 ? `${base}, ${job.workDayCount}일` : base;
+  return job.workDayCount >= 2 ? `${work} ${job.workDayCount}일` : work;
 }
 
 function JobItem({ job, isMobile }: { job: JobCard; isMobile: boolean }) {
@@ -61,7 +60,10 @@ function JobItem({ job, isMobile }: { job: JobCard; isMobile: boolean }) {
               <Link href={`/jobs/${job.id}`} color="primary" weight="bold" type="large">
                 {job.title}
               </Link>
-              <Text color="secondary">{subtitleOf(job)}</Text>
+              <HStack gap={2} wrap="wrap">
+                <Text color="secondary">{job.regionName}</Text>
+                <Text color="secondary">{detailsOf(job)}</Text>
+              </HStack>
               {isMobile && wage}
             </VStack>
           </GridSpan>
@@ -93,9 +95,9 @@ export function LandingJobs() {
       paddingBlock={isMobile ? 6 : 8}
     >
       <HStack justify="between" align="center" gap={4} wrap="wrap">
-        <LandingHeading id="landing-jobs-title">작업일이 가까운 공고</LandingHeading>
+        <LandingHeading id="landing-jobs-title">곧 시작하는 일자리</LandingHeading>
         <Link href="/jobs" hasUnderline>
-          공고 모두 보기
+          전체 공고
         </Link>
       </HStack>
       {query.isPending ? (

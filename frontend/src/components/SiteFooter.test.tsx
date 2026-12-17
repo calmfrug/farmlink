@@ -9,7 +9,7 @@ describe('SiteFooter', () => {
 
     await screen.findByRole('heading', { level: 1, name: '공고 목록' });
     const footer = within(screen.getByRole('contentinfo'));
-    expect(footer.getByText('farmlink는 포트폴리오용 데모 서비스예요.')).toBeVisible();
+    expect(footer.getByText('포트폴리오로 만든 데모예요.')).toBeVisible();
     expect(footer.queryByRole('link')).toBeNull();
     expect(document.title).toBe('공고 목록 | farmlink');
   });
@@ -23,6 +23,6 @@ describe('SiteFooter', () => {
     );
     expect(footer.getByRole('link', { name: '공고 목록' })).toHaveAttribute('href', '/jobs');
     expect(footer.getByRole('link', { name: '구직 글 목록' })).toHaveAttribute('href', '/seekers');
-    expect(document.title).toBe('농업 일손 중개 | farmlink');
+    expect(document.title).toBe('농가 일자리 찾기 | farmlink');
   });
 });

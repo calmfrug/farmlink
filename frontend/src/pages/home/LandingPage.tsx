@@ -46,7 +46,7 @@ function WorkRecordExample() {
         </Table>
       </VStack>
       <Text size="sm" color="secondary">
-        표의 날짜와 금액은 예시예요.
+        예시 화면이에요.
       </Text>
     </VStack>
   );
@@ -62,10 +62,7 @@ function WorkRecord({ isMobile }: { isMobile: boolean }) {
     >
       <Grid columns={isMobile ? 1 : 2} gap={6} align="center">
         <VStack gap={3}>
-          <LandingHeading id="landing-work-title">
-            일한 날과 받을 돈을 한 표에서 봐요
-          </LandingHeading>
-          <Text color="secondary">출근한 날의 일당을 더해 정산해요.</Text>
+          <LandingHeading id="landing-work-title">출근한 날만큼 정산</LandingHeading>
         </VStack>
         <WorkRecordExample />
       </Grid>
@@ -84,8 +81,8 @@ function PosterGuide({ isMobile }: { isMobile: boolean }) {
       <Divider />
       <HStack justify="between" align="center" gap={4} wrap="wrap">
         <VStack gap={2}>
-          <LandingHeading id="landing-poster-title">일손이 필요한 농가라면</LandingHeading>
-          <Text color="secondary">작업일, 일당, 인원을 적으면 공고가 바로 올라가요.</Text>
+          <LandingHeading id="landing-poster-title">일손 구하기</LandingHeading>
+          <Text color="secondary">등록한 공고는 바로 올라가요.</Text>
         </VStack>
         <LinkButton to="/jobs/new" variant="secondary" size="lg">
           공고 등록하기
@@ -96,7 +93,7 @@ function PosterGuide({ isMobile }: { isMobile: boolean }) {
 }
 
 export function LandingPage() {
-  usePageTitle('농업 일손 중개');
+  usePageTitle('농가 일자리 찾기');
   const isMobile = useMediaQuery('(max-width: 820px)');
   return (
     <LandingFrame>
@@ -109,20 +106,14 @@ export function LandingPage() {
               gap={5}
               paddingBlock={isMobile ? 6 : 8}
             >
-              <VStack gap={2}>
-                <Heading
-                  level={1}
-                  id="landing-search-title"
-                  type={isMobile ? 'display-3' : 'display-1'}
-                  weight="bold"
-                  textWrap="balance"
-                >
-                  언제, 어디서 일할까요?
-                </Heading>
-                <Text type="large" color="secondary">
-                  농가의 일자리를 지역과 날짜로 찾아요.
-                </Text>
-              </VStack>
+              <Heading
+                level={1}
+                id="landing-search-title"
+                type={isMobile ? 'display-3' : 'display-1'}
+                weight="bold"
+              >
+                농가 일자리 찾기
+              </Heading>
               <LandingSearch />
             </VStack>
             <LandingJobs />

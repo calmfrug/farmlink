@@ -47,7 +47,7 @@ export function SiteFooter({ hasLinks = false }: { hasLinks?: boolean }) {
           <Text weight="bold" size="lg">
             farmlink
           </Text>
-          <Text color="secondary">일손이 필요한 농가와 일하고 싶은 사람을 이어요.</Text>
+          <Text color="secondary">농촌 일자리 중개</Text>
         </VStack>
         {hasLinks && groups.length > 0 && (
           <HStack as="nav" aria-label="사이트 안내" align="start" wrap="wrap" gap={10}>
@@ -69,7 +69,7 @@ export function SiteFooter({ hasLinks = false }: { hasLinks?: boolean }) {
       <Divider />
       <HStack justify="between" wrap="wrap" gap={2}>
         <Text size="sm" color="secondary">
-          farmlink는 포트폴리오용 데모 서비스예요.
+          포트폴리오로 만든 데모예요.
         </Text>
         <Text size="sm" color="secondary" hasTabularNumbers>
           © {new Date().getFullYear()} farmlink

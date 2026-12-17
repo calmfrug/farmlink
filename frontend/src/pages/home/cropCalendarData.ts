@@ -60,3 +60,18 @@ export function workIsActive(crop: Crop, work: CropBar['work'], month: number): 
     (item) => item.work === work && includesMonth(item.start, item.end, month),
   );
 }
+
+const HANGUL_START = 0xac00;
+const FINAL_COUNT = 28;
+
+function hasFinalConsonant(word: string): boolean {
+  return (word.charCodeAt(word.length - 1) - HANGUL_START) % FINAL_COUNT !== 0;
+}
+
+export function joinNames(names: readonly string[]): string {
+  const [first, ...rest] = names;
+  if (first === undefined || rest.length === 0) {
+    return first ?? '';
+  }
+  return `${first}${hasFinalConsonant(first) ? '과' : '와'} ${rest.join(', ')}`;
+}
