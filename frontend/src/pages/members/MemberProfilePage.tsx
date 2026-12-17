@@ -5,6 +5,11 @@ import { Text } from '@astryxdesign/core/Text';
 import { Center } from '@astryxdesign/core/Center';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
+import {
+  useAddFavoriteWorker,
+  useFavoriteState,
+  useRemoveFavoriteWorker,
+} from '../../api/hooks/useFavoriteWorkers';
 import { useMemberProfile, useMemberReviews } from '../../api/hooks/useReviews';
 import type { MemberProfileView } from '../../api/hooks/useReviews';
 import { useAuth } from '../../auth/useAuth';
@@ -44,7 +49,49 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean }) {
+function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boolean }) {
+  const state = useFavoriteState(workerId, enabled);
+  const add = useAddFavoriteWorker();
+  const remove = useRemoveFavoriteWorker();
+  if (!enabled || state.isPending || state.isError) {
+    return null;
+  }
+  if (state.data.favorited) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        pending={remove.isPending}
+        onClick={() => remove.mutate(workerId)}
+      >
+        담은 작업자 빼기
+      </Button>
+    );
+  }
+  if (state.data.eligible) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        pending={add.isPending}
+        onClick={() => add.mutate(workerId)}
+      >
+        다시 부르기에 담기
+      </Button>
+    );
+  }
+  return null;
+}
+
+function Summary({
+  profile,
+  mine,
+  favoriteEnabled,
+}: {
+  profile: MemberProfileView;
+  mine: boolean;
+  favoriteEnabled: boolean;
+}) {
   const [reporting, setReporting] = useState(false);
   return (
     <VStack as="section" aria-label="회원 요약" gap={6}>
@@ -53,9 +100,12 @@ function Summary({ profile, mine }: { profile: MemberProfileView; mine: boolean 
         badge={<GradeToken code={profile.gradeCode} />}
         action={
           !mine && (
-            <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
-              신고하기
-            </Button>
+            <HStack gap={2} align="center" wrap="wrap">
+              <FavoriteButtons workerId={profile.id} enabled={favoriteEnabled} />
+              <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+                신고하기
+              </Button>
+            </HStack>
           )
         }
       />
@@ -143,7 +193,11 @@ function MemberContent({ id }: { id: number }) {
   }
   return (
     <VStack gap={6}>
-      <Summary profile={profile.data} mine={profile.data.id === auth.me.id} />
+      <Summary
+        profile={profile.data}
+        mine={profile.data.id === auth.me.id}
+        favoriteEnabled={auth.me.memberType === 'USER'}
+      />
       <PagePanel title="받은 평가">
         <Reviews id={id} />
       </PagePanel>

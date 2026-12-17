@@ -31,3 +31,15 @@ VALUES (@app, @worker, CURDATE() - INTERVAL 3 DAY, 'ATTENDED', NOW() - INTERVAL 
 
 INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount, status, created_at)
 VALUES (@app, @poster, @worker, 100000, 1, 100000, 'UNPAID', NOW() - INTERVAL 2 DAY);
+
+INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time,
+                      headcount, daily_wage, work_detail, description, first_work_date, last_work_date,
+                      status, created_at, updated_at)
+VALUES (@poster, '다시 부르기 모집 공고', '47', 'FRUIT', 'HARVEST', '경북 영주시 다시로 1', '08:00:00',
+        1, 100000, '사과 수확', NULL, CURDATE() + INTERVAL 15 DAY, CURDATE() + INTERVAL 16 DAY,
+        'OPEN', NOW(), NOW());
+SET @favorite_job = LAST_INSERT_ID();
+
+INSERT INTO job_post_date (job_post_id, work_date) VALUES
+    (@favorite_job, CURDATE() + INTERVAL 15 DAY),
+    (@favorite_job, CURDATE() + INTERVAL 16 DAY);

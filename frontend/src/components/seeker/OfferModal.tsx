@@ -4,6 +4,7 @@ import { RadioList, RadioListItem } from '@astryxdesign/core/RadioList';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { ApiError } from '../../api/client';
+import { useSendFavoriteOffer } from '../../api/hooks/useFavoriteWorkers';
 import { useJobDetail } from '../../api/hooks/useJobs';
 import { useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
 import { useSendOffer, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
@@ -25,6 +26,10 @@ type DateSlot = components['schemas']['DateSlot'];
 
 type OfferValues = { message: string };
 
+export type OfferTarget =
+  | { kind: 'post'; post: SeekerPostDetail }
+  | { kind: 'worker'; workerId: number; workerName: string };
+
 const RULES: Rules<OfferValues> = { message: [offerMessageRule] };
 
 const MY_OPEN_JOBS = { status: 'OPEN' } as const;
@@ -36,8 +41,14 @@ const SERVER_MESSAGE_CODES: readonly (string | null)[] = [
   'INVALID_STATE',
 ];
 
-function initialDates(slots: readonly DateSlot[], availableDates: readonly string[]): string[] {
+function initialDates(
+  slots: readonly DateSlot[],
+  availableDates: readonly string[] | null,
+): string[] {
   const open = slots.filter((slot) => slot.remaining > 0).map((slot) => slot.workDate);
+  if (availableDates === null) {
+    return open;
+  }
   const overlap = open.filter((date) => availableDates.includes(date));
   return overlap.length > 0 ? overlap : open;
 }
@@ -50,7 +61,7 @@ function JobOption({
   onDates,
 }: {
   job: MyJob;
-  availableDates: readonly string[];
+  availableDates: readonly string[] | null;
   selected: boolean;
   workDates: string[] | null;
   onDates: (workDates: string[]) => void;
@@ -63,7 +74,10 @@ function JobOption({
     }
   }, [selected, slots, workDates, availableDates, onDates]);
   const jobDates = detail.data?.workDates ?? [];
-  const overlap = jobDates.filter((date) => availableDates.includes(date)).length;
+  const overlap =
+    availableDates === null
+      ? null
+      : jobDates.filter((date) => availableDates.includes(date)).length;
   return (
     <RadioListItem
       value={String(job.id)}
@@ -73,7 +87,7 @@ function JobOption({
           <Text color="secondary">
             {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
           </Text>
-          {detail.isSuccess && (
+          {overlap !== null && detail.isSuccess && (
             <Text color="secondary">{`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}</Text>
           )}
           {selected && slots !== undefined && workDates !== null && (
@@ -82,7 +96,7 @@ function JobOption({
               dateSlots={slots}
               headcount={detail.data?.headcount ?? 0}
               selection={{ selected: workDates, onChange: onDates, disableFull: true }}
-              highlighted={availableDates}
+              highlighted={availableDates ?? []}
             />
           )}
           {detail.isError && (
@@ -94,11 +108,58 @@ function JobOption({
   );
 }
 
-export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose: () => void }) {
+function PostOfferModal({ post, onClose }: { post: SeekerPostDetail; onClose: () => void }) {
+  return (
+    <OfferForm
+      title="일 제안 보내기"
+      availableDates={post.availableDates}
+      send={useSendOffer(post.id)}
+      onClose={onClose}
+    />
+  );
+}
+
+function WorkerOfferModal({
+  workerId,
+  workerName,
+  onClose,
+}: {
+  workerId: number;
+  workerName: string;
+  onClose: () => void;
+}) {
+  return (
+    <OfferForm
+      title={`${workerName}님께 일 제안`}
+      availableDates={null}
+      send={useSendFavoriteOffer(workerId)}
+      onClose={onClose}
+    />
+  );
+}
+
+export function OfferModal({ target, onClose }: { target: OfferTarget; onClose: () => void }) {
+  return target.kind === 'post' ? (
+    <PostOfferModal post={target.post} onClose={onClose} />
+  ) : (
+    <WorkerOfferModal workerId={target.workerId} workerName={target.workerName} onClose={onClose} />
+  );
+}
+
+function OfferForm({
+  title,
+  availableDates,
+  send,
+  onClose,
+}: {
+  title: string;
+  availableDates: readonly string[] | null;
+  send: ReturnType<typeof useSendOffer>;
+  onClose: () => void;
+}) {
   const formId = useId();
   const toast = useToast();
   const jobs = useMyJobs(MY_OPEN_JOBS);
-  const send = useSendOffer(post.id);
   const form = useForm<OfferValues>({ message: '' }, RULES);
   const [jobPostId, setJobPostId] = useState<number | null>(null);
   const [workDates, setWorkDates] = useState<string[] | null>(null);
@@ -128,7 +189,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
 
   return (
     <Modal
-      title="일 제안 보내기"
+      title={title}
       cancelLabel="닫기"
       closeDisabled={send.isPending}
       onClose={onClose}
@@ -170,7 +231,7 @@ export function OfferModal({ post, onClose }: { post: SeekerPostDetail; onClose:
                 <JobOption
                   key={job.id}
                   job={job}
-                  availableDates={post.availableDates}
+                  availableDates={availableDates}
                   selected={jobPostId === job.id}
                   workDates={workDates}
                   onDates={setWorkDates}

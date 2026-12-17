@@ -37,7 +37,13 @@ const USER_NAME_MENU: readonly MenuGroupOf[] = [
       { to: '/my/seeker-posts', label: '내 구직 글' },
     ],
   },
-  { title: '일손 구하기', items: [{ to: '/my/jobs', label: '내 공고' }] },
+  {
+    title: '일손 구하기',
+    items: [
+      { to: '/my/jobs', label: '내 공고' },
+      { to: '/my/favorites', label: '다시 부르기' },
+    ],
+  },
   {
     items: [
       { to: '/my/settlements', label: '정산' },

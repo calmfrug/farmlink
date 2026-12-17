@@ -222,6 +222,15 @@ describe('받은 제안 /my/offers', () => {
     expect(whole.queryByText(/전체 작업일/)).not.toBeInTheDocument();
   });
 
+  it('[SEK-07] Given `seekerPostId`가 없는 받은 제안, When `/my/offers` 렌더, Then 행이 깨지지 않고 [수락]·[거절]이 보인다 (Vitest, MSW)', async () => {
+    enter(offersApi({ items: [{ ...OFFERED, seekerPostId: null }] }));
+    const cells = within(await row(JOB.title));
+
+    expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(cells.getByRole('button', { name: '수락' })).toBeVisible();
+    expect(cells.getByRole('button', { name: '거절' })).toBeVisible();
+  });
+
   it('[SEK-03] Given 받은 제안 0건, When 목록, Then 빈 상태 문구가 보인다', async () => {
     enter(offersApi({ items: [] }));
 

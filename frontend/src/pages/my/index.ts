@@ -1,5 +1,6 @@
 export { ApplicantsPage } from './ApplicantsPage';
 export { AttendancePage } from './AttendancePage';
+export { FavoriteWorkersPage } from './FavoriteWorkersPage';
 export { MyApplicationsPage } from './MyApplicationsPage';
 export { MyJobsPage } from './MyJobsPage';
 export { MyPage } from './MyPage';
