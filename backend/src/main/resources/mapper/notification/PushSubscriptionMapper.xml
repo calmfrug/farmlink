@@ -47,4 +47,12 @@
       push_enabled = new.push_enabled,
       updated_at = new.updated_at
   </insert>
+
+  <delete id="deleteOfMember">
+    DELETE FROM push_subscription WHERE member_id = #{memberId}
+  </delete>
+
+  <delete id="deleteSettingOfMember">
+    DELETE FROM notification_setting WHERE member_id = #{memberId}
+  </delete>
 </mapper>

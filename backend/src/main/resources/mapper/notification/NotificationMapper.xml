@@ -47,4 +47,8 @@
     UPDATE notification SET read_at = #{readAt}
     WHERE member_id = #{memberId} AND read_at IS NULL
   </update>
+
+  <delete id="deleteOfMember">
+    DELETE FROM notification WHERE member_id = #{memberId}
+  </delete>
 </mapper>

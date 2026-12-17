@@ -19,4 +19,6 @@ public interface ReviewMapper {
   long countReceived(@Param("memberId") Long memberId);
 
   boolean existsUser(@Param("memberId") Long memberId);
+
+  int clearCommentsByReviewer(@Param("reviewerId") Long reviewerId);
 }

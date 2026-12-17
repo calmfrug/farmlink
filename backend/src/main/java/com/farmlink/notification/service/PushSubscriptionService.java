@@ -17,6 +17,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -79,6 +80,12 @@ public class PushSubscriptionService {
   public NotificationSetting updateSetting(Long memberId, boolean pushEnabled) {
     mapper.upsertSetting(memberId, pushEnabled, now());
     return setting(memberId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void deleteOf(Long memberId) {
+    mapper.deleteOfMember(memberId);
+    mapper.deleteSettingOfMember(memberId);
   }
 
   private void validateEndpoint(String endpoint) {

@@ -72,4 +72,8 @@ public interface JobOfferMapper {
       @Param("offset") long offset);
 
   long countReceived(@Param("workerId") Long workerId, @Param("status") OfferStatus status);
+
+  List<Long> findIdsByPoster(@Param("posterId") Long posterId);
+
+  int clearMessage(@Param("id") Long id);
 }

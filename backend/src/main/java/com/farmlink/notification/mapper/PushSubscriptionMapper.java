@@ -34,4 +34,8 @@ public interface PushSubscriptionMapper {
       @Param("memberId") Long memberId,
       @Param("pushEnabled") boolean pushEnabled,
       @Param("updatedAt") LocalDateTime updatedAt);
+
+  int deleteOfMember(@Param("memberId") Long memberId);
+
+  int deleteSettingOfMember(@Param("memberId") Long memberId);
 }

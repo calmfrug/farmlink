@@ -93,4 +93,8 @@ public interface SeekerPostMapper {
       @Param("offset") long offset);
 
   long countMine(@Param("memberId") Long memberId, @Param("status") SeekerPostStatus status);
+
+  List<Long> findIdsByMember(@Param("memberId") Long memberId);
+
+  int clearIntro(@Param("id") Long id, @Param("now") LocalDateTime now);
 }

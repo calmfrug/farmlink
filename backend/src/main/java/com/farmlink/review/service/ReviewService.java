@@ -25,6 +25,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -73,6 +74,11 @@ public class ReviewService {
       throw new BusinessException(ErrorCode.DUPLICATE);
     }
     return toItem(mapper.findRowById(review.getId()));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void clearCommentsBy(Long memberId) {
+    mapper.clearCommentsByReviewer(memberId);
   }
 
   @Transactional(readOnly = true)

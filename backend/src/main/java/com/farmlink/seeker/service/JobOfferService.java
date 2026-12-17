@@ -174,6 +174,13 @@ public class JobOfferService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public void clearMessagesOf(Long posterId) {
+    for (Long offerId : mapper.findIdsByPoster(posterId)) {
+      mapper.clearMessage(offerId);
+    }
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public int cancelOfferedByMember(Long memberId) {
     Set<Long> targetIds = new TreeSet<>(mapper.findOfferedIdsOfWorker(memberId));
     targetIds.addAll(mapper.findOfferedIdsOfPoster(memberId));

@@ -236,4 +236,12 @@
     SELECT COUNT(*) FROM seeker_post p
     <include refid="mineWhere"/>
   </select>
+
+  <select id="findIdsByMember" resultType="long">
+    SELECT id FROM seeker_post WHERE member_id = #{memberId} ORDER BY id
+  </select>
+
+  <update id="clearIntro">
+    UPDATE seeker_post SET intro = NULL, updated_at = #{now} WHERE id = #{id}
+  </update>
 </mapper>
