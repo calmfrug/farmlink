@@ -1,4 +1,5 @@
 import { Field as AstryxField } from '@astryxdesign/core/Field';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { useId, type ReactNode } from 'react';
@@ -26,6 +27,10 @@ export function fieldLabel(label: string, mark: 'required' | 'optional' | undefi
 }
 
 export function FieldAction({ children }: { children: ReactNode }) {
+  const isMobile = useMediaQuery('(max-width: 820px)');
+  if (isMobile) {
+    return <HStack gap={2}>{children}</HStack>;
+  }
   return (
     <VStack gap={1}>
       <Text type="label" aria-hidden="true">
