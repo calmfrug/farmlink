@@ -89,3 +89,4 @@ farmlink:
     service-key: ${KMA_SERVICE_KEY:}
     connect-timeout-ms: 3000
     read-timeout-ms: 5000
+    max-grids: 1000

@@ -72,7 +72,8 @@ class WorkReminderBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = jobRepository.getJobExecution(item.id());
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(BatchFixture.stepNames(jdbc, execution.getId())).contains("REMIND_WORK");
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .contains("REMIND_WORK", "COLLECT_WEATHER");
     assertThat(remindWorkStep(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 1L)

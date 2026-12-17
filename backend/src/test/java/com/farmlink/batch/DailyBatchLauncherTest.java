@@ -62,7 +62,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
           "GRADE",
           "STATS",
           "RESTORE_BLINDED",
-          "REMIND_WORK");
+          "REMIND_WORK",
+          "COLLECT_WEATHER");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -208,7 +209,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters().getLong(DailyBatchLauncher.RERUN)).isZero();
     assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED", "REMIND_WORK");
+        .containsExactly(
+            "COMPLETE_POSTS",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER");
     verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
@@ -224,7 +231,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters()).isEqualTo(first.getJobParameters());
     assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly("COMPLETE_POSTS", "GRADE", "STATS", "RESTORE_BLINDED", "REMIND_WORK");
+        .containsExactly(
+            "COMPLETE_POSTS",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER");
   }
 
   @Test
@@ -273,13 +286,13 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 9행이 있다(JobRepository가 JDBC)")
+      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 10행이 있다(JobRepository가 JDBC)")
   void jobRepositoryWritesToMysql() {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(9);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(10);
   }
 
   private void assertNewInstanceFromFirstStep(JobExecution first, JobExecution second) {

@@ -33,6 +33,35 @@ class WeatherConfigTest {
         });
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"local", "demo", "e2e", "test"})
+  @DisplayName("[WTH-01] local·demo·e2e·test 프로필은 KMA_SERVICE_KEY가 없어도 서비스 키가 fake이고 격자 상한이 1000이다")
+  void nonProdProfilesUseFakeServiceKeyWithoutEnv(String profile) {
+    runner
+        .withPropertyValues("spring.profiles.active=" + profile)
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          WeatherProperties properties = context.getBean(WeatherProperties.class);
+
+          assertThat(properties.serviceKey()).isEqualTo("fake");
+          assertThat(properties.maxGrids()).isEqualTo(1000);
+        });
+  }
+
+  @Test
+  @DisplayName("[WTH-01] prod 프로필은 KMA_SERVICE_KEY가 비어 있을 때 서비스 키가 빈 값 그대로이고 격자 상한은 1000이다")
+  void prodProfileKeepsBlankServiceKey() {
+    runner
+        .withPropertyValues("spring.profiles.active=prod", "KMA_SERVICE_KEY=")
+        .run(context -> {
+          assertThat(context).hasNotFailed();
+          WeatherProperties properties = context.getBean(WeatherProperties.class);
+
+          assertThat(properties.serviceKey()).isEmpty();
+          assertThat(properties.maxGrids()).isEqualTo(1000);
+        });
+  }
+
   @Test
   @DisplayName("[WTH-01] prod 프로필은 서비스 키가 비어 있어도 KmaForecastClient 빈을 만들고 기동한다")
   void prodProfileUsesKmaClientEvenWithBlankKey() {
@@ -60,6 +89,7 @@ class WeatherConfigTest {
               .isEqualTo("https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0");
           assertThat(properties.connectTimeoutMs()).isEqualTo(3000);
           assertThat(properties.readTimeoutMs()).isEqualTo(5000);
+          assertThat(properties.maxGrids()).isEqualTo(1000);
           assertThat(properties.toString())
               .isEqualTo("WeatherProperties[]")
               .doesNotContain("test-key");

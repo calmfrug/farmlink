@@ -29,4 +29,24 @@
     FROM weather_forecast
     WHERE nx = #{nx} AND ny = #{ny}
   </select>
+
+  <select id="findTargets" resultType="com.farmlink.weather.domain.ForecastTarget">
+    SELECT j.latitude AS latitude,
+           j.longitude AS longitude,
+           MIN(d.work_date) AS work_date
+    FROM job_post j
+    JOIN job_post_date d ON d.job_post_id = j.id
+    WHERE j.status IN ('OPEN', 'CLOSED')
+      AND j.latitude IS NOT NULL
+      AND j.longitude IS NOT NULL
+      AND j.first_work_date &lt;= #{toDate}
+      AND j.last_work_date &gt;= #{fromDate}
+      AND d.work_date BETWEEN #{fromDate} AND #{toDate}
+    GROUP BY j.latitude, j.longitude
+  </select>
+
+  <delete id="deleteBefore">
+    DELETE FROM weather_forecast
+    WHERE fcst_at &lt; #{cutoff}
+  </delete>
 </mapper>
