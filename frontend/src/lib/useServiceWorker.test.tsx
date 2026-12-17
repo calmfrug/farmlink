@@ -6,7 +6,11 @@ import { AppRoutes } from '../routes/AppRoutes';
 function stubServiceWorker(register: () => Promise<void>) {
   Object.defineProperty(navigator, 'serviceWorker', {
     configurable: true,
-    value: { register },
+    value: {
+      register,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    },
   });
 }
 

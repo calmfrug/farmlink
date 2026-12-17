@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAuth } from '../../auth/useAuth';
 import { useToast, type ToastApi } from '../../components/Toast';
 import { errorView } from '../../lib/errors';
 import {
@@ -42,11 +43,20 @@ export function usePushPublicKey() {
   });
 }
 
+function useSignedInMemberId(): number | null {
+  const auth = useAuth();
+  return auth.status === 'member' && auth.me.id !== undefined ? auth.me.id : null;
+}
+
 export function usePushDeviceState() {
+  const memberId = useSignedInMemberId();
   return useQuery<PushDeviceState>({
-    queryKey: pushDeviceQueryKey,
-    queryFn: readPushDeviceState,
-    enabled: pushSupport(),
+    queryKey: [...pushDeviceQueryKey, memberId],
+    queryFn: () =>
+      memberId === null
+        ? Promise.resolve({ permission: 'default', subscribed: false })
+        : readPushDeviceState(memberId),
+    enabled: pushSupport() && memberId !== null,
     refetchOnWindowFocus: true,
   });
 }
@@ -73,13 +83,17 @@ export type EnablePushVariables = {
 export function useEnablePush() {
   const client = useQueryClient();
   const toast = useToast();
+  const memberId = useSignedInMemberId();
   return useMutation({
     mutationFn: async ({ permission, publicKey }: EnablePushVariables) => {
       const result = await permission;
       if (result !== 'granted') {
         return false;
       }
-      const subscription = await subscribePush(publicKey);
+      if (memberId === null) {
+        return false;
+      }
+      const subscription = await subscribePush(publicKey, memberId);
       try {
         const body: PushSubscriptionRequest = subscriptionRequest(subscription);
         await api<NotificationSetting>('/api/push/subscriptions', {

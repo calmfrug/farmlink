@@ -31,6 +31,7 @@ export type PushFakeOptions = {
   permission?: NotificationPermission;
   permissionAnswer?: NotificationPermission;
   subscribed?: boolean;
+  ownerId?: number | null;
   endpoint?: string;
   keys?: { p256dh: string; auth: string };
   serviceWorker?: boolean;
@@ -40,6 +41,7 @@ export type PushFakeOptions = {
 
 const DEFAULT_ENDPOINT = 'https://push.example.test/sub/device-1';
 const DEFAULT_KEYS = { p256dh: 'p256dh-key', auth: 'auth-key' };
+export const PUSH_MEMBER_ID_KEY = 'push.memberId';
 
 export function installPushFake(options: PushFakeOptions = {}): PushFake {
   let permissionImpl: () => Promise<NotificationPermission> = () => {
@@ -120,6 +122,8 @@ export function installPushFake(options: PushFakeOptions = {}): PushFake {
           fake.calls.getRegistration += 1;
           return Promise.resolve(registration);
         },
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
       },
     });
   }
@@ -136,11 +140,18 @@ export function installPushFake(options: PushFakeOptions = {}): PushFake {
   }
   if (options.subscribed === true) {
     fake.subscription = makeSubscription();
+    const ownerId = options.ownerId === undefined ? 1 : options.ownerId;
+    if (ownerId === null) {
+      localStorage.removeItem(PUSH_MEMBER_ID_KEY);
+    } else {
+      localStorage.setItem(PUSH_MEMBER_ID_KEY, String(ownerId));
+    }
   }
   return fake;
 }
 
 export function cleanupPushFake(): void {
+  localStorage.removeItem(PUSH_MEMBER_ID_KEY);
   Reflect.deleteProperty(navigator, 'serviceWorker');
   vi.unstubAllGlobals();
 }
