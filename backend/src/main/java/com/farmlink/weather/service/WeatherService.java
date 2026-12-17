@@ -40,6 +40,7 @@ public class WeatherService implements JobWeatherProvider {
 
   private static final Logger log = LoggerFactory.getLogger(WeatherService.class);
   private static final DateTimeFormatter WORK_DATE_FORMAT = DateTimeFormatter.ofPattern("M/d");
+  private static final int MAX_CONSECUTIVE_FAILURES = 5;
 
   private final WeatherMapper mapper;
   private final ForecastClient client;
@@ -73,6 +74,8 @@ public class WeatherService implements JobWeatherProvider {
     LocalDateTime now = LocalDateTime.now(clock);
     LocalDateTime baseAt = GridConverter.latestBaseAt(now);
     int collected = 0;
+    int consecutiveFailures = 0;
+    boolean stopped = false;
     for (Map.Entry<Grid, LocalDate> target : targets) {
       int nx = target.getKey().nx();
       int ny = target.getKey().ny();
@@ -81,13 +84,22 @@ public class WeatherService implements JobWeatherProvider {
         collected++;
         continue;
       }
+      if (stopped) {
+        continue;
+      }
       List<WeatherForecastRow> rows;
       try {
         rows = ForecastConverter.toRows(client.fetch(nx, ny, baseAt), nx, ny, baseAt, now);
       } catch (ForecastException e) {
         log.warn("날씨 예보 수집 실패 nx={} ny={} 원인={}", nx, ny, e.getMessage());
+        consecutiveFailures++;
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          stopped = true;
+          log.warn("날씨 예보 수집이 연속 {}번 실패해 남은 격자를 부르지 않습니다.", MAX_CONSECUTIVE_FAILURES);
+        }
         continue;
       }
+      consecutiveFailures = 0;
       mapper.upsertAll(rows);
       collected++;
     }
