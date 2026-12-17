@@ -1,5 +1,7 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
+import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMarkPaid, useSettlements, type SettlementView } from '../../api/hooks/useSettlements';
@@ -8,6 +10,7 @@ import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { ImpactTarget } from '../../components/ImpactTarget';
+import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
@@ -17,7 +20,7 @@ import { PageHeader } from '../../components/PageHeader';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { Segmented } from '../../components/Segmented';
-import { formatDateTime } from '../../lib/date';
+import { formatDate, formatDateTime } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { useHitstop } from '../../lib/impact';
 import { SETTLEMENT_STATUS } from '../../lib/labels';
@@ -72,6 +75,41 @@ function PaidModal({
   );
 }
 
+function SettlementStatus({
+  item,
+  emphasized,
+  onEmphasized,
+}: {
+  item: SettlementView;
+  emphasized: boolean;
+  onEmphasized: () => void;
+}) {
+  return (
+    <ImpactTarget active={emphasized} onDone={onEmphasized}>
+      <Badge {...SETTLEMENT_STATUS[item.status]} />
+    </ImpactTarget>
+  );
+}
+
+function SettlementActions({
+  item,
+  role,
+  onPaid,
+}: {
+  item: SettlementView;
+  role: SettlementRole;
+  onPaid: (item: SettlementView) => void;
+}) {
+  if (!canMarkPaid(role, item.status)) {
+    return null;
+  }
+  return (
+    <Button variant="secondary" size="sm" onClick={() => onPaid(item)}>
+      지급 완료
+    </Button>
+  );
+}
+
 function SettlementRow({
   item,
   role,
@@ -94,20 +132,48 @@ function SettlementRow({
       <Td align="end">{`${item.workDays}일`}</Td>
       <Td align="end">{formatWon(item.amount)}</Td>
       <Td>
-        <ImpactTarget active={emphasized} onDone={onEmphasized}>
-          <Badge {...SETTLEMENT_STATUS[item.status]} />
-        </ImpactTarget>
+        <SettlementStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />
       </Td>
       <Td numeric>{item.paidAt === null ? '-' : formatDateTime(item.paidAt)}</Td>
       <Td numeric>{formatDateTime(item.createdAt)}</Td>
       <Td>
-        {canMarkPaid(role, item.status) && (
-          <Button variant="secondary" size="sm" onClick={() => onPaid(item)}>
-            지급 완료
-          </Button>
-        )}
+        <SettlementActions item={item} role={role} onPaid={onPaid} />
       </Td>
     </TableRow>
+  );
+}
+
+function SettlementItem({
+  item,
+  role,
+  emphasized,
+  onEmphasized,
+  onPaid,
+}: {
+  item: SettlementView;
+  role: SettlementRole;
+  emphasized: boolean;
+  onEmphasized: () => void;
+  onPaid: (item: SettlementView) => void;
+}) {
+  const counterpart = role === 'WORKER' ? item.poster : item.worker;
+  return (
+    <MobileListItem
+      title={<Text weight="bold">{item.jobTitle}</Text>}
+      status={<SettlementStatus item={item} emphasized={emphasized} onEmphasized={onEmphasized} />}
+      amount={formatWon(item.amount)}
+      details={[
+        `일당 ${formatWon(item.dailyWage)}`,
+        `${item.workDays}일`,
+        counterpart.name,
+        item.paidAt === null ? null : `${formatDate(item.paidAt)} 지급`,
+      ]}
+      actions={
+        canMarkPaid(role, item.status) ? (
+          <SettlementActions item={item} role={role} onPaid={onPaid} />
+        ) : null
+      }
+    />
   );
 }
 
@@ -123,6 +189,7 @@ function SettlementList({
   onPage: (page: number) => void;
 }) {
   const settlements = useSettlements(params);
+  const narrow = useMediaQuery('(max-width: 820px)');
   const [paying, setPaying] = useState<SettlementView | null>(null);
   const [emphasizedId, setEmphasizedId] = useState<number | null>(null);
   const clearEmphasis = useCallback(() => setEmphasizedId(null), []);
@@ -143,32 +210,46 @@ function SettlementList({
   return (
     <ListBusy busy={settlements.isPlaceholderData}>
       <VStack gap={4}>
-        {settlements.data.content.length > 0 && (
-          <Table
-            columns={[
-              '공고',
-              counterpartColumn,
-              { label: '일당', align: 'end' },
-              { label: '근무일수', align: 'end' },
-              { label: '금액', align: 'end' },
-              '상태',
-              '지급 시각',
-              '생성 시각',
-              '처리',
-            ]}
-          >
-            {settlements.data.content.map((item) => (
-              <SettlementRow
-                key={item.id}
-                item={item}
-                role={role}
-                emphasized={emphasizedId === item.id}
-                onEmphasized={clearEmphasis}
-                onPaid={setPaying}
-              />
-            ))}
-          </Table>
-        )}
+        {settlements.data.content.length > 0 &&
+          (narrow ? (
+            <MobileList label="정산">
+              {settlements.data.content.map((item) => (
+                <SettlementItem
+                  key={item.id}
+                  item={item}
+                  role={role}
+                  emphasized={emphasizedId === item.id}
+                  onEmphasized={clearEmphasis}
+                  onPaid={setPaying}
+                />
+              ))}
+            </MobileList>
+          ) : (
+            <Table
+              columns={[
+                '공고',
+                counterpartColumn,
+                { label: '일당', align: 'end' },
+                { label: '근무일수', align: 'end' },
+                { label: '금액', align: 'end' },
+                '상태',
+                '지급 시각',
+                '생성 시각',
+                '처리',
+              ]}
+            >
+              {settlements.data.content.map((item) => (
+                <SettlementRow
+                  key={item.id}
+                  item={item}
+                  role={role}
+                  emphasized={emphasizedId === item.id}
+                  onEmphasized={clearEmphasis}
+                  onPaid={setPaying}
+                />
+              ))}
+            </Table>
+          ))}
         <HStack justify="center">
           <Pagination page={page} totalPages={settlements.data.totalPages} onChange={onPage} />
         </HStack>

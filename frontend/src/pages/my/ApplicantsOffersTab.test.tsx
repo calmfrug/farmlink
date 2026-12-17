@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { stubScreen } from '../../testing/media';
 import { json, renderAt, type ApiHandler } from '../../testing/session';
 
 const MY_ID = 1;
@@ -175,5 +176,85 @@ describe('지원자 관리 보낸 제안 탭', () => {
     expect(await screen.findByRole('link', { name: '이영희' })).toBeVisible();
     expect(screen.getByRole('tab', { name: '보낸 제안' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('location')).toHaveTextContent('tab=offers');
+  });
+});
+
+describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function item(name: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name });
+    const li = link.closest('li');
+    if (li === null) {
+      throw new Error(`${name} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[SEK-03] Given 좁은 화면 보낸 제안 탭, When 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보이며 제안 시각은 없다', async () => {
+    stubScreen(true);
+    enter(offersApi());
+    await screen.findByRole('list', { name: DETAIL.title });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const cells = within(await item('이영희'));
+    expect(cells.getByRole('link', { name: '이영희' })).toHaveAttribute('href', '/members/21');
+    expect(cells.getByText('우수')).toBeVisible();
+    expect(cells.getByText('응답 대기')).toBeVisible();
+    expect(cells.getByText('평점 4.7')).toBeVisible();
+    expect(cells.queryByText('-')).toBeNull();
+    expect(cells.getByText('완료 15')).toBeVisible();
+    expect(cells.getByText('노쇼 2')).toBeVisible();
+    expect(cells.getByText('12/10, 12/12')).toBeVisible();
+    expect(cells.getByText('와 주세요.')).toBeVisible();
+    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
+  });
+
+  it('[SEK-03] Given 좁은 화면 OFFERED 제안, When [철회]를 확인, Then 철회 요청과 토스트 뒤 CANCELED 항목이 된다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    enter(offersApi({ sent }));
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: DETAIL.title });
+
+    await user.click(within(await item('이영희')).getByRole('button', { name: '철회' }));
+    const dialog = within(screen.getByRole('alertdialog', { name: '제안을 철회할까요?' }));
+    await user.click(dialog.getByRole('button', { name: '철회' }));
+
+    expect(await screen.findByText('제안을 철회했어요')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/offers/61/cancel',
+    ]);
+    await waitFor(async () => {
+      const canceled = within(await item('이영희'));
+      expect(canceled.getByText('취소')).toBeVisible();
+      expect(canceled.getByText('구인자 취소')).toBeVisible();
+      expect(canceled.queryByRole('button', { name: '철회' })).not.toBeInTheDocument();
+    });
+  });
+
+  it('[SEK-03] Given 좁은 화면 CANCELED 제안, When 항목을 그림, Then 버튼이 없다', async () => {
+    stubScreen(true);
+    enter(
+      offersApi({
+        items: [{ ...OFFERED, id: 62, status: 'CANCELED', canceledBy: 'POSTER' }],
+      }),
+    );
+    await screen.findByRole('list', { name: DETAIL.title });
+    const canceled = within(await item('이영희'));
+
+    expect(canceled.getByText('구인자 취소')).toBeVisible();
+    expect(canceled.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[SEK-03] Given 넓은 화면 보낸 제안 탭, When 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(offersApi());
+    await row('이영희');
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
   });
 });

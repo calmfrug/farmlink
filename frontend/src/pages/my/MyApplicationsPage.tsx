@@ -3,6 +3,7 @@ import { Link } from '@astryxdesign/core/Link';
 import { List, ListItem } from '@astryxdesign/core/List';
 import { TableRow } from '@astryxdesign/core/Table';
 import { Text } from '@astryxdesign/core/Text';
+import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCancelApplication } from '../../api/hooks/useApplications';
@@ -16,6 +17,7 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
 import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
@@ -77,36 +79,60 @@ function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => 
   );
 }
 
-function Contact({ item }: { item: ApplicationView }) {
+function Contact({ item, isDetail = false }: { item: ApplicationView; isDetail?: boolean }) {
   const contact = contactOf(item.status, item.poster?.phone);
   if (contact.kind === 'tel') {
     return <Link href={`tel:${contact.phone}`}>{contact.phone}</Link>;
   }
-  return contact.text === '미등록' ? <Text color="secondary">연락처 미등록</Text> : null;
+  if (contact.text !== '미등록') {
+    return null;
+  }
+  return isDetail ? (
+    <MobileDetail>연락처 미등록</MobileDetail>
+  ) : (
+    <Text color="secondary">연락처 미등록</Text>
+  );
 }
 
-function StatusNote({ item }: { item: ApplicationView }) {
+function deadlineNoteOf(item: ApplicationView): string | null {
+  if (item.status !== 'APPLIED' || item.responseDeadline == null) {
+    return null;
+  }
+  const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
+  const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
+  return `${until}까지 답이 없으면 취소돼요`;
+}
+
+function reasonNoteOf(item: ApplicationView): string | null {
   if (item.status === 'REJECTED' && item.rejectReason) {
-    return (
-      <Text as="p" color="secondary">
-        {item.rejectReason}
-      </Text>
-    );
+    return item.rejectReason;
   }
   if (item.status === 'CANCELED' && item.canceledBy) {
     const reason = item.cancelReason ? `: ${item.cancelReason}` : '';
-    return <Text as="p" color="secondary">{`${CANCELED_BY[item.canceledBy]} 취소${reason}`}</Text>;
+    return `${CANCELED_BY[item.canceledBy]} 취소${reason}`;
   }
-  if (item.status === 'APPLIED' && item.responseDeadline != null) {
-    const [, month = 1, day = 1] = item.responseDeadline.split('-').map(Number);
-    const until = item.responseDeadline === todayKst() ? '오늘' : `${month}월 ${day}일`;
+  return null;
+}
+
+function statusNoteOf(item: ApplicationView): string | null {
+  return reasonNoteOf(item) ?? deadlineNoteOf(item);
+}
+
+function StatusNote({ item }: { item: ApplicationView }) {
+  const reason = reasonNoteOf(item);
+  if (reason !== null) {
     return (
-      <Text
-        as="p"
-        type="body"
-        size="sm"
-        color="secondary"
-      >{`${until}까지 답이 없으면 취소돼요`}</Text>
+      <Text as="p" color="secondary">
+        {reason}
+      </Text>
+    );
+  }
+  const deadline = deadlineNoteOf(item);
+  if (deadline !== null) {
+    return (
+      <Text as="p" type="body" size="sm" color="secondary">
+        {deadline}
+      </Text>
     );
   }
   return null;
@@ -208,16 +234,53 @@ function Schedules({
   );
 }
 
+function ApplicationActions({
+  item,
+  open,
+  onCancel,
+  onToggle,
+}: {
+  item: ApplicationView;
+  open: boolean;
+  onCancel: (item: ApplicationView) => void;
+  onToggle: () => void;
+}) {
+  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  return (
+    <>
+      {actions.cancel && (
+        <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
+          취소
+        </Button>
+      )}
+      {actions.schedules && (
+        <Button variant="secondary" size="sm" aria-expanded={open} onClick={onToggle}>
+          근무일
+        </Button>
+      )}
+      <Review item={item} />
+    </>
+  );
+}
+
+function hasApplicationActions(item: ApplicationView): boolean {
+  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  return actions.cancel || actions.schedules || item.reviewable || item.myReviewWritten;
+}
+
 function ApplicationRow({
   item,
+  open,
+  onToggle,
   onCancel,
   onPick,
 }: {
   item: ApplicationView;
+  open: boolean;
+  onToggle: () => void;
   onCancel: (item: ApplicationView) => void;
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
-  const [open, setOpen] = useState(false);
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
   return (
     <>
@@ -243,22 +306,7 @@ function ApplicationRow({
         <Td numeric>{item.appliedAt === undefined ? '-' : formatDateTime(item.appliedAt)}</Td>
         <Td>
           <HStack gap={2} align="center">
-            {actions.cancel && (
-              <Button variant="outline" size="sm" onClick={() => onCancel(item)}>
-                취소
-              </Button>
-            )}
-            {actions.schedules && (
-              <Button
-                variant="secondary"
-                size="sm"
-                aria-expanded={open}
-                onClick={() => setOpen(!open)}
-              >
-                근무일
-              </Button>
-            )}
-            <Review item={item} />
+            <ApplicationActions item={item} open={open} onCancel={onCancel} onToggle={onToggle} />
           </HStack>
         </Td>
       </TableRow>
@@ -270,6 +318,48 @@ function ApplicationRow({
         </TableRow>
       )}
     </>
+  );
+}
+
+function ApplicationItem({
+  item,
+  open,
+  onToggle,
+  onCancel,
+  onPick,
+}: {
+  item: ApplicationView;
+  open: boolean;
+  onToggle: () => void;
+  onCancel: (item: ApplicationView) => void;
+  onPick: (applicationId: number, pending: Pending) => void;
+}) {
+  const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  return (
+    <MobileListItem
+      title={
+        <Link href={`/jobs/${item.job.id}`} color="primary" weight="bold">
+          {item.job.title}
+        </Link>
+      }
+      status={<Badge {...APPLICATION_STATUS[item.status]} />}
+      amount={`일당 ${formatWon(item.job.dailyWage)}`}
+      details={[
+        formatMonthDays(item.workDates),
+        item.poster?.name,
+        <Contact item={item} isDetail />,
+        statusNoteOf(item),
+      ]}
+      actions={
+        hasApplicationActions(item) ? (
+          <ApplicationActions item={item} open={open} onCancel={onCancel} onToggle={onToggle} />
+        ) : null
+      }
+    >
+      {open && actions.schedules && (
+        <Schedules applicationId={item.id} onPick={(pending) => onPick(item.id, pending)} />
+      )}
+    </MobileListItem>
   );
 }
 
@@ -287,7 +377,19 @@ function ApplicationList({
   const applications = useMyApplications(params);
   const [canceling, setCanceling] = useState<ApplicationView | null>(null);
   const [acting, setActing] = useState<{ applicationId: number; pending: Pending } | null>(null);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<number>>(() => new Set());
   const close = () => setActing(null);
+  function toggleExpanded(id: number): void {
+    setExpandedIds((current) => {
+      const next = new Set(current);
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+      return next;
+    });
+  }
   return (
     <>
       <ApplicationListView
@@ -295,6 +397,8 @@ function ApplicationList({
         filtered={filtered}
         page={page}
         onPage={onPage}
+        expandedIds={expandedIds}
+        onToggle={toggleExpanded}
         onCancel={setCanceling}
         onPick={(applicationId, pending) => setActing({ applicationId, pending })}
       />
@@ -322,6 +426,8 @@ function ApplicationListView({
   filtered,
   page,
   onPage,
+  expandedIds,
+  onToggle,
   onCancel,
   onPick,
 }: {
@@ -329,9 +435,12 @@ function ApplicationListView({
   filtered: boolean;
   page: number;
   onPage: (page: number) => void;
+  expandedIds: ReadonlySet<number>;
+  onToggle: (id: number) => void;
   onCancel: (item: ApplicationView) => void;
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
+  const narrow = useMediaQuery('(max-width: 820px)');
   if (applications.isPending) {
     return <SkeletonRows rows={4} />;
   }
@@ -349,13 +458,34 @@ function ApplicationListView({
   return (
     <ListBusy busy={applications.isPlaceholderData}>
       <VStack gap={4}>
-        {!pastLastPage && (
-          <Table columns={COLUMNS}>
-            {applications.data.content.map((item) => (
-              <ApplicationRow key={item.id} item={item} onCancel={onCancel} onPick={onPick} />
-            ))}
-          </Table>
-        )}
+        {!pastLastPage &&
+          (narrow ? (
+            <MobileList label="내 지원">
+              {applications.data.content.map((item) => (
+                <ApplicationItem
+                  key={item.id}
+                  item={item}
+                  open={expandedIds.has(item.id)}
+                  onToggle={() => onToggle(item.id)}
+                  onCancel={onCancel}
+                  onPick={onPick}
+                />
+              ))}
+            </MobileList>
+          ) : (
+            <Table columns={COLUMNS}>
+              {applications.data.content.map((item) => (
+                <ApplicationRow
+                  key={item.id}
+                  item={item}
+                  open={expandedIds.has(item.id)}
+                  onToggle={() => onToggle(item.id)}
+                  onCancel={onCancel}
+                  onPick={onPick}
+                />
+              ))}
+            </Table>
+          ))}
         <HStack justify="center">
           <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
         </HStack>

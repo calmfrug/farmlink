@@ -2,6 +2,7 @@ import { type BoundFunctions, type queries, screen, waitFor, within } from '@tes
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
+import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
 
 const JOB = {
@@ -469,5 +470,95 @@ describe('내 공고 /my/jobs 삭제·취소', () => {
     expect(await screen.findByRole('link', { name: OTHER.title })).toBeVisible();
     expect(screen.queryByRole('link', { name: JOB.title })).not.toBeInTheDocument();
     expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
+  });
+});
+
+describe('내 공고 /my/jobs 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function item(title: string): Promise<HTMLElement> {
+    const link = await screen.findByRole('link', { name: title });
+    const li = link.closest('li');
+    if (li === null) {
+      throw new Error(`${title} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[JOB-01] Given 좁은 화면, When 내 공고를 그림, Then 표가 없고 "내 공고" 목록 항목에 값이 보이며 등록일은 없다', async () => {
+    stubScreen(true);
+    enter(myJobsApi());
+    await screen.findByRole('list', { name: '내 공고' });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const cells = within(await item(JOB.title));
+    expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
+    expect(cells.getByText('모집중')).toBeVisible();
+    expect(cells.getByText('일당 120,000원')).toBeVisible();
+    expect(cells.getByText('2099-12-10 ~ 2099-12-14')).toBeVisible();
+    expect(cells.getByText('남은 2 / 5명')).toBeVisible();
+    expect(screen.queryByText('2099-12-01')).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given 좁은 화면 HIDDEN 공고, When 항목을 그림, Then 내림 안내가 항목 아래에 보인다', async () => {
+    stubScreen(true);
+    enter(
+      myJobsApi({
+        jobs: [
+          {
+            ...JOB,
+            status: 'HIDDEN',
+            editable: false,
+            deletable: false,
+            hiddenReason: '부적절한 내용입니다.',
+          },
+        ],
+      }),
+    );
+    await screen.findByRole('list', { name: '내 공고' });
+
+    expect(within(await item(JOB.title)).getByText('내림')).toBeVisible();
+    expect(screen.getByText('관리자가 내린 공고예요. 사유: 부적절한 내용입니다.')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 좁은 화면 편집 가능한 공고, When 더보기 메뉴에서 [수정]을 고름, Then 편집 화면으로 이동한다', async () => {
+    stubScreen(true);
+    const user = userEvent.setup();
+    const { visited } = enter(myJobsApi());
+    await screen.findByRole('list', { name: '내 공고' });
+    const cells = within(await item(JOB.title));
+
+    const more = cells.getByRole('button', { name: '더보기' });
+    await user.click(more);
+    const menu = document.getElementById(more.getAttribute('aria-controls') ?? '');
+    if (menu === null) {
+      throw new Error('더보기 메뉴가 없습니다.');
+    }
+    await user.click(within(menu).getByRole('menuitem', { name: '수정' }));
+
+    await waitFor(() => expect(visited).toContain('/jobs/101/edit'));
+  });
+
+  it('[JOB-01] Given 좁은 화면 처리할 수 없는 완료 공고, When 항목을 그림, Then 버튼이 없다', async () => {
+    stubScreen(true);
+    enter(
+      myJobsApi({
+        jobs: [{ ...JOB, status: 'COMPLETED', editable: false, deletable: false }],
+      }),
+    );
+    await screen.findByRole('list', { name: '내 공고' });
+
+    expect(within(await item(JOB.title)).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[JOB-01] Given 넓은 화면, When 내 공고를 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(myJobsApi());
+    await row();
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: '내 공고' })).not.toBeInTheDocument();
   });
 });

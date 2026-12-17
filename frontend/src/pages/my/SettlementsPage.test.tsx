@@ -11,6 +11,7 @@ import {
   sets,
   stubMotion,
 } from '../../testing/impact';
+import { stubScreen } from '../../testing/media';
 import {
   currentLocation,
   json,
@@ -478,5 +479,80 @@ describe('정산 /my/settlements 지급 완료 강조', () => {
     expect(within(await row(UNPAID.jobTitle)).getByText('지급 완료')).toBeVisible();
     expect(pulses).toEqual([]);
     expect(clock.pending('back')).toBe(0);
+  });
+});
+
+describe('정산 /my/settlements 좁은 화면', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  async function item(title: string): Promise<HTMLElement> {
+    const text = await screen.findByText(title);
+    const li = text.closest('li');
+    if (li === null) {
+      throw new Error(`${title} 항목이 없습니다.`);
+    }
+    return li;
+  }
+
+  it('[PAY-02] Given 좁은 화면, When 정산을 그림, Then 표가 없고 "정산" 목록 항목에 4.12 값이 보이며 시각 열 값은 없다', async () => {
+    stubScreen(true);
+    enter(settlementApi(), '/my/settlements?as=POSTER');
+    const list = await screen.findByRole('list', { name: '정산' });
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    const unpaid = within(await item(UNPAID.jobTitle));
+    expect(within(list).getByText(UNPAID.jobTitle)).toBeVisible();
+    expect(unpaid.getByText('미지급')).toBeVisible();
+    expect(unpaid.getByText('360,000원')).toBeVisible();
+    expect(unpaid.getByText('일당 120,000원')).toBeVisible();
+    expect(unpaid.getByText('3일')).toBeVisible();
+    expect(unpaid.getByText('이일꾼')).toBeVisible();
+    expect(screen.queryByText(/09:30/)).not.toBeInTheDocument();
+    expect(screen.queryByText('2099-12-15')).not.toBeInTheDocument();
+
+    const paid = within(await item(PAID.jobTitle));
+    expect(paid.getByText('지급 완료')).toBeVisible();
+    expect(paid.getByText('2099-12-16 지급')).toBeVisible();
+    expect(screen.queryByText(/11:45/)).not.toBeInTheDocument();
+  });
+
+  it('[PAY-02] Given 좁은 화면 구인자 탭, When [지급 완료]를 확인, Then 목록 항목에서 POST와 토스트와 새로고침이 끝난다', async () => {
+    stubScreen(true);
+    const sent: Sent[] = [];
+    const { fetchMock } = enter(settlementApi({ sent }), '/my/settlements?as=POSTER');
+    const user = userEvent.setup();
+    await screen.findByRole('list', { name: '정산' });
+
+    await user.click(
+      within(await item(UNPAID.jobTitle)).getByRole('button', { name: '지급 완료' }),
+    );
+    const dialog = within(screen.getByRole('alertdialog', { name: '지급 완료로 표시할까요?' }));
+    expect(dialog.getByText(NOTICE)).toBeVisible();
+    await user.click(dialog.getByRole('button', { name: '표시' }));
+
+    expect(await screen.findByText('지급 완료로 표시했어요')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'POST').map((r) => r.url)).toEqual([
+      '/api/settlements/700/paid',
+    ]);
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+  });
+
+  it('[PAY-02] Given 좁은 화면 작업자 탭, When 정산을 그림, Then 처리할 수 없는 항목에 버튼이 없다', async () => {
+    stubScreen(true);
+    enter(settlementApi(), '/my/settlements');
+    await screen.findByRole('list', { name: '정산' });
+
+    expect(within(await item(UNPAID.jobTitle)).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('[PAY-02] Given 넓은 화면, When 정산을 그림, Then 표가 있고 목록은 없다', async () => {
+    stubScreen(false);
+    enter(settlementApi());
+    await row(UNPAID.jobTitle);
+
+    expect(screen.getByRole('table')).toBeVisible();
+    expect(screen.queryByRole('list', { name: '정산' })).not.toBeInTheDocument();
   });
 });

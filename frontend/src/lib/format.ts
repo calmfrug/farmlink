@@ -7,3 +7,7 @@ export function formatWon(amount: number): string {
 export function formatRating(rating: number | null | undefined): string {
   return typeof rating === 'number' ? rating.toFixed(1) : '-';
 }
+
+export function ratingDetail(rating: number | null | undefined): string | null {
+  return typeof rating === 'number' ? `평점 ${formatRating(rating)}` : null;
+}
