@@ -721,6 +721,56 @@
         "required" : [ "comment" ],
         "type" : "object"
       },
+      "FavoriteState" : {
+        "properties" : {
+          "eligible" : {
+            "type" : "boolean"
+          },
+          "favorited" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "eligible", "favorited" ],
+        "type" : "object"
+      },
+      "FavoriteWorkerAddRequest" : {
+        "properties" : {
+          "workerId" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "required" : [ "workerId" ],
+        "type" : "object"
+      },
+      "FavoriteWorkerItem" : {
+        "properties" : {
+          "favoritedAt" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
+          "lastWorkedOn" : {
+            "format" : "date",
+            "type" : "string"
+          },
+          "offerable" : {
+            "type" : "boolean"
+          },
+          "togetherCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "worker" : {
+            "$ref" : "#/components/schemas/SeekerSummary"
+          },
+          "workerStatus" : {
+            "enum" : [ "ACTIVE", "SUSPENDED", "WITHDRAWN" ],
+            "type" : "string"
+          }
+        },
+        "required" : [ "favoritedAt", "lastWorkedOn", "offerable", "togetherCount", "worker", "workerStatus" ],
+        "type" : "object"
+      },
       "GradeAssignRequest" : {
         "properties" : {
           "gradeCode" : {
@@ -2044,6 +2094,33 @@
         },
         "type" : "object"
       },
+      "PageResponseFavoriteWorkerItem" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/FavoriteWorkerItem"
+            },
+            "type" : "array"
+          },
+          "page" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "size" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
+          "totalPages" : {
+            "format" : "int32",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "PageResponseGradeHistoryItem" : {
         "properties" : {
           "content" : {
@@ -3335,7 +3412,7 @@
   "paths" : {
     "/api/admin/access-logs" : {
       "get" : {
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "in" : "query",
           "name" : "action",
@@ -3389,7 +3466,7 @@
     },
     "/api/admin/attendance-disputes" : {
       "get" : {
-        "operationId" : "list_6",
+        "operationId" : "list_7",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -3798,7 +3875,7 @@
     },
     "/api/admin/jobs" : {
       "get" : {
-        "operationId" : "list_5",
+        "operationId" : "list_6",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -4470,7 +4547,7 @@
     },
     "/api/admin/push-outbox" : {
       "get" : {
-        "operationId" : "list_4",
+        "operationId" : "list_5",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -4731,7 +4808,7 @@
     },
     "/api/admin/seeker-posts" : {
       "get" : {
-        "operationId" : "list_3",
+        "operationId" : "list_4",
         "parameters" : [ {
           "in" : "query",
           "name" : "status",
@@ -5323,6 +5400,117 @@
           }
         },
         "tags" : [ "common-code-controller" ]
+      }
+    },
+    "/api/favorite-workers" : {
+      "get" : {
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "minimum" : 0,
+            "type" : "integer"
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1,
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResponseFavoriteWorkerItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "favorite-worker-controller" ]
+      },
+      "post" : {
+        "operationId" : "add",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FavoriteWorkerAddRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FavoriteWorkerItem"
+                }
+              }
+            },
+            "description" : "Created"
+          }
+        },
+        "tags" : [ "favorite-worker-controller" ]
+      }
+    },
+    "/api/favorite-workers/{workerId}" : {
+      "delete" : {
+        "operationId" : "remove",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workerId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "favorite-worker-controller" ]
+      }
+    },
+    "/api/favorite-workers/{workerId}/state" : {
+      "get" : {
+        "operationId" : "state",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "workerId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/FavoriteState"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "favorite-worker-controller" ]
       }
     },
     "/api/files/{fileId}" : {
@@ -6317,7 +6505,7 @@
     },
     "/api/notifications" : {
       "get" : {
-        "operationId" : "list_2",
+        "operationId" : "list_3",
         "parameters" : [ {
           "in" : "query",
           "name" : "page",
@@ -7080,7 +7268,7 @@
     },
     "/api/settlements" : {
       "get" : {
-        "operationId" : "list_1",
+        "operationId" : "list_2",
         "parameters" : [ {
           "in" : "query",
           "name" : "as",
