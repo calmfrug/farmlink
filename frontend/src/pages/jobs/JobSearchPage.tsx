@@ -251,9 +251,9 @@ function FilterBar({
                 onChange={(event) => form.change('keyword', event.target.value)}
               />
             </GridSpan>
-            <FieldAction>
+            <HStack>
               <Button type="submit">검색</Button>
-            </FieldAction>
+            </HStack>
           </Grid>
           <HStack gap={2} wrap="wrap" align="end">
             <MultiChips

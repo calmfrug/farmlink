@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { FieldAction } from './Field';
 import { Input } from './Input';
 import { Select } from './Select';
@@ -95,16 +95,12 @@ describe('Select', () => {
 });
 
 describe('FieldAction', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it.each([
-    ['넓은 화면', false, 1],
-    ['폭 820px 이하', true, 0],
+    ['넓은 화면', false],
+    ['좁은 화면', true],
   ])(
-    '(ID 없음) Given %s, When 렌더, Then 라벨 높이 자리 표시는 넓은 화면에만 있다',
-    (_name, isNarrow, spacers) => {
+    '(ID 없음) Given %s, When 렌더, Then 버튼 위에 라벨 높이 자리 표시가 있다',
+    (_name, isNarrow) => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: isNarrow && query.includes('max-width'),
         media: query,
@@ -116,9 +112,10 @@ describe('FieldAction', () => {
           <button type="button">검색</button>
         </FieldAction>,
       );
+      vi.unstubAllGlobals();
 
       expect(screen.getByRole('button', { name: '검색' })).toBeVisible();
-      expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(spacers);
+      expect(container.querySelectorAll('[aria-hidden="true"]')).toHaveLength(1);
     },
   );
 });

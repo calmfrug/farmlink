@@ -17,7 +17,6 @@ import {
 import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
-import { FieldAction } from '../../components/Field';
 import { Input } from '../../components/Input';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
@@ -173,9 +172,9 @@ function FilterBar({
                 onChange={(event) => form.change('keyword', event.target.value)}
               />
             </GridSpan>
-            <FieldAction>
+            <HStack>
               <Button type="submit">검색</Button>
-            </FieldAction>
+            </HStack>
           </Grid>
           <HStack gap={2} wrap="wrap" align="center">
             <MultiChips
