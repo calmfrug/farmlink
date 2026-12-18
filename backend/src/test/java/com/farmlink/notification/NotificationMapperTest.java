@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.notification.domain.NewNotification;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.mapper.NotificationMapper;
@@ -11,6 +12,9 @@ import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.IntegrationTestBase;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,6 +97,74 @@ class NotificationMapperTest extends IntegrationTestBase {
           .isZero();
     } finally {
       jdbc.update("DELETE FROM notification WHERE member_id = 424242");
+    }
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("[NOT-02] 트랜잭션 없이 notifyEach를 부르면 예외가 나고 알림 행이 생기지 않는다")
+  void notifyEachWithoutTransactionIsRejected() {
+    assertThatThrownBy(() ->
+            service.notifyEach(
+                NotificationType.AUTO_ATTENDANCE_SOON,
+                List.of(new NotificationDraft(424_243L, 9L, 10L, "제목", "AUTO_ATTENDANCE_SOON:10"))))
+        .isInstanceOf(IllegalTransactionStateException.class);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id = 424243", Long.class))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("[NOT-02] notifyEach는 501건을 500건씩 넣고 outbox가 각자 자기 알림 id와 회원을 가리키며 초안 필드가 섞이지 않는다")
+  void notifyEachInsertsAllRowsAndOutboxPairsNotificationId() {
+    List<NotificationDraft> drafts =
+        IntStream.rangeClosed(1, 501)
+            .mapToObj(i ->
+                new NotificationDraft(
+                    800_000L + i,
+                    810_000L + i,
+                    820_000L + i,
+                    "공고 " + i,
+                    "AUTO_ATTENDANCE_SOON:" + (820_000L + i)))
+            .toList();
+
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
+
+    List<Map<String, Object>> notifications =
+        jdbc.queryForList(
+            "SELECT id, member_id, type, message, job_post_id, application_id, dedupe_key"
+                + " FROM notification WHERE member_id BETWEEN 800001 AND 800501 ORDER BY member_id");
+    assertThat(notifications).hasSize(501);
+    Map<Long, Long> memberByNotificationId =
+        notifications.stream()
+            .collect(
+                Collectors.toMap(row -> (Long) row.get("id"), row -> (Long) row.get("member_id")));
+    for (int i = 0; i < drafts.size(); i++) {
+      NotificationDraft draft = drafts.get(i);
+      assertThat(notifications.get(i))
+          .containsEntry("member_id", draft.memberId())
+          .containsEntry("type", "AUTO_ATTENDANCE_SOON")
+          .containsEntry("message", NotificationType.AUTO_ATTENDANCE_SOON.message(draft.jobTitle()))
+          .containsEntry("job_post_id", draft.jobPostId())
+          .containsEntry("application_id", draft.applicationId())
+          .containsEntry("dedupe_key", draft.dedupeKey());
+    }
+
+    List<Map<String, Object>> outboxRows =
+        jdbc.queryForList(
+            "SELECT o.notification_id, o.member_id, o.type, n.member_id AS notification_member_id"
+                + " FROM notification_outbox o JOIN notification n ON n.id = o.notification_id"
+                + " WHERE n.member_id BETWEEN 800001 AND 800501 ORDER BY n.member_id");
+    assertThat(outboxRows).hasSize(501);
+    assertThat(outboxRows).extracting(row -> row.get("notification_id")).doesNotHaveDuplicates();
+    assertThat(memberByNotificationId).hasSize(501);
+    for (Map<String, Object> outbox : outboxRows) {
+      Long notificationId = (Long) outbox.get("notification_id");
+      assertThat(outbox)
+          .containsEntry("type", "AUTO_ATTENDANCE_SOON")
+          .containsEntry("member_id", memberByNotificationId.get(notificationId))
+          .containsEntry("notification_member_id", memberByNotificationId.get(notificationId));
     }
   }
 

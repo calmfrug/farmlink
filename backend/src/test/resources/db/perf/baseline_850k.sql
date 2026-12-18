@@ -197,8 +197,9 @@ JOIN tmp_seeker sk ON sk.k = w.k;
 INSERT INTO job_offer_date (offer_id, work_date)
 SELECT f.id, o.first_work_date FROM job_offer f JOIN tmp_open o ON o.id = f.job_post_id;
 
-INSERT INTO notification (member_id, type, message, job_post_id, application_id, read_at, created_at)
-SELECT a.poster_id, 'AUTO_ATTENDANCE_SOON', CONCAT('성능 알림 ', a.id), a.job_post_id, a.id, NULL,
+INSERT INTO notification (member_id, type, message, job_post_id, application_id, dedupe_key, read_at, created_at)
+SELECT a.poster_id, 'AUTO_ATTENDANCE_SOON', CONCAT('성능 알림 ', a.id), a.job_post_id, a.id,
+       CONVERT(CONCAT('AUTO_ATTENDANCE_SOON:', a.id) USING utf8mb4), NULL,
        NOW() - INTERVAL (a.id % 600) MINUTE
 FROM tmp_app a JOIN job_application ja ON ja.id = a.id
 JOIN tmp_job j ON j.id = a.job_post_id

@@ -3,8 +3,10 @@ package com.farmlink.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -12,6 +14,8 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.notification.domain.NewNotification;
+import com.farmlink.notification.domain.NotificationDraft;
+import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.mapper.NotificationMapper;
@@ -23,6 +27,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -169,6 +174,90 @@ class NotificationServiceTest {
     service.notifyAll(List.of(), NotificationType.JOB_CANCELED, 11L, TITLE);
 
     verifyNoInteractions(mapper, outboxMapper);
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-02] notifyEach는 501건을 500건과 1건 두 번의 알림 INSERT와 두 번의 outbox INSERT로 나눠 넣고 초안 필드를 그대로 옮긴다")
+  void notifyEachInsertsInBatchesOf500() {
+    List<NotificationDraft> drafts =
+        IntStream.rangeClosed(1, 501)
+            .mapToObj(i ->
+                new NotificationDraft(
+                    1000L + i,
+                    2000L + i,
+                    3000L + i,
+                    TITLE + i,
+                    "AUTO_ATTENDANCE_SOON:" + (3000L + i)))
+            .toList();
+
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
+
+    ArgumentCaptor<List<NewNotification>> inserted = listCaptor();
+    verify(mapper, times(2)).insert(inserted.capture());
+    assertThat(inserted.getAllValues()).extracting(List::size).containsExactly(500, 1);
+    List<NewNotification> notifications =
+        inserted.getAllValues().stream().flatMap(List::stream).toList();
+    assertThat(notifications)
+        .extracting(NewNotification::getMemberId)
+        .containsExactlyElementsOf(drafts.stream().map(NotificationDraft::memberId).toList());
+    assertThat(notifications)
+        .extracting(NewNotification::getJobPostId)
+        .containsExactlyElementsOf(drafts.stream().map(NotificationDraft::jobPostId).toList());
+    assertThat(notifications)
+        .extracting(NewNotification::getApplicationId)
+        .containsExactlyElementsOf(drafts.stream().map(NotificationDraft::applicationId).toList());
+    assertThat(notifications)
+        .extracting(NewNotification::getDedupeKey)
+        .containsExactlyElementsOf(drafts.stream().map(NotificationDraft::dedupeKey).toList());
+    assertThat(notifications)
+        .extracting(NewNotification::getMessage)
+        .containsExactlyElementsOf(
+            drafts.stream()
+                .map(d -> NotificationType.AUTO_ATTENDANCE_SOON.message(d.jobTitle()))
+                .toList());
+    assertThat(notifications)
+        .extracting(NewNotification::getType)
+        .containsOnly(NotificationType.AUTO_ATTENDANCE_SOON);
+    assertThat(notifications).extracting(NewNotification::getCreatedAt).containsOnly(NOW);
+
+    ArgumentCaptor<List<NotificationOutboxRow>> outbox = listCaptor();
+    verify(outboxMapper, times(2)).insertAll(outbox.capture());
+    assertThat(outbox.getAllValues()).extracting(List::size).containsExactly(500, 1);
+    List<NotificationOutboxRow> outboxRows =
+        outbox.getAllValues().stream().flatMap(List::stream).toList();
+    assertThat(outboxRows)
+        .extracting(NotificationOutboxRow::memberId)
+        .containsExactlyElementsOf(drafts.stream().map(NotificationDraft::memberId).toList());
+    assertThat(outboxRows)
+        .extracting(NotificationOutboxRow::type)
+        .containsOnly(NotificationType.AUTO_ATTENDANCE_SOON);
+    assertThat(outboxRows).extracting(NotificationOutboxRow::sendAfter).containsOnly(NOW);
+  }
+
+  @Test
+  @DisplayName("[NOT-02] notifyEach에 빈 목록을 주면 알림과 outbox INSERT를 하지 않는다")
+  void notifyEachWithEmptyListDoesNothing() {
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, List.of());
+
+    verifyNoInteractions(mapper, outboxMapper);
+  }
+
+  @Test
+  @DisplayName("[NOT-02] notifyEach는 알림 INSERT의 유일 위반을 잡지 않고 그대로 던지며 outbox를 넣지 않는다")
+  void notifyEachPropagatesDuplicateKey() {
+    doThrow(new org.springframework.dao.DuplicateKeyException("중복")).when(mapper).insert(any());
+    NotificationDraft draft = new NotificationDraft(7L, 11L, 13L, TITLE, "AUTO_ATTENDANCE_SOON:13");
+
+    assertThatThrownBy(
+            () -> service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, List.of(draft)))
+        .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+    verifyNoInteractions(outboxMapper);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static <T> ArgumentCaptor<List<T>> listCaptor() {
+    return ArgumentCaptor.forClass(List.class);
   }
 
   @Test

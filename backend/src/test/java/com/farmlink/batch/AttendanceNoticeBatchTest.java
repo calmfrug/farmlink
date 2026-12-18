@@ -1,6 +1,7 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -8,6 +9,7 @@ import static org.mockito.Mockito.doThrow;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
@@ -148,6 +150,66 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[NOT-02] 구인자가 다른 지원 여러 건이 각자 구인자에게 AUTO_ATTENDANCE_SOON을 받고 dedupe_key가 AUTO_ATTENDANCE_SOON:{지원 id}이며 notice step 처리 건수가 2다")
+  void multipleApplicationsNotifyEachPosterWithDedupeKey() {
+    long otherPoster =
+        MemberFixture.insert(jdbc, passwordEncoder, "anb-other-poster@farm.com", "USER", "ACTIVE");
+    long job1 = job(List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
+    long job2 = job(otherPoster, List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
+    long application1 = accepted(job1, worker(), List.of(TARGET.minusDays(2)));
+    long application2 = accepted(job2, worker(), List.of(TARGET.minusDays(2)));
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(soonNotifications())
+        .extracting(
+            n -> n.get("application_id"),
+            n -> n.get("member_id"),
+            n -> n.get("job_post_id"),
+            n -> n.get("dedupe_key"))
+        .containsExactlyInAnyOrder(
+            tuple(application1, poster, job1, "AUTO_ATTENDANCE_SOON:" + application1),
+            tuple(application2, otherPoster, job2, "AUTO_ATTENDANCE_SOON:" + application2));
+    assertThat(noticeStep(execution.getId()))
+        .containsEntry("READ_COUNT", 2L)
+        .containsEntry("WRITE_COUNT", 2L);
+  }
+
+  @Test
+  @DisplayName("[NOT-02] 일부 지원에 이미 같은 dedupe_key의 알림이 있으면 나머지 지원만 알림을 만들고 notice step 처리 건수가 1이다")
+  void existingDedupeKeySkipsOnlyThatApplication() {
+    long job1 = job(List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
+    long job2 = job(List.of(TARGET.minusDays(3), TARGET.minusDays(2)));
+    long application1 = accepted(job1, worker(), List.of(TARGET.minusDays(2)));
+    long application2 = accepted(job2, worker(), List.of(TARGET.minusDays(2)));
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, job_post_id, application_id,"
+            + " dedupe_key, created_at) VALUES (?, 'AUTO_ATTENDANCE_SOON', ?, ?, ?, ?, NOW())",
+        poster,
+        "기존 알림",
+        job1,
+        application1,
+        "AUTO_ATTENDANCE_SOON:" + application1);
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(soonNotifications())
+        .extracting(n -> n.get("application_id"), n -> n.get("message"), n -> n.get("dedupe_key"))
+        .containsExactlyInAnyOrder(
+            tuple(application1, "기존 알림", "AUTO_ATTENDANCE_SOON:" + application1),
+            tuple(
+                application2,
+                NotificationType.AUTO_ATTENDANCE_SOON.message("사과 수확 일손"),
+                "AUTO_ATTENDANCE_SOON:" + application2));
+    assertThat(noticeStep(execution.getId()))
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
+  }
+
+  @Test
+  @DisplayName(
       "[BAT-01] 한 번 COMPLETED된 targetDate를 같은 targetDate로 다시 실행하면 AUTO_ATTENDANCE_SOON 행 수가 그대로이고 ATTENDANCE_NOTICE writeCount가 0이다")
   void rerunDoesNotDuplicateNotification() {
     accepted(List.of(TARGET.minusDays(2)));
@@ -215,14 +277,21 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   private long job(List<LocalDate> workDates) {
-    long job = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, workDates);
+    return job(poster, workDates);
+  }
+
+  private long job(long posterId, List<LocalDate> workDates) {
+    long job = JobFixture.insert(jdbc, posterId, "CLOSED", CREATED_AT, workDates);
     jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", job);
     return job;
   }
 
   private long accepted(List<LocalDate> workDates) {
-    long worker = worker();
-    long application = ApplicationFixture.insert(jdbc, job(workDates), worker, "ACCEPTED");
+    return accepted(job(workDates), worker(), workDates);
+  }
+
+  private long accepted(long job, long worker, List<LocalDate> workDates) {
+    long application = ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
     for (LocalDate date : workDates) {
       WorkScheduleFixture.pending(jdbc, application, worker, date);
     }
@@ -239,7 +308,8 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
 
   private List<Map<String, Object>> soonNotifications() {
     return jdbc.queryForList(
-        "SELECT member_id, application_id, job_post_id, message FROM notification WHERE type = 'AUTO_ATTENDANCE_SOON'");
+        "SELECT member_id, application_id, job_post_id, message, dedupe_key FROM notification"
+            + " WHERE type = 'AUTO_ATTENDANCE_SOON'");
   }
 
   private int pendingScheduleCount(long applicationId) {

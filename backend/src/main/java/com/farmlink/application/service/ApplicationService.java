@@ -52,6 +52,7 @@ import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.dto.SettlementItem;
@@ -408,14 +409,17 @@ public class ApplicationService {
   public int noticeAutoAttendance(LocalDate targetDate) {
     List<AttendanceNoticeTarget> targets =
         mapper.findAttendanceNoticeTargets(targetDate.minusDays(NOTICE_BEFORE_DAYS));
-    for (AttendanceNoticeTarget target : targets) {
-      notificationService.notify(
-          target.posterId(),
-          NotificationType.AUTO_ATTENDANCE_SOON,
-          target.jobPostId(),
-          target.applicationId(),
-          target.jobTitle());
-    }
+    List<NotificationDraft> drafts =
+        targets.stream()
+            .map(target ->
+                new NotificationDraft(
+                    target.posterId(),
+                    target.jobPostId(),
+                    target.applicationId(),
+                    target.jobTitle(),
+                    "AUTO_ATTENDANCE_SOON:" + target.applicationId()))
+            .toList();
+    notificationService.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
     return targets.size();
   }
 

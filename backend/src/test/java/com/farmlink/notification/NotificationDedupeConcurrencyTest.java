@@ -3,6 +3,7 @@ package com.farmlink.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -88,6 +89,98 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
       jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", MEMBER_ID);
       jdbc.update("DELETE FROM notification WHERE dedupe_key = ?", KEY);
       Mockito.reset(spiedNotificationService());
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-02] dedupe_key 인덱스에서 가장 작은 키로 notifyEach한 트랜잭션이 커밋하지 않은 동안에도 일반 notify(키 NULL)는 기다리지 않고 커밋된다")
+  void ordinaryNotifyDoesNotWaitForKeySmallestInIndex() throws Exception {
+    ordinaryNotifyDoesNotWait("0:MIN:ATTENDANCE:950102", 950_102L);
+  }
+
+  @Test
+  @DisplayName("[NOT-02] 키 있는 notifyEach 트랜잭션이 커밋하지 않은 동안 일반 notify(키 NULL)는 기다리지 않고 커밋된다")
+  void ordinaryNotifyDoesNotWaitForUncommittedKeyedNotifyEach() throws Exception {
+    ordinaryNotifyDoesNotWait("AUTO_ATTENDANCE_SOON:950103", 950_103L);
+  }
+
+  private void ordinaryNotifyDoesNotWait(String key, long memberId) throws Exception {
+    doReturn(FIXED.instant()).when(clock).instant();
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch inserted = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    CountDownLatch startSecond = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<?> first =
+          executor.submit(() ->
+              tx.execute(status -> {
+                notificationService.notifyEach(
+                    NotificationType.AUTO_ATTENDANCE_SOON,
+                    List.of(new NotificationDraft(memberId, 10L, 20L, "제목", key)));
+                inserted.countDown();
+                await(releaseFirst);
+                return null;
+              }));
+      assertThat(inserted.await(30, TimeUnit.SECONDS)).isTrue();
+      Future<?> second =
+          executor.submit(() -> {
+            await(startSecond);
+            return tx.execute(status -> {
+              notificationService.notify(
+                  memberId, NotificationType.JOB_CANCELED, 11L, null, "일반 알림");
+              return null;
+            });
+          });
+      startSecond.countDown();
+
+      try {
+        second.get(5, TimeUnit.SECONDS);
+      } finally {
+        releaseFirst.countDown();
+      }
+      first.get(30, TimeUnit.SECONDS);
+      second.get(30, TimeUnit.SECONDS);
+
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification WHERE member_id = ? AND dedupe_key = ?",
+                  Integer.class,
+                  memberId,
+                  key))
+          .isEqualTo(1);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification WHERE member_id = ? AND dedupe_key IS NULL",
+                  Integer.class,
+                  memberId))
+          .isEqualTo(1);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification_outbox o"
+                      + " JOIN notification n ON n.id = o.notification_id"
+                      + " WHERE n.member_id = ?",
+                  Integer.class,
+                  memberId))
+          .isEqualTo(2);
+    } finally {
+      releaseFirst.countDown();
+      startSecond.countDown();
+      executor.shutdownNow();
+      executor.awaitTermination(30, TimeUnit.SECONDS);
+      jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", memberId);
+      jdbc.update("DELETE FROM notification WHERE member_id = ?", memberId);
+      Mockito.reset(spiedNotificationService());
+    }
+  }
+
+  private static void await(CountDownLatch latch) {
+    try {
+      latch.await(30, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
     }
   }
 
