@@ -4,7 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
+import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
@@ -21,10 +24,12 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
@@ -172,6 +177,37 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[BAT-01] EXPIRE_APPLICATIONS 청크에서 잠근 뒤 건너뛴 지원은 writeCount에 세지 않고 알림도 만들지 않는다")
+  void skippedTargetIsExcludedFromWriteCount() {
+    long waitingJob = job("OPEN", TARGET.plusDays(2));
+    long waiting =
+        ApplicationFixture.insert(jdbc, waitingJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    jdbc.update("UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ?", waitingJob);
+    long expirableJob = job("OPEN", TARGET.plusDays(2));
+    long expirable =
+        ApplicationFixture.insert(jdbc, expirableJob, otherWorker, "APPLIED", DEADLINE_APPLIED_AT);
+    doReturn(
+            List.of(
+                new ExpirableApplication(expirable, expirableJob),
+                new ExpirableApplication(waiting, waitingJob)))
+        .when(spiedApplicationService())
+        .findExpireTargets(TARGET);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(waiting)).containsEntry("status", "APPLIED");
+    assertThat(notifications(worker)).isEmpty();
+    assertThat(application(expirable))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notifications(otherWorker)).hasSize(1);
+    assertThat(expireStep(execution.getId()))
+        .containsEntry("READ_COUNT", 2L)
+        .containsEntry("WRITE_COUNT", 1L);
+  }
+
+  @Test
   @DisplayName(
       "[APP-07] (E-28) 가득 찬 날짜의 대기 APPLIED 지원이 ACCEPTED 지원의 취소 뒤 자동 승계에서 다른 공고의 ACCEPTED 근무와 날짜가 겹쳐 건너뛰어지면 배치 전에는 APPLIED이고 기한이 지난 targetDate의 배치 실행 뒤 CANCELED(SYSTEM)이며 작업자에게 APPLICATION_EXPIRED 한 건과 다른 공고 ACCEPTED 지원의 WORK_REMINDER 한 건이 생긴다")
   void skippedBySuccessionIsExpired() {
@@ -316,7 +352,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서이고 EXPIRE_APPLICATIONS의 readCount는 읽은 대상 수, writeCount는 취소한 건수다")
   void stepOrderAndCounts() {
     long job = job("OPEN", TARGET.plusDays(2));
     ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -377,6 +413,103 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(notifications(worker)).hasSize(1);
   }
 
+  @Test
+  @DisplayName(
+      "[APP-07] (E-31) 대상이 청크 크기를 넘으면 여러 청크로 나뉘어 모두 취소되고 지원마다 APPLICATION_EXPIRED가 한 건 생기며 readCount와 writeCount가 대상 수와 같다")
+  void expiresAcrossMultipleChunks() {
+    int count = 51;
+    long[] applications = new long[count];
+    for (int i = 0; i < count; i++) {
+      long job = job("OPEN", TARGET.plusDays(2));
+      applications[i] =
+          ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    }
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    ArgumentCaptor<List<ExpirableApplication>> chunks = ArgumentCaptor.captor();
+    verify(spiedApplicationService(), times(2)).expireUnanswered(chunks.capture());
+    assertThat(chunks.getAllValues()).extracting(List::size).containsExactly(50, 1);
+    for (long application : applications) {
+      assertThat(application(application))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+    }
+    assertThat(notifications(worker)).hasSize(count);
+    assertThat(
+            notifications(worker).stream().map(row -> row.get("application_id")).distinct().count())
+        .isEqualTo(count);
+    assertThat(expireStep(execution.getId()))
+        .containsEntry("READ_COUNT", (long) count)
+        .containsEntry("WRITE_COUNT", (long) count);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] EXPIRE_APPLICATIONS의 두 번째 청크가 실패하면 첫 청크의 취소와 알림은 남고 실패한 청크의 취소와 알림은 롤백되며 Step과 Job이 FAILED이고 AUTO_ATTENDANCE가 실행되지 않는다. 같은 targetDate로 다시 실행하면 같은 JobInstance로 EXPIRE_APPLICATIONS부터 돌고 남은 지원만 처리해 알림이 지원마다 정확히 한 건이다")
+  void secondChunkFailureRollsBackThatChunkAndRestarts() {
+    int count = 51;
+    long[] applications = new long[count];
+    for (int i = 0; i < count; i++) {
+      long job = job("OPEN", TARGET.plusDays(2));
+      applications[i] =
+          ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    }
+    AtomicInteger calls = new AtomicInteger();
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              if (calls.incrementAndGet() == 2) {
+                throw new IllegalStateException("두 번째 청크 실패");
+              }
+              return result;
+            })
+        .when(spiedApplicationService())
+        .expireUnanswered(any());
+
+    JobExecution failed = runAndWait(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
+        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS");
+    assertThat(expireStep(failed.getId())).containsEntry("STATUS", "FAILED");
+    for (int i = 0; i < 50; i++) {
+      assertThat(application(applications[i]))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+    }
+    assertThat(application(applications[50])).containsEntry("status", "APPLIED");
+    assertThat(notifications(worker)).hasSize(50);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE application_id = ?",
+                Integer.class,
+                applications[50]))
+        .isZero();
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("EXPIRE_APPLICATIONS");
+    assertThat(expireStep(restarted.getId()))
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
+    for (long application : applications) {
+      assertThat(application(application))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification WHERE application_id = ?",
+                  Integer.class,
+                  application))
+          .isEqualTo(1);
+    }
+    assertThat(notifications(worker)).hasSize(count);
+  }
+
   private ApplicationService spiedApplicationService() {
     return AopTestUtils.getUltimateTargetObject(applicationService);
   }
@@ -409,7 +542,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   private Map<String, Object> expireStep(long executionId) {
     return jdbc.queryForMap(
-        "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+        "SELECT STATUS, READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
             + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'EXPIRE_APPLICATIONS'",
         executionId);
   }

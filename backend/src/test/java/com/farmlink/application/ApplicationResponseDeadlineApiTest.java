@@ -70,7 +70,7 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
   void canReapplyAfterExpiry() throws Exception {
     long jobId = job("OPEN", today.plusDays(3));
     ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", appliedDaysAgo(3));
-    service.expireUnanswered(today);
+    service.expireUnanswered(service.findExpireTargets(today));
 
     mockMvc
         .perform(
@@ -211,7 +211,7 @@ class ApplicationResponseDeadlineApiTest extends SpyBeansIntegrationTestBase {
         ReportFixture.insert(jdbc, reporterId, posterId, appliedDaysAgo(1)),
         new ProcessRequest("신고 내용이 일치해 승인합니다."),
         adminId);
-    service.expireUnanswered(today);
+    service.expireUnanswered(service.findExpireTargets(today));
 
     mockMvc
         .perform(get("/api/notifications").session(worker))
