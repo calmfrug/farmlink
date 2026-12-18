@@ -221,6 +221,11 @@ class PerfBaselineTest {
     stats.put("statDate", target);
     stats.put("regionCodes", pick.get("regionCodes"));
     query(c, "E/daily stats upsert", "StatsMapper.upsertDaily", stats);
+    query(
+        c,
+        "E/work reminder targets",
+        "ApplicationMapper.findWorkReminderTargets",
+        new HashMap<>(Map.of("workDate", target.plusDays(2))));
 
     Map<String, Object> radiusList = jobList(null, null, null, latest, today);
     radiusList.putAll(radius);
