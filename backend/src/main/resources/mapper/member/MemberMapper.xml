@@ -86,6 +86,12 @@
     SELECT id, member_type, status FROM member WHERE id = #{id} FOR SHARE
   </select>
 
+  <select id="findGradesByIds" resultType="com.farmlink.member.domain.MemberGrade">
+    SELECT id, grade_code
+    FROM member
+    WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </select>
+
   <update id="updateProfile">
     UPDATE member
     SET name = #{name},

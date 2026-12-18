@@ -6,6 +6,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.member.domain.Member;
+import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
@@ -229,6 +230,11 @@ public class MemberService {
   @Transactional(propagation = Propagation.MANDATORY)
   public List<MemberGradeLock> lockForUpdate(Collection<Long> ids) {
     return mapper.lockRowsForUpdateOrderById(ids);
+  }
+
+  @Transactional(readOnly = true)
+  public List<MemberGrade> findGrades(Collection<Long> ids) {
+    return mapper.findGradesByIds(ids);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

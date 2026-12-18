@@ -757,6 +757,33 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[GRD-02] 계산한 등급이 현재와 같은 회원의 행을 다른 트랜잭션이 잡고 있으면 그 회원을 기다리지 않아 GRADE는 COMPLETED, WRITE_SKIP_COUNT 0이고 같은 청크에서 등급이 바뀌는 회원은 산정된다 (ADR-094)")
+  void unchangedMemberLockedByOtherTransactionIsNotWaitedFor() throws Exception {
+    long unchanged = member("SPROUT");
+    long changing = member("SPROUT");
+    completed(changing, 3);
+    jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", unchanged);
+    Connection holder = openLockHolder();
+    try {
+      lockMember(holder, unchanged);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(gradeStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("WRITE_SKIP_COUNT", 0L);
+      assertThat(grade(changing)).isEqualTo("NORMAL");
+      assertThat(history(changing)).hasSize(1);
+      assertThat(grade(unchanged)).isEqualTo("SPROUT");
+      assertThat(history(unchanged)).isEmpty();
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
       "[GRD-02] 잠금 때문에 건너뛴 회원은 잠금이 풀린 뒤 같은 targetDate로 다시 실행하면 산정되고 이력은 회원마다 1행이다 (ADR-092)")
   void skippedMemberIsRecalculatedOnNextRunAfterLockReleased() throws Exception {
     long neighbor = member("SPROUT");
