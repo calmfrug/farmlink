@@ -119,27 +119,27 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName("[JOB-03] 제목 사과 수확·설명 드론방제·세부 소 백신접종 공고를 검색어별 all·title·content로 찾으면 범위에 맞는 공고만 온다")
-  void fulltextMatchesEachSearchTypeScope() throws Exception {
+  void keywordMatchesEachSearchTypeScope() throws Exception {
     long titleJob = job(plainPosterId, "사과 수확");
     long contentJob = jobWith(plainPosterId, "일손 모집", "드론방제", null);
     long detailJob = jobWith(plainPosterId, "일손 모집", null, "소 백신접종");
 
-    onlyFulltextHit("사과 수확", "all", titleJob);
-    onlyFulltextHit("사과 수확", "title", titleJob);
+    onlyKeywordHit("사과 수확", "all", titleJob);
+    onlyKeywordHit("사과 수확", "title", titleJob);
     expectNoHit("사과 수확", "content");
-    onlyFulltextHit("드론방제", "all", contentJob);
-    onlyFulltextHit("드론방제", "content", contentJob);
+    onlyKeywordHit("드론방제", "all", contentJob);
+    onlyKeywordHit("드론방제", "content", contentJob);
     expectNoHit("드론방제", "title");
-    onlyFulltextHit("백신접종", "all", detailJob);
-    onlyFulltextHit("백신접종", "content", detailJob);
+    onlyKeywordHit("백신접종", "all", detailJob);
+    onlyKeywordHit("백신접종", "content", detailJob);
     expectNoHit("백신접종", "title");
   }
 
   @Test
-  @DisplayName("[JOB-03] 설명에 사과밭만 있는 공고와 사과만 있는 공고에서 keyword=사과밭은 사과밭 공고만 온다")
-  void fulltextPhraseDoesNotMatchPartialWord() throws Exception {
+  @DisplayName("[JOB-03] 설명에 사과밭만 있는 공고와 사과 과밭이 든 공고에서 keyword=사과밭은 사과밭 공고만 온다")
+  void keywordMatchesLiteralCharacters() throws Exception {
     long orchard = jobWith(plainPosterId, "일손 모집", "사과밭", null);
-    jobWith(plainPosterId, "일손 모집", "사과", null);
+    jobWith(plainPosterId, "일손 모집", "사과 과밭", null);
 
     mockMvc
         .perform(get("/api/jobs").param("keyword", "사과밭"))
@@ -181,7 +181,7 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName(
       "[JOB-03] 작성자 이름 김농장인 공고와 제목에 김농장이 든 공고를 keyword=김농장으로 all·poster 검색하면 all은 맞는 공고를 중복 없이, poster는 작성자가 같은 공고만 돌려주고 totalElements도 같다")
-  void posterNameAndFulltextUnionDoNotDuplicate() throws Exception {
+  void posterNameMatchesDoNotDuplicate() throws Exception {
     long kimPoster = MemberFixture.insert(jdbc, encoder, "kw-kim@farm.com", "USER", "ACTIVE");
     jdbc.update("UPDATE member SET name = ? WHERE id = ?", "김농장", kimPoster);
     long titleOnly = job(plainPosterId, "김농장 일손");
@@ -242,23 +242,6 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) quoted)));
-  }
-
-  @Test
-  @DisplayName("[JOB-03] 검색어 사과 수확과 사과  수확은 공백 개수를 가리지 않고 사과 수확이 든 공고를 돌려준다")
-  void fulltextPhraseIgnoresWhitespaceCount() throws Exception {
-    long oneSpace = job(plainPosterId, "사과 수확");
-    long twoSpaces = job(plainPosterId, "사과  수확");
-
-    for (String keyword : new String[] {"사과 수확", "사과  수확"}) {
-      mockMvc
-          .perform(get("/api/jobs").param("keyword", keyword))
-          .andExpect(status().isOk())
-          .andExpect(jsonPath("$.totalElements").value(2))
-          .andExpect(
-              jsonPath("$.content[*].id")
-                  .value(containsInAnyOrder((int) oneSpace, (int) twoSpaces)));
-    }
   }
 
   @Test
@@ -368,9 +351,8 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[JOB-03] FULLTEXT 검색어와 지역·품목·작업 종류·기간·최소 일당을 함께 주면 모두 만족하는 OPEN 공고만 나오고 정렬과 페이징이 같다")
-  void fulltextCombinesWithFiltersSortingAndPaging() throws Exception {
+  @DisplayName("[JOB-03] 검색어와 지역·품목·작업 종류·기간·최소 일당을 함께 주면 모두 만족하는 OPEN 공고만 나오고 정렬과 페이징이 같다")
+  void keywordCombinesWithFiltersSortingAndPaging() throws Exception {
     long highWage = jobWith(plainPosterId, "사과 수확", "사과밭", null);
     jdbc.update(
         "UPDATE job_post SET daily_wage = 200000, first_work_date = ?, last_work_date = ?"
@@ -472,8 +454,8 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-03] all FULLTEXT 검색은 제목으로 맞는 글과 작성자 이름으로 맞는 글 모두에서 HIDDEN·blinded·정지 구인자·차단 관계 구인자의 공고를 뺀다")
-  void fulltextAllExcludesFilteredJobsInBothUnionBranches() throws Exception {
+      "[JOB-03] 검색어가 제목으로 맞는 글과 작성자 이름으로 맞는 글 모두에서 HIDDEN·blinded·정지 구인자·차단 관계 구인자의 공고를 뺀다")
+  void keywordMatchesExcludeFilteredJobs() throws Exception {
     long visibleByTitle = job(plainPosterId, "사과 수확");
     long namePoster = MemberFixture.insert(jdbc, encoder, "kw-name@farm.com", "USER", "ACTIVE");
     jdbc.update("UPDATE member SET name = ? WHERE id = ?", "사과농장", namePoster);
@@ -528,8 +510,7 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[*].id").value(contains((int) expectedId)));
   }
 
-  private void onlyFulltextHit(String keyword, String searchType, long expectedId)
-      throws Exception {
+  private void onlyKeywordHit(String keyword, String searchType, long expectedId) throws Exception {
     mockMvc
         .perform(get("/api/jobs").param("keyword", keyword).param("searchType", searchType))
         .andExpect(status().isOk())

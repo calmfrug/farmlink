@@ -150,40 +150,22 @@
     </if>
   </sql>
 
-  <sql id="searchKeywordJoin">
-    <if test="fulltextPhrase != null and searchType == 'all'">
-      JOIN (SELECT id FROM job_post
-            WHERE MATCH(title, description, work_detail) AGAINST (#{fulltextPhrase} IN BOOLEAN MODE)
-            UNION
-            SELECT p.id FROM job_post p
-            JOIN member w ON w.id = p.poster_id
-            WHERE w.name LIKE CONCAT('%', #{keyword}, '%')) hit ON hit.id = j.id
-    </if>
-  </sql>
-
-  <sql id="searchKeywordWhere">
-    <choose>
-      <when test="keyword == null"/>
-      <when test="searchType == 'poster'">AND m.name LIKE CONCAT('%', #{keyword}, '%')</when>
-      <when test="fulltextPhrase != null">
-        <if test="searchType == 'title'">AND MATCH(j.title) AGAINST (#{fulltextPhrase} IN BOOLEAN MODE)</if>
-        <if test="searchType == 'content'">AND MATCH(j.description, j.work_detail) AGAINST (#{fulltextPhrase} IN BOOLEAN MODE)</if>
-      </when>
-      <when test="searchType == 'title'">AND j.title LIKE CONCAT('%', #{keyword}, '%')</when>
-      <when test="searchType == 'content'">AND (j.description LIKE CONCAT('%', #{keyword}, '%')
-        OR j.work_detail LIKE CONCAT('%', #{keyword}, '%'))</when>
-      <otherwise>
-        AND (j.title LIKE CONCAT('%', #{keyword}, '%')
-          OR j.description LIKE CONCAT('%', #{keyword}, '%')
-          OR j.work_detail LIKE CONCAT('%', #{keyword}, '%')
-          OR m.name LIKE CONCAT('%', #{keyword}, '%'))
-      </otherwise>
-    </choose>
-  </sql>
-
   <sql id="searchWhere">
     WHERE <include refid="searchVisible"/>
-    <include refid="searchKeywordWhere"/>
+    <if test="keyword != null">
+      <choose>
+        <when test="searchType == 'title'">AND j.title LIKE CONCAT('%', #{keyword}, '%')</when>
+        <when test="searchType == 'content'">AND (j.description LIKE CONCAT('%', #{keyword}, '%')
+          OR j.work_detail LIKE CONCAT('%', #{keyword}, '%'))</when>
+        <when test="searchType == 'poster'">AND m.name LIKE CONCAT('%', #{keyword}, '%')</when>
+        <otherwise>
+          AND (j.title LIKE CONCAT('%', #{keyword}, '%')
+            OR j.description LIKE CONCAT('%', #{keyword}, '%')
+            OR j.work_detail LIKE CONCAT('%', #{keyword}, '%')
+            OR m.name LIKE CONCAT('%', #{keyword}, '%'))
+        </otherwise>
+      </choose>
+    </if>
     <if test="regionCodes != null">
       AND j.region_code IN
       <foreach collection="regionCodes" item="c" open="(" separator="," close=")">#{c}</foreach>
@@ -218,7 +200,6 @@
     </choose>
     FROM job_post j
     <include refid="summaryJoins"/>
-    <include refid="searchKeywordJoin"/>
     <include refid="searchWhere"/>
     ORDER BY ${orderBy}
     LIMIT #{limit} OFFSET #{offset}
@@ -227,7 +208,6 @@
   <select id="countSearch" resultType="long">
     SELECT COUNT(*) FROM job_post j
     STRAIGHT_JOIN member m ON m.id = j.poster_id
-    <include refid="searchKeywordJoin"/>
     <include refid="searchWhere"/>
   </select>
 

@@ -3,7 +3,6 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.common.search.LikeEscaper;
-import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.support.IntegrationTestBase;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -177,80 +176,19 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-03] 1만 건 시드에서 FULLTEXT 검색어의 목록·건수 쿼리는 title·content의 j 행과 all의 UNION 공고 행이 각 FULLTEXT 인덱스의 fulltext다")
-  void fulltextKeywordQueriesUseFulltextIndex() throws SQLException {
+      "[JOB-03] 1만 건 시드에서 2자 이상 한글 검색어 일손도 all·title·content 목록·건수 쿼리가 상태 인덱스로 읽고 fulltext 행이 없다")
+  void koreanKeywordQueriesReadStatusIndexWithoutFulltext() throws SQLException {
     for (String searchType : List.of("all", "title", "content")) {
-      String keyword = searchType.equals("title") ? "공고" : "일손";
       for (List<Map<String, Object>> plan :
           List.of(
-              explain("search", keywordListParams(keyword, searchType)),
-              explain("countSearch", keywordCountParams(keyword, searchType)))) {
-        Map<String, Object> row = fulltextRow(plan, searchType);
-        assertThat(row)
+              explain("search", keywordListParams("일손", searchType)),
+              explain("countSearch", keywordCountParams("일손", searchType)))) {
+        assertThat((String) table(plan, "j").get("key"))
             .as(plan.toString())
-            .containsEntry("type", "fulltext")
-            .containsEntry(
-                "key",
-                switch (searchType) {
-                  case "all" -> "ft_job_post_all";
-                  case "title" -> "ft_job_post_title";
-                  default -> "ft_job_post_content";
-                });
+            .startsWith("idx_job_post_status_");
+        assertThat(plan).as(plan.toString()).noneMatch(row -> "fulltext".equals(row.get("type")));
       }
     }
-  }
-
-  @Test
-  @DisplayName("[JOB-03] 1만 건 시드에서 1자·영문·%가 든 검색어는 status 인덱스로 읽는 LIKE 계획이고 fulltext 행이 없다")
-  void likeKeywordQueriesDoNotUseFulltext() throws SQLException {
-    for (String keyword : List.of("소", "to", "세%")) {
-      assertThat(fulltextPhrase(keyword)).as(keyword).isNull();
-      for (String searchType : List.of("all", "title", "content")) {
-        for (List<Map<String, Object>> plan :
-            List.of(
-                explain("search", keywordListParams(keyword, searchType)),
-                explain("countSearch", keywordCountParams(keyword, searchType)))) {
-          assertThat((String) table(plan, "j").get("key"))
-              .as(plan.toString())
-              .startsWith("idx_job_post_status_");
-          assertThat(plan).as(plan.toString()).noneMatch(row -> "fulltext".equals(row.get("type")));
-        }
-      }
-    }
-  }
-
-  @Test
-  @DisplayName("[JOB-03] 1만 건 시드에서 같은 검색어의 FULLTEXT 건수와 LIKE 건수는 같고 0보다 크다")
-  void fulltextAndLikeCountsMatch() throws SQLException {
-    Map<String, List<String>> keywords =
-        Map.of(
-            "all", List.of("일손", "수확", "드론방제"),
-            "title", List.of("공고", "급구"),
-            "content", List.of("일손", "수확", "드론방제"));
-    for (String searchType : List.of("all", "title", "content")) {
-      for (String keyword : keywords.get(searchType)) {
-        long fulltextCount = countSearch(keyword, searchType, fulltextPhrase(keyword));
-        long likeCount = countSearch(keyword, searchType, null);
-
-        assertThat(fulltextCount).as(searchType + " " + keyword).isGreaterThan(0);
-        assertThat(fulltextCount).as(searchType + " " + keyword).isEqualTo(likeCount);
-      }
-    }
-  }
-
-  private static Map<String, Object> fulltextRow(
-      List<Map<String, Object>> plan, String searchType) {
-    String table = searchType.equals("all") ? "job_post" : "j";
-    return plan.stream()
-        .filter(row -> table.equals(row.get("table")))
-        .findFirst()
-        .orElseThrow(() -> new AssertionError(plan.toString()));
-  }
-
-  private static String fulltextPhrase(String keyword) {
-    return new JobSearchRequest(
-            keyword, null, null, null, null, null, null, null, null, null, null, null)
-        .fulltextPhrase();
   }
 
   private static Map<String, Object> keywordListParams(String keyword, String searchType) {
@@ -267,31 +205,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   private static void putKeyword(Map<String, Object> params, String keyword, String searchType) {
     params.put("keyword", LikeEscaper.escape(keyword));
-    params.put("fulltextPhrase", fulltextPhrase(keyword));
     params.put("searchType", searchType);
-  }
-
-  private long countSearch(String keyword, String searchType, String fulltextPhrase)
-      throws SQLException {
-    Map<String, Object> params = keywordCountParams(keyword, searchType);
-    params.put("fulltextPhrase", fulltextPhrase);
-    BoundSql bound =
-        sqlSessionFactory
-            .getConfiguration()
-            .getMappedStatement("com.farmlink.job.mapper.JobMapper.countSearch")
-            .getBoundSql(params);
-    return queryCount(bound, params);
-  }
-
-  private long queryCount(BoundSql bound, Map<String, Object> params) throws SQLException {
-    try (Connection connection = connect();
-        PreparedStatement ps = connection.prepareStatement(bound.getSql())) {
-      bind(ps, bound, params);
-      try (ResultSet rs = ps.executeQuery()) {
-        rs.next();
-        return rs.getLong(1);
-      }
-    }
   }
 
   private void bind(PreparedStatement ps, BoundSql bound, Map<String, Object> params)

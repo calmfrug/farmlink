@@ -42,36 +42,36 @@
 - 정렬 `wageDesc`(`daily_wage DESC, id DESC`)는 전용 인덱스가 없다. 기본 목록은 `j ref idx_job_post_status_created [Using where; Using filesort]`로 OPEN 공고를 모두 읽고 정렬한다.
 
 ## 검색어 조건 (keyword, searchType)
-검색어가 한글·숫자·공백만이고 공백으로 나눈 낱말이 모두 2자 이상이면 제목·설명·세부 작업을 FULLTEXT(ngram)로 찾는다(ADR-083, PRD D317~D319). 질의는 `MATCH(열) AGAINST('"검색어"' IN BOOLEAN MODE)`다. 1자 낱말이 있거나 영문자·기호(`%`, `_` 등)가 든 검색어와 작성자 이름(poster)은 앞에 `%`가 붙는 `LIKE`다(ADR-028, ADR-047).
+검색어는 제목·설명·세부 작업·작성자 이름을 `LIKE CONCAT('%', #{keyword}, '%')`로 찾는다(S165에서 S163 이전으로 되돌림, ADR-028, ADR-047, ADR-083 "S164 측정 뒤 다시 정함"). 앞에 `%`가 붙어 인덱스로 범위를 좁히지 못하고 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. S163에서 넣은 FULLTEXT(ngram) 문장과 인덱스는 S164 측정 뒤 S165에서 지웠다.
 
-| searchType | FULLTEXT일 때 조건 | 인덱스 |
+| searchType | 조건 | 인덱스 |
 |---|---|---|
-| title | `AND MATCH(j.title) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_title` |
-| content | `AND MATCH(j.description, j.work_detail) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_content` |
-| all | `JOIN (SELECT id FROM job_post WHERE MATCH(title, description, work_detail) AGAINST (? IN BOOLEAN MODE) UNION SELECT p.id FROM job_post p JOIN member w ON w.id = p.poster_id WHERE w.name LIKE ?) hit ON hit.id = j.id` | `ft_job_post_all` |
-| poster | `AND m.name LIKE ?` (늘 LIKE) | 없음 |
+| title | `AND j.title LIKE CONCAT('%', #{keyword}, '%')` | 상태 인덱스로 읽고 거른다 |
+| content | `AND (j.description LIKE CONCAT('%', #{keyword}, '%') OR j.work_detail LIKE CONCAT('%', #{keyword}, '%'))` | 같음 |
+| all | `AND (j.title LIKE CONCAT('%', #{keyword}, '%') OR j.description LIKE CONCAT('%', #{keyword}, '%') OR j.work_detail LIKE CONCAT('%', #{keyword}, '%') OR m.name LIKE CONCAT('%', #{keyword}, '%'))` | 같음 |
+| poster | `AND m.name LIKE CONCAT('%', #{keyword}, '%')` | 같음 |
 
 ### 시드의 검색어
 S164에서 시드에 검색어로 쓸 한글 낱말을 넣었다. 설명은 모든 공고에 `사과 수확`·`배추 정식`·`고추 방제`·`포도 봉지 씌우기`·`딸기 하우스 정리` 중 하나와 `일손을 구합니다`를 넣고, 250건마다 `드론방제 경험자 우대`를 붙인다. 제목은 500건마다 앞에 `급구`를 붙인다. 흔한 낱말은 `일손`(전체), `공고`(제목 전체), `수확`(20%)이다. 드문 낱말은 `드론방제`(40건), `급구`(20건)다. 아래 LIKE 값은 이전 기록을 쓰지 않고 바뀐 시드에서 같은 검색어로 다시 잰 값이다. 이전 기록(`keyword=세부`, 설명 없는 시드)은 시드가 달라 비교하지 않는다.
 
 ### EXPLAIN
-`JobSearchExplainTest`가 단언한다. FULLTEXT 검색어(title `공고`, all·content `일손`)의 목록·건수에서 title·content는 `j` 행, all은 `UNION` 첫 갈래의 `job_post` 행이 type `fulltext`이고 key가 searchType의 FULLTEXT 인덱스다. 1자(`소`), 영문(`to`), `%`가 든 검색어(`세%`)는 `j`가 `idx_job_post_status_` 인덱스로 읽고 fulltext 행이 없다. 같은 검색어의 FULLTEXT 건수와 LIKE 건수가 같다(all·content `일손`·`수확`·`드론방제`, title `공고`·`급구`). 아래 계획은 흔한 낱말과 드문 낱말에서 같았다.
+`JobSearchExplainTest`가 단언한다. 2자 이상 한글 검색어 `일손`의 all·title·content 목록·건수에서 `j`는 key가 `idx_job_post_status_`로 시작하는 상태 인덱스로 읽고 type `fulltext`인 행이 없다. 1자 검색어(`세`)도 `j`가 상태 인덱스로 읽고 `Using where`로 거른다. 아래 EXPLAIN 표의 FULLTEXT 행은 S164 기록(되돌리기 전)이다.
 
 | 쿼리 | 방식 | table | type | key | rows | Extra |
 |---|---|---|---|---|---|---|
-| 목록 title | FULLTEXT | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
-| 건수 title | FULLTEXT | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking |
+| 목록 title | FULLTEXT (S164 기록, 되돌리기 전) | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
+| 건수 title | FULLTEXT (S164 기록, 되돌리기 전) | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 목록 content | FULLTEXT | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
-| 건수 content | FULLTEXT | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking |
+| 목록 content | FULLTEXT (S164 기록, 되돌리기 전) | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
+| 건수 content | FULLTEXT (S164 기록, 되돌리기 전) | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 목록 all | FULLTEXT | `<derived7>` | ALL | | 5198 | Using temporary; Using filesort |
+| 목록 all | FULLTEXT (S164 기록, 되돌리기 전) | `<derived7>` | ALL | | 5198 | Using temporary; Using filesort |
 | | | j | eq_ref | `PRIMARY` | 1 | Using where |
 | | | job_post | fulltext | `ft_job_post_all` | 1 | Using where; Ft_hints: no_ranking |
 | | | w | ALL | | 4830 | Using where |
 | | | p | ref | `idx_job_post_poster_status` | 9 | Using index |
 | | | `<union7,8>` | ALL | | | Using temporary |
-| 건수 all | FULLTEXT | `<derived2>` | ALL | | 5198 | |
+| 건수 all | FULLTEXT (S164 기록, 되돌리기 전) | `<derived2>` | ALL | | 5198 | |
 | | | j | eq_ref | `PRIMARY` | 1 | Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | | | job_post | fulltext | `ft_job_post_all` | 1 | Using where; Ft_hints: no_ranking |

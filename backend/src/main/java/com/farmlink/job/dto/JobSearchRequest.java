@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.regex.Pattern;
 
 @JobSearchPeriod
 @JobSearchBasePoint
@@ -27,8 +26,6 @@ public record JobSearchRequest(
     JobSort sort)
     implements SearchPeriod {
 
-  private static final Pattern FULLTEXT_ELIGIBLE = Pattern.compile("[가-힣0-9]{2,}( +[가-힣0-9]{2,})*");
-
   public JobSearchRequest {
     keyword = blankToNull(keyword == null ? null : keyword.strip());
     if (searchType == null) searchType = JobSearchType.all;
@@ -41,13 +38,6 @@ public record JobSearchRequest(
 
   public boolean hasBasePoint() {
     return lat != null && lng != null;
-  }
-
-  public String fulltextPhrase() {
-    if (keyword == null || !FULLTEXT_ELIGIBLE.matcher(keyword).matches()) {
-      return null;
-    }
-    return "\"" + keyword + "\"";
   }
 
   public static List<String> codes(List<String> values) {
