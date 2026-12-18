@@ -112,7 +112,7 @@ FULLTEXT를 다르게 쓰는 형태를 같은 방식으로 쟀다(2026-12-18, �
 |---|---|---|
 | A | S163의 FULLTEXT 쿼리(되돌리기 전) | 아래 표 |
 | B | LIKE(S163 이전 쿼리, S165부터 다시 지금 쿼리) | 아래 표 |
-| C | `MATCH`를 거르는 조건으로만 쓰고 상태 인덱스로 읽기. title·content는 `FORCE INDEX`·`INDEX` 힌트, all은 `MATCH ... OR m.name LIKE` | title·content는 MySQL이 `Can't find FULLTEXT index matching the column list`로 거부했다. all은 상태 인덱스로 읽지만 10만 건 요청 합계가 일손 147ms, 없는말 304ms로 B보다 느리다 |
+| C | `MATCH`를 거르는 조건으로만 쓰고 상태 인덱스로 읽기. title·content는 `FORCE INDEX`·`INDEX` 힌트, all은 `MATCH ... OR m.name LIKE` | title·content는 MySQL이 `Can't find FULLTEXT index matching the column list`로 거부했다. all은 상태 인덱스로 읽는다. 10만 건 요청 합계가 일손은 147ms로 B(60ms)보다 느리고, 없는말은 304ms로 B(317ms)와 비슷하다 |
 | E | title·content를 `MATCH ... OR j.id = -1`로 써서 상태 인덱스로 읽기 | 10만 건 content 목록 일손 44.5ms(A 132.3, B 0.5), 없는말 37.5ms(A 0.3, B 41.2). 이 두 목록에서는 A와 B의 중간이다 |
 | D1 | all 작성자 갈래를 `poster_id IN (SELECT ...)`로 | A와 같다 |
 | D2 | all을 `UNION ALL` 뒤 `DISTINCT`로 | 10만 건에서 드문 낱말·없는말은 빠르고(목록 12.8·5.5ms) 흔한 낱말 목록은 588.5ms다 |
