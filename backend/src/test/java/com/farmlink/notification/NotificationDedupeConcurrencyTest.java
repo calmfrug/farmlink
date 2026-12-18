@@ -96,12 +96,16 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[NOT-02] dedupe_key 인덱스에서 가장 작은 키로 notifyEach한 트랜잭션이 커밋하지 않은 동안에도 일반 notify(키 NULL)는 기다리지 않고 커밋된다")
   void ordinaryNotifyDoesNotWaitForKeySmallestInIndex() throws Exception {
-    ordinaryNotifyDoesNotWait("0:MIN:ATTENDANCE:950102", 950_102L);
+    ordinaryNotifyDoesNotWait("AUTO_ATTENDANCE_SOON:950102", 950_102L);
   }
 
   @Test
-  @DisplayName("[NOT-02] 키 있는 notifyEach 트랜잭션이 커밋하지 않은 동안 일반 notify(키 NULL)는 기다리지 않고 커밋된다")
+  @DisplayName(
+      "[NOT-02] 더 작은 키가 이미 커밋된 상태에서 notifyEach 트랜잭션이 커밋하지 않은 동안 일반 notify(키 NULL)는 기다리지 않고 커밋된다")
   void ordinaryNotifyDoesNotWaitForUncommittedKeyedNotifyEach() throws Exception {
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, dedupe_key, created_at)"
+            + " VALUES (950104, 'AUTO_ATTENDANCE_SOON', '기존 알림', 'AUTO_ATTENDANCE_SOON:1', NOW())");
     ordinaryNotifyDoesNotWait("AUTO_ATTENDANCE_SOON:950103", 950_103L);
   }
 
@@ -118,7 +122,10 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
               tx.execute(status -> {
                 notificationService.notifyEach(
                     NotificationType.AUTO_ATTENDANCE_SOON,
-                    List.of(new NotificationDraft(memberId, 10L, 20L, "제목", key)));
+                    List.of(
+                        new NotificationDraft(memberId, 10L, 20L, "제목", key),
+                        new NotificationDraft(memberId, 10L, 21L, "제목", key + ":2"),
+                        new NotificationDraft(memberId, 10L, 22L, "제목", key + ":3")));
                 inserted.countDown();
                 await(releaseFirst);
                 return null;
@@ -141,15 +148,13 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
         releaseFirst.countDown();
       }
       first.get(30, TimeUnit.SECONDS);
-      second.get(30, TimeUnit.SECONDS);
 
       assertThat(
               jdbc.queryForObject(
-                  "SELECT COUNT(*) FROM notification WHERE member_id = ? AND dedupe_key = ?",
+                  "SELECT COUNT(*) FROM notification WHERE member_id = ? AND dedupe_key IS NOT NULL",
                   Integer.class,
-                  memberId,
-                  key))
-          .isEqualTo(1);
+                  memberId))
+          .isEqualTo(3);
       assertThat(
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM notification WHERE member_id = ? AND dedupe_key IS NULL",
@@ -163,7 +168,7 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
                       + " WHERE n.member_id = ?",
                   Integer.class,
                   memberId))
-          .isEqualTo(2);
+          .isEqualTo(4);
     } finally {
       releaseFirst.countDown();
       startSecond.countDown();

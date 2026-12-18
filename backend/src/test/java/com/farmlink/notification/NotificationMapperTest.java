@@ -18,10 +18,13 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Transactional
 class NotificationMapperTest extends IntegrationTestBase {
@@ -30,6 +33,7 @@ class NotificationMapperTest extends IntegrationTestBase {
 
   @Autowired NotificationMapper mapper;
   @Autowired NotificationService service;
+  @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
 
   @Test
@@ -166,6 +170,38 @@ class NotificationMapperTest extends IntegrationTestBase {
           .containsEntry("member_id", memberByNotificationId.get(notificationId))
           .containsEntry("notification_member_id", memberByNotificationId.get(notificationId));
     }
+  }
+
+  @Test
+  @Transactional(propagation = Propagation.NOT_SUPPORTED)
+  @DisplayName("[NOT-02] notifyEach의 두 번째 묶음이 이미 있는 키와 겹치면 예외가 나고 첫 묶음의 알림과 outbox도 남지 않는다")
+  void notifyEachRollsBackEarlierBatchOnDuplicateKey() {
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, dedupe_key, created_at)"
+            + " VALUES (830501, 'AUTO_ATTENDANCE_SOON', '기존 알림', 'AUTO_ATTENDANCE_SOON:840501', NOW())");
+    List<NotificationDraft> drafts =
+        IntStream.rangeClosed(1, 501)
+            .mapToObj(i ->
+                new NotificationDraft(
+                    830_000L + i, 1L, 840_000L + i, "공고", "AUTO_ATTENDANCE_SOON:" + (840_000L + i)))
+            .toList();
+
+    assertThatThrownBy(() ->
+            new TransactionTemplate(transactionManager)
+                .executeWithoutResult(
+                    status -> service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts)))
+        .isInstanceOf(DuplicateKeyException.class);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT message FROM notification WHERE member_id BETWEEN 830001 AND 830501",
+                String.class))
+        .containsExactly("기존 알림");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox WHERE member_id BETWEEN 830001 AND 830501",
+                Long.class))
+        .isZero();
   }
 
   @Test
