@@ -189,7 +189,6 @@ public class JobService {
   public PageResponse<JobSummary> search(
       JobSearchRequest request, Long viewerId, PageRequest page) {
     String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
-    String fulltextPhrase = request.fulltextPhrase();
     String searchType = request.searchType().name();
     JobSearchLocation location =
         request.hasBasePoint()
@@ -200,7 +199,6 @@ public class JobService {
         mapper
             .search(
                 likeKeyword,
-                fulltextPhrase,
                 searchType,
                 request.regionCode(),
                 request.cropCode(),
@@ -220,7 +218,6 @@ public class JobService {
     long total =
         mapper.countSearch(
             likeKeyword,
-            fulltextPhrase,
             searchType,
             request.regionCode(),
             request.cropCode(),

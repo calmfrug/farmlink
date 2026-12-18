@@ -47,7 +47,6 @@ public interface JobMapper {
 
   List<JobSummaryRow> search(
       @Param("keyword") String keyword,
-      @Param("fulltextPhrase") String fulltextPhrase,
       @Param("searchType") String searchType,
       @Param("regionCodes") List<String> regionCodes,
       @Param("cropCodes") List<String> cropCodes,
@@ -64,7 +63,6 @@ public interface JobMapper {
 
   long countSearch(
       @Param("keyword") String keyword,
-      @Param("fulltextPhrase") String fulltextPhrase,
       @Param("searchType") String searchType,
       @Param("regionCodes") List<String> regionCodes,
       @Param("cropCodes") List<String> cropCodes,
