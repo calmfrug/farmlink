@@ -42,7 +42,9 @@ public abstract class IntegrationTestBase {
               "--character-set-server=utf8mb4",
               "--collation-server=utf8mb4_0900_ai_ci",
               "--default-time-zone=+09:00",
-              "--max-connections=500");
+              "--max-connections=500",
+              "--skip-log-bin",
+              "--innodb-flush-log-at-trx-commit=0");
 
   static {
     MYSQL.start();
