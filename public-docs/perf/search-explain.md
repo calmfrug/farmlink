@@ -5,7 +5,7 @@
 공통 조건: `j.status = 'OPEN'`, 작성자 `m.status = 'ACTIVE'`(`member` 기본키 조인).
 
 ## 시드와 확인 방법
-- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(품목 6개·작업 종류 10개 균등, 세부 작업은 3건 중 1건, OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
+- 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(품목 6개·작업 종류 10개 균등, 세부 작업은 3건 중 1건, 설명은 모든 공고(검색어 낱말은 아래 "시드의 검색어"), OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
 - 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다.
 - 테스트는 시드를 넣을 때마다 통계 표본이 달라 rows 값이 조금씩 바뀐다. 아래 rows는 한 번 실행한 값이다.
 - 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다.
@@ -42,31 +42,104 @@
 - 정렬 `wageDesc`(`daily_wage DESC, id DESC`)는 전용 인덱스가 없다. 기본 목록은 `j ref idx_job_post_status_created [Using where; Using filesort]`로 OPEN 공고를 모두 읽고 정렬한다.
 
 ## 검색어 조건 (keyword, searchType)
-앞에 `%`가 붙는 `LIKE`라 인덱스로 범위를 줄이지 못한다(ADR-047). 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. 검색어 조건은 `all`이 제목·설명·세부 작업(`work_detail`)·작성자 이름, `content`가 설명 또는 세부 작업을 `LIKE`로 본다(S137, PRD D271). 세부 작업 컬럼에는 인덱스가 없다. `JobSearchExplainTest`가 `keyword=세부`에 searchType 네 가지(all·title·content·poster)의 목록·건수 쿼리를 단언한다. 목록은 `j`의 key가 `idx_job_post_status_created`이고, 건수는 `j`의 key가 `idx_job_post_status_`로 시작하며 `j`나 `m`에 `Using where`가 있다.
+검색어가 한글·숫자·공백만이고 공백으로 나눈 낱말이 모두 2자 이상이면 제목·설명·세부 작업을 FULLTEXT(ngram)로 찾는다(ADR-083, PRD D317~D319). 질의는 `MATCH(열) AGAINST('"검색어"' IN BOOLEAN MODE)`다. 1자 낱말이 있거나 영문자·기호(`%`, `_` 등)가 든 검색어와 작성자 이름(poster)은 앞에 `%`가 붙는 `LIKE`다(ADR-028, ADR-047).
 
-| 쿼리 | table | type | key | rows | Extra |
-|---|---|---|---|---|---|
-| 목록 `search` (all·title·content·poster 공통) | j | ref | `idx_job_post_status_created` | 4859 | Using where; Backward index scan |
-| | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` all | j | ref | `idx_job_post_status_created` | 4859 | Using where |
-| | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` title·content | j | ref | `idx_job_post_status_created` | 4859 | Using where |
-| | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 `countSearch` poster | j | ref | `idx_job_post_status_created` | 4859 | Using where |
-| | m | eq_ref | `PRIMARY` | 1 | Using where |
-
-- 건수는 S124부터 검색어가 없어도 `blinded_at`을 행에서 거르므로 커버링 계획(`idx_job_post_status_poster`, Using index)이 없고, 네 searchType 모두 같은 계획이다.
-- 목록 쿼리는 검색어가 있을 때만 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽게 한다. 힌트가 없으면 searchType=poster에서 옵티마이저가 `member`를 전체 훑고(type ALL, rows 4989) 임시 테이블과 filesort를 썼다. 건수 쿼리는 이미 `STRAIGHT_JOIN`이다(ADR-036).
-- 응답 시간: 1만 건 시드(OPEN 약 6천 건), `keyword=세부`, 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다. 연결 시간과 JDBC 읽기를 포함하고 HTTP는 포함하지 않는다. 로컬 Docker MySQL 8.4 한 번 측정이다.
-
-| searchType | 목록 (ms) | 건수 (ms) |
+| searchType | FULLTEXT일 때 조건 | 인덱스 |
 |---|---|---|
-| all | 8.4 | 9.6 |
-| title | 7.6 | 6.4 |
-| content | 3.7 | 6.8 |
-| poster | 28.5 | 8.4 |
+| title | `AND MATCH(j.title) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_title` |
+| content | `AND MATCH(j.description, j.work_detail) AGAINST (? IN BOOLEAN MODE)` | `ft_job_post_content` |
+| all | `JOIN (SELECT id FROM job_post WHERE MATCH(title, description, work_detail) AGAINST (? IN BOOLEAN MODE) UNION SELECT p.id FROM job_post p JOIN member w ON w.id = p.poster_id WHERE w.name LIKE ?) hit ON hit.id = j.id` | `ft_job_post_all` |
+| poster | `AND m.name LIKE ?` (늘 LIKE) | 없음 |
 
-- poster 건수는 가림 조건이 들어가기 전 4.5ms였다. 커버링 계획이 없어지고 `job_post` 행을 읽게 되어 다른 searchType과 비슷한 값이 됐다.
+### 시드의 검색어
+S164에서 시드에 검색어로 쓸 한글 낱말을 넣었다. 설명은 모든 공고에 `사과 수확`·`배추 정식`·`고추 방제`·`포도 봉지 씌우기`·`딸기 하우스 정리` 중 하나와 `일손을 구합니다`를 넣고, 250건마다 `드론방제 경험자 우대`를 붙인다. 제목은 500건마다 앞에 `급구`를 붙인다. 흔한 낱말은 `일손`(전체), `공고`(제목 전체), `수확`(20%)이다. 드문 낱말은 `드론방제`(40건), `급구`(20건)다. 아래 LIKE 값은 이전 기록을 쓰지 않고 바뀐 시드에서 같은 검색어로 다시 잰 값이다. 이전 기록(`keyword=세부`, 설명 없는 시드)은 시드가 달라 비교하지 않는다.
+
+### EXPLAIN
+`JobSearchExplainTest`가 단언한다. FULLTEXT 검색어(title `공고`, all·content `일손`)의 목록·건수에서 title·content는 `j` 행, all은 `UNION` 첫 갈래의 `job_post` 행이 type `fulltext`이고 key가 searchType의 FULLTEXT 인덱스다. 1자(`소`), 영문(`to`), `%`가 든 검색어(`세%`)는 `j`가 `idx_job_post_status_` 인덱스로 읽고 fulltext 행이 없다. 같은 검색어의 FULLTEXT 건수와 LIKE 건수가 같다(all·content `일손`·`수확`·`드론방제`, title `공고`·`급구`). 아래 계획은 흔한 낱말과 드문 낱말에서 같았다.
+
+| 쿼리 | 방식 | table | type | key | rows | Extra |
+|---|---|---|---|---|---|---|
+| 목록 title | FULLTEXT | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
+| 건수 title | FULLTEXT | j | fulltext | `ft_job_post_title` | 1 | Using where; Ft_hints: no_ranking |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 목록 content | FULLTEXT | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking; Using filesort |
+| 건수 content | FULLTEXT | j | fulltext | `ft_job_post_content` | 1 | Using where; Ft_hints: no_ranking |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 목록 all | FULLTEXT | `<derived7>` | ALL | | 5198 | Using temporary; Using filesort |
+| | | j | eq_ref | `PRIMARY` | 1 | Using where |
+| | | job_post | fulltext | `ft_job_post_all` | 1 | Using where; Ft_hints: no_ranking |
+| | | w | ALL | | 4830 | Using where |
+| | | p | ref | `idx_job_post_poster_status` | 9 | Using index |
+| | | `<union7,8>` | ALL | | | Using temporary |
+| 건수 all | FULLTEXT | `<derived2>` | ALL | | 5198 | |
+| | | j | eq_ref | `PRIMARY` | 1 | Using where |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+| | | job_post | fulltext | `ft_job_post_all` | 1 | Using where; Ft_hints: no_ranking |
+| | | w | ALL | | 4830 | Using where |
+| | | p | ref | `idx_job_post_poster_status` | 9 | Using index |
+| 목록 (all·title·content·poster) | LIKE | j | ref | `idx_job_post_status_created` | 4841 | Using where; Backward index scan |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+| 건수 (all·title·content·poster) | LIKE | j | ref | `idx_job_post_status_created` | 4841 | Using where |
+| | | m | eq_ref | `PRIMARY` | 1 | Using where |
+
+- FULLTEXT 행의 rows 1은 옵티마이저 추정값이다. 실제로는 일치하는 공고를 모두 읽는다.
+- title·content 목록은 일치 행을 모은 뒤 `created_at DESC`로 정렬한다(filesort). LIKE 목록은 상태 인덱스를 거꾸로 읽다가 20건을 채우면 멈춘다.
+- all은 `UNION` 파생 테이블을 먼저 만들고 `j`를 기본키로 붙인다. 작성자 이름 갈래가 `member`를 전체 훑는다(`w` ALL). 파생 테이블이 정렬 전에 모두 만들어진다.
+- 건수 LIKE 계획은 S124 이후 네 searchType이 같다. 목록 쿼리는 검색어가 있으면 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽는다(poster에서 `member` 전체 훑기를 막는다). 건수 쿼리는 `STRAIGHT_JOIN`이다(ADR-036).
+
+### 응답 시간
+1만 건 시드(OPEN 약 6천 건), 쿼리를 12번 돌려 앞의 2번을 빼고 가장 빠른 값이다(ms). 실행마다 새 연결을 열고 결과를 끝까지 읽는다. HTTP는 포함하지 않는다. LIKE는 같은 검색어로 `fulltextPhrase` 없이 만든 S163 이전 문장이다. 로컬 Docker MySQL 8.4에서 세 번 돌렸고 값은 0.3ms 안에서 같았다(2026-12-18).
+
+| searchType | 검색어 | 일치 | 목록 LIKE | 목록 FULLTEXT | 건수 LIKE | 건수 FULLTEXT |
+|---|---|---|---:|---:|---:|---:|
+| all | 일손 | 흔함 | 0.6 | 57.8 | 5.9 | 18.9 |
+| all | 수확 | 흔함 | 0.7 | 17.5 | 6.2 | 4.9 |
+| all | 드론방제 | 드묾 | 12.5 | 1.7 | 6.2 | 1.3 |
+| content | 일손 | 흔함 | 0.5 | 12.2 | 5.4 | 13.1 |
+| content | 수확 | 흔함 | 0.5 | 3.0 | 4.1 | 3.2 |
+| content | 드론방제 | 드묾 | 2.3 | 0.9 | 3.4 | 0.6 |
+| title | 공고 | 흔함 | 0.5 | 12.2 | 5.2 | 13.1 |
+| title | 급구 | 드묾 | 4.2 | 0.5 | 3.1 | 0.3 |
+
+- 1자 검색어 `세`(늘 LIKE): all 목록 0.7·건수 6.2, content 목록 0.5·건수 4.1, title 목록 4.1·건수 3.0.
+- 드문 낱말은 FULLTEXT가 빠르다. LIKE는 20건을 채우거나 끝날 때까지 OPEN 공고를 읽지만 FULLTEXT는 일치한 공고만 읽는다.
+- 흔한 낱말은 FULLTEXT가 느리다. 목록은 LIKE가 앞쪽 20건에서 멈추는 반면 FULLTEXT는 일치한 공고(최대 약 6천 건)를 모두 읽고 정렬한다. all은 파생 테이블과 `member` 전체 훑기가 더해져 가장 느리다(57.8ms).
+
+### 다른 쿼리 형태와 10만 건 시드
+FULLTEXT를 다르게 쓰는 형태를 같은 방식으로 쟀다(2026-12-18, 로컬 Docker MySQL 8.4, 두 번 측정한 값의 최소). 시드는 위 1만 건과, 같은 SQL의 개수만 10배로 늘린 10만 건(OPEN 6만 건, 회원 5만 명, 낱말 비율 같음)이다. 검색어에 아무 공고에도 없는 `없는말`을 더했다. 모든 형태의 건수와 목록 20건이 LIKE와 같았다.
+
+| 형태 | 내용 | 결과 |
+|---|---|---|
+| A | 지금 쿼리 | 아래 표 |
+| B | 이전 LIKE | 아래 표 |
+| C | `MATCH`를 거르는 조건으로만 쓰고 상태 인덱스로 읽기. title·content는 `FORCE INDEX`·`INDEX` 힌트, all은 `MATCH ... OR m.name LIKE` | title·content는 MySQL이 `Can't find FULLTEXT index matching the column list`로 거부했다. all은 상태 인덱스로 읽지만 10만 건 요청 합계가 일손 147ms, 없는말 304ms로 B보다 느리다 |
+| E | title·content를 `MATCH ... OR j.id = -1`로 써서 상태 인덱스로 읽기 | 10만 건 목록 일손 44.5ms(A 132.3, B 0.6), 없는말 37.5ms(A 0.3, B 41.2). 양쪽의 중간이다 |
+| D1 | all 작성자 갈래를 `poster_id IN (SELECT ...)`로 | A와 같다 |
+| D2 | all을 `UNION ALL` 뒤 `DISTINCT`로 | 10만 건에서 드문 낱말·없는말은 빠르고(목록 13.1·5.5ms) 흔한 낱말 목록은 590.5ms다 |
+| D3 | all 두 갈래에 OPEN·가림·회원 상태 조건을 먼저 적용 | 10만 건 흔한 낱말 목록 578.0ms다 |
+
+요청 하나는 목록과 건수를 함께 실행한다. 아래는 그 합계(ms)다.
+
+| searchType | 검색어 | 1만 건 A | 1만 건 B | 10만 건 A | 10만 건 B |
+|---|---|---:|---:|---:|---:|
+| all | 일손 | 74.7 | 6.3 | 319.8 | 60.4 |
+| all | 수확 | 21.6 | 6.6 | 118.9 | 62.9 |
+| all | 드론방제 | 2.9 | 18.1 | 87.6 | 75.6 |
+| all | 없는말 | 1.5 | 30.9 | 310.5 | 317.1 |
+| content | 일손 | 24.5 | 5.7 | 278.4 | 56.3 |
+| content | 수확 | 6.2 | 4.3 | 60.6 | 42.0 |
+| content | 드론방제 | 1.5 | 6.0 | 9.3 | 36.3 |
+| content | 없는말 | 0.5 | 7.6 | 0.5 | 74.5 |
+| title | 공고 | 24.2 | 5.7 | 273.7 | 54.4 |
+| title | 급구 | 0.8 | 8.6 | 1.4 | 35.8 |
+| title | 없는말 | 0.5 | 7.5 | 0.5 | 71.2 |
+
+- 10만 건에서 A의 all 목록 계획이 바뀌었다. 파생 테이블에 `<auto_distinct_key>`가 생겨 `j`를 상태 인덱스로 먼저 읽는다. 그래서 `없는말` 목록이 251.5ms로 LIKE(254.1ms)와 같아졌다.
+- all의 작성자 이름 갈래는 형태와 관계없이 `member`를 모두 읽는다. 10만 건 all 건수는 A와 B 모두 약 60ms 아래로 내려가지 않는다.
+- 가장 느린 요청: 10만 건에서 LIKE는 all 없는말 317.1ms, title·content 없는말 74.5ms다. FULLTEXT는 all 일손 319.8ms, title·content 흔한 낱말 278.4ms다.
+
+### 결론
+ADR-083 "다시 볼 때"(FULLTEXT 갈래가 LIKE보다 나아지지 않음)에 걸린다. FULLTEXT는 드문 낱말과 없는 낱말의 title·content에서만 확실히 빠르다(10만 건 35.8ms → 1.4ms). 기본 searchType인 all은 10만 건에서 없는말만 비슷하고 나머지는 LIKE가 빠르다. 흔한 낱말은 모든 searchType에서 FULLTEXT가 느리다(10만 건에서 모든 공고에 든 낱말은 약 5배, 20%에 든 낱말은 1.4~1.9배). 가장 느린 요청도 LIKE가 같거나 낫다. 다른 쿼리 형태는 한쪽 경우를 빠르게 하면 다른 쪽이 느려졌다. 그래서 검색어를 LIKE로 되돌리고 FULLTEXT 인덱스를 지운다(ADR-083, 구현은 #511). ADR-047 "다시 볼 때"(OPEN 공고 수만 건)는 10만 건 시드(OPEN 6만 건)에서 LIKE 요청이 317ms 이하라 아직 걸리지 않는다.
 
 ## 반경 검색 (lat, lng, radiusKm)
 기준 위치(37.5, 127.0)와 기본 반경 10km로 `search`(정렬 latest)와 `countSearch`를 EXPLAIN한다(`JobSearchExplainTest`). 시드는 공고의 90%에 PRD 6절 범위 안의 임의 좌표를 넣고 10%는 NULL로 둔다. 조건은 위도·경도 경계 상자(`BETWEEN`)와 `ST_Distance_Sphere`다. 컬럼에 함수를 씌우지 않는다.
