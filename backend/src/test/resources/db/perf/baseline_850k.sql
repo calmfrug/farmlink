@@ -111,7 +111,8 @@ SELECT job_id, applicant_id, status,
        CASE WHEN status IN ('ACCEPTED', 'COMPLETED', 'NO_SHOW')
             THEN applied_at + INTERVAL 10 MINUTE END,
        CASE WHEN status = 'CANCELED' THEN applied_at + INTERVAL 30 MINUTE END,
-       CASE WHEN status = 'COMPLETED' THEN TIMESTAMP(last_work_date) + INTERVAL 1 DAY END
+       CASE WHEN status IN ('COMPLETED', 'NO_SHOW')
+            THEN TIMESTAMP(last_work_date) + INTERVAL 1 DAY END
 FROM x;
 
 INSERT INTO job_application_date (application_id, work_date)
