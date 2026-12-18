@@ -1,6 +1,7 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -22,15 +23,25 @@ import com.farmlink.support.MemberFixture;
 import com.farmlink.support.ReviewFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
+import java.sql.Connection;
 import java.sql.Date;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
@@ -45,8 +56,11 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
 
@@ -64,11 +78,16 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime YEAR_START = TARGET.minusDays(364).atStartOfDay();
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
   private static final LocalDate FAR_WORK_DATE = LocalDate.of(2031, 5, 1);
+  private static final Duration WAIT = Duration.ofSeconds(20);
+  private static final int MYSQL_DEADLOCK = 1213;
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired JdbcTemplate jdbc;
+
+  private final JdbcTemplate root =
+      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "root", dbPassword()));
 
   private long other;
   private long sharedJob;
@@ -84,8 +103,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void tearDown() {
-    Mockito.reset(spiedGradeService(), spiedNotificationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    Mockito.reset(spiedGradeService(), spiedNotificationService());
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update(
         "DELETE FROM notification WHERE member_id IN"
@@ -691,44 +710,232 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 대상 회원 3명 중 1명에서 recalculate가 BusinessException을 던지면 나머지 2명은 산정되고 GRADE Step은 COMPLETED, skip 수 1이며 그 회원 id와 오류 코드가 WARN 로그에 남는다")
-  void businessExceptionIsSkippedAndLogged(CapturedOutput output) {
+      "[GRD-02] 같은 청크의 한 회원 행을 다른 트랜잭션이 잡고 있고 잠금 대기 제한이 짧으면 그 회원만 건너뛰고 나머지 회원은 산정되며 회원 id와 예외 이름이 WARN 로그에 남고 STATS 이후 Step이 돌아 Job이 COMPLETED다 (ADR-092)")
+  void lockWaitTimeoutSkipsMemberAndContinuesRemainingSteps(CapturedOutput output)
+      throws Exception {
     long first = member("SPROUT");
-    long skipped = member("SPROUT");
+    long locked = member("SPROUT");
     long third = member("SPROUT");
-    for (long member : List.of(first, skipped, third)) {
+    for (long member : List.of(first, locked, third)) {
       completed(member, 3);
     }
-    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
-        .when(spiedGradeService())
-        .recalculateAll(argThat(ids -> ids.contains(skipped)), any(), any());
+    jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", locked);
+    shortenLockWaitTimeoutInTransaction();
+    Connection holder = openLockHolder();
+    try {
+      lockMember(holder, locked);
 
-    JobExecution execution = runAndWait(TARGET);
+      JobExecution execution = runAndWait(TARGET);
 
-    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    Map<String, Object> step = gradeStep(execution.getId());
-    assertThat(step).containsEntry("STATUS", "COMPLETED").containsEntry("WRITE_SKIP_COUNT", 1L);
-    assertThat(step.get("WRITE_COUNT")).isEqualTo((Long) step.get("READ_COUNT") - 1);
-    assertThat(grade(first)).isEqualTo("NORMAL");
-    assertThat(grade(third)).isEqualTo("NORMAL");
-    assertThat(grade(skipped)).isEqualTo("SPROUT");
-    assertThat(output.getOut())
-        .containsPattern(
-            "WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=%d, code=INVALID_STATE"
-                .formatted(skipped));
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      Map<String, Object> step = gradeStep(execution.getId());
+      assertThat(step).containsEntry("STATUS", "COMPLETED").containsEntry("WRITE_SKIP_COUNT", 1L);
+      assertThat(step.get("WRITE_COUNT")).isEqualTo((Long) step.get("READ_COUNT") - 1);
+      assertThat(grade(first)).isEqualTo("NORMAL");
+      assertThat(grade(third)).isEqualTo("NORMAL");
+      assertThat(grade(locked)).isEqualTo("SPROUT");
+      assertThat(history(locked)).isEmpty();
+      assertThat(notifications(locked)).isEmpty();
+      assertThat(notifications(first)).hasSize(1);
+      assertThat(notifications(third)).hasSize(1);
+      assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+          .contains("STATS", "RESTORE_BLINDED", "PURGE_WITHDRAWN");
+      assertThat(output.getOut())
+          .containsPattern(
+              ("WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=%d,"
+                      + " code=CannotAcquireLockException")
+                  .formatted(locked));
+    } finally {
+      rollbackAndClose(holder);
+    }
   }
 
   @Test
   @DisplayName(
-      "[GRD-02] skip 한도 100건보다 1건 많은 BusinessException이 나면 GRADE와 Job이 FAILED이고 STATS Step 실행이 없다")
-  void skipLimitExceededFailsJob() {
+      "[GRD-02] 잠금 때문에 건너뛴 회원은 잠금이 풀린 뒤 같은 targetDate로 다시 실행하면 산정되고 이력은 회원마다 1행이다 (ADR-092)")
+  void skippedMemberIsRecalculatedOnNextRunAfterLockReleased() throws Exception {
+    long neighbor = member("SPROUT");
+    long locked = member("SPROUT");
+    for (long member : List.of(neighbor, locked)) {
+      completed(member, 3);
+    }
+    jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", locked);
+    shortenLockWaitTimeoutInTransaction();
+    Connection holder = openLockHolder();
+    try {
+      lockMember(holder, locked);
+
+      JobExecution first = runAndWait(TARGET);
+
+      assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(gradeStep(first.getId())).containsEntry("WRITE_SKIP_COUNT", 1L);
+      assertThat(grade(neighbor)).isEqualTo("NORMAL");
+      assertThat(grade(locked)).isEqualTo("SPROUT");
+      assertThat(history(locked)).isEmpty();
+      assertThat(notifications(locked)).isEmpty();
+    } finally {
+      rollbackAndClose(holder);
+    }
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution second = runAndWait(TARGET);
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(grade(locked)).isEqualTo("NORMAL");
+    assertThat(grade(neighbor)).isEqualTo("NORMAL");
+    assertThat(history(neighbor)).hasSize(1);
+    assertThat(notifications(neighbor)).hasSize(1);
+    assertThat(notifications(locked)).hasSize(1);
+    assertThat(history(locked))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("before_grade", "SPROUT")
+                .containsEntry("after_grade", "NORMAL")
+                .containsEntry("change_type", "AUTO"));
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 배치 청크와 실제로 교착해 배치가 지면 청크의 모든 회원이 산정되고 이력은 회원마다 1행이며 WRITE_SKIP_COUNT 0, Job이 COMPLETED다 (ADR-092)")
+  void deadlockLoserChunkIsRecalculatedPerMember() throws Exception {
+    long low = member("SPROUT");
+    long high = member("SPROUT");
+    assertThat(low).isLessThan(high);
+    for (long member : List.of(low, high)) {
+      completed(member, 3);
+    }
+    List<Long> weights = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      weights.add(JobFixture.insert(jdbc, other, "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE)));
+    }
+    List<Throwable> failures = new CopyOnWriteArrayList<>();
+    doAnswer(
+            invocation -> {
+              try {
+                return invocation.callRealMethod();
+              } catch (Throwable failure) {
+                failures.add(failure);
+                throw failure;
+              }
+            })
+        .when(spiedGradeService())
+        .recalculateAll(any(), any(), any());
+
+    Connection holder = openLockHolder();
+    try {
+      changeRows(holder, weights);
+      lockMember(holder, high);
+      BatchExecutionItem started = launcher.run(TARGET);
+      await().atMost(WAIT).until(() -> lockWaits() > 0);
+      lockMember(holder, low);
+      holder.rollback();
+      BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+      JobExecution execution = jobRepository.getJobExecution(started.id());
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(failures).hasSize(1);
+      assertThat(failures.getFirst())
+          .isInstanceOf(PessimisticLockingFailureException.class)
+          .rootCause()
+          .isInstanceOf(SQLException.class)
+          .hasFieldOrPropertyWithValue("errorCode", MYSQL_DEADLOCK);
+      assertThat(gradeStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("WRITE_SKIP_COUNT", 0L);
+      assertThat(grade(low)).isEqualTo("NORMAL");
+      assertThat(grade(high)).isEqualTo("NORMAL");
+      assertThat(notifications(low)).hasSize(1);
+      assertThat(notifications(high)).hasSize(1);
+      assertThat(history(low))
+          .singleElement()
+          .satisfies(row ->
+              assertThat(row)
+                  .containsEntry("before_grade", "SPROUT")
+                  .containsEntry("after_grade", "NORMAL")
+                  .containsEntry("change_type", "AUTO"));
+      assertThat(history(high))
+          .singleElement()
+          .satisfies(row ->
+              assertThat(row)
+                  .containsEntry("before_grade", "SPROUT")
+                  .containsEntry("after_grade", "NORMAL")
+                  .containsEntry("change_type", "AUTO"));
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] recalculateAll이 BusinessException을 던지면 skip 없이 GRADE와 Job이 FAILED이고 STATS Step은 실행되지 않는다 (ADR-092)")
+  void businessExceptionFailsStepWithoutSkip() {
+    long first = member("SPROUT");
+    long failing = member("SPROUT");
+    long third = member("SPROUT");
+    for (long member : List.of(first, failing, third)) {
+      completed(member, 3);
+    }
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spiedGradeService())
+        .recalculateAll(argThat(ids -> ids.contains(failing)), any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "FAILED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L);
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId())).doesNotContain("STATS");
+    assertThat(grade(first)).isEqualTo("SPROUT");
+    assertThat(grade(failing)).isEqualTo("SPROUT");
+    assertThat(grade(third)).isEqualTo("SPROUT");
+    assertThat(history(first)).isEmpty();
+    assertThat(history(failing)).isEmpty();
+    assertThat(history(third)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 잠금 예외가 나는 회원이 skip 한도 10명과 같으면 GRADE와 Job이 COMPLETED이고 WRITE_SKIP_COUNT 10이다 (ADR-092)")
+  void skipLimitOfTenMembersCompletes() {
+    GradeService spied = spiedGradeService();
+    doReturn(LongStream.rangeClosed(1, 10).boxed().toList())
+        .when(spied)
+        .findRecalculateTargets(TARGET, 0L, 100);
+    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 10L, 100);
+    doThrow(new CannotAcquireLockException("잠금 대기 제한 초과"))
+        .when(spied)
+        .recalculateAll(any(), any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 10L);
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS Step 실행이 없다 (ADR-092)")
+  void skipLimitExceededFailsJob(CapturedOutput output) {
     GradeService spied = spiedGradeService();
     doReturn(LongStream.rangeClosed(1, 100).boxed().toList())
         .when(spied)
         .findRecalculateTargets(TARGET, 0L, 100);
     doReturn(List.of(101L)).when(spied).findRecalculateTargets(TARGET, 100L, 100);
     doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 101L, 100);
-    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+    Set<Long> failing = new HashSet<>(LongStream.rangeClosed(1, 10).boxed().toList());
+    failing.add(101L);
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(0);
+              if (ids.stream().anyMatch(failing::contains)) {
+                throw new CannotAcquireLockException("잠금 대기 제한 초과");
+              }
+              return List.of();
+            })
         .when(spied)
         .recalculateAll(any(), any(), any());
 
@@ -743,7 +950,54 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "ATTENDANCE_NOTICE",
             "COMPLETE_POSTS",
             "GRADE");
-    assertThat(gradeStep(execution.getId())).containsEntry("STATUS", "FAILED");
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "FAILED")
+        .containsEntry("WRITE_SKIP_COUNT", 10L);
+    assertThat(output.getOut())
+        .containsPattern(
+            "WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=1,"
+                + " code=CannotAcquireLockException");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] [GRD-08] 첫 산정 호출이 등급·이력·알림을 쓴 뒤 잠금 예외를 던지면 청크가 롤백되고 한 명씩 다시 처리되어 등급이 바뀌며 이력과 알림이 회원마다 1행이고 WRITE_SKIP_COUNT 0, Job이 COMPLETED다 (ADR-092)")
+  void firstChunkLockFailureRollsBackAndRetriesEachMember() {
+    List<Long> members = List.of(member("SPROUT"), member("SPROUT"), member("SPROUT"));
+    for (long member : members) {
+      completed(member, 3);
+    }
+    AtomicBoolean firstCall = new AtomicBoolean(true);
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              if (firstCall.getAndSet(false)) {
+                throw new CannotAcquireLockException("첫 산정 호출 잠금 예외");
+              }
+              return result;
+            })
+        .when(spiedGradeService())
+        .recalculateAll(any(), any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L);
+    for (long member : members) {
+      assertThat(grade(member)).isEqualTo("NORMAL");
+      assertThat(history(member))
+          .singleElement()
+          .satisfies(row ->
+              assertThat(row)
+                  .containsEntry("before_grade", "SPROUT")
+                  .containsEntry("after_grade", "NORMAL")
+                  .containsEntry("change_type", "AUTO"));
+      assertThat(notifications(member))
+          .singleElement()
+          .satisfies(row -> assertThat(row).containsEntry("type", "GRADE_UP"));
+    }
   }
 
   @Test
@@ -1208,6 +1462,68 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static int[] repeat(int rating, int times, int... rest) {
     return IntStream.concat(IntStream.generate(() -> rating).limit(times), IntStream.of(rest))
         .toArray();
+  }
+
+  private void shortenLockWaitTimeoutInTransaction() {
+    doAnswer(
+            invocation -> {
+              Integer original =
+                  jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Integer.class);
+              jdbc.execute("SET SESSION innodb_lock_wait_timeout = 1");
+              try {
+                return invocation.callRealMethod();
+              } finally {
+                jdbc.execute("SET SESSION innodb_lock_wait_timeout = " + original);
+              }
+            })
+        .when(spiedGradeService())
+        .recalculateAll(any(), any(), any());
+  }
+
+  private Connection openLockHolder() throws SQLException {
+    Connection connection = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword());
+    connection.setAutoCommit(false);
+    return connection;
+  }
+
+  private void lockMember(Connection connection, long memberId) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement("SELECT id FROM member WHERE id = ? FOR UPDATE")) {
+      statement.setLong(1, memberId);
+      try (ResultSet result = statement.executeQuery()) {
+        assertThat(result.next()).isTrue();
+      }
+    }
+  }
+
+  private void changeRows(Connection connection, List<Long> jobIds) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement(
+            "UPDATE job_post SET title = CONCAT(title, '!') WHERE id = ?")) {
+      for (long jobId : jobIds) {
+        statement.setLong(1, jobId);
+        statement.executeUpdate();
+      }
+    }
+  }
+
+  private void rollbackAndClose(Connection connection) {
+    try {
+      connection.rollback();
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    } finally {
+      try {
+        connection.close();
+      } catch (SQLException e) {
+        throw new IllegalStateException(e);
+      }
+    }
+  }
+
+  private int lockWaits() {
+    return root.queryForObject(
+        "SELECT COUNT(*) FROM performance_schema.data_lock_waits", Integer.class);
   }
 
   private JobExecution runAndWait(LocalDate targetDate) {

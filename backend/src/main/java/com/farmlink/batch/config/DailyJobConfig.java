@@ -29,6 +29,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.batch.autoconfigure.BatchTaskExecutor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -46,6 +47,7 @@ public class DailyJobConfig {
   static final int REENCRYPT_HISTORY_PHONE_CHUNK_SIZE = 1_000;
   static final int PURGE_WITHDRAWN_CHUNK_SIZE = 1;
   static final int SKIP_LIMIT = 100;
+  static final int GRADE_SKIP_LIMIT = 10;
 
   @Bean
   @BatchTaskExecutor
@@ -224,8 +226,8 @@ public class DailyJobConfig {
             .reader(gradeTargetReader)
             .writer(gradeWriter)
             .faultTolerant()
-            .skip(BusinessException.class)
-            .skipLimit(SKIP_LIMIT)
+            .skip(PessimisticLockingFailureException.class)
+            .skipLimit(GRADE_SKIP_LIMIT)
             .skipListener(new GradeSkipListener())
             .build();
     Step reencryptPhone =
