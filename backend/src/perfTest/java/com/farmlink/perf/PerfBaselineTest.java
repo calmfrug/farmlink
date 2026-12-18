@@ -182,6 +182,10 @@ class PerfBaselineTest {
         "list/seeker count",
         "SeekerPostMapper.countSearch",
         seekerParams(viewerId, today, false));
+    Map<String, Object> seekerKeyword = seekerParams(viewerId, today, true);
+    seekerKeyword.put("keyword", "성능");
+    seekerKeyword.put("searchType", "title");
+    query(c, "list/seeker search keyword title", "SeekerPostMapper.search", seekerKeyword);
     for (ApplicantSort sort : ApplicantSort.values()) {
       Map<String, Object> params = new HashMap<>();
       params.put("jobId", jobId);
