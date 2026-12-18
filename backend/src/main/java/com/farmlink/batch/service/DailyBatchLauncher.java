@@ -21,6 +21,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.job.JobExecutionException;
@@ -60,18 +61,10 @@ public class DailyBatchLauncher {
   }
 
   public BatchExecutionItem run(LocalDate targetDate) {
-    if (!targetDate.isBefore(LocalDate.now(clock))) {
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT,
-          ErrorCode.INVALID_INPUT.message(),
-          List.of(new FieldError(TARGET_DATE, TARGET_DATE_MESSAGE)));
-    }
+    validateTargetDate(targetDate);
     JobExecution execution;
     synchronized (this) {
-      if (!jobRepository.findRunningJobExecutions(JOB_NAME).isEmpty()) {
-        throw new BusinessException(ErrorCode.INVALID_STATE);
-      }
-      execution = start(parametersFor(targetDate));
+      execution = startLocked(targetDate, false);
     }
     return new BatchExecutionItem(
         execution.getId(),
@@ -80,6 +73,34 @@ public class DailyBatchLauncher {
         toOffset(execution.getCreateTime()),
         null,
         List.of());
+  }
+
+  public void runIfIncomplete(LocalDate targetDate) {
+    validateTargetDate(targetDate);
+    synchronized (this) {
+      startLocked(targetDate, true);
+    }
+  }
+
+  private void validateTargetDate(LocalDate targetDate) {
+    if (!targetDate.isBefore(LocalDate.now(clock))) {
+      throw new BusinessException(
+          ErrorCode.INVALID_INPUT,
+          ErrorCode.INVALID_INPUT.message(),
+          List.of(new FieldError(TARGET_DATE, TARGET_DATE_MESSAGE)));
+    }
+  }
+
+  private JobExecution startLocked(LocalDate targetDate, boolean skipCompleted) {
+    if (!jobRepository.findRunningJobExecutions(JOB_NAME).isEmpty()) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    LastDailyExecution last = mapper.findLast(JOB_NAME, targetDate.toString());
+    if (skipCompleted && last != null && last.status() == BatchStatus.COMPLETED) {
+      return null;
+    }
+    long rerun = last == null ? 0 : last.nextRerun();
+    return start(parametersFor(targetDate, rerun));
   }
 
   @Transactional(readOnly = true)
@@ -100,9 +121,7 @@ public class DailyBatchLauncher {
     return PageResponse.of(content, page, mapper.countExecutions(JOB_NAME));
   }
 
-  private JobParameters parametersFor(LocalDate targetDate) {
-    LastDailyExecution last = mapper.findLast(JOB_NAME, targetDate.toString());
-    long rerun = last == null ? 0 : last.nextRerun();
+  private JobParameters parametersFor(LocalDate targetDate, long rerun) {
     return new JobParametersBuilder()
         .addLocalDate(TARGET_DATE, targetDate)
         .addLong(RERUN, rerun)
@@ -132,7 +151,8 @@ public class DailyBatchLauncher {
                             step.name(),
                             BatchExecutionStatus.from(step.status()),
                             step.readCount(),
-                            step.writeCount()),
+                            step.writeCount(),
+                            step.skipCount()),
                     Collectors.toList())));
   }
 

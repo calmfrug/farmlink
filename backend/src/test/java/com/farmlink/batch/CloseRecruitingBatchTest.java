@@ -268,7 +268,18 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
-    assertThat(BatchFixture.stepNames(jdbc, execution.getId())).containsExactly("CLOSE_RECRUITING");
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(stepStatus(execution.getId(), "CLOSE_RECRUITING")).isEqualTo("FAILED");
     assertThat(jobStatus(job)).isEqualTo("OPEN");
     assertThat(application(applied)).containsEntry("status", "APPLIED");
@@ -292,7 +303,13 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("CLOSE_RECRUITING");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "ATTENDANCE_NOTICE",
+            "COMPLETE_POSTS");
     assertThat(jobStatus(job)).isEqualTo("CLOSED");
     assertThat(application(applied))
         .containsEntry("status", "CANCELED")

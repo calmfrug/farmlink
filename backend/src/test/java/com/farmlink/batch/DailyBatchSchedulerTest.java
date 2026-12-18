@@ -28,4 +28,12 @@ class DailyBatchSchedulerTest {
 
     verify(launcher).run(LocalDate.of(2031, 3, 31));
   }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행 스케줄은 어제인 2031-03-31로 runIfIncomplete를 부른다")
+  void retryCallsRunIfIncompleteWithYesterday() {
+    scheduler.retryYesterdayIfIncomplete();
+
+    verify(launcher).runIfIncomplete(LocalDate.of(2031, 3, 31));
+  }
 }

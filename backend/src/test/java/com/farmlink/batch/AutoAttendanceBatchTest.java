@@ -18,6 +18,11 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -262,7 +267,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] skip 한도 100건보다 1건 많은 BusinessException이 나면 AUTO_ATTENDANCE와 Job이 FAILED이고 COMPLETE_POSTS Step 실행이 없다")
+      "[BAT-01] skip 한도 100건보다 1건 많은 BusinessException이 나면 AUTO_ATTENDANCE와 Job이 FAILED이고 COMPLETE_POSTS는 돌지 않으며 GRADE부터는 돈다")
   void skipLimitExceededFailsJob() {
     List<Long> targets = LongStream.rangeClosed(1, 101).boxed().toList();
     doReturn(targets).when(spiedApplicationService()).findAutoAttendTargets(TARGET);
@@ -274,7 +279,19 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE");
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
   }
 
@@ -352,6 +369,116 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(schedules(application)).hasSize(3).isEqualTo(schedulesBefore);
     assertThat(settlements(application)).hasSize(1).isEqualTo(settlementsBefore);
     assertThat(application(application)).containsEntry("finished_at", NOW);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 하나의 작업자 member 행이 잠겨 있으면 그 지원만 건너뛰고 다른 지원은 처리되며 Step은 COMPLETED다. 잠금이 풀린 뒤 다시 실행하면 그 지원도 처리되고 정산은 한 건이다")
+  void lockedWorkerMemberIsSkippedAndProcessedAfterLockReleased(CapturedOutput output)
+      throws Exception {
+    long first = accepted(DUE_DAYS);
+    long locked = accepted(DUE_DAYS);
+    long lockedWorker =
+        jdbc.queryForObject(
+            "SELECT applicant_id FROM job_application WHERE id = ?", Long.class, locked);
+    jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", lockedWorker);
+    Connection holder = openLockHolder();
+    try {
+      lockMember(holder, lockedWorker);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(step(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("WRITE_SKIP_COUNT", 1L)
+          .containsEntry("WRITE_COUNT", 1L);
+      assertThat(application(first)).containsEntry("status", "COMPLETED");
+      assertThat(application(locked)).containsEntry("status", "ACCEPTED");
+      assertThat(settlements(first)).hasSize(1);
+      assertThat(settlements(locked)).isEmpty();
+      assertThat(output.getOut())
+          .containsPattern(
+              "WARN .*DailyJobExecutionListener - 일 배치 Step에서 건너뛴 항목이 있습니다\\. step=AUTO_ATTENDANCE, skipCount=1");
+    } finally {
+      rollbackAndClose(holder);
+    }
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution retried = runAndWait(TARGET);
+
+    assertThat(retried.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    for (long application : List.of(first, locked)) {
+      assertThat(application(application)).containsEntry("status", "COMPLETED");
+      assertThat(settlements(application)).hasSize(1);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] AUTO_ATTENDANCE가 실패하면 ATTENDANCE_NOTICE와 COMPLETE_POSTS는 돌지 않고 GRADE부터는 돈다. 재시작하면 AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS만 돈다")
+  void autoAttendanceFailureSkipsRemainingFirstGroupAndRestartRunsThem() {
+    long application = accepted(DUE_DAYS);
+    doThrow(new IllegalStateException("자동 출근 실패"))
+        .doCallRealMethod()
+        .when(spiedApplicationService())
+        .autoAttend(eq(application), any());
+
+    JobExecution failed = runAndWait(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
+    assertThat(application(application)).containsEntry("status", "ACCEPTED");
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly("AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
+  }
+
+  private Connection openLockHolder() throws SQLException {
+    Connection connection = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword());
+    connection.setAutoCommit(false);
+    return connection;
+  }
+
+  private void lockMember(Connection connection, long memberId) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement("SELECT id FROM member WHERE id = ? FOR UPDATE")) {
+      statement.setLong(1, memberId);
+      try (ResultSet result = statement.executeQuery()) {
+        assertThat(result.next()).isTrue();
+      }
+    }
+  }
+
+  private void rollbackAndClose(Connection connection) {
+    try {
+      connection.rollback();
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    } finally {
+      try {
+        connection.close();
+      } catch (SQLException e) {
+        throw new IllegalStateException(e);
+      }
+    }
   }
 
   private void failAfterRealWork(long applicationId) {

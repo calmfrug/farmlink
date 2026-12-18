@@ -164,8 +164,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] STATS가 실패하면 RESTORE_BLINDED 실행이 없고, 정상으로 돌려 다시 실행하면 STATS부터 재시작해 REMIND_WORK까지 COMPLETED다")
-  void statsFailureSkipsRestoreAndRestartRunsIt() {
+      "[BAT-01] STATS가 실패해도 RESTORE_BLINDED부터 PURGE_WITHDRAWN까지는 돌아 글의 가림이 풀리고, 정상으로 돌려 다시 실행하면 같은 JobInstance에서 STATS만 재시작해 COMPLETED다")
+  void statsFailureStillRunsRestoreAndRestartRunsStatsOnly() {
     long job = blinded("OPEN", DUE);
     doThrow(new IllegalStateException("통계 집계 실패"))
         .doCallRealMethod()
@@ -175,15 +175,14 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution failed = runAndWait(TARGET);
 
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
-    assertThat(BatchFixture.stepNames(jdbc, failed.getId())).doesNotContain("RESTORE_BLINDED");
-    assertThat(column(job, "blinded_at")).isEqualTo(DUE);
-
-    JobExecution restarted = runAndWait(TARGET);
-
-    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
         .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "AUTO_ATTENDANCE",
+            "ATTENDANCE_NOTICE",
+            "COMPLETE_POSTS",
+            "GRADE",
             "STATS",
             "RESTORE_BLINDED",
             "REMIND_WORK",
@@ -192,8 +191,14 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
             "PURGE_WITHDRAWN");
-    assertThat(restoreStep(restarted.getId())).containsEntry("STATUS", "COMPLETED");
+    assertThat(restoreStep(failed.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).containsExactly("STATS");
   }
 
   @Test

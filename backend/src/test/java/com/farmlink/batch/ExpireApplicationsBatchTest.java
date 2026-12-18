@@ -400,7 +400,18 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
-        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS");
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(application(application)).containsEntry("status", "APPLIED");
     assertThat(notifications(worker)).isEmpty();
 
@@ -408,7 +419,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("EXPIRE_APPLICATIONS");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly(
+            "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
     assertThat(application(application)).containsEntry("status", "CANCELED");
     assertThat(notifications(worker)).hasSize(1);
   }
@@ -472,7 +485,18 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
-        .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS");
+        .containsExactly(
+            "CLOSE_RECRUITING",
+            "EXPIRE_APPLICATIONS",
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(expireStep(failed.getId())).containsEntry("STATUS", "FAILED");
     for (int i = 0; i < 50; i++) {
       assertThat(application(applications[i]))
@@ -492,7 +516,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("EXPIRE_APPLICATIONS");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly(
+            "EXPIRE_APPLICATIONS", "AUTO_ATTENDANCE", "ATTENDANCE_NOTICE", "COMPLETE_POSTS");
     assertThat(expireStep(restarted.getId()))
         .containsEntry("READ_COUNT", 1L)
         .containsEntry("WRITE_COUNT", 1L);

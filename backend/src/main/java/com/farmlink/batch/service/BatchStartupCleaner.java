@@ -2,6 +2,8 @@ package com.farmlink.batch.service;
 
 import java.time.Clock;
 import java.time.LocalDateTime;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
@@ -11,6 +13,8 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class BatchStartupCleaner implements SmartInitializingSingleton {
+
+  private static final Logger log = LoggerFactory.getLogger(BatchStartupCleaner.class);
 
   private final JobRepository jobRepository;
   private final Clock clock;
@@ -25,7 +29,10 @@ public class BatchStartupCleaner implements SmartInitializingSingleton {
     LocalDateTime now = LocalDateTime.now(clock);
     for (JobExecution execution :
         jobRepository.findRunningJobExecutions(DailyBatchLauncher.JOB_NAME)) {
-      execution.setStatus(BatchStatus.FAILED);
+      boolean hasUnknownStep =
+          execution.getStepExecutions().stream()
+              .anyMatch(step -> step.getStatus() == BatchStatus.UNKNOWN);
+      execution.setStatus(hasUnknownStep ? BatchStatus.UNKNOWN : BatchStatus.FAILED);
       execution.setEndTime(now);
       for (StepExecution step : execution.getStepExecutions()) {
         if (step.getStatus().isRunning()) {
@@ -35,6 +42,7 @@ public class BatchStartupCleaner implements SmartInitializingSingleton {
         }
       }
       jobRepository.update(execution);
+      DailyBatchFailureLog.log(log, execution);
     }
   }
 }

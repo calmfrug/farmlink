@@ -55,6 +55,7 @@ function ExecutionRow({ execution }: { execution: BatchExecution }) {
                 <>
                   {step.name} <Badge {...BATCH_STATUS[step.status]} />
                   {` 읽기 ${step.readCount} 쓰기 ${step.writeCount}`}
+                  {step.skipCount >= 1 && ` 건너뜀 ${step.skipCount}`}
                 </>
               }
             />

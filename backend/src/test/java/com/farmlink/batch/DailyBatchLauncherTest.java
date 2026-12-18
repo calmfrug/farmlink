@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -212,18 +213,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters().getLong(DailyBatchLauncher.RERUN)).isZero();
-    assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly(
-            "COMPLETE_POSTS",
-            "GRADE",
-            "STATS",
-            "RESTORE_BLINDED",
-            "REMIND_WORK",
-            "COLLECT_WEATHER",
-            "ALERT_WEATHER",
-            "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+    assertThat(BatchFixture.stepNames(jdbc, second.getId())).containsExactly("COMPLETE_POSTS");
     verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
@@ -238,18 +228,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters()).isEqualTo(first.getJobParameters());
-    assertThat(BatchFixture.stepNames(jdbc, second.getId()))
-        .containsExactly(
-            "COMPLETE_POSTS",
-            "GRADE",
-            "STATS",
-            "RESTORE_BLINDED",
-            "REMIND_WORK",
-            "COLLECT_WEATHER",
-            "ALERT_WEATHER",
-            "REENCRYPT_PHONE",
-            "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+    assertThat(BatchFixture.stepNames(jdbc, second.getId())).containsExactly("COMPLETE_POSTS");
   }
 
   @Test
@@ -275,7 +254,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] Tasklet Step 하나가 예외를 던지면 그 Step과 Job이 FAILED이고 뒤 Step의 Step 실행이 없다")
+  @DisplayName("[BAT-01] Tasklet Step 하나가 예외를 던지면 그 Step과 Job이 FAILED이고 6번 이후 Step은 모두 돈다")
   void failingStepStopsJob() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .when(dailyBatchTasks)
@@ -285,15 +264,24 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
-        .containsExactly(
-            "CLOSE_RECRUITING",
-            "EXPIRE_APPLICATIONS",
-            "AUTO_ATTENDANCE",
-            "ATTENDANCE_NOTICE",
-            "COMPLETE_POSTS");
+        .containsExactlyElementsOf(ALL_STEPS);
     assertThat(stepStatuses(execution.getId()))
-        .containsExactly("COMPLETED", "COMPLETED", "COMPLETED", "COMPLETED", "FAILED");
-    verify(gradeService, times(0)).findRecalculateTargets(any(), anyLong(), anyInt());
+        .containsExactly(
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "FAILED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED",
+            "COMPLETED");
+    verify(gradeService, atLeastOnce()).findRecalculateTargets(any(), anyLong(), anyInt());
   }
 
   @Test
@@ -305,6 +293,157 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
     assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(14);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 실패한 Job은 기준일과 COMPLETED가 아닌 Step 이름을 ERROR 로그 한 줄로 남긴다")
+  void failedJobLogsErrorWithTargetDateAndStep(CapturedOutput output) {
+    doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
+        .when(dailyBatchTasks)
+        .completePosts(any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(output.getOut())
+        .containsPattern(
+            "ERROR .*DailyJobExecutionListener - 일일 배치가 완료되지 않았습니다\\."
+                + " targetDate=2031-03-31, steps=\\[COMPLETE_POSTS\\]");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 실행이 없으면 targetDate로 시작하고 COMPLETED가 된다")
+  void runIfIncompleteStartsWhenMissing() {
+    launcher.runIfIncomplete(TARGET);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
+    JobExecution execution = lastExecution();
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(execution.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .isEqualTo(TARGET);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 마지막 실행이 COMPLETED면 시작하지 않는다")
+  void runIfIncompleteSkipsCompleted() {
+    JobExecution completed = runAndWait(TARGET);
+    assertThat(completed.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Long> before = BatchFixture.executionIds(jdbc);
+
+    launcher.runIfIncomplete(TARGET);
+
+    assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 다른 일일 배치가 실행 중이면 409 INVALID_STATE다")
+  void runIfIncompleteRejectsWhileRunning() throws Exception {
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    BatchExecutionItem first = launcher.run(OTHER);
+    assertThat(hold.awaitEntered()).isTrue();
+
+    assertThatThrownBy(() -> launcher.runIfIncomplete(TARGET))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.INVALID_STATE);
+    assertThat(BatchFixture.executionIds(jdbc)).containsExactly(first.id());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 마지막 실행이 FAILED면 같은 JobInstance로 다시 돌려 COMPLETED가 된다")
+  void retryRunsFailedExecutionOnSameInstance() {
+    doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
+        .doCallRealMethod()
+        .when(dailyBatchTasks)
+        .completePosts(any());
+    JobExecution failed = runAndWait(TARGET);
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+
+    scheduler.retryYesterdayIfIncomplete();
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    JobExecution retried = lastExecution();
+
+    assertThat(retried.getId()).isNotEqualTo(failed.getId());
+    assertThat(retried.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(retried.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 실행이 없으면 어제 날짜로 run을 부른다")
+  void retryRunsWhenThereIsNoExecution() {
+    scheduler.retryYesterdayIfIncomplete();
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
+    JobExecution execution = lastExecution();
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(execution.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .isEqualTo(TARGET);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 마지막 실행이 COMPLETED면 새 실행을 만들지 않는다")
+  void retryDoesNothingWhenCompleted() {
+    JobExecution completed = runAndWait(TARGET);
+    assertThat(completed.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Long> before = BatchFixture.executionIds(jdbc);
+
+    scheduler.retryYesterdayIfIncomplete();
+
+    assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행 중 다른 일일 배치가 실행 중이면 예외 없이 WARN 로그만 남긴다")
+  void retryWhileRunningLogsWarn(CapturedOutput output) throws Exception {
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    BatchExecutionItem first = launcher.run(OTHER);
+    assertThat(hold.awaitEntered()).isTrue();
+
+    assertThatCode(() -> scheduler.retryYesterdayIfIncomplete()).doesNotThrowAnyException();
+
+    assertThat(output.getOut())
+        .containsPattern(
+            "WARN .*DailyBatchScheduler - 실행 중인 일일 배치가 있어 스케줄 실행을 건너뜁니다\\. targetDate=2031-03-31");
+    assertThat(BatchFixture.executionIds(jdbc)).containsExactly(first.id());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 자동 재실행은 그저께 날짜가 FAILED여도 그저께를 다시 돌리지 않고 어제만 본다")
+  void retryIgnoresDayBeforeYesterdayFailure() {
+    doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
+        .doCallRealMethod()
+        .when(dailyBatchTasks)
+        .completePosts(any());
+    JobExecution failedOther = runAndWait(OTHER);
+    assertThat(failedOther.getStatus()).isEqualTo(BatchStatus.FAILED);
+    int otherBefore = executionsFor(OTHER);
+
+    scheduler.retryYesterdayIfIncomplete();
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(executionsFor(OTHER)).isEqualTo(otherBefore);
+    JobExecution retried = lastExecution();
+    assertThat(retried.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .isEqualTo(TARGET);
+    assertThat(retried.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+  }
+
+  private JobExecution lastExecution() {
+    List<Long> ids = BatchFixture.executionIds(jdbc);
+    JobExecution execution = jobRepository.getJobExecution(ids.getLast());
+    assertThat(execution).isNotNull();
+    return execution;
+  }
+
+  private int executionsFor(LocalDate targetDate) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM BATCH_JOB_EXECUTION E"
+            + " JOIN BATCH_JOB_EXECUTION_PARAMS P ON P.JOB_EXECUTION_ID = E.JOB_EXECUTION_ID"
+            + " AND P.PARAMETER_NAME = 'targetDate' WHERE P.PARAMETER_VALUE = ?",
+        Integer.class,
+        targetDate.toString());
   }
 
   private void assertNewInstanceFromFirstStep(JobExecution first, JobExecution second) {
