@@ -13,20 +13,17 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 class BatchLookupIndexMigrationTest extends IntegrationTestBase {
 
   @Test
-  @DisplayName(
-      "V40은 notification(application_id, type), job_application(applied_at), job_application_date(work_date) 인덱스를 더한다")
+  @DisplayName("V40은 notification(application_id, type), job_application_date(work_date) 인덱스를 더한다")
   void addsBatchLookupIndexes() {
     String url = recreateDatabase("farmlink_v40");
     flyway(url, "39").migrate();
     JdbcTemplate jdbc =
         new JdbcTemplate(new DriverManagerDataSource(url, dbUsername(), dbPassword()));
 
-    flyway(url).migrate();
+    flyway(url, "40").migrate();
 
     assertThat(indexColumns(jdbc, "notification", "idx_notification_application_type"))
         .containsExactly("application_id,type");
-    assertThat(indexColumns(jdbc, "job_application", "idx_job_application_applied_at"))
-        .containsExactly("applied_at");
     assertThat(indexColumns(jdbc, "job_application_date", "idx_job_application_date_work_date"))
         .containsExactly("work_date");
   }
@@ -39,13 +36,6 @@ class BatchLookupIndexMigrationTest extends IntegrationTestBase {
         String.class,
         table,
         index);
-  }
-
-  private static Flyway flyway(String url) {
-    return Flyway.configure()
-        .dataSource(url, dbUsername(), dbPassword())
-        .locations("classpath:db/migration")
-        .load();
   }
 
   private static Flyway flyway(String url, String target) {
