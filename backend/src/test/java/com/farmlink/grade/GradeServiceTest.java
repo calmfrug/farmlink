@@ -165,33 +165,38 @@ class GradeServiceTest {
   @Test
   @DisplayName("[GRD-02] recalculateAll은 한 청크에서 계산한 등급이 현재와 다른 회원만 id 오름차순으로 lockForUpdate로 잠근다")
   void recalculateAllLocksOnlyMembersWhoseGradeChanges() {
+    long lowId = 10L;
     long unchangedId = 20L;
-    long changedId = 10L;
+    long highId = 30L;
+    List<Long> memberIds = List.of(highId, unchangedId, lowId);
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(mapper.findStatsByIds(
-            List.of(unchangedId, changedId), targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364)))
         .thenReturn(
             List.of(
+                new GradeMemberStats(highId, 9, 3, 3, 0),
                 new GradeMemberStats(unchangedId, 0, 0, 0, 0),
-                new GradeMemberStats(changedId, 9, 3, 3, 0)));
-    when(memberService.findGrades(List.of(unchangedId, changedId)))
-        .thenReturn(
-            List.of(new MemberGrade(unchangedId, "SPROUT"), new MemberGrade(changedId, "SPROUT")));
-    when(memberService.lockForUpdate(List.of(changedId)))
+                new GradeMemberStats(lowId, 9, 3, 3, 0)));
+    when(memberService.findGrades(memberIds))
         .thenReturn(
             List.of(
-                new MemberGradeLock(
-                    changedId, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null)));
+                new MemberGrade(highId, "SPROUT"),
+                new MemberGrade(unchangedId, "SPROUT"),
+                new MemberGrade(lowId, "SPROUT")));
+    when(memberService.lockForUpdate(List.of(lowId, highId)))
+        .thenReturn(
+            List.of(
+                new MemberGradeLock(lowId, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null),
+                new MemberGradeLock(highId, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null)));
 
-    List<GradeChangeResult> results =
-        service.recalculateAll(List.of(unchangedId, changedId), targetDate, POLICIES);
+    List<GradeChangeResult> results = service.recalculateAll(memberIds, targetDate, POLICIES);
 
+    verify(memberService).lockForUpdate(List.of(lowId, highId));
     assertThat(results)
         .extracting(GradeChangeResult::memberId, GradeChangeResult::outcome)
         .containsExactly(
-            tuple(changedId, GradeChangeResult.Outcome.CHANGED),
-            tuple(unchangedId, GradeChangeResult.Outcome.UNCHANGED));
-    verify(memberService).lockForUpdate(List.of(changedId));
+            tuple(lowId, GradeChangeResult.Outcome.CHANGED),
+            tuple(unchangedId, GradeChangeResult.Outcome.UNCHANGED),
+            tuple(highId, GradeChangeResult.Outcome.CHANGED));
   }
 
   @Test
