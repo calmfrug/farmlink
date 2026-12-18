@@ -1,5 +1,6 @@
 package com.farmlink.batch.config;
 
+import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
@@ -15,6 +16,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.PhoneReencryptService;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.function.ToLongFunction;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -37,6 +39,7 @@ import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 @EnableScheduling
 public class DailyJobConfig {
 
+  static final int EXPIRE_APPLICATIONS_CHUNK_SIZE = 50;
   static final int AUTO_ATTENDANCE_CHUNK_SIZE = 1;
   static final int GRADE_CHUNK_SIZE = 100;
   static final int REENCRYPT_PHONE_CHUNK_SIZE = 1_000;
@@ -52,6 +55,29 @@ public class DailyJobConfig {
     executor.setMaxPoolSize(1);
     executor.setThreadNamePrefix("daily-batch-");
     return executor;
+  }
+
+  @Bean
+  @StepScope
+  ExpireTargetReader expireTargetReader(
+      ApplicationService applicationService,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+    return new ExpireTargetReader(applicationService, targetDate);
+  }
+
+  @Bean
+  @StepScope
+  ItemWriter<ExpirableApplication> expireApplicationsWriter(ApplicationService applicationService) {
+    return chunk -> {
+      Set<Long> expired =
+          Set.copyOf(applicationService.expireUnanswered(List.copyOf(chunk.getItems())));
+      var iterator = chunk.iterator();
+      while (iterator.hasNext()) {
+        if (!expired.contains(iterator.next().id())) {
+          iterator.remove();
+        }
+      }
+    };
   }
 
   @Bean
@@ -160,6 +186,8 @@ public class DailyJobConfig {
       JobRepository jobRepository,
       PlatformTransactionManager transactionManager,
       DailyBatchTasks tasks,
+      ExpireTargetReader expireTargetReader,
+      ItemWriter<ExpirableApplication> expireApplicationsWriter,
       AutoAttendTargetReader autoAttendTargetReader,
       ItemWriter<Long> autoAttendWriter,
       GradeTargetReader gradeTargetReader,
@@ -171,6 +199,13 @@ public class DailyJobConfig {
       PurgeTargetReader purgeTargetReader,
       ItemWriter<Long> purgeWithdrawnWriter) {
     StepFactory steps = new StepFactory(jobRepository, transactionManager);
+    Step expireApplications =
+        new StepBuilder(DailyStep.EXPIRE_APPLICATIONS.name(), jobRepository)
+            .<ExpirableApplication, ExpirableApplication>chunk(EXPIRE_APPLICATIONS_CHUNK_SIZE)
+            .transactionManager(transactionManager)
+            .reader(expireTargetReader)
+            .writer(expireApplicationsWriter)
+            .build();
     Step autoAttendance =
         new StepBuilder(DailyStep.AUTO_ATTENDANCE.name(), jobRepository)
             .<Long, Long>chunk(AUTO_ATTENDANCE_CHUNK_SIZE)
@@ -226,7 +261,7 @@ public class DailyJobConfig {
             .build();
     return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
         .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
-        .next(steps.tasklet(DailyStep.EXPIRE_APPLICATIONS, tasks::expireApplications))
+        .next(expireApplications)
         .next(autoAttendance)
         .next(steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance))
         .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))

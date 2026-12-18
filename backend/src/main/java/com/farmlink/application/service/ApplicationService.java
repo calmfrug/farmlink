@@ -13,6 +13,7 @@ import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.DisputeOwner;
 import com.farmlink.application.domain.DisputeRow;
 import com.farmlink.application.domain.DisputeStatus;
+import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
@@ -359,24 +360,29 @@ public class ApplicationService {
     return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
   }
 
-  @Transactional(propagation = Propagation.MANDATORY)
-  public int expireUnanswered(LocalDate targetDate) {
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+  @Transactional(readOnly = true)
+  public List<ExpirableApplication> findExpireTargets(LocalDate targetDate) {
     LocalDateTime appliedBefore =
         targetDate.minusDays(ApplicationPolicy.RESPONSE_DEADLINE_DAYS - 1).atStartOfDay();
-    Map<Long, Long> jobIdOf = new TreeMap<>();
-    mapper
-        .findExpirableApplications(appliedBefore)
-        .forEach(candidate -> jobIdOf.put(candidate.id(), candidate.jobPostId()));
+    return mapper.findExpirableApplications(appliedBefore);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public List<Long> expireUnanswered(List<ExpirableApplication> targets) {
+    if (targets.isEmpty()) {
+      return List.of();
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     Map<Long, JobPost> jobs = new TreeMap<>();
-    for (Long jobId : new TreeSet<>(jobIdOf.values())) {
+    for (Long jobId :
+        new TreeSet<>(targets.stream().map(ExpirableApplication::jobPostId).toList())) {
       jobs.put(jobId, jobService.lockForUpdate(jobId));
     }
-    int expired = 0;
-    for (Map.Entry<Long, Long> candidate : jobIdOf.entrySet()) {
-      Long applicationId = candidate.getKey();
+    List<Long> expired = new ArrayList<>();
+    for (Long applicationId :
+        new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList())) {
       JobApplication application = mapper.findByIdForUpdate(applicationId);
-      JobPost job = jobs.get(candidate.getValue());
+      JobPost job = jobs.get(application.getJobPostId());
       if (application.getStatus() != ApplicationStatus.APPLIED
           || !jobService.findFullDates(job, mapper.findWorkDates(applicationId)).isEmpty()) {
         continue;
@@ -388,7 +394,7 @@ public class ApplicationService {
           job.getId(),
           applicationId,
           job.getTitle());
-      expired++;
+      expired.add(applicationId);
     }
     return expired;
   }

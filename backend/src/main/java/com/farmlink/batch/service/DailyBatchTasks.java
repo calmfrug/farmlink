@@ -45,10 +45,6 @@ public class DailyBatchTasks {
         + jobOfferService.cancelOfferedOfStartedJobs(targetDate);
   }
 
-  public long expireApplications(LocalDate targetDate) {
-    return applicationService.expireUnanswered(targetDate);
-  }
-
   public long noticeAttendance(LocalDate targetDate) {
     return applicationService.noticeAutoAttendance(targetDate);
   }
