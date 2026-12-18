@@ -1,5 +1,6 @@
 package com.farmlink.perf;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.farmlink.application.domain.ApplicantSort;
@@ -73,6 +74,14 @@ class PerfBaselineTest {
       for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
         ScriptUtils.executeSqlScript(connection, new ClassPathResource(script));
       }
+      assertThat(
+              scalar(
+                  connection,
+                  "SELECT COUNT(*) FROM job_application"
+                      + " WHERE status IN ('COMPLETED', 'NO_SHOW') AND finished_at IS NULL",
+                  Long.class))
+          .as("끝난 지원인데 finished_at이 없는 시드 행")
+          .isZero();
       LocalDate today = scalar(connection, "SELECT CURDATE()", LocalDate.class);
       LocalDate target = today.minusDays(1);
       Map<String, Object> pick = picks(connection);
