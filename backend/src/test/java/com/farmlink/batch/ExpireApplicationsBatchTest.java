@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 
 import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.service.ApplicationService;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
@@ -349,7 +352,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서이고 EXPIRE_APPLICATIONS의 readCount·writeCount가 취소한 건수다")
+      "[BAT-01] 배치 실행 뒤 steps 이름이 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서이고 EXPIRE_APPLICATIONS의 readCount는 읽은 대상 수, writeCount는 취소한 건수다")
   void stepOrderAndCounts() {
     long job = job("OPEN", TARGET.plusDays(2));
     ApplicationFixture.insert(jdbc, job, worker, "APPLIED", DEADLINE_APPLIED_AT);
@@ -425,6 +428,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    ArgumentCaptor<List<ExpirableApplication>> chunks = ArgumentCaptor.captor();
+    verify(spiedApplicationService(), times(2)).expireUnanswered(chunks.capture());
+    assertThat(chunks.getAllValues()).extracting(List::size).containsExactly(50, 1);
     for (long application : applications) {
       assertThat(application(application))
           .containsEntry("status", "CANCELED")
@@ -467,6 +473,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
         .containsExactly("CLOSE_RECRUITING", "EXPIRE_APPLICATIONS");
+    assertThat(expireStep(failed.getId())).containsEntry("STATUS", "FAILED");
     for (int i = 0; i < 50; i++) {
       assertThat(application(applications[i]))
           .containsEntry("status", "CANCELED")
@@ -486,6 +493,9 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("EXPIRE_APPLICATIONS");
+    assertThat(expireStep(restarted.getId()))
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
     for (long application : applications) {
       assertThat(application(application))
           .containsEntry("status", "CANCELED")
@@ -532,7 +542,7 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   private Map<String, Object> expireStep(long executionId) {
     return jdbc.queryForMap(
-        "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+        "SELECT STATUS, READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
             + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'EXPIRE_APPLICATIONS'",
         executionId);
   }
