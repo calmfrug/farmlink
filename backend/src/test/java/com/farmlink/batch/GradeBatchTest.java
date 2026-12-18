@@ -36,9 +36,12 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
@@ -100,8 +103,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void tearDown() {
-    Mockito.reset(spiedGradeService(), spiedNotificationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    Mockito.reset(spiedGradeService(), spiedNotificationService());
     BatchFixture.deleteExecutionsAndStats(jdbc);
     jdbc.update(
         "DELETE FROM notification WHERE member_id IN"
@@ -732,6 +735,9 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       assertThat(grade(third)).isEqualTo("NORMAL");
       assertThat(grade(locked)).isEqualTo("SPROUT");
       assertThat(history(locked)).isEmpty();
+      assertThat(notifications(locked)).isEmpty();
+      assertThat(notifications(first)).hasSize(1);
+      assertThat(notifications(third)).hasSize(1);
       assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
           .contains("STATS", "RESTORE_BLINDED", "PURGE_WITHDRAWN");
       assertThat(output.getOut())
@@ -766,6 +772,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       assertThat(grade(neighbor)).isEqualTo("NORMAL");
       assertThat(grade(locked)).isEqualTo("SPROUT");
       assertThat(history(locked)).isEmpty();
+      assertThat(notifications(locked)).isEmpty();
     } finally {
       rollbackAndClose(holder);
     }
@@ -777,6 +784,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(grade(locked)).isEqualTo("NORMAL");
     assertThat(grade(neighbor)).isEqualTo("NORMAL");
     assertThat(history(neighbor)).hasSize(1);
+    assertThat(notifications(neighbor)).hasSize(1);
+    assertThat(notifications(locked)).hasSize(1);
     assertThat(history(locked))
         .singleElement()
         .satisfies(row ->
@@ -836,6 +845,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
           .containsEntry("WRITE_SKIP_COUNT", 0L);
       assertThat(grade(low)).isEqualTo("NORMAL");
       assertThat(grade(high)).isEqualTo("NORMAL");
+      assertThat(notifications(low)).hasSize(1);
+      assertThat(notifications(high)).hasSize(1);
       assertThat(history(low))
           .singleElement()
           .satisfies(row ->
@@ -907,14 +918,24 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 잠금 예외가 나는 회원이 skip 한도보다 1명 많은 11명이면 GRADE와 Job이 FAILED이고 STATS Step 실행이 없다 (ADR-092)")
+      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS Step 실행이 없다 (ADR-092)")
   void skipLimitExceededFailsJob(CapturedOutput output) {
     GradeService spied = spiedGradeService();
-    doReturn(LongStream.rangeClosed(1, 11).boxed().toList())
+    doReturn(LongStream.rangeClosed(1, 100).boxed().toList())
         .when(spied)
         .findRecalculateTargets(TARGET, 0L, 100);
-    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 11L, 100);
-    doThrow(new CannotAcquireLockException("잠금 대기 제한 초과"))
+    doReturn(List.of(101L)).when(spied).findRecalculateTargets(TARGET, 100L, 100);
+    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 101L, 100);
+    Set<Long> failing = new HashSet<>(LongStream.rangeClosed(1, 10).boxed().toList());
+    failing.add(101L);
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(0);
+              if (ids.stream().anyMatch(failing::contains)) {
+                throw new CannotAcquireLockException("잠금 대기 제한 초과");
+              }
+              return List.of();
+            })
         .when(spied)
         .recalculateAll(any(), any(), any());
 
@@ -929,11 +950,54 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "ATTENDANCE_NOTICE",
             "COMPLETE_POSTS",
             "GRADE");
-    assertThat(gradeStep(execution.getId())).containsEntry("STATUS", "FAILED");
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "FAILED")
+        .containsEntry("WRITE_SKIP_COUNT", 10L);
     assertThat(output.getOut())
         .containsPattern(
             "WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=1,"
                 + " code=CannotAcquireLockException");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] [GRD-08] 첫 산정 호출이 등급·이력·알림을 쓴 뒤 잠금 예외를 던지면 청크가 롤백되고 한 명씩 다시 처리되어 등급이 바뀌며 이력과 알림이 회원마다 1행이고 WRITE_SKIP_COUNT 0, Job이 COMPLETED다 (ADR-092)")
+  void firstChunkLockFailureRollsBackAndRetriesEachMember() {
+    List<Long> members = List.of(member("SPROUT"), member("SPROUT"), member("SPROUT"));
+    for (long member : members) {
+      completed(member, 3);
+    }
+    AtomicBoolean firstCall = new AtomicBoolean(true);
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              if (firstCall.getAndSet(false)) {
+                throw new CannotAcquireLockException("첫 산정 호출 잠금 예외");
+              }
+              return result;
+            })
+        .when(spiedGradeService())
+        .recalculateAll(any(), any(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(gradeStep(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L);
+    for (long member : members) {
+      assertThat(grade(member)).isEqualTo("NORMAL");
+      assertThat(history(member))
+          .singleElement()
+          .satisfies(row ->
+              assertThat(row)
+                  .containsEntry("before_grade", "SPROUT")
+                  .containsEntry("after_grade", "NORMAL")
+                  .containsEntry("change_type", "AUTO"));
+      assertThat(notifications(member))
+          .singleElement()
+          .satisfies(row -> assertThat(row).containsEntry("type", "GRADE_UP"));
+    }
   }
 
   @Test
