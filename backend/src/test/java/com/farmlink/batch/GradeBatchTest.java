@@ -41,6 +41,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.IntStream;
 import java.util.stream.LongStream;
@@ -720,7 +724,6 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       completed(member, 3);
     }
     jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", locked);
-    shortenLockWaitTimeoutInTransaction();
     Connection holder = openLockHolder();
     try {
       lockMember(holder, locked);
@@ -744,7 +747,9 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
           .containsPattern(
               ("WARN .*GradeSkipListener - 등급 산정을 건너뜁니다\\. memberId=%d,"
                       + " code=CannotAcquireLockException")
-                  .formatted(locked));
+                  .formatted(locked))
+          .containsPattern(
+              "WARN .*DailyJobExecutionListener - 일 배치 Step에서 건너뛴 항목이 있습니다\\. step=GRADE, skipCount=1");
     } finally {
       rollbackAndClose(holder);
     }
@@ -760,7 +765,6 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       completed(member, 3);
     }
     jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", locked);
-    shortenLockWaitTimeoutInTransaction();
     Connection holder = openLockHolder();
     try {
       lockMember(holder, locked);
@@ -868,7 +872,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] recalculateAll이 BusinessException을 던지면 skip 없이 GRADE와 Job이 FAILED이고 STATS Step은 실행되지 않는다 (ADR-092)")
+      "[GRD-02] recalculateAll이 BusinessException을 던지면 skip 없이 GRADE와 Job이 FAILED이고 STATS부터 PURGE_WITHDRAWN까지 돈다 (ADR-092, ADR-093)")
   void businessExceptionFailsStepWithoutSkip() {
     long first = member("SPROUT");
     long failing = member("SPROUT");
@@ -886,7 +890,16 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(gradeStep(execution.getId()))
         .containsEntry("STATUS", "FAILED")
         .containsEntry("WRITE_SKIP_COUNT", 0L);
-    assertThat(BatchFixture.stepNames(jdbc, execution.getId())).doesNotContain("STATS");
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .contains(
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(grade(first)).isEqualTo("SPROUT");
     assertThat(grade(failing)).isEqualTo("SPROUT");
     assertThat(grade(third)).isEqualTo("SPROUT");
@@ -918,7 +931,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS Step 실행이 없다 (ADR-092)")
+      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS부터 PURGE_WITHDRAWN까지 돈다 (ADR-092, ADR-093)")
   void skipLimitExceededFailsJob(CapturedOutput output) {
     GradeService spied = spiedGradeService();
     doReturn(LongStream.rangeClosed(1, 100).boxed().toList())
@@ -949,7 +962,15 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "AUTO_ATTENDANCE",
             "ATTENDANCE_NOTICE",
             "COMPLETE_POSTS",
-            "GRADE");
+            "GRADE",
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     assertThat(gradeStep(execution.getId()))
         .containsEntry("STATUS", "FAILED")
         .containsEntry("WRITE_SKIP_COUNT", 10L);
@@ -1002,7 +1023,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 한 회원에서 DataAccessException이 나면 skip 없이 GRADE가 FAILED이고, 정상으로 돌린 뒤 다시 실행하면 GRADE부터 재시작해 모든 대상이 산정되고 이력은 회원마다 1행이다")
+      "[GRD-02] 한 회원에서 DataAccessException이 나면 skip 없이 GRADE가 FAILED이고 STATS부터 PURGE_WITHDRAWN까지 돈다. 정상으로 돌린 뒤 다시 실행하면 같은 JobInstance에서 GRADE만 재시작해 모든 대상이 산정되고 이력은 회원마다 1행이다")
   void dataAccessExceptionFailsAndRestartRecalculatesAll() {
     List<Long> members = List.of(member("NORMAL"), member("NORMAL"), member("NORMAL"));
     doAnswer(
@@ -1021,14 +1042,30 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("WRITE_SKIP_COUNT", 0L)
         .containsEntry("PROCESS_SKIP_COUNT", 0L)
         .containsEntry("READ_SKIP_COUNT", 0L);
-    assertThat(BatchFixture.stepNames(jdbc, failed.getId())).doesNotContain("STATS");
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
+        .contains(
+            "STATS",
+            "RESTORE_BLINDED",
+            "REMIND_WORK",
+            "COLLECT_WEATHER",
+            "ALERT_WEATHER",
+            "REENCRYPT_PHONE",
+            "REENCRYPT_HISTORY_PHONE",
+            "PURGE_WITHDRAWN");
     Mockito.reset(spiedGradeService());
 
     JobExecution restarted = runAndWait(TARGET);
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
-    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("GRADE");
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).containsExactly("GRADE");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT STATUS FROM BATCH_STEP_EXECUTION"
+                    + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'GRADE'",
+                String.class,
+                failed.getId()))
+        .isEqualTo("FAILED");
     for (long member : members) {
       assertThat(grade(member)).isEqualTo("SPROUT");
       assertThat(history(member))
@@ -1320,6 +1357,50 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(notifications(member)).isEmpty();
   }
 
+  @Test
+  @DisplayName(
+      "[BAT-01] 한 청크의 마지막 회원 행을 다른 트랜잭션이 잡고 있으면 같은 청크의 앞 회원 행을 요청한 다른 트랜잭션이 10초 안에 잠금을 얻고, 잠긴 회원만 건너뛰어 GRADE와 Job이 COMPLETED다")
+  void lockWaitDoesNotBlockOtherRequestsForEarlierMemberInChunk() throws Exception {
+    long first = member("SPROUT");
+    long locked = member("SPROUT");
+    completed(first, 3);
+    completed(locked, 3);
+    jdbc.update("UPDATE member SET phone = NULL WHERE id = ?", locked);
+    Connection holder = openLockHolder();
+    ExecutorService requester = Executors.newSingleThreadExecutor();
+    try {
+      lockMember(holder, locked);
+      BatchExecutionItem started = launcher.run(TARGET);
+      await().atMost(WAIT).until(() -> lockWaits() > 0);
+      long begin = System.nanoTime();
+
+      Future<?> gotEarlierLock =
+          requester.submit(() -> {
+            try (Connection connection = openLockHolder()) {
+              lockMember(connection, first);
+              connection.rollback();
+            }
+            return null;
+          });
+      gotEarlierLock.get(10, TimeUnit.SECONDS);
+      assertThat(Duration.ofNanos(System.nanoTime() - begin)).isLessThan(Duration.ofSeconds(10));
+
+      BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+      JobExecution execution = jobRepository.getJobExecution(started.id());
+
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(gradeStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("WRITE_SKIP_COUNT", 1L);
+      assertThat(grade(first)).isEqualTo("NORMAL");
+      assertThat(grade(locked)).isEqualTo("SPROUT");
+      assertThat(history(locked)).isEmpty();
+    } finally {
+      rollbackAndClose(holder);
+      requester.shutdownNow();
+    }
+  }
+
   private List<Map<String, Object>> notifications(long member) {
     return jdbc.queryForList(
         "SELECT type, message, job_post_id, application_id FROM notification"
@@ -1462,22 +1543,6 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static int[] repeat(int rating, int times, int... rest) {
     return IntStream.concat(IntStream.generate(() -> rating).limit(times), IntStream.of(rest))
         .toArray();
-  }
-
-  private void shortenLockWaitTimeoutInTransaction() {
-    doAnswer(
-            invocation -> {
-              Integer original =
-                  jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Integer.class);
-              jdbc.execute("SET SESSION innodb_lock_wait_timeout = 1");
-              try {
-                return invocation.callRealMethod();
-              } finally {
-                jdbc.execute("SET SESSION innodb_lock_wait_timeout = " + original);
-              }
-            })
-        .when(spiedGradeService())
-        .recalculateAll(any(), any(), any());
   }
 
   private Connection openLockHolder() throws SQLException {

@@ -11,9 +11,21 @@ const DONE = {
   startedAt: '2026-12-11T00:05:00+09:00',
   endedAt: '2026-12-11T00:06:30+09:00',
   steps: [
-    { name: 'CLOSE_RECRUITING', status: 'COMPLETED', readCount: 3, writeCount: 3 },
-    { name: 'AUTO_ATTENDANCE', status: 'COMPLETED', readCount: 12, writeCount: 10 },
-    { name: 'STATS', status: 'COMPLETED', readCount: 17, writeCount: 17 },
+    {
+      name: 'CLOSE_RECRUITING',
+      status: 'COMPLETED',
+      readCount: 3,
+      writeCount: 3,
+      skipCount: 0,
+    },
+    {
+      name: 'AUTO_ATTENDANCE',
+      status: 'COMPLETED',
+      readCount: 12,
+      writeCount: 10,
+      skipCount: 0,
+    },
+    { name: 'STATS', status: 'COMPLETED', readCount: 17, writeCount: 17, skipCount: 0 },
   ],
 };
 
@@ -23,7 +35,9 @@ const RUNNING = {
   status: 'STARTED',
   startedAt: '2026-12-12T00:05:00+09:00',
   endedAt: null,
-  steps: [{ name: 'CLOSE_RECRUITING', status: 'STARTED', readCount: 0, writeCount: 0 }],
+  steps: [
+    { name: 'CLOSE_RECRUITING', status: 'STARTED', readCount: 0, writeCount: 0, skipCount: 0 },
+  ],
 };
 
 const FAILED = {
@@ -32,7 +46,7 @@ const FAILED = {
   status: 'FAILED',
   startedAt: '2026-12-10T00:05:00+09:00',
   endedAt: '2026-12-10T00:05:10+09:00',
-  steps: [{ name: 'GRADE', status: 'FAILED', readCount: 5, writeCount: 0 }],
+  steps: [{ name: 'GRADE', status: 'FAILED', readCount: 5, writeCount: 0, skipCount: 0 }],
 };
 
 const TARGET_MESSAGE = '기준일은 오늘보다 앞 날짜로 고르세요.';
@@ -201,6 +215,35 @@ describe('관리자 배치', () => {
         '실패',
       ),
     ).toBeVisible();
+  });
+
+  it('[BAT-01] Given skipCount가 1 이상인 Step과 0인 Step, When 렌더, Then 1 이상인 Step에만 " 건너뜀 {수}"가 붙는다', async () => {
+    const skipped = {
+      id: 43,
+      targetDate: '2026-12-11',
+      status: 'COMPLETED',
+      startedAt: '2026-12-12T00:05:00+09:00',
+      endedAt: '2026-12-12T00:06:00+09:00',
+      steps: [
+        {
+          name: 'AUTO_ATTENDANCE',
+          status: 'COMPLETED',
+          readCount: 3,
+          writeCount: 2,
+          skipCount: 1,
+        },
+        { name: 'GRADE', status: 'COMPLETED', readCount: 4, writeCount: 4, skipCount: 0 },
+      ],
+    };
+    enter(batchApi({ content: [skipped] }));
+    await screen.findByText('43');
+
+    const row = within(screen.getByRole('row', { name: /^43 / }));
+    const steps = row.getAllByRole('listitem').map((item) => item.textContent);
+    expect(steps).toEqual([
+      'AUTO_ATTENDANCE 완료 읽기 3 쓰기 2 건너뜀 1',
+      'GRADE 완료 읽기 4 쓰기 4',
+    ]);
   });
 
   it('[BAT-01] Given 이력 0건, When 렌더, Then "실행 이력이 없어요."다', async () => {

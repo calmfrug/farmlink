@@ -3,6 +3,7 @@ package com.farmlink.batch;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import com.farmlink.batch.mapper.BatchExecutionMapper;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.batch.service.DailyBatchScheduler;
 import java.time.Clock;
@@ -18,7 +19,8 @@ class DailyBatchSchedulerTest {
       Clock.fixed(Instant.parse("2031-03-31T15:10:00Z"), ZoneId.of("Asia/Seoul"));
 
   private final DailyBatchLauncher launcher = mock(DailyBatchLauncher.class);
-  private final DailyBatchScheduler scheduler = new DailyBatchScheduler(launcher, FIXED);
+  private final BatchExecutionMapper mapper = mock(BatchExecutionMapper.class);
+  private final DailyBatchScheduler scheduler = new DailyBatchScheduler(launcher, mapper, FIXED);
 
   @Test
   @DisplayName(

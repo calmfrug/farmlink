@@ -20,7 +20,6 @@ import java.util.Set;
 import java.util.function.ToLongFunction;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
-import org.springframework.batch.core.job.builder.JobBuilder;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.batch.core.step.Step;
 import org.springframework.batch.core.step.builder.StepBuilder;
@@ -94,8 +93,11 @@ public class DailyJobConfig {
   @StepScope
   ItemWriter<Long> autoAttendWriter(
       ApplicationService applicationService,
+      LockWaitLimiter lockWaitLimiter,
       @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
-    return chunk -> chunk.forEach(id -> applicationService.autoAttend(id, targetDate));
+    return chunk ->
+        lockWaitLimiter.limit(
+            () -> chunk.forEach(id -> applicationService.autoAttend(id, targetDate)));
   }
 
   @Bean
@@ -110,10 +112,12 @@ public class DailyJobConfig {
   @StepScope
   ItemWriter<Long> gradeWriter(
       GradeService gradeService,
+      LockWaitLimiter lockWaitLimiter,
       @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
     List<GradePolicy> policies = gradeService.findPoliciesHighestFirst();
     return chunk ->
-        gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies);
+        lockWaitLimiter.limit(
+            () -> gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies));
   }
 
   @Bean
@@ -216,6 +220,7 @@ public class DailyJobConfig {
             .writer(autoAttendWriter)
             .faultTolerant()
             .skip(BusinessException.class)
+            .skip(PessimisticLockingFailureException.class)
             .skipLimit(SKIP_LIMIT)
             .skipListener(new AutoAttendanceSkipListener())
             .build();
@@ -261,22 +266,26 @@ public class DailyJobConfig {
             .transactionAttribute(
                 new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED))
             .build();
-    return new JobBuilder(DailyBatchLauncher.JOB_NAME, jobRepository)
-        .start(steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting))
-        .next(expireApplications)
-        .next(autoAttendance)
-        .next(steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance))
-        .next(steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts))
-        .next(grade)
-        .next(steps.tasklet(DailyStep.STATS, tasks::stats))
-        .next(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds))
-        .next(steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork))
-        .next(collectWeather)
-        .next(steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather))
-        .next(reencryptPhone)
-        .next(reencryptHistoryPhone)
-        .next(purgeWithdrawn)
-        .build();
+    List<Step> orderedSteps =
+        List.of(
+            steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting),
+            expireApplications,
+            autoAttendance,
+            steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance),
+            steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts),
+            grade,
+            steps.tasklet(DailyStep.STATS, tasks::stats),
+            steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds),
+            steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork),
+            collectWeather,
+            steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather),
+            reencryptPhone,
+            reencryptHistoryPhone,
+            purgeWithdrawn);
+    DailyJob job = new DailyJob(DailyBatchLauncher.JOB_NAME, orderedSteps);
+    job.setJobRepository(jobRepository);
+    job.registerJobExecutionListener(new DailyJobExecutionListener());
+    return job;
   }
 
   private record StepFactory(

@@ -36,7 +36,8 @@
   </select>
 
   <select id="findSteps" resultType="com.farmlink.batch.domain.BatchStepRow">
-    SELECT JOB_EXECUTION_ID, STEP_NAME, STATUS, READ_COUNT, WRITE_COUNT
+    SELECT JOB_EXECUTION_ID, STEP_NAME, STATUS, READ_COUNT, WRITE_COUNT,
+           READ_SKIP_COUNT + PROCESS_SKIP_COUNT + WRITE_SKIP_COUNT AS SKIP_COUNT
     FROM BATCH_STEP_EXECUTION
     WHERE JOB_EXECUTION_ID IN
     <foreach collection="jobExecutionIds" item="id" open="(" separator="," close=")">

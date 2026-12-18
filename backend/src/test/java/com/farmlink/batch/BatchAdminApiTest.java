@@ -5,12 +5,17 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.application.service.ApplicationService;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -30,6 +35,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
+import org.springframework.test.util.AopTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
@@ -190,6 +196,23 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED")));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 실행 목록 API의 steps skipCount는 read·process·write skip 수의 합이다")
+  void listsSkipCount() throws Exception {
+    ApplicationService spied = AopTestUtils.getUltimateTargetObject(applicationService);
+    doReturn(List.of(1L)).when(spied).findAutoAttendTargets(any());
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE)).when(spied).autoAttend(eq(1L), any());
+
+    runAndWait(today.minusDays(1));
+
+    mockMvc
+        .perform(get("/api/admin/batch/executions").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].steps[2].name").value("AUTO_ATTENDANCE"))
+        .andExpect(jsonPath("$.content[0].steps[2].skipCount").value(1))
+        .andExpect(jsonPath("$.content[0].steps[0].skipCount").value(0));
   }
 
   @Test

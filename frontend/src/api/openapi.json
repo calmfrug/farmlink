@@ -487,6 +487,10 @@
             "format" : "int64",
             "type" : "integer"
           },
+          "skipCount" : {
+            "format" : "int64",
+            "type" : "integer"
+          },
           "status" : {
             "enum" : [ "STARTED", "COMPLETED", "FAILED" ],
             "type" : "string"
@@ -496,7 +500,7 @@
             "type" : "integer"
           }
         },
-        "required" : [ "name", "readCount", "status", "writeCount" ],
+        "required" : [ "name", "readCount", "skipCount", "status", "writeCount" ],
         "type" : "object"
       },
       "BlockItem" : {

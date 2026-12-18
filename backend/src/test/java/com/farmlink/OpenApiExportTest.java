@@ -192,7 +192,7 @@ class OpenApiExportTest extends IntegrationTestBase {
     assertThat(required(schemas, "BatchExecutionItem"))
         .containsExactlyInAnyOrder("id", "targetDate", "status", "startedAt", "steps");
     assertThat(required(schemas, "BatchStepItem"))
-        .containsExactlyInAnyOrder("name", "status", "readCount", "writeCount");
+        .containsExactlyInAnyOrder("name", "status", "readCount", "writeCount", "skipCount");
     assertThat(property(schemas, "BatchExecutionItem", "endedAt").get("type").toString())
         .contains("null");
   }

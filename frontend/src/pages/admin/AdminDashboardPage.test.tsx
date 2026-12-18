@@ -48,6 +48,16 @@ function xlsx(name: string): Response {
   });
 }
 
+function batchPage(content: readonly unknown[]) {
+  return {
+    content,
+    page: 0,
+    size: 1,
+    totalElements: content.length,
+    totalPages: content.length === 0 ? 0 : 1,
+  };
+}
+
 function dashboardApi({
   rows = [ROW, ZERO_ROW],
   stats = () => json(200, rows),
@@ -55,10 +65,12 @@ function dashboardApi({
     Promise.resolve(
       xlsx(`farmlink-${url.includes('stats') ? 'stats' : 'settlements'}-20261212.xlsx`),
     ),
+  batch = () => json(200, batchPage([])),
 }: {
   rows?: readonly unknown[];
   stats?: () => Response;
   excel?: (url: string) => Promise<Response>;
+  batch?: () => Response;
 } = {}): ApiHandler {
   return ({ method, url }) => {
     if (method === 'GET' && url === '/api/codes/REGION') {
@@ -67,12 +79,27 @@ function dashboardApi({
     if (method === 'GET' && url.startsWith('/api/admin/stats?')) {
       return Promise.resolve(stats());
     }
+    if (method === 'GET' && url.startsWith('/api/admin/batch/executions?')) {
+      return Promise.resolve(batch());
+    }
     if (method === 'GET' && url.includes('/excel')) {
       return excel(url);
     }
     return undefined;
   };
 }
+
+const FAILED_BATCH = {
+  id: 41,
+  targetDate: '2026-12-11',
+  status: 'FAILED',
+  startedAt: '2026-12-12T00:05:00+09:00',
+  endedAt: '2026-12-12T00:06:00+09:00',
+  steps: [{ name: 'GRADE', status: 'FAILED', readCount: 5, writeCount: 0, skipCount: 0 }],
+};
+
+const BATCH_FAILURE_MESSAGE =
+  '2026-12-11 일 배치가 실패했어요. 배치 화면에서 실패한 단계를 확인해 주세요.';
 
 function enter(handle: ApiHandler = dashboardApi(), path = '/admin') {
   return renderAt({ path, session: 'ADMIN', routes: <AppRoutes />, handle });
@@ -109,6 +136,35 @@ describe('관리자 대시보드', () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it('[BAT-01] Given 가장 최근 일 배치 실행이 FAILED, When 렌더, Then 제목 아래 경고와 /admin/batch 링크 [배치 보기]가 보인다', async () => {
+    enter(dashboardApi({ batch: () => json(200, batchPage([FAILED_BATCH])) }));
+
+    expect(await screen.findByText(BATCH_FAILURE_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('link', { name: '배치 보기' })).toHaveAttribute('href', '/admin/batch');
+  });
+
+  it('[BAT-01] Given 가장 최근 일 배치 실행이 FAILED가 아님, When 렌더, Then 경고가 없다', async () => {
+    const completed = { ...FAILED_BATCH, id: 42, status: 'COMPLETED' };
+    enter(dashboardApi({ batch: () => json(200, batchPage([completed])) }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    expect(screen.queryByText(BATCH_FAILURE_MESSAGE)).toBeNull();
+  });
+
+  it('[BAT-01] Given 일 배치 실행이 없음, When 렌더, Then 경고가 없다', async () => {
+    enter(dashboardApi({ batch: () => json(200, batchPage([])) }));
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    expect(screen.queryByText(BATCH_FAILURE_MESSAGE)).toBeNull();
+  });
+
+  it('[BAT-01] Given 일 배치 실행 조회가 오류, When 렌더, Then 경고 없이 대시보드의 통계 표가 그대로 보인다', async () => {
+    enter(dashboardApi({ batch: () => failure(500, 'INTERNAL_ERROR') }));
+
+    expect(await screen.findByRole('cell', { name: '경상북도' })).toBeVisible();
+    expect(screen.queryByText(BATCH_FAILURE_MESSAGE)).toBeNull();
   });
 
   it('[ADM-02] Given URL에 기간 없음, When 렌더, Then GET /api/admin/stats에 from=이번 달 1일, to=todayKst()를 보낸다', async () => {

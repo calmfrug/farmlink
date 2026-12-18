@@ -10,4 +10,5 @@ public record BatchStepItem(
     @Schema(requiredMode = REQUIRED) DailyStep name,
     @Schema(requiredMode = REQUIRED) BatchExecutionStatus status,
     @Schema(requiredMode = REQUIRED) long readCount,
-    @Schema(requiredMode = REQUIRED) long writeCount) {}
+    @Schema(requiredMode = REQUIRED) long writeCount,
+    @Schema(requiredMode = REQUIRED) long skipCount) {}

@@ -132,7 +132,8 @@ public class DailyBatchLauncher {
                             step.name(),
                             BatchExecutionStatus.from(step.status()),
                             step.readCount(),
-                            step.writeCount()),
+                            step.writeCount(),
+                            step.skipCount()),
                     Collectors.toList())));
   }
 
