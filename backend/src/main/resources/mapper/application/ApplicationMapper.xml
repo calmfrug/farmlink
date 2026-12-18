@@ -471,8 +471,15 @@
   </select>
 
   <select id="findExpirableApplications" resultType="com.farmlink.application.domain.ExpirableApplication">
-    SELECT id, job_post_id FROM job_application
-    WHERE status = 'APPLIED' AND applied_at &lt; #{appliedBefore}
+    SELECT a.id, a.job_post_id
+    FROM job_application a
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE a.status = 'APPLIED' AND a.applied_at &lt; #{appliedBefore}
+      AND NOT EXISTS (
+        SELECT 1 FROM job_application_date d
+        JOIN job_post_date pd ON pd.job_post_id = a.job_post_id AND pd.work_date = d.work_date
+        WHERE d.application_id = a.id AND pd.accepted_count &gt;= j.headcount)
+    ORDER BY a.id
   </select>
 
   <select id="findAppliedIdsOfJobs" resultType="long">
