@@ -14,9 +14,15 @@ permissions:
   pull-requests: read
 
 jobs:
-  backend:
+  backend-test:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    outputs:
+      run: ${{ steps.guard.outputs.run }}
     steps:
       - uses: actions/checkout@v4
       - name: backend 검사 필요 여부
@@ -46,12 +52,27 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: gradle
-      - name: 포맷, 테스트, 커버리지
+      - name: 포맷
+        if: steps.guard.outputs.run == 'true' && matrix.shard == 1
+        working-directory: backend
+        run: ./gradlew spotlessCheck
+      - name: 테스트
         if: steps.guard.outputs.run == 'true'
         working-directory: backend
-        run: ./gradlew spotlessCheck test jacocoTestCoverageVerification
-      - name: 셸에 export된 관리자 변수가 통합 테스트에 새지 않는지
+        run: |
+          tests=$(python3 ../scripts/backend_test_shard.py args ${{ matrix.shard }} ${{ strategy.job-total }})
+          ./gradlew test $tests
+      - name: 테스트 결과와 커버리지 실행 기록 업로드
         if: steps.guard.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-shard-${{ matrix.shard }}
+          path: |
+            backend/build/jacoco/test.exec
+            backend/build/test-results/test/*.xml
+          if-no-files-found: error
+      - name: 셸에 export된 관리자 변수가 통합 테스트에 새지 않는지
+        if: steps.guard.outputs.run == 'true' && matrix.shard == 2
         working-directory: backend
         env:
           ADMIN_EMAIL: shell-admin@example.com
@@ -78,9 +99,56 @@ jobs:
         if: failure() && steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
-          name: backend-test-report
+          name: backend-test-report-${{ matrix.shard }}
           path: backend/build/reports/tests
           if-no-files-found: ignore
+
+  backend:
+    needs: backend-test
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      RUN: ${{ needs.backend-test.outputs.run }}
+    steps:
+      - name: 나눠 돌린 테스트 결과
+        env:
+          RESULT: ${{ needs.backend-test.result }}
+        run: |
+          echo "backend-test: $RESULT, 검사 실행: $RUN"
+          [ "$RESULT" = success ] && { [ "$RUN" = true ] || [ "$RUN" = false ]; }
+      - uses: actions/checkout@v4
+        if: env.RUN == 'true'
+      - uses: actions/setup-java@v4
+        if: env.RUN == 'true'
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+      - uses: actions/download-artifact@v4
+        if: env.RUN == 'true'
+        with:
+          pattern: backend-shard-*
+          path: shards
+      - name: 모든 테스트 클래스가 한 번씩 돌았는지
+        if: env.RUN == 'true'
+        run: |
+          python3 scripts/test_backend_test_shard.py
+          python3 scripts/backend_test_shard.py check shards/backend-shard-*
+      - name: 커버리지
+        if: env.RUN == 'true'
+        run: |
+          mkdir -p backend/build/jacoco
+          for dir in shards/backend-shard-*; do
+            test -s "$dir/jacoco/test.exec"
+            cat "$dir/jacoco/test.exec" >> backend/build/jacoco/test.exec
+          done
+          cd backend
+          ./gradlew jacocoTestCoverageVerification -x test --console=plain | tee coverage.log
+          if grep -q 'jacocoTestCoverageVerification SKIPPED' coverage.log; then
+            echo "::error::커버리지 검사가 건너뛰어졌다."
+            exit 1
+          fi
 
   frontend:
     runs-on: ubuntu-latest
@@ -197,7 +265,6 @@ jobs:
           python3 scripts/check_ratchet.py --base "$base"
 
   e2e:
-    needs: [backend, frontend]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
