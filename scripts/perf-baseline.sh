@@ -34,5 +34,5 @@ mkdir -p "$OUT"
 cd "$ROOT/backend"
 PERF_OUT="$OUT" \
 PERF_JDBC_URL="jdbc:mysql://127.0.0.1:$PORT/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false" \
-  ./gradlew perfTest
+  ./gradlew perfTest --tests '*PerfBaselineTest'
 echo "결과: $OUT/results.txt"
