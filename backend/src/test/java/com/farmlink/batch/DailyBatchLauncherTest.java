@@ -312,6 +312,45 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 실행이 없으면 targetDate로 시작하고 COMPLETED가 된다")
+  void runIfIncompleteStartsWhenMissing() {
+    launcher.runIfIncomplete(TARGET);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
+    JobExecution execution = lastExecution();
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(execution.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .isEqualTo(TARGET);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 마지막 실행이 COMPLETED면 시작하지 않는다")
+  void runIfIncompleteSkipsCompleted() {
+    JobExecution completed = runAndWait(TARGET);
+    assertThat(completed.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Long> before = BatchFixture.executionIds(jdbc);
+
+    launcher.runIfIncomplete(TARGET);
+
+    assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] runIfIncomplete는 다른 일일 배치가 실행 중이면 409 INVALID_STATE다")
+  void runIfIncompleteRejectsWhileRunning() throws Exception {
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    BatchExecutionItem first = launcher.run(OTHER);
+    assertThat(hold.awaitEntered()).isTrue();
+
+    assertThatThrownBy(() -> launcher.runIfIncomplete(TARGET))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.INVALID_STATE);
+    assertThat(BatchFixture.executionIds(jdbc)).containsExactly(first.id());
+  }
+
+  @Test
   @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 마지막 실행이 FAILED면 같은 JobInstance로 다시 돌려 COMPLETED가 된다")
   void retryRunsFailedExecutionOnSameInstance() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))

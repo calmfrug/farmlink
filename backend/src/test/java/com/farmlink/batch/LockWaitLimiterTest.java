@@ -7,11 +7,15 @@ import static org.assertj.core.api.Assertions.catchThrowable;
 import com.farmlink.batch.config.LockWaitLimiter;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.zaxxer.hikari.HikariDataSource;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -19,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +33,7 @@ class LockWaitLimiterTest extends SpyBeansIntegrationTestBase {
   @Autowired LockWaitLimiter lockWaitLimiter;
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager transactionManager;
+  @Autowired javax.sql.DataSource dataSource;
 
   @AfterEach
   void tearDown() {
@@ -87,6 +93,52 @@ class LockWaitLimiterTest extends SpyBeansIntegrationTestBase {
     assertThatThrownBy(() -> lockWaitLimiter.limit(() -> ran.set(true)))
         .isInstanceOf(IllegalTransactionStateException.class);
     assertThat(ran).isFalse();
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 작업 중 커넥션이 죽어 되돌리기가 실패하면 예외가 나가고, 그 뒤 Hikari 풀에서 동시에 빌린 커넥션 모두의 잠금 대기 제한이 50이다")
+  void killedConnectionRestoreFailureDoesNotLeakLimitToPool() throws Exception {
+    JdbcTemplate root =
+        new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "root", dbPassword()));
+
+    Throwable failure =
+        catchThrowable(() ->
+            new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status ->
+                    lockWaitLimiter.limit(() -> {
+                      Long connectionId = jdbc.queryForObject("SELECT CONNECTION_ID()", Long.class);
+                      root.execute("KILL " + connectionId);
+                    })));
+
+    assertThat(failure).isNotNull();
+    HikariDataSource hikari = (HikariDataSource) dataSource;
+    List<Connection> borrowed = new ArrayList<>();
+    try {
+      for (int i = 0; i < hikari.getMaximumPoolSize(); i++) {
+        borrowed.add(hikari.getConnection());
+      }
+      assertThat(borrowed).hasSize(hikari.getMaximumPoolSize());
+      for (Connection connection : borrowed) {
+        assertThat(timeoutOf(connection)).isEqualTo(50);
+      }
+    } finally {
+      for (Connection connection : borrowed) {
+        try {
+          connection.close();
+        } catch (SQLException e) {
+          throw new IllegalStateException(e);
+        }
+      }
+    }
+  }
+
+  private int timeoutOf(Connection connection) throws SQLException {
+    try (Statement statement = connection.createStatement();
+        ResultSet result = statement.executeQuery("SELECT @@SESSION.innodb_lock_wait_timeout")) {
+      assertThat(result.next()).isTrue();
+      return result.getInt(1);
+    }
   }
 
   private int timeout() {

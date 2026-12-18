@@ -37,9 +37,9 @@ class DailyJobTest {
     for (DailyStep name : DailyStep.values()) {
       BatchStatus status =
           name == DailyStep.EXPIRE_APPLICATIONS ? BatchStatus.UNKNOWN : BatchStatus.COMPLETED;
-      steps.add(step(repository, name.name(), status, executed));
+      steps.add(step(name.name(), status, executed));
     }
-    DailyJob job = new DailyJob("dailyJob", steps);
+    DailyJob job = new DailyJob("dailyJob", singletonChains(steps));
     job.setJobRepository(repository);
     JobExecution execution = execution();
 
@@ -62,14 +62,12 @@ class DailyJobTest {
     List<String> executed = new ArrayList<>();
     Step stopping =
         step(
-            repository,
             DailyStep.CLOSE_RECRUITING.name(),
             BatchStatus.COMPLETED,
             executed,
             new JobInterruptedException("중지"));
-    Step second =
-        step(repository, DailyStep.EXPIRE_APPLICATIONS.name(), BatchStatus.COMPLETED, executed);
-    DailyJob job = new DailyJob("dailyJob", List.of(stopping, second));
+    Step second = step(DailyStep.EXPIRE_APPLICATIONS.name(), BatchStatus.COMPLETED, executed);
+    DailyJob job = new DailyJob("dailyJob", List.of(List.of(stopping), List.of(second)));
     job.setJobRepository(repository);
     JobExecution execution = execution();
 
@@ -81,6 +79,79 @@ class DailyJobTest {
     verify(second, never()).execute(any());
   }
 
+  @Test
+  @DisplayName("[BAT-01] Step이 예외 없이 상태를 STOPPED로 두고 돌아와도 뒤 Step 없이 Job이 STOPPED다")
+  void stoppedStatusStopsJobWithoutException() throws Exception {
+    JobRepository repository = repository();
+    List<String> executed = new ArrayList<>();
+    Step first = step(DailyStep.CLOSE_RECRUITING.name(), BatchStatus.COMPLETED, executed);
+    Step stopped = step(DailyStep.EXPIRE_APPLICATIONS.name(), BatchStatus.STOPPED, executed);
+    Step third = step(DailyStep.AUTO_ATTENDANCE.name(), BatchStatus.COMPLETED, executed);
+    DailyJob job =
+        new DailyJob("dailyJob", List.of(List.of(first), List.of(stopped), List.of(third)));
+    job.setJobRepository(repository);
+    JobExecution execution = execution();
+
+    job.execute(execution);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.STOPPED);
+    assertThat(executed)
+        .containsExactly(DailyStep.CLOSE_RECRUITING.name(), DailyStep.EXPIRE_APPLICATIONS.name());
+    verify(third, never()).execute(any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 마지막 Step이 예외 없이 상태를 STOPPED로 두고 돌아오면 Job이 STOPPED다")
+  void stoppedLastStepMarksJobStopped() throws Exception {
+    JobRepository repository = repository();
+    List<String> executed = new ArrayList<>();
+    Step first = step(DailyStep.CLOSE_RECRUITING.name(), BatchStatus.COMPLETED, executed);
+    Step last = step(DailyStep.EXPIRE_APPLICATIONS.name(), BatchStatus.STOPPED, executed);
+    DailyJob job = new DailyJob("dailyJob", List.of(List.of(first), List.of(last)));
+    job.setJobRepository(repository);
+    JobExecution execution = execution();
+
+    job.execute(execution);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.STOPPED);
+    assertThat(executed)
+        .containsExactly(DailyStep.CLOSE_RECRUITING.name(), DailyStep.EXPIRE_APPLICATIONS.name());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 사슬 목록으로 만든 DailyJob도 getStepNames와 getStep이 14개 Step을 실행 순서대로 돌려준다")
+  void chainsExposeAllStepsInOrder() throws Exception {
+    JobRepository repository = repository();
+    List<Step> steps = new ArrayList<>();
+    for (DailyStep name : DailyStep.values()) {
+      steps.add(step(name.name(), BatchStatus.COMPLETED, new ArrayList<>()));
+    }
+    List<List<Step>> chains =
+        List.of(
+            steps.subList(0, 5),
+            List.of(steps.get(5)),
+            List.of(steps.get(6)),
+            List.of(steps.get(7)),
+            List.of(steps.get(8)),
+            steps.subList(9, 11),
+            List.of(steps.get(11)),
+            List.of(steps.get(12)),
+            List.of(steps.get(13)));
+    DailyJob job = new DailyJob("dailyJob", chains);
+    job.setJobRepository(repository);
+
+    assertThat(job.getStepNames())
+        .containsExactly(
+            java.util.Arrays.stream(DailyStep.values()).map(Enum::name).toArray(String[]::new));
+    for (int i = 0; i < DailyStep.values().length; i++) {
+      assertThat(job.getStep(DailyStep.values()[i].name())).isSameAs(steps.get(i));
+    }
+  }
+
+  private List<List<Step>> singletonChains(List<Step> steps) {
+    return steps.stream().map(List::of).toList();
+  }
+
   private JobRepository repository() {
     JobRepository repository = mock(JobRepository.class);
     when(repository.createStepExecution(anyString(), any(), any(ExecutionContext.class)))
@@ -90,18 +161,12 @@ class DailyJobTest {
     return repository;
   }
 
-  private Step step(
-      JobRepository repository, String name, BatchStatus status, List<String> executed)
-      throws Exception {
-    return step(repository, name, status, executed, null);
+  private Step step(String name, BatchStatus status, List<String> executed) throws Exception {
+    return step(name, status, executed, null);
   }
 
   private Step step(
-      JobRepository repository,
-      String name,
-      BatchStatus status,
-      List<String> executed,
-      JobInterruptedException interruption)
+      String name, BatchStatus status, List<String> executed, JobInterruptedException interruption)
       throws Exception {
     Step step = mock(Step.class);
     when(step.getName()).thenReturn(name);
@@ -115,7 +180,12 @@ class DailyJobTest {
               StepExecution stepExecution = invocation.getArgument(0);
               stepExecution.setStatus(status);
               stepExecution.setExitStatus(
-                  status == BatchStatus.COMPLETED ? ExitStatus.COMPLETED : ExitStatus.UNKNOWN);
+                  switch (status) {
+                    case COMPLETED -> ExitStatus.COMPLETED;
+                    case STOPPED -> ExitStatus.STOPPED;
+                    case FAILED -> ExitStatus.FAILED;
+                    default -> ExitStatus.UNKNOWN;
+                  });
               return null;
             })
         .when(step)

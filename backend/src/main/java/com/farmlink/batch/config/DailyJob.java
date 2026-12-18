@@ -13,36 +13,30 @@ import org.springframework.batch.core.step.StepExecution;
 
 public class DailyJob extends SimpleJob {
 
-  private static final int ORDERED_STEP_COUNT = 5;
+  private final List<List<Step>> chains;
 
-  private final List<Step> orderedSteps;
-
-  public DailyJob(String name, List<Step> steps) {
+  public DailyJob(String name, List<List<Step>> chains) {
     super(name);
-    setSteps(steps);
-    this.orderedSteps = List.copyOf(steps);
+    setSteps(chains.stream().flatMap(List::stream).toList());
+    this.chains = chains.stream().map(List::copyOf).toList();
   }
 
   @Override
   protected void doExecute(JobExecution execution)
       throws JobInterruptedException, JobRestartException, StartLimitExceededException {
     boolean failed = false;
-    boolean orderedGroupStopped = false;
-    for (int index = 0; index < orderedSteps.size(); index++) {
-      if (index < ORDERED_STEP_COUNT && orderedGroupStopped) {
-        continue;
-      }
-      StepExecution stepExecution = handleStep(orderedSteps.get(index), execution);
-      BatchStatus status = stepExecution.getStatus();
-      if (status == BatchStatus.UNKNOWN) {
-        execution.setStatus(BatchStatus.UNKNOWN);
-        execution.setExitStatus(ExitStatus.UNKNOWN);
-        return;
-      }
-      if (status != BatchStatus.COMPLETED) {
-        failed = true;
-        if (index < ORDERED_STEP_COUNT) {
-          orderedGroupStopped = true;
+    for (List<Step> chain : chains) {
+      for (Step step : chain) {
+        StepExecution stepExecution = handleStep(step, execution);
+        BatchStatus status = stepExecution.getStatus();
+        if (status == BatchStatus.UNKNOWN) {
+          execution.setStatus(BatchStatus.UNKNOWN);
+          execution.setExitStatus(ExitStatus.UNKNOWN);
+          return;
+        }
+        if (status != BatchStatus.COMPLETED) {
+          failed = true;
+          break;
         }
       }
     }

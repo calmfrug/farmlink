@@ -266,23 +266,23 @@ public class DailyJobConfig {
             .transactionAttribute(
                 new DefaultTransactionAttribute(TransactionDefinition.PROPAGATION_NOT_SUPPORTED))
             .build();
-    List<Step> orderedSteps =
+    List<List<Step>> chains =
         List.of(
-            steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting),
-            expireApplications,
-            autoAttendance,
-            steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance),
-            steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts),
-            grade,
-            steps.tasklet(DailyStep.STATS, tasks::stats),
-            steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds),
-            steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork),
-            collectWeather,
-            steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather),
-            reencryptPhone,
-            reencryptHistoryPhone,
-            purgeWithdrawn);
-    DailyJob job = new DailyJob(DailyBatchLauncher.JOB_NAME, orderedSteps);
+            List.of(
+                steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting),
+                expireApplications,
+                autoAttendance,
+                steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance),
+                steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts)),
+            List.of(grade),
+            List.of(steps.tasklet(DailyStep.STATS, tasks::stats)),
+            List.of(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds)),
+            List.of(steps.tasklet(DailyStep.REMIND_WORK, tasks::remindWork)),
+            List.of(collectWeather, steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather)),
+            List.of(reencryptPhone),
+            List.of(reencryptHistoryPhone),
+            List.of(purgeWithdrawn));
+    DailyJob job = new DailyJob(DailyBatchLauncher.JOB_NAME, chains);
     job.setJobRepository(jobRepository);
     job.registerJobExecutionListener(new DailyJobExecutionListener());
     return job;

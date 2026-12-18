@@ -1,8 +1,6 @@
 package com.farmlink.batch.config;
 
-import com.farmlink.batch.service.DailyBatchLauncher;
-import java.time.LocalDate;
-import java.util.List;
+import com.farmlink.batch.service.DailyBatchFailureLog;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.BatchStatus;
@@ -16,15 +14,8 @@ class DailyJobExecutionListener implements JobExecutionListener {
 
   @Override
   public void afterJob(JobExecution execution) {
-    LocalDate targetDate =
-        execution.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE);
     if (execution.getStatus() != BatchStatus.COMPLETED) {
-      List<String> incompleteSteps =
-          execution.getStepExecutions().stream()
-              .filter(step -> step.getStatus() != BatchStatus.COMPLETED)
-              .map(StepExecution::getStepName)
-              .toList();
-      log.error("일일 배치가 완료되지 않았습니다. targetDate={}, steps={}", targetDate, incompleteSteps);
+      DailyBatchFailureLog.log(log, execution);
     }
     for (StepExecution step : execution.getStepExecutions()) {
       long skipCount = step.getSkipCount();

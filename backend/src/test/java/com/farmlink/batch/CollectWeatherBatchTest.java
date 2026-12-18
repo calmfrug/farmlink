@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.times;
@@ -19,6 +20,7 @@ import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.weather.domain.ForecastCollection;
 import com.farmlink.weather.domain.ForecastException;
+import com.farmlink.weather.domain.ForecastRow;
 import com.farmlink.weather.domain.WeatherForecastRow;
 import com.farmlink.weather.service.FakeForecastClient;
 import java.math.BigDecimal;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -159,6 +162,47 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[BAT-01] COLLECT_WEATHER가 DB 오류로 FAILED면 ALERT_WEATHER는 돌지 않고 REENCRYPT_PHONE부터는 돈다. 재시작하면 COLLECT_WEATHER와 ALERT_WEATHER만 돌고 다시 받은 예보로 WEATHER_ALERT 알림이 생긴다")
+  void collectFailureSkipsAlertAndRestartRunsAlertWithFreshForecast() {
+    long jobId = job("OPEN", LAT_A, LON_A, TODAY);
+    long worker =
+        MemberFixture.insert(jdbc, passwordEncoder, "cwb-worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, jobId, worker, "ACCEPTED");
+    jdbc.update("UPDATE member SET phone = NULL WHERE id IN (?, ?)", poster, worker);
+    doAnswer(invocation -> alertRows(invocation.getArgument(2)))
+        .when(spiedFakeForecastClient())
+        .fetch(anyInt(), anyInt(), any(LocalDateTime.class));
+    doThrow(new DataAccessResourceFailureException("저장 실패")).when(weatherMapper).upsertAll(any());
+
+    JobExecution failed = runAndWait(TARGET);
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(BatchFixture.stepNames(jdbc, failed.getId()))
+        .contains("COLLECT_WEATHER")
+        .doesNotContain("ALERT_WEATHER")
+        .contains("REENCRYPT_PHONE", "REENCRYPT_HISTORY_PHONE", "PURGE_WITHDRAWN");
+    assertThat(weatherAlertCount()).isZero();
+
+    Mockito.reset(weatherMapper);
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly("COLLECT_WEATHER", "ALERT_WEATHER");
+    List<Map<String, Object>> alerts =
+        jdbc.queryForList(
+            "SELECT member_id, message FROM notification WHERE type = 'WEATHER_ALERT'");
+    assertThat(alerts)
+        .hasSize(2)
+        .allSatisfy(row -> assertThat((String) row.get("message")).contains("강풍"));
+    assertThat(alerts)
+        .extracting(row -> ((Number) row.get("member_id")).longValue())
+        .containsExactlyInAnyOrder(poster, worker);
+  }
+
+  @Test
+  @DisplayName(
       "[BAT-01] 일 배치 Job이 끝나면 Step 목록에 COLLECT_WEATHER가 REMIND_WORK 뒤에, ALERT_WEATHER가 COLLECT_WEATHER 뒤에 있다")
   void collectWeatherStepFollowsRemindWork() {
     job("OPEN", LAT_A, LON_A, TODAY);
@@ -236,6 +280,26 @@ class CollectWeatherBatchTest extends SpyBeansIntegrationTestBase {
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM notification WHERE type = 'WEATHER_ALERT'", Integer.class))
         .isEqualTo(2);
+  }
+
+  private List<ForecastRow> alertRows(LocalDateTime baseAt) {
+    List<ForecastRow> rows = new ArrayList<>();
+    for (int hour = 1; hour <= 72; hour++) {
+      LocalDateTime fcstAt = baseAt.plusHours(hour);
+      rows.add(new ForecastRow("TMP", fcstAt, "20"));
+      rows.add(new ForecastRow("POP", fcstAt, "10"));
+      rows.add(new ForecastRow("PTY", fcstAt, "0"));
+      rows.add(new ForecastRow("SKY", fcstAt, "1"));
+      rows.add(new ForecastRow("WSD", fcstAt, "9.0"));
+      rows.add(new ForecastRow("PCP", fcstAt, "강수없음"));
+      rows.add(new ForecastRow("SNO", fcstAt, "적설없음"));
+    }
+    return rows;
+  }
+
+  private int weatherAlertCount() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification WHERE type = 'WEATHER_ALERT'", Integer.class);
   }
 
   private long job(String status, double latitude, double longitude, LocalDate workDate) {
