@@ -7,6 +7,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.notification.PushProperties;
 import com.farmlink.notification.domain.NewNotification;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
@@ -27,6 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationService {
+
+  private static final int NOTIFY_EACH_BATCH_SIZE = 500;
 
   private final NotificationMapper mapper;
   private final NotificationOutboxMapper outboxMapper;
@@ -68,6 +71,32 @@ public class NotificationService {
       return;
     }
     save(memberIds, type, type.message(jobTitle), jobPostId, null);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void notifyEach(NotificationType type, List<NotificationDraft> drafts) {
+    if (drafts.isEmpty()) {
+      return;
+    }
+    LocalDateTime now = now();
+    for (int start = 0; start < drafts.size(); start += NOTIFY_EACH_BATCH_SIZE) {
+      List<NotificationDraft> batch =
+          drafts.subList(start, Math.min(start + NOTIFY_EACH_BATCH_SIZE, drafts.size()));
+      List<NewNotification> notifications =
+          batch.stream()
+              .map(draft ->
+                  NewNotification.of(
+                      draft.memberId(),
+                      type,
+                      type.message(draft.jobTitle()),
+                      draft.jobPostId(),
+                      draft.applicationId(),
+                      draft.dedupeKey(),
+                      now))
+              .toList();
+      mapper.insert(notifications);
+      insertOutbox(type, notifications, now);
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
