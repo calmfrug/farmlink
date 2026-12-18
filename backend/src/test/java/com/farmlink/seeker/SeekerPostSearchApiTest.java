@@ -2,6 +2,7 @@ package com.farmlink.seeker;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.mockito.Mockito.doReturn;
@@ -17,7 +18,12 @@ import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.session.Configuration;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +45,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired SqlSessionFactory sqlSessionFactory;
 
   private MockHttpSession viewer;
   private int seq;
@@ -363,6 +370,74 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[*].id").value(containsInAnyOrder((int) blocked, (int) other)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 차단 상대의 id가 조회자보다 작든 크든 글이 목록과 건수에서 빠지고, 해제한 차단의 글은 온다")
+  void blockedWritersAreExcludedInBothDirections() throws Exception {
+    long lowerBlocked = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+    long middle = MemberFixture.insert(jdbc, passwordEncoder, "middle@farm.com", "USER", "ACTIVE");
+    long higherBlocked = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+    long released = seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(12));
+    long other = seed("ACTIVE", "OPEN", 4, "47", "HARVEST", 100000, day(12));
+    long admin = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    BlockFixture.active(jdbc, middle, ownerOf(lowerBlocked), admin);
+    BlockFixture.active(jdbc, middle, ownerOf(higherBlocked), admin);
+    BlockFixture.released(jdbc, middle, ownerOf(released), admin);
+
+    mockMvc
+        .perform(get("/api/seeker-posts").session(login("middle@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) other, (int) released)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 등록 시각이 같은 글 셋을 2건씩 보면 id가 큰 순서로 겹치거나 빠지지 않고 나뉜다")
+  void pagesKeepOrderForSameCreatedAt() throws Exception {
+    long first = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+    long second = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+    long third = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("size", "2").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) third, (int) second)));
+    mockMvc
+        .perform(get("/api/seeker-posts").param("size", "2").param("page", "1").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) first)));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 목록 쿼리는 한 페이지의 글을 먼저 고른 파생 테이블에서 시작해 회원 통계를 붙인다")
+  void searchPicksPageBeforeMemberStats() {
+    Map<String, Object> params = new HashMap<>();
+    params.put("viewerId", 1L);
+    params.put("today", TODAY);
+    params.put("keyword", "사과");
+    params.put("searchType", "title");
+    params.put("limit", 20);
+    params.put("offset", 0L);
+    Configuration configuration = sqlSessionFactory.getConfiguration();
+    BoundSql bound =
+        configuration
+            .getMappedStatement("com.farmlink.seeker.mapper.SeekerPostMapper.search")
+            .getBoundSql(params);
+    Object[] args =
+        bound.getParameterMappings().stream()
+            .map(mapping -> configuration.newMetaObject(params).getValue(mapping.getProperty()))
+            .toArray();
+    seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+
+    List<Map<String, Object>> plan = jdbc.queryForList("EXPLAIN " + bound.getSql(), args);
+
+    assertThat(plan)
+        .as(plan.toString())
+        .anyMatch(row ->
+            "PRIMARY".equals(row.get("select_type"))
+                && String.valueOf(row.get("table")).startsWith("<derived"));
   }
 
   private static LocalDate day(int dayOfMonth) {
