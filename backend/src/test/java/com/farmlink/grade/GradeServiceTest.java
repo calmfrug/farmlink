@@ -2,10 +2,12 @@ package com.farmlink.grade;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -18,6 +20,7 @@ import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.mapper.GradeMapper;
 import com.farmlink.grade.service.GradeService;
+import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
@@ -116,6 +119,8 @@ class GradeServiceTest {
       "[GRD-02] recalculateAll은 등급이 바뀌면 changeGrade에 lockedUntil null을 넘기고 AUTO 이력의 created_at에 Clock 시각을 기록한다")
   void recalculateRecordsAutoHistoryAtClockTime() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(memberService.findGrades(List.of(MEMBER_ID)))
+        .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
     when(memberService.lockForUpdate(List.of(MEMBER_ID)))
         .thenReturn(List.of(gradeLock(MemberType.USER, MemberStatus.SUSPENDED, "SPROUT", null)));
     when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
@@ -136,6 +141,10 @@ class GradeServiceTest {
       "[GRD-02] recalculateAll은 잠근 뒤 ADMIN·WITHDRAWN으로 읽힌 회원과 grade_locked_until >= targetDate로 읽힌 회원의 등급을 바꾸지 않고 SKIPPED를 돌려준다")
   void recalculateSkipsWhenNotTargetAfterLock() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+        .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 9, 3, 3, 0)));
+    when(memberService.findGrades(List.of(MEMBER_ID)))
+        .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
     List<MemberGradeLock> notTargets =
         List.of(
             gradeLock(MemberType.ADMIN, MemberStatus.ACTIVE, "SPROUT", null),
@@ -148,9 +157,60 @@ class GradeServiceTest {
               service.recalculateAll(List.of(MEMBER_ID), targetDate, POLICIES).getFirst().outcome())
           .isEqualTo(GradeChangeResult.Outcome.SKIPPED);
     }
+    verify(memberService, times(3)).lockForUpdate(List.of(MEMBER_ID));
     verify(memberService, never()).changeGrade(any(), any(), any());
     verify(mapper, never()).insertHistory(any(), any(), any(), any(), any(), any(), any(), any());
-    verify(mapper, never()).findStatsByIds(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[GRD-02] recalculateAll은 한 청크에서 계산한 등급이 현재와 다른 회원만 id 오름차순으로 lockForUpdate로 잠근다")
+  void recalculateAllLocksOnlyMembersWhoseGradeChanges() {
+    long unchangedId = 20L;
+    long changedId = 10L;
+    LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(mapper.findStatsByIds(
+            List.of(unchangedId, changedId), targetDate, targetDate.minusDays(364)))
+        .thenReturn(
+            List.of(
+                new GradeMemberStats(unchangedId, 0, 0, 0, 0),
+                new GradeMemberStats(changedId, 9, 3, 3, 0)));
+    when(memberService.findGrades(List.of(unchangedId, changedId)))
+        .thenReturn(
+            List.of(new MemberGrade(unchangedId, "SPROUT"), new MemberGrade(changedId, "SPROUT")));
+    when(memberService.lockForUpdate(List.of(changedId)))
+        .thenReturn(
+            List.of(
+                new MemberGradeLock(
+                    changedId, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null)));
+
+    List<GradeChangeResult> results =
+        service.recalculateAll(List.of(unchangedId, changedId), targetDate, POLICIES);
+
+    assertThat(results)
+        .extracting(GradeChangeResult::memberId, GradeChangeResult::outcome)
+        .containsExactly(
+            tuple(changedId, GradeChangeResult.Outcome.CHANGED),
+            tuple(unchangedId, GradeChangeResult.Outcome.UNCHANGED));
+    verify(memberService).lockForUpdate(List.of(changedId));
+  }
+
+  @Test
+  @DisplayName("[GRD-02] recalculateAll은 계산한 등급이 현재와 모두 같으면 lockForUpdate를 부르지 않는다")
+  void recalculateAllDoesNotLockWhenAllGradesUnchanged() {
+    LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+        .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 0, 0, 0, 0)));
+    when(memberService.findGrades(List.of(MEMBER_ID)))
+        .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
+
+    List<GradeChangeResult> results =
+        service.recalculateAll(List.of(MEMBER_ID), targetDate, POLICIES);
+
+    assertThat(results)
+        .singleElement()
+        .extracting(GradeChangeResult::outcome)
+        .isEqualTo(GradeChangeResult.Outcome.UNCHANGED);
+    verify(memberService, never()).lockForUpdate(anyCollection());
   }
 
   @Test

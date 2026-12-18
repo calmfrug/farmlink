@@ -20,20 +20,34 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
+import org.apache.ibatis.executor.Executor;
+import org.apache.ibatis.mapping.MappedStatement;
+import org.apache.ibatis.plugin.Interceptor;
+import org.apache.ibatis.plugin.Intercepts;
+import org.apache.ibatis.plugin.Invocation;
+import org.apache.ibatis.plugin.Signature;
+import org.apache.ibatis.session.ResultHandler;
+import org.apache.ibatis.session.RowBounds;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -67,6 +81,45 @@ class GradePerfTest {
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired MemberService memberService;
+  @Autowired LockHoldRecorder lockHolds;
+
+  private record LockHold(int rows, long micros) {}
+
+  @TestConfiguration
+  static class LockHoldConfig {
+    @Bean
+    LockHoldRecorder lockHoldRecorder() {
+      return new LockHoldRecorder();
+    }
+  }
+
+  @Intercepts(
+      @Signature(
+          type = Executor.class,
+          method = "query",
+          args = {MappedStatement.class, Object.class, RowBounds.class, ResultHandler.class}))
+  static class LockHoldRecorder implements Interceptor {
+    private final Queue<LockHold> holds = new ConcurrentLinkedQueue<>();
+
+    @Override
+    public Object intercept(Invocation invocation) throws Throwable {
+      MappedStatement statement = (MappedStatement) invocation.getArgs()[0];
+      if (!statement.getId().endsWith(".lockRowsForUpdateOrderById")) {
+        return invocation.proceed();
+      }
+      long start = System.nanoTime();
+      Object result = invocation.proceed();
+      int rows = ((List<?>) result).size();
+      TransactionSynchronizationManager.registerSynchronization(
+          new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+              holds.add(new LockHold(rows, (System.nanoTime() - start) / 1_000));
+            }
+          });
+      return result;
+    }
+  }
 
   private final StringBuilder out = new StringBuilder();
 
@@ -115,6 +168,7 @@ class GradePerfTest {
       throws Exception {
     long lastStepId =
         scalar(c, "SELECT COALESCE(MAX(step_execution_id), 0) FROM BATCH_STEP_EXECUTION");
+    lockHolds.holds.clear();
     String url = c.getMetaData().getURL();
     Window window = new Window();
     AtomicBoolean stop = new AtomicBoolean();
@@ -163,6 +217,7 @@ class GradePerfTest {
     out.append("\n## run ").append(run == 0 ? "0 (첫 실행, 워밍업 없음)" : run).append('\n');
     appendGradeStep(c);
     appendJobSteps(c);
+    appendLockHolds(List.copyOf(lockHolds.holds));
     appendWindow(window);
     if (userIntervalMs > 0) {
       appendUser(latencies, errors.get());
@@ -401,6 +456,27 @@ class GradePerfTest {
         .append(" gt50ms ")
         .append(sortedMicros.stream().filter(v -> v > 50_000).count())
         .append('\n');
+  }
+
+  private void appendLockHolds(List<LockHold> holds) {
+    List<Long> sorted = holds.stream().map(LockHold::micros).sorted().toList();
+    out.append("lock_hold count ")
+        .append(sorted.size())
+        .append(" rows ")
+        .append(holds.stream().mapToLong(LockHold::rows).sum());
+    if (!sorted.isEmpty()) {
+      out.append(" sum_ms ")
+          .append(Math.round(sorted.stream().mapToLong(Long::longValue).sum() / 1000.0))
+          .append(" p50_ms ")
+          .append(sorted.get(sorted.size() / 2) / 1000.0)
+          .append(" p95_ms ")
+          .append(sorted.get(sorted.size() * 95 / 100) / 1000.0)
+          .append(" max_ms ")
+          .append(sorted.getLast() / 1000.0)
+          .append(" member_ms ")
+          .append(Math.round(holds.stream().mapToLong(h -> h.rows() * h.micros()).sum() / 1000.0));
+    }
+    out.append('\n');
   }
 
   private void appendJobSteps(Connection c) throws SQLException {

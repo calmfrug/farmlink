@@ -2,6 +2,7 @@ package com.farmlink.member.mapper;
 
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberActivityRow;
+import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStats;
@@ -40,6 +41,8 @@ public interface MemberMapper {
   MemberLock lockRowForShare(@Param("id") Long id);
 
   List<MemberGradeLock> lockRowsForUpdateOrderById(@Param("ids") Collection<Long> ids);
+
+  List<MemberGrade> findGradesByIds(@Param("ids") Collection<Long> ids);
 
   void updateProfile(
       @Param("id") Long id,

@@ -18,6 +18,7 @@ import com.farmlink.grade.dto.GradeCriteria;
 import com.farmlink.grade.dto.GradeHistoryItem;
 import com.farmlink.grade.dto.GradeProgress;
 import com.farmlink.grade.mapper.GradeMapper;
+import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
@@ -34,11 +35,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeSet;
+import java.util.TreeMap;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -125,44 +124,51 @@ public class GradeService {
   @Transactional
   public List<GradeChangeResult> recalculateAll(
       List<Long> memberIds, LocalDate targetDate, List<GradePolicy> policies) {
-    Map<Long, MemberGradeLock> targets = new LinkedHashMap<>();
-    for (MemberGradeLock lock : memberService.lockForUpdate(memberIds)) {
-      LocalDate lockedUntil = lock.gradeLockedUntil();
-      if (isGradeTarget(lock) && (lockedUntil == null || lockedUntil.isBefore(targetDate))) {
-        targets.put(lock.id(), lock);
-      }
+    if (memberIds.isEmpty()) {
+      return List.of();
     }
     Map<Long, GradeStats> stats =
-        targets.isEmpty()
-            ? Map.of()
-            : mapper
-                .findStatsByIds(
-                    List.copyOf(targets.keySet()),
-                    targetDate,
-                    targetDate.minusDays(RECENT_DAYS - 1))
-                .stream()
-                .collect(Collectors.toMap(GradeMemberStats::memberId, GradeMemberStats::stats));
-    List<GradeChangeResult> results = new ArrayList<>();
-    for (Long id : new TreeSet<>(memberIds)) {
-      MemberGradeLock member = targets.get(id);
-      results.add(
-          member == null ? GradeChangeResult.skipped(id) : apply(member, stats.get(id), policies));
+        mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(RECENT_DAYS - 1)).stream()
+            .collect(Collectors.toMap(GradeMemberStats::memberId, GradeMemberStats::stats));
+    Map<Long, GradeChangeResult> results = new TreeMap<>();
+    memberIds.forEach(id -> results.put(id, GradeChangeResult.skipped(id)));
+    Map<Long, GradePolicy> changes = new TreeMap<>();
+    for (MemberGrade member : memberService.findGrades(memberIds)) {
+      GradePolicy after = decide(stats.get(member.id()), policies);
+      if (after.gradeCode().equals(member.gradeCode())) {
+        results.put(member.id(), unchanged(member.id(), member.gradeCode()));
+      } else {
+        changes.put(member.id(), after);
+      }
     }
-    return results;
+    if (!changes.isEmpty()) {
+      for (MemberGradeLock lock : memberService.lockForUpdate(List.copyOf(changes.keySet()))) {
+        if (isGradeTarget(lock, targetDate)) {
+          results.put(lock.id(), apply(lock, changes.get(lock.id()), policies));
+        }
+      }
+    }
+    return List.copyOf(results.values());
+  }
+
+  private static GradeChangeResult unchanged(Long memberId, String gradeCode) {
+    return new GradeChangeResult(
+        memberId, GradeChangeResult.Outcome.UNCHANGED, gradeCode, gradeCode);
+  }
+
+  private static GradePolicy decide(GradeStats stats, List<GradePolicy> policies) {
+    return policies.stream()
+        .filter(policy -> policy.accepts(stats))
+        .findFirst()
+        .orElseThrow(() -> new IllegalStateException("grade_policy에 맞는 등급이 없다"));
   }
 
   private GradeChangeResult apply(
-      MemberGradeLock member, GradeStats stats, List<GradePolicy> policies) {
+      MemberGradeLock member, GradePolicy after, List<GradePolicy> policies) {
     Long memberId = member.id();
-    GradePolicy after =
-        policies.stream()
-            .filter(policy -> policy.accepts(stats))
-            .findFirst()
-            .orElseThrow(() -> new IllegalStateException("grade_policy에 맞는 등급이 없다"));
     String gradeCode = after.gradeCode();
     if (gradeCode.equals(member.gradeCode())) {
-      return new GradeChangeResult(
-          memberId, GradeChangeResult.Outcome.UNCHANGED, member.gradeCode(), gradeCode);
+      return unchanged(memberId, gradeCode);
     }
     GradePolicy before = findPolicy(policies, member.gradeCode());
     memberService.changeGrade(memberId, gradeCode, null);
@@ -231,9 +237,11 @@ public class GradeService {
         .orElseThrow(() -> new IllegalStateException("grade_policy에 없는 등급이다: " + gradeCode));
   }
 
-  private static boolean isGradeTarget(MemberGradeLock member) {
+  private static boolean isGradeTarget(MemberGradeLock member, LocalDate targetDate) {
+    LocalDate lockedUntil = member.gradeLockedUntil();
     return member.memberType() == MemberType.USER
-        && (member.status() == MemberStatus.ACTIVE || member.status() == MemberStatus.SUSPENDED);
+        && (member.status() == MemberStatus.ACTIVE || member.status() == MemberStatus.SUSPENDED)
+        && (lockedUntil == null || lockedUntil.isBefore(targetDate));
   }
 
   @Transactional(readOnly = true)
