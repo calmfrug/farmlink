@@ -121,11 +121,12 @@
     WHERE p.status = 'OPEN' AND p.blinded_at IS NULL
       AND p.last_available_date &gt;= #{today} AND m.status = 'ACTIVE'
     <if test="viewerId != null">
-      AND NOT EXISTS (
-        SELECT 1 FROM member_block b
-        WHERE b.released_at IS NULL
-          AND b.member_low_id = LEAST(p.member_id, #{viewerId})
-          AND b.member_high_id = GREATEST(p.member_id, #{viewerId}))
+      AND p.member_id NOT IN (
+        SELECT b.member_high_id FROM member_block b
+        WHERE b.member_low_id = #{viewerId} AND b.released_at IS NULL)
+      AND p.member_id NOT IN (
+        SELECT b.member_low_id FROM member_block b
+        WHERE b.member_high_id = #{viewerId} AND b.released_at IS NULL)
     </if>
     <if test="regionCodes != null">
       AND p.region_code IN
@@ -159,11 +160,16 @@
 
   <select id="search" resultType="com.farmlink.seeker.domain.SeekerPostRow">
     SELECT <include refid="rowColumns"/>
-    FROM seeker_post p
+    FROM (
+      SELECT p.id FROM seeker_post p
+      JOIN member m ON m.id = p.member_id
+      <include refid="searchWhere"/>
+      ORDER BY p.created_at DESC, p.id DESC
+      LIMIT #{limit} OFFSET #{offset}
+    ) page
+    JOIN seeker_post p ON p.id = page.id
     <include refid="rowJoins"/>
-    <include refid="searchWhere"/>
     ORDER BY p.created_at DESC, p.id DESC
-    LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countSearch" resultType="long">
