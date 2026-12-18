@@ -84,7 +84,7 @@ GRADE를 돌리는 동안 실제 서비스 호출 `MemberService#updateMe`(회�
 청크 크기 100을 유지한다. 500·1000은 100보다 GRADE가 1.3~2.3 s 빠르지만 대기 합계가 9.4~50.2배다(각 크기의 두 실행 값을 100의 두 실행 값과 모두 짝지어 낸 최솟값~최댓값). 20은 GRADE가 5.2~5.7 s 느리다. 결정은 ADR-073에 있다.
 
 ## 실패 의미
-다른 연결이 대상 회원 한 명의 행을 `FOR UPDATE`로 잡은 채 일일 Job을 돌리면(`innodb_lock_wait_timeout` 기본 50 s) 원래·최종 모두 GRADE step이 `FAILED`로 끝나고 그 뒤 STATS·RESTORE_BLINDED step은 실행되지 않았다. 측정된 한계이고 고치는 일은 이슈 #439다.
+다른 연결이 대상 회원 한 명의 행을 `FOR UPDATE`로 잡은 채 일일 Job을 돌리면(`innodb_lock_wait_timeout` 기본 50 s) 원래·최종 모두 GRADE step이 `FAILED`로 끝나고 그 뒤 STATS·RESTORE_BLINDED step은 실행되지 않았다. #439부터는 잠금 예외가 나면 그 청크의 회원을 한 명씩 다시 처리한다. 또 잠금 예외가 난 회원만 건너뛰고(한도 10명) 뒤 step을 실행한다.
 
 ## 한계
 - 회원 50,000명을 넘는 규모는 재지 않았다. GRADE 중 통계 집계가 잠금을 쥐는 순서는 이슈 #438이다.
