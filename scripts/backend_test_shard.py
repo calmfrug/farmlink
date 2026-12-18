@@ -11,19 +11,33 @@ import sys
 from pathlib import Path
 
 SOURCES = Path(__file__).resolve().parent.parent / "backend" / "src" / "test" / "java"
-TEST = re.compile(r"@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest)\b")
+TEST = re.compile(r"^\s*@(Test|ParameterizedTest|RepeatedTest|TestFactory|TestTemplate|ArchTest)\b", re.M)
 
 
 def test_classes(root=SOURCES):
-    found = []
+    paths = {}
     for path in sorted(root.rglob("*.java")):
-        text = path.read_text(encoding="utf-8")
-        if re.search(rf"\babstract\s+class\s+{path.stem}\b", text):
+        if path.stem in paths and path.stem != "package-info":
+            raise SystemExit(f"backend_test_shard: 이름이 같은 테스트 소스가 둘이다: {path.stem}")
+        paths[path.stem] = path
+    texts = {name: path.read_text(encoding="utf-8") for name, path in paths.items()}
+
+    def has_tests(name, seen=()):
+        if name not in texts or name in seen:
+            return False
+        header = re.search(rf"\b(?:class|interface|record)\s+{name}\b([^{{]*)", texts[name])
+        parents = re.findall(r"\w+", header.group(1)) if header else []
+        return bool(TEST.search(texts[name])) or any(has_tests(p, (*seen, name)) for p in parents)
+
+    found = []
+    for name, path in paths.items():
+        if re.search(rf"\babstract\s+class\s+{name}\b|\binterface\s+{name}\b", texts[name]):
             continue
-        inherits = re.search(rf"\bclass\s+{path.stem}\s+extends\s+\w+TestBase\b", text)
-        if TEST.search(text) or inherits:
+        if has_tests(name):
             found.append(".".join(path.relative_to(root).with_suffix("").parts))
-    return found
+        elif name.endswith("Test"):
+            raise SystemExit(f"backend_test_shard: 테스트를 찾지 못한 테스트 클래스: {path.relative_to(root)}")
+    return sorted(found)
 
 
 def shard(classes, index, total):

@@ -138,6 +138,7 @@ jobs:
       - name: 커버리지
         if: env.RUN == 'true'
         run: |
+          set -o pipefail
           mkdir -p backend/build/jacoco
           for dir in shards/backend-shard-*; do
             test -s "$dir/jacoco/test.exec"
