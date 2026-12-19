@@ -20,6 +20,7 @@ public class PushOutboxSender {
 
   private static final Logger log = LoggerFactory.getLogger(PushOutboxSender.class);
   private static final int BATCH_SIZE = 50;
+  private static final int MAX_CONSECUTIVE_FAILURES = 5;
   private static final int MAX_ERROR_LENGTH = 100;
   private static final String TITLE = "farmlink";
   private static final String URL = "/my/notifications";
@@ -30,6 +31,7 @@ public class PushOutboxSender {
   private final PushProperties properties;
   private final Clock clock;
   private volatile boolean stopping;
+  private int consecutiveFailures;
 
   public PushOutboxSender(
       NotificationOutboxMapper outboxMapper,
@@ -55,6 +57,7 @@ public class PushOutboxSender {
   public void sendPending() {
     LocalDateTime now = now();
     long afterId = 0;
+    consecutiveFailures = 0;
     while (!shouldStop()) {
       List<Long> ids = outboxMapper.findDuePendingIds(now, afterId, BATCH_SIZE);
       for (Long id : ids) {
@@ -65,6 +68,10 @@ public class PushOutboxSender {
           process(id);
         } catch (RuntimeException e) {
           log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
+        }
+        if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
+          log.warn("연속 일시 실패 {}건으로 이번 주기 발송을 멈춥니다", MAX_CONSECUTIVE_FAILURES);
+          return;
         }
       }
       if (ids.size() < BATCH_SIZE) {
@@ -100,6 +107,7 @@ public class PushOutboxSender {
         new PushMessage(TITLE, row.message(), "notification-" + row.notificationId(), URL);
     boolean sent = false;
     boolean retry = false;
+    boolean answered = false;
     String lastError = null;
     for (PushTarget target : targets) {
       PushResult result = send(target, message);
@@ -108,13 +116,16 @@ public class PushOutboxSender {
       }
       if (result.outcome() == PushResult.Outcome.SENT) {
         sent = true;
+        answered = true;
       } else if (result.outcome() == PushResult.Outcome.GONE) {
         subscriptionService.unsubscribe(row.memberId(), target.endpoint());
+        answered = true;
       } else {
         retry = true;
         lastError = result.error();
       }
     }
+    consecutiveFailures = answered ? 0 : consecutiveFailures + 1;
     LocalDateTime writtenAt = now();
     if (retry) {
       handleRetry(row, writtenAt, lastError);
