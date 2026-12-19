@@ -15,6 +15,7 @@ final class PhotoMetadataCleaner {
   private static final int APP1 = 0xE1;
   private static final int APP2 = 0xE2;
   private static final int APP14 = 0xEE;
+  private static final int JPG = 0xC8;
   private static final byte[] JFIF = ascii("JFIF\0");
   private static final byte[] EXIF = ascii("Exif\0\0");
   private static final byte[] ICC_PROFILE = ascii("ICC_PROFILE\0");
@@ -106,6 +107,7 @@ final class PhotoMetadataCleaner {
       case APP0 -> end - payload < JFIF.length || startsWith(content, payload, end, JFIF);
       case APP2 -> startsWith(content, payload, end, ICC_PROFILE);
       case APP14 -> startsWith(content, payload, end, ADOBE);
+      case JPG -> false;
       default -> marker >= 0xC0 && marker <= 0xDF;
     };
   }

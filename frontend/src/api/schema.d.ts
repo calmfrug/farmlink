@@ -4335,9 +4335,7 @@ export interface operations {
     get_3: {
         parameters: {
             query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
+            header?: never;
             path: {
                 fileId: number;
             };
@@ -4359,9 +4357,7 @@ export interface operations {
     getThumbnail: {
         parameters: {
             query?: never;
-            header?: {
-                "If-None-Match"?: string;
-            };
+            header?: never;
             path: {
                 fileId: number;
             };

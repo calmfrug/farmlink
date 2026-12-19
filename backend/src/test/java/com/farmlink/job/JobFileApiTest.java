@@ -50,6 +50,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -318,13 +319,17 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     long fileId = storedPng(id);
     String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
 
-    mockMvc
-        .perform(get("/api/files/{id}", fileId))
-        .andExpect(status().isOk())
-        .andExpect(header().string("Cache-Control", "private, no-cache"))
-        .andExpect(header().string("ETag", etag))
-        .andExpect(header().doesNotExist("Expires"))
-        .andExpect(header().doesNotExist("Pragma"));
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "private, no-cache"))
+            .andExpect(header().string("ETag", etag))
+            .andExpect(header().doesNotExist("Expires"))
+            .andExpect(header().doesNotExist("Pragma"))
+            .andReturn();
+
+    assertSingleCacheHeaders(result, etag);
   }
 
   @Test
@@ -350,14 +355,18 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     long fileId = storedPng(id);
     String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
 
-    mockMvc
-        .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag))
-        .andExpect(status().isNotModified())
-        .andExpect(header().string("Cache-Control", "private, no-cache"))
-        .andExpect(header().string("ETag", etag))
-        .andExpect(header().doesNotExist("Expires"))
-        .andExpect(header().doesNotExist("Pragma"))
-        .andExpect(content().string(""));
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag))
+            .andExpect(status().isNotModified())
+            .andExpect(header().string("Cache-Control", "private, no-cache"))
+            .andExpect(header().string("ETag", etag))
+            .andExpect(header().doesNotExist("Expires"))
+            .andExpect(header().doesNotExist("Pragma"))
+            .andExpect(content().string(""))
+            .andReturn();
+
+    assertSingleCacheHeaders(result, etag);
   }
 
   @Test
@@ -450,6 +459,82 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isNotModified());
 
     assertThat(closed.get()).isTrue();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 쉼표 없이 공백으로 이어 붙인 If-None-Match에도 연 스트림을 닫고 헤더는 하나씩이다")
+  void spaceSeparatedIfNoneMatchClosesStreamWithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag + " \"other\""))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isIn(200, 304);
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 접두사가 붙은 If-None-Match에도 연 스트림을 닫고 헤더는 하나씩이다")
+  void prefixedIfNoneMatchClosesStreamWithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "x" + etag))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isIn(200, 304);
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] W/ 붙은 If-None-Match는 304이고 연 스트림을 닫으며 헤더는 하나씩이다")
+  void weakIfNoneMatchReturns304WithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "W/" + etag))
+            .andExpect(status().isNotModified())
+            .andReturn();
+
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 쉼표로 나눈 If-None-Match는 304이고 연 스트림을 닫으며 헤더는 하나씩이다")
+  void commaSeparatedIfNoneMatchReturns304WithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "\"other\", " + etag))
+            .andExpect(status().isNotModified())
+            .andReturn();
+
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
   }
 
   @Test
@@ -661,6 +746,31 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     assertThat(diskFiles()).isEqualTo(1);
     assertThat(Files.exists(UPLOAD_DIR.getParent().resolve("x.png"))).isFalse();
     assertThat(Files.exists(UPLOAD_DIR.resolve("x.png"))).isFalse();
+  }
+
+  private void wrapLoadedResourceInClosable(long jobId, AtomicBoolean closed) throws IOException {
+    String storedName = storedNameOf(jobId);
+    doAnswer(invocation ->
+            new FileSystemResource(UPLOAD_DIR.resolve(storedName)) {
+              @Override
+              public InputStream getInputStream() throws IOException {
+                return new FilterInputStream(super.getInputStream()) {
+                  @Override
+                  public void close() throws IOException {
+                    closed.set(true);
+                    super.close();
+                  }
+                };
+              }
+            })
+        .when(fileStorage)
+        .load(any());
+  }
+
+  private static void assertSingleCacheHeaders(MvcResult result, String etag) {
+    assertThat(result.getResponse().getHeaders("ETag")).containsExactly(etag);
+    assertThat(result.getResponse().getHeaders("Cache-Control"))
+        .containsExactly("private, no-cache");
   }
 
   private static byte[] jpegWithGpsMarker() {

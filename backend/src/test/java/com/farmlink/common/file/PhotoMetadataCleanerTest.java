@@ -141,6 +141,53 @@ class PhotoMetadataCleanerTest {
   }
 
   @Test
+  @DisplayName("마커 앞에 FF 채움 바이트가 있는 JPEG도 정리하면 화소가 그대로다")
+  void jpegWithFillBytesKeepsPixels() throws Exception {
+    byte[] base = TestImages.jpeg(120, 80);
+    int sos = indexOf(base, new byte[] {(byte) 0xFF, (byte) 0xDA});
+    byte[] original = insert(base, sos, new byte[] {(byte) 0xFF, (byte) 0xFF});
+
+    byte[] cleaned = PhotoMetadataCleaner.clean(original, JPEG_TYPE);
+
+    assertThat(pixels(cleaned)).isEqualTo(pixels(original));
+  }
+
+  @Test
+  @DisplayName("progressive JPEG의 스캔 사이에 낀 APP1 조각을 지우고 화소는 그대로다")
+  void progressiveJpegDropsMarkerBetweenScans() throws Exception {
+    byte[] progressive = TestImages.progressiveJpeg(120, 80);
+    int betweenScans = afterFirstScanEnd(progressive);
+    byte[] original =
+        insert(progressive, betweenScans, app1(gpsExifSegment("BETWEEN-SCAN-MARKER")));
+
+    byte[] cleaned = PhotoMetadataCleaner.clean(original, JPEG_TYPE);
+
+    assertThat(contains(cleaned, "BETWEEN-SCAN-MARKER".getBytes(StandardCharsets.US_ASCII)))
+        .isFalse();
+    assertThat(pixels(cleaned)).isEqualTo(pixels(original));
+  }
+
+  @Test
+  @DisplayName("JFIF·ICC·Adobe 없이 EXIF 방향 1만 있는 빨강 계열 JPEG도 정리 전후 화소가 같다")
+  void exifOnlyRedJpegKeepsPixels() throws Exception {
+    byte[] original =
+        insert(
+            stripJfif(redTonesJpeg()),
+            2,
+            app1(orientationExifSegment(1, true, "GPS-SECRET-MARKER")));
+    assertThat(contains(original, "JFIF\0".getBytes(StandardCharsets.US_ASCII))).isFalse();
+    assertThat(contains(original, "ICC_PROFILE\0".getBytes(StandardCharsets.US_ASCII))).isFalse();
+    assertThat(contains(original, "Adobe".getBytes(StandardCharsets.US_ASCII))).isFalse();
+
+    byte[] cleaned = PhotoMetadataCleaner.clean(original, JPEG_TYPE);
+
+    assertThat(contains(cleaned, "Exif".getBytes(StandardCharsets.US_ASCII))).isFalse();
+    assertThat(contains(cleaned, "GPS-SECRET-MARKER".getBytes(StandardCharsets.US_ASCII)))
+        .isFalse();
+    assertThat(pixels(cleaned)).isEqualTo(pixels(original));
+  }
+
+  @Test
   @DisplayName("EOI가 없는 잘린 JPEG에서도 EXIF가 사라진다")
   void truncatedJpegWithoutEoiStillDropsExif() {
     byte[] original =
@@ -230,12 +277,68 @@ class PhotoMetadataCleanerTest {
     ByteArrayOutputStream stray = new ByteArrayOutputStream();
     for (int i = 0; i < 1_000; i++) stray.writeBytes(new byte[] {(byte) 0xFF, (byte) 0xD0});
     stray.writeBytes(segment(0xF0, "RESERVED-SECRET".getBytes(StandardCharsets.US_ASCII)));
+    stray.writeBytes(segment(0xC8, "RESERVED-SECRET-C8".getBytes(StandardCharsets.US_ASCII)));
     byte[] base = TestImages.jpeg(64, 48);
 
     byte[] cleaned =
         PhotoMetadataCleaner.clean(insertAfterFirstSegment(base, stray.toByteArray()), JPEG_TYPE);
 
     assertThat(cleaned).isEqualTo(base);
+  }
+
+  private static byte[] insert(byte[] source, int position, byte[] inserted) {
+    byte[] result = new byte[source.length + inserted.length];
+    System.arraycopy(source, 0, result, 0, position);
+    System.arraycopy(inserted, 0, result, position, inserted.length);
+    System.arraycopy(
+        source, position, result, position + inserted.length, source.length - position);
+    return result;
+  }
+
+  private static int afterFirstScanEnd(byte[] jpeg) {
+    int position = 2;
+    boolean seenScan = false;
+    while (position + 3 < jpeg.length) {
+      int marker = jpeg[position + 1] & 0xFF;
+      if (marker == 0xD9) break;
+      if (marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7)) {
+        position += 2;
+        continue;
+      }
+      int length = ((jpeg[position + 2] & 0xFF) << 8) | (jpeg[position + 3] & 0xFF);
+      int end = position + 2 + length;
+      if (marker == 0xDA) {
+        if (seenScan) break;
+        seenScan = true;
+        for (int i = end; i + 1 < jpeg.length; i++) {
+          if ((jpeg[i] & 0xFF) != 0xFF) continue;
+          int next = jpeg[i + 1] & 0xFF;
+          if (next != 0x00 && next != 0xFF && (next < 0xD0 || next > 0xD7)) return i;
+        }
+      }
+      position = end;
+    }
+    throw new AssertionError("첫 스캔 뒤 마커가 없다");
+  }
+
+  private static byte[] stripJfif(byte[] jpeg) {
+    if ((jpeg[2] & 0xFF) != 0xFF || (jpeg[3] & 0xFF) != 0xE0) return jpeg;
+    int length = ((jpeg[4] & 0xFF) << 8) | (jpeg[5] & 0xFF);
+    int end = 4 + length;
+    byte[] result = new byte[jpeg.length - (end - 2)];
+    System.arraycopy(jpeg, 0, result, 0, 2);
+    System.arraycopy(jpeg, end, result, 2, jpeg.length - end);
+    return result;
+  }
+
+  private static byte[] redTonesJpeg() {
+    BufferedImage image = new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < image.getHeight(); y++) {
+      for (int x = 0; x < image.getWidth(); x++) {
+        image.setRGB(x, y, new java.awt.Color(150 + x, 10 + y, 10 + (x + y) / 2).getRGB());
+      }
+    }
+    return TestImages.encode(image, "jpg");
   }
 
   private static byte[] corrupt(byte[] photo, int signatureLength, Random random) {

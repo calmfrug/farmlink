@@ -667,8 +667,9 @@ public class JobService {
     if (!current.isEditable()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
+    if (!restrictedItemChanged) return;
     boolean activeApplication = activityChecker.hasActiveApplication(jobId);
-    if ((activeApplication || offerChecker.hasOfferedOffer(jobId)) && restrictedItemChanged) {
+    if (activeApplication || offerChecker.hasOfferedOffer(jobId)) {
       throw activeApplication
           ? new BusinessException(ErrorCode.INVALID_STATE)
           : new BusinessException(ErrorCode.INVALID_STATE, OFFERED_EDIT_MESSAGE);

@@ -5565,13 +5565,6 @@
             "format" : "int64",
             "type" : "integer"
           }
-        }, {
-          "in" : "header",
-          "name" : "If-None-Match",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
-          }
         } ],
         "responses" : {
           "200" : {
@@ -5599,13 +5592,6 @@
           "schema" : {
             "format" : "int64",
             "type" : "integer"
-          }
-        }, {
-          "in" : "header",
-          "name" : "If-None-Match",
-          "required" : false,
-          "schema" : {
-            "type" : "string"
           }
         } ],
         "responses" : {

@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -24,12 +25,12 @@ import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
 import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
+import com.farmlink.job.service.OfferActivityChecker;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
-import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
@@ -68,6 +69,7 @@ class JobFileServiceTest {
   private final MemberService memberService = mock(MemberService.class);
   private final FileStorage fileStorage = mock(FileStorage.class);
   private final ApplicationActivityChecker checker = mock(ApplicationActivityChecker.class);
+  private final OfferActivityChecker offerChecker = mock(OfferActivityChecker.class);
   private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
   private final ValidatedFile validated = mock(ValidatedFile.class);
 
@@ -80,6 +82,8 @@ class JobFileServiceTest {
     TransactionSynchronizationManager.initSynchronization();
     ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable(any(Supplier.class))).thenReturn(checker);
+    ObjectProvider<OfferActivityChecker> offerProvider = mock(ObjectProvider.class);
+    when(offerProvider.getIfAvailable(any(Supplier.class))).thenReturn(offerChecker);
     service =
         new JobService(
             mapper,
@@ -88,7 +92,7 @@ class JobFileServiceTest {
             null,
             mock(JobDetailConverter.class),
             provider,
-            OfferCheckers.none(),
+            offerProvider,
             ReportCheckers.none(),
             fileStorage,
             publisher,
@@ -341,6 +345,8 @@ class JobFileServiceTest {
     verify(mapper).countFiles(JOB_ID);
     verify(mapper, never()).findPostForUpdate(any());
     verify(mapper, never()).findPostForShare(any());
+    verify(checker, never()).hasActiveApplication(anyLong());
+    verify(offerChecker, never()).hasOfferedOffer(anyLong());
   }
 
   @Test
