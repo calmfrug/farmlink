@@ -48,10 +48,16 @@
     WHERE id = #{id} AND status = 'PENDING'
   </update>
 
-  <update id="markRetry">
+  <update id="recordAttempt">
     UPDATE notification_outbox
     SET attempt_count = #{attemptCount},
-        next_attempt_at = #{nextAttemptAt},
+        next_attempt_at = #{nextAttemptAt}
+    WHERE id = #{id} AND status = 'PENDING'
+  </update>
+
+  <update id="markRetry">
+    UPDATE notification_outbox
+    SET next_attempt_at = #{nextAttemptAt},
         last_error = #{lastError}
     WHERE id = #{id} AND status = 'PENDING'
   </update>
@@ -59,7 +65,6 @@
   <update id="markFailed">
     UPDATE notification_outbox
     SET status = 'FAILED',
-        attempt_count = #{attemptCount},
         last_error = #{lastError}
     WHERE id = #{id} AND status = 'PENDING'
   </update>

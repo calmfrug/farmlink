@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -274,7 +276,173 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
         .containsOnly("notification-" + notificationId);
     assertThat(status(outboxId)).isEqualTo("SENT");
     assertThat(sentAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+    assertThat(attemptCount(outboxId)).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 첫 발송에 성공한 행은 SENT이고 시도 횟수는 1이다")
+  void firstSuccessfulSendLeavesAttemptCountOne() {
+    long memberId = insertMember("first-send", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/first-send");
+    long outboxId = insertOutbox(insertNotification(memberId, "첫 성공"), memberId, T0, T0);
+
+    sender((target, message) -> PushResult.sent()).sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("SENT");
     assertThat(attemptCount(outboxId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 채널을 부르는 동안 DB를 읽으면 시도 횟수 1과 1분 뒤 next_attempt_at이 이미 기록되어 있다")
+  void recordsAttemptBeforeCallingChannel() {
+    long memberId = insertMember("record-before-send", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/record-before-send");
+    long outboxId = insertOutbox(insertNotification(memberId, "보내기 전 기록"), memberId, T0, T0);
+    AtomicInteger attemptDuringSend = new AtomicInteger(-1);
+    AtomicReference<LocalDateTime> nextAttemptDuringSend = new AtomicReference<>();
+
+    sender(
+            (target, message) -> {
+              attemptDuringSend.set(attemptCount(outboxId));
+              nextAttemptDuringSend.set(nextAttemptAt(outboxId));
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(attemptDuringSend).hasValue(1);
+    assertThat(nextAttemptDuringSend.get()).isEqualTo(T0.plusMinutes(1));
+    assertThat(status(outboxId)).isEqualTo("SENT");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 시도 기록을 포함한 모든 UPDATE가 실패하면 60건을 세 주기 돌아도 채널을 부르지 않는다")
+  void doesNotSendWhenAttemptRecordFailsForAllRows() {
+    long memberId = insertMember("all-update-fail", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/all-update-fail");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 60; i++) {
+      outboxIds.add(insertOutbox(insertNotification(memberId, "쓰기 실패 " + i), memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+    String trigger = "trg_push_outbox_test_fail_all_updates";
+    try {
+      jdbc.execute(
+          "CREATE TRIGGER "
+              + trigger
+              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+              + " BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'update failed'; END");
+      PushOutboxSender sender =
+          sender((target, message) -> {
+            sends.incrementAndGet();
+            return PushResult.sent();
+          });
+
+      for (int cycle = 0; cycle < 3; cycle++) {
+        sender.sendPending();
+      }
+
+      assertThat(sends).hasValue(0);
+      assertThat(outboxIds)
+          .allSatisfy(id -> {
+            assertThat(status(id)).isEqualTo("PENDING");
+            assertThat(attemptCount(id)).isZero();
+          });
+
+      jdbc.execute("DROP TRIGGER " + trigger);
+      sender.sendPending();
+
+      assertThat(sends).hasValue(60);
+      assertThat(outboxIds)
+          .allSatisfy(id -> {
+            assertThat(status(id)).isEqualTo("SENT");
+            assertThat(attemptCount(id)).isEqualTo(1);
+          });
+    } finally {
+      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 시도 기록은 되고 SENT 쓰기만 실패하면 재시도 간격을 지켜 한 알림을 5번까지만 보내고 2시간 뒤 FAILED다")
+  void recordsAttemptsWhenSentWriteFailsAndStopsAfterFiveSends() {
+    long memberId = insertMember("sent-write-fails", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/sent-write-fails");
+    long outboxId = insertOutbox(insertNotification(memberId, "결과 쓰기 실패"), memberId, T0, T0);
+    AtomicInteger sends = new AtomicInteger();
+    String trigger = "trg_push_outbox_test_fail_sent_only";
+    try {
+      jdbc.execute(
+          "CREATE TRIGGER "
+              + trigger
+              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+              + " BEGIN IF NEW.status = 'SENT' THEN SIGNAL SQLSTATE '45000'"
+              + " SET MESSAGE_TEXT = 'sent write failed'; END IF; END");
+      PushOutboxSender sender =
+          sender((target, message) -> {
+            sends.incrementAndGet();
+            return PushResult.sent();
+          });
+
+      sender.sendPending();
+      assertThat(sends).hasValue(1);
+      assertThat(status(outboxId)).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxId)).isEqualTo(1);
+      assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(1));
+
+      sender.sendPending();
+      assertThat(sends).hasValue(1);
+      assertThat(attemptCount(outboxId)).isEqualTo(1);
+
+      for (LocalDateTime retryTime :
+          List.of(T0.plusMinutes(1), T0.plusMinutes(6), T0.plusMinutes(36), T0.plusMinutes(156))) {
+        setClock(retryTime);
+        sender.sendPending();
+      }
+
+      assertThat(sends).hasValue(5);
+      assertThat(status(outboxId)).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxId)).isEqualTo(5);
+      assertThat(nextAttemptAt(outboxId)).isEqualTo(T0.plusMinutes(276));
+
+      setClock(T0.plusMinutes(276));
+      sender.sendPending();
+
+      assertThat(sends).hasValue(5);
+      assertThat(status(outboxId)).isEqualTo("FAILED");
+      assertThat(lastError(outboxId)).isEqualTo("결과 미확인");
+      assertThat(attemptCount(outboxId)).isEqualTo(5);
+    } finally {
+      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 5번 시도하고 결과를 쓰지 못한 행은 그 뒤 구독이 없어져도 SKIPPED가 아니라 FAILED다")
+  void exhaustedRowBecomesFailedEvenWhenSubscriptionIsGone() {
+    long memberId = insertMember("exhausted-no-sub", "ACTIVE");
+    long outboxId = insertOutbox(insertNotification(memberId, "결과 미확인"), memberId, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET attempt_count = 5 WHERE id = ?", outboxId);
+
+    scheduledSender.sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(lastError(outboxId)).isEqualTo("결과 미확인");
+    assertThat(attemptCount(outboxId)).isEqualTo(5);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"SENT", "SKIPPED", "FAILED"})
+  @DisplayName("[NOT-04] PENDING이 아닌 행에는 시도를 기록하지 않는다")
+  void doesNotRecordAttemptWhenRowIsNotPending(String finishedStatus) {
+    long memberId = insertMember("record-" + finishedStatus, "ACTIVE");
+    long outboxId = insertOutbox(insertNotification(memberId, "끝난 행"), memberId, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET status = ? WHERE id = ?", finishedStatus, outboxId);
+
+    int updated = outboxMapper.recordAttempt(outboxId, 1, T0.plusMinutes(1));
+
+    assertThat(updated).isZero();
+    assertThat(attemptCount(outboxId)).isZero();
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0);
   }
 
   @Test
@@ -378,7 +546,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
         .sendPending();
 
     assertThat(status(outboxId)).isEqualTo(changedStatus);
-    assertThat(attemptCount(outboxId)).isEqualTo(initialAttempt);
+    assertThat(attemptCount(outboxId)).isEqualTo(initialAttempt + 1);
     assertThat(lastError(outboxId)).isNull();
     assertThat(sentAt(outboxId)).isEqualTo(marker);
   }
@@ -470,9 +638,9 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
 
       assertThat(channelCalls).hasValue(1);
       assertThat(status(firstOutbox)).isEqualTo("PENDING");
-      assertThat(attemptCount(firstOutbox)).isEqualTo(4);
+      assertThat(attemptCount(firstOutbox)).isEqualTo(5);
       assertThat(lastError(firstOutbox)).isNull();
-      assertThat(nextAttemptAt(firstOutbox)).isEqualTo(T0);
+      assertThat(nextAttemptAt(firstOutbox)).isEqualTo(T0.plusMinutes(120));
       assertThat(status(secondOutbox)).isEqualTo("PENDING");
       assertThat(attemptCount(secondOutbox)).isZero();
       assertThat(sentAt(secondOutbox)).isNull();
@@ -847,7 +1015,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       assertThat(sends).hasValue(51);
       for (long failingId : outboxIds.subList(0, 50)) {
         assertThat(status(failingId)).isEqualTo("PENDING");
-        assertThat(attemptCount(failingId)).isZero();
+        assertThat(attemptCount(failingId)).isEqualTo(1);
       }
       assertThat(status(lastOutboxId)).isEqualTo("SENT");
     } finally {
