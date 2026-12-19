@@ -37,6 +37,7 @@ public class SecurityConfig {
     "/api/jobs/{id:\\d+}",
     "/api/jobs/{id:\\d+}/questions",
     "/api/files/{id:\\d+}",
+    "/api/files/{id:\\d+}/thumbnail",
     "/api/codes/**",
     "/api/auth/csrf",
     "/actuator/health"

@@ -78,7 +78,9 @@ class PurgeJobCommitTest extends SpyBeansIntegrationTestBase {
     String first = UUID.randomUUID().toString();
     String second = UUID.randomUUID().toString();
     Files.write(UPLOAD_DIR.resolve(first), ImageBytes.PNG);
+    Files.write(UPLOAD_DIR.resolve(first + "-thumb"), ImageBytes.PNG);
     Files.write(UPLOAD_DIR.resolve(second), ImageBytes.PNG);
+    Files.write(UPLOAD_DIR.resolve(second + "-thumb"), ImageBytes.PNG);
     JobFixture.insertFile(jdbc, jobId, first);
     JobFixture.insertFile(jdbc, jobId, second);
     long questionId =
@@ -148,10 +150,14 @@ class PurgeJobCommitTest extends SpyBeansIntegrationTestBase {
                       questionId))
               .isNull();
           assertThat(Files.exists(UPLOAD_DIR.resolve(first))).isTrue();
+          assertThat(Files.exists(UPLOAD_DIR.resolve(first + "-thumb"))).isTrue();
           assertThat(Files.exists(UPLOAD_DIR.resolve(second))).isTrue();
+          assertThat(Files.exists(UPLOAD_DIR.resolve(second + "-thumb"))).isTrue();
         });
 
     assertThat(Files.exists(UPLOAD_DIR.resolve(first))).isFalse();
+    assertThat(Files.exists(UPLOAD_DIR.resolve(first + "-thumb"))).isFalse();
     assertThat(Files.exists(UPLOAD_DIR.resolve(second))).isFalse();
+    assertThat(Files.exists(UPLOAD_DIR.resolve(second + "-thumb"))).isFalse();
   }
 }

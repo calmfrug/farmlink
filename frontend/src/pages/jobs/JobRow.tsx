@@ -21,7 +21,7 @@ export function JobRow({ job }: { job: JobCard }) {
       label={
         <HStack gap={4} align="start">
           {typeof job.thumbnailFileId === 'number' ? (
-            <Thumbnail src={`/api/files/${job.thumbnailFileId}`} alt="" />
+            <Thumbnail src={`/api/files/${job.thumbnailFileId}/thumbnail`} alt="" />
           ) : (
             <Thumbnail />
           )}

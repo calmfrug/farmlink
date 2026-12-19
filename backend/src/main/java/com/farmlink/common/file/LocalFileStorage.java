@@ -6,7 +6,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
@@ -34,8 +33,10 @@ public class LocalFileStorage implements FileStorage {
   };
 
   private static final int MAX_NAME_LENGTH = 255;
+  private static final String THUMBNAIL_SUFFIX = "-thumb";
 
   private final Path root;
+  private final ThumbnailMaker thumbnailMaker = new ThumbnailMaker();
 
   public LocalFileStorage(@Value("${farmlink.upload-dir}") String uploadDir) {
     this.root = Path.of(uploadDir).toAbsolutePath().normalize();
@@ -64,19 +65,37 @@ public class LocalFileStorage implements FileStorage {
       throw new UncheckedIOException(e);
     }
     Path path = root.resolve(storedName);
-    try (OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW)) {
-      write(out, file.content());
-    } catch (FileAlreadyExistsException e) {
-      throw new UncheckedIOException(e);
-    } catch (IOException e) {
-      try {
-        Files.deleteIfExists(path);
-      } catch (IOException suppressed) {
-        e.addSuppressed(suppressed);
+    Path thumbnailPath = root.resolve(storedName + THUMBNAIL_SUFFIX);
+    byte[] thumbnail = thumbnailMaker.make(file.content(), file.contentType()).orElse(null);
+    boolean originalCreated = false;
+    boolean thumbnailCreated = false;
+    try {
+      try (OutputStream out = Files.newOutputStream(path, StandardOpenOption.CREATE_NEW)) {
+        originalCreated = true;
+        write(out, file.content());
       }
+      if (thumbnail != null) {
+        try (OutputStream out =
+            Files.newOutputStream(thumbnailPath, StandardOpenOption.CREATE_NEW)) {
+          thumbnailCreated = true;
+          write(out, thumbnail);
+        }
+      }
+    } catch (IOException e) {
+      deleteCreated(path, originalCreated, e);
+      deleteCreated(thumbnailPath, thumbnailCreated, e);
       throw new UncheckedIOException(e);
     }
     return new StoredFile(file.originalName(), storedName, file.contentType(), file.sizeBytes());
+  }
+
+  private static void deleteCreated(Path path, boolean created, IOException cause) {
+    if (!created) return;
+    try {
+      Files.deleteIfExists(path);
+    } catch (IOException suppressed) {
+      cause.addSuppressed(suppressed);
+    }
   }
 
   String newStoredName() {
@@ -97,14 +116,53 @@ public class LocalFileStorage implements FileStorage {
   }
 
   @Override
+  public Resource loadThumbnail(String storedName) {
+    Path thumbnail = resolveThumbnail(storedName);
+    if (thumbnail != null && Files.isRegularFile(thumbnail, LinkOption.NOFOLLOW_LINKS)) {
+      return new FileSystemResource(thumbnail);
+    }
+    return load(storedName);
+  }
+
+  @Override
   public void delete(String storedName) {
-    Path path = resolveInside(storedName);
+    RuntimeException failure = null;
+    try {
+      deletePath(resolveInside(storedName));
+    } catch (RuntimeException e) {
+      failure = e;
+    }
+    Path thumbnail = resolveThumbnail(storedName);
+    if (thumbnail != null) {
+      try {
+        deletePath(thumbnail);
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    if (failure != null) throw failure;
+  }
+
+  void deleteFile(Path path) throws IOException {
+    Files.deleteIfExists(path);
+  }
+
+  private void deletePath(Path path) {
     if (path == null || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return;
     try {
-      Files.deleteIfExists(path);
+      deleteFile(path);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private Path resolveThumbnail(String storedName) {
+    if (resolveInside(storedName) == null) return null;
+    return resolveInside(storedName + THUMBNAIL_SUFFIX);
   }
 
   private Path resolveInside(String storedName) {
