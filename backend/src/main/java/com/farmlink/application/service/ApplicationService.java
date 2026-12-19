@@ -374,26 +374,34 @@ public class ApplicationService {
       return List.of();
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<Long> jobIds =
+        new ArrayList<>(
+            new TreeSet<>(targets.stream().map(ExpirableApplication::jobPostId).toList()));
     Map<Long, JobPost> jobs = new TreeMap<>();
-    for (Long jobId :
-        new TreeSet<>(targets.stream().map(ExpirableApplication::jobPostId).toList())) {
-      jobs.put(jobId, jobService.lockForUpdate(jobId));
+    for (JobPost job : jobService.lockForUpdate(jobIds)) {
+      jobs.put(job.getId(), job);
     }
+    List<Long> applicationIds =
+        new ArrayList<>(new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList()));
+    List<JobApplication> locked = mapper.findByIdsForUpdate(applicationIds);
+    Set<Long> fullDateIds = new TreeSet<>(mapper.findIdsWithFullDate(applicationIds));
     List<Long> expired = new ArrayList<>();
     List<NotificationDraft> drafts = new ArrayList<>();
-    for (Long applicationId :
-        new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList())) {
-      JobApplication application = mapper.findByIdForUpdate(applicationId);
-      JobPost job = jobs.get(application.getJobPostId());
+    for (JobApplication application : locked) {
       if (application.getStatus() != ApplicationStatus.APPLIED
-          || !jobService.findFullDates(job, mapper.findWorkDates(applicationId)).isEmpty()) {
+          || fullDateIds.contains(application.getId())) {
         continue;
       }
-      mapper.cancel(applicationId, CanceledBy.SYSTEM, now, null);
+      mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
+      JobPost job = jobs.get(application.getJobPostId());
       drafts.add(
           new NotificationDraft(
-              application.getApplicantId(), job.getId(), applicationId, job.getTitle(), null));
-      expired.add(applicationId);
+              application.getApplicantId(),
+              job.getId(),
+              application.getId(),
+              job.getTitle(),
+              null));
+      expired.add(application.getId());
     }
     notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;

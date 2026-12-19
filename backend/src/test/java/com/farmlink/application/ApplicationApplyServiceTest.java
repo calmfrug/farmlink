@@ -138,7 +138,7 @@ class ApplicationApplyServiceTest {
     order.verify(blockPolicy).isBlocked(WORKER_ID, POSTER_ID);
     order.verify(mapper).insert(any());
     order.verify(mapper).insertDates(any(), eq(WORK_DATES));
-    verify(jobService).lockForUpdate(any());
+    verify(jobService).lockForUpdate(any(Long.class));
     verify(memberService).lockForShare(any(), any());
   }
 

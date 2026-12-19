@@ -528,7 +528,7 @@ class JobOfferServiceTest {
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-    verify(jobService, never()).lockForUpdate(any());
+    verify(jobService, never()).lockForUpdate(any(Long.class));
     verify(mapper, never()).acceptByWorker(any(), any(), any());
     verify(mapper, never()).declineByWorker(any(), any());
   }

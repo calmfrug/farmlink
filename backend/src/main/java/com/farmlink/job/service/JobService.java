@@ -391,6 +391,11 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public List<JobPost> lockForUpdate(Collection<Long> ids) {
+    return mapper.findPostsForUpdate(ids);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockForShare(Long jobId) {
     JobPost post = mapper.findPostForShare(jobId);
     if (post == null) {
