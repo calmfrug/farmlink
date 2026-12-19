@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.support.TestImages;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -174,6 +175,19 @@ class LocalFileStorageTest {
   }
 
   @Test
+  @DisplayName("메타데이터를 지운 바이트로 저장하고 sizeBytes는 저장한 크기다")
+  void stripsMetadataAndReportsStoredSize() throws Exception {
+    byte[] withMetadata = insertAfterFirstSegment(TestImages.jpeg(64, 48), metadataApp1());
+
+    StoredFile stored = storage.save(file("a.jpg", withMetadata));
+
+    byte[] saved = Files.readAllBytes(dir.resolve(stored.storedName()));
+    assertThat(contains(saved, "GPS-SECRET-MARKER".getBytes(StandardCharsets.US_ASCII))).isFalse();
+    assertThat(stored.sizeBytes()).isEqualTo(saved.length);
+    assertThat(saved.length).isLessThan(withMetadata.length);
+  }
+
+  @Test
   @DisplayName("저장한 파일을 load로 읽고 delete로 지운다")
   void loadAndDelete() throws Exception {
     StoredFile stored = storage.save(file("a.png", PNG));
@@ -286,6 +300,40 @@ class LocalFileStorageTest {
         .isInstanceOf(UncheckedIOException.class)
         .hasCauseInstanceOf(FileAlreadyExistsException.class);
     assertThat(Files.readAllBytes(existing)).isEqualTo(JPEG_BYTES);
+  }
+
+  private static byte[] metadataApp1() {
+    byte[] payload = "Exif\0\0GPS-SECRET-MARKER".getBytes(StandardCharsets.US_ASCII);
+    byte[] segment = new byte[4 + payload.length];
+    segment[0] = (byte) 0xFF;
+    segment[1] = (byte) 0xE1;
+    int length = payload.length + 2;
+    segment[2] = (byte) (length >>> 8);
+    segment[3] = (byte) length;
+    System.arraycopy(payload, 0, segment, 4, payload.length);
+    return segment;
+  }
+
+  private static byte[] insertAfterFirstSegment(byte[] jpeg, byte[] inserted) {
+    int i = 2;
+    int length = ((jpeg[i + 2] & 0xFF) << 8) | (jpeg[i + 3] & 0xFF);
+    int insertAt = i + 2 + length;
+    byte[] result = new byte[jpeg.length + inserted.length];
+    System.arraycopy(jpeg, 0, result, 0, insertAt);
+    System.arraycopy(inserted, 0, result, insertAt, inserted.length);
+    System.arraycopy(jpeg, insertAt, result, insertAt + inserted.length, jpeg.length - insertAt);
+    return result;
+  }
+
+  private static boolean contains(byte[] haystack, byte[] needle) {
+    outer:
+    for (int i = 0; i + needle.length <= haystack.length; i++) {
+      for (int j = 0; j < needle.length; j++) {
+        if (haystack[i + j] != needle[j]) continue outer;
+      }
+      return true;
+    }
+    return false;
   }
 
   @Test

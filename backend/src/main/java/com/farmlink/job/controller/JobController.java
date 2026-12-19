@@ -11,6 +11,7 @@ import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
+import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -32,9 +33,11 @@ import org.springframework.web.multipart.MultipartFile;
 public class JobController {
 
   private final JobService jobService;
+  private final JobFileService jobFileService;
 
-  public JobController(JobService jobService) {
+  public JobController(JobService jobService, JobFileService jobFileService) {
     this.jobService = jobService;
+    this.jobFileService = jobFileService;
   }
 
   @PostMapping("/api/jobs")
@@ -67,7 +70,7 @@ public class JobController {
       @PathVariable Long id,
       @RequestPart("file") MultipartFile file,
       @AuthenticationPrincipal LoginMember login) {
-    return jobService.addFile(id, login.id(), file);
+    return jobFileService.addFile(id, login.id(), file);
   }
 
   @DeleteMapping("/api/jobs/{id:\\d+}/files/{fileId:\\d+}")

@@ -11,6 +11,7 @@ import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
+import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
@@ -41,6 +42,7 @@ import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.NoSuchFileException;
 import java.time.Clock;
@@ -64,7 +66,6 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
-import org.springframework.web.multipart.MultipartFile;
 
 @Service
 public class JobService {
@@ -411,10 +412,15 @@ public class JobService {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (!posterId.equals(post.getPosterId())) {
-      boolean visible = viewable(mapper.findViewRow(jobId), new Viewer(posterId, false));
-      throw new BusinessException(visible ? ErrorCode.FORBIDDEN : ErrorCode.NOT_FOUND);
+      throw new BusinessException(nonOwnerError(mapper.findViewRow(jobId), posterId));
     }
     return post;
+  }
+
+  private ErrorCode nonOwnerError(JobViewRow row, Long posterId) {
+    return row != null && viewable(row, new Viewer(posterId, false))
+        ? ErrorCode.FORBIDDEN
+        : ErrorCode.NOT_FOUND;
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -560,18 +566,36 @@ public class JobService {
     return field.isAbsent() ? current : field.value();
   }
 
+  @Transactional(readOnly = true)
+  public void precheckAddFile(Long jobId, Long posterId) {
+    JobViewRow row = mapper.findViewRow(jobId);
+    if (row == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    if (!posterId.equals(row.posterId())) {
+      throw new BusinessException(nonOwnerError(row, posterId));
+    }
+    requireEditable(row.status(), jobId, false);
+    if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
+      throw new BusinessException(ErrorCode.FILE_INVALID);
+    }
+  }
+
   @Transactional
-  public JobFileItem addFile(Long jobId, Long posterId, MultipartFile file) {
+  public JobFileItem addFile(Long jobId, Long posterId, ValidatedFile file) {
     JobPost post = lockOwnedForUpdate(jobId, posterId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireEditable(post.getStatus(), jobId, false);
     if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
-    StoredFile stored = fileStorage.store(fileStorage.validate(file));
+    StoredFile stored = fileStorage.store(file);
     deleteStoredFileUnlessCommitted(stored.storedName());
     JobPostFile row = JobPostFile.of(jobId, stored, now);
     mapper.insertFile(row);
+    if (!file.hasThumbnail()) {
+      log.info("썸네일 없이 저장했습니다. fileId={}", row.getId());
+    }
     return new JobFileItem(
         row.getId(), stored.originalName(), stored.contentType(), stored.sizeBytes());
   }
@@ -608,14 +632,13 @@ public class JobService {
   @Transactional(readOnly = true)
   public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
     JobFileRow file = viewableFile(fileId, viewerId, admin);
-    return new JobFileContent(openStream(fileStorage.load(file.storedName())), file.contentType());
+    return openContent(file, fileStorage.load(file.storedName()));
   }
 
   @Transactional(readOnly = true)
   public JobFileContent openThumbnail(Long fileId, Long viewerId, boolean admin) {
     JobFileRow file = viewableFile(fileId, viewerId, admin);
-    return new JobFileContent(
-        openStream(fileStorage.loadThumbnail(file.storedName())), file.contentType());
+    return openContent(file, fileStorage.loadThumbnail(file.storedName()));
   }
 
   private JobFileRow viewableFile(Long fileId, Long viewerId, boolean admin) {
@@ -627,9 +650,12 @@ public class JobService {
     return file;
   }
 
-  private Resource openStream(Resource resource) {
+  private JobFileContent openContent(JobFileRow file, Resource resource) {
     try {
-      return new InputStreamResource(resource.getInputStream());
+      long length = resource.contentLength();
+      InputStream stream = resource.getInputStream();
+      String etag = "\"" + file.id() + "-" + length + "\"";
+      return new JobFileContent(new InputStreamResource(stream), file.contentType(), etag);
     } catch (NoSuchFileException | FileNotFoundException e) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     } catch (IOException e) {

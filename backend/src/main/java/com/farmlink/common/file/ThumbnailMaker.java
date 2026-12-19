@@ -4,8 +4,11 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.Iterator;
 import java.util.Optional;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
@@ -30,12 +33,49 @@ class ThumbnailMaker {
   private static final String PNG_TYPE = "image/png";
   private static final byte SOS_MARKER = (byte) 0xFF;
   private static final byte SOS_TYPE = (byte) 0xDA;
+  private static final int MAX_CONCURRENT = 2;
+  private static final Duration DEFAULT_WAIT = Duration.ofSeconds(10);
+  private static final String UNAVAILABLE = "썸네일을 만들지 못했습니다. 이유=차례 없음";
+
+  private final Semaphore permits = new Semaphore(MAX_CONCURRENT);
+  private final long waitMillis;
+
+  ThumbnailMaker() {
+    this(DEFAULT_WAIT);
+  }
+
+  ThumbnailMaker(Duration wait) {
+    this.waitMillis = Math.max(0, wait.toMillis());
+  }
 
   Optional<byte[]> make(byte[] content, String contentType) {
+    boolean acquired;
+    try {
+      acquired = permits.tryAcquire(waitMillis, TimeUnit.MILLISECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      log.info(UNAVAILABLE);
+      return Optional.empty();
+    }
+    if (!acquired) {
+      log.info(UNAVAILABLE);
+      return Optional.empty();
+    }
+    try {
+      return create(content, contentType);
+    } finally {
+      permits.release();
+    }
+  }
+
+  Optional<byte[]> create(byte[] content, String contentType) {
     try (ImageInputStream input =
         new MemoryCacheImageInputStream(new ByteArrayInputStream(content))) {
       Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
-      if (!readers.hasNext()) return Optional.empty();
+      if (!readers.hasNext()) {
+        log.info("썸네일을 만들지 못했습니다. 이유=읽기 실패");
+        return Optional.empty();
+      }
       ImageReader reader = readers.next();
       try {
         reader.setInput(input, true, !JPEG_TYPE.equals(contentType));
@@ -43,19 +83,22 @@ class ThumbnailMaker {
         int height = reader.getHeight(0);
         if (exceedsPixelLimit(width, height)
             || exceedsSideLimit(width, height)
-            || exceedsScanLimit(content, width, height, contentType)) return Optional.empty();
+            || exceedsScanLimit(content, width, height, contentType)) {
+          log.info("썸네일을 만들지 못했습니다. 이유=한도 초과");
+          return Optional.empty();
+        }
         Orientation orientation = orientationOf(reader, contentType);
         BufferedImage source = decode(reader, width, height);
         BufferedImage oriented = ExifFilterUtils.getFilterForOrientation(orientation).apply(source);
         return Optional.of(scale(oriented, contentType));
       } catch (IOException | RuntimeException e) {
-        log.info("썸네일을 만들지 못했습니다. {}", e.getClass().getSimpleName());
+        log.info("썸네일을 만들지 못했습니다. 이유=읽기 실패. {}", e.getClass().getSimpleName());
         return Optional.empty();
       } finally {
         reader.dispose();
       }
     } catch (IOException | RuntimeException e) {
-      log.info("썸네일을 만들지 못했습니다. {}", e.getClass().getSimpleName());
+      log.info("썸네일을 만들지 못했습니다. 이유=읽기 실패. {}", e.getClass().getSimpleName());
       return Optional.empty();
     }
   }

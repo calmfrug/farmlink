@@ -139,6 +139,80 @@ class LocalFileStorageThumbnailTest {
   }
 
   @Test
+  @DisplayName("EXIF 방향 6이 big-endian TIFF인 JPEG도 세로 썸네일로 회전한다")
+  void bigEndianExifOrientationIsApplied() throws Exception {
+    byte[] original = insertAfterFirstSegment(TestImages.jpeg(1200, 800), bigEndianExif(6));
+
+    StoredFile stored = storage.save(file("a.jpg", original));
+
+    BufferedImage image = read(dir.resolve(stored.storedName() + "-thumb"));
+    assertThat(image.getWidth()).isBetween(170, 171);
+    assertThat(image.getHeight()).isEqualTo(256);
+    int w = image.getWidth();
+    int h = image.getHeight();
+    assertColor(image, w / 4, h / 4, Color.BLUE);
+    assertColor(image, 3 * w / 4, h / 4, Color.RED);
+    assertColor(image, w / 4, 3 * h / 4, Color.WHITE);
+    assertColor(image, 3 * w / 4, 3 * h / 4, Color.GREEN);
+  }
+
+  private static byte[] bigEndianExif(int orientation) {
+    byte[] exif = {
+      'E',
+      'x',
+      'i',
+      'f',
+      0,
+      0,
+      'M',
+      'M',
+      0,
+      42,
+      0,
+      0,
+      0,
+      8,
+      0,
+      1,
+      0x01,
+      0x12,
+      0,
+      3,
+      0,
+      0,
+      0,
+      1,
+      0,
+      (byte) orientation,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    };
+    byte[] segment = new byte[4 + exif.length];
+    segment[0] = (byte) 0xFF;
+    segment[1] = (byte) 0xE1;
+    int length = exif.length + 2;
+    segment[2] = (byte) (length >>> 8);
+    segment[3] = (byte) length;
+    System.arraycopy(exif, 0, segment, 4, exif.length);
+    return segment;
+  }
+
+  private static byte[] insertAfterFirstSegment(byte[] jpeg, byte[] inserted) {
+    int i = 2;
+    int length = ((jpeg[i + 2] & 0xFF) << 8) | (jpeg[i + 3] & 0xFF);
+    int insertAt = i + 2 + length;
+    byte[] result = new byte[jpeg.length + inserted.length];
+    System.arraycopy(jpeg, 0, result, 0, insertAt);
+    System.arraycopy(inserted, 0, result, insertAt, inserted.length);
+    System.arraycopy(jpeg, insertAt, result, insertAt + inserted.length, jpeg.length - insertAt);
+    return result;
+  }
+
+  @Test
   @DisplayName("깨진 이미지는 원본만 저장되고 loadThumbnail은 원본을 준다")
   void brokenImageOnlyStoresOriginal() throws Exception {
     StoredFile stored = storage.save(file("a.png", ImageBytes.PNG));

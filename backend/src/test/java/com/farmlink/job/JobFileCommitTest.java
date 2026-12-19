@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -15,6 +16,9 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.farmlink.common.exception.BusinessException;
+import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.job.service.JobFileService;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -25,8 +29,15 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +52,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class JobFileCommitTest extends SpyBeansIntegrationTestBase {
 
@@ -49,15 +61,17 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired JobFileService jobFileService;
 
   private final ListAppender<ILoggingEvent> logs = new ListAppender<>();
+  private long posterId;
   private long jobId;
   private MockHttpSession poster;
 
   @BeforeEach
   void setUp() throws Exception {
     emptyUploadDir();
-    long posterId = MemberFixture.insert(jdbc, encoder, EMAIL, "USER", "ACTIVE");
+    posterId = MemberFixture.insert(jdbc, encoder, EMAIL, "USER", "ACTIVE");
     jobId =
         JobFixture.insert(
             jdbc,
@@ -77,6 +91,145 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
     jdbc.update("DELETE FROM member WHERE email = ?", EMAIL);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] validate는 활성 트랜잭션 없이 돈다")
+  void validateRunsWithoutTransaction() throws Exception {
+    AtomicBoolean active = new AtomicBoolean(true);
+    doAnswer(
+            invocation -> {
+              active.set(TransactionSynchronizationManager.isActualTransactionActive());
+              return invocation.callRealMethod();
+            })
+        .when(fileStorage)
+        .validate(any());
+
+    mockMvc.perform(uploadRequest()).andExpect(status().isCreated());
+
+    assertThat(active.get()).isFalse();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] validate와 잠금 사이에 공고가 HIDDEN이 되면 409이고 행과 디스크 파일이 없다")
+  void hiddenBetweenValidateAndLockIsConflict() throws Exception {
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              jdbc.update(
+                  "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '사진이 부족합니다.'"
+                      + " WHERE id = ?",
+                  jobId);
+              return result;
+            })
+        .when(fileStorage)
+        .validate(any());
+
+    mockMvc
+        .perform(uploadRequest())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(filesOf()).isZero();
+    assertThat(diskFiles()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] validate와 잠금 사이에 사진이 5장이 되면 400 FILE_INVALID이고 새 파일이 없다")
+  void fifthPhotoInsertedBetweenValidateAndLockIsInvalid() throws Exception {
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              for (int i = 0; i < 5; i++) {
+                JobFixture.insertFile(jdbc, jobId, UUID.randomUUID().toString());
+              }
+              return result;
+            })
+        .when(fileStorage)
+        .validate(any());
+
+    mockMvc
+        .perform(uploadRequest())
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("FILE_INVALID"));
+
+    assertThat(filesOf()).isEqualTo(5);
+    assertThat(diskFiles()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사진이 4장인 공고에 동시에 여러 장을 올려도 5장을 넘지 않고 실패한 파일이 디스크에 남지 않는다")
+  void concurrentUploadsNeverExceedFive() throws Exception {
+    for (int i = 0; i < 4; i++) {
+      JobFixture.insertFile(jdbc, jobId, UUID.randomUUID().toString());
+    }
+    int threads = 5;
+    CountDownLatch entered = new CountDownLatch(threads);
+    doAnswer(
+            invocation -> {
+              entered.countDown();
+              entered.await(5, TimeUnit.SECONDS);
+              return invocation.callRealMethod();
+            })
+        .when(fileStorage)
+        .validate(any());
+    ExecutorService pool = Executors.newFixedThreadPool(threads);
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<ErrorCode>> futures = new ArrayList<>();
+    try {
+      for (int i = 0; i < threads; i++) {
+        int index = i;
+        futures.add(
+            pool.submit(() -> {
+              start.await();
+              try {
+                jobFileService.addFile(
+                    jobId,
+                    posterId,
+                    new MockMultipartFile(
+                        "file", "p" + index + ".png", "image/png", ImageBytes.PNG));
+                return null;
+              } catch (BusinessException e) {
+                return e.errorCode();
+              }
+            }));
+      }
+      start.countDown();
+      int success = 0;
+      int invalid = 0;
+      for (Future<ErrorCode> future : futures) {
+        ErrorCode code = future.get(10, TimeUnit.SECONDS);
+        if (code == null) {
+          success++;
+        } else if (code == ErrorCode.FILE_INVALID) {
+          invalid++;
+        }
+      }
+
+      assertThat(success).isEqualTo(1);
+      assertThat(invalid).isEqualTo(threads - 1);
+      assertThat(filesOf()).isEqualTo(5);
+      assertThat(diskFiles()).isEqualTo(1);
+    } finally {
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 썸네일 없이 저장하면 INFO 로그에 사진 id가 남는다")
+  void logsFileIdWhenThumbnailIsMissing() throws Exception {
+    mockMvc.perform(uploadRequest()).andExpect(status().isCreated());
+    long fileId =
+        jdbc.queryForObject(
+            "SELECT id FROM job_post_file WHERE job_post_id = ?", Long.class, jobId);
+
+    assertThat(
+            logs.list.stream()
+                .filter(event -> event.getLevel() == Level.INFO)
+                .filter(event -> event.getLoggerName().startsWith("com.farmlink"))
+                .map(ILoggingEvent::getFormattedMessage)
+                .anyMatch(message -> message.contains("fileId=" + fileId)))
+        .isTrue();
   }
 
   @Test
