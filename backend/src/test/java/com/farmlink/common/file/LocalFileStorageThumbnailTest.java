@@ -219,6 +219,23 @@ class LocalFileStorageThumbnailTest {
   }
 
   @Test
+  @DisplayName("JPEG의 스캔이 100개를 넘으면 화소 수가 적어도 원본만 저장하고 100개는 썸네일을 만든다")
+  void scanCountLimitOnlySkipsOverLimit() throws Exception {
+    byte[] small = TestImages.progressiveJpeg(300, 200);
+    byte[] atLimit = repeatLastScan(small, 100 - scanCount(small));
+    byte[] overLimit = repeatLastScan(small, 101 - scanCount(small));
+    assertThat(scanCount(atLimit)).isEqualTo(100);
+    assertThat(scanCount(overLimit)).isEqualTo(101);
+
+    StoredFile allowed = storage.save(file("limit.jpg", atLimit));
+    StoredFile over = storage.save(file("over.jpg", overLimit));
+
+    assertThat(Files.exists(dir.resolve(allowed.storedName() + "-thumb"))).isTrue();
+    assertThat(Files.exists(dir.resolve(over.storedName()))).isTrue();
+    assertThat(Files.exists(dir.resolve(over.storedName() + "-thumb"))).isFalse();
+  }
+
+  @Test
   @DisplayName("원본 삭제가 IOException이어도 썸네일은 지우고 UncheckedIOException을 던진다")
   void originalDeleteFailureStillDeletesThumbnail() throws Exception {
     StoredFile stored = storage.save(file("a.jpg", TestImages.jpeg(1200, 800)));

@@ -22,6 +22,7 @@ class ThumbnailMaker {
   private static final Logger log = LoggerFactory.getLogger(ThumbnailMaker.class);
   private static final long MAX_PIXELS = 50_000_000L;
   private static final int MAX_DIMENSION = 20_000;
+  private static final int MAX_SCANS = 100;
   private static final long MAX_PIXEL_SCANS = 200_000_000L;
   private static final int MAX_SIDE = 256;
   private static final int MIN_DECODED_LONG_SIDE = MAX_SIDE * 2;
@@ -69,11 +70,8 @@ class ThumbnailMaker {
 
   static boolean exceedsScanLimit(byte[] content, int width, int height, String contentType) {
     if (!JPEG_TYPE.equals(contentType)) return false;
-    return exceedsPixelScanLimit(width, height, scanCount(content));
-  }
-
-  static boolean exceedsPixelScanLimit(int width, int height, int scanCount) {
-    return (long) width * height * scanCount > MAX_PIXEL_SCANS;
+    int scans = scanCount(content);
+    return scans > MAX_SCANS || (long) width * height * scans > MAX_PIXEL_SCANS;
   }
 
   private static int scanCount(byte[] content) {
