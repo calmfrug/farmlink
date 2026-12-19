@@ -12,6 +12,8 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.event.ContextClosedEvent;
+import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 
 public class PushOutboxSender {
@@ -27,6 +29,7 @@ public class PushOutboxSender {
   private final PushChannel channel;
   private final PushProperties properties;
   private final Clock clock;
+  private volatile boolean stopping;
 
   public PushOutboxSender(
       NotificationOutboxMapper outboxMapper,
@@ -41,16 +44,21 @@ public class PushOutboxSender {
     this.clock = clock;
   }
 
+  @EventListener(ContextClosedEvent.class)
+  public void stop() {
+    stopping = true;
+  }
+
   @Scheduled(
       fixedDelayString = "${farmlink.push.poll-ms}",
       initialDelayString = "${farmlink.push.poll-ms}")
   public void sendPending() {
     LocalDateTime now = now();
     long afterId = 0;
-    while (true) {
+    while (!shouldStop()) {
       List<Long> ids = outboxMapper.findDuePendingIds(now, afterId, BATCH_SIZE);
       for (Long id : ids) {
-        if (Thread.currentThread().isInterrupted()) {
+        if (shouldStop()) {
           return;
         }
         try {
@@ -59,11 +67,15 @@ public class PushOutboxSender {
           log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
         }
       }
-      if (Thread.currentThread().isInterrupted() || ids.size() < BATCH_SIZE) {
+      if (ids.size() < BATCH_SIZE) {
         return;
       }
       afterId = ids.get(ids.size() - 1);
     }
+  }
+
+  private boolean shouldStop() {
+    return stopping || Thread.currentThread().isInterrupted();
   }
 
   private void process(Long id) {
