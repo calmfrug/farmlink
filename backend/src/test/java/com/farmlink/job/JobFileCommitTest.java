@@ -19,6 +19,7 @@ import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.TestImages;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -90,6 +91,25 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-02] 업로드 INSERT 실패로 롤백되면 원본과 썸네일이 모두 지워진다")
+  void insertFailureRemovesStoredFileAndThumbnail() throws Exception {
+    doThrow(new IllegalStateException("insert 실패")).when(jobMapper).insertFile(any());
+
+    mockMvc
+        .perform(
+            withToken(
+                    multipart("/api/jobs/{id}/files", jobId)
+                        .file(
+                            new MockMultipartFile(
+                                "file", "a.jpg", "image/jpeg", TestImages.jpeg(1200, 800))))
+                .session(poster))
+        .andExpect(status().isInternalServerError());
+
+    assertThat(diskFiles()).isZero();
+    assertThat(filesOf()).isZero();
+  }
+
+  @Test
   @DisplayName("[JOB-02] 롤백 뒤 파일 삭제가 실패하면 원래 예외 응답이 그대로이고 WARN 로그가 남는다")
   void cleanupFailureKeepsOriginalResponseAndWarns() throws Exception {
     doThrow(new IllegalStateException("insert 실패")).when(jobMapper).insertFile(any());
@@ -108,6 +128,18 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[JOB-02] 사진 1장을 작성자가 삭제하면 204이고 행이 지워지고 커밋 뒤 디스크 파일이 지워진다")
   void deleteRemovesRowAndDiskFileAfterCommit() throws Exception {
     long fileId = storedFile();
+
+    mockMvc.perform(deleteRequest(fileId)).andExpect(status().isNoContent());
+
+    assertThat(filesOf()).isZero();
+    assertThat(diskFiles()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사진 1장을 작성자가 삭제하면 204이고 커밋 뒤 원본과 썸네일이 모두 지워진다")
+  void deleteRemovesOriginalAndThumbnailAfterCommit() throws Exception {
+    long fileId = storedFileWithThumbnail();
+    assertThat(diskFiles()).isEqualTo(2);
 
     mockMvc.perform(deleteRequest(fileId)).andExpect(status().isNoContent());
 
@@ -153,6 +185,13 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
   private long storedFile() throws IOException {
     String storedName = UUID.randomUUID().toString();
     Files.write(UPLOAD_DIR.resolve(storedName), ImageBytes.PNG);
+    return JobFixture.insertFile(jdbc, jobId, storedName);
+  }
+
+  private long storedFileWithThumbnail() throws IOException {
+    String storedName = UUID.randomUUID().toString();
+    Files.write(UPLOAD_DIR.resolve(storedName), ImageBytes.PNG);
+    Files.write(UPLOAD_DIR.resolve(storedName + "-thumb"), ImageBytes.PNG);
     return JobFixture.insertFile(jdbc, jobId, storedName);
   }
 

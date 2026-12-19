@@ -90,12 +90,12 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] (E-13) 사진 2장이 있는 공고를 삭제하면 커밋 뒤 디스크 파일 2개가 지워진다")
+  @DisplayName("[JOB-01] (E-13) 사진 2장이 있는 공고를 삭제하면 커밋 뒤 원본과 썸네일 4개가 지워진다")
   void removesDiskFilesAfterCommit() throws Exception {
     long id = job("OPEN");
     storedFile(id);
     storedFile(id);
-    assertThat(diskFiles()).isEqualTo(2);
+    assertThat(diskFiles()).isEqualTo(4);
 
     remove(id, poster).andExpect(status().isNoContent());
 
@@ -215,6 +215,7 @@ class JobDeleteApiTest extends SpyBeansIntegrationTestBase {
   private void storedFile(long jobId) throws IOException {
     String storedName = UUID.randomUUID().toString();
     Files.write(UPLOAD_DIR.resolve(storedName), ImageBytes.PNG);
+    Files.write(UPLOAD_DIR.resolve(storedName + "-thumb"), ImageBytes.PNG);
     JobFixture.insertFile(jdbc, jobId, storedName);
   }
 

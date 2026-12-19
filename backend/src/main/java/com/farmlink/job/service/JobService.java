@@ -607,12 +607,24 @@ public class JobService {
 
   @Transactional(readOnly = true)
   public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
+    JobFileRow file = viewableFile(fileId, viewerId, admin);
+    return new JobFileContent(openStream(fileStorage.load(file.storedName())), file.contentType());
+  }
+
+  @Transactional(readOnly = true)
+  public JobFileContent openThumbnail(Long fileId, Long viewerId, boolean admin) {
+    JobFileRow file = viewableFile(fileId, viewerId, admin);
+    return new JobFileContent(
+        openStream(fileStorage.loadThumbnail(file.storedName())), file.contentType());
+  }
+
+  private JobFileRow viewableFile(Long fileId, Long viewerId, boolean admin) {
     JobFileRow file = mapper.findFileRow(fileId);
     if (file == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     requireViewable(file.jobPostId(), new Viewer(viewerId, admin));
-    return new JobFileContent(openStream(fileStorage.load(file.storedName())), file.contentType());
+    return file;
   }
 
   private Resource openStream(Resource resource) {

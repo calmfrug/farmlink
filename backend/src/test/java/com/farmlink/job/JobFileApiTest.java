@@ -19,6 +19,9 @@ import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.TestImages;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -28,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -351,6 +355,78 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(get("/api/files/{id}", fileId))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 실제 JPEG 사진을 올린 뒤 썸네일을 조회하면 200 image/jpeg이고 긴 변이 256px이다")
+  void uploadedJpegHasThumbnail() throws Exception {
+    long id = job("OPEN");
+    upload(id, poster, "photo.jpg", TestImages.jpeg(1200, 800)).andExpect(status().isCreated());
+    long fileId =
+        jdbc.queryForObject("SELECT id FROM job_post_file WHERE job_post_id = ?", Long.class, id);
+
+    byte[] body =
+        mockMvc
+            .perform(get("/api/files/{id}/thumbnail", fileId))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Content-Type", "image/jpeg"))
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+    BufferedImage image = ImageIO.read(new ByteArrayInputStream(body));
+    assertThat(Math.max(image.getWidth(), image.getHeight())).isEqualTo(256);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 썸네일이 없는 기존 사진은 원본 바이트로 200이다")
+  void thumbnailFallsBackToOriginal() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Content-Type", "image/png"))
+        .andExpect(content().bytes(ImageBytes.PNG));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] HIDDEN 공고의 썸네일은 비로그인이 조회하면 404이고 작성자는 200이다")
+  void hiddenThumbnailIsOnlyForPoster() throws Exception {
+    long id = job("HIDDEN");
+    long fileId = storedPng(id);
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).session(poster))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(ImageBytes.PNG));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 없는 fileId의 썸네일을 조회하면 404 NOT_FOUND다")
+  void missingThumbnailFileIdIsNotFound() throws Exception {
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", Long.MAX_VALUE))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] job_post_file 행은 있고 디스크에 파일이 없는 사진의 썸네일은 404 NOT_FOUND다")
+  void thumbnailForFileMissingOnDiskIsNotFound() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    Files.delete(UPLOAD_DIR.resolve(storedNameOf(id)));
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }

@@ -41,6 +41,7 @@ class SecurityAccessRulesTest extends IntegrationTestBase {
         Arguments.of(HttpMethod.GET, "/api/jobs"),
         Arguments.of(HttpMethod.GET, "/api/jobs/12"),
         Arguments.of(HttpMethod.GET, "/api/files/7"),
+        Arguments.of(HttpMethod.GET, "/api/files/7/thumbnail"),
         Arguments.of(HttpMethod.GET, "/api/codes/REGION"),
         Arguments.of(HttpMethod.GET, "/api/auth/csrf"),
         Arguments.of(HttpMethod.POST, "/api/auth/signup"),

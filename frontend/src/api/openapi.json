@@ -5582,6 +5582,34 @@
         "tags" : [ "job-file-controller" ]
       }
     },
+    "/api/files/{fileId}/thumbnail" : {
+      "get" : {
+        "operationId" : "getThumbnail",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "fileId",
+          "required" : true,
+          "schema" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "format" : "binary",
+                  "type" : "string"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-file-controller" ]
+      }
+    },
     "/api/jobs" : {
       "get" : {
         "operationId" : "search_1",

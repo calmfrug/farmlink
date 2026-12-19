@@ -157,6 +157,10 @@ class JobBlindApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/files/{id}", fileId).session(stranger))
         .andExpect(status().isNotFound());
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).session(stranger))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
 
     assertThat(count("job_application")).isZero();
     assertThat(count("job_question")).isZero();

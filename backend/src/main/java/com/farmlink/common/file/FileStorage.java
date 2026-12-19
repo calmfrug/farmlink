@@ -17,6 +17,8 @@ public interface FileStorage {
   /** 저장 이름으로 읽는다. 없거나 업로드 디렉터리 밖이면 404 NOT_FOUND. */
   Resource load(String storedName);
 
+  Resource loadThumbnail(String storedName);
+
   /** 저장 이름으로 지운다. 없거나 업로드 디렉터리 밖이면 아무것도 하지 않는다. */
   void delete(String storedName);
 }

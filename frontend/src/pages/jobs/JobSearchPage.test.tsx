@@ -177,12 +177,12 @@ describe('일자리 찾기 /jobs', () => {
     expect(item.getByText('우수')).toBeVisible();
   });
 
-  it('[JOB-03] Given thumbnailFileId가 있는 공고, When 렌더, Then 그 행에 /api/files/{id} 이미지가 있고 대체 글이 빈 값이다', async () => {
+  it('[JOB-03] Given thumbnailFileId가 있는 공고, When 렌더, Then 그 행에 /api/files/{id}/thumbnail 이미지가 있고 대체 글이 빈 값이다', async () => {
     enter('/jobs');
 
     const image = (await card(JOB.title)).querySelector('img');
 
-    expect(image).toHaveAttribute('src', '/api/files/55');
+    expect(image).toHaveAttribute('src', '/api/files/55/thumbnail');
     expect(image).toHaveAttribute('alt', '');
   });
 

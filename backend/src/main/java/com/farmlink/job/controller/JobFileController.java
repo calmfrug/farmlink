@@ -23,10 +23,24 @@ public class JobFileController {
   @GetMapping("/api/files/{fileId:\\d+}")
   ResponseEntity<Resource> get(
       @PathVariable Long fileId, @AuthenticationPrincipal LoginMember login) {
-    JobFileContent file =
-        login == null
-            ? jobService.openFile(fileId, null, false)
-            : jobService.openFile(fileId, login.id(), "ADMIN".equals(login.memberType()));
+    return response(jobService.openFile(fileId, viewerId(login), isAdmin(login)));
+  }
+
+  @GetMapping("/api/files/{fileId:\\d+}/thumbnail")
+  ResponseEntity<Resource> getThumbnail(
+      @PathVariable Long fileId, @AuthenticationPrincipal LoginMember login) {
+    return response(jobService.openThumbnail(fileId, viewerId(login), isAdmin(login)));
+  }
+
+  private static Long viewerId(LoginMember login) {
+    return login == null ? null : login.id();
+  }
+
+  private static boolean isAdmin(LoginMember login) {
+    return login != null && "ADMIN".equals(login.memberType());
+  }
+
+  private static ResponseEntity<Resource> response(JobFileContent file) {
     return ResponseEntity.ok()
         .contentType(MediaType.parseMediaType(file.contentType()))
         .body(file.resource());
