@@ -17,6 +17,7 @@
     WHERE status = 'PENDING'
       AND send_after &lt;= #{now}
       AND next_attempt_at &lt;= #{now}
+      AND id &gt; #{afterId}
     ORDER BY id ASC
     LIMIT #{limit}
   </select>

@@ -15,7 +15,8 @@ public interface NotificationOutboxMapper {
 
   void insertAll(@Param("rows") List<NotificationOutboxRow> rows);
 
-  List<Long> findDuePendingIds(@Param("now") LocalDateTime now, @Param("limit") int limit);
+  List<Long> findDuePendingIds(
+      @Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
 
   NotificationOutboxSendRow findSendRow(@Param("id") Long id);
 
