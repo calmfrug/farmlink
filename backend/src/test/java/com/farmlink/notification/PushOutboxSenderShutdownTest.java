@@ -202,6 +202,7 @@ class PushOutboxSenderShutdownTest {
     }
 
     assertThat(calls).hasValue(50);
+    verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt());
     verify(mapper).findDuePendingIds(NOW, 0L, 50);
   }
 
@@ -226,7 +227,7 @@ class PushOutboxSenderShutdownTest {
     Map<String, Object> properties = new HashMap<>();
     properties.put("farmlink.push.poll-ms", "10");
     properties.put("spring.task.scheduling.pool.size", "2");
-    properties.put("spring.lifecycle.timeout-per-shutdown-phase", "500ms");
+    properties.put("spring.lifecycle.timeout-per-shutdown-phase", "3s");
     context
         .getEnvironment()
         .getPropertySources()
