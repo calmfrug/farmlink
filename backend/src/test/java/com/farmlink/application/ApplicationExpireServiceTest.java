@@ -1,7 +1,9 @@
 package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
@@ -109,7 +111,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-07] (E-31) expireUnanswered는 후보 공고를 id 오름차순으로 모두 잠근 뒤 지원 id와 공고 id 순서가 엇갈리고 입력 목록 순서가 뒤섞여도 지원 행을 id 오름차순으로 한 행씩 잠근다")
+      "[APP-07] (E-31) expireUnanswered는 후보 공고를 id 오름차순 목록으로 한 번에 잠그고 그 뒤 지원을 id 오름차순 목록으로 한 번에 잠근 뒤 빈자리를 읽으며 입력 목록 순서가 뒤섞여도 순서를 지키고 한 행씩 잠그지 않는다")
   void locksJobsThenApplicationsInIdOrder() {
     long poster = MemberFixture.insert(jdbc, encoder, "exp-poster@farm.com", "USER", "ACTIVE");
     long worker = MemberFixture.insert(jdbc, encoder, "exp-worker@farm.com", "USER", "ACTIVE");
@@ -126,10 +128,58 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
     service.expireUnanswered(targets);
 
     InOrder inOrder = Mockito.inOrder(jobMapper, spied);
-    inOrder.verify(jobMapper).findPostForUpdate(lowJob);
-    inOrder.verify(jobMapper).findPostForUpdate(highJob);
-    inOrder.verify(spied).findByIdForUpdate(onHighJob);
-    inOrder.verify(spied).findByIdForUpdate(onLowJob);
+    inOrder.verify(jobMapper).findPostsForUpdate(List.of(lowJob, highJob));
+    inOrder.verify(spied).findByIdsForUpdate(List.of(onHighJob, onLowJob));
+    inOrder.verify(spied).findIdsWithFullDate(List.of(onHighJob, onLowJob));
+    verify(jobMapper, never()).findPostForUpdate(any());
+    verify(spied, never()).findByIdForUpdate(any());
+    verify(spied, never()).findWorkDates(any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] (E-31) 같은 공고에 지원이 둘 이상인 묶음에서 expireUnanswered는 공고 id를 중복 없이 한 번만 잠그고 지원을 모두 취소한다")
+  void locksSharedJobOnceAndCancelsAll() {
+    long poster =
+        MemberFixture.insert(jdbc, encoder, "exp-share-poster@farm.com", "USER", "ACTIVE");
+    long worker =
+        MemberFixture.insert(jdbc, encoder, "exp-share-worker@farm.com", "USER", "ACTIVE");
+    long otherWorker =
+        MemberFixture.insert(jdbc, encoder, "exp-share-other@farm.com", "USER", "ACTIVE");
+    long job = JobFixture.insert(jdbc, poster, "OPEN");
+    long first = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", LONG_AGO);
+    long second = ApplicationFixture.insert(jdbc, job, otherWorker, "APPLIED", LONG_AGO);
+    ApplicationService service = service(mapper, mock(NotificationService.class));
+
+    List<Long> expired = service.expireUnanswered(service.findExpireTargets(TARGET));
+
+    assertThat(expired).containsExactly(first, second);
+    assertThat(status(first)).isEqualTo("CANCELED");
+    assertThat(status(second)).isEqualTo("CANCELED");
+    verify(jobMapper).findPostsForUpdate(List.of(job));
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] (E-31) 잠근 뒤 모두 건너뛸 묶음이면 expireUnanswered는 취소하지 않고 알림 초안도 넘기지 않으며 빈 목록을 돌려준다")
+  void skipsAllWithoutCancel() {
+    long poster = MemberFixture.insert(jdbc, encoder, "exp-skip-poster@farm.com", "USER", "ACTIVE");
+    long worker = MemberFixture.insert(jdbc, encoder, "exp-skip-worker@farm.com", "USER", "ACTIVE");
+    long job = JobFixture.insert(jdbc, poster, "OPEN");
+    long application = ApplicationFixture.insert(jdbc, job, worker, "APPLIED", LONG_AGO);
+    ApplicationMapper spied = Mockito.spy(mapper);
+    NotificationService notifications = mock(NotificationService.class);
+    ApplicationService service = service(spied, notifications);
+    List<ExpirableApplication> targets = service.findExpireTargets(TARGET);
+    jdbc.update("UPDATE job_application SET status = 'ACCEPTED' WHERE id = ?", application);
+
+    List<Long> expired = service.expireUnanswered(targets);
+
+    assertThat(expired).isEmpty();
+    assertThat(status(application)).isEqualTo("ACCEPTED");
+    verify(spied, never()).cancel(any(), any(), any(), any());
+    verify(notifications).notifyEach(NotificationType.APPLICATION_EXPIRED, List.of());
+    verifyNoMoreInteractions(notifications);
   }
 
   @Test

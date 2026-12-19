@@ -243,19 +243,30 @@
     FOR UPDATE
   </select>
 
+  <sql id="postColumns">
+    id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
+    longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
+    last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
+  </sql>
+
   <select id="findPostForUpdate" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
-           longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
-           last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
+    SELECT <include refid="postColumns"/>
     FROM job_post
     WHERE id = #{id}
     FOR UPDATE
   </select>
 
+  <select id="findPostsForUpdate" resultType="com.farmlink.job.domain.JobPost">
+    SELECT <include refid="postColumns"/>
+    FROM job_post
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">
-    SELECT id, poster_id, title, region_code, crop_code, work_type_code, address, latitude,
-           longitude, start_time, headcount, daily_wage, description, work_detail, first_work_date,
-           last_work_date, status, created_at, updated_at, blinded_at, blind_cleared_at
+    SELECT <include refid="postColumns"/>
     FROM job_post
     WHERE id = #{id}
     FOR SHARE

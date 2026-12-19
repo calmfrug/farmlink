@@ -536,6 +536,55 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(notifications(worker)).hasSize(count);
   }
 
+  @Test
+  @DisplayName(
+      "[APP-07] (E-31) 여러 작업자의 지원을 만료하면 지원마다 APPLICATION_EXPIRED 알림이 한 건이고 notification_outbox는 알림마다 정확히 한 행으로 notification_id·member_id·type이 자기 알림과 같다")
+  void outboxRowsMatchNotifications() {
+    long firstJob = job("OPEN", TARGET.plusDays(2));
+    long secondJob = job("OPEN", TARGET.plusDays(2));
+    long thirdJob = job("OPEN", TARGET.plusDays(2));
+    long first = ApplicationFixture.insert(jdbc, firstJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long second =
+        ApplicationFixture.insert(jdbc, secondJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long third =
+        ApplicationFixture.insert(jdbc, thirdJob, otherWorker, "APPLIED", DEADLINE_APPLIED_AT);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<Map<String, Object>> notifications =
+        jdbc.queryForList(
+            "SELECT id, member_id, type, application_id FROM notification"
+                + " WHERE type = 'APPLICATION_EXPIRED' ORDER BY id");
+    assertThat(notifications).hasSize(3);
+    assertThat(notifications)
+        .extracting(row ->
+            Map.of("application_id", row.get("application_id"), "member_id", row.get("member_id")))
+        .containsExactly(
+            Map.of("application_id", first, "member_id", worker),
+            Map.of("application_id", second, "member_id", worker),
+            Map.of("application_id", third, "member_id", otherWorker));
+    List<Map<String, Object>> outboxes =
+        jdbc.queryForList(
+            "SELECT notification_id, member_id, type FROM notification_outbox ORDER BY id");
+    assertThat(outboxes).hasSize(3);
+    assertThat(outboxes)
+        .extracting(row -> row.get("notification_id"))
+        .doesNotHaveDuplicates()
+        .containsExactlyInAnyOrderElementsOf(
+            notifications.stream().map(row -> row.get("id")).toList());
+    for (Map<String, Object> outbox : outboxes) {
+      Map<String, Object> notification =
+          notifications.stream()
+              .filter(row -> row.get("id").equals(outbox.get("notification_id")))
+              .findFirst()
+              .orElseThrow();
+      assertThat(outbox)
+          .containsEntry("member_id", notification.get("member_id"))
+          .containsEntry("type", notification.get("type"));
+    }
+  }
+
   private ApplicationService spiedApplicationService() {
     return AopTestUtils.getUltimateTargetObject(applicationService);
   }

@@ -58,6 +58,10 @@ public interface ApplicationMapper {
 
   JobApplication findByIdForUpdate(@Param("id") Long id);
 
+  List<JobApplication> findByIdsForUpdate(@Param("ids") Collection<Long> ids);
+
+  List<Long> findIdsWithFullDate(@Param("ids") Collection<Long> ids);
+
   List<JobApplication> findActiveByJob(@Param("jobId") Long jobId);
 
   List<JobApplication> findActiveByJobForUpdate(@Param("jobId") Long jobId);
