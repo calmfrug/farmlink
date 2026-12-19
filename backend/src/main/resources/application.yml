@@ -7,6 +7,8 @@ spring:
     password: ${DB_PASSWORD:}
     hikari:
       transaction-isolation: TRANSACTION_READ_COMMITTED
+      data-source-properties:
+        useLocalSessionState: true
   servlet:
     multipart:
       max-file-size: 5MB
