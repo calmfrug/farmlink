@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -346,6 +347,16 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             assertThat(status(id)).isEqualTo("PENDING");
             assertThat(attemptCount(id)).isZero();
           });
+
+      jdbc.execute("DROP TRIGGER " + trigger);
+      sender.sendPending();
+
+      assertThat(sends).hasValue(60);
+      assertThat(outboxIds)
+          .allSatisfy(id -> {
+            assertThat(status(id)).isEqualTo("SENT");
+            assertThat(attemptCount(id)).isEqualTo(1);
+          });
     } finally {
       jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
     }
@@ -403,6 +414,35 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     } finally {
       jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
     }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 5번 시도하고 결과를 쓰지 못한 행은 그 뒤 구독이 없어져도 SKIPPED가 아니라 FAILED다")
+  void exhaustedRowBecomesFailedEvenWhenSubscriptionIsGone() {
+    long memberId = insertMember("exhausted-no-sub", "ACTIVE");
+    long outboxId = insertOutbox(insertNotification(memberId, "결과 미확인"), memberId, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET attempt_count = 5 WHERE id = ?", outboxId);
+
+    scheduledSender.sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(lastError(outboxId)).isEqualTo("결과 미확인");
+    assertThat(attemptCount(outboxId)).isEqualTo(5);
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @ValueSource(strings = {"SENT", "SKIPPED", "FAILED"})
+  @DisplayName("[NOT-04] PENDING이 아닌 행에는 시도를 기록하지 않는다")
+  void doesNotRecordAttemptWhenRowIsNotPending(String finishedStatus) {
+    long memberId = insertMember("record-" + finishedStatus, "ACTIVE");
+    long outboxId = insertOutbox(insertNotification(memberId, "끝난 행"), memberId, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET status = ? WHERE id = ?", finishedStatus, outboxId);
+
+    int updated = outboxMapper.recordAttempt(outboxId, 1, T0.plusMinutes(1));
+
+    assertThat(updated).isZero();
+    assertThat(attemptCount(outboxId)).isZero();
+    assertThat(nextAttemptAt(outboxId)).isEqualTo(T0);
   }
 
   @Test

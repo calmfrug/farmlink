@@ -91,6 +91,10 @@ public class PushOutboxSender {
     if (row == null || !"PENDING".equals(row.status())) {
       return;
     }
+    if (row.attemptCount() >= maxAttempts()) {
+      outboxMapper.markFailed(id, UNKNOWN_RESULT);
+      return;
+    }
     if (row.message() == null || !"ACTIVE".equals(row.memberStatus())) {
       outboxMapper.markSkipped(id, now());
       return;
@@ -102,10 +106,6 @@ public class PushOutboxSender {
     List<PushTarget> targets = subscriptionService.subscriptions(row.memberId());
     if (targets.isEmpty()) {
       outboxMapper.markSkipped(id, now());
-      return;
-    }
-    if (row.attemptCount() >= maxAttempts()) {
-      outboxMapper.markFailed(id, UNKNOWN_RESULT);
       return;
     }
     int attempt = row.attemptCount() + 1;
