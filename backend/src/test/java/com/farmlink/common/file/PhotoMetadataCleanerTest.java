@@ -14,11 +14,20 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Random;
 import java.util.zip.CRC32;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageTypeSpecifier;
+import javax.imageio.ImageWriter;
+import javax.imageio.metadata.IIOMetadata;
+import javax.imageio.metadata.IIOMetadataNode;
+import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.w3c.dom.Element;
+import org.w3c.dom.NodeList;
 
 class PhotoMetadataCleanerTest {
 
@@ -168,13 +177,16 @@ class PhotoMetadataCleanerTest {
   }
 
   @Test
-  @DisplayName("JFIF·ICC·Adobe 없이 EXIF 방향 1만 있는 빨강 계열 JPEG도 정리 전후 화소가 같다")
+  @DisplayName("JFIF·ICC·Adobe 없이 EXIF 방향 1만 있는 4:4:4 빨강 계열 JPEG도 정리 전후 화소가 같다")
   void exifOnlyRedJpegKeepsPixels() throws Exception {
     byte[] original =
         insert(
-            stripJfif(redTonesJpeg()),
+            stripJfif(fullChromaRedJpeg()),
             2,
             app1(orientationExifSegment(1, true, "GPS-SECRET-MARKER")));
+    int frame = indexOf(original, new byte[] {(byte) 0xFF, (byte) 0xC0});
+    assertThat(new byte[] {original[frame + 11], original[frame + 14], original[frame + 17]})
+        .containsOnly(0x11);
     assertThat(contains(original, "JFIF\0".getBytes(StandardCharsets.US_ASCII))).isFalse();
     assertThat(contains(original, "ICC_PROFILE\0".getBytes(StandardCharsets.US_ASCII))).isFalse();
     assertThat(contains(original, "Adobe".getBytes(StandardCharsets.US_ASCII))).isFalse();
@@ -331,14 +343,36 @@ class PhotoMetadataCleanerTest {
     return result;
   }
 
-  private static byte[] redTonesJpeg() {
+  private static byte[] fullChromaRedJpeg() throws IOException {
     BufferedImage image = new BufferedImage(64, 48, BufferedImage.TYPE_INT_RGB);
     for (int y = 0; y < image.getHeight(); y++) {
       for (int x = 0; x < image.getWidth(); x++) {
         image.setRGB(x, y, new java.awt.Color(150 + x, 10 + y, 10 + (x + y) / 2).getRGB());
       }
     }
-    return TestImages.encode(image, "jpg");
+    ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
+    try {
+      IIOMetadata metadata =
+          writer.getDefaultImageMetadata(
+              new ImageTypeSpecifier(image), writer.getDefaultWriteParam());
+      String format = metadata.getNativeMetadataFormatName();
+      IIOMetadataNode root = (IIOMetadataNode) metadata.getAsTree(format);
+      NodeList components = root.getElementsByTagName("componentSpec");
+      for (int i = 0; i < components.getLength(); i++) {
+        Element component = (Element) components.item(i);
+        component.setAttribute("HsamplingFactor", "1");
+        component.setAttribute("VsamplingFactor", "1");
+      }
+      metadata.setFromTree(format, root);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      try (ImageOutputStream output = new MemoryCacheImageOutputStream(out)) {
+        writer.setOutput(output);
+        writer.write(null, new IIOImage(image, null, metadata), null);
+      }
+      return out.toByteArray();
+    } finally {
+      writer.dispose();
+    }
   }
 
   private static byte[] corrupt(byte[] photo, int signatureLength, Random random) {
