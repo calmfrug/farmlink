@@ -24,16 +24,17 @@ public interface NotificationOutboxMapper {
 
   int markSkipped(@Param("id") Long id, @Param("sentAt") LocalDateTime sentAt);
 
-  int markRetry(
+  int recordAttempt(
       @Param("id") Long id,
       @Param("attemptCount") int attemptCount,
+      @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
+
+  int markRetry(
+      @Param("id") Long id,
       @Param("nextAttemptAt") LocalDateTime nextAttemptAt,
       @Param("lastError") String lastError);
 
-  int markFailed(
-      @Param("id") Long id,
-      @Param("attemptCount") int attemptCount,
-      @Param("lastError") String lastError);
+  int markFailed(@Param("id") Long id, @Param("lastError") String lastError);
 
   OutboxSummary summary();
 

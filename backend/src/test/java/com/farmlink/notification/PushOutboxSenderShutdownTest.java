@@ -90,7 +90,7 @@ class PushOutboxSenderShutdownTest {
 
       assertThat(channelCalls).hasValue(1);
       verify(mapper).markSent(any(), any());
-      verify(mapper, never()).markRetry(anyLong(), anyInt(), any(), any());
+      verify(mapper, never()).markRetry(anyLong(), any(), any());
       assertThat(interrupts).hasValue(0);
     } finally {
       context.close();
@@ -131,7 +131,7 @@ class PushOutboxSenderShutdownTest {
       assertThat(channelCalls).hasValue(2);
       assertThat(sentEndpoints).containsExactlyInAnyOrder(first.endpoint(), second.endpoint());
       verify(mapper).markSent(any(), any());
-      verify(mapper, never()).markRetry(anyLong(), anyInt(), any(), any());
+      verify(mapper, never()).markRetry(anyLong(), any(), any());
     } finally {
       context.close();
     }
@@ -206,6 +206,32 @@ class PushOutboxSenderShutdownTest {
     verify(mapper).findDuePendingIds(NOW, 0L, 50);
   }
 
+  @Test
+  @DisplayName("[NOT-04] 조회 뒤 시도 기록 전에 행이 PENDING이 아니게 바뀌면 보내지 않는다")
+  void doesNotSendWhenAttemptRecordAffectsNoRows() {
+    NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
+    PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
+    when(mapper.findDuePendingIds(NOW, 0L, 50)).thenReturn(List.of(1L));
+    stubRow(mapper, subscriptionService, List.of(TARGET));
+    when(mapper.recordAttempt(anyLong(), anyInt(), any())).thenReturn(0);
+    AtomicInteger channelCalls = new AtomicInteger();
+    PushChannel channel =
+        (target, message) -> {
+          channelCalls.incrementAndGet();
+          return PushResult.sent();
+        };
+    PushOutboxSender sender =
+        new PushOutboxSender(mapper, subscriptionService, channel, PROPERTIES, CLOCK);
+
+    sender.sendPending();
+
+    assertThat(channelCalls).hasValue(0);
+    verify(mapper, never()).markSent(any(), any());
+    verify(mapper, never()).markSkipped(any(), any());
+    verify(mapper, never()).markRetry(anyLong(), any(), any());
+    verify(mapper, never()).markFailed(anyLong(), any());
+  }
+
   private static void stubRow(
       NotificationOutboxMapper mapper,
       PushSubscriptionService subscriptionService,
@@ -214,6 +240,7 @@ class PushOutboxSenderShutdownTest {
         .thenAnswer(invocation ->
             new NotificationOutboxSendRow(
                 invocation.getArgument(0), 1L, 1L, "PENDING", 0, "문구", "ACTIVE"));
+    when(mapper.recordAttempt(anyLong(), anyInt(), any())).thenReturn(1);
     when(subscriptionService.isPushEnabled(1L)).thenReturn(true);
     when(subscriptionService.subscriptions(1L)).thenReturn(targets);
   }

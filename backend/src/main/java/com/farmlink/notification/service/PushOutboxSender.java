@@ -24,6 +24,7 @@ public class PushOutboxSender {
   private static final int MAX_ERROR_LENGTH = 100;
   private static final String TITLE = "farmlink";
   private static final String URL = "/my/notifications";
+  private static final String UNKNOWN_RESULT = "결과 미확인";
 
   private final NotificationOutboxMapper outboxMapper;
   private final PushSubscriptionService subscriptionService;
@@ -103,11 +104,20 @@ public class PushOutboxSender {
       outboxMapper.markSkipped(id, now());
       return;
     }
+    if (row.attemptCount() >= maxAttempts()) {
+      outboxMapper.markFailed(id, UNKNOWN_RESULT);
+      return;
+    }
+    int attempt = row.attemptCount() + 1;
+    LocalDateTime nextAttemptAt = now().plusMinutes(retryMinutes(attempt));
+    if (outboxMapper.recordAttempt(id, attempt, nextAttemptAt) != 1) {
+      return;
+    }
     PushMessage message =
         new PushMessage(TITLE, row.message(), "notification-" + row.notificationId(), URL);
     boolean sent = false;
     boolean retry = false;
-    boolean answered = false;
+    boolean deliveredOrGone = false;
     String lastError = null;
     for (PushTarget target : targets) {
       PushResult result = send(target, message);
@@ -116,19 +126,19 @@ public class PushOutboxSender {
       }
       if (result.outcome() == PushResult.Outcome.SENT) {
         sent = true;
-        answered = true;
+        deliveredOrGone = true;
       } else if (result.outcome() == PushResult.Outcome.GONE) {
         subscriptionService.unsubscribe(row.memberId(), target.endpoint());
-        answered = true;
+        deliveredOrGone = true;
       } else {
         retry = true;
         lastError = result.error();
       }
     }
-    consecutiveFailures = answered ? 0 : consecutiveFailures + 1;
+    consecutiveFailures = deliveredOrGone ? 0 : consecutiveFailures + 1;
     LocalDateTime writtenAt = now();
     if (retry) {
-      handleRetry(row, writtenAt, lastError);
+      handleRetry(row, attempt, writtenAt, lastError);
       return;
     }
     if (sent) {
@@ -146,15 +156,24 @@ public class PushOutboxSender {
     }
   }
 
-  private void handleRetry(NotificationOutboxSendRow row, LocalDateTime now, String lastError) {
-    int attempt = row.attemptCount() + 1;
+  private void handleRetry(
+      NotificationOutboxSendRow row, int attempt, LocalDateTime now, String lastError) {
     String error = truncate(lastError);
-    if (attempt >= properties.retryMinutes().size() + 1) {
-      outboxMapper.markFailed(row.id(), attempt, error);
+    if (attempt >= maxAttempts()) {
+      outboxMapper.markFailed(row.id(), error);
       return;
     }
-    LocalDateTime nextAttemptAt = now.plusMinutes(properties.retryMinutes().get(attempt - 1));
-    outboxMapper.markRetry(row.id(), attempt, nextAttemptAt, error);
+    LocalDateTime nextAttemptAt = now.plusMinutes(retryMinutes(attempt));
+    outboxMapper.markRetry(row.id(), nextAttemptAt, error);
+  }
+
+  private int maxAttempts() {
+    return properties.retryMinutes().size() + 1;
+  }
+
+  private int retryMinutes(int attempt) {
+    List<Integer> retryMinutes = properties.retryMinutes();
+    return retryMinutes.get(Math.min(attempt, retryMinutes.size()) - 1);
   }
 
   private static String truncate(String value) {
