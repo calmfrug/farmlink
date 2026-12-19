@@ -58,7 +58,6 @@ public class PushOutboxSender {
   public void sendPending() {
     LocalDateTime now = now();
     long afterId = 0;
-    consecutiveFailures = 0;
     while (!shouldStop()) {
       List<Long> ids = outboxMapper.findDuePendingIds(now, afterId, BATCH_SIZE);
       for (Long id : ids) {
@@ -71,7 +70,8 @@ public class PushOutboxSender {
           log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
         }
         if (consecutiveFailures >= MAX_CONSECUTIVE_FAILURES) {
-          log.warn("연속 일시 실패 {}건으로 이번 주기 발송을 멈춥니다", MAX_CONSECUTIVE_FAILURES);
+          log.warn("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
+          consecutiveFailures = MAX_CONSECUTIVE_FAILURES - 1;
           return;
         }
       }
