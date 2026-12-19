@@ -21,10 +21,14 @@ class ThumbnailMaker {
 
   private static final Logger log = LoggerFactory.getLogger(ThumbnailMaker.class);
   private static final long MAX_PIXELS = 50_000_000L;
+  private static final int MAX_DIMENSION = 20_000;
+  private static final long MAX_PIXEL_SCANS = 200_000_000L;
   private static final int MAX_SIDE = 256;
   private static final int MIN_DECODED_LONG_SIDE = MAX_SIDE * 2;
   private static final String JPEG_TYPE = "image/jpeg";
   private static final String PNG_TYPE = "image/png";
+  private static final byte SOS_MARKER = (byte) 0xFF;
+  private static final byte SOS_TYPE = (byte) 0xDA;
 
   Optional<byte[]> make(byte[] content, String contentType) {
     try (ImageInputStream input =
@@ -33,10 +37,12 @@ class ThumbnailMaker {
       if (!readers.hasNext()) return Optional.empty();
       ImageReader reader = readers.next();
       try {
-        reader.setInput(input, true, true);
+        reader.setInput(input, true, !JPEG_TYPE.equals(contentType));
         int width = reader.getWidth(0);
         int height = reader.getHeight(0);
-        if (exceedsPixelLimit(width, height)) return Optional.empty();
+        if (exceedsPixelLimit(width, height)
+            || exceedsSideLimit(width, height)
+            || exceedsScanLimit(content, width, height, contentType)) return Optional.empty();
         Orientation orientation = orientationOf(reader, contentType);
         BufferedImage source = decode(reader, width, height);
         BufferedImage oriented = ExifFilterUtils.getFilterForOrientation(orientation).apply(source);
@@ -55,6 +61,27 @@ class ThumbnailMaker {
 
   static boolean exceedsPixelLimit(int width, int height) {
     return (long) width * height > MAX_PIXELS;
+  }
+
+  static boolean exceedsSideLimit(int width, int height) {
+    return width > MAX_DIMENSION || height > MAX_DIMENSION;
+  }
+
+  static boolean exceedsScanLimit(byte[] content, int width, int height, String contentType) {
+    if (!JPEG_TYPE.equals(contentType)) return false;
+    return exceedsPixelScanLimit(width, height, scanCount(content));
+  }
+
+  static boolean exceedsPixelScanLimit(int width, int height, int scanCount) {
+    return (long) width * height * scanCount > MAX_PIXEL_SCANS;
+  }
+
+  private static int scanCount(byte[] content) {
+    int count = 0;
+    for (int i = 0; i + 1 < content.length; i++) {
+      if (content[i] == SOS_MARKER && content[i + 1] == SOS_TYPE) count++;
+    }
+    return count;
   }
 
   private static Orientation orientationOf(ImageReader reader, String contentType)

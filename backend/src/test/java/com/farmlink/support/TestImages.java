@@ -6,7 +6,12 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import javax.imageio.stream.MemoryCacheImageOutputStream;
 
 public final class TestImages {
 
@@ -31,6 +36,25 @@ public final class TestImages {
 
   public static byte[] jpegWithOrientation(int width, int height, int orientation) {
     return insertExifOrientation(jpeg(width, height), orientation);
+  }
+
+  public static byte[] progressiveJpeg(int width, int height) {
+    BufferedImage image = quadrants(width, height, BufferedImage.TYPE_INT_RGB);
+    ImageWriter writer = ImageIO.getImageWritersByFormatName("jpg").next();
+    try {
+      ImageWriteParam param = writer.getDefaultWriteParam();
+      param.setProgressiveMode(ImageWriteParam.MODE_DEFAULT);
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      try (ImageOutputStream ios = new MemoryCacheImageOutputStream(out)) {
+        writer.setOutput(ios);
+        writer.write(null, new IIOImage(image, null, null), param);
+      }
+      return out.toByteArray();
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    } finally {
+      writer.dispose();
+    }
   }
 
   public static byte[] encode(BufferedImage image, String format) {

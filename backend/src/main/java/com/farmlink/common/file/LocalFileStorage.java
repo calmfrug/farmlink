@@ -117,11 +117,9 @@ public class LocalFileStorage implements FileStorage {
 
   @Override
   public Resource loadThumbnail(String storedName) {
-    if (storedName != null) {
-      Path thumbnail = resolveInside(storedName + THUMBNAIL_SUFFIX);
-      if (thumbnail != null && Files.isRegularFile(thumbnail, LinkOption.NOFOLLOW_LINKS)) {
-        return new FileSystemResource(thumbnail);
-      }
+    Path thumbnail = resolveThumbnail(storedName);
+    if (thumbnail != null && Files.isRegularFile(thumbnail, LinkOption.NOFOLLOW_LINKS)) {
+      return new FileSystemResource(thumbnail);
     }
     return load(storedName);
   }
@@ -130,13 +128,14 @@ public class LocalFileStorage implements FileStorage {
   public void delete(String storedName) {
     RuntimeException failure = null;
     try {
-      deleteOne(storedName);
+      deletePath(resolveInside(storedName));
     } catch (RuntimeException e) {
       failure = e;
     }
-    if (storedName != null) {
+    Path thumbnail = resolveThumbnail(storedName);
+    if (thumbnail != null) {
       try {
-        deleteOne(storedName + THUMBNAIL_SUFFIX);
+        deletePath(thumbnail);
       } catch (RuntimeException e) {
         if (failure == null) {
           failure = e;
@@ -148,14 +147,22 @@ public class LocalFileStorage implements FileStorage {
     if (failure != null) throw failure;
   }
 
-  private void deleteOne(String storedName) {
-    Path path = resolveInside(storedName);
+  void deleteFile(Path path) throws IOException {
+    Files.deleteIfExists(path);
+  }
+
+  private void deletePath(Path path) {
     if (path == null || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return;
     try {
-      Files.deleteIfExists(path);
+      deleteFile(path);
     } catch (IOException e) {
       throw new UncheckedIOException(e);
     }
+  }
+
+  private Path resolveThumbnail(String storedName) {
+    if (resolveInside(storedName) == null) return null;
+    return resolveInside(storedName + THUMBNAIL_SUFFIX);
   }
 
   private Path resolveInside(String storedName) {
