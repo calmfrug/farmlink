@@ -521,10 +521,14 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 51건이 모두 RETRY이고 보내는 동안 시계가 재시도 시각 뒤로 가도 한 주기에 행마다 한 번만 보내고 시도는 1이다")
+  @DisplayName(
+      "[NOT-04] 51건이 구독 하나는 SENT 하나는 RETRY여도 보내는 동안 시계가 재시도 시각 뒤로 가도 한 주기에 행마다 한 번만 보내고 시도는 1이다")
   void retriesEachRowOncePerCycleEvenWhenClockMovesPastRetryTime() {
     long memberId = insertMember("retry-clock", "ACTIVE");
-    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/retry-clock");
+    String retryEndpoint = "https://fcm.googleapis.com/fcm/send/retry-clock";
+    String sentEndpoint = "https://fcm.googleapis.com/fcm/send/retry-clock-sent";
+    insertSubscription(memberId, retryEndpoint);
+    insertSubscription(memberId, sentEndpoint);
     List<Long> outboxIds = new ArrayList<>();
     for (int i = 0; i < 51; i++) {
       long notificationId = insertNotification(memberId, "재시도 " + i);
@@ -536,16 +540,224 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             (target, message) -> {
               sends.incrementAndGet();
               setClock(T0.plusMinutes(10));
-              return PushResult.retry("HTTP 503");
+              return target.endpoint().equals(sentEndpoint)
+                  ? PushResult.sent()
+                  : PushResult.retry("HTTP 503");
             })
         .sendPending();
 
-    assertThat(sends).hasValue(51);
+    assertThat(sends).hasValue(102);
     assertThat(outboxIds)
         .allSatisfy(id -> {
           assertThat(status(id)).isEqualTo("PENDING");
           assertThat(attemptCount(id)).isEqualTo(1);
         });
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 일시 실패가 연속 5건이면 그 주기를 끝내고 남은 행은 시도 횟수를 늘리지 않는다")
+  void stopsCycleAfterFiveConsecutiveFailedRows() {
+    long memberId = insertMember("consecutive-limit", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/consecutive-limit");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 7; i++) {
+      long notificationId = insertNotification(memberId, "연속 실패 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(5);
+    for (long outboxId : outboxIds.subList(0, 5)) {
+      assertThat(status(outboxId)).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxId)).isEqualTo(1);
+    }
+    for (long outboxId : outboxIds.subList(5, 7)) {
+      assertThat(status(outboxId)).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxId)).isZero();
+      assertThat(nextAttemptAt(outboxId)).isEqualTo(T0);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 연속 실패로 멈춘 주기 뒤 30초가 지나 성공하면 남은 행만 SENT가 되고 앞의 5건은 아직 보내지 않는다")
+  void nextCycleSendsRemainingRowsAfterConsecutiveFailureStop() {
+    long memberId = insertMember("limit-next-cycle", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/limit-next-cycle");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 7; i++) {
+      long notificationId = insertNotification(memberId, "다음 주기 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicBoolean succeed = new AtomicBoolean(false);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return succeed.get() ? PushResult.sent() : PushResult.retry("HTTP 503");
+        });
+
+    sender.sendPending();
+    assertThat(sends).hasValue(5);
+
+    succeed.set(true);
+    setClock(T0.plusSeconds(30));
+    sender.sendPending();
+
+    assertThat(sends).hasValue(7);
+    for (long outboxId : outboxIds.subList(0, 5)) {
+      assertThat(status(outboxId)).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxId)).isEqualTo(1);
+    }
+    for (long outboxId : outboxIds.subList(5, 7)) {
+      assertThat(status(outboxId)).isEqualTo("SENT");
+    }
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("resettingOutcomeCases")
+  @DisplayName("[NOT-04] 성공이나 GONE 결과를 받은 행은 연속 실패 횟수를 0으로 되돌린다")
+  void successfulOrGoneRowResetsConsecutiveFailureCount(
+      String name, PushResult resetResult, String resetStatus) {
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 10; i++) {
+      long memberId = insertMember("reset-" + name + "-" + i, "ACTIVE");
+      insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/reset-" + name + "-" + i);
+      long notificationId = insertNotification(memberId, "재설정 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger calls = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              int call = calls.incrementAndGet();
+              return call == 5 || call == 10 ? resetResult : PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(calls).hasValue(10);
+    for (int i : List.of(4, 9)) {
+      assertThat(status(outboxIds.get(i))).isEqualTo(resetStatus);
+    }
+    for (int i = 0; i < 10; i++) {
+      if (i == 4 || i == 9) {
+        continue;
+      }
+      assertThat(status(outboxIds.get(i))).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxIds.get(i))).isEqualTo(1);
+    }
+  }
+
+  static Stream<Arguments> resettingOutcomeCases() {
+    return Stream.of(
+        Arguments.of("SENT", PushResult.sent(), "SENT"),
+        Arguments.of("GONE", PushResult.gone(), "SKIPPED"));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독이 없어 SKIPPED된 행은 연속 실패 횟수를 되돌리지 않는다")
+  void skippedRowDoesNotResetConsecutiveFailureCount() {
+    List<Long> retryOutboxIds = new ArrayList<>();
+    for (int i = 0; i < 4; i++) {
+      long memberId = insertMember("skip-retry-" + i, "ACTIVE");
+      insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/skip-retry-" + i);
+      long notificationId = insertNotification(memberId, "재시도 " + i);
+      retryOutboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    long skippedMember = insertMember("skip-no-sub", "ACTIVE");
+    long skippedOutbox =
+        insertOutbox(insertNotification(skippedMember, "건너뜀"), skippedMember, T0, T0);
+    List<Long> afterOutboxIds = new ArrayList<>();
+    for (int i = 0; i < 2; i++) {
+      long memberId = insertMember("skip-after-" + i, "ACTIVE");
+      insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/skip-after-" + i);
+      long notificationId = insertNotification(memberId, "이후 재시도 " + i);
+      afterOutboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(retryOutboxIds).allSatisfy(id -> assertThat(attemptCount(id)).isEqualTo(1));
+    assertThat(sends).hasValue(5);
+    assertThat(status(skippedOutbox)).isEqualTo("SKIPPED");
+    assertThat(status(afterOutboxIds.get(0))).isEqualTo("PENDING");
+    assertThat(attemptCount(afterOutboxIds.get(0))).isEqualTo(1);
+    assertThat(status(afterOutboxIds.get(1))).isEqualTo("PENDING");
+    assertThat(attemptCount(afterOutboxIds.get(1))).isZero();
+    assertThat(nextAttemptAt(afterOutboxIds.get(1))).isEqualTo(T0);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독 하나는 SENT 하나는 RETRY인 행이 6건 이어져도 주기를 멈추지 않는다")
+  void partiallySuccessfulRowsDoNotCountAsConsecutiveFailures() {
+    long memberId = insertMember("partial-six", "ACTIVE");
+    String sentEndpoint = "https://fcm.googleapis.com/fcm/send/partial-six-sent";
+    String retryEndpoint = "https://fcm.googleapis.com/fcm/send/partial-six-retry";
+    insertSubscription(memberId, sentEndpoint);
+    insertSubscription(memberId, retryEndpoint);
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 6; i++) {
+      long notificationId = insertNotification(memberId, "부분 성공 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return target.endpoint().equals(sentEndpoint)
+                  ? PushResult.sent()
+                  : PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(12);
+    assertThat(outboxIds)
+        .allSatisfy(id -> {
+          assertThat(status(id)).isEqualTo("PENDING");
+          assertThat(attemptCount(id)).isEqualTo(1);
+        });
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독이 5개인 회원의 행 하나가 모두 RETRY여도 연속 실패는 1건으로 세고 다음 회원의 행을 보낸다")
+  void countsRowsNotSubscriptionsForConsecutiveFailures() {
+    long failingMember = insertMember("max-subs", "ACTIVE");
+    for (int i = 0; i < 5; i++) {
+      insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/max-subs-" + i);
+    }
+    long failingOutbox =
+        insertOutbox(insertNotification(failingMember, "다섯 구독 실패"), failingMember, T0, T0);
+    long nextMember = insertMember("after-max-subs", "ACTIVE");
+    insertSubscription(nextMember, "https://fcm.googleapis.com/fcm/send/next-row");
+    long nextOutbox = insertOutbox(insertNotification(nextMember, "다음 회원"), nextMember, T0, T0);
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return target.endpoint().contains("max-subs")
+                  ? PushResult.retry("HTTP 503")
+                  : PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(6);
+    assertThat(status(failingOutbox)).isEqualTo("PENDING");
+    assertThat(attemptCount(failingOutbox)).isEqualTo(1);
+    assertThat(status(nextOutbox)).isEqualTo("SENT");
   }
 
   @Test
