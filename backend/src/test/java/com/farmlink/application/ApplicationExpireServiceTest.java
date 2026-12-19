@@ -12,6 +12,7 @@ import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.block.MemberBlockPolicy;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
@@ -74,7 +75,36 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
                 application))
         .isEqualTo(CANCELED_AT);
     verify(notifications)
-        .notify(worker, NotificationType.APPLICATION_EXPIRED, job, application, "사과 수확 일손");
+        .notifyEach(
+            NotificationType.APPLICATION_EXPIRED,
+            List.of(new NotificationDraft(worker, job, application, "사과 수확 일손", null)));
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] (E-31) expireUnanswered는 묶음에서 취소한 지원들의 알림을 지원 id 오름차순으로 모아 notifyEach를 한 번만 부르고 받는 회원과 공고를 지원마다 맞춘다")
+  void notifiesExpiredApplicationsAtOnce() {
+    long poster = MemberFixture.insert(jdbc, encoder, "exp-bulk-poster@farm.com", "USER", "ACTIVE");
+    long worker = MemberFixture.insert(jdbc, encoder, "exp-bulk-worker@farm.com", "USER", "ACTIVE");
+    long otherWorker =
+        MemberFixture.insert(jdbc, encoder, "exp-bulk-other@farm.com", "USER", "ACTIVE");
+    long lowJob = JobFixture.insert(jdbc, poster, "OPEN");
+    long highJob = JobFixture.insert(jdbc, poster, "OPEN");
+    jdbc.update("UPDATE job_post SET title = '배추 정식 일손' WHERE id = ?", highJob);
+    long first = ApplicationFixture.insert(jdbc, highJob, worker, "APPLIED", LONG_AGO);
+    long second = ApplicationFixture.insert(jdbc, lowJob, otherWorker, "APPLIED", LONG_AGO);
+    NotificationService notifications = mock(NotificationService.class);
+    ApplicationService service = service(mapper, notifications);
+
+    service.expireUnanswered(service.findExpireTargets(TARGET));
+
+    verify(notifications)
+        .notifyEach(
+            NotificationType.APPLICATION_EXPIRED,
+            List.of(
+                new NotificationDraft(worker, highJob, first, "배추 정식 일손", null),
+                new NotificationDraft(otherWorker, lowJob, second, "사과 수확 일손", null)));
+    verifyNoMoreInteractions(notifications);
   }
 
   @Test
@@ -180,7 +210,9 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
     assertThat(status(canceled)).isEqualTo("CANCELED");
     assertThat(status(free)).isEqualTo("CANCELED");
     verify(notifications)
-        .notify(worker, NotificationType.APPLICATION_EXPIRED, freeJob, free, "사과 수확 일손");
+        .notifyEach(
+            NotificationType.APPLICATION_EXPIRED,
+            List.of(new NotificationDraft(worker, freeJob, free, "사과 수확 일손", null)));
     verifyNoMoreInteractions(notifications);
   }
 

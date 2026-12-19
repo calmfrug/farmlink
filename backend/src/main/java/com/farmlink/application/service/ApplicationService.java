@@ -380,6 +380,7 @@ public class ApplicationService {
       jobs.put(jobId, jobService.lockForUpdate(jobId));
     }
     List<Long> expired = new ArrayList<>();
+    List<NotificationDraft> drafts = new ArrayList<>();
     for (Long applicationId :
         new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList())) {
       JobApplication application = mapper.findByIdForUpdate(applicationId);
@@ -389,14 +390,12 @@ public class ApplicationService {
         continue;
       }
       mapper.cancel(applicationId, CanceledBy.SYSTEM, now, null);
-      notificationService.notify(
-          application.getApplicantId(),
-          NotificationType.APPLICATION_EXPIRED,
-          job.getId(),
-          applicationId,
-          job.getTitle());
+      drafts.add(
+          new NotificationDraft(
+              application.getApplicantId(), job.getId(), applicationId, job.getTitle(), null));
       expired.add(applicationId);
     }
+    notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;
   }
 
