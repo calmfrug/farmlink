@@ -24,6 +24,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -492,6 +493,164 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
 
     assertThat(lastError(outboxId)).isEqualTo("E".repeat(100));
     assertThat(lastError(outboxId).length()).isEqualTo(100);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 101건이면 sendPending 한 번에 모두 SENT이고 행마다 채널을 한 번씩 부른다")
+  void sendsAllRowsAcrossBatchesInOneCycle() {
+    long memberId = insertMember("many-rows", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/many-rows");
+    List<Long> outboxIds = new ArrayList<>();
+    List<String> sentTags = new ArrayList<>();
+    List<String> expectedTags = new ArrayList<>();
+    for (int i = 0; i < 101; i++) {
+      long notificationId = insertNotification(memberId, "알림 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      expectedTags.add("notification-" + notificationId);
+    }
+
+    sender(
+            (target, message) -> {
+              sentTags.add(message.tag());
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(outboxIds).allSatisfy(id -> assertThat(status(id)).isEqualTo("SENT"));
+    assertThat(sentTags).containsExactlyInAnyOrderElementsOf(expectedTags);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 51건이 모두 RETRY이고 보내는 동안 시계가 재시도 시각 뒤로 가도 한 주기에 행마다 한 번만 보내고 시도는 1이다")
+  void retriesEachRowOncePerCycleEvenWhenClockMovesPastRetryTime() {
+    long memberId = insertMember("retry-clock", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/retry-clock");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 51; i++) {
+      long notificationId = insertNotification(memberId, "재시도 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              setClock(T0.plusMinutes(10));
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(51);
+    assertThat(outboxIds)
+        .allSatisfy(id -> {
+          assertThat(status(id)).isEqualTo("PENDING");
+          assertThat(attemptCount(id)).isEqualTo(1);
+        });
+  }
+
+  @Test
+  @Timeout(30)
+  @DisplayName("[NOT-04] 결과 쓰기가 계속 예외를 내는 행이 첫 묶음 50건을 채워도 주기가 끝나고 51번째 행은 SENT다")
+  void resultWriteFailureDoesNotRepeatRowsAndContinuesToNextBatch() {
+    long memberId = insertMember("write-fails", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/write-fails");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 51; i++) {
+      long notificationId = insertNotification(memberId, "결과 쓰기 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    long lastFailingId = outboxIds.get(49);
+    long lastOutboxId = outboxIds.get(50);
+    AtomicInteger sends = new AtomicInteger();
+    String trigger = "trg_push_outbox_test_fail_sent";
+
+    try {
+      jdbc.execute(
+          "CREATE TRIGGER "
+              + trigger
+              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+              + " BEGIN IF NEW.status = 'SENT' AND NEW.id <= "
+              + lastFailingId
+              + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'result write failed';"
+              + " END IF; END");
+
+      sender(
+              (target, message) -> {
+                sends.incrementAndGet();
+                return PushResult.sent();
+              })
+          .sendPending();
+
+      assertThat(sends).hasValue(51);
+      for (long failingId : outboxIds.subList(0, 50)) {
+        assertThat(status(failingId)).isEqualTo("PENDING");
+        assertThat(attemptCount(failingId)).isZero();
+      }
+      assertThat(status(lastOutboxId)).isEqualTo("SENT");
+    } finally {
+      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 50번째 행에서 인터럽트되면 51번째 행은 보내지 않고 PENDING이다")
+  void stopsAtInterruptOnFiftiethRowAndLeavesNextRowPending() {
+    long memberId = insertMember("interrupt-50th", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/interrupt-50th");
+    List<Long> outboxIds = new ArrayList<>();
+    for (int i = 0; i < 51; i++) {
+      long notificationId = insertNotification(memberId, "중단 " + i);
+      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    try {
+      sender(
+              (target, message) -> {
+                if (sends.incrementAndGet() == 50) {
+                  Thread.currentThread().interrupt();
+                }
+                return PushResult.sent();
+              })
+          .sendPending();
+      Thread.interrupted();
+
+      assertThat(sends).hasValue(50);
+      assertThat(status(outboxIds.get(50))).isEqualTo("PENDING");
+      assertThat(attemptCount(outboxIds.get(50))).isZero();
+      assertThat(sentAt(outboxIds.get(50))).isNull();
+    } finally {
+      Thread.interrupted();
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 주기 중에 보낼 차례가 된 행은 둘째 묶음 조회에서도 보내지 않고 PENDING으로 남는다")
+  void doesNotSendRowThatBecomesDueDuringCycle() {
+    long memberId = insertMember("becomes-due", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/becomes-due");
+    List<Long> dueIds = new ArrayList<>();
+    for (int i = 0; i < 50; i++) {
+      long notificationId = insertNotification(memberId, "이미 차례 " + i);
+      dueIds.add(insertOutbox(notificationId, memberId, T0, T0));
+    }
+    long laterNotificationId = insertNotification(memberId, "주기 중에 차례");
+    long laterOutboxId = insertOutbox(laterNotificationId, memberId, T0.plusMinutes(1), T0);
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              if (sends.incrementAndGet() == 1) {
+                setClock(T0.plusMinutes(5));
+              }
+              return PushResult.sent();
+            })
+        .sendPending();
+
+    assertThat(dueIds).allSatisfy(id -> assertThat(status(id)).isEqualTo("SENT"));
+    assertThat(sends).hasValue(50);
+    assertThat(status(laterOutboxId)).isEqualTo("PENDING");
+    assertThat(sentAt(laterOutboxId)).isNull();
   }
 
   private PushOutboxSender sender(PushChannel channel) {

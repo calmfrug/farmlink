@@ -46,16 +46,23 @@ public class PushOutboxSender {
       initialDelayString = "${farmlink.push.poll-ms}")
   public void sendPending() {
     LocalDateTime now = now();
-    List<Long> ids = outboxMapper.findDuePendingIds(now, BATCH_SIZE);
-    for (Long id : ids) {
-      if (Thread.currentThread().isInterrupted()) {
-        break;
+    long afterId = 0;
+    while (true) {
+      List<Long> ids = outboxMapper.findDuePendingIds(now, afterId, BATCH_SIZE);
+      for (Long id : ids) {
+        if (Thread.currentThread().isInterrupted()) {
+          return;
+        }
+        try {
+          process(id);
+        } catch (RuntimeException e) {
+          log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
+        }
       }
-      try {
-        process(id);
-      } catch (RuntimeException e) {
-        log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
+      if (Thread.currentThread().isInterrupted() || ids.size() < BATCH_SIZE) {
+        return;
       }
+      afterId = ids.get(ids.size() - 1);
     }
   }
 
