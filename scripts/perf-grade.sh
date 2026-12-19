@@ -9,7 +9,7 @@ NAME="perf432-mysql"
 export PERF_OUT="${PERF_OUT:-$ROOT/docs/troubleshooting/432-grade-batch/raw}"
 export PERF_LABEL="${PERF_LABEL:-grade}"
 
-cleanup() { docker rm -f "$NAME" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
 
