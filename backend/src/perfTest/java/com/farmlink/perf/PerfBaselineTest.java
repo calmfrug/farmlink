@@ -82,6 +82,15 @@ class PerfBaselineTest {
                   Long.class))
           .as("끝난 지원인데 finished_at이 없는 시드 행")
           .isZero();
+      assertThat(
+              scalar(
+                  connection,
+                  "SELECT COUNT(*) FROM job_post_date d WHERE d.accepted_count <>"
+                      + " (SELECT COUNT(*) FROM job_application a WHERE a.job_post_id = d.job_post_id"
+                      + " AND a.status IN ('ACCEPTED', 'COMPLETED', 'NO_SHOW'))",
+                  Long.class))
+          .as("수락 인원이 ACCEPTED·COMPLETED·NO_SHOW 지원 수와 다른 시드 날짜")
+          .isZero();
       LocalDate today = scalar(connection, "SELECT CURDATE()", LocalDate.class);
       LocalDate target = today.minusDays(1);
       Map<String, Object> pick = picks(connection);

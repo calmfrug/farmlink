@@ -144,7 +144,7 @@ WHERE a.status = 'COMPLETED';
 
 UPDATE job_post_date d
 JOIN (SELECT job_post_id, COUNT(*) AS c FROM job_application
-      WHERE status IN ('ACCEPTED', 'COMPLETED') GROUP BY job_post_id) a
+      WHERE status IN ('ACCEPTED', 'COMPLETED', 'NO_SHOW') GROUP BY job_post_id) a
     ON a.job_post_id = d.job_post_id
 SET d.accepted_count = a.c;
 
