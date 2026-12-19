@@ -51,7 +51,16 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - name: Gradle 캐시 복원
+        id: gradle-cache
+        if: steps.guard.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend/*.gradle*', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: 포맷
         if: steps.guard.outputs.run == 'true' && matrix.shard == 1
         working-directory: backend
@@ -62,6 +71,14 @@ jobs:
         run: |
           tests=$(python3 ../scripts/backend_test_shard.py args ${{ matrix.shard }} ${{ strategy.job-total }})
           ./gradlew test $tests
+      - name: Gradle 캐시 저장
+        if: steps.guard.outputs.run == 'true' && matrix.shard == 1 && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
       - name: 테스트 결과와 커버리지 실행 기록 업로드
         if: steps.guard.outputs.run == 'true'
         uses: actions/upload-artifact@v4
@@ -124,7 +141,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - name: Gradle 캐시 복원
+        if: env.RUN == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend/*.gradle*', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - uses: actions/download-artifact@v4
         if: env.RUN == 'true'
         with:
@@ -295,7 +320,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-          cache: gradle
+      - name: Gradle 캐시 복원
+        if: steps.guard.outputs.run == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend/*.gradle*', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
       - name: 백엔드 jar 빌드
         if: steps.guard.outputs.run == 'true'
         working-directory: backend
