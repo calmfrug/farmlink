@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -22,7 +24,10 @@ import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.TestImages;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -30,12 +35,14 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +50,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -182,13 +190,14 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 다른 회원의 OPEN 공고에 올리면 403 FORBIDDEN이다")
+  @DisplayName("[JOB-02] 다른 회원의 OPEN 공고에 올리면 403 FORBIDDEN이고 validate를 부르지 않는다")
   void otherMembersOpenJobIsForbidden() throws Exception {
     long id = job("OPEN");
 
     upload(id, other, "a.png", ImageBytes.PNG)
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    verify(fileStorage, never()).validate(any());
   }
 
   @Test
@@ -213,11 +222,12 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 없는 공고에 올리면 404 NOT_FOUND다")
+  @DisplayName("[JOB-02] 없는 공고에 올리면 404 NOT_FOUND이고 validate를 부르지 않는다")
   void missingJobIsNotFound() throws Exception {
     upload(Long.MAX_VALUE, poster, "a.png", ImageBytes.PNG)
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+    verify(fileStorage, never()).validate(any());
   }
 
   @Test
@@ -241,6 +251,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
 
     assertThat(filesOf(id)).isZero();
     assertThat(statusOf(id)).isEqualTo("HIDDEN");
+    verify(fileStorage, never()).validate(any());
   }
 
   @Test
@@ -299,6 +310,231 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(header().string("Content-Type", "image/png"))
         .andExpect(content().bytes(ImageBytes.PNG));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사진 200 응답은 private, no-cache와 파일 id-바이트 수 ETag를 보낸다")
+  void fileResponseHasCacheHeadersAndEtag() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId))
+            .andExpect(status().isOk())
+            .andExpect(header().string("Cache-Control", "private, no-cache"))
+            .andExpect(header().string("ETag", etag))
+            .andExpect(header().doesNotExist("Expires"))
+            .andExpect(header().doesNotExist("Pragma"))
+            .andReturn();
+
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 썸네일 200 응답은 private, no-cache와 썸네일 바이트 수 ETag를 보낸다")
+  void thumbnailResponseHasCacheHeadersAndEtag() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPngWithThumbnail(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId))
+        .andExpect(status().isOk())
+        .andExpect(header().string("Cache-Control", "private, no-cache"))
+        .andExpect(header().string("ETag", etag))
+        .andExpect(header().doesNotExist("Expires"))
+        .andExpect(header().doesNotExist("Pragma"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 같은 ETag로 사진을 다시 요청하면 304이고 본문이 비어 있다")
+  void matchingIfNoneMatchReturns304WithEmptyBody() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag))
+            .andExpect(status().isNotModified())
+            .andExpect(header().string("Cache-Control", "private, no-cache"))
+            .andExpect(header().string("ETag", etag))
+            .andExpect(header().doesNotExist("Expires"))
+            .andExpect(header().doesNotExist("Pragma"))
+            .andExpect(content().string(""))
+            .andReturn();
+
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 같은 ETag로 썸네일을 다시 요청하면 304이고 본문이 비어 있다")
+  void matchingThumbnailIfNoneMatchReturns304() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPngWithThumbnail(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).header("If-None-Match", etag))
+        .andExpect(status().isNotModified())
+        .andExpect(header().string("Cache-Control", "private, no-cache"))
+        .andExpect(header().string("ETag", etag))
+        .andExpect(content().string(""));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 다른 ETag로 사진을 요청하면 200과 본문을 보낸다")
+  void differentIfNoneMatchReturns200() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId).header("If-None-Match", "\"wrong\""))
+        .andExpect(status().isOk())
+        .andExpect(content().bytes(ImageBytes.PNG));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 공고가 HIDDEN이 된 뒤 맞는 ETag로 비로그인이 요청하면 404 NOT_FOUND다")
+  void hiddenFileWithMatchingEtagReturns404() throws Exception {
+    long id = job("HIDDEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"))
+        .andExpect(header().doesNotExist("ETag"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 썸네일이 없어 원본을 주던 주소에 썸네일이 생기면 ETag가 달라진다")
+  void thumbnailCreatedLaterChangesEtag() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String originalEtag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", originalEtag));
+    byte[] thumbnail = new byte[] {1, 2, 3, 4, 5};
+    Files.write(UPLOAD_DIR.resolve(storedNameOf(id) + "-thumb"), thumbnail);
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).header("If-None-Match", originalEtag))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"" + fileId + "-" + thumbnail.length + "\""))
+        .andExpect(content().bytes(thumbnail));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 304 응답에서 JobService가 연 InputStream이 닫힌다")
+  void notModifiedClosesOpenedStream() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String storedName = storedNameOf(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    doAnswer(invocation ->
+            new FileSystemResource(UPLOAD_DIR.resolve(storedName)) {
+              @Override
+              public InputStream getInputStream() throws IOException {
+                return new FilterInputStream(super.getInputStream()) {
+                  @Override
+                  public void close() throws IOException {
+                    closed.set(true);
+                    super.close();
+                  }
+                };
+              }
+            })
+        .when(fileStorage)
+        .load(any());
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag))
+        .andExpect(status().isNotModified());
+
+    assertThat(closed.get()).isTrue();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 쉼표 없이 공백으로 이어 붙인 If-None-Match에도 연 스트림을 닫고 헤더는 하나씩이다")
+  void spaceSeparatedIfNoneMatchClosesStreamWithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", etag + " \"other\""))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isIn(200, 304);
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 접두사가 붙은 If-None-Match에도 연 스트림을 닫고 헤더는 하나씩이다")
+  void prefixedIfNoneMatchClosesStreamWithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "x" + etag))
+            .andReturn();
+
+    assertThat(result.getResponse().getStatus()).isIn(200, 304);
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] W/ 붙은 If-None-Match는 304이고 연 스트림을 닫으며 헤더는 하나씩이다")
+  void weakIfNoneMatchReturns304WithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "W/" + etag))
+            .andExpect(status().isNotModified())
+            .andReturn();
+
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 쉼표로 나눈 If-None-Match는 304이고 연 스트림을 닫으며 헤더는 하나씩이다")
+  void commaSeparatedIfNoneMatchReturns304WithSingleHeaders() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("If-None-Match", "\"other\", " + etag))
+            .andExpect(status().isNotModified())
+            .andReturn();
+
+    assertThat(closed.get()).isTrue();
+    assertSingleCacheHeaders(result, etag);
   }
 
   @Test
@@ -432,6 +668,43 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-02] GPS 표식이 든 JPEG를 API로 올린 뒤 비로그인이 받은 원본과 썸네일에 표식이 없다")
+  void uploadedJpegDropsMetadataForOriginalAndThumbnail() throws Exception {
+    long id = job("OPEN");
+    upload(id, poster, "gps.jpg", jpegWithGpsMarker()).andExpect(status().isCreated());
+    long fileId =
+        jdbc.queryForObject("SELECT id FROM job_post_file WHERE job_post_id = ?", Long.class, id);
+    String storedName = storedNameOf(id);
+    byte[] marker = "GPS-SECRET-MARKER".getBytes(StandardCharsets.US_ASCII);
+    byte[] stored = Files.readAllBytes(UPLOAD_DIR.resolve(storedName));
+    long dbSize =
+        jdbc.queryForObject(
+            "SELECT size_bytes FROM job_post_file WHERE id = ?", Long.class, fileId);
+
+    assertThat(contains(stored, marker)).isFalse();
+    assertThat(dbSize).isEqualTo(stored.length);
+    assertThat(Files.exists(UPLOAD_DIR.resolve(storedName + "-thumb"))).isTrue();
+
+    byte[] original =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+    byte[] thumbnail =
+        mockMvc
+            .perform(get("/api/files/{id}/thumbnail", fileId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsByteArray();
+
+    assertThat(contains(original, marker)).isFalse();
+    assertThat(contains(thumbnail, marker)).isFalse();
+  }
+
+  @Test
   @DisplayName("[JOB-02] 진행 중 지원이 없는 OPEN 공고의 사진을 작성자가 삭제하면 상태는 OPEN 그대로다")
   void deleteFromOpenJobKeepsOpen() throws Exception {
     long id = job("OPEN");
@@ -475,6 +748,61 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     assertThat(Files.exists(UPLOAD_DIR.resolve("x.png"))).isFalse();
   }
 
+  private void wrapLoadedResourceInClosable(long jobId, AtomicBoolean closed) throws IOException {
+    String storedName = storedNameOf(jobId);
+    doAnswer(invocation ->
+            new FileSystemResource(UPLOAD_DIR.resolve(storedName)) {
+              @Override
+              public InputStream getInputStream() throws IOException {
+                return new FilterInputStream(super.getInputStream()) {
+                  @Override
+                  public void close() throws IOException {
+                    closed.set(true);
+                    super.close();
+                  }
+                };
+              }
+            })
+        .when(fileStorage)
+        .load(any());
+  }
+
+  private static void assertSingleCacheHeaders(MvcResult result, String etag) {
+    assertThat(result.getResponse().getHeaders("ETag")).containsExactly(etag);
+    assertThat(result.getResponse().getHeaders("Cache-Control"))
+        .containsExactly("private, no-cache");
+  }
+
+  private static byte[] jpegWithGpsMarker() {
+    byte[] jpeg = TestImages.jpeg(1200, 800);
+    byte[] payload = "Exif\0\0GPS-SECRET-MARKER".getBytes(StandardCharsets.US_ASCII);
+    byte[] segment = new byte[4 + payload.length];
+    segment[0] = (byte) 0xFF;
+    segment[1] = (byte) 0xE1;
+    int segmentLength = payload.length + 2;
+    segment[2] = (byte) (segmentLength >>> 8);
+    segment[3] = (byte) segmentLength;
+    System.arraycopy(payload, 0, segment, 4, payload.length);
+    int length = ((jpeg[4] & 0xFF) << 8) | (jpeg[5] & 0xFF);
+    int insertAt = 4 + length;
+    byte[] result = new byte[jpeg.length + segment.length];
+    System.arraycopy(jpeg, 0, result, 0, insertAt);
+    System.arraycopy(segment, 0, result, insertAt, segment.length);
+    System.arraycopy(jpeg, insertAt, result, insertAt + segment.length, jpeg.length - insertAt);
+    return result;
+  }
+
+  private static boolean contains(byte[] haystack, byte[] needle) {
+    outer:
+    for (int i = 0; i + needle.length <= haystack.length; i++) {
+      for (int j = 0; j < needle.length; j++) {
+        if (haystack[i + j] != needle[j]) continue outer;
+      }
+      return true;
+    }
+    return false;
+  }
+
   private String storedNameOf(long jobId) {
     return jdbc.queryForObject(
         "SELECT stored_name FROM job_post_file WHERE job_post_id = ?", String.class, jobId);
@@ -483,6 +811,13 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   private long storedPng(long jobId) throws IOException {
     String storedName = UUID.randomUUID().toString();
     Files.write(UPLOAD_DIR.resolve(storedName), ImageBytes.PNG);
+    return JobFixture.insertFile(jdbc, jobId, storedName);
+  }
+
+  private long storedPngWithThumbnail(long jobId) throws IOException {
+    String storedName = UUID.randomUUID().toString();
+    Files.write(UPLOAD_DIR.resolve(storedName), new byte[] {9, 9, 9});
+    Files.write(UPLOAD_DIR.resolve(storedName + "-thumb"), ImageBytes.PNG);
     return JobFixture.insertFile(jdbc, jobId, storedName);
   }
 

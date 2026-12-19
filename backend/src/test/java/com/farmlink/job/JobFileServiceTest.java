@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -22,13 +23,14 @@ import com.farmlink.job.domain.JobViewRow;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
+import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
+import com.farmlink.job.service.OfferActivityChecker;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.service.NotificationService;
-import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
 import java.time.Clock;
 import java.time.Instant;
@@ -67,9 +69,12 @@ class JobFileServiceTest {
   private final MemberService memberService = mock(MemberService.class);
   private final FileStorage fileStorage = mock(FileStorage.class);
   private final ApplicationActivityChecker checker = mock(ApplicationActivityChecker.class);
+  private final OfferActivityChecker offerChecker = mock(OfferActivityChecker.class);
   private final ApplicationEventPublisher publisher = mock(ApplicationEventPublisher.class);
+  private final ValidatedFile validated = mock(ValidatedFile.class);
 
   private JobService service;
+  private JobFileService fileService;
 
   @BeforeEach
   @SuppressWarnings("unchecked")
@@ -77,6 +82,8 @@ class JobFileServiceTest {
     TransactionSynchronizationManager.initSynchronization();
     ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable(any(Supplier.class))).thenReturn(checker);
+    ObjectProvider<OfferActivityChecker> offerProvider = mock(ObjectProvider.class);
+    when(offerProvider.getIfAvailable(any(Supplier.class))).thenReturn(offerChecker);
     service =
         new JobService(
             mapper,
@@ -85,12 +92,13 @@ class JobFileServiceTest {
             null,
             mock(JobDetailConverter.class),
             provider,
-            OfferCheckers.none(),
+            offerProvider,
             ReportCheckers.none(),
             fileStorage,
             publisher,
             mock(NotificationService.class),
             CLOCK);
+    fileService = new JobFileService(service, fileStorage);
     when(memberService.lockForShare(List.of(POSTER_ID), POSTER_ID))
         .thenReturn(List.of(new MemberLock(POSTER_ID, MemberType.USER, MemberStatus.ACTIVE)));
   }
@@ -108,7 +116,7 @@ class JobFileServiceTest {
   void uploadToUneditableIsConflict(JobStatus status) {
     locked(status, TODAY.plusDays(10));
 
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, FILE))
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -137,9 +145,9 @@ class JobFileServiceTest {
   void openJobWithActiveApplicationKeepsOpen() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
     when(checker.hasActiveApplication(JOB_ID)).thenReturn(true);
-    stubValidAndStore();
+    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, FILE);
+    service.addFile(JOB_ID, POSTER_ID, validated);
 
     verify(mapper).insertFile(any(JobPostFile.class));
     verify(memberService, never()).lockForShare(any(), any());
@@ -150,9 +158,9 @@ class JobFileServiceTest {
       "[JOB-02] 진행 중 지원이 없는 OPEN 공고에 올려도 구인자 member 잠금이나 작업일 재검사 없이 job_post FOR UPDATE만 잡는다")
   void addFileLocksOnlyJobPost() {
     locked(JobStatus.OPEN, TODAY);
-    stubValidAndStore();
+    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, FILE);
+    service.addFile(JOB_ID, POSTER_ID, validated);
 
     InOrder order = inOrder(mapper);
     order.verify(mapper).findPostForUpdate(JOB_ID);
@@ -181,8 +189,8 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 롤백되면 방금 저장한 파일을 지운다")
   void rolledBackUploadDeletesStoredFile() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubValidAndStore();
-    service.addFile(JOB_ID, POSTER_ID, FILE);
+    stubStore();
+    service.addFile(JOB_ID, POSTER_ID, validated);
 
     completeWith(TransactionSynchronization.STATUS_ROLLED_BACK);
 
@@ -193,8 +201,8 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 커밋 여부를 알 수 없으면(STATUS_UNKNOWN) 저장한 파일을 지우지 않는다")
   void unknownCompletionKeepsStoredFile() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubValidAndStore();
-    service.addFile(JOB_ID, POSTER_ID, FILE);
+    stubStore();
+    service.addFile(JOB_ID, POSTER_ID, validated);
 
     completeWith(TransactionSynchronization.STATUS_UNKNOWN);
 
@@ -227,9 +235,9 @@ class JobFileServiceTest {
   @DisplayName("[JOB-02] 사진을 올리면 고정 시계의 시각을 created_at으로 저장한다")
   void addFileRecordsFixedClockTime() {
     locked(JobStatus.OPEN, TODAY.plusDays(10));
-    stubValidAndStore();
+    stubStore();
 
-    service.addFile(JOB_ID, POSTER_ID, FILE);
+    service.addFile(JOB_ID, POSTER_ID, validated);
 
     ArgumentCaptor<JobPostFile> saved = ArgumentCaptor.forClass(JobPostFile.class);
     verify(mapper).insertFile(saved.capture());
@@ -241,7 +249,7 @@ class JobFileServiceTest {
   void addFileByStrangerIsForbidden() {
     lockedOthers(JobStatus.OPEN);
 
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, FILE))
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
@@ -261,6 +269,99 @@ class JobFileServiceTest {
     verify(mapper, never()).deleteFile(any());
   }
 
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 없는 공고에 404 NOT_FOUND이고 잠금을 잡지 않는다")
+  void precheckOfMissingJobIsNotFound() {
+    when(mapper.findViewRow(JOB_ID)).thenReturn(null);
+
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+
+    verify(mapper, never()).findPostForUpdate(any());
+    verify(mapper, never()).findPostForShare(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 조회할 수 있는 남의 공고에 403 FORBIDDEN이고 잠금을 잡지 않는다")
+  void precheckOfVisibleOthersJobIsForbidden() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID + 1, JobStatus.OPEN, MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(mapper, never()).findPostForUpdate(any());
+    verify(mapper, never()).findPostForShare(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 조회할 수 없는 남의 공고에 404 NOT_FOUND다")
+  void precheckOfInvisibleOthersJobIsNotFound() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID + 1, JobStatus.HIDDEN, MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 수정할 수 없는 상태에 409 INVALID_STATE다")
+  void precheckOfUneditableJobIsConflict() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.HIDDEN, MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 사진이 5장이면 400 FILE_INVALID다")
+  void precheckOfFivePhotosIsFileInvalid() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(mapper.countFiles(JOB_ID)).thenReturn(5);
+
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FILE_INVALID));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 사전 확인은 findViewRow와 countFiles만 읽고 잠금 읽기를 하지 않는다")
+  void precheckUsesNoLockReads() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(mapper.countFiles(JOB_ID)).thenReturn(0);
+
+    service.precheckAddFile(JOB_ID, POSTER_ID);
+
+    verify(mapper).findViewRow(JOB_ID);
+    verify(mapper).countFiles(JOB_ID);
+    verify(mapper, never()).findPostForUpdate(any());
+    verify(mapper, never()).findPostForShare(any());
+    verify(checker, never()).hasActiveApplication(anyLong());
+    verify(offerChecker, never()).hasOfferedOffer(anyLong());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 구인자가 아닌 회원의 업로드는 validate를 부르기 전에 403 FORBIDDEN이다")
+  void fileUploadByStrangerIsForbiddenBeforeValidate() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID + 1, JobStatus.OPEN, MemberStatus.ACTIVE));
+
+    assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+
+    verify(fileStorage, never()).validate(any());
+  }
+
   private void assertLockFails(ErrorCode expected) {
     assertThatThrownBy(() -> service.lockOwnedForUpdate(JOB_ID, POSTER_ID))
         .isInstanceOfSatisfying(
@@ -272,20 +373,13 @@ class JobFileServiceTest {
         .forEach(synchronization -> synchronization.afterCompletion(status));
   }
 
-  private void assertWorkDatesRejected() {
-    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, FILE))
-        .isInstanceOfSatisfying(
-            BusinessException.class,
-            e -> {
-              assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_INPUT);
-              assertThat(e.fieldErrors()).extracting("field").containsExactly("workDates");
-            });
+  private void stubStore() {
+    when(fileStorage.store(validated)).thenReturn(new StoredFile("a.png", "uuid", "image/png", 1));
   }
 
-  private void stubValidAndStore() {
-    ValidatedFile validated = mock(ValidatedFile.class);
-    when(fileStorage.validate(FILE)).thenReturn(validated);
-    when(fileStorage.store(validated)).thenReturn(new StoredFile("a.png", "uuid", "image/png", 1));
+  private static JobViewRow viewRow(Long posterId, JobStatus status, MemberStatus posterStatus) {
+    return new JobViewRow(
+        JOB_ID, posterId, status, TODAY.plusDays(10), TODAY.plusDays(10), posterStatus, null);
   }
 
   private void lockedOthers(JobStatus status) {

@@ -53,7 +53,9 @@ public class LocalFileStorage implements FileStorage {
         || !byExtension.equals(typeOf(content))) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
-    return new ValidatedFile(originalName, byExtension, content);
+    byte[] cleaned = PhotoMetadataCleaner.clean(content, byExtension);
+    byte[] thumbnail = thumbnailMaker.make(cleaned, byExtension).orElse(null);
+    return new ValidatedFile(originalName, byExtension, cleaned, thumbnail);
   }
 
   @Override
@@ -66,7 +68,7 @@ public class LocalFileStorage implements FileStorage {
     }
     Path path = root.resolve(storedName);
     Path thumbnailPath = root.resolve(storedName + THUMBNAIL_SUFFIX);
-    byte[] thumbnail = thumbnailMaker.make(file.content(), file.contentType()).orElse(null);
+    byte[] thumbnail = file.thumbnail().orElse(null);
     boolean originalCreated = false;
     boolean thumbnailCreated = false;
     try {
