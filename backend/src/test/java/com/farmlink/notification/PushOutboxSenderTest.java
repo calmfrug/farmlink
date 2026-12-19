@@ -732,6 +732,57 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-04] 연속 실패로 멈춘 다음 주기는 횟수를 0부터 세어 다시 5건까지 보낸다")
+  void countsConsecutiveFailuresFromZeroInEachCycle() {
+    long memberId = insertMember("limit-each-cycle", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/limit-each-cycle");
+    for (int i = 0; i < 12; i++) {
+      insertOutbox(insertNotification(memberId, "주기마다 " + i), memberId, T0, T0);
+    }
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.retry("HTTP 503");
+        });
+
+    sender.sendPending();
+    assertThat(sends).hasValue(5);
+
+    setClock(T0.plusSeconds(30));
+    sender.sendPending();
+    assertThat(sends).hasValue(10);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 4건이 연속 실패한 뒤 구독 하나만 성공한 행이 나오면 횟수를 0으로 되돌린다")
+  void partiallySuccessfulRowResetsConsecutiveFailureCount() {
+    long memberId = insertMember("partial-reset", "ACTIVE");
+    String recoveringEndpoint = "https://fcm.googleapis.com/fcm/send/partial-reset-a";
+    insertSubscription(memberId, recoveringEndpoint);
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/partial-reset-b");
+    List<String> tags = new ArrayList<>();
+    for (int i = 0; i < 9; i++) {
+      long notificationId = insertNotification(memberId, "부분 재설정 " + i);
+      insertOutbox(notificationId, memberId, T0, T0);
+      tags.add("notification-" + notificationId);
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              boolean partialRow = message.tag().equals(tags.get(4));
+              return partialRow && target.endpoint().equals(recoveringEndpoint)
+                  ? PushResult.sent()
+                  : PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(18);
+  }
+
+  @Test
   @DisplayName("[NOT-04] 구독이 5개인 회원의 행 하나가 모두 RETRY여도 연속 실패는 1건으로 세고 다음 회원의 행을 보낸다")
   void countsRowsNotSubscriptionsForConsecutiveFailures() {
     long failingMember = insertMember("max-subs", "ACTIVE");
