@@ -38,10 +38,12 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static final String ADMIN_EMAIL = "wdadmin-admin@farm.com";
   private static final String USER_EMAIL = "wdadmin-user@farm.com";
   private static final long LOCK_HOLD_MILLIS = 500;
+  private static final long START_SECONDS = 10;
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
 
+  private final CountDownLatch updateReadMember = new CountDownLatch(1);
   private final CountDownLatch withdrawCommitted = new CountDownLatch(1);
   private final AtomicBoolean gateUsed = new AtomicBoolean();
 
@@ -76,6 +78,14 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     long userId = MemberFixture.insert(jdbc, passwordEncoder, USER_EMAIL, "USER", "ACTIVE");
     MockHttpSession adminTemplate = login(ADMIN_EMAIL);
     MockHttpSession userTemplate = login(USER_EMAIL);
+    doAnswer(
+            invocation -> {
+              Object result = realCall(invocation);
+              updateReadMember.countDown();
+              return result;
+            })
+        .when(memberMapper)
+        .findByIdForUpdate(any());
     doAnswer(this::firstCallWaitsForWithdrawCommit)
         .when(memberMapper)
         .updateProfile(any(), any(), any(), any(), any());
@@ -130,7 +140,7 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
       for (int i = 0; i < EACH; i++) {
         MockHttpServletRequestBuilder withdraw = withdraws.get(i);
         MockHttpServletRequestBuilder update = updates.get(i);
-        withdrawFutures.add(executor.submit(() -> perform(withdraw, start)));
+        withdrawFutures.add(executor.submit(() -> perform(withdraw, updateReadMember)));
         updateFutures.add(executor.submit(() -> perform(update, start)));
       }
       start.countDown();
@@ -141,7 +151,7 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private String perform(MockHttpServletRequestBuilder request, CountDownLatch start)
       throws Exception {
-    start.await();
+    assertThat(start.await(START_SECONDS, TimeUnit.SECONDS)).isTrue();
     var response = mockMvc.perform(request).andReturn().getResponse();
     int status = response.getStatus();
     if (status < 300 || status == 401) {
