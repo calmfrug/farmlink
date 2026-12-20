@@ -7,4 +7,4 @@ WORKDIR /app
 COPY build/libs/app.jar /app/app.jar
 USER 10001:10001
 EXPOSE 8080
-ENTRYPOINT ["java", "-Duser.timezone=Asia/Seoul", "-jar", "/app/app.jar"]
+ENTRYPOINT ["java", "-XX:+ExitOnOutOfMemoryError", "-Duser.timezone=Asia/Seoul", "-jar", "/app/app.jar"]
