@@ -436,21 +436,32 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 둘째 묶음에서 예외가 나면 첫 묶음 공고는 CLOSED이고 APPLIED·OFFERED가 0건이며 둘째 묶음 공고는 OPEN이고 APPLIED·OFFERED가 그대로이고 EXPIRE_APPLICATIONS는 실행되지 않는다")
   void closeRecruitingChunkFailureRollsBackOnlySecondChunk() {
-    int firstRows = firstChunkRows();
-    int secondRows = secondChunkRows();
-    int firstAppliedCount = firstRows - 2;
-    int secondAppliedCount = secondRows - 2;
+    int firstChunkRows = firstChunkRows();
+    int aRows = firstChunkRows - 3;
+    int bRows = 3;
+    int cRows = CHUNK_ROWS - firstChunkRows + 1;
+    int dRows = 3;
+    int aAppliedCount = aRows - 2;
+    int bAppliedCount = bRows - 2;
+    int cAppliedCount = cRows - 2;
+    int dAppliedCount = dRows - 2;
     long seekerPost = seekerPost();
-    List<Long> workers = bulkWorkers(Math.max(firstAppliedCount, secondAppliedCount));
-    long firstJob = job("OPEN", TARGET);
-    long secondJob = job("OPEN", TARGET);
-    List<Long> firstApplied = insertApplied(firstJob, workers, firstAppliedCount);
-    List<Long> secondApplied = insertApplied(secondJob, workers, secondAppliedCount);
-    long firstOffer =
-        JobOfferFixture.insert(jdbc, firstJob, seekerPost, poster, otherWorker, "OFFERED");
-    long secondOffer =
-        JobOfferFixture.insert(jdbc, secondJob, seekerPost, poster, otherWorker, "OFFERED");
-    failCancelForJob(secondJob);
+    List<Long> workers = bulkWorkers(Math.max(aAppliedCount, cAppliedCount));
+    long a = job("OPEN", TARGET);
+    long b = job("OPEN", TARGET);
+    long c = job("OPEN", TARGET);
+    long d = job("OPEN", TARGET);
+    List<Long> aApplied = insertApplied(a, workers, aAppliedCount);
+    List<Long> bApplied = insertApplied(b, workers, bAppliedCount);
+    List<Long> cApplied = insertApplied(c, workers, cAppliedCount);
+    List<Long> dApplied = insertApplied(d, workers, dAppliedCount);
+    long aOffer = JobOfferFixture.insert(jdbc, a, seekerPost, poster, otherWorker, "OFFERED");
+    long bOffer = JobOfferFixture.insert(jdbc, b, seekerPost, poster, otherWorker, "OFFERED");
+    long cOffer = JobOfferFixture.insert(jdbc, c, seekerPost, poster, otherWorker, "OFFERED");
+    long dOffer = JobOfferFixture.insert(jdbc, d, seekerPost, poster, otherWorker, "OFFERED");
+    assertThat(dailyBatchTasks.closeRecruitingChunks(TARGET, CHUNK_ROWS))
+        .containsExactly(List.of(a, b), List.of(c, d));
+    failCancelForJob(d);
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -458,45 +469,72 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(stepStatus(execution.getId(), "CLOSE_RECRUITING")).isEqualTo("FAILED");
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
         .doesNotContain("EXPIRE_APPLICATIONS");
-    assertThat(jobStatus(firstJob)).isEqualTo("CLOSED");
-    assertThat(firstApplied)
+    for (long jobId : List.of(a, b)) {
+      assertThat(jobStatus(jobId)).isEqualTo("CLOSED");
+    }
+    assertThat(aApplied)
         .allSatisfy(id ->
             assertThat(application(id))
                 .containsEntry("status", "CANCELED")
                 .containsEntry("canceled_by", "SYSTEM"));
-    assertThat(offerRow(firstOffer))
+    assertThat(bApplied)
+        .allSatisfy(id ->
+            assertThat(application(id))
+                .containsEntry("status", "CANCELED")
+                .containsEntry("canceled_by", "SYSTEM"));
+    assertThat(offerRow(aOffer))
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_by", "SYSTEM");
-    assertThat(jobStatus(secondJob)).isEqualTo("OPEN");
-    assertThat(secondApplied)
+    assertThat(offerRow(bOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    for (long jobId : List.of(c, d)) {
+      assertThat(jobStatus(jobId)).isEqualTo("OPEN");
+    }
+    assertThat(cApplied)
         .allSatisfy(id -> assertThat(application(id)).containsEntry("status", "APPLIED"));
-    assertThat(offerRow(secondOffer)).containsEntry("status", "OFFERED");
+    assertThat(dApplied)
+        .allSatisfy(id -> assertThat(application(id)).containsEntry("status", "APPLIED"));
+    assertThat(offerRow(cOffer)).containsEntry("status", "OFFERED");
+    assertThat(offerRow(dOffer)).containsEntry("status", "OFFERED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id IN (?, ?) AND status ="
+                    + " 'APPLIED'",
+                Integer.class,
+                a,
+                b))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_offer WHERE job_post_id IN (?, ?) AND status ="
+                    + " 'OFFERED'",
+                Integer.class,
+                a,
+                b))
+        .isZero();
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
                     + " 'APPLIED'",
                 Integer.class,
-                firstJob))
-        .isZero();
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
-                Integer.class,
-                firstJob))
-        .isZero();
+                c))
+        .isEqualTo(cAppliedCount);
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
                     + " 'APPLIED'",
                 Integer.class,
-                secondJob))
-        .isEqualTo(secondAppliedCount);
+                d))
+        .isEqualTo(dAppliedCount);
     assertThat(
             jdbc.queryForObject(
-                "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
+                "SELECT COUNT(*) FROM job_offer WHERE job_post_id IN (?, ?) AND status ="
+                    + " 'OFFERED'",
                 Integer.class,
-                secondJob))
-        .isEqualTo(1);
+                c,
+                d))
+        .isEqualTo(2);
   }
 
   @Test
