@@ -88,14 +88,15 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     long offerId = offer(jobId, posterId, workerId);
     MockHttpSession workerSession = login("osc-worker@farm.com");
     MockHttpSession adminSession = login("osc-admin@farm.com");
-    CountDownLatch firstLocked = lockWorkerInOrder(first, jobId, workerId);
+    Latches latches = lockWorkerInOrder(first, jobId, workerId);
 
     List<String> results =
         race(
             call(suspend(adminSession, workerId)),
             call(withToken(post("/api/offers/{id}/accept", offerId)).session(workerSession)));
 
-    assertThat(firstLocked.getCount()).as("먼저 잠그기로 한 쪽이 회원 행을 잠갔다").isZero();
+    assertThat(latches.firstLocked().getCount()).as("먼저 잠그기로 한 쪽이 회원 행을 잠갔다").isZero();
+    assertThat(latches.acceptInService().getCount()).as("수락이 공고 잠금까지 왔다").isZero();
     boolean accepted = first == First.ACCEPT;
     assertThat(results).containsExactly("200", accepted ? "200" : "409 INVALID_STATE");
     assertThat(
@@ -172,7 +173,9 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
         .isZero();
   }
 
-  private CountDownLatch lockWorkerInOrder(First first, long jobId, long workerId) {
+  private record Latches(CountDownLatch acceptInService, CountDownLatch firstLocked) {}
+
+  private Latches lockWorkerInOrder(First first, long jobId, long workerId) {
     CountDownLatch acceptInService = new CountDownLatch(1);
     CountDownLatch firstLocked = new CountDownLatch(1);
     Answer<Object> lockFirst =
@@ -201,7 +204,7 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     doAnswer(first == First.ACCEPT ? lockFirst : lockSecond)
         .when(memberMapper)
         .lockRowForShare(workerId);
-    return firstLocked;
+    return new Latches(acceptInService, firstLocked);
   }
 
   private static Object callReal(InvocationOnMock invocation) throws Throwable {
