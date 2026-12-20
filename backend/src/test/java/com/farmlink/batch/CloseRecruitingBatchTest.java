@@ -614,6 +614,57 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     }
   }
 
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) (E-26) 대상 목록을 읽은 뒤 작업일이 targetDate 뒤로 바뀐 OPEN 공고와 HIDDEN 공고는 지원·제안을 취소하지 않고 그대로인 공고만 마감·취소한다")
+  void closeRecruitingChunkRecheckSkipsChangedJobs() {
+    long seekerPost = seekerPost();
+    long changedDates = job("OPEN", TARGET);
+    long hidden = job("OPEN", TARGET);
+    long unchanged = job("OPEN", TARGET);
+    long changedDatesApplied = ApplicationFixture.insert(jdbc, changedDates, worker, "APPLIED");
+    long hiddenApplied = ApplicationFixture.insert(jdbc, hidden, worker, "APPLIED");
+    long unchangedApplied = ApplicationFixture.insert(jdbc, unchanged, worker, "APPLIED");
+    long changedDatesOffer =
+        JobOfferFixture.insert(jdbc, changedDates, seekerPost, poster, worker, "OFFERED");
+    long hiddenOffer = JobOfferFixture.insert(jdbc, hidden, seekerPost, poster, worker, "OFFERED");
+    long unchangedOffer =
+        JobOfferFixture.insert(jdbc, unchanged, seekerPost, poster, worker, "OFFERED");
+
+    List<Long> targets = dailyBatchTasks.closeRecruitingTargets(TARGET);
+    assertThat(targets).containsExactly(changedDates, hidden, unchanged);
+    jdbc.update(
+        "UPDATE job_post SET status = 'OPEN', first_work_date = DATE_ADD(first_work_date,"
+            + " INTERVAL 1 DAY), last_work_date = DATE_ADD(last_work_date, INTERVAL 1 DAY)"
+            + " WHERE id = ?",
+        changedDates);
+    jdbc.update(
+        "UPDATE job_post_date SET work_date = DATE_ADD(work_date, INTERVAL 1 DAY)"
+            + " WHERE job_post_id = ?",
+        changedDates);
+    jdbc.update(
+        "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '테스트' WHERE id = ?", hidden);
+
+    long count =
+        new TransactionTemplate(transactionManager)
+            .execute(s -> dailyBatchTasks.closeRecruiting(TARGET, targets));
+
+    assertThat(jobStatus(changedDates)).isEqualTo("OPEN");
+    assertThat(application(changedDatesApplied)).containsEntry("status", "APPLIED");
+    assertThat(offerRow(changedDatesOffer)).containsEntry("status", "OFFERED");
+    assertThat(jobStatus(hidden)).isEqualTo("HIDDEN");
+    assertThat(application(hiddenApplied)).containsEntry("status", "APPLIED");
+    assertThat(offerRow(hiddenOffer)).containsEntry("status", "OFFERED");
+    assertThat(jobStatus(unchanged)).isEqualTo("CLOSED");
+    assertThat(application(unchangedApplied))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(offerRow(unchangedOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(count).isEqualTo(3);
+  }
+
   private void failCancelForJob(long failingJobId) {
     AtomicBoolean failed = new AtomicBoolean();
     doAnswer(

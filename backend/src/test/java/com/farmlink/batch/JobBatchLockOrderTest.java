@@ -56,10 +56,12 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
   void closeRecruitingLocksJobsInAscendingId() throws Exception {
     long poster = MemberFixture.insert(jdbc, encoder, "jblo-c@farm.com", "USER", "ACTIVE");
     long low = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET));
-    long high = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET));
+    long high = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET.minusDays(1)));
+    List<Long> targets = dailyBatchTasks.closeRecruitingTargets(TARGET);
+    assertThat(targets).containsExactly(low, high);
 
     assertLowLockedWhileBatchWaitsForHigh(
-        low, high, () -> dailyBatchTasks.closeRecruiting(TARGET, List.of(low, high)));
+        low, high, () -> dailyBatchTasks.closeRecruiting(TARGET, targets));
 
     assertThat(status(low)).isEqualTo("CLOSED");
     assertThat(status(high)).isEqualTo("CLOSED");
@@ -71,10 +73,12 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
   void completePostsLocksJobsInAscendingId() throws Exception {
     long poster = MemberFixture.insert(jdbc, encoder, "jblo-c@farm.com", "USER", "ACTIVE");
     long low = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
-    long high = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
+    long high = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET.minusDays(1)));
+    List<Long> targets = dailyBatchTasks.completePostsTargets(TARGET);
+    assertThat(targets).containsExactly(low, high);
 
     assertLowLockedWhileBatchWaitsForHigh(
-        low, high, () -> dailyBatchTasks.completePosts(TARGET, List.of(low, high)));
+        low, high, () -> dailyBatchTasks.completePosts(TARGET, targets));
 
     assertThat(status(low)).isEqualTo("COMPLETED");
     assertThat(status(high)).isEqualTo("COMPLETED");
