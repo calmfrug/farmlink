@@ -23,6 +23,7 @@ public enum ErrorCode {
   PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청이 너무 큽니다. 파일 크기를 줄이세요."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다."),
   LOGIN_LOCKED(HttpStatus.LOCKED, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."),
+  TOO_MANY_UPLOADS(HttpStatus.TOO_MANY_REQUESTS, "이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요."),
   INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "일시적인 오류입니다. 잠시 후 다시 시도하세요."),
   SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요.");
 

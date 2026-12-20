@@ -205,7 +205,7 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
-  @DisplayName("같은 회원이 동시에 2건을 처리 중이면 3번째 업로드는 503이고 validate를 부르지 않는다")
+  @DisplayName("같은 회원이 동시에 2건을 처리 중이면 3번째 업로드는 429 TOO_MANY_UPLOADS이고 validate를 부르지 않는다")
   void rejectsThirdConcurrentUploadOfSameMember() throws Exception {
     CountDownLatch entered = new CountDownLatch(MEMBER_UPLOAD_CAP);
     CountDownLatch release = new CountDownLatch(1);
@@ -221,7 +221,7 @@ class JobFileServiceConcurrencyTest {
       assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
           .isInstanceOfSatisfying(
               BusinessException.class,
-              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
 
       assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);
       verify(jobService, never()).addFile(any(), any(), any());
@@ -296,7 +296,7 @@ class JobFileServiceConcurrencyTest {
         assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
             .isInstanceOfSatisfying(
                 BusinessException.class,
-                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
       }
 
       for (int i = 0; i < remaining; i++) {
@@ -324,7 +324,7 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
-  @DisplayName("회원별 상한 거절을 여러 번 한 뒤 처리 중이던 2건이 끝나면 같은 회원이 다시 2건을 올리고 3번째는 503이다")
+  @DisplayName("회원별 상한 거절을 여러 번 한 뒤 처리 중이던 2건이 끝나면 같은 회원이 다시 2건을 올리고 3번째는 429 TOO_MANY_UPLOADS다")
   void memberSlotsAreReusableAfterRepeatedRejections() throws Exception {
     CountDownLatch firstEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
     CountDownLatch firstRelease = new CountDownLatch(1);
@@ -340,7 +340,7 @@ class JobFileServiceConcurrencyTest {
         assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
             .isInstanceOfSatisfying(
                 BusinessException.class,
-                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
       }
       firstRelease.countDown();
       for (Future<?> future : held) {
@@ -359,7 +359,7 @@ class JobFileServiceConcurrencyTest {
       assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
           .isInstanceOfSatisfying(
               BusinessException.class,
-              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
 
       secondRelease.countDown();
       for (Future<?> future : secondHeld) {
@@ -372,7 +372,7 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
-  @DisplayName("전체 상한에서 거절된 회원은 자리가 나면 다시 2건을 올리고 3번째는 503이다")
+  @DisplayName("전체 상한에서 거절된 회원은 자리가 나면 다시 2건을 올리고 3번째는 429 TOO_MANY_UPLOADS다")
   void globalCapRejectionReturnsMemberSlot() throws Exception {
     CountDownLatch entered = new CountDownLatch(MAX_CONCURRENT_UPLOADS);
     CountDownLatch release = new CountDownLatch(1);
@@ -408,7 +408,7 @@ class JobFileServiceConcurrencyTest {
       assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
           .isInstanceOfSatisfying(
               BusinessException.class,
-              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
 
       secondRelease.countDown();
       for (Future<?> future : secondHeld) {
@@ -421,7 +421,7 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
-  @DisplayName("한 회원의 10건이 동시에 시작해도 validate에는 2건만 들어가고 나머지 8건은 503이다")
+  @DisplayName("한 회원의 10건이 동시에 시작해도 validate에는 2건만 들어가고 나머지 8건은 429 TOO_MANY_UPLOADS다")
   void concurrentRequestsOfSameMemberAllowOnlyTwoValidations() throws Exception {
     for (int round = 0; round < 20; round++) {
       long memberId = 5000L + round;
@@ -462,7 +462,7 @@ class JobFileServiceConcurrencyTest {
                   fileService.addFile(JOB_ID, memberId, FILE);
                   return null;
                 } catch (BusinessException e) {
-                  if (e.errorCode() == ErrorCode.SERVICE_UNAVAILABLE) {
+                  if (e.errorCode() == ErrorCode.TOO_MANY_UPLOADS) {
                     rejected.countDown();
                   }
                   return e.errorCode();
@@ -478,17 +478,17 @@ class JobFileServiceConcurrencyTest {
 
         release.countDown();
         int success = 0;
-        int unavailable = 0;
+        int tooManyUploads = 0;
         for (Future<ErrorCode> future : futures) {
           ErrorCode code = future.get(2, TimeUnit.SECONDS);
           if (code == null) {
             success++;
-          } else if (code == ErrorCode.SERVICE_UNAVAILABLE) {
-            unavailable++;
+          } else if (code == ErrorCode.TOO_MANY_UPLOADS) {
+            tooManyUploads++;
           }
         }
         assertThat(success).isEqualTo(MEMBER_UPLOAD_CAP);
-        assertThat(unavailable).isEqualTo(10 - MEMBER_UPLOAD_CAP);
+        assertThat(tooManyUploads).isEqualTo(10 - MEMBER_UPLOAD_CAP);
         assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);
       } finally {
         release.countDown();
@@ -498,7 +498,7 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
-  @DisplayName("validate가 예외나 Error로 여러 번 끝나도 같은 회원이 다시 2건을 올리고 3번째는 503이다")
+  @DisplayName("validate가 예외나 Error로 여러 번 끝나도 같은 회원이 다시 2건을 올리고 3번째는 429 TOO_MANY_UPLOADS다")
   void memberSlotsAreReleasedWhenValidateThrowsOrErrors() throws Exception {
     doThrow(new IllegalStateException("검증 실패")).when(fileStorage).validate(FILE);
     for (int i = 0; i < 5; i++) {
@@ -525,7 +525,7 @@ class JobFileServiceConcurrencyTest {
       assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
           .isInstanceOfSatisfying(
               BusinessException.class,
-              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.TOO_MANY_UPLOADS));
 
       release.countDown();
       for (Future<?> future : held) {
