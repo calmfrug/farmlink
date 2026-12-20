@@ -39,6 +39,14 @@ final class MapperSqlRule {
       Pattern.compile("^\\s*(?:UPDATE|DELETE\\s+FROM)\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
   private static final Pattern BY_ID =
       Pattern.compile("\\bWHERE\\s+(\\w+\\.)?id\\s*=\\s*#\\{", Pattern.CASE_INSENSITIVE);
+  private static final Pattern BULK_ID_IN =
+      Pattern.compile("\\bWHERE\\s+(\\w+\\.)?id\\s+IN\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern FOR_UPDATE =
+      Pattern.compile("\\bFOR\\s+UPDATE\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern PRIMARY_HINT =
+      Pattern.compile("\\bFORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SKIP_LOCKED =
+      Pattern.compile("\\bSKIP\\s+LOCKED\\b", Pattern.CASE_INSENSITIVE);
 
   private MapperSqlRule() {}
 
@@ -68,6 +76,18 @@ final class MapperSqlRule {
         .filter(s -> STAR.matcher(s.sql()).find())
         .map(s ->
             "%s: SELECT *는 테이블에 컬럼이 늘면 결과와 INSERT ... SELECT 대상이 조용히 바뀐다. 컬럼을 이름으로 쓴다(EXISTS 안은 SELECT 1)."
+                .formatted(s.name()))
+        .toList();
+  }
+
+  static List<String> bulkLocksWithoutPrimaryHint(List<Statement> statements) {
+    return statements.stream()
+        .filter(s -> BULK_ID_IN.matcher(s.sql()).find())
+        .filter(s -> FOR_UPDATE.matcher(s.sql()).find())
+        .filter(s -> !PRIMARY_HINT.matcher(s.sql()).find())
+        .filter(s -> !SKIP_LOCKED.matcher(s.sql()).find())
+        .map(s ->
+            "%s: WHERE id IN (...) 묶음 잠금에 FORCE INDEX (PRIMARY)가 없으면 목록이 테이블의 약 30~40%%를 넘을 때 기본키 전체를 훑어 대상이 아닌 행의 잠금까지 기다린다(#562). FROM 테이블 FORCE INDEX (PRIMARY) WHERE id IN (...) ORDER BY id FOR UPDATE로 쓰고 BulkLockScopeTest에 새 매퍼를 더한다."
                 .formatted(s.name()))
         .toList();
   }

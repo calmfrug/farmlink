@@ -63,6 +63,71 @@ class MapperSqlTest {
   }
 
   @Test
+  @DisplayName("실제 매퍼의 묶음 잠금은 기본키 힌트나 SKIP LOCKED를 쓴다")
+  void realMappersBulkLockWithHintOrSkipLocked() {
+    assertThat(MapperSqlRule.bulkLocksWithoutPrimaryHint(MapperSqlRule.statements(MAPPERS)))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("힌트 없는 WHERE id IN 묶음 FOR UPDATE, 별칭의 FOR UPDATE OF, 소문자 SQL은 위반이다")
+  void bulkLockWithoutPrimaryHintIsViolation() {
+    String xml =
+        """
+        <select id="foreachLock" resultType="Job">
+          SELECT id FROM job_post
+          WHERE id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+          ORDER BY id
+          FOR UPDATE
+        </select>
+        <select id="aliasOf" resultType="long">
+          SELECT j.id FROM job_post j WHERE j.id IN (1, 2) ORDER BY j.id FOR UPDATE OF j
+        </select>
+        <select id="lower" resultType="Job">
+          select id from job_post where id in (1, 2) for update
+        </select>
+        """;
+
+    List<String> violations =
+        MapperSqlRule.bulkLocksWithoutPrimaryHint(MapperSqlRule.statements("Fake.xml", xml));
+
+    assertThat(violations)
+        .extracting(v -> v.substring(0, v.indexOf(':')))
+        .containsExactly("Fake.xml foreachLock", "Fake.xml aliasOf", "Fake.xml lower");
+    assertThat(violations).allSatisfy(v -> assertThat(v).contains("FORCE INDEX (PRIMARY)"));
+  }
+
+  @Test
+  @DisplayName("기본키 힌트, SKIP LOCKED, 한 행 잠금, 잠금 없는 IN 조회, worker_id 조건은 위반이 아니다")
+  void bulkLockExceptionsPass() {
+    String xml =
+        """
+        <select id="hint" resultType="Job">
+          SELECT id FROM job_post FORCE INDEX (PRIMARY) WHERE id IN (1, 2) ORDER BY id FOR UPDATE
+        </select>
+        <select id="aliasHint" resultType="long">
+          SELECT j.id FROM job_post j FORCE INDEX (PRIMARY) WHERE j.id IN (1, 2) ORDER BY j.id FOR UPDATE OF j
+        </select>
+        <select id="skipLocked" resultType="Job">
+          SELECT id FROM job_post WHERE id IN (1, 2) ORDER BY id FOR UPDATE SKIP LOCKED
+        </select>
+        <select id="oneRow" resultType="Job">
+          SELECT id FROM job_post WHERE id = #{id} FOR UPDATE
+        </select>
+        <select id="noLock" resultType="Job">
+          SELECT id FROM job_post WHERE id IN (1, 2)
+        </select>
+        <select id="worker" resultType="Job">
+          SELECT id FROM job_post WHERE worker_id IN (1, 2) ORDER BY id FOR UPDATE
+        </select>
+        """;
+
+    assertThat(MapperSqlRule.bulkLocksWithoutPrimaryHint(MapperSqlRule.statements("Fake.xml", xml)))
+        .isEmpty();
+  }
+
+  @Test
   @DisplayName("COUNT(*), 곱셈, XML 주석 안의 SELECT *는 위반이 아니다")
   void countAndCommentPass() {
     String xml =
