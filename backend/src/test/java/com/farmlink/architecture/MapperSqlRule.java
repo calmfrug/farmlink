@@ -85,7 +85,7 @@ final class MapperSqlRule {
             s.name(),
             "%s: %s 테이블은 행 단위로 잠그는데 이 문은 조건에 맞는 여러 행을 한 번에 바꾼다. 잠금 순서를 정할 수 없어 행 단위 잠금 경로와 교착한다(#188, #194, #205)."
                     .formatted(s.name(), table.group(1))
-                + " id를 일반 SELECT로 모아 오름차순으로 한 행씩 *ForUpdate로 잠근 뒤 WHERE id = #{id}로 바꾼다(예: ApplicationService#cancelAppliedInIdOrder).");
+                + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠근 뒤 WHERE id = #{id}로 한 행씩 바꾼다(예: ApplicationService#cancelAppliedInIdOrder).");
       }
     }
     return found;
