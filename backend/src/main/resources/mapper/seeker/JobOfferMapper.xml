@@ -36,6 +36,15 @@
     FOR UPDATE
   </select>
 
+  <select id="findByIdsForUpdate" resultType="com.farmlink.seeker.domain.JobOffer">
+    SELECT <include refid="offerColumns"/>
+    FROM job_offer
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
   <update id="cancelByPoster">
     UPDATE job_offer
     SET status = 'CANCELED', canceled_by = 'POSTER', canceled_at = #{now}

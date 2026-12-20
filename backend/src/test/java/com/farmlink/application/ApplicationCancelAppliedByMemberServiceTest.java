@@ -1,7 +1,10 @@
 package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
@@ -20,10 +23,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -98,7 +101,7 @@ class ApplicationCancelAppliedByMemberServiceTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[MEM-06] (E-05) cancelAppliedByMember는 공고 순서와 지원 id 순서가 달라도 대상 지원 행을 id 오름차순으로 한 행씩 잠근다")
+      "[MEM-06] (E-05) cancelAppliedByMember는 공고 순서와 지원 id 순서가 달라도 대상 지원 행을 합친 id 오름차순 목록으로 한 번에 잠근다")
   void locksTargetApplicationsInIdOrder() {
     long member = MemberFixture.insert(jdbc, encoder, "member@farm.com", "USER", "ACTIVE");
     long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
@@ -112,10 +115,8 @@ class ApplicationCancelAppliedByMemberServiceTest extends IntegrationTestBase {
 
     serviceOver(spied).cancelAppliedByMember(member);
 
-    InOrder inOrder = Mockito.inOrder(spied);
-    inOrder.verify(spied).findByIdForUpdate(onOwn2);
-    inOrder.verify(spied).findByIdForUpdate(asWorker);
-    inOrder.verify(spied).findByIdForUpdate(onOwn1);
+    verify(spied).findByIdsForUpdate(List.of(onOwn2, asWorker, onOwn1));
+    verify(spied, never()).findByIdForUpdate(any());
   }
 
   private String status(long id) {

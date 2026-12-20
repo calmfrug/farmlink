@@ -253,10 +253,13 @@ public class JobOfferService {
 
   private int cancelOfferedInIdOrder(Set<Long> targetIds) {
     LocalDateTime now = now();
+    if (targetIds.isEmpty()) {
+      return 0;
+    }
     int canceled = 0;
-    for (Long offerId : targetIds) {
-      if (mapper.findByIdForUpdate(offerId).getStatus() == OfferStatus.OFFERED) {
-        mapper.cancelBySystem(offerId, now);
+    for (JobOffer offer : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
+      if (offer.getStatus() == OfferStatus.OFFERED) {
+        mapper.cancelBySystem(offer.getId(), now);
         canceled++;
       }
     }

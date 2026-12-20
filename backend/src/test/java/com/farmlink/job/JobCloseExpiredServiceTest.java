@@ -58,12 +58,15 @@ class JobCloseExpiredServiceTest {
   void lockedPostNoLongerOpenIsSkipped() {
     List<Long> jobIds = List.of(CLOSED_JOB_ID, OPEN_JOB_ID);
     when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(jobIds);
-    when(mapper.findPostForUpdate(CLOSED_JOB_ID)).thenReturn(post(CLOSED_JOB_ID, JobStatus.CLOSED));
-    when(mapper.findPostForUpdate(OPEN_JOB_ID)).thenReturn(post(OPEN_JOB_ID, JobStatus.OPEN));
+    when(mapper.findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID)))
+        .thenReturn(
+            List.of(post(CLOSED_JOB_ID, JobStatus.CLOSED), post(OPEN_JOB_ID, JobStatus.OPEN)));
 
     int closed = service.closeExpired(TARGET, jobIds);
 
     assertThat(closed).isEqualTo(1);
+    verify(mapper).findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    verify(mapper, never()).findPostForUpdate(any());
     verify(mapper).close(OPEN_JOB_ID, NOW);
     verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
   }
@@ -74,15 +77,48 @@ class JobCloseExpiredServiceTest {
   void lockedPostStartingAfterTargetDateIsSkipped() {
     List<Long> jobIds = List.of(CLOSED_JOB_ID, OPEN_JOB_ID);
     when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(jobIds);
-    when(mapper.findPostForUpdate(CLOSED_JOB_ID))
-        .thenReturn(post(CLOSED_JOB_ID, JobStatus.OPEN, TARGET.plusDays(1)));
-    when(mapper.findPostForUpdate(OPEN_JOB_ID)).thenReturn(post(OPEN_JOB_ID, JobStatus.OPEN));
+    when(mapper.findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID)))
+        .thenReturn(
+            List.of(
+                post(CLOSED_JOB_ID, JobStatus.OPEN, TARGET.plusDays(1)),
+                post(OPEN_JOB_ID, JobStatus.OPEN)));
 
     int closed = service.closeExpired(TARGET, jobIds);
 
     assertThat(closed).isEqualTo(1);
+    verify(mapper).findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    verify(mapper, never()).findPostForUpdate(any());
     verify(mapper).close(OPEN_JOB_ID, NOW);
     verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] closeExpired는 조회한 대상 공고를 목록 하나로 한 번에 잠그고 한 행씩 잠그지 않는다")
+  void locksTargetPostsAtOnce() {
+    List<Long> jobIds = List.of(CLOSED_JOB_ID, OPEN_JOB_ID);
+    when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(jobIds);
+    when(mapper.findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID)))
+        .thenReturn(
+            List.of(post(CLOSED_JOB_ID, JobStatus.CLOSED), post(OPEN_JOB_ID, JobStatus.OPEN)));
+
+    int closed = service.closeExpired(TARGET, jobIds);
+
+    assertThat(closed).isEqualTo(1);
+    verify(mapper).findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    verify(mapper, never()).findPostForUpdate(any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] closeExpired는 마감 대상 공고 id가 0건이면 잠금 조회를 부르지 않고 0을 돌려준다")
+  void noTargetPostsSkipsLockQuery() {
+    List<Long> jobIds = List.of(OPEN_JOB_ID);
+    when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(List.of());
+
+    int closed = service.closeExpired(TARGET, jobIds);
+
+    assertThat(closed).isZero();
+    verify(mapper, never()).findPostsForUpdate(any());
+    verify(mapper, never()).findPostForUpdate(any());
   }
 
   private static JobPost post(long id, JobStatus status) {

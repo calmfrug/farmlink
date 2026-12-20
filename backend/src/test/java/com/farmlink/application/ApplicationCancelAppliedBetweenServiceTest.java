@@ -1,7 +1,10 @@
 package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
@@ -20,10 +23,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -100,7 +103,7 @@ class ApplicationCancelAppliedBetweenServiceTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[RPT-06] (E-11) cancelAppliedBetween은 방향별 수집 순서와 지원 id 순서가 달라도 대상 지원 행을 id 오름차순으로 한 행씩 잠근다")
+      "[RPT-06] (E-11) cancelAppliedBetween은 방향별 수집 순서와 지원 id 순서가 달라도 대상 지원 행을 합친 id 오름차순 목록으로 한 번에 잠근다")
   void locksTargetApplicationsInIdOrder() {
     long low = MemberFixture.insert(jdbc, encoder, "cab-low@farm.com", "USER", "ACTIVE");
     long high = MemberFixture.insert(jdbc, encoder, "cab-high@farm.com", "USER", "ACTIVE");
@@ -114,10 +117,8 @@ class ApplicationCancelAppliedBetweenServiceTest extends IntegrationTestBase {
 
     serviceOver(spied).cancelAppliedBetween(low, high);
 
-    InOrder inOrder = Mockito.inOrder(spied);
-    inOrder.verify(spied).findByIdForUpdate(highToLow);
-    inOrder.verify(spied).findByIdForUpdate(lowToHigh2);
-    inOrder.verify(spied).findByIdForUpdate(lowToHigh1);
+    verify(spied).findByIdsForUpdate(List.of(highToLow, lowToHigh2, lowToHigh1));
+    verify(spied, never()).findByIdForUpdate(any());
   }
 
   private String status(long id) {

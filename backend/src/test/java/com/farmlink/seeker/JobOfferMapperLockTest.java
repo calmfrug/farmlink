@@ -31,15 +31,18 @@ class JobOfferMapperLockTest extends IntegrationTestBase {
   @Autowired PlatformTransactionManager transactionManager;
 
   private final LockProbe probe = new LockProbe();
+  private long posterId;
+  private long jobId;
+  private long postId;
   private long offerId;
   private long workerId;
 
   @BeforeEach
   void insertOffer() {
-    long posterId = MemberFixture.insert(jdbc, encoder, "jol-poster@farm.com", "USER", "ACTIVE");
+    posterId = MemberFixture.insert(jdbc, encoder, "jol-poster@farm.com", "USER", "ACTIVE");
     workerId = MemberFixture.insert(jdbc, encoder, "jol-worker@farm.com", "USER", "ACTIVE");
-    long jobId = JobFixture.insert(jdbc, posterId, "OPEN");
-    long postId =
+    jobId = JobFixture.insert(jdbc, posterId, "OPEN");
+    postId =
         SeekerPostFixture.insert(
             jdbc,
             workerId,
@@ -57,6 +60,24 @@ class JobOfferMapperLockTest extends IntegrationTestBase {
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
     jdbc.update("DELETE FROM member WHERE email LIKE 'jol-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] findByIdsForUpdate는 역순으로 받은 id 목록의 job_offer 행을 id 오름차순으로 읽으며 모두 FOR UPDATE로 잠근다")
+  void findByIdsForUpdateLocksRowsExclusively() {
+    long secondJob = JobFixture.insert(jdbc, posterId, "OPEN");
+    long secondOffer =
+        JobOfferFixture.insert(jdbc, secondJob, postId, posterId, workerId, "OFFERED");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          List<JobOffer> offers = mapper.findByIdsForUpdate(List.of(secondOffer, offerId));
+
+          assertThat(offers).extracting(JobOffer::getId).containsExactly(offerId, secondOffer);
+          probe.assertExclusive("job_offer", offerId);
+          probe.assertExclusive("job_offer", secondOffer);
+        });
   }
 
   @Test

@@ -23,6 +23,8 @@ public interface JobOfferMapper {
 
   JobOffer findByIdForUpdate(@Param("id") Long id);
 
+  List<JobOffer> findByIdsForUpdate(@Param("ids") Collection<Long> ids);
+
   int cancelByPoster(@Param("id") Long id, @Param("now") LocalDateTime now);
 
   int acceptByWorker(
