@@ -2,6 +2,7 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,7 @@ import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.common.block.MemberBlockPolicy;
+import com.farmlink.job.domain.JobPost;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
@@ -128,7 +130,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
     service.expireUnanswered(targets);
 
     InOrder inOrder = Mockito.inOrder(jobMapper, spied);
-    inOrder.verify(jobMapper).findPostsForUpdate(List.of(lowJob, highJob));
+    inOrder.verify(jobMapper).findAvailablePostsForUpdate(List.of(lowJob, highJob));
     inOrder.verify(spied).findByIdsForUpdate(List.of(onHighJob, onLowJob));
     inOrder.verify(spied).findIdsWithFullDate(List.of(onHighJob, onLowJob));
     verify(jobMapper, never()).findPostForUpdate(any());
@@ -156,7 +158,78 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
     assertThat(expired).containsExactly(first, second);
     assertThat(status(first)).isEqualTo("CANCELED");
     assertThat(status(second)).isEqualTo("CANCELED");
-    verify(jobMapper).findPostsForUpdate(List.of(job));
+    verify(jobMapper).findAvailablePostsForUpdate(List.of(job));
+  }
+
+  @Test
+  @DisplayName("[APP-07] (E-31) 잠그지 못한 공고의 지원은 잠그지도 취소하지도 않고 잠근 공고의 지원만 id 오름차순으로 잠가 취소한다")
+  void skipsApplicationsOfUnlockedJobs() {
+    long poster =
+        MemberFixture.insert(jdbc, encoder, "exp-locked-poster@farm.com", "USER", "ACTIVE");
+    long worker =
+        MemberFixture.insert(jdbc, encoder, "exp-locked-worker@farm.com", "USER", "ACTIVE");
+    long otherWorker =
+        MemberFixture.insert(jdbc, encoder, "exp-locked-other@farm.com", "USER", "ACTIVE");
+    long lowJob = JobFixture.insert(jdbc, poster, "OPEN");
+    long highJob = JobFixture.insert(jdbc, poster, "OPEN");
+    long lowApplication = ApplicationFixture.insert(jdbc, lowJob, worker, "APPLIED", LONG_AGO);
+    long highApplication =
+        ApplicationFixture.insert(jdbc, highJob, otherWorker, "APPLIED", LONG_AGO);
+    JobPost lowPost = jobMapper.findPostForUpdate(lowJob);
+    doReturn(List.of(lowPost))
+        .when(jobMapper)
+        .findAvailablePostsForUpdate(List.of(lowJob, highJob));
+    ApplicationMapper spied = Mockito.spy(mapper);
+    NotificationService notifications = mock(NotificationService.class);
+    ApplicationService service = service(spied, notifications);
+    List<ExpirableApplication> targets = service.findExpireTargets(TARGET);
+    try {
+
+      List<Long> expired = service.expireUnanswered(targets);
+
+      assertThat(expired).containsExactly(lowApplication);
+      assertThat(status(lowApplication)).isEqualTo("CANCELED");
+      assertThat(status(highApplication)).isEqualTo("APPLIED");
+      verify(spied).findByIdsForUpdate(List.of(lowApplication));
+      verify(spied).findIdsWithFullDate(List.of(lowApplication));
+      verify(notifications)
+          .notifyEach(
+              NotificationType.APPLICATION_EXPIRED,
+              List.of(new NotificationDraft(worker, lowJob, lowApplication, "사과 수확 일손", null)));
+      verifyNoMoreInteractions(notifications);
+    } finally {
+      Mockito.reset(jobMapper);
+    }
+  }
+
+  @Test
+  @DisplayName("[APP-07] (E-31) 묶음의 공고를 모두 잠그지 못하면 expireUnanswered는 빈 목록으로 끝나고 아무것도 바꾸지 않는다")
+  void returnsEmptyWhenNoJobLocked() {
+    long poster =
+        MemberFixture.insert(jdbc, encoder, "exp-all-locked-poster@farm.com", "USER", "ACTIVE");
+    long worker =
+        MemberFixture.insert(jdbc, encoder, "exp-all-locked-worker@farm.com", "USER", "ACTIVE");
+    long lowJob = JobFixture.insert(jdbc, poster, "OPEN");
+    long highJob = JobFixture.insert(jdbc, poster, "OPEN");
+    long lowApplication = ApplicationFixture.insert(jdbc, lowJob, worker, "APPLIED", LONG_AGO);
+    long highApplication = ApplicationFixture.insert(jdbc, highJob, worker, "APPLIED", LONG_AGO);
+    doReturn(List.of()).when(jobMapper).findAvailablePostsForUpdate(List.of(lowJob, highJob));
+    ApplicationMapper spied = Mockito.spy(mapper);
+    NotificationService notifications = mock(NotificationService.class);
+    ApplicationService service = service(spied, notifications);
+    List<ExpirableApplication> targets = service.findExpireTargets(TARGET);
+    try {
+
+      List<Long> expired = service.expireUnanswered(targets);
+
+      assertThat(expired).isEmpty();
+      assertThat(status(lowApplication)).isEqualTo("APPLIED");
+      assertThat(status(highApplication)).isEqualTo("APPLIED");
+      verify(spied, never()).findByIdsForUpdate(any());
+      verifyNoMoreInteractions(notifications);
+    } finally {
+      Mockito.reset(jobMapper);
+    }
   }
 
   @Test

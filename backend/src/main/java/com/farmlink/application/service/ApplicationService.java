@@ -71,6 +71,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
@@ -79,6 +81,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ApplicationService {
+  private static final Logger log = LoggerFactory.getLogger(ApplicationService.class);
   static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
   static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
   static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
@@ -378,11 +381,31 @@ public class ApplicationService {
         new ArrayList<>(
             new TreeSet<>(targets.stream().map(ExpirableApplication::jobPostId).toList()));
     Map<Long, JobPost> jobs = new TreeMap<>();
-    for (JobPost job : jobService.lockForUpdate(jobIds)) {
+    for (JobPost job : jobService.lockAvailableForUpdate(jobIds)) {
       jobs.put(job.getId(), job);
     }
+    List<ExpirableApplication> availableTargets =
+        targets.stream().filter(target -> jobs.containsKey(target.jobPostId())).toList();
+    int skippedCount = targets.size() - availableTargets.size();
+    if (skippedCount > 0) {
+      List<Long> skippedJobIds =
+          targets.stream()
+              .map(ExpirableApplication::jobPostId)
+              .filter(jobId -> !jobs.containsKey(jobId))
+              .distinct()
+              .sorted()
+              .toList();
+      log.warn(
+          "응답 기한 만료 공고 일부를 잠그지 못해 건너뜁니다. applicationCount={}, jobPostIds={}",
+          skippedCount,
+          skippedJobIds);
+    }
+    if (availableTargets.isEmpty()) {
+      return List.of();
+    }
     List<Long> applicationIds =
-        new ArrayList<>(new TreeSet<>(targets.stream().map(ExpirableApplication::id).toList()));
+        new ArrayList<>(
+            new TreeSet<>(availableTargets.stream().map(ExpirableApplication::id).toList()));
     List<JobApplication> locked = mapper.findByIdsForUpdate(applicationIds);
     Set<Long> fullDateIds = new TreeSet<>(mapper.findIdsWithFullDate(applicationIds));
     List<Long> expired = new ArrayList<>();

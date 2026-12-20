@@ -392,8 +392,8 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public List<JobPost> lockForUpdate(Collection<Long> ids) {
-    return mapper.findPostsForUpdate(ids);
+  public List<JobPost> lockAvailableForUpdate(Collection<Long> ids) {
+    return mapper.findAvailablePostsForUpdate(ids);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

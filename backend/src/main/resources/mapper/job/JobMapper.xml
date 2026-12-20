@@ -256,13 +256,13 @@
     FOR UPDATE
   </select>
 
-  <select id="findPostsForUpdate" resultType="com.farmlink.job.domain.JobPost">
+  <select id="findAvailablePostsForUpdate" resultType="com.farmlink.job.domain.JobPost">
     SELECT <include refid="postColumns"/>
     FROM job_post
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     ORDER BY id
-    FOR UPDATE
+    FOR UPDATE SKIP LOCKED
   </select>
 
   <select id="findPostForShare" resultType="com.farmlink.job.domain.JobPost">

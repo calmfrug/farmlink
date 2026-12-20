@@ -43,6 +43,15 @@ class JdbcSessionStateTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[BAT-01] 풀에서 빌린 커넥션의 세션 잠금 대기 제한은 3초다")
+  void poolConnectionHasLockWaitTimeoutThree() {
+    Integer timeout =
+        jdbc.queryForObject("SELECT @@SESSION.innodb_lock_wait_timeout", Integer.class);
+
+    assertThat(timeout).isEqualTo(3);
+  }
+
+  @Test
   @DisplayName("[BAT-01] 트랜잭션에서 쓰기 문장을 실행해도 드라이버가 읽기 전용 여부를 묻는 SELECT를 서버에 보내지 않는다")
   void writesDoNotQueryReadOnlyState() {
     Long selects =
