@@ -13,6 +13,7 @@ import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
 import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.common.search.LikeEscaper;
+import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
@@ -55,6 +56,7 @@ import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeSet;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -284,7 +286,7 @@ public class JobService {
   public int completeFinished(LocalDate targetDate, List<Long> jobIds) {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     int completed = 0;
-    for (Long jobId : jobIds) {
+    for (Long jobId : new TreeSet<>(jobIds)) {
       JobPost post = mapper.findPostForUpdate(jobId);
       if (post != null
           && post.getStatus() == JobStatus.CLOSED
@@ -298,8 +300,8 @@ public class JobService {
   }
 
   @Transactional(readOnly = true)
-  public List<Long> idsOfStartedRecruiting(LocalDate targetDate) {
-    return mapper.findStartedRecruitingIds(targetDate);
+  public List<CloseRecruitingTarget> findCloseRecruitingTargets(LocalDate targetDate) {
+    return mapper.findCloseRecruitingTargets(targetDate);
   }
 
   @Transactional(readOnly = true)

@@ -2,6 +2,8 @@ package com.farmlink.batch.service;
 
 import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.domain.RowLimitedChunks;
+import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.service.JobService;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.seeker.service.SeekerPostService;
@@ -40,8 +42,11 @@ public class DailyBatchTasks {
     this.clock = clock;
   }
 
-  public List<Long> closeRecruitingTargets(LocalDate targetDate) {
-    return jobService.idsOfStartedRecruiting(targetDate);
+  public List<List<Long>> closeRecruitingChunks(LocalDate targetDate, int maxRows) {
+    List<CloseRecruitingTarget> targets = jobService.findCloseRecruitingTargets(targetDate);
+    return RowLimitedChunks.split(targets, CloseRecruitingTarget::rowCount, maxRows).stream()
+        .map(chunk -> chunk.stream().map(CloseRecruitingTarget::jobPostId).toList())
+        .toList();
   }
 
   public long closeRecruiting(LocalDate targetDate, List<Long> jobIds) {
@@ -56,8 +61,9 @@ public class DailyBatchTasks {
     return applicationService.noticeAutoAttendance(targetDate);
   }
 
-  public List<Long> completePostsTargets(LocalDate targetDate) {
-    return jobService.findFinishedClosedTargets(targetDate);
+  public List<List<Long>> completePostsChunks(LocalDate targetDate, int maxRows) {
+    List<Long> targets = jobService.findFinishedClosedTargets(targetDate);
+    return RowLimitedChunks.split(targets, target -> 1, maxRows);
   }
 
   public long completePosts(LocalDate targetDate, List<Long> jobIds) {

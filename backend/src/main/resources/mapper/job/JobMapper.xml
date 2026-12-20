@@ -382,17 +382,29 @@
     )
   </select>
 
+  <select id="findCloseRecruitingTargets" resultType="com.farmlink.job.domain.CloseRecruitingTarget">
+    SELECT j.id AS jobPostId,
+           1
+             + (SELECT COUNT(*) FROM job_application a
+                WHERE a.job_post_id = j.id AND a.status = 'APPLIED')
+             + (SELECT COUNT(*) FROM job_offer o
+                WHERE o.job_post_id = j.id AND o.status = 'OFFERED') AS rowCount
+    FROM job_post j
+    WHERE j.first_work_date &lt;= #{targetDate}
+      AND (j.status = 'OPEN'
+        OR (j.status = 'CLOSED'
+          AND (EXISTS (SELECT 1 FROM job_application a
+                       WHERE a.job_post_id = j.id AND a.status = 'APPLIED')
+            OR EXISTS (SELECT 1 FROM job_offer o
+                       WHERE o.job_post_id = j.id AND o.status = 'OFFERED'))))
+    ORDER BY j.id
+  </select>
+
   <select id="findExpiredOpenIdsIn" resultType="long">
     SELECT id FROM job_post
     WHERE id IN
       <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
       AND status = 'OPEN' AND first_work_date &lt;= #{targetDate}
-    ORDER BY id
-  </select>
-
-  <select id="findStartedRecruitingIds" resultType="long">
-    SELECT id FROM job_post
-    WHERE status IN ('OPEN', 'CLOSED') AND first_work_date &lt;= #{targetDate}
     ORDER BY id
   </select>
 

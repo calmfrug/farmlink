@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import java.time.ZoneId;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -98,6 +100,22 @@ class JobCompleteFinishedServiceTest {
     assertThat(completed).isEqualTo(1);
     verify(mapper).complete(FINISHED_JOB_ID, NOW);
     verify(mapper, never()).complete(eq(SKIPPED_JOB_ID), any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] completeFinished는 id 역순 목록을 받아도 id 오름차순으로 잠근다")
+  void completeFinishedLocksJobsInAscendingIdOrder() {
+    when(mapper.findPostForUpdate(ACCEPTED_JOB_ID)).thenReturn(closed(ACCEPTED_JOB_ID));
+    when(mapper.findPostForUpdate(FINISHED_JOB_ID)).thenReturn(closed(FINISHED_JOB_ID));
+    InOrder order = inOrder(mapper);
+
+    int completed = service.completeFinished(TARGET, List.of(FINISHED_JOB_ID, ACCEPTED_JOB_ID));
+
+    assertThat(completed).isEqualTo(2);
+    order.verify(mapper).findPostForUpdate(ACCEPTED_JOB_ID);
+    order.verify(mapper).findPostForUpdate(FINISHED_JOB_ID);
+    verify(mapper).complete(ACCEPTED_JOB_ID, NOW);
+    verify(mapper).complete(FINISHED_JOB_ID, NOW);
   }
 
   private static JobPost closed(long id) {

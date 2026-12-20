@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
@@ -57,11 +58,12 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
     long poster = MemberFixture.insert(jdbc, encoder, "jblo-c@farm.com", "USER", "ACTIVE");
     long low = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET));
     long high = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET.minusDays(1)));
-    List<Long> targets = dailyBatchTasks.closeRecruitingTargets(TARGET);
-    assertThat(targets).containsExactly(low, high);
+    List<List<Long>> chunks =
+        dailyBatchTasks.closeRecruitingChunks(TARGET, DailyJobConfig.CLOSE_RECRUITING_CHUNK_ROWS);
+    assertThat(chunks).containsExactly(List.of(low, high));
 
     assertLowLockedWhileBatchWaitsForHigh(
-        low, high, () -> dailyBatchTasks.closeRecruiting(TARGET, targets));
+        low, high, () -> dailyBatchTasks.closeRecruiting(TARGET, chunks.get(0)));
 
     assertThat(status(low)).isEqualTo("CLOSED");
     assertThat(status(high)).isEqualTo("CLOSED");
@@ -74,11 +76,12 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
     long poster = MemberFixture.insert(jdbc, encoder, "jblo-c@farm.com", "USER", "ACTIVE");
     long low = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
     long high = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET.minusDays(1)));
-    List<Long> targets = dailyBatchTasks.completePostsTargets(TARGET);
-    assertThat(targets).containsExactly(low, high);
+    List<List<Long>> chunks =
+        dailyBatchTasks.completePostsChunks(TARGET, DailyJobConfig.COMPLETE_POSTS_CHUNK_SIZE);
+    assertThat(chunks).containsExactly(List.of(low, high));
 
     assertLowLockedWhileBatchWaitsForHigh(
-        low, high, () -> dailyBatchTasks.completePosts(TARGET, targets));
+        low, high, () -> dailyBatchTasks.completePosts(TARGET, chunks.get(0)));
 
     assertThat(status(low)).isEqualTo("COMPLETED");
     assertThat(status(high)).isEqualTo("COMPLETED");

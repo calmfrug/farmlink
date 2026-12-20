@@ -1,5 +1,6 @@
 package com.farmlink.job.mapper;
 
+import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
@@ -154,10 +155,10 @@ public interface JobMapper {
 
   boolean existsInProgressByPoster(@Param("posterId") Long posterId);
 
+  List<CloseRecruitingTarget> findCloseRecruitingTargets(@Param("targetDate") LocalDate targetDate);
+
   List<Long> findExpiredOpenIdsIn(
       @Param("targetDate") LocalDate targetDate, @Param("jobIds") Collection<Long> jobIds);
-
-  List<Long> findStartedRecruitingIds(@Param("targetDate") LocalDate targetDate);
 
   List<Long> findStartedRecruitingIdsIn(
       @Param("targetDate") LocalDate targetDate, @Param("jobIds") Collection<Long> jobIds);
