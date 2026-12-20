@@ -421,6 +421,70 @@ class JobFileServiceConcurrencyTest {
   }
 
   @Test
+  @DisplayName("한 회원의 10건이 동시에 시작해도 validate에는 2건만 들어가고 나머지 8건은 503이다")
+  void concurrentRequestsOfSameMemberAllowOnlyTwoValidations() throws Exception {
+    for (int round = 0; round < 5; round++) {
+      long memberId = 5000L + round;
+      AtomicInteger validates = new AtomicInteger();
+      CountDownLatch start = new CountDownLatch(1);
+      CountDownLatch entered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+      CountDownLatch rejected = new CountDownLatch(10 - MEMBER_UPLOAD_CAP);
+      CountDownLatch release = new CountDownLatch(1);
+      doAnswer(
+              invocation -> {
+                validates.incrementAndGet();
+                entered.countDown();
+                await(release);
+                return validated;
+              })
+          .when(fileStorage)
+          .validate(FILE);
+      ExecutorService pool = Executors.newFixedThreadPool(10);
+      try {
+        List<Future<ErrorCode>> futures = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+          futures.add(
+              pool.submit(() -> {
+                start.await();
+                try {
+                  fileService.addFile(JOB_ID, memberId, FILE);
+                  return null;
+                } catch (BusinessException e) {
+                  if (e.errorCode() == ErrorCode.SERVICE_UNAVAILABLE) {
+                    rejected.countDown();
+                  }
+                  return e.errorCode();
+                }
+              }));
+        }
+        start.countDown();
+        assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+        boolean allRejected = rejected.await(2, TimeUnit.SECONDS);
+        assertThat(allRejected).isTrue();
+        assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);
+
+        release.countDown();
+        int success = 0;
+        int unavailable = 0;
+        for (Future<ErrorCode> future : futures) {
+          ErrorCode code = future.get(2, TimeUnit.SECONDS);
+          if (code == null) {
+            success++;
+          } else if (code == ErrorCode.SERVICE_UNAVAILABLE) {
+            unavailable++;
+          }
+        }
+        assertThat(success).isEqualTo(MEMBER_UPLOAD_CAP);
+        assertThat(unavailable).isEqualTo(10 - MEMBER_UPLOAD_CAP);
+        assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);
+      } finally {
+        release.countDown();
+        pool.shutdownNow();
+      }
+    }
+  }
+
+  @Test
   @DisplayName("validate가 예외나 Error로 여러 번 끝나도 같은 회원이 다시 2건을 올리고 3번째는 503이다")
   void memberSlotsAreReleasedWhenValidateThrowsOrErrors() throws Exception {
     doThrow(new IllegalStateException("검증 실패")).when(fileStorage).validate(FILE);

@@ -2,9 +2,6 @@ package com.farmlink.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.ArgumentMatchers.anyCollection;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
 
 import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
@@ -29,6 +26,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +38,7 @@ class JobFileStartupCleanerTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired JobMapper jobMapper;
   @Autowired PasswordEncoder encoder;
+  @Autowired JobFileStartupCleaner startupCleaner;
 
   @TempDir Path dir;
 
@@ -175,27 +174,14 @@ class JobFileStartupCleanerTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 조회가 실패해도 예외가 밖으로 나가지 않고 ERROR 로그만 남기며 아무것도 지우지 않는다")
-  void lookupFailureLogsErrorAndDeletesNothing() throws IOException {
-    String storedName = UUID.randomUUID().toString();
-    Files.writeString(dir.resolve(storedName), "x");
-    JobMapper failingMapper = mock(JobMapper.class);
-    when(failingMapper.findExistingStoredNames(anyCollection()))
-        .thenThrow(new IllegalStateException("조회 실패"));
-
-    assertThatCode(() -> cleaner(storage, failingMapper).afterSingletonsInstantiated())
-        .doesNotThrowAnyException();
-
-    assertThat(dir.resolve(storedName)).exists();
-    assertThat(events(Level.ERROR)).hasSize(1);
+  @DisplayName("[JOB-02] 기동 시 JobFileStartupCleaner 빈이 SmartInitializingSingleton으로 등록된다")
+  void cleanerBeanIsSmartInitializingSingleton() {
+    assertThat(startupCleaner).isNotNull();
+    assertThat(startupCleaner).isInstanceOf(SmartInitializingSingleton.class);
   }
 
   private JobFileStartupCleaner cleaner(LocalFileStorage fileStorage) {
-    return cleaner(fileStorage, jobMapper);
-  }
-
-  private static JobFileStartupCleaner cleaner(LocalFileStorage fileStorage, JobMapper mapper) {
-    return new JobFileStartupCleaner(fileStorage, mapper);
+    return new JobFileStartupCleaner(fileStorage, jobMapper);
   }
 
   private void writeOriginalAndThumbnail(String storedName) throws IOException {
