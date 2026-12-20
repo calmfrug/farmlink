@@ -3,14 +3,18 @@ package com.farmlink.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
@@ -58,6 +62,7 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDate LAST_WORK_DATE = TARGET.plusDays(2);
   private static final LocalDateTime CANCELED_AT = LocalDateTime.of(2031, 4, 1, 12, 0);
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final int CHUNK_ROWS = DailyJobConfig.CLOSE_RECRUITING_CHUNK_ROWS;
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired JobRepository jobRepository;
@@ -381,67 +386,71 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] (E-14) 첫 작업일이 지난 HIDDEN 공고는 cancelAppliedOfStartedJobs의 대상 공고 id 목록에 들지 않는다")
+      "[BAT-01] (E-14) 첫 작업일이 지난 HIDDEN·PENDING·REJECTED 공고는 cancelAppliedOfStartedJobs의 대상 공고 id 목록에 들지 않는다")
   void hiddenJobsAreNotTargets() {
     long open = job("OPEN", TARGET);
     long closed = job("CLOSED", TARGET.minusDays(1));
     long hidden = job("HIDDEN", TARGET.minusDays(1));
+    long pending = job("PENDING", TARGET.minusDays(1));
+    long rejected = job("REJECTED", TARGET.minusDays(1));
     long canceled = ApplicationFixture.insert(jdbc, open, worker, "APPLIED");
+    ApplicationFixture.insert(jdbc, closed, worker, "APPLIED");
     long hiddenApplied = ApplicationFixture.insert(jdbc, hidden, worker, "APPLIED");
-    List<List<Long>> targetJobIds = new ArrayList<>();
+    long pendingApplied = ApplicationFixture.insert(jdbc, pending, worker, "APPLIED");
+    long rejectedApplied = ApplicationFixture.insert(jdbc, rejected, worker, "APPLIED");
+    List<List<CloseRecruitingTarget>> targetRows = new ArrayList<>();
     doAnswer(
             invocation -> {
               @SuppressWarnings("unchecked")
-              List<Long> ids =
-                  (List<Long>)
+              List<CloseRecruitingTarget> rows =
+                  (List<CloseRecruitingTarget>)
                       Mockito.mockingDetails(jobMapper)
                           .getMockCreationSettings()
                           .getDefaultAnswer()
                           .answer(invocation);
-              targetJobIds.add(ids);
-              return ids;
+              targetRows.add(rows);
+              return rows;
             })
         .when(jobMapper)
-        .findStartedRecruitingIds(any());
+        .findCloseRecruitingTargets(any());
 
-    List<Long> ids =
-        new TransactionTemplate(transactionManager)
-            .execute(s -> jobService.idsOfStartedRecruiting(TARGET));
+    List<CloseRecruitingTarget> targets = jobService.findCloseRecruitingTargets(TARGET);
+    List<Long> ids = targets.stream().map(CloseRecruitingTarget::jobPostId).toList();
     int count =
         new TransactionTemplate(transactionManager)
             .execute(s -> applicationService.cancelAppliedOfStartedJobs(ids));
 
-    assertThat(count).isEqualTo(1);
-    assertThat(targetJobIds).hasSize(1);
-    assertThat(targetJobIds.get(0)).containsExactlyInAnyOrder(open, closed);
-    assertThat(targetJobIds.get(0)).doesNotContain(hidden);
+    assertThat(count).isEqualTo(2);
+    assertThat(targetRows).hasSize(1);
+    assertThat(ids).containsExactlyInAnyOrder(open, closed);
+    assertThat(ids).doesNotContain(hidden, pending, rejected);
     assertThat(application(canceled))
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_at", CANCELED_AT);
     assertThat(application(hiddenApplied)).containsEntry("status", "APPLIED");
+    assertThat(application(pendingApplied)).containsEntry("status", "APPLIED");
+    assertThat(application(rejectedApplied)).containsEntry("status", "APPLIED");
   }
 
   @Test
   @DisplayName(
       "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 둘째 묶음에서 예외가 나면 첫 묶음 공고는 CLOSED이고 APPLIED·OFFERED가 0건이며 둘째 묶음 공고는 OPEN이고 APPLIED·OFFERED가 그대로이고 EXPIRE_APPLICATIONS는 실행되지 않는다")
   void closeRecruitingChunkFailureRollsBackOnlySecondChunk() {
-    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
+    int firstRows = firstChunkRows();
+    int secondRows = secondChunkRows();
+    int firstAppliedCount = firstRows - 2;
+    int secondAppliedCount = secondRows - 2;
     long seekerPost = seekerPost();
-    List<Long> jobIds = new ArrayList<>();
-    List<Long> appliedIds = new ArrayList<>();
-    List<Long> offeredJobIds = new ArrayList<>();
-    List<Long> offerIds = new ArrayList<>();
-    for (int i = 0; i < chunkSize + 1; i++) {
-      long jobId = job("OPEN", TARGET);
-      jobIds.add(jobId);
-      appliedIds.add(ApplicationFixture.insert(jdbc, jobId, worker, "APPLIED"));
-      if (i % 2 == 0) {
-        offeredJobIds.add(jobId);
-        offerIds.add(JobOfferFixture.insert(jdbc, jobId, seekerPost, poster, worker, "OFFERED"));
-      }
-    }
-    long failingJobId = jobIds.get(chunkSize);
-    failCancelForJob(failingJobId);
+    List<Long> workers = bulkWorkers(Math.max(firstAppliedCount, secondAppliedCount));
+    long firstJob = job("OPEN", TARGET);
+    long secondJob = job("OPEN", TARGET);
+    List<Long> firstApplied = insertApplied(firstJob, workers, firstAppliedCount);
+    List<Long> secondApplied = insertApplied(secondJob, workers, secondAppliedCount);
+    long firstOffer =
+        JobOfferFixture.insert(jdbc, firstJob, seekerPost, poster, otherWorker, "OFFERED");
+    long secondOffer =
+        JobOfferFixture.insert(jdbc, secondJob, seekerPost, poster, otherWorker, "OFFERED");
+    failCancelForJob(secondJob);
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -449,48 +458,44 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(stepStatus(execution.getId(), "CLOSE_RECRUITING")).isEqualTo("FAILED");
     assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
         .doesNotContain("EXPIRE_APPLICATIONS");
-    for (int i = 0; i < chunkSize; i++) {
-      assertThat(jobStatus(jobIds.get(i))).isEqualTo("CLOSED");
-      assertThat(application(appliedIds.get(i)))
-          .containsEntry("status", "CANCELED")
-          .containsEntry("canceled_by", "SYSTEM");
-    }
-    for (int i = 0; i < offerIds.size(); i++) {
-      if (offeredJobIds.get(i).equals(failingJobId)) {
-        assertThat(offerRow(offerIds.get(i))).containsEntry("status", "OFFERED");
-      } else {
-        assertThat(offerRow(offerIds.get(i)))
-            .containsEntry("status", "CANCELED")
-            .containsEntry("canceled_by", "SYSTEM");
-      }
-    }
-    assertThat(jobStatus(failingJobId)).isEqualTo("OPEN");
-    assertThat(application(appliedIds.get(chunkSize))).containsEntry("status", "APPLIED");
+    assertThat(jobStatus(firstJob)).isEqualTo("CLOSED");
+    assertThat(firstApplied)
+        .allSatisfy(id ->
+            assertThat(application(id))
+                .containsEntry("status", "CANCELED")
+                .containsEntry("canceled_by", "SYSTEM"));
+    assertThat(offerRow(firstOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(jobStatus(secondJob)).isEqualTo("OPEN");
+    assertThat(secondApplied)
+        .allSatisfy(id -> assertThat(application(id)).containsEntry("status", "APPLIED"));
+    assertThat(offerRow(secondOffer)).containsEntry("status", "OFFERED");
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
                     + " 'APPLIED'",
                 Integer.class,
-                jobIds.get(0)))
+                firstJob))
         .isZero();
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
                 Integer.class,
-                jobIds.get(0)))
+                firstJob))
         .isZero();
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
                     + " 'APPLIED'",
                 Integer.class,
-                failingJobId))
-        .isEqualTo(1);
+                secondJob))
+        .isEqualTo(secondAppliedCount);
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
                 Integer.class,
-                failingJobId))
+                secondJob))
         .isEqualTo(1);
   }
 
@@ -498,21 +503,21 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
   @DisplayName(
       "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 실패 뒤 같은 targetDate로 다시 실행하면 남은 묶음만 처리해 첫 묶음 지원의 canceled_at은 그대로이고 모두 CLOSED이며 APPLICATION_EXPIRED 알림은 0건이다")
   void closeRecruitingChunkFailureRestartProcessesRemaining() {
-    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
+    int firstRows = firstChunkRows();
+    int secondRows = secondChunkRows();
+    int firstAppliedCount = firstRows - 2;
+    int secondAppliedCount = secondRows - 2;
     long seekerPost = seekerPost();
-    List<Long> jobIds = new ArrayList<>();
-    List<Long> appliedIds = new ArrayList<>();
-    List<Long> offerIds = new ArrayList<>();
-    for (int i = 0; i < chunkSize + 1; i++) {
-      long jobId = job("OPEN", TARGET);
-      jobIds.add(jobId);
-      appliedIds.add(ApplicationFixture.insert(jdbc, jobId, worker, "APPLIED"));
-      if (i % 2 == 0) {
-        offerIds.add(JobOfferFixture.insert(jdbc, jobId, seekerPost, poster, worker, "OFFERED"));
-      }
-    }
-    long failingJobId = jobIds.get(chunkSize);
-    failCancelForJob(failingJobId);
+    List<Long> workers = bulkWorkers(Math.max(firstAppliedCount, secondAppliedCount));
+    long firstJob = job("OPEN", TARGET);
+    long secondJob = job("OPEN", TARGET);
+    List<Long> firstApplied = insertApplied(firstJob, workers, firstAppliedCount);
+    List<Long> secondApplied = insertApplied(secondJob, workers, secondAppliedCount);
+    long firstOffer =
+        JobOfferFixture.insert(jdbc, firstJob, seekerPost, poster, otherWorker, "OFFERED");
+    long secondOffer =
+        JobOfferFixture.insert(jdbc, secondJob, seekerPost, poster, otherWorker, "OFFERED");
+    failCancelForJob(secondJob);
     JobExecution failed = runAndWait(TARGET);
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
     doReturn(NEXT_DAY.instant()).when(clock).instant();
@@ -520,18 +525,25 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution restarted = runAndWait(TARGET);
 
     assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(jobIds).allSatisfy(id -> assertThat(jobStatus(id)).isEqualTo("CLOSED"));
-    assertThat(appliedIds)
+    assertThat(jobStatus(firstJob)).isEqualTo("CLOSED");
+    assertThat(jobStatus(secondJob)).isEqualTo("CLOSED");
+    assertThat(firstApplied)
         .allSatisfy(id ->
             assertThat(application(id))
                 .containsEntry("status", "CANCELED")
                 .containsEntry("canceled_by", "SYSTEM"));
-    assertThat(application(appliedIds.get(0))).containsEntry("canceled_at", CANCELED_AT);
-    assertThat(offerIds)
+    assertThat(secondApplied)
         .allSatisfy(id ->
-            assertThat(offerRow(id))
+            assertThat(application(id))
                 .containsEntry("status", "CANCELED")
                 .containsEntry("canceled_by", "SYSTEM"));
+    assertThat(application(firstApplied.get(0))).containsEntry("canceled_at", CANCELED_AT);
+    assertThat(offerRow(firstOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(offerRow(secondOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM notification WHERE type = 'APPLICATION_EXPIRED'",
@@ -542,20 +554,22 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
             "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
                 + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
             restarted.getId());
-    assertThat(closeStep).containsEntry("READ_COUNT", 3L).containsEntry("WRITE_COUNT", 3L);
+    assertThat(closeStep)
+        .containsEntry("READ_COUNT", (long) secondRows)
+        .containsEntry("WRITE_COUNT", (long) secondRows);
   }
 
   @Test
   @DisplayName(
-      "[BAT-01] CLOSE_RECRUITING 묶음마다 커밋해 둘째 묶음이 잠금을 기다리는 동안 첫 묶음 공고를 다른 연결이 NOWAIT로 잠글 수 있고 처리 건수 합은 공고 수와 같다")
+      "[BAT-01] CLOSE_RECRUITING 묶음마다 커밋해 둘째 묶음이 잠금을 기다리는 동안 첫 묶음 공고를 다른 연결이 NOWAIT로 잠글 수 있고 처리 건수 합은 공고 행 수 합과 같다")
   void closeRecruitingCommitsEachChunk() throws Exception {
-    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
-    List<Long> jobIds = new ArrayList<>();
-    for (int i = 0; i < chunkSize + 1; i++) {
-      jobIds.add(job("OPEN", TARGET));
-    }
-    long firstChunkJob = jobIds.get(0);
-    long blockedJob = jobIds.get(chunkSize);
+    int firstRows = firstChunkRows();
+    int secondRows = secondChunkRows();
+    List<Long> workers = bulkWorkers(Math.max(firstRows - 1, secondRows - 1));
+    long firstChunkJob = job("OPEN", TARGET);
+    long blockedJob = job("OPEN", TARGET);
+    insertApplied(firstChunkJob, workers, firstRows - 1);
+    insertApplied(blockedJob, workers, secondRows - 1);
     JdbcTemplate other =
         new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
@@ -599,14 +613,15 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
         BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
         JobExecution execution = jobRepository.getJobExecution(item.id());
         assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-        assertThat(jobIds).allSatisfy(id -> assertThat(jobStatus(id)).isEqualTo("CLOSED"));
+        assertThat(jobStatus(firstChunkJob)).isEqualTo("CLOSED");
+        assertThat(jobStatus(blockedJob)).isEqualTo("CLOSED");
         assertThat(
                 jdbc.queryForMap(
                     "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
                         + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
                     execution.getId()))
-            .containsEntry("READ_COUNT", (long) chunkSize + 1)
-            .containsEntry("WRITE_COUNT", (long) chunkSize + 1);
+            .containsEntry("READ_COUNT", (long) CHUNK_ROWS + 1)
+            .containsEntry("WRITE_COUNT", (long) CHUNK_ROWS + 1);
       } finally {
         release.countDown();
         holder.get(10, TimeUnit.SECONDS);
@@ -631,7 +646,10 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     long unchangedOffer =
         JobOfferFixture.insert(jdbc, unchanged, seekerPost, poster, worker, "OFFERED");
 
-    List<Long> targets = dailyBatchTasks.closeRecruitingTargets(TARGET);
+    List<Long> targets =
+        dailyBatchTasks.closeRecruitingChunks(TARGET, CHUNK_ROWS).stream()
+            .flatMap(List::stream)
+            .toList();
     assertThat(targets).containsExactly(changedDates, hidden, unchanged);
     jdbc.update(
         "UPDATE job_post SET status = 'OPEN', first_work_date = DATE_ADD(first_work_date,"
@@ -665,6 +683,69 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(count).isEqualTo(3);
   }
 
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 대상 조회는 OPEN이면 남은 행이 없어도 행 수 1이고 CLOSED는 APPLIED 지원이나 OFFERED 제안이 있을 때만 고르며 행 수에 비대상 행을 세지 않는다")
+  void closeRecruitingTargetsQueryFiltersAndCountsRows() {
+    long open = job("OPEN", TARGET);
+    long closedApplied = job("CLOSED", TARGET);
+    long closedOffered = job("CLOSED", TARGET);
+    long closedAccepted = job("CLOSED", TARGET);
+    long closedCanceled = job("CLOSED", TARGET);
+    long closedDeclined = job("CLOSED", TARGET);
+    long pending = job("PENDING", TARGET);
+    long rejected = job("REJECTED", TARGET);
+    long hidden = job("HIDDEN", TARGET);
+    long completed = job("COMPLETED", TARGET);
+    long mixed = job("OPEN", TARGET);
+    long seekerPost = seekerPost();
+    List<Long> workers = bulkWorkers(10);
+    ApplicationFixture.insert(jdbc, closedApplied, workers.get(0), "APPLIED");
+    JobOfferFixture.insert(jdbc, closedOffered, seekerPost, poster, workers.get(0), "OFFERED");
+    ApplicationFixture.insert(jdbc, closedAccepted, workers.get(0), "ACCEPTED");
+    ApplicationFixture.insert(jdbc, closedCanceled, workers.get(0), "CANCELED");
+    JobOfferFixture.insert(jdbc, closedDeclined, seekerPost, poster, workers.get(0), "DECLINED");
+    ApplicationFixture.insert(jdbc, pending, workers.get(0), "APPLIED");
+    ApplicationFixture.insert(jdbc, rejected, workers.get(0), "APPLIED");
+    ApplicationFixture.insert(jdbc, hidden, workers.get(0), "APPLIED");
+    ApplicationFixture.insert(jdbc, completed, workers.get(0), "APPLIED");
+    ApplicationFixture.insert(jdbc, mixed, workers.get(0), "APPLIED");
+    ApplicationFixture.insert(jdbc, mixed, workers.get(1), "APPLIED");
+    JobOfferFixture.insert(jdbc, mixed, seekerPost, poster, workers.get(2), "OFFERED");
+    JobOfferFixture.insert(jdbc, mixed, seekerPost, poster, workers.get(3), "OFFERED");
+    JobOfferFixture.insert(jdbc, mixed, seekerPost, poster, workers.get(4), "OFFERED");
+    ApplicationFixture.insert(jdbc, mixed, workers.get(5), "ACCEPTED");
+    ApplicationFixture.insert(jdbc, mixed, workers.get(6), "CANCELED");
+    JobOfferFixture.insert(jdbc, mixed, seekerPost, poster, workers.get(7), "DECLINED");
+    JobOfferFixture.insert(jdbc, mixed, seekerPost, poster, workers.get(8), "CANCELED");
+
+    List<CloseRecruitingTarget> targets = jobService.findCloseRecruitingTargets(TARGET);
+
+    assertThat(targets)
+        .containsExactly(
+            new CloseRecruitingTarget(open, 1),
+            new CloseRecruitingTarget(closedApplied, 2),
+            new CloseRecruitingTarget(closedOffered, 2),
+            new CloseRecruitingTarget(mixed, 6));
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] CLOSE_RECRUITING 대상이 0건이면 Step과 Job이 COMPLETED이고 readCount·writeCount가 0이며 묶음 작업을 부르지 않는다")
+  void closeRecruitingWithNoTargetsCompletesWithZeroCounts() {
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+                    + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
+                execution.getId()))
+        .containsEntry("READ_COUNT", 0L)
+        .containsEntry("WRITE_COUNT", 0L);
+    verify(dailyBatchTasks, never()).closeRecruiting(any(), anyList());
+  }
+
   private void failCancelForJob(long failingJobId) {
     AtomicBoolean failed = new AtomicBoolean();
     doAnswer(
@@ -683,6 +764,28 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
 
   private long seekerPost() {
     return SeekerPostFixture.insert(jdbc, worker, "OPEN", CREATED_AT, List.of(TARGET.plusDays(10)));
+  }
+
+  private int firstChunkRows() {
+    return CHUNK_ROWS / 2 + 1;
+  }
+
+  private int secondChunkRows() {
+    return CHUNK_ROWS - firstChunkRows() + 1;
+  }
+
+  private List<Long> bulkWorkers(int count) {
+    MemberFixture.insertMany(jdbc, "crb-bulk", count, "ACTIVE");
+    return jdbc.queryForList(
+        "SELECT id FROM member WHERE email LIKE 'crb-bulk%@farm.com' ORDER BY id", Long.class);
+  }
+
+  private List<Long> insertApplied(long jobId, List<Long> workers, int count) {
+    List<Long> ids = new ArrayList<>();
+    for (int i = 0; i < count; i++) {
+      ids.add(ApplicationFixture.insert(jdbc, jobId, workers.get(i), "APPLIED"));
+    }
+    return ids;
   }
 
   private Map<String, Object> offerRow(long id) {

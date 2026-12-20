@@ -12,19 +12,16 @@ import org.springframework.batch.infrastructure.repeat.RepeatStatus;
 
 class ChunkedCountingTasklet implements Tasklet {
 
-  private static final String TARGETS_KEY = ChunkedCountingTasklet.class.getName() + ".targets";
+  private static final String CHUNKS_KEY = ChunkedCountingTasklet.class.getName() + ".chunks";
   private static final String NEXT_KEY = ChunkedCountingTasklet.class.getName() + ".next";
 
-  private final int chunkSize;
-  private final Function<LocalDate, List<Long>> targetLoader;
+  private final Function<LocalDate, List<List<Long>>> chunkLoader;
   private final ToLongBiFunction<LocalDate, List<Long>> chunkTask;
 
   ChunkedCountingTasklet(
-      int chunkSize,
-      Function<LocalDate, List<Long>> targetLoader,
+      Function<LocalDate, List<List<Long>>> chunkLoader,
       ToLongBiFunction<LocalDate, List<Long>> chunkTask) {
-    this.chunkSize = chunkSize;
-    this.targetLoader = targetLoader;
+    this.chunkLoader = chunkLoader;
     this.chunkTask = chunkTask;
   }
 
@@ -35,26 +32,28 @@ class ChunkedCountingTasklet implements Tasklet {
             .getStepExecution()
             .getJobParameters()
             .getLocalDate(DailyBatchLauncher.TARGET_DATE);
-    List<Long> targets = targets(chunkContext, targetDate);
+    List<List<Long>> chunks = chunks(chunkContext, targetDate);
     Integer next = (Integer) chunkContext.getAttribute(NEXT_KEY);
-    int from = next == null ? 0 : next;
-    int to = Math.min(from + chunkSize, targets.size());
-    long count = chunkTask.applyAsLong(targetDate, List.copyOf(targets.subList(from, to)));
-    CountingTasklet.addCounts(contribution, count);
-    if (to >= targets.size()) {
+    int index = next == null ? 0 : next;
+    if (index >= chunks.size()) {
       return RepeatStatus.FINISHED;
     }
-    chunkContext.setAttribute(NEXT_KEY, to);
+    long count = chunkTask.applyAsLong(targetDate, chunks.get(index));
+    CountingTasklet.addCounts(contribution, count);
+    if (index + 1 >= chunks.size()) {
+      return RepeatStatus.FINISHED;
+    }
+    chunkContext.setAttribute(NEXT_KEY, index + 1);
     return RepeatStatus.CONTINUABLE;
   }
 
   @SuppressWarnings("unchecked")
-  private List<Long> targets(ChunkContext chunkContext, LocalDate targetDate) {
-    List<Long> targets = (List<Long>) chunkContext.getAttribute(TARGETS_KEY);
-    if (targets == null) {
-      targets = targetLoader.apply(targetDate);
-      chunkContext.setAttribute(TARGETS_KEY, targets);
+  private List<List<Long>> chunks(ChunkContext chunkContext, LocalDate targetDate) {
+    List<List<Long>> chunks = (List<List<Long>>) chunkContext.getAttribute(CHUNKS_KEY);
+    if (chunks == null) {
+      chunks = chunkLoader.apply(targetDate);
+      chunkContext.setAttribute(CHUNKS_KEY, chunks);
     }
-    return targets;
+    return chunks;
   }
 }

@@ -41,7 +41,7 @@ import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 @EnableScheduling
 public class DailyJobConfig {
 
-  public static final int CLOSE_RECRUITING_CHUNK_SIZE = 50;
+  public static final int CLOSE_RECRUITING_CHUNK_ROWS = 200;
   public static final int COMPLETE_POSTS_CHUNK_SIZE = 50;
   static final int EXPIRE_APPLICATIONS_CHUNK_SIZE = 50;
   static final int AUTO_ATTENDANCE_CHUNK_SIZE = 1;
@@ -270,16 +270,15 @@ public class DailyJobConfig {
             List.of(
                 steps.chunked(
                     DailyStep.CLOSE_RECRUITING,
-                    CLOSE_RECRUITING_CHUNK_SIZE,
-                    tasks::closeRecruitingTargets,
+                    targetDate ->
+                        tasks.closeRecruitingChunks(targetDate, CLOSE_RECRUITING_CHUNK_ROWS),
                     tasks::closeRecruiting),
                 expireApplications,
                 autoAttendance,
                 steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance),
                 steps.chunked(
                     DailyStep.COMPLETE_POSTS,
-                    COMPLETE_POSTS_CHUNK_SIZE,
-                    tasks::completePostsTargets,
+                    targetDate -> tasks.completePostsChunks(targetDate, COMPLETE_POSTS_CHUNK_SIZE),
                     tasks::completePosts)),
             List.of(grade),
             List.of(steps.tasklet(DailyStep.STATS, tasks::stats)),
@@ -306,12 +305,10 @@ public class DailyJobConfig {
 
     Step chunked(
         DailyStep step,
-        int chunkSize,
-        Function<LocalDate, List<Long>> targetLoader,
+        Function<LocalDate, List<List<Long>>> chunkLoader,
         ToLongBiFunction<LocalDate, List<Long>> chunkTask) {
       return new StepBuilder(step.name(), jobRepository)
-          .tasklet(
-              new ChunkedCountingTasklet(chunkSize, targetLoader, chunkTask), transactionManager)
+          .tasklet(new ChunkedCountingTasklet(chunkLoader, chunkTask), transactionManager)
           .build();
     }
   }
