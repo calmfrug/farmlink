@@ -471,6 +471,7 @@ class JobFileServiceConcurrencyTest {
         }
         start.countDown();
         assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+        assertThat(arrived.get()).isEqualTo(10);
         boolean allRejected = rejected.await(2, TimeUnit.SECONDS);
         assertThat(allRejected).isTrue();
         assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);

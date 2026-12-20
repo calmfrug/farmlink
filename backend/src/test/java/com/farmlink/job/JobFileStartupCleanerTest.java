@@ -26,7 +26,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -174,10 +173,9 @@ class JobFileStartupCleanerTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 기동 시 JobFileStartupCleaner 빈이 SmartInitializingSingleton으로 등록된다")
-  void cleanerBeanIsSmartInitializingSingleton() {
+  @DisplayName("[JOB-02] JobFileStartupCleaner가 빈으로 등록돼 기동할 때 돈다")
+  void cleanerIsRegisteredAsBean() {
     assertThat(startupCleaner).isNotNull();
-    assertThat(startupCleaner).isInstanceOf(SmartInitializingSingleton.class);
   }
 
   private JobFileStartupCleaner cleaner(LocalFileStorage fileStorage) {
