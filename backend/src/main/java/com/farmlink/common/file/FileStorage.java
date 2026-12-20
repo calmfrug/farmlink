@@ -1,5 +1,6 @@
 package com.farmlink.common.file;
 
+import java.time.Instant;
 import java.util.List;
 import org.springframework.core.io.Resource;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,5 +24,7 @@ public interface FileStorage {
   /** 저장 이름으로 지운다. 없거나 업로드 디렉터리 밖이면 아무것도 하지 않는다. */
   void delete(String storedName);
 
-  List<String> storedNames();
+  void quarantine(String storedName);
+
+  List<String> storedNamesUnchangedSince(Instant cutoff);
 }
