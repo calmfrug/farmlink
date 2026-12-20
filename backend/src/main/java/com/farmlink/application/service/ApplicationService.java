@@ -510,11 +510,13 @@ public class ApplicationService {
   }
 
   private int cancelAppliedInIdOrder(Set<Long> targetIds, LocalDateTime now) {
+    if (targetIds.isEmpty()) {
+      return 0;
+    }
     int canceled = 0;
-    for (Long applicationId : targetIds) {
-      JobApplication application = mapper.findByIdForUpdate(applicationId);
+    for (JobApplication application : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
       if (application.getStatus() == ApplicationStatus.APPLIED) {
-        mapper.cancel(applicationId, CanceledBy.SYSTEM, now, null);
+        mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
         canceled++;
       }
     }

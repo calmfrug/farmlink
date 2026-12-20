@@ -59,6 +59,24 @@ class JobMapperLockTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[BAT-01] findPostsForUpdate는 역순으로 받은 id 목록의 job_post 행을 id 오름차순으로 읽으며 모두 FOR UPDATE로 잠근다")
+  void findPostsForUpdateLocksRowsExclusively() {
+    long posterId = MemberFixture.insert(jdbc, encoder, "jml-poster@farm.com", "USER", "ACTIVE");
+    long first = JobFixture.insert(jdbc, posterId, "OPEN");
+    long second = JobFixture.insert(jdbc, posterId, "OPEN");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> {
+          List<JobPost> posts = mapper.findPostsForUpdate(List.of(second, first));
+
+          assertThat(posts).extracting(JobPost::getId).containsExactly(first, second);
+          probe.assertExclusive("job_post", first);
+          probe.assertExclusive("job_post", second);
+        });
+  }
+
+  @Test
+  @DisplayName(
       "[APP-07] findAvailablePostsForUpdate는 다른 트랜잭션이 잠근 공고를 기다리지 않고 빼며 잠기지 않은 공고만 id 오름차순으로 잠근다")
   void findAvailablePostsForUpdateSkipsLockedRow() throws Exception {
     long posterId = MemberFixture.insert(jdbc, encoder, "jml-poster@farm.com", "USER", "ACTIVE");

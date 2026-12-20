@@ -269,13 +269,14 @@ public class JobService {
       return 0;
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<Long> expiredIds = mapper.findExpiredOpenIdsIn(targetDate, jobIds);
+    if (expiredIds.isEmpty()) {
+      return 0;
+    }
     int closed = 0;
-    for (Long jobId : mapper.findExpiredOpenIdsIn(targetDate, jobIds)) {
-      JobPost post = mapper.findPostForUpdate(jobId);
-      if (post != null
-          && post.getStatus() == JobStatus.OPEN
-          && !post.getFirstWorkDate().isAfter(targetDate)) {
-        mapper.close(jobId, now);
+    for (JobPost post : mapper.findPostsForUpdate(expiredIds)) {
+      if (post.getStatus() == JobStatus.OPEN && !post.getFirstWorkDate().isAfter(targetDate)) {
+        mapper.close(post.getId(), now);
         closed++;
       }
     }

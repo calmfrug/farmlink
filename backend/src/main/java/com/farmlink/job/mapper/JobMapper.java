@@ -100,6 +100,8 @@ public interface JobMapper {
 
   JobPost findPostForUpdate(@Param("id") Long id);
 
+  List<JobPost> findPostsForUpdate(@Param("ids") Collection<Long> ids);
+
   List<JobPost> findAvailablePostsForUpdate(@Param("ids") Collection<Long> ids);
 
   JobPost findPostForShare(@Param("id") Long id);

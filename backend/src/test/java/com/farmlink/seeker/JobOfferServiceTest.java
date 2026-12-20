@@ -373,18 +373,25 @@ class JobOfferServiceTest {
   }
 
   @Test
-  @DisplayName("[SEK-03] (E-26) 정지의 일괄 취소는 구직자·구인자 제안 id를 오름차순으로 한 행씩 잠그고 고정 시계 시각으로 SYSTEM 취소한다")
+  @DisplayName(
+      "[SEK-03] (E-26) 정지의 일괄 취소는 구직자·구인자 제안 id를 오름차순 목록으로 한 번에 잠그고 고정 시계 시각으로 SYSTEM 취소한다")
   void cancelOfferedByMemberLocksInIdOrderAtFixedTime() {
     when(mapper.findOfferedIdsOfWorker(WORKER_ID)).thenReturn(List.of(30L, 10L));
     when(mapper.findOfferedIdsOfPoster(WORKER_ID)).thenReturn(List.of(20L));
-    givenOfferedRows(10L, 20L, 30L);
+    when(mapper.findByIdsForUpdate(List.of(10L, 20L, 30L)))
+        .thenReturn(
+            List.of(
+                offerRow(10L, OfferStatus.OFFERED),
+                offerRow(20L, OfferStatus.OFFERED),
+                offerRow(30L, OfferStatus.OFFERED)));
 
     int canceled = service.cancelOfferedByMember(WORKER_ID);
 
     assertThat(canceled).isEqualTo(3);
+    verify(mapper).findByIdsForUpdate(List.of(10L, 20L, 30L));
+    verify(mapper, never()).findByIdForUpdate(any());
     InOrder order = inOrder(mapper);
     for (long id : List.of(10L, 20L, 30L)) {
-      order.verify(mapper).findByIdForUpdate(id);
       order.verify(mapper).cancelBySystem(id, LocalDateTime.of(2031, 3, 10, 12, 0));
     }
   }
@@ -393,12 +400,9 @@ class JobOfferServiceTest {
   @DisplayName("[SEK-03] (E-26) 잠근 사이 OFFERED가 아니게 된 제안은 취소하지 않고 건수에서 뺀다")
   void cancelOfferedSkipsRowsNoLongerOffered() {
     when(mapper.findOfferedIdsOfWorker(WORKER_ID)).thenReturn(List.of(10L, 20L));
-    givenOfferedRows(10L);
-    JobOffer accepted =
-        JobOffer.offer(
-            JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0));
-    ReflectionTestUtils.setField(accepted, "status", OfferStatus.ACCEPTED);
-    when(mapper.findByIdForUpdate(20L)).thenReturn(accepted);
+    when(mapper.findByIdsForUpdate(List.of(10L, 20L)))
+        .thenReturn(
+            List.of(offerRow(10L, OfferStatus.OFFERED), offerRow(20L, OfferStatus.ACCEPTED)));
 
     int canceled = service.cancelOfferedOfWorker(WORKER_ID);
 
@@ -408,27 +412,30 @@ class JobOfferServiceTest {
   }
 
   @Test
-  @DisplayName("[SEK-03] (E-26) 차단의 일괄 취소는 양방향 제안 id를 오름차순으로 취소한다")
+  @DisplayName("[SEK-03] (E-26) 차단의 일괄 취소는 양방향 제안 id를 오름차순 목록으로 한 번에 잠그고 취소한다")
   void cancelOfferedBetweenCoversBothDirections() {
     when(mapper.findOfferedIdsBetween(POSTER_ID, WORKER_ID)).thenReturn(List.of(20L));
     when(mapper.findOfferedIdsBetween(WORKER_ID, POSTER_ID)).thenReturn(List.of(10L));
-    givenOfferedRows(10L, 20L);
+    when(mapper.findByIdsForUpdate(List.of(10L, 20L)))
+        .thenReturn(
+            List.of(offerRow(10L, OfferStatus.OFFERED), offerRow(20L, OfferStatus.OFFERED)));
 
     int canceled = service.cancelOfferedBetween(POSTER_ID, WORKER_ID);
 
     assertThat(canceled).isEqualTo(2);
+    verify(mapper).findByIdsForUpdate(List.of(10L, 20L));
+    verify(mapper, never()).findByIdForUpdate(any());
     InOrder order = inOrder(mapper);
-    order.verify(mapper).findByIdForUpdate(10L);
-    order.verify(mapper).findByIdForUpdate(20L);
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper).cancelBySystem(20L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    order.verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    order.verify(mapper).cancelBySystem(20L, LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
   @DisplayName("[SEK-03] (E-26) 공고 취소의 일괄 취소는 그 공고의 OFFERED 제안을 고정 시계 시각으로 취소한다")
   void cancelOfferedByJobRecordsFixedTime() {
     when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L));
-    givenOfferedRows(10L);
+    when(mapper.findByIdsForUpdate(List.of(10L)))
+        .thenReturn(List.of(offerRow(10L, OfferStatus.OFFERED)));
 
     int canceled = service.cancelOfferedByJob(JOB_ID);
 
@@ -442,13 +449,15 @@ class JobOfferServiceTest {
     assertThat(service.cancelOfferedOfStartedJobs(List.of())).isZero();
 
     verify(mapper, never()).findOfferedIdsOfJobs(any());
+    verify(mapper, never()).findByIdsForUpdate(any());
   }
 
   @Test
   @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고들의 OFFERED 제안을 고정 시계 시각으로 취소한다")
   void cancelOfferedOfStartedJobsRecordsFixedTime() {
     when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L));
-    givenOfferedRows(10L);
+    when(mapper.findByIdsForUpdate(List.of(10L)))
+        .thenReturn(List.of(offerRow(10L, OfferStatus.OFFERED)));
 
     int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
 
@@ -456,13 +465,56 @@ class JobOfferServiceTest {
     verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
-  private void givenOfferedRows(long... ids) {
-    for (long id : ids) {
-      when(mapper.findByIdForUpdate(id))
-          .thenReturn(
-              JobOffer.offer(
-                  JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0)));
-    }
+  @Test
+  @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고의 제안은 공고와 무관하게 id 오름차순 목록으로 한 번에 잠그고 한 행씩 잠그지 않는다")
+  void cancelOfferedOfStartedJobsLocksOffersAcrossJobsInIdOrder() {
+    when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID, 6L))).thenReturn(List.of(30L, 10L));
+    when(mapper.findByIdsForUpdate(List.of(10L, 30L)))
+        .thenReturn(
+            List.of(offerRow(10L, OfferStatus.OFFERED), offerRow(30L, OfferStatus.OFFERED)));
+
+    int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID, 6L));
+
+    assertThat(canceled).isEqualTo(2);
+    verify(mapper).findByIdsForUpdate(List.of(10L, 30L));
+    verify(mapper, never()).findByIdForUpdate(any());
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystem(30L, LocalDateTime.of(2031, 3, 10, 12, 0));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고의 제안을 잠근 뒤 OFFERED가 아닌 행은 바꾸지 않고 건수에서 뺀다")
+  void cancelOfferedOfStartedJobsSkipsRowsNoLongerOffered() {
+    when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L, 20L));
+    when(mapper.findByIdsForUpdate(List.of(10L, 20L)))
+        .thenReturn(
+            List.of(offerRow(10L, OfferStatus.OFFERED), offerRow(20L, OfferStatus.DECLINED)));
+
+    int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
+
+    assertThat(canceled).isEqualTo(1);
+    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper, never()).cancelBySystem(eq(20L), any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고에 취소할 제안이 0건이면 잠금 조회를 부르지 않는다")
+  void cancelOfferedOfStartedJobsWithoutTargetsDoesNotLock() {
+    when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of());
+
+    int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
+
+    assertThat(canceled).isZero();
+    verify(mapper, never()).findByIdsForUpdate(any());
+  }
+
+  private JobOffer offerRow(long id, OfferStatus status) {
+    JobOffer offer =
+        JobOffer.offer(
+            JOB_ID, POST_ID, POSTER_ID, WORKER_ID, null, LocalDateTime.of(2031, 3, 5, 9, 0));
+    ReflectionTestUtils.setField(offer, "id", id);
+    ReflectionTestUtils.setField(offer, "status", status);
+    return offer;
   }
 
   private void givenCancelableOffer() {
