@@ -58,14 +58,12 @@ class JobCompleteFinishedServiceTest {
   @DisplayName(
       "[BAT-01] 대상 공고를 잠근 뒤 ACCEPTED 지원이 있다고 읽히면 completeFinished는 그 공고를 UPDATE하지 않고 반환 건수에서 뺀다")
   void lockedPostWithAcceptedApplicationIsSkipped() {
-    when(mapper.findFinishedClosedIds(TARGET))
-        .thenReturn(List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID));
     when(mapper.findPostForUpdate(ACCEPTED_JOB_ID)).thenReturn(closed(ACCEPTED_JOB_ID));
     when(mapper.findPostForUpdate(FINISHED_JOB_ID)).thenReturn(closed(FINISHED_JOB_ID));
     when(mapper.existsAcceptedApplication(ACCEPTED_JOB_ID)).thenReturn(true);
     when(mapper.existsAcceptedApplication(FINISHED_JOB_ID)).thenReturn(false);
 
-    int completed = service.completeFinished(TARGET);
+    int completed = service.completeFinished(TARGET, List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID));
 
     assertThat(completed).isEqualTo(1);
     verify(mapper).complete(FINISHED_JOB_ID, NOW);
@@ -76,12 +74,11 @@ class JobCompleteFinishedServiceTest {
   @DisplayName(
       "[BAT-01] 대상 공고를 잠근 뒤 읽은 상태가 CLOSED가 아니면 completeFinished는 그 공고를 UPDATE하지 않고 반환 건수에서 뺀다")
   void lockedPostNoLongerClosedIsSkipped() {
-    when(mapper.findFinishedClosedIds(TARGET)).thenReturn(List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
     when(mapper.findPostForUpdate(SKIPPED_JOB_ID))
         .thenReturn(post(SKIPPED_JOB_ID, JobStatus.COMPLETED, TARGET));
     when(mapper.findPostForUpdate(FINISHED_JOB_ID)).thenReturn(closed(FINISHED_JOB_ID));
 
-    int completed = service.completeFinished(TARGET);
+    int completed = service.completeFinished(TARGET, List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
 
     assertThat(completed).isEqualTo(1);
     verify(mapper).complete(FINISHED_JOB_ID, NOW);
@@ -92,12 +89,11 @@ class JobCompleteFinishedServiceTest {
   @DisplayName(
       "[BAT-01] 대상 공고를 잠근 뒤 읽은 마지막 작업일이 targetDate 다음 날인 CLOSED 공고는 completeFinished가 UPDATE하지 않고 반환 건수에서 뺀다")
   void lockedPostEndingAfterTargetDateIsSkipped() {
-    when(mapper.findFinishedClosedIds(TARGET)).thenReturn(List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
     when(mapper.findPostForUpdate(SKIPPED_JOB_ID))
         .thenReturn(post(SKIPPED_JOB_ID, JobStatus.CLOSED, TARGET.plusDays(1)));
     when(mapper.findPostForUpdate(FINISHED_JOB_ID)).thenReturn(closed(FINISHED_JOB_ID));
 
-    int completed = service.completeFinished(TARGET);
+    int completed = service.completeFinished(TARGET, List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
 
     assertThat(completed).isEqualTo(1);
     verify(mapper).complete(FINISHED_JOB_ID, NOW);

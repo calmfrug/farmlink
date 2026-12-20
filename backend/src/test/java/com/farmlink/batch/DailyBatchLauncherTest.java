@@ -5,7 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -204,7 +206,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
     JobExecution first = runAndWait(TARGET);
     assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
 
@@ -214,7 +216,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     assertThat(second.getJobInstance().getId()).isEqualTo(first.getJobInstance().getId());
     assertThat(second.getJobParameters().getLong(DailyBatchLauncher.RERUN)).isZero();
     assertThat(BatchFixture.stepNames(jdbc, second.getId())).containsExactly("COMPLETE_POSTS");
-    verify(dailyBatchTasks, times(1)).closeRecruiting(TARGET);
+    verify(dailyBatchTasks, times(1)).closeRecruiting(eq(TARGET), anyList());
     verify(applicationService, times(1)).findAutoAttendTargets(TARGET);
   }
 
@@ -258,7 +260,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   void failingStepStopsJob() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -300,7 +302,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   void failedJobLogsErrorWithTargetDateAndStep(CapturedOutput output) {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -356,7 +358,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
     JobExecution failed = runAndWait(TARGET);
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
 
@@ -415,7 +417,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
     JobExecution failedOther = runAndWait(OTHER);
     assertThat(failedOther.getStatus()).isEqualTo(BatchStatus.FAILED);
     int otherBefore = executionsFor(OTHER);
@@ -459,7 +461,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
         .when(dailyBatchTasks)
-        .completePosts(any());
+        .completePosts(any(), anyList());
     JobExecution first = runAndWait(TARGET);
     assertThat(first.getStatus()).isEqualTo(BatchStatus.FAILED);
     first.setStatus(status);

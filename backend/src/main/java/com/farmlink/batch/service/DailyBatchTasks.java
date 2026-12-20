@@ -9,6 +9,7 @@ import com.farmlink.weather.domain.ForecastCollection;
 import com.farmlink.weather.service.WeatherService;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -39,18 +40,28 @@ public class DailyBatchTasks {
     this.clock = clock;
   }
 
-  public long closeRecruiting(LocalDate targetDate) {
-    return (long) jobService.closeExpired(targetDate)
-        + applicationService.cancelAppliedOfStartedJobs(targetDate)
-        + jobOfferService.cancelOfferedOfStartedJobs(targetDate);
+  public List<Long> closeRecruitingTargets(LocalDate targetDate) {
+    return jobService.idsOfStartedRecruiting(targetDate);
+  }
+
+  public long closeRecruiting(LocalDate targetDate, List<Long> jobIds) {
+    int closed = jobService.closeExpired(targetDate, jobIds);
+    List<Long> activeJobIds = jobService.idsOfStartedRecruiting(targetDate, jobIds);
+    return (long) closed
+        + applicationService.cancelAppliedOfStartedJobs(activeJobIds)
+        + jobOfferService.cancelOfferedOfStartedJobs(activeJobIds);
   }
 
   public long noticeAttendance(LocalDate targetDate) {
     return applicationService.noticeAutoAttendance(targetDate);
   }
 
-  public long completePosts(LocalDate targetDate) {
-    return jobService.completeFinished(targetDate);
+  public List<Long> completePostsTargets(LocalDate targetDate) {
+    return jobService.findFinishedClosedTargets(targetDate);
+  }
+
+  public long completePosts(LocalDate targetDate, List<Long> jobIds) {
+    return jobService.completeFinished(targetDate, jobIds);
   }
 
   public long restoreBlinds(LocalDate targetDate) {

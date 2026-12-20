@@ -355,12 +355,11 @@ public class ApplicationService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public int cancelAppliedOfStartedJobs(LocalDate targetDate) {
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    List<Long> jobIds = jobService.idsOfStartedRecruiting(targetDate);
+  public int cancelAppliedOfStartedJobs(List<Long> jobIds) {
     if (jobIds.isEmpty()) {
       return 0;
     }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     return cancelAppliedInIdOrder(new TreeSet<>(mapper.findAppliedIdsOfJobs(jobIds)), now);
   }
 

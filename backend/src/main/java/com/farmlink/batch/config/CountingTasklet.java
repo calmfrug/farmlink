@@ -23,11 +23,14 @@ class CountingTasklet implements Tasklet {
             .getStepExecution()
             .getJobParameters()
             .getLocalDate(DailyBatchLauncher.TARGET_DATE);
-    long count = task.applyAsLong(targetDate);
+    addCounts(contribution, task.applyAsLong(targetDate));
+    return RepeatStatus.FINISHED;
+  }
+
+  static void addCounts(StepContribution contribution, long count) {
     for (long i = 0; i < count; i++) {
       contribution.incrementReadCount();
     }
     contribution.incrementWriteCount(count);
-    return RepeatStatus.FINISHED;
   }
 }

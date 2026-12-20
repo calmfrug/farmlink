@@ -1,10 +1,14 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
+import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.job.service.JobService;
@@ -15,12 +19,19 @@ import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -31,8 +42,11 @@ import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
 
@@ -48,6 +62,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired JdbcTemplate jdbc;
+  @Autowired PlatformTransactionManager transactionManager;
 
   private long poster;
   private int workerSeq;
@@ -237,7 +252,7 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("E-03 완료 실패"))
         .doCallRealMethod()
         .when(spiedJobService())
-        .completeFinished(any());
+        .completeFinished(any(), anyList());
 
     JobExecution failed = runAndWait(TARGET);
 
@@ -267,6 +282,161 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).containsExactly("COMPLETE_POSTS");
     assertThat(jobRow(job)).containsEntry("status", "COMPLETED").containsEntry("completed_at", NOW);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-03) COMPLETE_POSTS 둘째 묶음에서 예외가 나면 첫 묶음 공고는 COMPLETED로 남고 completed_at이 그대로이며 둘째 묶음 공고는 CLOSED이고 다시 실행하면 남은 건만 처리한다")
+  void completePostsChunkFailureRollsBackOnlySecondChunkAndRestartProcessesRemaining() {
+    int chunkSize = DailyJobConfig.COMPLETE_POSTS_CHUNK_SIZE;
+    List<Long> jobIds = new ArrayList<>();
+    for (int i = 0; i < chunkSize + 1; i++) {
+      jobIds.add(job("CLOSED", List.of(TARGET)));
+    }
+    long failingJobId = jobIds.get(chunkSize);
+    AtomicBoolean failed = new AtomicBoolean();
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(1);
+              if (ids.contains(failingJobId) && failed.compareAndSet(false, true)) {
+                throw new IllegalStateException("둘째 묶음 완료 실패");
+              }
+              return invocation.callRealMethod();
+            })
+        .when(spiedJobService())
+        .completeFinished(any(), anyList());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(completePostsStep(execution.getId())).containsEntry("STATUS", "FAILED");
+    for (int i = 0; i < chunkSize; i++) {
+      assertThat(jobRow(jobIds.get(i)))
+          .containsEntry("status", "COMPLETED")
+          .containsEntry("completed_at", NOW);
+    }
+    assertThat(jobRow(failingJobId))
+        .containsEntry("status", "CLOSED")
+        .containsEntry("completed_at", null);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(jobRow(jobIds.get(0)))
+        .containsEntry("status", "COMPLETED")
+        .containsEntry("completed_at", NOW);
+    assertThat(jobRow(failingJobId))
+        .containsEntry("status", "COMPLETED")
+        .containsEntry("completed_at", LocalDateTime.of(2031, 4, 2, 12, 0));
+    assertThat(completePostsStep(restarted.getId()))
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-03) COMPLETE_POSTS 묶음마다 커밋해 둘째 묶음이 잠금을 기다리는 동안 첫 묶음 공고를 다른 연결이 NOWAIT로 잠글 수 있고 처리 건수 합은 공고 수와 같다")
+  void completePostsCommitsEachChunk() throws Exception {
+    int chunkSize = DailyJobConfig.COMPLETE_POSTS_CHUNK_SIZE;
+    List<Long> jobIds = new ArrayList<>();
+    for (int i = 0; i < chunkSize + 1; i++) {
+      jobIds.add(job("CLOSED", List.of(TARGET)));
+    }
+    long firstChunkJob = jobIds.get(0);
+    long blockedJob = jobIds.get(chunkSize);
+    JdbcTemplate other =
+        new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> holder =
+          executor.submit(() -> {
+            tx.executeWithoutResult(status -> {
+              jdbc.queryForObject(
+                  "SELECT id FROM job_post WHERE id = ? FOR UPDATE", Long.class, blockedJob);
+              locked.countDown();
+              try {
+                release.await(10, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            });
+            return null;
+          });
+      try {
+        assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+        BatchExecutionItem item = launcher.run(TARGET);
+        await()
+            .atMost(Duration.ofSeconds(10))
+            .until(() ->
+                "COMPLETED"
+                    .equals(
+                        other.queryForObject(
+                            "SELECT status FROM job_post WHERE id = ?",
+                            String.class,
+                            firstChunkJob)));
+        assertThat(
+                other.queryForObject(
+                    "SELECT id FROM job_post WHERE id = ? FOR UPDATE NOWAIT",
+                    Long.class,
+                    firstChunkJob))
+            .isEqualTo(firstChunkJob);
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+        BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+        JobExecution execution = jobRepository.getJobExecution(item.id());
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(jobIds)
+            .allSatisfy(id -> assertThat(jobRow(id)).containsEntry("status", "COMPLETED"));
+        assertThat(completePostsStep(execution.getId()))
+            .containsEntry("READ_COUNT", (long) chunkSize + 1)
+            .containsEntry("WRITE_COUNT", (long) chunkSize + 1);
+      } finally {
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-03) ACCEPTED 지원이 남은 CLOSED 공고가 다른 트랜잭션에 잠겨 있어도 COMPLETE_POSTS는 기다리지 않고 끝난다")
+  void completePostsDoesNotLockJobWithAcceptedApplication() throws Exception {
+    long job = job("CLOSED", List.of(TARGET));
+    accepted(job, List.of(TARGET));
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> holder =
+          executor.submit(() -> {
+            tx.executeWithoutResult(status -> {
+              jdbc.queryForObject(
+                  "SELECT id FROM job_post WHERE id = ? FOR UPDATE", Long.class, job);
+              locked.countDown();
+              try {
+                release.await(10, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            });
+            return null;
+          });
+      assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+      try {
+        JobExecution execution = runAndWait(TARGET);
+
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(jobRow(job))
+            .containsEntry("status", "CLOSED")
+            .containsEntry("completed_at", null);
+      } finally {
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+      }
+    }
   }
 
   private JobService spiedJobService() {

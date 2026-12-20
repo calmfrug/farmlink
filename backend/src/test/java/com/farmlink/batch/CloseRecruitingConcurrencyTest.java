@@ -76,7 +76,7 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
           executor.submit(() -> {
             suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
             return DeadlockWatch.outcome(
-                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
+                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET, List.of(started))));
           });
       suspendOutcome =
           DeadlockWatch.outcome(() ->
@@ -121,8 +121,8 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
       Future<String> batch =
           executor.submit(() -> {
             suspendLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
-            return DeadlockWatch.outcome(
-                () -> tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET)));
+            return DeadlockWatch.outcome(() ->
+                tx.execute(s -> dailyBatchTasks.closeRecruiting(TARGET, List.of(jobLow, jobHigh))));
           });
       suspendOutcome =
           DeadlockWatch.outcome(() ->

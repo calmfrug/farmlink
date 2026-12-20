@@ -58,7 +58,8 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
     long low = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET));
     long high = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(TARGET));
 
-    assertLowLockedWhileBatchWaitsForHigh(low, high, () -> dailyBatchTasks.closeRecruiting(TARGET));
+    assertLowLockedWhileBatchWaitsForHigh(
+        low, high, () -> dailyBatchTasks.closeRecruiting(TARGET, List.of(low, high)));
 
     assertThat(status(low)).isEqualTo("CLOSED");
     assertThat(status(high)).isEqualTo("CLOSED");
@@ -72,7 +73,8 @@ class JobBatchLockOrderTest extends IntegrationTestBase {
     long low = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
     long high = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
 
-    assertLowLockedWhileBatchWaitsForHigh(low, high, () -> dailyBatchTasks.completePosts(TARGET));
+    assertLowLockedWhileBatchWaitsForHigh(
+        low, high, () -> dailyBatchTasks.completePosts(TARGET, List.of(low, high)));
 
     assertThat(status(low)).isEqualTo("COMPLETED");
     assertThat(status(high)).isEqualTo("COMPLETED");
