@@ -37,7 +37,7 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static final int EACH = 50;
   private static final String ADMIN_EMAIL = "wdadmin-admin@farm.com";
   private static final String USER_EMAIL = "wdadmin-user@farm.com";
-  private static final long GATE_SECONDS = 2;
+  private static final long LOCK_HOLD_MILLIS = 500;
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -158,7 +158,7 @@ class AdminMemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private Object firstCallWaitsForWithdrawCommit(InvocationOnMock invocation) throws Throwable {
     if (gateUsed.compareAndSet(false, true)) {
-      withdrawCommitted.await(GATE_SECONDS, TimeUnit.SECONDS);
+      withdrawCommitted.await(LOCK_HOLD_MILLIS, TimeUnit.MILLISECONDS);
     }
     return realCall(invocation);
   }

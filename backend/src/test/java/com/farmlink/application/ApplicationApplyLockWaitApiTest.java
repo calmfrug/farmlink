@@ -17,6 +17,7 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -30,7 +31,7 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 
-class ApplicationResponseDeadlineLockApiTest extends IntegrationTestBase {
+class ApplicationApplyLockWaitApiTest extends IntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -48,7 +49,7 @@ class ApplicationResponseDeadlineLockApiTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 다른 연결이 공고 행을 FOR UPDATE로 쥔 채 지원 요청을 보내면 잠금 대기 제한 3초 뒤 409 CONFLICT_RETRY이고 지원 행이 생기지 않는다")
+      "[BAT-01] 다른 연결이 공고 행을 FOR UPDATE로 쥔 채 지원 요청을 보내면 MySQL 기본 잠금 대기 50초를 다 기다리지 않고 10초 안에 409 CONFLICT_RETRY이고 지원 행이 생기지 않는다")
   void applyReturnsConflictRetryWhenJobLocked() throws Exception {
     long posterId = MemberFixture.insert(jdbc, encoder, "arl-poster@farm.com", "USER", "ACTIVE");
     MemberFixture.insert(jdbc, encoder, "arl-worker@farm.com", "USER", "ACTIVE");
@@ -63,6 +64,7 @@ class ApplicationResponseDeadlineLockApiTest extends IntegrationTestBase {
     Connection holder = openLockHolder();
     try {
       lockJob(holder, jobId);
+      long begin = System.nanoTime();
 
       mockMvc
           .perform(
@@ -73,6 +75,8 @@ class ApplicationResponseDeadlineLockApiTest extends IntegrationTestBase {
           .andExpect(status().isConflict())
           .andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
       DeadlockWatch.clear();
+
+      assertThat(Duration.ofNanos(System.nanoTime() - begin)).isLessThan(Duration.ofSeconds(10));
     } finally {
       rollbackAndClose(holder);
     }
