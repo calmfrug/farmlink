@@ -47,6 +47,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
   private static final String WORKER_EMAIL = "wdrace-worker@farm.com";
   private static final String POSTER_EMAIL = "wdrace-poster@farm.com";
   private static final long GATE_SECONDS = 2;
+  private static final long LOCK_HOLD_MILLIS = 500;
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -307,7 +308,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
     doAnswer(
             invocation -> {
               withdrawReachedWrite.countDown();
-              rivalWrote.await(GATE_SECONDS, TimeUnit.SECONDS);
+              rivalWrote.await(LOCK_HOLD_MILLIS, TimeUnit.MILLISECONDS);
               return realCall(invocation);
             })
         .when(memberMapper)
@@ -331,7 +332,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private Object firstCallWaitsForWithdrawCommit(InvocationOnMock invocation) throws Throwable {
     if (gateUsed.compareAndSet(false, true)) {
-      withdrawCommitted.await(GATE_SECONDS, TimeUnit.SECONDS);
+      withdrawCommitted.await(LOCK_HOLD_MILLIS, TimeUnit.MILLISECONDS);
     }
     return realCall(invocation);
   }

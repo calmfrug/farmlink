@@ -93,11 +93,8 @@ public class DailyJobConfig {
   @StepScope
   ItemWriter<Long> autoAttendWriter(
       ApplicationService applicationService,
-      LockWaitLimiter lockWaitLimiter,
       @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
-    return chunk ->
-        lockWaitLimiter.limit(
-            () -> chunk.forEach(id -> applicationService.autoAttend(id, targetDate)));
+    return chunk -> chunk.forEach(id -> applicationService.autoAttend(id, targetDate));
   }
 
   @Bean
@@ -112,12 +109,10 @@ public class DailyJobConfig {
   @StepScope
   ItemWriter<Long> gradeWriter(
       GradeService gradeService,
-      LockWaitLimiter lockWaitLimiter,
       @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
     List<GradePolicy> policies = gradeService.findPoliciesHighestFirst();
     return chunk ->
-        lockWaitLimiter.limit(
-            () -> gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies));
+        gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies);
   }
 
   @Bean

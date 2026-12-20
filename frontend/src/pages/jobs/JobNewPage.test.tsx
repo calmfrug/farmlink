@@ -125,7 +125,7 @@ async function loaded(): Promise<void> {
 }
 
 async function searchAndPick(user: UserEvent, query = '안동 사과로'): Promise<void> {
-  await user.type(screen.getByLabelText('주소 검색'), query);
+  await pasteInto(user, screen.getByLabelText('주소 검색'), query);
   await user.click(screen.getByRole('button', { name: '검색' }));
   const results = await screen.findByRole('list', { name: '검색 결과' });
   await user.click(within(results).getByRole('button'));
@@ -144,16 +144,21 @@ async function fillAllButDates(user: UserEvent): Promise<void> {
   await searchAndPick(user);
 }
 
+async function pasteInto(user: UserEvent, input: HTMLElement, text: string): Promise<void> {
+  await user.click(input);
+  await user.paste(text);
+}
+
 async function fillWithoutLocation(user: UserEvent): Promise<void> {
-  await user.type(screen.getByLabelText('제목'), CREATED.title);
+  await pasteInto(user, screen.getByLabelText('제목'), CREATED.title);
   await pickOption(user, '지역', '경북');
   await pickOption(user, '품목', '과수');
   await pickOption(user, '작업 종류', '수확');
-  await user.type(screen.getByLabelText('주소'), CREATED.address);
+  await pasteInto(user, screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
   await user.type(screen.getByLabelText('날짜별 모집 인원'), '3');
   await user.type(screen.getByLabelText('일당'), '120000');
-  await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
+  await pasteInto(user, screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
 }
 
 async function fillAll(user: UserEvent): Promise<void> {
@@ -266,7 +271,7 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
 
     const input = screen.getByLabelText(/^세부 작업(\(선택\))?$/);
-    await user.type(input, '가'.repeat(31));
+    await pasteInto(user, input, '가'.repeat(31));
     await user.tab();
 
     expect(input).toHaveAccessibleDescription('세부 작업은 30자 이하로 입력하세요.');

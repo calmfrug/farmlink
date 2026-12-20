@@ -7,6 +7,7 @@ spring:
     password: ${DB_PASSWORD:}
     hikari:
       transaction-isolation: TRANSACTION_READ_COMMITTED
+      connection-init-sql: SET SESSION innodb_lock_wait_timeout = 3
       data-source-properties:
         useLocalSessionState: true
   servlet:

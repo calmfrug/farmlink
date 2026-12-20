@@ -17,6 +17,11 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -29,16 +34,20 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
 
+@ExtendWith(OutputCaptureExtension.class)
 class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
 
   private static final Clock FIXED =
@@ -582,6 +591,129 @@ class ExpireApplicationsBatchTest extends SpyBeansIntegrationTestBase {
       assertThat(outbox)
           .containsEntry("member_id", notification.get("member_id"))
           .containsEntry("type", notification.get("type"));
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 다른 연결이 id가 큰 공고를 잠근 채 배치를 돌리면 Job과 EXPIRE_APPLICATIONS는 COMPLETED이고 잠기지 않은 공고의 지원만 취소되어 알림이 한 건이며 잠긴 공고의 지원은 APPLIED로 남고 readCount=2, writeCount=1, WARN 로그에 뺀 지원 수와 공고 id가 남는다")
+  void skipsLockedJobAndLogsSkippedCount(CapturedOutput output) throws Exception {
+    long freeJob = job("OPEN", TARGET.plusDays(5));
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long freeApplication =
+        ApplicationFixture.insert(jdbc, freeJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+
+      JobExecution execution = runAndWait(TARGET);
+
+      assertThat(freeJob).isLessThan(heldJob);
+      assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(expireStep(execution.getId()))
+          .containsEntry("STATUS", "COMPLETED")
+          .containsEntry("READ_COUNT", 2L)
+          .containsEntry("WRITE_COUNT", 1L);
+      assertThat(application(freeApplication))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      assertThat(notifications(worker)).hasSize(1);
+      assertThat(notificationCount(freeApplication)).isEqualTo(1);
+      assertThat(notificationCount(heldApplication)).isZero();
+      assertThat(output.getOut())
+          .containsPattern(
+              ("WARN .*ApplicationService - 응답 기한 만료 공고 일부를 잠그지 못해 건너뜁니다\\."
+                      + " applicationCount=1, jobPostIds=\\[%d\\]")
+                  .formatted(heldJob));
+    } finally {
+      rollbackAndClose(holder);
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-07] 잠겨 있던 공고의 지원은 잠금을 푼 다음 날 targetDate 배치에서 취소되고 지원마다 APPLICATION_EXPIRED가 정확히 한 건이며 먼저 취소된 지원의 알림도 한 건이다")
+  void skippedApplicationIsExpiredOnNextDayRun() throws Exception {
+    long freeJob = job("OPEN", TARGET.plusDays(5));
+    long heldJob = job("OPEN", TARGET.plusDays(5));
+    long freeApplication =
+        ApplicationFixture.insert(jdbc, freeJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    long heldApplication =
+        ApplicationFixture.insert(jdbc, heldJob, worker, "APPLIED", DEADLINE_APPLIED_AT);
+    Connection holder = openLockHolder();
+    try {
+      lockJob(holder, heldJob);
+
+      JobExecution first = runAndWait(TARGET);
+
+      assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+      assertThat(application(freeApplication))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+      assertThat(application(heldApplication)).containsEntry("status", "APPLIED");
+      assertThat(notificationCount(freeApplication)).isEqualTo(1);
+      assertThat(notificationCount(heldApplication)).isZero();
+    } finally {
+      rollbackAndClose(holder);
+    }
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution second = runAndWait(TARGET.plusDays(1));
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(expireStep(second.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("READ_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
+    assertThat(application(freeApplication))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(application(heldApplication))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(notificationCount(freeApplication)).isEqualTo(1);
+    assertThat(notificationCount(heldApplication)).isEqualTo(1);
+    assertThat(notifications(worker)).hasSize(2);
+  }
+
+  private int notificationCount(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification WHERE type = 'APPLICATION_EXPIRED'"
+            + " AND application_id = ?",
+        Integer.class,
+        applicationId);
+  }
+
+  private Connection openLockHolder() throws SQLException {
+    Connection connection = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword());
+    connection.setAutoCommit(false);
+    return connection;
+  }
+
+  private void lockJob(Connection connection, long jobId) throws SQLException {
+    try (PreparedStatement statement =
+        connection.prepareStatement("SELECT id FROM job_post WHERE id = ? FOR UPDATE")) {
+      statement.setLong(1, jobId);
+      try (ResultSet result = statement.executeQuery()) {
+        assertThat(result.next()).isTrue();
+      }
+    }
+  }
+
+  private void rollbackAndClose(Connection connection) {
+    try {
+      connection.rollback();
+    } catch (SQLException e) {
+      throw new IllegalStateException(e);
+    } finally {
+      try {
+        connection.close();
+      } catch (SQLException e) {
+        throw new IllegalStateException(e);
+      }
     }
   }
 
