@@ -17,6 +17,8 @@ import com.farmlink.member.service.PhoneReencryptService;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.ToLongBiFunction;
 import java.util.function.ToLongFunction;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
@@ -39,6 +41,8 @@ import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 @EnableScheduling
 public class DailyJobConfig {
 
+  public static final int CLOSE_RECRUITING_CHUNK_SIZE = 50;
+  public static final int COMPLETE_POSTS_CHUNK_SIZE = 50;
   static final int EXPIRE_APPLICATIONS_CHUNK_SIZE = 50;
   static final int AUTO_ATTENDANCE_CHUNK_SIZE = 1;
   static final int GRADE_CHUNK_SIZE = 100;
@@ -264,11 +268,19 @@ public class DailyJobConfig {
     List<List<Step>> chains =
         List.of(
             List.of(
-                steps.tasklet(DailyStep.CLOSE_RECRUITING, tasks::closeRecruiting),
+                steps.chunked(
+                    DailyStep.CLOSE_RECRUITING,
+                    CLOSE_RECRUITING_CHUNK_SIZE,
+                    tasks::closeRecruitingTargets,
+                    tasks::closeRecruiting),
                 expireApplications,
                 autoAttendance,
                 steps.tasklet(DailyStep.ATTENDANCE_NOTICE, tasks::noticeAttendance),
-                steps.tasklet(DailyStep.COMPLETE_POSTS, tasks::completePosts)),
+                steps.chunked(
+                    DailyStep.COMPLETE_POSTS,
+                    COMPLETE_POSTS_CHUNK_SIZE,
+                    tasks::completePostsTargets,
+                    tasks::completePosts)),
             List.of(grade),
             List.of(steps.tasklet(DailyStep.STATS, tasks::stats)),
             List.of(steps.tasklet(DailyStep.RESTORE_BLINDED, tasks::restoreBlinds)),
@@ -289,6 +301,17 @@ public class DailyJobConfig {
     Step tasklet(DailyStep step, ToLongFunction<LocalDate> task) {
       return new StepBuilder(step.name(), jobRepository)
           .tasklet(new CountingTasklet(task), transactionManager)
+          .build();
+    }
+
+    Step chunked(
+        DailyStep step,
+        int chunkSize,
+        Function<LocalDate, List<Long>> targetLoader,
+        ToLongBiFunction<LocalDate, List<Long>> chunkTask) {
+      return new StepBuilder(step.name(), jobRepository)
+          .tasklet(
+              new ChunkedCountingTasklet(chunkSize, targetLoader, chunkTask), transactionManager)
           .build();
     }
   }

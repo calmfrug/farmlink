@@ -2,6 +2,7 @@ package com.farmlink.support;
 
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 
 import com.farmlink.batch.service.DailyBatchLauncher;
@@ -49,7 +50,7 @@ public final class BatchFixture {
               return 0L;
             })
         .when(tasks)
-        .closeRecruiting(any());
+        .closeRecruiting(any(), anyList());
     return hold;
   }
 

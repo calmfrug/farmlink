@@ -56,11 +56,12 @@ class JobCloseExpiredServiceTest {
   @Test
   @DisplayName("[BAT-01] 대상 공고를 잠근 뒤 읽은 상태가 OPEN이 아니면 closeExpired는 그 공고를 UPDATE하지 않고 반환 건수에서 뺀다")
   void lockedPostNoLongerOpenIsSkipped() {
-    when(mapper.findExpiredOpenIds(TARGET)).thenReturn(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    List<Long> jobIds = List.of(CLOSED_JOB_ID, OPEN_JOB_ID);
+    when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(jobIds);
     when(mapper.findPostForUpdate(CLOSED_JOB_ID)).thenReturn(post(CLOSED_JOB_ID, JobStatus.CLOSED));
     when(mapper.findPostForUpdate(OPEN_JOB_ID)).thenReturn(post(OPEN_JOB_ID, JobStatus.OPEN));
 
-    int closed = service.closeExpired(TARGET);
+    int closed = service.closeExpired(TARGET, jobIds);
 
     assertThat(closed).isEqualTo(1);
     verify(mapper).close(OPEN_JOB_ID, NOW);
@@ -71,12 +72,13 @@ class JobCloseExpiredServiceTest {
   @DisplayName(
       "[BAT-01] 대상 공고를 잠근 뒤 읽은 첫 작업일이 targetDate 다음 날인 OPEN 공고는 closeExpired가 UPDATE하지 않고 반환 건수에서 뺀다")
   void lockedPostStartingAfterTargetDateIsSkipped() {
-    when(mapper.findExpiredOpenIds(TARGET)).thenReturn(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
+    List<Long> jobIds = List.of(CLOSED_JOB_ID, OPEN_JOB_ID);
+    when(mapper.findExpiredOpenIdsIn(TARGET, jobIds)).thenReturn(jobIds);
     when(mapper.findPostForUpdate(CLOSED_JOB_ID))
         .thenReturn(post(CLOSED_JOB_ID, JobStatus.OPEN, TARGET.plusDays(1)));
     when(mapper.findPostForUpdate(OPEN_JOB_ID)).thenReturn(post(OPEN_JOB_ID, JobStatus.OPEN));
 
-    int closed = service.closeExpired(TARGET);
+    int closed = service.closeExpired(TARGET, jobIds);
 
     assertThat(closed).isEqualTo(1);
     verify(mapper).close(OPEN_JOB_ID, NOW);

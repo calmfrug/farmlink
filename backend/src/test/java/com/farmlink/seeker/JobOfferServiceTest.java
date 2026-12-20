@@ -439,9 +439,7 @@ class JobOfferServiceTest {
   @Test
   @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고가 없으면 제안 취소는 0건이고 제안을 조회하지 않는다")
   void cancelOfferedOfStartedJobsWithoutJobsDoesNothing() {
-    when(jobService.idsOfStartedRecruiting(TODAY)).thenReturn(List.of());
-
-    assertThat(service.cancelOfferedOfStartedJobs(TODAY)).isZero();
+    assertThat(service.cancelOfferedOfStartedJobs(List.of())).isZero();
 
     verify(mapper, never()).findOfferedIdsOfJobs(any());
   }
@@ -449,11 +447,10 @@ class JobOfferServiceTest {
   @Test
   @DisplayName("[BAT-01] (E-26) 모집 마감 대상 공고들의 OFFERED 제안을 고정 시계 시각으로 취소한다")
   void cancelOfferedOfStartedJobsRecordsFixedTime() {
-    when(jobService.idsOfStartedRecruiting(TODAY)).thenReturn(List.of(JOB_ID));
     when(mapper.findOfferedIdsOfJobs(List.of(JOB_ID))).thenReturn(List.of(10L));
     givenOfferedRows(10L);
 
-    int canceled = service.cancelOfferedOfStartedJobs(TODAY);
+    int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
 
     assertThat(canceled).isEqualTo(1);
     verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));

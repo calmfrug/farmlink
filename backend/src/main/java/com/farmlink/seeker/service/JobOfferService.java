@@ -244,8 +244,7 @@ public class JobOfferService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public int cancelOfferedOfStartedJobs(LocalDate targetDate) {
-    List<Long> jobIds = jobService.idsOfStartedRecruiting(targetDate);
+  public int cancelOfferedOfStartedJobs(List<Long> jobIds) {
     if (jobIds.isEmpty()) {
       return 0;
     }

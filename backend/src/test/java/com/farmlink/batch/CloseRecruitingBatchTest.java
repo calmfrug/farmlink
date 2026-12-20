@@ -1,20 +1,25 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
+import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -22,6 +27,11 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -32,6 +42,7 @@ import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -73,6 +84,10 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
     Mockito.reset(spiedApplicationService());
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     BatchFixture.deleteExecutionsAndStats(jdbc);
+    jdbc.update("DELETE FROM notification");
+    jdbc.update("DELETE FROM job_offer");
+    jdbc.update("DELETE FROM seeker_post_date");
+    jdbc.update("DELETE FROM seeker_post");
     jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
@@ -389,9 +404,12 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
         .when(jobMapper)
         .findStartedRecruitingIds(any());
 
+    List<Long> ids =
+        new TransactionTemplate(transactionManager)
+            .execute(s -> jobService.idsOfStartedRecruiting(TARGET));
     int count =
         new TransactionTemplate(transactionManager)
-            .execute(s -> applicationService.cancelAppliedOfStartedJobs(TARGET));
+            .execute(s -> applicationService.cancelAppliedOfStartedJobs(ids));
 
     assertThat(count).isEqualTo(1);
     assertThat(targetJobIds).hasSize(1);
@@ -401,6 +419,275 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "CANCELED")
         .containsEntry("canceled_at", CANCELED_AT);
     assertThat(application(hiddenApplied)).containsEntry("status", "APPLIED");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 둘째 묶음에서 예외가 나면 첫 묶음 공고는 CLOSED이고 APPLIED·OFFERED가 0건이며 둘째 묶음 공고는 OPEN이고 APPLIED·OFFERED가 그대로이고 EXPIRE_APPLICATIONS는 실행되지 않는다")
+  void closeRecruitingChunkFailureRollsBackOnlySecondChunk() {
+    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
+    long seekerPost = seekerPost();
+    List<Long> jobIds = new ArrayList<>();
+    List<Long> appliedIds = new ArrayList<>();
+    List<Long> offeredJobIds = new ArrayList<>();
+    List<Long> offerIds = new ArrayList<>();
+    for (int i = 0; i < chunkSize + 1; i++) {
+      long jobId = job("OPEN", TARGET);
+      jobIds.add(jobId);
+      appliedIds.add(ApplicationFixture.insert(jdbc, jobId, worker, "APPLIED"));
+      if (i % 2 == 0) {
+        offeredJobIds.add(jobId);
+        offerIds.add(JobOfferFixture.insert(jdbc, jobId, seekerPost, poster, worker, "OFFERED"));
+      }
+    }
+    long failingJobId = jobIds.get(chunkSize);
+    failCancelForJob(failingJobId);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(stepStatus(execution.getId(), "CLOSE_RECRUITING")).isEqualTo("FAILED");
+    assertThat(BatchFixture.stepNames(jdbc, execution.getId()))
+        .doesNotContain("EXPIRE_APPLICATIONS");
+    for (int i = 0; i < chunkSize; i++) {
+      assertThat(jobStatus(jobIds.get(i))).isEqualTo("CLOSED");
+      assertThat(application(appliedIds.get(i)))
+          .containsEntry("status", "CANCELED")
+          .containsEntry("canceled_by", "SYSTEM");
+    }
+    for (int i = 0; i < offerIds.size(); i++) {
+      if (offeredJobIds.get(i).equals(failingJobId)) {
+        assertThat(offerRow(offerIds.get(i))).containsEntry("status", "OFFERED");
+      } else {
+        assertThat(offerRow(offerIds.get(i)))
+            .containsEntry("status", "CANCELED")
+            .containsEntry("canceled_by", "SYSTEM");
+      }
+    }
+    assertThat(jobStatus(failingJobId)).isEqualTo("OPEN");
+    assertThat(application(appliedIds.get(chunkSize))).containsEntry("status", "APPLIED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
+                    + " 'APPLIED'",
+                Integer.class,
+                jobIds.get(0)))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
+                Integer.class,
+                jobIds.get(0)))
+        .isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
+                    + " 'APPLIED'",
+                Integer.class,
+                failingJobId))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_offer WHERE job_post_id = ? AND status = 'OFFERED'",
+                Integer.class,
+                failingJobId))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) (E-26) CLOSE_RECRUITING 실패 뒤 같은 targetDate로 다시 실행하면 남은 묶음만 처리해 첫 묶음 지원의 canceled_at은 그대로이고 모두 CLOSED이며 APPLICATION_EXPIRED 알림은 0건이다")
+  void closeRecruitingChunkFailureRestartProcessesRemaining() {
+    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
+    long seekerPost = seekerPost();
+    List<Long> jobIds = new ArrayList<>();
+    List<Long> appliedIds = new ArrayList<>();
+    List<Long> offerIds = new ArrayList<>();
+    for (int i = 0; i < chunkSize + 1; i++) {
+      long jobId = job("OPEN", TARGET);
+      jobIds.add(jobId);
+      appliedIds.add(ApplicationFixture.insert(jdbc, jobId, worker, "APPLIED"));
+      if (i % 2 == 0) {
+        offerIds.add(JobOfferFixture.insert(jdbc, jobId, seekerPost, poster, worker, "OFFERED"));
+      }
+    }
+    long failingJobId = jobIds.get(chunkSize);
+    failCancelForJob(failingJobId);
+    JobExecution failed = runAndWait(TARGET);
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+
+    JobExecution restarted = runAndWait(TARGET);
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(jobIds).allSatisfy(id -> assertThat(jobStatus(id)).isEqualTo("CLOSED"));
+    assertThat(appliedIds)
+        .allSatisfy(id ->
+            assertThat(application(id))
+                .containsEntry("status", "CANCELED")
+                .containsEntry("canceled_by", "SYSTEM"));
+    assertThat(application(appliedIds.get(0))).containsEntry("canceled_at", CANCELED_AT);
+    assertThat(offerIds)
+        .allSatisfy(id ->
+            assertThat(offerRow(id))
+                .containsEntry("status", "CANCELED")
+                .containsEntry("canceled_by", "SYSTEM"));
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE type = 'APPLICATION_EXPIRED'",
+                Integer.class))
+        .isZero();
+    Map<String, Object> closeStep =
+        jdbc.queryForMap(
+            "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+                + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
+            restarted.getId());
+    assertThat(closeStep).containsEntry("READ_COUNT", 3L).containsEntry("WRITE_COUNT", 3L);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] CLOSE_RECRUITING 묶음마다 커밋해 둘째 묶음이 잠금을 기다리는 동안 첫 묶음 공고를 다른 연결이 NOWAIT로 잠글 수 있고 처리 건수 합은 공고 수와 같다")
+  void closeRecruitingCommitsEachChunk() throws Exception {
+    int chunkSize = DailyJobConfig.CLOSE_RECRUITING_CHUNK_SIZE;
+    List<Long> jobIds = new ArrayList<>();
+    for (int i = 0; i < chunkSize + 1; i++) {
+      jobIds.add(job("OPEN", TARGET));
+    }
+    long firstChunkJob = jobIds.get(0);
+    long blockedJob = jobIds.get(chunkSize);
+    JdbcTemplate other =
+        new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch locked = new CountDownLatch(1);
+    CountDownLatch release = new CountDownLatch(1);
+    try (var executor = Executors.newSingleThreadExecutor()) {
+      Future<?> holder =
+          executor.submit(() -> {
+            tx.executeWithoutResult(status -> {
+              jdbc.queryForObject(
+                  "SELECT id FROM job_post WHERE id = ? FOR UPDATE", Long.class, blockedJob);
+              locked.countDown();
+              try {
+                release.await(10, TimeUnit.SECONDS);
+              } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+              }
+            });
+            return null;
+          });
+      try {
+        assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+        BatchExecutionItem item = launcher.run(TARGET);
+        await()
+            .atMost(Duration.ofSeconds(10))
+            .until(() ->
+                "CLOSED"
+                    .equals(
+                        other.queryForObject(
+                            "SELECT status FROM job_post WHERE id = ?",
+                            String.class,
+                            firstChunkJob)));
+        assertThat(
+                other.queryForObject(
+                    "SELECT id FROM job_post WHERE id = ? FOR UPDATE NOWAIT",
+                    Long.class,
+                    firstChunkJob))
+            .isEqualTo(firstChunkJob);
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+        BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+        JobExecution execution = jobRepository.getJobExecution(item.id());
+        assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+        assertThat(jobIds).allSatisfy(id -> assertThat(jobStatus(id)).isEqualTo("CLOSED"));
+        assertThat(
+                jdbc.queryForMap(
+                    "SELECT READ_COUNT, WRITE_COUNT FROM BATCH_STEP_EXECUTION"
+                        + " WHERE JOB_EXECUTION_ID = ? AND STEP_NAME = 'CLOSE_RECRUITING'",
+                    execution.getId()))
+            .containsEntry("READ_COUNT", (long) chunkSize + 1)
+            .containsEntry("WRITE_COUNT", (long) chunkSize + 1);
+      } finally {
+        release.countDown();
+        holder.get(10, TimeUnit.SECONDS);
+      }
+    }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) (E-26) 대상 목록을 읽은 뒤 작업일이 targetDate 뒤로 바뀐 OPEN 공고와 HIDDEN 공고는 지원·제안을 취소하지 않고 그대로인 공고만 마감·취소한다")
+  void closeRecruitingChunkRecheckSkipsChangedJobs() {
+    long seekerPost = seekerPost();
+    long changedDates = job("OPEN", TARGET);
+    long hidden = job("OPEN", TARGET);
+    long unchanged = job("OPEN", TARGET);
+    long changedDatesApplied = ApplicationFixture.insert(jdbc, changedDates, worker, "APPLIED");
+    long hiddenApplied = ApplicationFixture.insert(jdbc, hidden, worker, "APPLIED");
+    long unchangedApplied = ApplicationFixture.insert(jdbc, unchanged, worker, "APPLIED");
+    long changedDatesOffer =
+        JobOfferFixture.insert(jdbc, changedDates, seekerPost, poster, worker, "OFFERED");
+    long hiddenOffer = JobOfferFixture.insert(jdbc, hidden, seekerPost, poster, worker, "OFFERED");
+    long unchangedOffer =
+        JobOfferFixture.insert(jdbc, unchanged, seekerPost, poster, worker, "OFFERED");
+
+    List<Long> targets = dailyBatchTasks.closeRecruitingTargets(TARGET);
+    assertThat(targets).containsExactly(changedDates, hidden, unchanged);
+    jdbc.update(
+        "UPDATE job_post SET status = 'OPEN', first_work_date = DATE_ADD(first_work_date,"
+            + " INTERVAL 1 DAY), last_work_date = DATE_ADD(last_work_date, INTERVAL 1 DAY)"
+            + " WHERE id = ?",
+        changedDates);
+    jdbc.update(
+        "UPDATE job_post_date SET work_date = DATE_ADD(work_date, INTERVAL 1 DAY)"
+            + " WHERE job_post_id = ?",
+        changedDates);
+    jdbc.update(
+        "UPDATE job_post SET status = 'HIDDEN', hidden_reason = '테스트' WHERE id = ?", hidden);
+
+    long count =
+        new TransactionTemplate(transactionManager)
+            .execute(s -> dailyBatchTasks.closeRecruiting(TARGET, targets));
+
+    assertThat(jobStatus(changedDates)).isEqualTo("OPEN");
+    assertThat(application(changedDatesApplied)).containsEntry("status", "APPLIED");
+    assertThat(offerRow(changedDatesOffer)).containsEntry("status", "OFFERED");
+    assertThat(jobStatus(hidden)).isEqualTo("HIDDEN");
+    assertThat(application(hiddenApplied)).containsEntry("status", "APPLIED");
+    assertThat(offerRow(hiddenOffer)).containsEntry("status", "OFFERED");
+    assertThat(jobStatus(unchanged)).isEqualTo("CLOSED");
+    assertThat(application(unchangedApplied))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(offerRow(unchangedOffer))
+        .containsEntry("status", "CANCELED")
+        .containsEntry("canceled_by", "SYSTEM");
+    assertThat(count).isEqualTo(3);
+  }
+
+  private void failCancelForJob(long failingJobId) {
+    AtomicBoolean failed = new AtomicBoolean();
+    doAnswer(
+            invocation -> {
+              Object argument = invocation.getArgument(0);
+              if (argument instanceof List<?> jobIds
+                  && jobIds.contains(failingJobId)
+                  && failed.compareAndSet(false, true)) {
+                throw new IllegalStateException("둘째 묶음 취소 실패");
+              }
+              return invocation.callRealMethod();
+            })
+        .when(spiedApplicationService())
+        .cancelAppliedOfStartedJobs(any());
+  }
+
+  private long seekerPost() {
+    return SeekerPostFixture.insert(jdbc, worker, "OPEN", CREATED_AT, List.of(TARGET.plusDays(10)));
+  }
+
+  private Map<String, Object> offerRow(long id) {
+    return jdbc.queryForMap(
+        "SELECT status, canceled_by, canceled_at FROM job_offer WHERE id = ?", id);
   }
 
   private ApplicationService spiedApplicationService() {

@@ -262,10 +262,13 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public int closeExpired(LocalDate targetDate) {
+  public int closeExpired(LocalDate targetDate, List<Long> jobIds) {
+    if (jobIds.isEmpty()) {
+      return 0;
+    }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     int closed = 0;
-    for (Long jobId : mapper.findExpiredOpenIds(targetDate)) {
+    for (Long jobId : mapper.findExpiredOpenIdsIn(targetDate, jobIds)) {
       JobPost post = mapper.findPostForUpdate(jobId);
       if (post != null
           && post.getStatus() == JobStatus.OPEN
@@ -278,10 +281,10 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public int completeFinished(LocalDate targetDate) {
+  public int completeFinished(LocalDate targetDate, List<Long> jobIds) {
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     int completed = 0;
-    for (Long jobId : mapper.findFinishedClosedIds(targetDate)) {
+    for (Long jobId : jobIds) {
       JobPost post = mapper.findPostForUpdate(jobId);
       if (post != null
           && post.getStatus() == JobStatus.CLOSED
@@ -294,9 +297,22 @@ public class JobService {
     return completed;
   }
 
-  @Transactional(propagation = Propagation.MANDATORY)
+  @Transactional(readOnly = true)
   public List<Long> idsOfStartedRecruiting(LocalDate targetDate) {
     return mapper.findStartedRecruitingIds(targetDate);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Long> idsOfStartedRecruiting(LocalDate targetDate, Collection<Long> jobIds) {
+    if (jobIds.isEmpty()) {
+      return List.of();
+    }
+    return mapper.findStartedRecruitingIdsIn(targetDate, jobIds);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Long> findFinishedClosedTargets(LocalDate targetDate) {
+    return mapper.findFinishedClosedIds(targetDate);
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

@@ -154,9 +154,13 @@ public interface JobMapper {
 
   boolean existsInProgressByPoster(@Param("posterId") Long posterId);
 
-  List<Long> findExpiredOpenIds(@Param("targetDate") LocalDate targetDate);
+  List<Long> findExpiredOpenIdsIn(
+      @Param("targetDate") LocalDate targetDate, @Param("jobIds") Collection<Long> jobIds);
 
   List<Long> findStartedRecruitingIds(@Param("targetDate") LocalDate targetDate);
+
+  List<Long> findStartedRecruitingIdsIn(
+      @Param("targetDate") LocalDate targetDate, @Param("jobIds") Collection<Long> jobIds);
 
   int close(@Param("id") Long id, @Param("now") LocalDateTime now);
 

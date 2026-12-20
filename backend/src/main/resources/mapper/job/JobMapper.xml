@@ -382,9 +382,11 @@
     )
   </select>
 
-  <select id="findExpiredOpenIds" resultType="long">
+  <select id="findExpiredOpenIdsIn" resultType="long">
     SELECT id FROM job_post
-    WHERE status = 'OPEN' AND first_work_date &lt;= #{targetDate}
+    WHERE id IN
+      <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+      AND status = 'OPEN' AND first_work_date &lt;= #{targetDate}
     ORDER BY id
   </select>
 
@@ -394,14 +396,25 @@
     ORDER BY id
   </select>
 
+  <select id="findStartedRecruitingIdsIn" resultType="long">
+    SELECT id FROM job_post
+    WHERE id IN
+      <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+      AND status IN ('OPEN', 'CLOSED') AND first_work_date &lt;= #{targetDate}
+    ORDER BY id
+  </select>
+
   <update id="close">
     UPDATE job_post SET status = 'CLOSED', updated_at = #{now} WHERE id = #{id}
   </update>
 
   <select id="findFinishedClosedIds" resultType="long">
-    SELECT id FROM job_post
-    WHERE status = 'CLOSED' AND last_work_date &lt;= #{targetDate}
-    ORDER BY id
+    SELECT j.id FROM job_post j
+    WHERE j.status = 'CLOSED' AND j.last_work_date &lt;= #{targetDate}
+      AND NOT EXISTS (
+        SELECT 1 FROM job_application a
+        WHERE a.job_post_id = j.id AND a.status = 'ACCEPTED')
+    ORDER BY j.id
   </select>
 
   <select id="existsAcceptedApplication" resultType="boolean">
