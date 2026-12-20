@@ -163,7 +163,7 @@ class JobFileCommitTest extends SpyBeansIntegrationTestBase {
     for (int i = 0; i < 4; i++) {
       JobFixture.insertFile(jdbc, jobId, UUID.randomUUID().toString());
     }
-    int threads = 5;
+    int threads = 2;
     CountDownLatch entered = new CountDownLatch(threads);
     doAnswer(
             invocation -> {

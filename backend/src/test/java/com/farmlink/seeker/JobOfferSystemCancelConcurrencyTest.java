@@ -3,6 +3,7 @@ package com.farmlink.seeker;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -25,6 +26,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.Mockito;
+import org.mockito.invocation.InvocationOnMock;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -65,10 +71,16 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM member WHERE email LIKE 'osc-%@farm.com'");
   }
 
-  @RepeatedTest(10)
+  private enum First {
+    SUSPEND,
+    ACCEPT
+  }
+
+  @ParameterizedTest(name = "먼저 잠근 쪽={0}")
+  @EnumSource(First.class)
   @DisplayName(
-      "[SEK-03] 같은 구직자의 OFFERED 제안에 정지와 수락을 동시에 보내면 교착이 없고 정지가 먼저면 수락은 409 INVALID_STATE, 수락이 먼저면 ACCEPTED 지원이 남는다")
-  void suspendVersusAccept() throws Exception {
+      "[SEK-03] 같은 구직자의 OFFERED 제안에 정지와 수락이 잠금을 다투면 교착이 없고 정지가 먼저면 수락은 409 INVALID_STATE, 수락이 먼저면 ACCEPTED 지원이 남는다")
+  void suspendVersusAccept(First first) throws Exception {
     long posterId = member("osc-poster@farm.com", "USER");
     long workerId = member("osc-worker@farm.com", "USER");
     member("osc-admin@farm.com", "ADMIN");
@@ -76,31 +88,25 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     long offerId = offer(jobId, posterId, workerId);
     MockHttpSession workerSession = login("osc-worker@farm.com");
     MockHttpSession adminSession = login("osc-admin@farm.com");
+    Latches latches = lockWorkerInOrder(first, jobId, workerId);
 
     List<String> results =
         race(
-            call(
-                withToken(post("/api/admin/members/{id}/suspend", workerId))
-                    .session(adminSession)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content(REASON)),
+            call(suspend(adminSession, workerId)),
             call(withToken(post("/api/offers/{id}/accept", offerId)).session(workerSession)));
 
-    assertThat(results.get(0)).isEqualTo("200");
-    String offerStatus =
-        jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId);
-    int applications =
-        count(
-            "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status = 'ACCEPTED'",
-            jobId);
-    if (results.get(1).equals("200")) {
-      assertThat(offerStatus).isEqualTo("ACCEPTED");
-      assertThat(applications).isEqualTo(1);
-    } else {
-      assertThat(results.get(1)).isEqualTo("409 INVALID_STATE");
-      assertThat(offerStatus).isEqualTo("CANCELED");
-      assertThat(applications).isZero();
-    }
+    assertThat(latches.firstLocked().getCount()).as("먼저 잠그기로 한 쪽이 회원 행을 잠갔다").isZero();
+    assertThat(latches.acceptInService().getCount()).as("수락이 공고 잠금까지 왔다").isZero();
+    boolean accepted = first == First.ACCEPT;
+    assertThat(results).containsExactly("200", accepted ? "200" : "409 INVALID_STATE");
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM job_offer WHERE id = ?", String.class, offerId))
+        .isEqualTo(accepted ? "ACCEPTED" : "CANCELED");
+    assertThat(
+            count(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status = 'ACCEPTED'",
+                jobId))
+        .isEqualTo(accepted ? 1 : 0);
   }
 
   @RepeatedTest(10)
@@ -165,6 +171,47 @@ class JobOfferSystemCancelConcurrencyTest extends SpyBeansIntegrationTestBase {
     }
     assertThat(count("SELECT MAX(accepted_count) FROM job_post_date WHERE job_post_id = ?", jobId))
         .isZero();
+  }
+
+  private record Latches(CountDownLatch acceptInService, CountDownLatch firstLocked) {}
+
+  private Latches lockWorkerInOrder(First first, long jobId, long workerId) {
+    CountDownLatch acceptInService = new CountDownLatch(1);
+    CountDownLatch firstLocked = new CountDownLatch(1);
+    Answer<Object> lockFirst =
+        invocation -> {
+          Object locked = callReal(invocation);
+          firstLocked.countDown();
+          acceptInService.await(GATE_SECONDS, TimeUnit.SECONDS);
+          return locked;
+        };
+    Answer<Object> lockSecond =
+        invocation -> {
+          firstLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
+          return callReal(invocation);
+        };
+    doAnswer(
+            invocation -> {
+              Object job = callReal(invocation);
+              acceptInService.countDown();
+              return job;
+            })
+        .when(jobMapper)
+        .findPostForUpdate(jobId);
+    doAnswer(first == First.SUSPEND ? lockFirst : lockSecond)
+        .when(memberMapper)
+        .lockRowForUpdate(workerId);
+    doAnswer(first == First.ACCEPT ? lockFirst : lockSecond)
+        .when(memberMapper)
+        .lockRowForShare(workerId);
+    return new Latches(acceptInService, firstLocked);
+  }
+
+  private static Object callReal(InvocationOnMock invocation) throws Throwable {
+    return Mockito.mockingDetails(invocation.getMock())
+        .getMockCreationSettings()
+        .getDefaultAnswer()
+        .answer(invocation);
   }
 
   private MockHttpServletRequestBuilder suspend(MockHttpSession session, long memberId) {

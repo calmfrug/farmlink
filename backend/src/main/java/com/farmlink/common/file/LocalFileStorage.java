@@ -11,9 +11,16 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -34,6 +41,7 @@ public class LocalFileStorage implements FileStorage {
 
   private static final int MAX_NAME_LENGTH = 255;
   private static final String THUMBNAIL_SUFFIX = "-thumb";
+  private static final String ORPHANED_DIRECTORY = "orphaned";
 
   private final Path root;
   private final ThumbnailMaker thumbnailMaker = new ThumbnailMaker();
@@ -147,6 +155,95 @@ public class LocalFileStorage implements FileStorage {
       }
     }
     if (failure != null) throw failure;
+  }
+
+  @Override
+  public void quarantine(String storedName) {
+    RuntimeException failure = null;
+    try {
+      quarantinePath(resolveInside(storedName));
+    } catch (RuntimeException e) {
+      failure = e;
+    }
+    Path thumbnail = resolveThumbnail(storedName);
+    if (thumbnail != null) {
+      try {
+        quarantinePath(thumbnail);
+      } catch (RuntimeException e) {
+        if (failure == null) {
+          failure = e;
+        } else {
+          failure.addSuppressed(e);
+        }
+      }
+    }
+    if (failure != null) throw failure;
+  }
+
+  @Override
+  public List<String> storedNamesUnchangedSince(Instant cutoff) {
+    if (!Files.isDirectory(root)) {
+      return List.of();
+    }
+    Set<String> names = new LinkedHashSet<>();
+    try (Stream<Path> paths = Files.list(root)) {
+      paths
+          .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+          .forEach(path -> {
+            String fileName = path.getFileName().toString();
+            String base = stripThumbnailSuffix(fileName);
+            if (isUuid(base)) {
+              names.add(base);
+            }
+          });
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    List<String> unchanged = new ArrayList<>();
+    for (String name : names) {
+      if (unchangedSince(name, cutoff) && unchangedSince(name + THUMBNAIL_SUFFIX, cutoff)) {
+        unchanged.add(name);
+      }
+    }
+    return unchanged;
+  }
+
+  private boolean unchangedSince(String fileName, Instant cutoff) {
+    Path path = root.resolve(fileName);
+    if (!Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) {
+      return true;
+    }
+    try {
+      FileTime modified = Files.getLastModifiedTime(path, LinkOption.NOFOLLOW_LINKS);
+      return modified.toInstant().isBefore(cutoff);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private void quarantinePath(Path path) {
+    if (path == null || !Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)) return;
+    try {
+      Path orphaned = root.resolve(ORPHANED_DIRECTORY);
+      Files.createDirectories(orphaned);
+      Files.move(path, orphaned.resolve(path.getFileName()));
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+  }
+
+  private static String stripThumbnailSuffix(String fileName) {
+    return fileName.endsWith(THUMBNAIL_SUFFIX)
+        ? fileName.substring(0, fileName.length() - THUMBNAIL_SUFFIX.length())
+        : fileName;
+  }
+
+  private static boolean isUuid(String value) {
+    try {
+      return UUID.fromString(value).toString().equals(value);
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
   }
 
   void deleteFile(Path path) throws IOException {
