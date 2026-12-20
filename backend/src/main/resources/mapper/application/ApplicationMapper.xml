@@ -180,7 +180,7 @@
   </select>
 
   <select id="findByIdsForUpdate" resultType="com.farmlink.application.domain.JobApplication">
-    SELECT <include refid="applicationColumns"/> FROM job_application
+    SELECT <include refid="applicationColumns"/> FROM job_application FORCE INDEX (PRIMARY)
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     ORDER BY id

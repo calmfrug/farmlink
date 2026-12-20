@@ -38,7 +38,7 @@
 
   <select id="findByIdsForUpdate" resultType="com.farmlink.seeker.domain.JobOffer">
     SELECT <include refid="offerColumns"/>
-    FROM job_offer
+    FROM job_offer FORCE INDEX (PRIMARY)
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     ORDER BY id
