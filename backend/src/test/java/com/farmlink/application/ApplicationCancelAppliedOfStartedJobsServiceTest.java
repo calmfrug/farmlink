@@ -24,7 +24,6 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
@@ -43,7 +42,6 @@ class ApplicationCancelAppliedOfStartedJobsServiceTest extends IntegrationTestBa
 
   private static final Clock FIXED =
       Clock.fixed(Instant.parse("2031-03-25T01:02:03Z"), ZoneId.of("Asia/Seoul"));
-  private static final LocalDateTime CANCELED_AT = LocalDateTime.of(2031, 3, 25, 10, 2, 3);
 
   @Autowired ApplicationMapper mapper;
   @Autowired JobService jobService;
