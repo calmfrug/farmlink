@@ -134,6 +134,9 @@ class BulkLockScopeTest extends IntegrationTestBase {
     assertThat(ids).hasSize(ROWS);
     long unrelated = ids.get(UNRELATED);
     List<Long> targets = ids.stream().filter(id -> id != unrelated).toList();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
+        .as("잠글 행이 테이블의 절반을 넘어야 힌트가 없을 때 전체를 훑는다")
+        .isLessThan(targets.size() * 2);
     jdbc.execute("ANALYZE TABLE " + table);
 
     try (Connection other = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword())) {
