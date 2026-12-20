@@ -33,6 +33,7 @@ class ErrorCodeTest {
     t.put("PAYLOAD_TOO_LARGE", new Row(413, "요청이 너무 큽니다. 파일 크기를 줄이세요."));
     t.put("UNSUPPORTED_MEDIA_TYPE", new Row(415, "지원하지 않는 요청 형식입니다."));
     t.put("LOGIN_LOCKED", new Row(423, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."));
+    t.put("TOO_MANY_UPLOADS", new Row(429, "이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요."));
     t.put("INTERNAL_ERROR", new Row(500, "일시적인 오류입니다. 잠시 후 다시 시도하세요."));
     t.put("SERVICE_UNAVAILABLE", new Row(503, "서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요."));
     return t;

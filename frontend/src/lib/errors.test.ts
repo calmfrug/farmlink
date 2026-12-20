@@ -45,6 +45,12 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
     'field',
   ],
   [423, 'LOGIN_LOCKED', '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.', 'form'],
+  [
+    429,
+    'TOO_MANY_UPLOADS',
+    '이미 올리고 있는 사진이 있어요. 다 올라간 뒤 다시 올려 주세요.',
+    'toast',
+  ],
   [500, 'INTERNAL_ERROR', GENERIC, 'toast'],
   [
     503,

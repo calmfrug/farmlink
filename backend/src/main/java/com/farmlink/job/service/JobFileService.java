@@ -50,7 +50,7 @@ public class JobFileService {
         (id, count) -> {
           int current = count == null ? 0 : count;
           if (current >= MAX_CONCURRENT_UPLOADS_PER_MEMBER) {
-            throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
+            throw new BusinessException(ErrorCode.TOO_MANY_UPLOADS);
           }
           return current + 1;
         });

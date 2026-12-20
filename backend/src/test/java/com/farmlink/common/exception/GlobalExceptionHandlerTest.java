@@ -88,6 +88,18 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("BusinessException(TOO_MANY_UPLOADS)는 429 TOO_MANY_UPLOADS이고 Retry-After 헤더가 없다")
+  void tooManyUploads() throws Exception {
+    mockMvc
+        .perform(get("/__probe__/too-many-uploads"))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(header().doesNotExist("Retry-After"))
+        .andExpect(jsonPath("$.code").value("TOO_MANY_UPLOADS"))
+        .andExpect(jsonPath("$.message").value("이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요."))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+  }
+
+  @Test
   @DisplayName("field가 있는 BusinessException(DUPLICATE)는 409 DUPLICATE와 fieldErrors다")
   void duplicateWithField() throws Exception {
     mockMvc
@@ -524,6 +536,11 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
     @GetMapping("/__probe__/invalid-state")
     void invalidState() {
       throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+
+    @GetMapping("/__probe__/too-many-uploads")
+    void tooManyUploads() {
+      throw new BusinessException(ErrorCode.TOO_MANY_UPLOADS);
     }
 
     @GetMapping("/__probe__/duplicate")

@@ -19,6 +19,7 @@ const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을
 const FILE_INVALID =
   '올리지 못한 사진이에요. jpg, jpeg, png 형식인지, 파일 이름이 255자 이하인지, 공고당 5장을 넘지 않았는지 확인해 주세요.';
 const PAYLOAD_TOO_LARGE = '파일이 너무 커요. 5MB 이하로 올려 주세요.';
+const TOO_MANY_UPLOADS = '이미 올리고 있는 사진이 있어요. 다 올라간 뒤 다시 올려 주세요.';
 const GENERIC = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
@@ -724,6 +725,27 @@ describe('공고 수정 /jobs/:id/edit 사진', () => {
 
     expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
     expect(screen.getAllByText(GENERIC)).toHaveLength(1);
+  });
+
+  it('[JOB-02] Given 사진 2장 중 첫 업로드가 429 TOO_MANY_UPLOADS, When 업로드, Then 3절 TOO_MANY_UPLOADS 토스트가 한 번 보이고 남은 파일은 올리지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter(editApi({ upload: failure(429, 'TOO_MANY_UPLOADS') }));
+    await loaded();
+
+    await user.upload(screen.getByLabelText(/^사진(\(선택\))?$/, { selector: 'input' }), [
+      photo('a.jpg'),
+      photo('b.png'),
+    ]);
+    await waitFor(() => expect(screen.queryAllByText(TOO_MANY_UPLOADS).length).toBeGreaterThan(0));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+
+    expect(count(fetchMock, 'POST /api/jobs/101/files')).toBe(1);
+    expect(screen.getAllByText(TOO_MANY_UPLOADS)).toHaveLength(1);
   });
 
   it('[JOB-02] Given 사진 업로드가 400 FILE_INVALID, When 업로드, Then 그 파일 항목에 3절 FILE_INVALID 문구가 보이고 나머지 파일은 그대로다', async () => {
