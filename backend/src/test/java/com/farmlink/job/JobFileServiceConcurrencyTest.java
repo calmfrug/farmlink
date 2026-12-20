@@ -423,7 +423,7 @@ class JobFileServiceConcurrencyTest {
   @Test
   @DisplayName("한 회원의 10건이 동시에 시작해도 validate에는 2건만 들어가고 나머지 8건은 503이다")
   void concurrentRequestsOfSameMemberAllowOnlyTwoValidations() throws Exception {
-    for (int round = 0; round < 5; round++) {
+    for (int round = 0; round < 20; round++) {
       long memberId = 5000L + round;
       AtomicInteger validates = new AtomicInteger();
       CountDownLatch start = new CountDownLatch(1);
@@ -439,6 +439,18 @@ class JobFileServiceConcurrencyTest {
               })
           .when(fileStorage)
           .validate(FILE);
+      AtomicInteger arrived = new AtomicInteger();
+      doAnswer(
+              invocation -> {
+                arrived.incrementAndGet();
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                while (arrived.get() < 10 && System.nanoTime() < deadline) {
+                  Thread.onSpinWait();
+                }
+                return null;
+              })
+          .when(jobService)
+          .precheckAddFile(JOB_ID, memberId);
       ExecutorService pool = Executors.newFixedThreadPool(10);
       try {
         List<Future<ErrorCode>> futures = new ArrayList<>();
