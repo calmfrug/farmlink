@@ -365,6 +365,12 @@
     SELECT stored_name FROM job_post_file WHERE job_post_id = #{jobPostId} ORDER BY id
   </select>
 
+  <select id="findExistingStoredNames" resultType="string">
+    SELECT stored_name FROM job_post_file
+    WHERE stored_name IN
+    <foreach collection="names" item="name" open="(" separator="," close=")">#{name}</foreach>
+  </select>
+
   <delete id="deletePost">
     DELETE FROM job_post WHERE id = #{id}
   </delete>

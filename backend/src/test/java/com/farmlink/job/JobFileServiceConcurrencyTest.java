@@ -4,13 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
@@ -36,6 +37,7 @@ class JobFileServiceConcurrencyTest {
   private static final long JOB_ID = 5L;
   private static final long POSTER_ID = 7L;
   private static final long STRANGER_ID = 8L;
+  private static final int MEMBER_UPLOAD_CAP = 2;
   private static final MockMultipartFile FILE =
       new MockMultipartFile("file", "a.png", "image/png", new byte[] {1});
 
@@ -54,7 +56,8 @@ class JobFileServiceConcurrencyTest {
     try {
       List<Future<?>> held = new ArrayList<>();
       for (int i = 0; i < MAX_CONCURRENT_UPLOADS; i++) {
-        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+        long memberId = 1000L + i;
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, memberId, FILE)));
       }
       assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
 
@@ -72,7 +75,9 @@ class JobFileServiceConcurrencyTest {
       }
 
       assertThatCode(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)).doesNotThrowAnyException();
-      verify(jobService, times(MAX_CONCURRENT_UPLOADS + 1)).addFile(JOB_ID, POSTER_ID, validated);
+      verify(jobService, times(MAX_CONCURRENT_UPLOADS + 1))
+          .addFile(eq(JOB_ID), any(), eq(validated));
+      verify(jobService).addFile(JOB_ID, POSTER_ID, validated);
     } finally {
       release.countDown();
       pool.shutdownNow();
@@ -92,7 +97,8 @@ class JobFileServiceConcurrencyTest {
     try {
       List<Future<?>> held = new ArrayList<>();
       for (int i = 0; i < MAX_CONCURRENT_UPLOADS; i++) {
-        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+        long memberId = 1000L + i;
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, memberId, FILE)));
       }
       assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
 
@@ -172,7 +178,8 @@ class JobFileServiceConcurrencyTest {
     try {
       List<Future<?>> held = new ArrayList<>();
       for (int i = 0; i < MAX_CONCURRENT_UPLOADS; i++) {
-        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+        long memberId = 1000L + i;
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, memberId, FILE)));
       }
       assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
 
@@ -197,15 +204,290 @@ class JobFileServiceConcurrencyTest {
     }
   }
 
+  @Test
+  @DisplayName("같은 회원이 동시에 2건을 처리 중이면 3번째 업로드는 503이고 validate를 부르지 않는다")
+  void rejectsThirdConcurrentUploadOfSameMember() throws Exception {
+    CountDownLatch entered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+    CountDownLatch release = new CountDownLatch(1);
+    AtomicInteger validates = holdFirstValidate(MEMBER_UPLOAD_CAP, entered, release);
+    ExecutorService pool = Executors.newFixedThreadPool(MEMBER_UPLOAD_CAP);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+
+      assertThat(validates.get()).isEqualTo(MEMBER_UPLOAD_CAP);
+      verify(jobService, never()).addFile(any(), any(), any());
+
+      release.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("한 회원이 2건을 처리 중이어도 다른 회원의 업로드는 성공한다")
+  void otherMemberSucceedsWhileOneMemberIsAtCap() throws Exception {
+    CountDownLatch entered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+    CountDownLatch release = new CountDownLatch(1);
+    holdFirstValidate(MEMBER_UPLOAD_CAP, entered, release);
+    ExecutorService pool = Executors.newFixedThreadPool(MEMBER_UPLOAD_CAP);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatCode(() -> fileService.addFile(JOB_ID, STRANGER_ID, FILE))
+          .doesNotThrowAnyException();
+      verify(jobService).addFile(JOB_ID, STRANGER_ID, validated);
+
+      release.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("회원별 상한에 걸린 요청은 전체 자리를 쓰지 않아 다른 회원들이 남은 18건을 채우고 그다음이 503이다")
+  void memberCapRejectionsDoNotConsumeGlobalPermits() throws Exception {
+    int remaining = MAX_CONCURRENT_UPLOADS - MEMBER_UPLOAD_CAP;
+    AtomicInteger validates = new AtomicInteger();
+    CountDownLatch firstEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+    CountDownLatch allEntered = new CountDownLatch(MAX_CONCURRENT_UPLOADS);
+    CountDownLatch release = new CountDownLatch(1);
+    doAnswer(
+            invocation -> {
+              int count = validates.incrementAndGet();
+              if (count <= MEMBER_UPLOAD_CAP) {
+                firstEntered.countDown();
+              }
+              allEntered.countDown();
+              await(release);
+              return validated;
+            })
+        .when(fileStorage)
+        .validate(FILE);
+    ExecutorService pool = Executors.newFixedThreadPool(MAX_CONCURRENT_UPLOADS);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(firstEntered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      for (int i = 0; i < 5; i++) {
+        assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+            .isInstanceOfSatisfying(
+                BusinessException.class,
+                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+      }
+
+      for (int i = 0; i < remaining; i++) {
+        long memberId = 2000L + i;
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, memberId, FILE)));
+      }
+      assertThat(allEntered.await(2, TimeUnit.SECONDS)).isTrue();
+      assertThat(validates.get()).isEqualTo(MAX_CONCURRENT_UPLOADS);
+
+      long extraMember = 3000L;
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, extraMember, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+      assertThat(validates.get()).isEqualTo(MAX_CONCURRENT_UPLOADS);
+
+      release.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("회원별 상한 거절을 여러 번 한 뒤 처리 중이던 2건이 끝나면 같은 회원이 다시 2건을 올리고 3번째는 503이다")
+  void memberSlotsAreReusableAfterRepeatedRejections() throws Exception {
+    CountDownLatch firstEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+    CountDownLatch firstRelease = new CountDownLatch(1);
+    holdFirstValidate(MEMBER_UPLOAD_CAP, firstEntered, firstRelease);
+    ExecutorService pool = Executors.newFixedThreadPool(MEMBER_UPLOAD_CAP);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(firstEntered.await(2, TimeUnit.SECONDS)).isTrue();
+      for (int i = 0; i < 5; i++) {
+        assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+            .isInstanceOfSatisfying(
+                BusinessException.class,
+                e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+      }
+      firstRelease.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+
+      CountDownLatch secondEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+      CountDownLatch secondRelease = new CountDownLatch(1);
+      holdFirstValidate(MEMBER_UPLOAD_CAP, secondEntered, secondRelease);
+      List<Future<?>> secondHeld = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        secondHeld.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(secondEntered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+
+      secondRelease.countDown();
+      for (Future<?> future : secondHeld) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      firstRelease.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("전체 상한에서 거절된 회원은 자리가 나면 다시 2건을 올리고 3번째는 503이다")
+  void globalCapRejectionReturnsMemberSlot() throws Exception {
+    CountDownLatch entered = new CountDownLatch(MAX_CONCURRENT_UPLOADS);
+    CountDownLatch release = new CountDownLatch(1);
+    holdFirstValidate(MAX_CONCURRENT_UPLOADS, entered, release);
+    ExecutorService pool = Executors.newFixedThreadPool(MAX_CONCURRENT_UPLOADS);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MAX_CONCURRENT_UPLOADS; i++) {
+        long memberId = 1000L + i;
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, memberId, FILE)));
+      }
+      assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+
+      release.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+
+      CountDownLatch secondEntered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+      CountDownLatch secondRelease = new CountDownLatch(1);
+      holdFirstValidate(MEMBER_UPLOAD_CAP, secondEntered, secondRelease);
+      List<Future<?>> secondHeld = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        secondHeld.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(secondEntered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+
+      secondRelease.countDown();
+      for (Future<?> future : secondHeld) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
+  @Test
+  @DisplayName("validate가 예외나 Error로 여러 번 끝나도 같은 회원이 다시 2건을 올리고 3번째는 503이다")
+  void memberSlotsAreReleasedWhenValidateThrowsOrErrors() throws Exception {
+    doThrow(new IllegalStateException("검증 실패")).when(fileStorage).validate(FILE);
+    for (int i = 0; i < 5; i++) {
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOf(IllegalStateException.class);
+    }
+    doThrow(new AssertionError("치명적 오류")).when(fileStorage).validate(FILE);
+    for (int i = 0; i < 5; i++) {
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOf(AssertionError.class);
+    }
+
+    CountDownLatch entered = new CountDownLatch(MEMBER_UPLOAD_CAP);
+    CountDownLatch release = new CountDownLatch(1);
+    holdFirstValidate(MEMBER_UPLOAD_CAP, entered, release);
+    ExecutorService pool = Executors.newFixedThreadPool(MEMBER_UPLOAD_CAP);
+    try {
+      List<Future<?>> held = new ArrayList<>();
+      for (int i = 0; i < MEMBER_UPLOAD_CAP; i++) {
+        held.add(pool.submit(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE)));
+      }
+      assertThat(entered.await(2, TimeUnit.SECONDS)).isTrue();
+
+      assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, FILE))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+
+      release.countDown();
+      for (Future<?> future : held) {
+        assertThat(future.get(2, TimeUnit.SECONDS)).isNull();
+      }
+    } finally {
+      release.countDown();
+      pool.shutdownNow();
+    }
+  }
+
   private AtomicInteger holdValidate(CountDownLatch entered, CountDownLatch release) {
     AtomicInteger validates = new AtomicInteger();
-    when(fileStorage.validate(FILE))
-        .thenAnswer(invocation -> {
-          validates.incrementAndGet();
-          entered.countDown();
-          await(release);
-          return validated;
-        });
+    doAnswer(
+            invocation -> {
+              validates.incrementAndGet();
+              entered.countDown();
+              await(release);
+              return validated;
+            })
+        .when(fileStorage)
+        .validate(FILE);
+    return validates;
+  }
+
+  private AtomicInteger holdFirstValidate(
+      int heldCount, CountDownLatch entered, CountDownLatch release) {
+    AtomicInteger validates = new AtomicInteger();
+    doAnswer(
+            invocation -> {
+              int count = validates.incrementAndGet();
+              if (count <= heldCount) {
+                entered.countDown();
+                await(release);
+              }
+              return validated;
+            })
+        .when(fileStorage)
+        .validate(FILE);
     return validates;
   }
 

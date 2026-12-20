@@ -151,6 +151,8 @@ public interface JobMapper {
 
   List<String> findStoredNames(@Param("jobPostId") Long jobPostId);
 
+  List<String> findExistingStoredNames(@Param("names") Collection<String> names);
+
   int deletePost(@Param("id") Long id);
 
   List<Long> findIdsByPoster(@Param("posterId") Long posterId);

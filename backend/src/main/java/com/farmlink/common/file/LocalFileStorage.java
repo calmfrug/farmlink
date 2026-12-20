@@ -11,9 +11,14 @@ import java.nio.file.InvalidPathException;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -147,6 +152,42 @@ public class LocalFileStorage implements FileStorage {
       }
     }
     if (failure != null) throw failure;
+  }
+
+  @Override
+  public List<String> storedNames() {
+    if (!Files.isDirectory(root)) {
+      return List.of();
+    }
+    Set<String> names = new LinkedHashSet<>();
+    try (Stream<Path> paths = Files.list(root)) {
+      paths
+          .filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+          .forEach(path -> {
+            String fileName = path.getFileName().toString();
+            String base = stripThumbnailSuffix(fileName);
+            if (isUuid(base)) {
+              names.add(base);
+            }
+          });
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
+    return new ArrayList<>(names);
+  }
+
+  private static String stripThumbnailSuffix(String fileName) {
+    return fileName.endsWith(THUMBNAIL_SUFFIX)
+        ? fileName.substring(0, fileName.length() - THUMBNAIL_SUFFIX.length())
+        : fileName;
+  }
+
+  private static boolean isUuid(String value) {
+    try {
+      return UUID.fromString(value).toString().equals(value);
+    } catch (IllegalArgumentException e) {
+      return false;
+    }
   }
 
   void deleteFile(Path path) throws IOException {
