@@ -289,6 +289,21 @@ class NotificationServiceTest {
   }
 
   @Test
+  @DisplayName("[NOT-02] notifyEach는 키가 하나도 없는 초안만 있으면 사전 조회를 하지 않고 모두 INSERT한다")
+  void notifyEachDoesNotQueryExistingKeysWhenNoDraftHasKey() {
+    List<NotificationDraft> drafts =
+        List.of(
+            new NotificationDraft(7L, 11L, 13L, TITLE, (String) null),
+            new NotificationDraft(8L, 12L, 14L, TITLE, (String) null));
+
+    service.notifyEach(NotificationType.JOB_CANCELED, drafts);
+
+    verify(mapper, never()).findExistingDedupeKeys(any());
+    verify(mapper).insert(any());
+    verify(outboxMapper).insertAll(any());
+  }
+
+  @Test
   @DisplayName("[NOT-02] notifyEach는 알림 INSERT의 유일 위반을 잡지 않고 그대로 던지며 outbox를 넣지 않는다")
   void notifyEachPropagatesDuplicateKey() {
     doThrow(new org.springframework.dao.DuplicateKeyException("중복")).when(mapper).insert(any());

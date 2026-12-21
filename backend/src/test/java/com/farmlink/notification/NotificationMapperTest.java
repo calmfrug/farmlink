@@ -18,13 +18,10 @@ import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.IllegalTransactionStateException;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @Transactional
 class NotificationMapperTest extends IntegrationTestBase {
@@ -33,7 +30,6 @@ class NotificationMapperTest extends IntegrationTestBase {
 
   @Autowired NotificationMapper mapper;
   @Autowired NotificationService service;
-  @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
 
   @Test
@@ -173,12 +169,11 @@ class NotificationMapperTest extends IntegrationTestBase {
   }
 
   @Test
-  @Transactional(propagation = Propagation.NOT_SUPPORTED)
-  @DisplayName("[NOT-02] notifyEach의 두 번째 묶음이 이미 있는 키와 겹치면 예외가 나고 첫 묶음의 알림과 outbox도 남지 않는다")
-  void notifyEachRollsBackEarlierBatchOnDuplicateKey() {
+  @DisplayName("[NOT-02] notifyEach는 이미 커밋된 같은 키의 초안만 빼고 나머지 알림과 outbox를 넣으며 기존 알림은 그대로 둔다")
+  void notifyEachSkipsExistingDedupeKey() {
     jdbc.update(
         "INSERT INTO notification (member_id, type, message, dedupe_key, created_at)"
-            + " VALUES (830501, 'AUTO_ATTENDANCE_SOON', '기존 알림', 'AUTO_ATTENDANCE_SOON:840501', NOW())");
+            + " VALUES (839999, 'AUTO_ATTENDANCE_SOON', '기존 알림', 'AUTO_ATTENDANCE_SOON:840501', NOW())");
     List<NotificationDraft> drafts =
         IntStream.rangeClosed(1, 501)
             .mapToObj(i ->
@@ -186,22 +181,64 @@ class NotificationMapperTest extends IntegrationTestBase {
                     830_000L + i, 1L, 840_000L + i, "공고", "AUTO_ATTENDANCE_SOON:" + (840_000L + i)))
             .toList();
 
-    assertThatThrownBy(() ->
-            new TransactionTemplate(transactionManager)
-                .executeWithoutResult(
-                    status -> service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts)))
-        .isInstanceOf(DuplicateKeyException.class);
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
 
     assertThat(
-            jdbc.queryForList(
-                "SELECT message FROM notification WHERE member_id BETWEEN 830001 AND 830501",
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE dedupe_key = 'AUTO_ATTENDANCE_SOON:840501'",
+                Long.class))
+        .isEqualTo(1L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT message FROM notification WHERE dedupe_key = 'AUTO_ATTENDANCE_SOON:840501'",
                 String.class))
-        .containsExactly("기존 알림");
+        .isEqualTo("기존 알림");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id BETWEEN 830001 AND 830501",
+                Long.class))
+        .isEqualTo(500L);
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM notification_outbox WHERE member_id BETWEEN 830001 AND 830501",
                 Long.class))
+        .isEqualTo(500L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.dedupe_key = 'AUTO_ATTENDANCE_SOON:840501'",
+                Long.class))
         .isZero();
+  }
+
+  @Test
+  @DisplayName("[NOT-02] notifyEach는 같은 호출 안에서 키가 겹치면 처음 초안만 남기고 나머지 키의 알림과 outbox는 그대로 넣는다")
+  void notifyEachKeepsFirstDraftForDuplicateKeysInSameCall() {
+    List<NotificationDraft> drafts = new java.util.ArrayList<>();
+    drafts.add(new NotificationDraft(850_001L, 1L, 860_001L, "공고", "DUP"));
+    drafts.add(new NotificationDraft(850_002L, 1L, 860_002L, "공고", "DUP"));
+    for (int i = 1; i <= 499; i++) {
+      drafts.add(new NotificationDraft(850_002L + i, 1L, 860_002L + i, "공고", "KEY:" + i));
+    }
+    drafts.add(new NotificationDraft(850_003L, 1L, 860_503L, "공고", "DUP"));
+
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT member_id FROM notification WHERE dedupe_key = 'DUP'", Long.class))
+        .containsExactly(850_001L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id BETWEEN 850001 AND 850501",
+                Long.class))
+        .isEqualTo(500L);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox WHERE member_id BETWEEN 850001 AND 850501",
+                Long.class))
+        .isEqualTo(500L);
   }
 
   @Test

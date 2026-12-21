@@ -100,9 +100,8 @@ class WorkReminderBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[NOT-06] 대상 조회 뒤 다른 실행이 같은 키를 먼저 넣으면 첫 실행은 REMIND_WORK가 FAILED이고 다시 실행하면 나머지만 알림과 발송 대기를 만든다 (ADR-105)")
-  void duplicateKeyBetweenTargetsAndWriteFailsFirstRunAndRemainingIsCreatedOnRerun()
-      throws Exception {
+      "[NOT-06] 대상 조회 뒤 다른 실행이 같은 키를 먼저 넣어도 notifyEach의 사전 조회가 그 초안을 빼고 나머지를 넣으며 다시 실행해도 중복이 없다 (ADR-109)")
+  void duplicateKeyBetweenTargetsAndWriteSkipsExistingAndCreatesRemaining() throws Exception {
     long poster =
         MemberFixture.insert(jdbc, passwordEncoder, "wrb-poster@farm.com", "USER", "ACTIVE");
     long worker1 =
@@ -135,23 +134,23 @@ class WorkReminderBatchTest extends SpyBeansIntegrationTestBase {
 
     JobExecution first = runAndWait(TARGET);
 
-    assertThat(remindWorkStep(first.getId())).containsEntry("STATUS", "FAILED");
+    assertThat(remindWorkStep(first.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(
             jdbc.queryForList(
                 "SELECT member_id FROM notification WHERE type = 'WORK_REMINDER' ORDER BY id",
                 Long.class))
-        .containsExactly(worker1);
+        .containsExactly(worker1, worker2);
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM notification WHERE dedupe_key = ?", Integer.class, firstKey))
         .isEqualTo(1);
     assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM notification_outbox o"
+            jdbc.queryForList(
+                "SELECT n.member_id FROM notification_outbox o"
                     + " JOIN notification n ON n.id = o.notification_id"
                     + " WHERE n.type = 'WORK_REMINDER'",
-                Integer.class))
-        .isZero();
+                Long.class))
+        .containsExactly(worker2);
 
     JobExecution second = runAndWait(TARGET);
 

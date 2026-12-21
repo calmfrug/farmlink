@@ -18,9 +18,12 @@ import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -78,11 +81,35 @@ public class NotificationService {
       return;
     }
     LocalDateTime now = now();
+    Set<String> seenKeys = new HashSet<>();
     for (int start = 0; start < drafts.size(); start += NOTIFY_EACH_BATCH_SIZE) {
       List<NotificationDraft> batch =
           drafts.subList(start, Math.min(start + NOTIFY_EACH_BATCH_SIZE, drafts.size()));
+      List<NotificationDraft> kept = new ArrayList<>();
+      for (NotificationDraft draft : batch) {
+        String key = draft.dedupeKey();
+        if (key == null || seenKeys.add(key)) {
+          kept.add(draft);
+        }
+      }
+      List<String> keys =
+          kept.stream()
+              .map(NotificationDraft::dedupeKey)
+              .filter(key -> key != null)
+              .distinct()
+              .toList();
+      if (!keys.isEmpty()) {
+        Set<String> existing = new HashSet<>(mapper.findExistingDedupeKeys(keys));
+        kept =
+            kept.stream()
+                .filter(draft -> draft.dedupeKey() == null || !existing.contains(draft.dedupeKey()))
+                .toList();
+      }
+      if (kept.isEmpty()) {
+        continue;
+      }
       List<NewNotification> notifications =
-          batch.stream()
+          kept.stream()
               .map(draft ->
                   NewNotification.of(
                       draft.memberId(),
