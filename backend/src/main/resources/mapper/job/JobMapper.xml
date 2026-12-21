@@ -213,6 +213,9 @@
 
   <select id="countSearch" resultType="long">
     SELECT COUNT(*) FROM job_post j
+    <if test="keyword == null and regionCodes == null and cropCodes == null and workTypeCodes == null and minWage == null and dateFrom == null and dateTo == null and location == null">
+      FORCE INDEX (idx_job_post_status_blinded_poster)
+    </if>
     STRAIGHT_JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>
   </select>

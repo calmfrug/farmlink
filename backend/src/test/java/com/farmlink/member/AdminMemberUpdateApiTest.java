@@ -331,6 +331,21 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-08] 첫 쪽이 가득 차면 수정 이력 건수는 회원 조건을 적용한 수다")
+  void historyCountAppliesMember() throws Exception {
+    long otherId = MemberFixture.insert(jdbc, passwordEncoder, "other@farm.com", "USER", "ACTIVE");
+    insertHistory(userId, "첫번째 사유", LocalDateTime.of(2026, 12, 1, 10, 0));
+    insertHistory(userId, "두번째 사유", LocalDateTime.of(2026, 12, 2, 10, 0));
+    insertHistory(otherId, "다른 회원 사유", LocalDateTime.of(2026, 12, 3, 10, 0));
+
+    mockMvc
+        .perform(get("/api/admin/members/" + userId + "/history").param("size", "1").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[MEM-08] 이력 25건에 size 10으로 page 2를 조회하면 content는 5건이다")
   void historyPaging() throws Exception {
     for (int i = 0; i < 25; i++) {

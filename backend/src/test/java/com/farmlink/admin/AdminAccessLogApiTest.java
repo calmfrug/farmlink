@@ -327,6 +327,29 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PRV-05] 첫 쪽이 가득 차면 접근 기록 건수는 action과 adminId 조건을 함께 적용한 수다")
+  void listCountAppliesActionAndAdminId() throws Exception {
+    long otherAdmin =
+        MemberFixture.insert(jdbc, passwordEncoder, "other-admin@farm.com", "ADMIN", "ACTIVE");
+    LocalDateTime at = LocalDateTime.of(2031, 3, 31, 9, 0);
+    insertLog(adminId, "MEMBER_VIEW", null, "첫 조회", at);
+    insertLog(adminId, "MEMBER_VIEW", null, "둘째 조회", at.plusMinutes(1));
+    insertLog(adminId, "MEMBER_EXCEL", null, "엑셀", at.plusMinutes(2));
+    insertLog(otherAdmin, "MEMBER_VIEW", null, "다른 관리자", at.plusMinutes(3));
+
+    mockMvc
+        .perform(
+            get("/api/admin/access-logs")
+                .param("action", "MEMBER_VIEW")
+                .param("adminId", String.valueOf(adminId))
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[PRV-05] 허용 목록 밖의 action으로 접근 기록을 조회하면 400 INVALID_INPUT이고 field는 action이다")
   void unknownActionIsInvalidInput() throws Exception {
     mockMvc

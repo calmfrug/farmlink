@@ -111,6 +111,50 @@ class JobAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-04] 첫 쪽이 가득 차면 관리자 공고 건수는 status와 keyword 조건을 함께 적용한 수다")
+  void adminListCountAppliesStatusAndKeyword() throws Exception {
+    long first = jobAt(posterId, "OPEN", 1);
+    long second = jobAt(posterId, "OPEN", 2);
+    long hidden = jobAt(posterId, "HIDDEN", 3);
+    long otherTitle = jobAt(posterId, "OPEN", 4);
+    jdbc.update("UPDATE job_post SET title = '사과 수확 첫째' WHERE id = ?", first);
+    jdbc.update("UPDATE job_post SET title = '사과 수확 둘째' WHERE id = ?", second);
+    jdbc.update("UPDATE job_post SET title = '사과 수확 셋째' WHERE id = ?", hidden);
+    jdbc.update("UPDATE job_post SET title = '사과 재배' WHERE id = ?", otherTitle);
+
+    mockMvc
+        .perform(
+            get("/api/admin/jobs")
+                .param("status", "OPEN")
+                .param("keyword", "수확")
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[JOB-04] 첫 쪽이 가득 차면 blinded=true 관리자 공고 건수는 가려졌고 HIDDEN이 아닌 공고 수다")
+  void adminListCountAppliesBlindedCondition() throws Exception {
+    long first = jobAt(posterId, "OPEN", 1);
+    long second = jobAt(posterId, "CLOSED", 2);
+    jobAt(posterId, "OPEN", 3);
+    long hidden = jobAt(posterId, "HIDDEN", 4);
+    jdbc.update(
+        "UPDATE job_post SET blinded_at = '2031-03-31 10:00:00' WHERE id IN (?, ?, ?)",
+        first,
+        second,
+        hidden);
+
+    mockMvc
+        .perform(get("/api/admin/jobs").param("blinded", "true").param("size", "1").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[JOB-04] 사유가 1자면 내리기는 400 INVALID_INPUT이고 field reason이다")
   void hideRejectsTooShortReason() throws Exception {
     long id = job("OPEN", 1);

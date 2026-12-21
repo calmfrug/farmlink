@@ -143,6 +143,26 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-05] 첫 쪽이 가득 차면 아웃박스 건수는 status 조건을 적용한 수다")
+  void listCountAppliesStatus() throws Exception {
+    insertOutbox(
+        insertNotification("첫 실패", "APPLICATION_ACCEPTED"), "APPLICATION_ACCEPTED", "FAILED");
+    insertOutbox(insertNotification("둘째 실패", "JOB_CANCELED"), "JOB_CANCELED", "FAILED");
+    insertOutbox(
+        insertNotification("대기", "APPLICATION_ACCEPTED"), "APPLICATION_ACCEPTED", "PENDING");
+
+    mockMvc
+        .perform(
+            get("/api/admin/push-outbox")
+                .param("status", "FAILED")
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[NOT-05] 허용 밖 status로 목록을 조회하면 400 INVALID_INPUT, field status")
   void rejectsUnknownStatus() throws Exception {
     mockMvc

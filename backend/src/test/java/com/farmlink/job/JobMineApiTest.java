@@ -83,6 +83,21 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-01] 첫 쪽이 가득 차면 내 공고 건수는 status와 작성자 조건을 적용한 수다")
+  void mineCountAppliesStatusAndPoster() throws Exception {
+    insertAt(posterId, "OPEN", 1);
+    insertAt(posterId, "OPEN", 2);
+    insertAt(posterId, "CLOSED", 3);
+    insertAt(otherId, "OPEN", 4);
+
+    mockMvc
+        .perform(get("/api/jobs/mine").param("status", "OPEN").param("size", "1").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[JOB-03] HIDDEN 공고는 내 공고 목록에 hiddenReason이 있고 editable은 false다")
   void mineShowsHiddenReason() throws Exception {
     long hidden = insertAt(posterId, "HIDDEN", 1);

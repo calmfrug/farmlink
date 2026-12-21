@@ -307,6 +307,49 @@ class ApplicationCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[APP-01] 첫 쪽이 가득 차면 내 지원 건수는 신청자와 status 조건을 함께 적용한 수다")
+  void mineCountAppliesWorkerAndStatus() throws Exception {
+    long other = MemberFixture.insert(jdbc, encoder, "other-worker@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, job("OPEN"), workerId, "APPLIED", at(9));
+    ApplicationFixture.insert(jdbc, job("OPEN"), workerId, "APPLIED", at(10));
+    ApplicationFixture.insert(jdbc, job("OPEN"), workerId, "CANCELED", at(11));
+    ApplicationFixture.insert(jdbc, job("OPEN"), other, "APPLIED", at(12));
+
+    mockMvc
+        .perform(
+            get("/api/applications/mine")
+                .param("status", "APPLIED")
+                .param("size", "1")
+                .session(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[APP-01] 첫 쪽이 가득 차면 공고 지원자 건수는 공고와 status 조건을 함께 적용한 수다")
+  void byJobCountAppliesJobAndStatus() throws Exception {
+    long second = MemberFixture.insert(jdbc, encoder, "count-w2@farm.com", "USER", "ACTIVE");
+    long third = MemberFixture.insert(jdbc, encoder, "count-w3@farm.com", "USER", "ACTIVE");
+    long jobId = job("OPEN");
+    long otherJobId = job("OPEN");
+    ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED", at(9));
+    ApplicationFixture.insert(jdbc, jobId, second, "APPLIED", at(10));
+    ApplicationFixture.insert(jdbc, jobId, third, "CANCELED", at(11));
+    ApplicationFixture.insert(jdbc, otherJobId, workerId, "APPLIED", at(12));
+
+    mockMvc
+        .perform(
+            get("/api/jobs/{id}/applications", jobId)
+                .param("status", "APPLIED")
+                .param("size", "1")
+                .session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[APP-01] 지원자 3명인 공고의 지원자 목록은 지원 시각 오름차순이고 applicant가 채워진다")
   void byJobIsOldestFirst() throws Exception {
     long second = MemberFixture.insert(jdbc, encoder, "w2@farm.com", "USER", "ACTIVE");

@@ -143,6 +143,32 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-06] 첫 쪽이 가득 차면 회원 검색 건수는 모든 검색 조건을 함께 적용한 수다")
+  void searchCountAppliesAllConditions() throws Exception {
+    member("kim1@farm.com", "김농부1", "USER", "ACTIVE", "SPROUT");
+    member("kim2@farm.com", "김농부2", "USER", "ACTIVE", "SPROUT");
+    member("park@farm.com", "박농부", "USER", "ACTIVE", "SPROUT");
+    member("kim3@farm.com", "김농부3", "USER", "SUSPENDED", "SPROUT");
+    member("kim4@farm.com", "김농부4", "USER", "ACTIVE", "GOOD");
+    long adminTypeOnly = member("kim5@farm.com", "김농부5", "ADMIN", "ACTIVE", null);
+    jdbc.update("UPDATE member SET grade_code = 'SPROUT' WHERE id = ?", adminTypeOnly);
+    long resetRequested = member("kim6@farm.com", "김농부6", "USER", "ACTIVE", "SPROUT");
+    jdbc.update(
+        "UPDATE member SET password_reset_requested_at = NOW() WHERE id = ?", resetRequested);
+
+    search(
+            "keyword=김",
+            "status=ACTIVE",
+            "gradeCode=SPROUT",
+            "memberType=USER",
+            "resetRequested=false",
+            "size=1")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[MEM-06] 회원 25명에 size 10, page 2이면 content 5건, totalElements 25, totalPages 3이다")
   void paging() throws Exception {
     for (int i = 0; i < 24; i++) {

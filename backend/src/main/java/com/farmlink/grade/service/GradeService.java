@@ -250,7 +250,7 @@ public class GradeService {
         mapper.findByMemberId(memberId, page.size(), page.offset()).stream()
             .map(GradeService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countByMemberId(memberId));
+    return PageResponse.of(content, page, () -> mapper.countByMemberId(memberId));
   }
 
   private static GradeHistoryItem toItem(GradeHistoryRow row) {

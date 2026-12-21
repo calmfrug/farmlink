@@ -90,7 +90,7 @@ public class ReviewService {
         mapper.findReceivedRows(memberId, page.size(), page.offset()).stream()
             .map(ReviewService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countReceived(memberId));
+    return PageResponse.of(content, page, () -> mapper.countReceived(memberId));
   }
 
   private static void requireWritable(

@@ -61,7 +61,7 @@ public class SettlementService {
         mapper.findRows(memberId, role, status, page.size(), page.offset()).stream()
             .map(SettlementService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.count(memberId, role, status));
+    return PageResponse.of(content, page, () -> mapper.count(memberId, role, status));
   }
 
   @Transactional(readOnly = true)

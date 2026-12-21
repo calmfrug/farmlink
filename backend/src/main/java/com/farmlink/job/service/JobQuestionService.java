@@ -71,7 +71,7 @@ public class JobQuestionService {
         mapper.findByJob(jobId, page.size(), page.offset()).stream()
             .map(row -> toItem(row, viewer))
             .toList();
-    return PageResponse.of(content, page, mapper.countByJob(jobId));
+    return PageResponse.of(content, page, () -> mapper.countByJob(jobId));
   }
 
   @Transactional

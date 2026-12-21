@@ -76,6 +76,20 @@ class ReportListApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-03] 첫 쪽이 가득 차면 내 신고 건수는 신고자 조건을 적용한 수다")
+  void listCountAppliesReporter() throws Exception {
+    ReportFixture.insert(jdbc, aId, bId, EARLIER);
+    ReportFixture.insert(jdbc, aId, dId, LATER);
+    ReportFixture.insert(jdbc, cId, bId, LATER.plusDays(1));
+
+    mockMvc
+        .perform(get("/api/reports/mine").param("size", "1").session(login("a@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[RPT-03] A가 B를 신고했을 때 B가 내 신고 목록을 보면 200이고 A의 신고가 목록에 없다")
   void targetDoesNotSeeReport() throws Exception {
     ReportFixture.insert(jdbc, aId, bId, EARLIER);

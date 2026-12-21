@@ -158,6 +158,24 @@ class FavoriteWorkerApiTest extends FavoriteWorkerApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-06] 첫 쪽이 가득 차면 담은 작업자 건수는 구인자 조건을 적용하고 차단한 작업자를 뺀 수다")
+  void listCountAppliesPosterAndExcludesBlocked() throws Exception {
+    long secondWorker = member("fw-second@farm.com", "USER", "ACTIVE");
+    long blockedWorker = member("fw-blocked@farm.com", "USER", "ACTIVE");
+    favorite(posterId, workerId, CREATED_AT);
+    favorite(posterId, secondWorker, CREATED_AT.plusMinutes(1));
+    favorite(otherId, workerId, CREATED_AT.plusMinutes(2));
+    favorite(posterId, blockedWorker, CREATED_AT.plusMinutes(3));
+    BlockFixture.active(jdbc, posterId, blockedWorker, adminId, LocalDateTime.of(2031, 3, 9, 9, 0));
+
+    mockMvc
+        .perform(listRequest(poster).param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[SEK-06] 담은 작업자를 빼면 204이고 내 목록에서 사라지며 다른 구인자의 목록은 그대로다")
   void removeDeletesOwnRowAndKeepsOtherList() throws Exception {
     favorite(posterId, workerId, CREATED_AT);

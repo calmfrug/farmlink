@@ -289,7 +289,7 @@ public class JobOfferService {
         toItems(
             mapper.findByJobRows(jobId, status, today, page.size(), page.offset()), today, false),
         page,
-        mapper.countByJob(jobId, status));
+        () -> mapper.countByJob(jobId, status));
   }
 
   @Transactional(readOnly = true)
@@ -302,7 +302,7 @@ public class JobOfferService {
             today,
             true),
         page,
-        mapper.countReceived(workerId, status));
+        () -> mapper.countReceived(workerId, status));
   }
 
   private SeekerPost requireViewablePost(Long seekerPostId, Long viewerId) {

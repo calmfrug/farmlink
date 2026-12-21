@@ -190,6 +190,46 @@ class SettlementPaidApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[PAY-02] 첫 쪽이 가득 차면 as=POSTER 정산 건수는 구인자와 status 조건을 함께 적용한 수다")
+  void listCountAsPosterAppliesPosterAndStatus() throws Exception {
+    settlement(posterId, workerId, "UNPAID");
+    settlement(posterId, workerId, "UNPAID");
+    settlement(posterId, workerId, "PAID");
+    settlement(strangerId, posterId, "UNPAID");
+
+    mockMvc
+        .perform(
+            get("/api/settlements")
+                .param("as", "POSTER")
+                .param("status", "UNPAID")
+                .param("size", "1")
+                .session(login("poster@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[PAY-02] 첫 쪽이 가득 차면 as=WORKER 정산 건수는 작업자와 status 조건을 함께 적용한 수다")
+  void listCountAsWorkerAppliesWorkerAndStatus() throws Exception {
+    settlement(posterId, workerId, "UNPAID");
+    settlement(posterId, workerId, "UNPAID");
+    settlement(posterId, workerId, "PAID");
+    settlement(workerId, strangerId, "UNPAID");
+
+    mockMvc
+        .perform(
+            get("/api/settlements")
+                .param("as", "WORKER")
+                .param("status", "UNPAID")
+                .param("size", "1")
+                .session(login("worker@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[PAY-02] as가 없으면 400 INVALID_INPUT, field as")
   void missingAs() throws Exception {
     mockMvc

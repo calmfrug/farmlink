@@ -233,6 +233,24 @@ class AttendanceDisputeAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[APP-04] 첫 쪽이 가득 차면 이의 건수는 status 조건을 적용한 수다")
+  void listCountAppliesStatus() throws Exception {
+    disputed(TODAY.minusDays(1));
+    disputed(TODAY);
+    Dispute done = disputed(TODAY.minusDays(2));
+    resolve(done.id(), "accept", COMMENT).andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            withToken(get("/api/admin/attendance-disputes").param("status", "RECEIVED"))
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName(
       "[APP-04] 이의 상세는 startTime, checkinAt, checkinType, noShowAt, reason과 그 지원의 근무 전체를 주고 schedules의 checkinCode는 null이다")
   void detailShowsRecordAndAllSchedules() throws Exception {

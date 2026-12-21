@@ -79,6 +79,50 @@ class JobOfferListApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-03] 첫 쪽이 가득 차면 공고별 제안 건수는 공고와 status 조건을 함께 적용한 수다")
+  void listByJobCountAppliesJobAndStatus() throws Exception {
+    long anotherJob = openJob(posterId);
+    long otherPost = inProgressPost(otherId);
+    offer(jobId, postId, workerId, "OFFERED", T1);
+    offer(jobId, otherPost, otherId, "OFFERED", T2);
+    offer(jobId, postId, workerId, "CANCELED", T3);
+    offer(anotherJob, otherPost, otherId, "OFFERED", T3);
+
+    mockMvc
+        .perform(
+            get("/api/jobs/{id}/offers", jobId)
+                .param("status", "OFFERED")
+                .param("size", "1")
+                .session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 첫 쪽이 가득 차면 받은 제안 건수는 작업자와 status 조건을 함께 적용한 수다")
+  void listReceivedCountAppliesWorkerAndStatus() throws Exception {
+    long job2 = openJob(posterId);
+    long job3 = openJob(posterId);
+    long job4 = openJob(posterId);
+    long otherPost = inProgressPost(otherId);
+    offer(jobId, postId, workerId, "OFFERED", T1);
+    offer(job2, postId, workerId, "OFFERED", T2);
+    offer(job3, postId, workerId, "CANCELED", T3);
+    offer(job4, otherPost, otherId, "OFFERED", T3);
+
+    mockMvc
+        .perform(
+            get("/api/offers/received")
+                .param("status", "OFFERED")
+                .param("size", "1")
+                .session(worker))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[SEK-03] 조회할 수 있는 다른 회원의 공고별 목록은 403 FORBIDDEN이다")
   void listByJobOfViewableOthersJobIsForbidden() throws Exception {
     mockMvc

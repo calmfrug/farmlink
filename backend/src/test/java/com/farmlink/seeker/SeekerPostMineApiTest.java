@@ -72,6 +72,29 @@ class SeekerPostMineApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-01] 첫 쪽이 가득 차면 내 구직 글 건수는 작성자와 status 조건을 함께 적용한 수다")
+  void mineCountAppliesMemberAndStatus() throws Exception {
+    long userId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = ?", Long.class, "seeker@farm.com");
+    long otherId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = ?", Long.class, "other@farm.com");
+    SeekerPostFixture.insert(
+        jdbc, userId, "CLOSED", LocalDateTime.of(2031, 3, 7, 9, 0), List.of(TODAY.plusDays(2)));
+    SeekerPostFixture.insert(
+        jdbc, otherId, "CLOSED", LocalDateTime.of(2031, 3, 8, 9, 0), List.of(TODAY.plusDays(2)));
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts/mine")
+                .param("status", "CLOSED")
+                .param("size", "1")
+                .session(user))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[SEK-01] 내 구직 글을 status=CLOSED로 조회하면 CLOSED 글만 온다")
   void filtersByStatus() throws Exception {
     mockMvc

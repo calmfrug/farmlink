@@ -22,6 +22,7 @@ import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -219,13 +220,37 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[BAT-01] 실행 이력 3건을 page=0, size=2로 조회하면 2건과 totalElements 3이다")
   void pagesExecutions() throws Exception {
     runAndWait(today.minusDays(3));
-    runAndWait(today.minusDays(2));
-    runAndWait(today.minusDays(1));
+    long second = runAndWait(today.minusDays(2));
+    long first = runAndWait(today.minusDays(1));
+    long otherInstanceId = 900_001L;
+    long otherExecutionId = 900_001L;
+    LocalDateTime createdAt = LocalDateTime.of(2031, 3, 31, 9, 0);
+    jdbc.update(
+        "INSERT INTO BATCH_JOB_INSTANCE (JOB_INSTANCE_ID, VERSION, JOB_NAME, JOB_KEY)"
+            + " VALUES (?, 0, 'OTHER_JOB', 'other-job-key')",
+        otherInstanceId);
+    jdbc.update(
+        "INSERT INTO BATCH_JOB_EXECUTION (JOB_EXECUTION_ID, VERSION, JOB_INSTANCE_ID,"
+            + " CREATE_TIME, START_TIME, END_TIME, STATUS, EXIT_CODE, EXIT_MESSAGE, LAST_UPDATED)"
+            + " VALUES (?, 0, ?, ?, ?, ?, 'COMPLETED', 'COMPLETED', '', ?)",
+        otherExecutionId,
+        otherInstanceId,
+        createdAt,
+        createdAt,
+        createdAt,
+        createdAt);
+    jdbc.update(
+        "INSERT INTO BATCH_JOB_EXECUTION_PARAMS (JOB_EXECUTION_ID, PARAMETER_NAME,"
+            + " PARAMETER_TYPE, PARAMETER_VALUE, IDENTIFYING)"
+            + " VALUES (?, 'targetDate', 'java.time.LocalDate', ?, 'Y')",
+        otherExecutionId,
+        today.minusDays(5).toString());
 
     mockMvc
         .perform(get("/api/admin/batch/executions?page=0&size=2").session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) first, (int) second)))
         .andExpect(jsonPath("$.totalElements").value(3))
         .andExpect(jsonPath("$.totalPages").value(2));
   }

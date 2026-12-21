@@ -129,6 +129,66 @@ class SeekerPostAdminApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName("[SEK-05] 첫 쪽이 가득 차면 관리자 구직 글 건수는 status와 keyword 조건을 함께 적용한 수다")
+  void adminListCountAppliesStatusAndKeyword() throws Exception {
+    long first =
+        SeekerPostFixture.insert(
+            jdbc, workerId, "CLOSED", CREATED_AT.plusHours(1), List.of(TODAY.plusDays(2)));
+    long second =
+        SeekerPostFixture.insert(
+            jdbc, workerId, "CLOSED", CREATED_AT.plusHours(2), List.of(TODAY.plusDays(2)));
+    long wrongStatus =
+        SeekerPostFixture.insert(
+            jdbc, otherId, "OPEN", CREATED_AT.plusHours(3), List.of(TODAY.plusDays(2)));
+    long otherTitle =
+        SeekerPostFixture.insert(
+            jdbc, workerId, "CLOSED", CREATED_AT.plusHours(4), List.of(TODAY.plusDays(2)));
+    jdbc.update("UPDATE seeker_post SET title = '관리자검색어 첫째' WHERE id = ?", first);
+    jdbc.update("UPDATE seeker_post SET title = '관리자검색어 둘째' WHERE id = ?", second);
+    jdbc.update("UPDATE seeker_post SET title = '관리자검색어 셋째' WHERE id = ?", wrongStatus);
+    jdbc.update("UPDATE seeker_post SET title = '다른 제목' WHERE id = ?", otherTitle);
+
+    mockMvc
+        .perform(
+            get("/api/admin/seeker-posts")
+                .param("status", "CLOSED")
+                .param("keyword", "관리자검색어")
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[SEK-05] 첫 쪽이 가득 차면 blinded=true 관리자 구직 글 건수는 가려졌고 HIDDEN이 아닌 글 수다")
+  void adminListCountAppliesBlindedCondition() throws Exception {
+    long second =
+        SeekerPostFixture.insert(
+            jdbc, otherId, "OPEN", CREATED_AT.plusHours(1), List.of(TODAY.plusDays(2)));
+    SeekerPostFixture.insert(
+        jdbc, posterId, "OPEN", CREATED_AT.plusHours(2), List.of(TODAY.plusDays(2)));
+    long hidden =
+        SeekerPostFixture.insert(
+            jdbc, workerId, "HIDDEN", CREATED_AT.plusHours(3), List.of(TODAY.plusDays(2)));
+    jdbc.update(
+        "UPDATE seeker_post SET blinded_at = '2031-03-09 10:00:00' WHERE id IN (?, ?, ?)",
+        postId,
+        second,
+        hidden);
+
+    mockMvc
+        .perform(
+            get("/api/admin/seeker-posts")
+                .param("blinded", "true")
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[SEK-05] USER가 관리자 목록과 내리기를 부르면 403 FORBIDDEN이다")
   void userIsForbidden() throws Exception {
     mockMvc

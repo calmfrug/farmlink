@@ -40,7 +40,7 @@ public class PushOutboxAdminService {
         outboxMapper.findAdminRows(status, page.size(), page.offset()).stream()
             .map(PushOutboxAdminService::toItem)
             .toList();
-    return PageResponse.of(content, page, outboxMapper.countAdminRows(status));
+    return PageResponse.of(content, page, () -> outboxMapper.countAdminRows(status));
   }
 
   @Transactional

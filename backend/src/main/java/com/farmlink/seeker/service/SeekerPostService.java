@@ -181,7 +181,7 @@ public class SeekerPostService {
         mapper.findMine(memberId, status, today, page.size(), page.offset()).stream()
             .map(row -> toSummary(row, today, true))
             .toList();
-    return PageResponse.of(content, page, mapper.countMine(memberId, status));
+    return PageResponse.of(content, page, () -> mapper.countMine(memberId, status));
   }
 
   @Transactional(readOnly = true)
@@ -221,18 +221,20 @@ public class SeekerPostService {
             .stream()
             .map(row -> toSummary(row, today, false))
             .toList();
-    long total =
-        mapper.countSearch(
-            blockViewerId,
-            likeKeyword,
-            request.searchType().name(),
-            request.regionCode(),
-            request.workTypeCode(),
-            request.dateFrom(),
-            request.dateTo(),
-            request.maxWage(),
-            today);
-    return PageResponse.of(content, page, total);
+    return PageResponse.of(
+        content,
+        page,
+        () ->
+            mapper.countSearch(
+                blockViewerId,
+                likeKeyword,
+                request.searchType().name(),
+                request.regionCode(),
+                request.workTypeCode(),
+                request.dateFrom(),
+                request.dateTo(),
+                request.maxWage(),
+                today));
   }
 
   @Transactional(readOnly = true)
@@ -247,7 +249,7 @@ public class SeekerPostService {
             .stream()
             .map(row -> toSummary(row, today, true))
             .toList();
-    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword, blinded));
+    return PageResponse.of(content, page, () -> mapper.countForAdmin(status, likeKeyword, blinded));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

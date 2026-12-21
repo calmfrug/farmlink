@@ -634,7 +634,7 @@ public class ApplicationService {
         rows.stream()
             .map(row -> converter.toWorkerItem(row, today, workDates.get(row.id())))
             .toList();
-    return PageResponse.of(content, page, mapper.countMine(workerId, status));
+    return PageResponse.of(content, page, () -> mapper.countMine(workerId, status));
   }
 
   @Transactional(readOnly = true)
@@ -655,7 +655,7 @@ public class ApplicationService {
         rows.stream()
             .map(row -> converter.toPosterItem(row, today, workDates.get(row.id())))
             .toList();
-    return PageResponse.of(content, page, mapper.countByJob(jobId, status));
+    return PageResponse.of(content, page, () -> mapper.countByJob(jobId, status));
   }
 
   @Transactional(readOnly = true)
@@ -841,7 +841,7 @@ public class ApplicationService {
         mapper.findDisputeRows(status, page.size(), page.offset()).stream()
             .map(ApplicationService::toDisputeItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countDisputes(status));
+    return PageResponse.of(content, page, () -> mapper.countDisputes(status));
   }
 
   @Transactional(readOnly = true)
