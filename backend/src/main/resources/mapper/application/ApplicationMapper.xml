@@ -207,6 +207,14 @@
     WHERE id = #{id}
   </update>
 
+  <update id="cancelLocked">
+    UPDATE job_application FORCE INDEX (PRIMARY)
+    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
+        cancel_reason = NULL
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+  </update>
+
   <update id="reject">
     UPDATE job_application
     SET status = 'REJECTED', decided_at = #{decidedAt}, reject_reason = #{reason}

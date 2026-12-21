@@ -414,7 +414,6 @@ public class ApplicationService {
           || fullDateIds.contains(application.getId())) {
         continue;
       }
-      mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
       JobPost job = jobs.get(application.getJobPostId());
       drafts.add(
           new NotificationDraft(
@@ -424,6 +423,9 @@ public class ApplicationService {
               job.getTitle(),
               null));
       expired.add(application.getId());
+    }
+    if (!expired.isEmpty()) {
+      mapper.cancelLocked(expired, CanceledBy.SYSTEM, now);
     }
     notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;
@@ -513,14 +515,16 @@ public class ApplicationService {
     if (targetIds.isEmpty()) {
       return 0;
     }
-    int canceled = 0;
+    List<Long> canceledIds = new ArrayList<>();
     for (JobApplication application : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
       if (application.getStatus() == ApplicationStatus.APPLIED) {
-        mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
-        canceled++;
+        canceledIds.add(application.getId());
       }
     }
-    return canceled;
+    if (!canceledIds.isEmpty()) {
+      mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now);
+    }
+    return canceledIds.size();
   }
 
   @Transactional
