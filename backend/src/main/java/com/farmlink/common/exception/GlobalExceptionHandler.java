@@ -208,7 +208,11 @@ public class GlobalExceptionHandler {
   @ExceptionHandler(Exception.class)
   ResponseEntity<ErrorResponse> unhandled(Exception e) {
     log.error("처리하지 못한 예외 type={}", e.getClass().getName());
-    return of(ErrorCode.INTERNAL_ERROR, List.of());
+    ErrorCode code =
+        TransientConnectionFailure.matches(e)
+            ? ErrorCode.SERVICE_UNAVAILABLE
+            : ErrorCode.INTERNAL_ERROR;
+    return of(code, List.of());
   }
 
   private static ResponseEntity<ErrorResponse> of(ErrorCode code, List<FieldError> fields) {

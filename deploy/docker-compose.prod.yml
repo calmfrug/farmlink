@@ -1,0 +1,15 @@
+services:
+  mysql:
+    mem_limit: ${MYSQL_MEMORY:-800m}
+    memswap_limit: ${MYSQL_MEMORY:-800m}
+
+  backend:
+    mem_limit: ${BACKEND_MEMORY:-896m}
+    memswap_limit: ${BACKEND_MEMORY:-896m}
+    environment:
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+      MALLOC_ARENA_MAX: 2
+
+  nginx:
+    mem_limit: 64m
+    memswap_limit: 64m

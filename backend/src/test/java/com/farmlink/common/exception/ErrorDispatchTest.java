@@ -11,6 +11,7 @@ import com.farmlink.common.logging.RequestIdFilter;
 import com.farmlink.support.IntegrationTestBase;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
+import java.sql.SQLTransientConnectionException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -73,6 +74,39 @@ class ErrorDispatchTest extends IntegrationTestBase {
   void status400LoggedAsWarn(CapturedOutput output) throws Exception {
     mockMvc.perform(errorDispatch(400)).andExpect(status().isBadRequest());
     assertThat(output.getOut()).containsPattern("WARN .*ERROR 디스패치 status=400 type=-");
+  }
+
+  @Test
+  @DisplayName(
+      "ERROR 디스패치 상태 500의 원인 사슬에 SQLTransientConnectionException이 있으면 503 SERVICE_UNAVAILABLE이고 ERROR 레벨로 남긴다")
+  void status500TransientConnection(CapturedOutput output) throws Exception {
+    Exception cause =
+        new RuntimeException("wrap", new SQLTransientConnectionException("connection timeout"));
+
+    mockMvc
+        .perform(errorDispatch(500).requestAttr(RequestDispatcher.ERROR_EXCEPTION, cause))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+        .andExpect(jsonPath("$.message").value(ErrorCode.SERVICE_UNAVAILABLE.message()))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
+
+    assertThat(output.getOut())
+        .containsPattern("ERROR .*ERROR 디스패치 status=500 type=java.lang.RuntimeException");
+  }
+
+  @Test
+  @DisplayName("ERROR 디스패치 상태 500의 원인이 SQLTransientConnectionException이 아니면 500 INTERNAL_ERROR다")
+  void status500OtherCauseIs500() throws Exception {
+    mockMvc
+        .perform(
+            errorDispatch(500)
+                .requestAttr(
+                    RequestDispatcher.ERROR_EXCEPTION,
+                    new RuntimeException("wrap", new IllegalStateException("x"))))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+        .andExpect(jsonPath("$.fieldErrors", hasSize(0)));
   }
 
   private void expect(int statusCode, int expected, String code) throws Exception {
