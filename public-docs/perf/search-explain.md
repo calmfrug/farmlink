@@ -104,7 +104,7 @@ S164에서 시드에 검색어로 쓸 한글 낱말을 넣었다. 설명은 모�
 - FULLTEXT 행의 rows 1은 옵티마이저 추정값이다. 실제로는 일치하는 공고를 모두 읽는다.
 - title·content 목록은 일치 행을 모은 뒤 `created_at DESC`로 정렬한다(filesort). LIKE 목록은 상태 인덱스를 거꾸로 읽다가 20건을 채우면 멈춘다.
 - all은 `UNION` 파생 테이블을 먼저 만들고 `j`를 기본키로 붙인다. 작성자 이름 갈래는 `member`를 전체 읽는다(`w` ALL). 파생 테이블이 정렬 전에 모두 만들어진다.
-- 건수 LIKE 계획은 all, title, content가 같다. poster는 공고의 제목과 설명을 읽지 않아 #581부터 `idx_job_post_status_blinded_poster`만으로 읽는다(Using index). 목록의 안쪽 쿼리는 검색어가 있으면 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽는다(poster에서 `member` 전체 훑기를 막는다). 건수 쿼리는 `STRAIGHT_JOIN`이다(ADR-036).
+- 건수 LIKE 계획은 all, title, content가 같다. poster는 공고의 제목과 설명을 읽지 않아 #581부터 `idx_job_post_status_blinded_poster`만으로 읽는다(Using index). poster 건수에는 힌트가 없어 옵티마이저가 고른 계획이고, 테스트로 고정하지 않는다. 목록의 안쪽 쿼리는 검색어가 있으면 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽는다(poster에서 `member` 전체 훑기를 막는다). 건수 쿼리는 `STRAIGHT_JOIN`이다(ADR-036).
 
 ### 응답 시간
 아래 목록 값은 #580 전에 쟀다. #580 뒤의 목록 값은 "페이지를 먼저 고르기"에 있다.
