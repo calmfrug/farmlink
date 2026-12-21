@@ -262,6 +262,9 @@ public class MemberService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void changeGrades(Collection<Long> ids, String gradeCode) {
+    if (ids.isEmpty()) {
+      return;
+    }
     mapper.lockGradeRowsForUpdate(ids);
     mapper.updateGradeLocked(ids, gradeCode, now());
   }

@@ -66,6 +66,19 @@ class MemberGradeChangeGradesTest extends IntegrationTestBase {
     assertThat(grade(other)).isEqualTo("NORMAL");
   }
 
+  @Test
+  @DisplayName("[GRD-02] changeGrades는 ids가 비어 있으면 예외 없이 끝나고 회원 등급이 그대로다")
+  void changeGradesWithEmptyIdsDoesNothing() {
+    long member =
+        MemberFixture.insert(jdbc, passwordEncoder, "mgc-untouched@farm.com", "USER", "ACTIVE");
+    jdbc.update("UPDATE member SET grade_code = 'NORMAL' WHERE id = ?", member);
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> memberService.changeGrades(List.of(), "GOOD"));
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
   private String grade(long id) {
     return jdbc.queryForObject("SELECT grade_code FROM member WHERE id = ?", String.class, id);
   }
