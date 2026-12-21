@@ -47,6 +47,11 @@ final class MapperSqlRule {
       Pattern.compile("\\bFORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern SKIP_LOCKED =
       Pattern.compile("\\bSKIP\\s+LOCKED\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern LOCKED_BULK_UPDATE =
+      Pattern.compile(
+          "^\\s*UPDATE\\s+\\w+\\s+FORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)\\s+SET\\b.*"
+              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>.*?</foreach>\\s*$",
+          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
 
   private MapperSqlRule() {}
 
@@ -101,11 +106,19 @@ final class MapperSqlRule {
     for (Statement s : statements) {
       Matcher table = WRITE_TABLE.matcher(s.sql());
       if (table.find() && locked.contains(table.group(1)) && !BY_ID.matcher(s.sql()).find()) {
+        boolean allowedLockedBulk =
+            s.kind().equals("update")
+                && s.id().endsWith("Locked")
+                && LOCKED_BULK_UPDATE.matcher(s.sql()).find();
+        if (allowedLockedBulk) {
+          continue;
+        }
         found.put(
             s.name(),
             "%s: %s 테이블은 행 단위로 잠그는데 이 문은 조건에 맞는 여러 행을 한 번에 바꾼다. 잠금 순서를 정할 수 없어 행 단위 잠금 경로와 교착한다(#188, #194, #205)."
                     .formatted(s.name(), table.group(1))
-                + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠근 뒤 WHERE id = #{id}로 한 행씩 바꾼다(예: ApplicationService#cancelAppliedInIdOrder).");
+                + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠근 뒤 WHERE id = #{id}로 한 행씩 바꾼다(예: ApplicationService#cancelAppliedInIdOrder)."
+                + " 이미 id로 잠근 행을 한 문장으로 바꾸려면 UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문만 허용한다.");
       }
     }
     return found;
