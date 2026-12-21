@@ -3,6 +3,7 @@ package com.farmlink.job;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.common.search.LikeEscaper;
+import com.farmlink.job.domain.JobSort;
 import com.farmlink.support.IntegrationTestBase;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -58,7 +59,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   void defaultListUsesStatusCreatedIndex() throws SQLException {
     List<Map<String, Object>> plan = explain("search", listParams(null, null, null));
 
-    assertThat(table(plan, "j").get("key"))
+    assertThat(derivedTable(plan, "j").get("key"))
         .as(plan.toString())
         .isEqualTo("idx_job_post_status_created");
   }
@@ -101,13 +102,16 @@ class JobSearchExplainTest extends IntegrationTestBase {
     Map<String, Object> count = params(null, null, null);
     count.put("location", location());
 
-    for (List<Map<String, Object>> plan :
-        List.of(explain("search", list), explain("countSearch", count))) {
-      assertThat(table(plan, "j"))
-          .as(plan.toString())
-          .containsEntry("type", "range")
-          .containsEntry("key", "idx_job_post_status_location");
-    }
+    List<Map<String, Object>> listPlan = explain("search", list);
+    assertThat(derivedTable(listPlan, "j"))
+        .as(listPlan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+    List<Map<String, Object>> countPlan = explain("countSearch", count);
+    assertThat(table(countPlan, "j"))
+        .as(countPlan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
   }
 
   @Test
@@ -119,7 +123,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
     List<Map<String, Object>> plan = explain("search", list);
 
-    assertThat(table(plan, "j"))
+    assertThat(derivedTable(plan, "j"))
         .as(plan.toString())
         .containsEntry("type", "range")
         .containsEntry("key", "idx_job_post_status_location");
@@ -131,7 +135,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     List<Map<String, Object>> plan =
         explain("search", listParams(REGION, today, today.plusDays(14)));
 
-    assertThat(table(plan, "j").get("key"))
+    assertThat(derivedTable(plan, "j").get("key"))
         .as(plan.toString())
         .isEqualTo("idx_job_post_region_status_first_work_date");
   }
@@ -155,7 +159,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
       list.put("keyword", "세");
       list.put("searchType", searchType);
       List<Map<String, Object>> listPlan = explain("search", list);
-      assertThat(table(listPlan, "j").get("key"))
+      assertThat(derivedTable(listPlan, "j").get("key"))
           .as(listPlan.toString())
           .isEqualTo("idx_job_post_status_created");
 
@@ -179,15 +183,213 @@ class JobSearchExplainTest extends IntegrationTestBase {
       "[JOB-03] 1만 건 시드에서 2자 이상 한글 검색어 일손도 all·title·content 목록·건수 쿼리가 상태 인덱스로 읽고 fulltext 행이 없다")
   void koreanKeywordQueriesReadStatusIndexWithoutFulltext() throws SQLException {
     for (String searchType : List.of("all", "title", "content")) {
-      for (List<Map<String, Object>> plan :
-          List.of(
-              explain("search", keywordListParams("일손", searchType)),
-              explain("countSearch", keywordCountParams("일손", searchType)))) {
-        assertThat((String) table(plan, "j").get("key"))
-            .as(plan.toString())
-            .startsWith("idx_job_post_status_");
-        assertThat(plan).as(plan.toString()).noneMatch(row -> "fulltext".equals(row.get("type")));
+      List<Map<String, Object>> listPlan = explain("search", keywordListParams("일손", searchType));
+      assertThat((String) derivedTable(listPlan, "j").get("key"))
+          .as(listPlan.toString())
+          .startsWith("idx_job_post_status_");
+      assertThat(listPlan)
+          .as(listPlan.toString())
+          .noneMatch(row -> "fulltext".equals(row.get("type")));
+
+      List<Map<String, Object>> countPlan =
+          explain("countSearch", keywordCountParams("일손", searchType));
+      assertThat((String) table(countPlan, "j").get("key"))
+          .as(countPlan.toString())
+          .startsWith("idx_job_post_status_");
+      assertThat(countPlan)
+          .as(countPlan.toString())
+          .noneMatch(row -> "fulltext".equals(row.get("type")));
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 검색 목록 쿼리는 안쪽 파생 테이블에서 j와 m만 조인하고 바깥은 j를 기본키로 붙여 다시 정렬한다 (ADR-095)")
+  void listPicksPageFirstThenJoinsCodesAndMember() throws SQLException {
+    List<List<Map<String, Object>>> plans = new ArrayList<>();
+    plans.add(explain("search", listParams(null, null, null)));
+    for (String searchType : List.of("all", "title", "content", "poster")) {
+      plans.add(explain("search", keywordListParams("세", searchType)));
+    }
+
+    for (List<Map<String, Object>> plan : plans) {
+      assertThat(
+              plan.stream()
+                  .filter(row -> "DERIVED".equals(row.get("select_type")))
+                  .map(row -> row.get("table"))
+                  .toList())
+          .as(plan.toString())
+          .containsExactlyInAnyOrder("j", "m");
+      assertThat(primaryTable(plan, "j"))
+          .as(plan.toString())
+          .containsEntry("type", "eq_ref")
+          .containsEntry("key", "PRIMARY");
+      assertThat(plan)
+          .as(plan.toString())
+          .anyMatch(row ->
+              "PRIMARY".equals(row.get("select_type"))
+                  && String.valueOf(row.get("Extra")).contains("Using filesort"));
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 1만 건 시드에서 페이지 먼저 고르는 목록은 정렬·필터·쪽마다 기준 쿼리와 같은 순서와 거리 값을 돌려주고 필터마다 결과가 있다")
+  void listPageMatchesSingleStageReference() throws SQLException {
+    List<NamedParams> filters = resultFilters();
+    for (JobSort sort : JobSort.values()) {
+      for (NamedParams filter : filters) {
+        boolean hasLocation = filter.params().get("location") != null;
+        if (sort == JobSort.distanceAsc && !hasLocation) {
+          continue;
+        }
+        Map<String, Object> base = new HashMap<>(filter.params());
+        base.put("orderBy", sort.orderBy());
+        base.put("today", today);
+        base.put("limit", 20);
+        long total = count(base);
+        assertThat(total).as("%s %s 결과가 비어 있다", sort, filter.name()).isPositive();
+        long lastOffset = ((total - 1) / 20) * 20;
+        for (long offset : List.of(0L, 20L, lastOffset)) {
+          Map<String, Object> params = new HashMap<>(base);
+          params.put("offset", offset);
+          List<PageRow> actual = searchRows(params);
+          List<PageRow> expected = referenceRows(params);
+          String description = sort + " " + filter.name() + " offset " + offset;
+
+          assertThat(actual.stream().map(PageRow::id).toList())
+              .as(description)
+              .containsExactlyElementsOf(expected.stream().map(PageRow::id).toList());
+          if (hasLocation) {
+            assertThat(actual.stream().map(PageRow::distanceM).toList())
+                .as(description)
+                .doesNotContainNull()
+                .containsExactlyElementsOf(expected.stream().map(PageRow::distanceM).toList());
+          }
+        }
       }
+    }
+  }
+
+  private record NamedParams(String name, Map<String, Object> params) {}
+
+  private record PageRow(long id, Double distanceM) {}
+
+  private List<NamedParams> resultFilters() {
+    List<NamedParams> filters = new ArrayList<>();
+    filters.add(new NamedParams("없음", params(null, null, null)));
+    for (String searchType : List.of("all", "title", "content", "poster")) {
+      Map<String, Object> keyword = params(null, null, null);
+      putKeyword(keyword, keywordFor(searchType), searchType);
+      filters.add(new NamedParams("검색어 " + searchType, keyword));
+    }
+    filters.add(new NamedParams("지역+기간", params(REGION, today, today.plusDays(14))));
+    Map<String, Object> location = params(null, null, null);
+    location.put("location", broadLocation());
+    filters.add(new NamedParams("location", location));
+    Map<String, Object> viewer = params(null, null, null);
+    viewer.put("viewerId", VIEWER_ID);
+    filters.add(new NamedParams("로그인 회원", viewer));
+    Map<String, Object> keywordRegion = params(REGION, null, null);
+    putKeyword(keywordRegion, "일손", "all");
+    filters.add(new NamedParams("검색어+지역", keywordRegion));
+    return filters;
+  }
+
+  private static String keywordFor(String searchType) {
+    return switch (searchType) {
+      case "title" -> "성능";
+      case "poster" -> "성능구인자";
+      default -> "일손";
+    };
+  }
+
+  private static Map<String, Object> broadLocation() {
+    Map<String, Object> location = new HashMap<>();
+    location.put("lat", 36.0);
+    location.put("lng", 127.5);
+    location.put("radiusKm", 1000);
+    location.put("minLat", 30.0);
+    location.put("maxLat", 42.0);
+    location.put("minLng", 118.0);
+    location.put("maxLng", 138.0);
+    return location;
+  }
+
+  private long count(Map<String, Object> params) throws SQLException {
+    BoundSql bound = boundSql("countSearch", params);
+    try (Connection connection = connect();
+        PreparedStatement ps = connection.prepareStatement(bound.getSql())) {
+      bindValues(ps, parameterValues(bound, params));
+      try (ResultSet rs = ps.executeQuery()) {
+        rs.next();
+        return rs.getLong(1);
+      }
+    }
+  }
+
+  private List<PageRow> searchRows(Map<String, Object> params) throws SQLException {
+    BoundSql bound = boundSql("search", params);
+    return pageRows(bound.getSql(), parameterValues(bound, params));
+  }
+
+  private List<PageRow> referenceRows(Map<String, Object> params) throws SQLException {
+    BoundSql bound = boundSql("countSearch", params);
+    Map<?, ?> location = (Map<?, ?>) params.get("location");
+    String select = "SELECT j.id, ";
+    List<Object> values = new ArrayList<>();
+    if (location != null) {
+      select += "ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(?, ?)) AS distance_m";
+      values.add(location.get("lng"));
+      values.add(location.get("lat"));
+    } else {
+      select += "CAST(NULL AS DOUBLE) AS distance_m";
+    }
+    String sql =
+        bound.getSql().replace("SELECT COUNT(*)", select)
+            + " ORDER BY "
+            + params.get("orderBy")
+            + " LIMIT ? OFFSET ?";
+    values.addAll(parameterValues(bound, params));
+    values.add(params.get("limit"));
+    values.add(params.get("offset"));
+    return pageRows(sql, values);
+  }
+
+  private List<PageRow> pageRows(String sql, List<Object> values) throws SQLException {
+    List<PageRow> rows = new ArrayList<>();
+    try (Connection connection = connect();
+        PreparedStatement ps = connection.prepareStatement(sql)) {
+      bindValues(ps, values);
+      try (ResultSet rs = ps.executeQuery()) {
+        while (rs.next()) {
+          rows.add(new PageRow(rs.getLong("id"), (Double) rs.getObject("distance_m")));
+        }
+      }
+    }
+    return rows;
+  }
+
+  private BoundSql boundSql(String statement, Map<String, Object> params) {
+    return sqlSessionFactory
+        .getConfiguration()
+        .getMappedStatement("com.farmlink.job.mapper.JobMapper." + statement)
+        .getBoundSql(params);
+  }
+
+  private List<Object> parameterValues(BoundSql bound, Map<String, Object> params) {
+    List<Object> values = new ArrayList<>();
+    for (ParameterMapping mapping : bound.getParameterMappings()) {
+      String property = mapping.getProperty();
+      values.add(
+          bound.hasAdditionalParameter(property)
+              ? bound.getAdditionalParameter(property)
+              : sqlSessionFactory.getConfiguration().newMetaObject(params).getValue(property));
+    }
+    return values;
+  }
+
+  private static void bindValues(PreparedStatement ps, List<Object> values) throws SQLException {
+    for (int i = 0; i < values.size(); i++) {
+      ps.setObject(i + 1, values.get(i));
     }
   }
 
@@ -206,19 +408,6 @@ class JobSearchExplainTest extends IntegrationTestBase {
   private static void putKeyword(Map<String, Object> params, String keyword, String searchType) {
     params.put("keyword", LikeEscaper.escape(keyword));
     params.put("searchType", searchType);
-  }
-
-  private void bind(PreparedStatement ps, BoundSql bound, Map<String, Object> params)
-      throws SQLException {
-    List<ParameterMapping> mappings = bound.getParameterMappings();
-    for (int i = 0; i < mappings.size(); i++) {
-      String property = mappings.get(i).getProperty();
-      ps.setObject(
-          i + 1,
-          bound.hasAdditionalParameter(property)
-              ? bound.getAdditionalParameter(property)
-              : sqlSessionFactory.getConfiguration().newMetaObject(params).getValue(property));
-    }
   }
 
   private static Map<String, Object> location() {
@@ -258,19 +447,15 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   private List<Map<String, Object>> explain(String statement, Map<String, Object> params)
       throws SQLException {
-    BoundSql bound =
-        sqlSessionFactory
-            .getConfiguration()
-            .getMappedStatement("com.farmlink.job.mapper.JobMapper." + statement)
-            .getBoundSql(params);
+    BoundSql bound = boundSql(statement, params);
     List<Map<String, Object>> rows = new ArrayList<>();
     try (Connection connection = connect();
         PreparedStatement ps = connection.prepareStatement("EXPLAIN " + bound.getSql())) {
-      bind(ps, bound, params);
+      bindValues(ps, parameterValues(bound, params));
       try (ResultSet rs = ps.executeQuery()) {
         while (rs.next()) {
           Map<String, Object> row = new LinkedHashMap<>();
-          for (String column : List.of("table", "type", "key", "rows", "Extra")) {
+          for (String column : List.of("select_type", "table", "type", "key", "rows", "Extra")) {
             row.put(column, rs.getObject(column));
           }
           rows.add(row);
@@ -282,6 +467,20 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   private static Map<String, Object> table(List<Map<String, Object>> plan, String alias) {
     return plan.stream().filter(row -> alias.equals(row.get("table"))).findFirst().orElseThrow();
+  }
+
+  private static Map<String, Object> derivedTable(List<Map<String, Object>> plan, String alias) {
+    return plan.stream()
+        .filter(row -> "DERIVED".equals(row.get("select_type")) && alias.equals(row.get("table")))
+        .findFirst()
+        .orElseThrow();
+  }
+
+  private static Map<String, Object> primaryTable(List<Map<String, Object>> plan, String alias) {
+    return plan.stream()
+        .filter(row -> "PRIMARY".equals(row.get("select_type")) && alias.equals(row.get("table")))
+        .findFirst()
+        .orElseThrow();
   }
 
   private static Connection connect() throws SQLException {
