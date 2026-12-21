@@ -8,7 +8,7 @@
 - 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(품목 6개·작업 종류 10개 균등, 세부 작업은 3건 중 1건, 설명은 모든 공고(검색어 낱말은 아래 "시드의 검색어"), OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
 - 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 목록은 페이지를 먼저 고르는 안쪽 쿼리의 `j`를 본다(#580). 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다.
 - 테스트는 시드를 넣을 때마다 통계 표본이 달라 rows 값이 조금씩 바뀐다. 아래 rows는 한 번 실행한 값이다.
-- 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다.
+- 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다. 기본 건수의 계획은 #581에서 인덱스를 바꾼 뒤의 값이다(2026-12-21).
 
 ## 결과
 
@@ -16,9 +16,9 @@
 |---|---|---|---|---|---|---|
 | 기본 목록 `search` | `idx_job_post_status_created (status, created_at, id)` | j | ref | `idx_job_post_status_created` | 5005 | Using where; Backward index scan |
 | | | f | ref | `idx_job_post_file_job_post_id` | 1 | Using index |
-| 기본 건수 `countSearch` | `idx_job_post_status_created`, 공고부터 읽고 가려진 공고를 거르는 조인 (ADR-036, S124) | j | ref | `idx_job_post_status_created` | 5005 | Using where |
+| 기본 건수 `countSearch` | `idx_job_post_status_blinded_poster (status, blinded_at, poster_id)`, 공고를 인덱스만으로 읽는 조인 (ADR-036, #581) | j | ref | `idx_job_post_status_blinded_poster` | 4984 | Using where; Using index |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 기본 건수(로그인, 차단 서브쿼리 포함) | 같음 | j | ref | `idx_job_post_status_created` | 5005 | Using where |
+| 기본 건수(로그인, 차단 서브쿼리 포함) | 같음 | j | ref | `idx_job_post_status_blinded_poster` | 4984 | Using where; Using index |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | | | `<subquery2>` | eq_ref | `<auto_distinct_key>` | 1 | Using where; Not exists |
 | | | `<subquery3>` | eq_ref | `<auto_distinct_key>` | 1 | Using where; Not exists |
@@ -31,10 +31,28 @@
 
 - 목록 표의 `j`는 안쪽 쿼리의 행이다. #580부터 목록은 안쪽에서 `j`와 `m`만으로 20건을 고르고, 바깥에서 고른 공고를 기본키로 다시 읽어 코드명과 통계를 붙인다(아래 "페이지를 먼저 고르기").
 - 기본 목록: 인덱스를 거꾸로 읽어 `created_at DESC, id DESC` 순서를 그대로 얻는다. filesort가 없고 LIMIT 20에서 멈춘다. rows는 옵티마이저 추정값이다.
-- 기본 건수: `STRAIGHT_JOIN member`로 `job_post`를 먼저 읽는다. OPEN 공고를 `idx_job_post_status_created`로 읽어 `blinded_at IS NULL`을 행에서 거르고(Using where, 커버링이 아니다) 공고마다 작성자를 기본키로 붙여 `m.status`를 거른다. 읽는 양은 OPEN 공고 수에 묶인다. 조인 순서를 고정했으므로 회원 수는 계획에 들어가지 않는다. 로그인 사용자의 차단 `NOT IN` 서브쿼리는 `j.poster_id`에 걸려 공고를 읽은 뒤 거르는 antijoin(Not exists)으로 붙고 앞의 두 행은 그대로다. `JobSearchExplainTest`가 시드 분포의 비로그인·로그인 건수 계획을 단언한다.
+- 기본 건수: `STRAIGHT_JOIN member`로 `job_post`를 먼저 읽는다. OPEN이고 가려지지 않은 공고를 `idx_job_post_status_blinded_poster`만으로 읽고(Using index) 공고마다 작성자를 기본키로 붙여 `m.status`를 거른다. 검색 조건이 하나도 없을 때만 `FORCE INDEX`로 이 인덱스를 고정한다(아래 "기본 건수의 인덱스"). 읽는 양은 OPEN 공고 수에 묶인다. 조인 순서를 고정했으므로 회원 수는 계획에 들어가지 않는다. 로그인 사용자의 차단 `NOT IN` 서브쿼리는 `j.poster_id`에 걸려 공고를 읽은 뒤 거르는 antijoin(Not exists)으로 붙고 앞의 두 행은 그대로다. `JobSearchExplainTest`가 시드 분포의 비로그인·로그인 건수 계획을 단언한다.
 - 조인 순서를 옵티마이저에 맡기면 기본 건수 계획이 회원 수에 따라 바뀌었다. 이 시드에서는 `member`를 `(member_type, status)` 인덱스로 훑고 회원마다 `job_post (poster_id, status)`만 읽었다(회원 수만큼 읽는다). 작업자 50,000명 분포에서는 `j`를 `idx_job_post_status_created`로 커버링 없이 읽었다. 그 사이 분포(회원 1만~2만 명대)에서는 실행마다, 같은 통계에서도 버퍼 풀 상태에 따라 둘 중 하나를 골랐다. 그래서 인덱스와 조인 순서 고정을 함께 넣었다(ADR-036).
 - 지역 + 기간: 지역과 상태로 범위를 좁힌 뒤 `first_work_date <= dateTo`를 인덱스 조건으로 거른다. 목록은 남은 약 100행을 정렬한다(filesort).
 - 작업자 없이 구인자만 넣으면(회원 테이블이 아주 작으면) 기본 목록도 `member`를 먼저 읽고 `(poster_id, status)`로 조인해 임시 테이블과 filesort를 쓴다. 구인자 수와는 무관했다(구인자 20·100·500·1,000명, 작업자 0명 모두 같은 계획). 작업자를 넣은 분포에서는 기본 목록 key가 `idx_job_post_status_created`였다.
+
+## 기본 건수의 인덱스 (#581)
+임시 가림 조건(`blinded_at IS NULL`)이 붙은 뒤 건수 쿼리는 공고마다 테이블 행을 읽었다. `(status, poster_id)` 인덱스에 `blinded_at`이 없었기 때문이다. 가려진 공고가 0건이어도 그랬다. V42가 이 인덱스를 `(status, blinded_at, poster_id)`로 바꿨다.
+
+| 건수 쿼리 | 공고 | 시간 (ms) | Handler_read | 버퍼 풀 읽기 |
+|---|---|---|---|---|
+| 조건 없음 | 1만 건 | 4.22 → 1.06 | 12,017 → 6,601 | 30,228 → 1,589 |
+| 조건 없음, 로그인 | 1만 건 | 4.76 → 1.48 | 24,003 → 7,803 | 30,236 → 1,597 |
+| 작성자 `구인자771` | 1만 건 | 4.76 → 1.35 | 12,001 → 6,601 | 30,228 → 1,589 |
+| 조건 없음 | 10만 건 | 48.39 → 10.41 | 120,017 → 66,001 | 361,183 → 14,922 |
+| 조건 없음, 로그인 | 10만 건 | 54.72 → 14.31 | 240,003 → 78,003 | 361,191 → 14,930 |
+| 작성자 `구인자771` | 10만 건 | 51.86 → 13.11 | 120,001 → 66,001 | 361,183 → 14,922 |
+
+- 조건: MySQL 8.4.13 일회용 컨테이너(버퍼 풀 128 MiB), 마이그레이션 V1~V41과 시드, 데이터를 모두 버퍼 풀에 올린 뒤 9번 실행한 중앙값이다. 앱과 HTTP는 포함하지 않고 동시 요청은 없었다(2026-12-21). 위 표의 값은 힌트 없이 잰 것이고 힌트가 있을 때와 같은 계획이다.
+- 힌트: 공고 수, 가려진 비율, 이전 인덱스 유무를 바꾼 36개 DB에서 힌트 없는 쿼리는 34번 새 인덱스를 골랐고 2번은 다른 상태 인덱스를 골랐다. 그래서 조건이 없는 건수에는 힌트를 붙인다.
+- 조건이 있는 건수에는 힌트를 붙이지 않는다. 힌트를 주면 지역 건수가 10만 건에서 4.02 ms에서 39.52 ms가 된다.
+- `job_post`를 읽는 다른 쿼리까지 58개의 계획을 전후로 견줬다. 이전 인덱스를 쓰던 관리자 공고 건수(OPEN) 하나가 `idx_job_post_status_location`만 읽는 계획으로 바뀌었고 시간은 0.39 ms와 0.40 ms다.
+- 목록이 한 쪽을 채우지 못하면 건수 쿼리를 실행하지 않는다. 전체 건수는 `offset + 행 수`다. 이 처리는 모든 페이지 목록에 적용한다.
 
 ## 그 밖의 메모
 - 기간 조건은 컬럼에 함수를 씌우지 않고 `last_work_date >= ?`, `first_work_date <= ?`로 쓴다.
@@ -80,13 +98,13 @@ S164에서 시드에 검색어로 쓸 한글 낱말을 넣었다. 설명은 모�
 | | | p | ref | `idx_job_post_poster_status` | 9 | Using index |
 | 목록 (all·title·content·poster) | LIKE | j | ref | `idx_job_post_status_created` | 4841 | Using where; Backward index scan |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
-| 건수 (all·title·content·poster) | LIKE | j | ref | `idx_job_post_status_created` | 4841 | Using where |
+| 건수 (all·title·content) | LIKE | j | ref | `idx_job_post_status_created` | 4841 | Using where |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 
 - FULLTEXT 행의 rows 1은 옵티마이저 추정값이다. 실제로는 일치하는 공고를 모두 읽는다.
 - title·content 목록은 일치 행을 모은 뒤 `created_at DESC`로 정렬한다(filesort). LIKE 목록은 상태 인덱스를 거꾸로 읽다가 20건을 채우면 멈춘다.
 - all은 `UNION` 파생 테이블을 먼저 만들고 `j`를 기본키로 붙인다. 작성자 이름 갈래는 `member`를 전체 읽는다(`w` ALL). 파생 테이블이 정렬 전에 모두 만들어진다.
-- 건수 LIKE 계획은 S124 이후 네 searchType이 같다. 목록의 안쪽 쿼리는 검색어가 있으면 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽는다(poster에서 `member` 전체 훑기를 막는다). 건수 쿼리는 `STRAIGHT_JOIN`이다(ADR-036).
+- 건수 LIKE 계획은 all, title, content가 같다. poster는 공고의 제목과 설명을 읽지 않아 #581부터 `idx_job_post_status_blinded_poster`만으로 읽는다(Using index). 목록의 안쪽 쿼리는 검색어가 있으면 `/*+ JOIN_ORDER(j, m) */`로 `job_post`를 먼저 읽는다(poster에서 `member` 전체 훑기를 막는다). 건수 쿼리는 `STRAIGHT_JOIN`이다(ADR-036).
 
 ### 응답 시간
 아래 목록 값은 #580 전에 쟀다. #580 뒤의 목록 값은 "페이지를 먼저 고르기"에 있다.
