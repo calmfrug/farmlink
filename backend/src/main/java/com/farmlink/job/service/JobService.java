@@ -275,31 +275,46 @@ public class JobService {
     if (expiredIds.isEmpty()) {
       return 0;
     }
-    int closed = 0;
-    for (JobPost post : mapper.findPostsForUpdate(expiredIds)) {
-      if (post.getStatus() == JobStatus.OPEN && !post.getFirstWorkDate().isAfter(targetDate)) {
-        mapper.close(post.getId(), now);
-        closed++;
-      }
+    List<Long> closingIds =
+        mapper.findPostsForUpdate(expiredIds).stream()
+            .filter(post ->
+                post.getStatus() == JobStatus.OPEN && !post.getFirstWorkDate().isAfter(targetDate))
+            .map(JobPost::getId)
+            .toList();
+    if (closingIds.isEmpty()) {
+      return 0;
     }
-    return closed;
+    mapper.closeLocked(closingIds, now);
+    return closingIds.size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int completeFinished(LocalDate targetDate, List<Long> jobIds) {
-    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    int completed = 0;
-    for (Long jobId : new TreeSet<>(jobIds)) {
-      JobPost post = mapper.findPostForUpdate(jobId);
-      if (post != null
-          && post.getStatus() == JobStatus.CLOSED
-          && !post.getLastWorkDate().isAfter(targetDate)
-          && !mapper.existsAcceptedApplication(jobId)) {
-        mapper.complete(jobId, now);
-        completed++;
-      }
+    if (jobIds.isEmpty()) {
+      return 0;
     }
-    return completed;
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    List<JobPost> posts = mapper.findPostsForUpdate(new TreeSet<>(jobIds));
+    if (posts.isEmpty()) {
+      return 0;
+    }
+    List<Long> candidates =
+        posts.stream()
+            .filter(post ->
+                post.getStatus() == JobStatus.CLOSED && !post.getLastWorkDate().isAfter(targetDate))
+            .map(JobPost::getId)
+            .toList();
+    if (candidates.isEmpty()) {
+      return 0;
+    }
+    Set<Long> withAccepted = new HashSet<>(mapper.findIdsWithAcceptedIn(candidates));
+    List<Long> completingIds =
+        candidates.stream().filter(id -> !withAccepted.contains(id)).toList();
+    if (completingIds.isEmpty()) {
+      return 0;
+    }
+    mapper.completeLocked(completingIds, now);
+    return completingIds.size();
   }
 
   @Transactional(readOnly = true)

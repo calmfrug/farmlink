@@ -2,7 +2,6 @@ package com.farmlink.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -67,8 +66,7 @@ class JobCloseExpiredServiceTest {
     assertThat(closed).isEqualTo(1);
     verify(mapper).findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
     verify(mapper, never()).findPostForUpdate(any());
-    verify(mapper).close(OPEN_JOB_ID, NOW);
-    verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
+    verify(mapper).closeLocked(List.of(OPEN_JOB_ID), NOW);
   }
 
   @Test
@@ -88,8 +86,7 @@ class JobCloseExpiredServiceTest {
     assertThat(closed).isEqualTo(1);
     verify(mapper).findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID));
     verify(mapper, never()).findPostForUpdate(any());
-    verify(mapper).close(OPEN_JOB_ID, NOW);
-    verify(mapper, never()).close(eq(CLOSED_JOB_ID), any());
+    verify(mapper).closeLocked(List.of(OPEN_JOB_ID), NOW);
   }
 
   @Test
@@ -103,6 +100,7 @@ class JobCloseExpiredServiceTest {
     assertThat(closed).isZero();
     verify(mapper, never()).findPostsForUpdate(any());
     verify(mapper, never()).findPostForUpdate(any());
+    verify(mapper, never()).closeLocked(any(), any());
   }
 
   private static JobPost post(long id, JobStatus status) {
