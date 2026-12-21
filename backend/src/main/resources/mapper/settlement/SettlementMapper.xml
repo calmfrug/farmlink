@@ -12,6 +12,18 @@
     FOR SHARE OF a
   </select>
 
+  <select id="findSourcesForAll" resultType="com.farmlink.settlement.domain.SettlementSource">
+    SELECT a.id AS application_id, jp.poster_id, a.applicant_id AS worker_id, jp.daily_wage,
+           (SELECT COUNT(*) FROM work_schedule ws
+            WHERE ws.application_id = a.id AND ws.attendance = 'ATTENDED') AS work_days
+    FROM job_application a
+    JOIN job_post jp ON jp.id = a.job_post_id
+    WHERE a.id IN
+      <foreach collection="applicationIds" item="applicationId" open="(" separator="," close=")">#{applicationId}</foreach>
+      AND NOT EXISTS (SELECT 1 FROM settlement s WHERE s.application_id = a.id)
+    ORDER BY a.id
+  </select>
+
   <select id="findByApplicationId" resultType="com.farmlink.settlement.domain.SettlementRow">
     SELECT s.id, s.application_id, jp.id AS job_post_id, jp.title AS job_title, s.poster_id, p.name AS poster_name,
            s.worker_id, w.name AS worker_name, s.daily_wage, s.work_days, s.amount, s.status,
@@ -92,6 +104,16 @@
                             status, created_at)
     VALUES (#{applicationId}, #{posterId}, #{workerId}, #{dailyWage}, #{workDays}, #{amount},
             'UNPAID', #{createdAt})
+  </insert>
+
+  <insert id="insertAll">
+    INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days, amount,
+                            status, created_at)
+    VALUES
+    <foreach collection="rows" item="r" separator=",">
+      (#{r.applicationId}, #{r.posterId}, #{r.workerId}, #{r.dailyWage}, #{r.workDays},
+       #{r.amount}, 'UNPAID', #{createdAt})
+    </foreach>
   </insert>
 
   <select id="existsUnpaidOf" resultType="boolean">

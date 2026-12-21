@@ -2,12 +2,13 @@ package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.common.exception.BusinessException;
@@ -30,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,7 +46,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -63,12 +67,16 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
   private static final int DAILY_WAGE = 120000;
+  private static final int CHUNK = DailyJobConfig.AUTO_ATTENDANCE_CHUNK_SIZE;
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
+
+  private final JdbcTemplate other =
+      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), dbUsername(), dbPassword()));
 
   private long poster;
   private int workerSeq;
@@ -240,14 +248,55 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[BAT-01] 대상 2건 묶음에서 autoAttend가 PessimisticLockingFailureException을 던지면 묶음이 롤백되고 Spring Batch가 한 건씩 새 트랜잭션으로 다시 처리해 모두 COMPLETED, 지원마다 정산 1건, WRITE_SKIP_COUNT 0, WRITE_COUNT는 대상 수다")
+  void pessimisticLockFailureOnBundleIsRetriedOneByOne() {
+    long first = accepted(DUE_DAYS);
+    long second = accepted(DUE_DAYS);
+    List<Integer> callSizes = new CopyOnWriteArrayList<>();
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(0);
+              callSizes.add(ids.size());
+              Object result = invocation.callRealMethod();
+              if (ids.size() >= 2) {
+                throw new PessimisticLockingFailureException("묶음 잠금 예외");
+              }
+              return result;
+            })
+        .when(spiedApplicationService())
+        .autoAttend(anyList(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(callSizes).containsExactlyInAnyOrder(2, 1, 1);
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L)
+        .containsEntry("WRITE_COUNT", 2L);
+    for (long application : List.of(first, second)) {
+      assertThat(application(application)).containsEntry("status", "COMPLETED");
+      assertThat(settlements(application)).hasSize(1);
+    }
+  }
+
+  @Test
+  @DisplayName(
       "[BAT-01] 대상 3건 중 1건에서 autoAttend가 BusinessException을 던지면 나머지 2건은 COMPLETED, Step은 COMPLETED, skip 수 1이고 그 지원 id와 오류 코드가 WARN 로그에 남는다")
   void businessExceptionIsSkippedAndLogged(CapturedOutput output) {
     long first = accepted(DUE_DAYS);
     long skipped = accepted(DUE_DAYS);
     long third = accepted(DUE_DAYS);
-    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(0);
+              if (ids.contains(skipped)) {
+                throw new BusinessException(ErrorCode.INVALID_STATE);
+              }
+              return invocation.callRealMethod();
+            })
         .when(spiedApplicationService())
-        .autoAttend(eq(skipped), any());
+        .autoAttend(anyList(), any());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -273,7 +322,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     doReturn(targets).when(spiedApplicationService()).findAutoAttendTargets(TARGET);
     doThrow(new BusinessException(ErrorCode.INVALID_STATE))
         .when(spiedApplicationService())
-        .autoAttend(any(), any());
+        .autoAttend(anyList(), any());
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -297,8 +346,8 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 대상 3건 중 두 번째에서 DataAccessException이 나면 skip 없이 Step이 FAILED이고 첫 번째 건은 커밋, 두 번째 건은 롤백되어 PENDING으로 남는다")
-  void dataAccessExceptionFailsStepAndRollsBackThatItem() {
+      "[BAT-01] 대상 3건 중 두 번째에서 DataAccessException이 나면 skip 없이 그 묶음 전체를 롤백하고 Step이 FAILED이며 세 건 모두 ACCEPTED, 정산 0건이다")
+  void dataAccessExceptionFailsStepAndRollsBackWholeChunk() {
     long first = accepted(DUE_DAYS);
     long failing = accepted(DUE_DAYS);
     long third = accepted(DUE_DAYS);
@@ -312,22 +361,25 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("WRITE_SKIP_COUNT", 0L)
         .containsEntry("PROCESS_SKIP_COUNT", 0L)
         .containsEntry("READ_SKIP_COUNT", 0L);
-    assertThat(application(first)).containsEntry("status", "COMPLETED");
-    assertThat(settlements(first)).hasSize(1);
+    assertThat(application(first))
+        .containsEntry("status", "ACCEPTED")
+        .containsEntry("finished_at", null);
     assertThat(application(failing))
         .containsEntry("status", "ACCEPTED")
         .containsEntry("finished_at", null);
     assertThat(schedules(failing))
         .hasSize(3)
         .allSatisfy(s -> assertThat(s).containsEntry("attendance", "PENDING"));
-    assertThat(settlements(failing)).isEmpty();
     assertThat(application(third)).containsEntry("status", "ACCEPTED");
+    assertThat(settlements(first)).isEmpty();
+    assertThat(settlements(failing)).isEmpty();
+    assertThat(settlements(third)).isEmpty();
   }
 
   @Test
   @DisplayName(
-      "[BAT-01] DataAccessException 실패 뒤 테스트 빈을 정상으로 돌리고 같은 targetDate로 다시 실행하면 재시작한 reader가 대상을 다시 조회해 남은 2건만 처리하고 지원마다 정산은 1건이다")
-  void restartProcessesRemainingTargets() {
+      "[BAT-01] DataAccessException 실패 뒤 테스트 빈을 정상으로 돌리고 같은 targetDate로 다시 실행하면 재시작한 reader가 대상 3건을 다시 조회해 모두 처리하고 지원마다 정산은 1건이다")
+  void restartProcessesAllTargets() {
     long first = accepted(DUE_DAYS);
     long failing = accepted(DUE_DAYS);
     long third = accepted(DUE_DAYS);
@@ -342,12 +394,68 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
     assertThat(BatchFixture.stepNames(jdbc, restarted.getId())).startsWith("AUTO_ATTENDANCE");
     assertThat(step(restarted.getId()))
-        .containsEntry("READ_COUNT", 2L)
-        .containsEntry("WRITE_COUNT", 2L);
+        .containsEntry("READ_COUNT", 3L)
+        .containsEntry("WRITE_COUNT", 3L);
     for (long application : List.of(first, failing, third)) {
       assertThat(application(application)).containsEntry("status", "COMPLETED");
       assertThat(settlements(application)).hasSize(1);
     }
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상이 청크 크기보다 많고 둘째 청크에서 DataAccessException이 나면 첫 묶음은 커밋된 채 남고 둘째 묶음 1건만 롤백되어 Step이 FAILED다")
+  void firstChunkStaysCommittedWhenSecondChunkFails() {
+    List<Long> applications =
+        LongStream.rangeClosed(0, CHUNK).mapToObj(i -> accepted(DUE_DAYS)).toList();
+    long failing = applications.get(CHUNK);
+    failAfterRealWork(failing);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
+    for (int i = 0; i < CHUNK; i++) {
+      long application = applications.get(i);
+      assertThat(application(application)).containsEntry("status", "COMPLETED");
+      assertThat(settlements(application)).hasSize(1);
+    }
+    assertThat(application(failing)).containsEntry("status", "ACCEPTED");
+    assertThat(settlements(failing)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 조회 뒤 한 지원이 CANCELED로 바뀌면 배치는 그 건만 skip 1로 건너뛰고 나머지 지원은 COMPLETED이며 정산은 나머지 1건만 생긴다")
+  void canceledTargetAfterReadIsSkipped() {
+    long canceled = accepted(DUE_DAYS);
+    long remaining = accepted(DUE_DAYS);
+    doAnswer(
+            invocation -> {
+              List<Long> targets =
+                  invocation.callRealMethod() instanceof List<?> list
+                      ? list.stream().map(Long.class::cast).toList()
+                      : List.of();
+              other.update(
+                  "UPDATE job_application SET status = 'CANCELED', canceled_by = 'APPLICANT'"
+                      + " WHERE id = ?",
+                  canceled);
+              return targets;
+            })
+        .when(spiedApplicationService())
+        .findAutoAttendTargets(TARGET);
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 1L)
+        .containsEntry("WRITE_COUNT", 1L);
+    assertThat(application(canceled)).containsEntry("status", "CANCELED");
+    assertThat(application(remaining)).containsEntry("status", "COMPLETED");
+    assertThat(settlements(canceled)).isEmpty();
+    assertThat(settlements(remaining)).hasSize(1);
   }
 
   @Test
@@ -422,7 +530,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     doThrow(new IllegalStateException("자동 출근 실패"))
         .doCallRealMethod()
         .when(spiedApplicationService())
-        .autoAttend(eq(application), any());
+        .autoAttend(anyList(), any());
 
     JobExecution failed = runAndWait(TARGET);
 
@@ -484,11 +592,15 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
   private void failAfterRealWork(long applicationId) {
     doAnswer(
             invocation -> {
-              invocation.callRealMethod();
-              throw new DataAccessResourceFailureException("자동 출근 DB 오류");
+              List<Long> ids = invocation.getArgument(0);
+              if (ids.contains(applicationId)) {
+                invocation.callRealMethod();
+                throw new DataAccessResourceFailureException("자동 출근 DB 오류");
+              }
+              return invocation.callRealMethod();
             })
         .when(spiedApplicationService())
-        .autoAttend(eq(applicationId), any());
+        .autoAttend(anyList(), any());
   }
 
   private ApplicationService spiedApplicationService() {

@@ -168,7 +168,7 @@ class ApplicationAutoAttendConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private String autoOutcome(TransactionTemplate tx, long applicationId) {
     try {
-      tx.executeWithoutResult(s -> applicationService.autoAttend(applicationId, TARGET));
+      tx.executeWithoutResult(s -> applicationService.autoAttend(List.of(applicationId), TARGET));
       return "OK";
     } catch (BusinessException e) {
       return "BusinessException " + e.errorCode();

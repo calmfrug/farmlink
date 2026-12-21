@@ -175,6 +175,13 @@
     SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id}
   </select>
 
+  <select id="findByIds" resultType="com.farmlink.application.domain.JobApplication">
+    SELECT <include refid="applicationColumns"/> FROM job_application
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    ORDER BY id
+  </select>
+
   <select id="findByIdForUpdate" resultType="com.farmlink.application.domain.JobApplication">
     SELECT <include refid="applicationColumns"/> FROM job_application WHERE id = #{id} FOR UPDATE
   </select>
@@ -205,6 +212,14 @@
     SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
         cancel_reason = #{reason}
     WHERE id = #{id}
+  </update>
+
+  <update id="cancelLocked">
+    UPDATE job_application FORCE INDEX (PRIMARY)
+    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
+        cancel_reason = NULL
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>
 
   <update id="reject">
@@ -241,10 +256,28 @@
       AND (work_date &lt; #{today} OR (work_date = #{today} AND checkin_type = 'CODE'))
   </update>
 
-  <update id="attendPending">
-    UPDATE work_schedule
+  <select id="findPendingScheduleIdsByApplications" resultType="long">
+    SELECT id FROM work_schedule
+    WHERE application_id IN
+      <foreach collection="applicationIds" item="applicationId" open="(" separator="," close=")">#{applicationId}</foreach>
+      AND attendance = 'PENDING'
+    ORDER BY id
+  </select>
+
+  <select id="lockPendingSchedulesForUpdate" resultType="long">
+    SELECT id FROM work_schedule FORCE INDEX (PRIMARY)
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND attendance = 'PENDING'
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
+  <update id="attendLocked">
+    UPDATE work_schedule FORCE INDEX (PRIMARY)
     SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
-    WHERE application_id = #{applicationId} AND attendance = 'PENDING'
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>
 
   <delete id="deletePendingFrom">
@@ -319,6 +352,17 @@
     JOIN job_post j ON j.id = a.job_post_id
     WHERE s.application_id = #{applicationId}
     ORDER BY s.work_date ASC, s.id ASC
+  </select>
+
+  <select id="findSchedulesByApplications"
+          resultType="com.farmlink.application.domain.WorkSchedule">
+    SELECT <include refid="scheduleColumns"/>
+    FROM work_schedule s
+    JOIN job_application a ON a.id = s.application_id
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE s.application_id IN
+      <foreach collection="applicationIds" item="applicationId" open="(" separator="," close=")">#{applicationId}</foreach>
+    ORDER BY s.application_id ASC, s.work_date ASC, s.id ASC
   </select>
 
   <select id="countAttended" resultType="int">
@@ -417,6 +461,13 @@
 
   <update id="finish">
     UPDATE job_application SET status = #{status}, finished_at = #{finishedAt} WHERE id = #{id}
+  </update>
+
+  <update id="finishLocked">
+    UPDATE job_application FORCE INDEX (PRIMARY)
+    SET status = #{status}, finished_at = #{finishedAt}
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>
 
   <select id="existsAcceptedOfApplicant" resultType="boolean">

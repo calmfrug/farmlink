@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,8 @@ final class MapperSqlRule {
       return file + " " + id;
     }
   }
+
+  record StatementKey(String mapper, String id) {}
 
   private static final Pattern STATEMENT =
       Pattern.compile(
@@ -47,6 +50,20 @@ final class MapperSqlRule {
       Pattern.compile("\\bFORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)", Pattern.CASE_INSENSITIVE);
   private static final Pattern SKIP_LOCKED =
       Pattern.compile("\\bSKIP\\s+LOCKED\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern LOCKED_BULK_UPDATE =
+      Pattern.compile(
+          "^\\s*UPDATE\\s+\\w+\\s+FORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)\\s+SET\\b.*"
+              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*$",
+          Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+  private static final Pattern TABLE_ALIAS =
+      Pattern.compile(
+          "\\b(?:FROM|JOIN)\\s+(\\w+)(?:\\s+(?:AS\\s+)?(\\w+))?", Pattern.CASE_INSENSITIVE);
+  private static final Pattern FOR_UPDATE_OF =
+      Pattern.compile("\\bFOR\\s+UPDATE\\s+OF\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Set<String> NOT_ALIAS =
+      Set.of(
+          "FORCE", "WHERE", "ORDER", "FOR", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "ON",
+          "GROUP", "HAVING", "LIMIT", "UNION", "USE", "IGNORE");
 
   private MapperSqlRule() {}
 
@@ -92,6 +109,57 @@ final class MapperSqlRule {
         .toList();
   }
 
+  static Map<StatementKey, String> lockedWriteTables(List<Statement> statements) {
+    Map<StatementKey, String> tables = new HashMap<>();
+    for (Statement statement : statements) {
+      String table = lockedWriteTable(statement);
+      if (table != null) {
+        tables.put(new StatementKey(mapperName(statement.file()), statement.id()), table);
+      }
+    }
+    return tables;
+  }
+
+  private static String lockedWriteTable(Statement statement) {
+    if (statement.kind().equals("update") && statement.id().endsWith("Locked")) {
+      Matcher table = WRITE_TABLE.matcher(statement.sql());
+      return table.find() ? table.group(1) : null;
+    }
+    if (!statement.id().endsWith("ForUpdate")) {
+      return null;
+    }
+    String firstFrom = null;
+    Map<String, String> aliasToTable = new HashMap<>();
+    Matcher matcher = TABLE_ALIAS.matcher(statement.sql());
+    while (matcher.find()) {
+      String table = matcher.group(1);
+      if (firstFrom == null) {
+        firstFrom = table;
+      }
+      String alias = matcher.group(2);
+      if (alias != null && !NOT_ALIAS.contains(alias.toUpperCase())) {
+        aliasToTable.put(alias, table);
+      }
+    }
+    Matcher lockOf = FOR_UPDATE_OF.matcher(statement.sql());
+    return lockOf.find() ? aliasToTable.get(lockOf.group(1)) : firstFrom;
+  }
+
+  private static String mapperName(String file) {
+    String name = Path.of(file).getFileName().toString();
+    return name.endsWith(".xml") ? name.substring(0, name.length() - 4) : name;
+  }
+
+  static List<String> forUpdateNamesWithoutLock(List<Statement> statements) {
+    return statements.stream()
+        .filter(s -> s.id().endsWith("ForUpdate"))
+        .filter(s -> !FOR_UPDATE.matcher(s.sql()).find())
+        .map(s ->
+            "%s: 이름이 ForUpdate인데 FOR UPDATE가 없다. LockedWriteCallerTest는 이 이름을 보고 행을 잠갔다고 판단한다."
+                .formatted(s.name()))
+        .toList();
+  }
+
   static Map<String, String> bulkWritesOnLockedTables(List<Statement> statements) {
     Set<String> locked = new HashSet<>();
     statements.stream()
@@ -101,11 +169,19 @@ final class MapperSqlRule {
     for (Statement s : statements) {
       Matcher table = WRITE_TABLE.matcher(s.sql());
       if (table.find() && locked.contains(table.group(1)) && !BY_ID.matcher(s.sql()).find()) {
+        boolean allowedLockedBulk =
+            s.kind().equals("update")
+                && s.id().endsWith("Locked")
+                && LOCKED_BULK_UPDATE.matcher(s.sql()).find();
+        if (allowedLockedBulk) {
+          continue;
+        }
         found.put(
             s.name(),
             "%s: %s 테이블은 행 단위로 잠그는데 이 문은 조건에 맞는 여러 행을 한 번에 바꾼다. 잠금 순서를 정할 수 없어 행 단위 잠금 경로와 교착한다(#188, #194, #205)."
                     .formatted(s.name(), table.group(1))
-                + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠근 뒤 WHERE id = #{id}로 한 행씩 바꾼다(예: ApplicationService#cancelAppliedInIdOrder).");
+                + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠근 뒤 WHERE id = #{id}로 한 행씩 바꾼다(예: ApplicationService#cancelAppliedInIdOrder)."
+                + " 이미 id로 잠근 행을 한 문장으로 바꾸려면 UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문만 허용한다.");
       }
     }
     return found;

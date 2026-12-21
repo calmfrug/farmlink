@@ -5,7 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -204,7 +204,9 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
   void listsSkipCount() throws Exception {
     ApplicationService spied = AopTestUtils.getUltimateTargetObject(applicationService);
     doReturn(List.of(1L)).when(spied).findAutoAttendTargets(any());
-    doThrow(new BusinessException(ErrorCode.INVALID_STATE)).when(spied).autoAttend(eq(1L), any());
+    doThrow(new BusinessException(ErrorCode.INVALID_STATE))
+        .when(spied)
+        .autoAttend(anyList(), any());
 
     runAndWait(today.minusDays(1));
 

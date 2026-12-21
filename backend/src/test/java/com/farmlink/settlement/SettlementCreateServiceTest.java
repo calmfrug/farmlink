@@ -12,6 +12,7 @@ import com.farmlink.support.WorkScheduleFixture;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -108,9 +109,82 @@ class SettlementCreateServiceTest extends IntegrationTestBase {
         .isEqualTo(ids[1]);
   }
 
+  @Test
+  @DisplayName("[PAY-01] createForAll은 여러 지원의 정산을 한 번에 만들고 지원마다 출근 일수와 금액이 맞다")
+  void createForAllInsertsMultiple() {
+    long[] first = completedApplication("all1");
+    long[] second = completedApplication("all2");
+    long[] third = completedApplication("all3");
+    WorkScheduleFixture.attended(jdbc, first[2], first[1], D.minusDays(1), "SYSTEM");
+    WorkScheduleFixture.attended(jdbc, first[2], first[1], D, "POSTER");
+    WorkScheduleFixture.attended(jdbc, second[2], second[1], D, "POSTER");
+    WorkScheduleFixture.attended(jdbc, third[2], third[1], D.minusDays(1), "SYSTEM");
+    WorkScheduleFixture.attended(jdbc, third[2], third[1], D, "POSTER");
+
+    service.createForAll(List.of(second[2], first[2], third[2]));
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT application_id, work_days, amount, status FROM settlement ORDER BY application_id"))
+        .extracting(row ->
+            Map.of(
+                "application_id", row.get("application_id"),
+                "work_days", row.get("work_days"),
+                "amount", row.get("amount"),
+                "status", row.get("status")))
+        .containsExactlyInAnyOrder(
+            Map.of(
+                "application_id", first[2], "work_days", 2, "amount", 240000, "status", "UNPAID"),
+            Map.of(
+                "application_id", second[2], "work_days", 1, "amount", 120000, "status", "UNPAID"),
+            Map.of(
+                "application_id", third[2], "work_days", 2, "amount", 240000, "status", "UNPAID"));
+  }
+
+  @Test
+  @DisplayName("[PAY-01] createForAll은 출근 0일 지원과 이미 정산이 있는 지원을 빼고 새 지원만 만든다")
+  void createForAllSkipsZeroAttendanceAndExisting() {
+    long[] valid = completedApplication("allvalid");
+    long[] noAttendance = completedApplication("allzero");
+    long[] existing = completedApplication("allexisting");
+    WorkScheduleFixture.attended(jdbc, valid[2], valid[1], D, "POSTER");
+    WorkScheduleFixture.noShow(jdbc, noAttendance[2], noAttendance[1], D);
+    WorkScheduleFixture.attended(jdbc, existing[2], existing[1], D, "POSTER");
+    jdbc.update(
+        "INSERT INTO settlement (application_id, poster_id, worker_id, daily_wage, work_days,"
+            + " amount, status, created_at) VALUES (?, ?, ?, 120000, 1, 777, 'PAID', ?)",
+        existing[2],
+        existing[0],
+        existing[1],
+        D.atStartOfDay());
+
+    service.createForAll(List.of(valid[2], noAttendance[2], existing[2]));
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT application_id, work_days, amount, status FROM settlement"
+                    + " ORDER BY application_id"))
+        .extracting(row ->
+            Map.of(
+                "application_id", row.get("application_id"),
+                "work_days", row.get("work_days"),
+                "amount", row.get("amount"),
+                "status", row.get("status")))
+        .containsExactlyInAnyOrder(
+            Map.of(
+                "application_id", valid[2], "work_days", 1, "amount", 120000, "status", "UNPAID"),
+            Map.of("application_id", existing[2], "work_days", 1, "amount", 777, "status", "PAID"));
+  }
+
   private long[] completedApplication() {
-    long posterId = MemberFixture.insert(jdbc, encoder, "sp@farm.com", "USER", "ACTIVE");
-    long workerId = MemberFixture.insert(jdbc, encoder, "sw@farm.com", "USER", "ACTIVE");
+    return completedApplication("sp");
+  }
+
+  private long[] completedApplication(String key) {
+    long posterId =
+        MemberFixture.insert(jdbc, encoder, "sp-" + key + "@farm.com", "USER", "ACTIVE");
+    long workerId =
+        MemberFixture.insert(jdbc, encoder, "sw-" + key + "@farm.com", "USER", "ACTIVE");
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(D.minusDays(1), D));

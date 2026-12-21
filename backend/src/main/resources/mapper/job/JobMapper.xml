@@ -440,8 +440,11 @@
     ORDER BY id
   </select>
 
-  <update id="close">
-    UPDATE job_post SET status = 'CLOSED', updated_at = #{now} WHERE id = #{id}
+  <update id="closeLocked">
+    UPDATE job_post FORCE INDEX (PRIMARY)
+    SET status = 'CLOSED', updated_at = #{now}
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>
 
   <select id="findFinishedClosedIds" resultType="long">
@@ -453,11 +456,12 @@
     ORDER BY j.id
   </select>
 
-  <select id="existsAcceptedApplication" resultType="boolean">
-    SELECT EXISTS (
-      SELECT 1 FROM job_application
-      WHERE job_post_id = #{jobPostId} AND status = 'ACCEPTED'
-    )
+  <select id="findIdsWithAcceptedIn" resultType="long">
+    SELECT DISTINCT job_post_id FROM job_application
+    WHERE job_post_id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND status = 'ACCEPTED'
+    ORDER BY job_post_id
   </select>
 
   <select id="existsFinishedApplication" resultType="boolean">
@@ -470,9 +474,10 @@
     SELECT COALESCE(MAX(accepted_count), 0) FROM job_post_date WHERE job_post_id = #{jobPostId}
   </select>
 
-  <update id="complete">
-    UPDATE job_post
+  <update id="completeLocked">
+    UPDATE job_post FORCE INDEX (PRIMARY)
     SET status = 'COMPLETED', completed_at = #{now}, updated_at = #{now}
-    WHERE id = #{id}
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>
 </mapper>

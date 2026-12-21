@@ -414,7 +414,6 @@ public class ApplicationService {
           || fullDateIds.contains(application.getId())) {
         continue;
       }
-      mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
       JobPost job = jobs.get(application.getJobPostId());
       drafts.add(
           new NotificationDraft(
@@ -424,6 +423,9 @@ public class ApplicationService {
               job.getTitle(),
               null));
       expired.add(application.getId());
+    }
+    if (!expired.isEmpty()) {
+      mapper.cancelLocked(expired, CanceledBy.SYSTEM, now);
     }
     notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;
@@ -478,26 +480,71 @@ public class ApplicationService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public void autoAttend(Long applicationId, LocalDate targetDate) {
-    JobApplication found = mapper.findById(applicationId);
-    if (found == null) {
+  public void autoAttend(List<Long> applicationIds, LocalDate targetDate) {
+    if (applicationIds.isEmpty()) {
+      return;
+    }
+    Set<Long> ids = new TreeSet<>(applicationIds);
+    List<JobApplication> found = mapper.findByIds(ids);
+    if (found.size() != ids.size()) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    JobPost job = jobService.lockForUpdate(found.getJobPostId());
-    memberService.lockForShare(List.of(found.getApplicantId(), job.getPosterId()));
-    JobApplication application = mapper.findByIdForUpdate(applicationId);
-    if (application.getStatus() != ApplicationStatus.ACCEPTED) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
+    Set<Long> jobIds = new TreeSet<>();
+    for (JobApplication application : found) {
+      jobIds.add(application.getJobPostId());
     }
-    if (job.getLastWorkDate().plusDays(AUTO_ATTEND_AFTER_DAYS).isAfter(targetDate)) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
+    Map<Long, JobPost> jobs =
+        jobService.lockAllForUpdate(jobIds).stream()
+            .collect(Collectors.toMap(JobPost::getId, Function.identity()));
+    Set<Long> memberIds = new TreeSet<>();
+    for (JobApplication application : found) {
+      memberIds.add(application.getApplicantId());
+      memberIds.add(jobs.get(application.getJobPostId()).getPosterId());
+    }
+    memberService.lockForShare(memberIds);
+    List<JobApplication> locked = mapper.findByIdsForUpdate(ids);
+    for (JobApplication application : locked) {
+      if (application.getStatus() != ApplicationStatus.ACCEPTED) {
+        throw new BusinessException(ErrorCode.INVALID_STATE);
+      }
+      JobPost job = jobs.get(application.getJobPostId());
+      if (job.getLastWorkDate().plusDays(AUTO_ATTEND_AFTER_DAYS).isAfter(targetDate)) {
+        throw new BusinessException(ErrorCode.INVALID_STATE);
+      }
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.lockPendingScheduleIds(applicationId);
-    mapper.attendPending(applicationId, now);
-    List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
-    if (schedules.stream().noneMatch(s -> s.attendance() == Attendance.DISPUTED)) {
-      finish(applicationId, schedules, now);
+    attendPendingSchedules(ids, now);
+    Map<Long, List<WorkSchedule>> schedulesByApplication =
+        mapper.findSchedulesByApplications(ids).stream()
+            .collect(Collectors.groupingBy(WorkSchedule::applicationId));
+    List<Long> completedIds = new ArrayList<>();
+    List<Long> noShowIds = new ArrayList<>();
+    for (Long id : ids) {
+      List<WorkSchedule> applicationSchedules = schedulesByApplication.getOrDefault(id, List.of());
+      if (applicationSchedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED)) {
+        continue;
+      }
+      boolean attended =
+          applicationSchedules.stream().anyMatch(s -> s.attendance() == Attendance.ATTENDED);
+      (attended ? completedIds : noShowIds).add(id);
+    }
+    if (!completedIds.isEmpty()) {
+      mapper.finishLocked(completedIds, ApplicationStatus.COMPLETED, now);
+    }
+    if (!noShowIds.isEmpty()) {
+      mapper.finishLocked(noShowIds, ApplicationStatus.NO_SHOW, now);
+    }
+    settlementService.createForAll(completedIds);
+  }
+
+  private void attendPendingSchedules(Set<Long> applicationIds, LocalDateTime now) {
+    List<Long> pendingIds = mapper.findPendingScheduleIdsByApplications(applicationIds);
+    if (pendingIds.isEmpty()) {
+      return;
+    }
+    List<Long> lockedIds = mapper.lockPendingSchedulesForUpdate(pendingIds);
+    if (!lockedIds.isEmpty()) {
+      mapper.attendLocked(lockedIds, now);
     }
   }
 
@@ -513,14 +560,16 @@ public class ApplicationService {
     if (targetIds.isEmpty()) {
       return 0;
     }
-    int canceled = 0;
+    List<Long> canceledIds = new ArrayList<>();
     for (JobApplication application : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
       if (application.getStatus() == ApplicationStatus.APPLIED) {
-        mapper.cancel(application.getId(), CanceledBy.SYSTEM, now, null);
-        canceled++;
+        canceledIds.add(application.getId());
       }
     }
-    return canceled;
+    if (!canceledIds.isEmpty()) {
+      mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now);
+    }
+    return canceledIds.size();
   }
 
   @Transactional

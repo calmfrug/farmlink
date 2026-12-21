@@ -40,6 +40,8 @@ public interface MemberMapper {
 
   MemberLock lockRowForShare(@Param("id") Long id);
 
+  List<MemberLock> lockRowsForShareOrderById(@Param("ids") Collection<Long> ids);
+
   List<MemberGradeLock> lockRowsForUpdateOrderById(@Param("ids") Collection<Long> ids);
 
   List<MemberGrade> findGradesByIds(@Param("ids") Collection<Long> ids);

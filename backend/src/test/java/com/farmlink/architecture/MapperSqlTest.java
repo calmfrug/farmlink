@@ -128,6 +128,28 @@ class MapperSqlTest {
   }
 
   @Test
+  @DisplayName("실제 매퍼에서 이름이 ForUpdate로 끝나는 문은 FOR UPDATE로 잠근다")
+  void realMappersForUpdateNamesLock() {
+    assertThat(MapperSqlRule.forUpdateNamesWithoutLock(MapperSqlRule.statements(MAPPERS)))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("이름이 ForUpdate로 끝나는데 잠그지 않거나 FOR SHARE로 잠그면 위반이다")
+  void forUpdateNameWithoutLockIsViolation() {
+    String xml =
+        """
+        <select id="findByIdForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id} FOR UPDATE</select>
+        <select id="findNoLockForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id}</select>
+        <select id="findShareForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id} FOR SHARE</select>
+        """;
+
+    assertThat(MapperSqlRule.forUpdateNamesWithoutLock(MapperSqlRule.statements("Fake.xml", xml)))
+        .extracting(v -> v.substring(0, v.indexOf(':')))
+        .containsExactly("Fake.xml findNoLockForUpdate", "Fake.xml findShareForUpdate");
+  }
+
+  @Test
   @DisplayName("COUNT(*), 곱셈, XML 주석 안의 SELECT *는 위반이 아니다")
   void countAndCommentPass() {
     String xml =
@@ -157,5 +179,67 @@ class MapperSqlTest {
 
     assertThat(MapperSqlRule.bulkWritesOnLockedTables(MapperSqlRule.statements("Fake.xml", xml)))
         .containsOnlyKeys(List.of("Fake.xml cancelOfJobs", "Fake.xml deleteOfJob"));
+    assertThat(
+            MapperSqlRule.bulkWritesOnLockedTables(MapperSqlRule.statements("Fake.xml", xml))
+                .values())
+        .allSatisfy(message ->
+            assertThat(message)
+                .contains(
+                    "UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문"));
+  }
+
+  @Test
+  @DisplayName(
+      "잠근 테이블의 *Locked UPDATE는 FORCE INDEX (PRIMARY), WHERE id IN foreach만의 조건까지 맞으면 통과하고, 이름·힌트·AND 조건·다른 id 조건은 위반이다")
+  void lockedBulkUpdatePassAndViolations() {
+    String xml =
+        """
+        <select id="findForUpdate" resultType="long">
+          SELECT a.id FROM job_post j JOIN job_application a ON a.job_post_id = j.id WHERE j.id = #{id} FOR UPDATE
+        </select>
+        <update id="finishLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY)
+          SET status = 'COMPLETED'
+          WHERE id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        <update id="finish">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        <update id="hintMissingLocked">
+          UPDATE job_application SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        <update id="andConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND status = 'APPLIED'
+        </update>
+        <update id="jobConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE job_post_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        <update id="orConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            OR job_post_id IN <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+        </update>
+        <update id="andIdConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND id IN <foreach collection="otherIds" item="otherId" open="(" separator="," close=")">#{otherId}</foreach>
+        </update>
+        """;
+
+    assertThat(MapperSqlRule.bulkWritesOnLockedTables(MapperSqlRule.statements("Fake.xml", xml)))
+        .containsOnlyKeys(
+            List.of(
+                "Fake.xml finish",
+                "Fake.xml hintMissingLocked",
+                "Fake.xml andConditionLocked",
+                "Fake.xml jobConditionLocked",
+                "Fake.xml orConditionLocked",
+                "Fake.xml andIdConditionLocked"));
   }
 }
