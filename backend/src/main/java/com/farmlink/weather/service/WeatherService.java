@@ -3,6 +3,7 @@ package com.farmlink.weather.service;
 import com.farmlink.job.domain.AlertReason;
 import com.farmlink.job.dto.WeatherDay;
 import com.farmlink.job.service.JobWeatherProvider;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.weather.WeatherProperties;
@@ -121,7 +122,7 @@ public class WeatherService implements JobWeatherProvider {
       forecasts.computeIfAbsent(grid, g -> mapper.findForecast(g.nx(), g.ny(), from, to));
     }
     Map<SummaryKey, Optional<WeatherDay>> summaries = new HashMap<>();
-    int created = 0;
+    List<NotificationDraft> drafts = new ArrayList<>();
     for (WeatherAlertTarget target : targets) {
       Grid grid = gridOf(target.latitude(), target.longitude());
       Optional<WeatherDay> day =
@@ -135,20 +136,17 @@ public class WeatherService implements JobWeatherProvider {
       }
       String reason =
           day.get().alerts().stream().map(AlertReason::label).collect(Collectors.joining(", "));
-      boolean inserted =
-          notificationService.notifyOnce(
+      drafts.add(
+          new NotificationDraft(
               target.memberId(),
-              NotificationType.WEATHER_ALERT,
               target.jobPostId(),
               target.applicationId(),
               target.jobTitle(),
               Map.of("workDate", WORK_DATE_FORMAT.format(target.workDate()), "reason", reason),
-              target.dedupeKey());
-      if (inserted) {
-        created++;
-      }
+              target.dedupeKey()));
     }
-    return created;
+    notificationService.notifyEach(NotificationType.WEATHER_ALERT, drafts);
+    return drafts.size();
   }
 
   @Override

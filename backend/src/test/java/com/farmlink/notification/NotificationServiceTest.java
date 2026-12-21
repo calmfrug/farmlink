@@ -236,6 +236,51 @@ class NotificationServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "[NOT-02] notifyEach는 params로 문구를 바꾸고 dedupe_key를 저장하며 batchCreated 종류의 send_after를 09:00으로 정한다")
+  void notifyEachFillsParamsAndRecordsDedupeKeyAndSendAfter() {
+    Clock morning = Clock.fixed(Instant.parse("2031-03-31T23:00:00Z"), ZoneId.of("Asia/Seoul"));
+    NotificationMapper localMapper = mock(NotificationMapper.class);
+    NotificationOutboxMapper localOutbox = mock(NotificationOutboxMapper.class);
+    NotificationService morningService =
+        new NotificationService(
+            localMapper,
+            localOutbox,
+            new PushProperties(
+                List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120)),
+            morning);
+    Map<String, String> params = Map.of("workDate", "4/1", "reason", "강풍");
+    NotificationDraft draft =
+        new NotificationDraft(7L, 11L, 13L, TITLE, params, "WEATHER_ALERT:11:2031-04-01:7");
+
+    morningService.notifyEach(NotificationType.WEATHER_ALERT, List.of(draft));
+
+    ArgumentCaptor<List<NewNotification>> inserted = listCaptor();
+    verify(localMapper).insert(inserted.capture());
+    assertThat(inserted.getValue())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.getMemberId()).isEqualTo(7L);
+          assertThat(row.getType()).isEqualTo(NotificationType.WEATHER_ALERT);
+          assertThat(row.getMessage())
+              .isEqualTo(NotificationType.WEATHER_ALERT.message(TITLE, params));
+          assertThat(row.getJobPostId()).isEqualTo(11L);
+          assertThat(row.getApplicationId()).isEqualTo(13L);
+          assertThat(row.getDedupeKey()).isEqualTo("WEATHER_ALERT:11:2031-04-01:7");
+          assertThat(row.getCreatedAt()).isEqualTo(LocalDateTime.of(2031, 4, 1, 8, 0));
+        });
+    ArgumentCaptor<List<NotificationOutboxRow>> outbox = listCaptor();
+    verify(localOutbox).insertAll(outbox.capture());
+    assertThat(outbox.getValue())
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.memberId()).isEqualTo(7L);
+          assertThat(row.type()).isEqualTo(NotificationType.WEATHER_ALERT);
+          assertThat(row.sendAfter()).isEqualTo(LocalDateTime.of(2031, 4, 1, 9, 0));
+        });
+  }
+
+  @Test
   @DisplayName("[NOT-02] notifyEach에 빈 목록을 주면 알림과 outbox INSERT를 하지 않는다")
   void notifyEachWithEmptyListDoesNothing() {
     service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, List.of());

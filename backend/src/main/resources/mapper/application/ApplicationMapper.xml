@@ -516,6 +516,8 @@
     WHERE d.work_date = #{workDate}
       AND a.status = 'ACCEPTED'
       AND j.status IN ('OPEN', 'CLOSED')
+      AND NOT EXISTS (SELECT 1 FROM notification n
+                      WHERE n.dedupe_key = CONVERT(CONCAT('WORK_REMINDER:', a.id, ':', #{workDate}) USING utf8mb4))
     ORDER BY a.id
   </select>
 

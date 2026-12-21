@@ -23,6 +23,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -40,27 +41,33 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[NOT-06] 같은 dedupe_key로 동시에 두 번 notifyOnce하면 알림이 한 행이고 하나만 true, 하나는 false를 돌려주며 outbox도 한 행이다")
-  void concurrentNotifyOnceCreatesOneRow() throws Exception {
+      "[NOT-06] 같은 dedupe_key로 동시에 두 번 notifyEach하면 하나는 커밋되고 하나는 DuplicateKeyException으로 롤백되며 알림과 발송 대기가 한 행씩이고 지는 쪽 묶음에 있던 다른 키의 알림도 남지 않는다")
+  void concurrentNotifyEachWithSameKeyKeepsOneCommittedBundle() throws Exception {
     doReturn(FIXED.instant()).when(clock).instant();
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
     CountDownLatch start = new CountDownLatch(1);
+    List<String> otherKeys = List.of(KEY + ":a", KEY + ":b");
     List<Future<Boolean>> futures = new ArrayList<>();
     ExecutorService executor = Executors.newFixedThreadPool(2);
     try {
       for (int i = 0; i < 2; i++) {
+        String otherKey = otherKeys.get(i);
         futures.add(
             executor.submit(() -> {
               start.await(30, TimeUnit.SECONDS);
-              return tx.execute(status ->
-                  notificationService.notifyOnce(
-                      MEMBER_ID,
-                      NotificationType.WORK_REMINDER,
-                      10L,
-                      20L,
-                      "제목",
-                      Map.of("workDate", "4/2"),
-                      KEY));
+              try {
+                tx.executeWithoutResult(status ->
+                    notificationService.notifyEach(
+                        NotificationType.WORK_REMINDER,
+                        List.of(
+                            new NotificationDraft(
+                                MEMBER_ID, 10L, 21L, "제목", Map.of("workDate", "4/2"), otherKey),
+                            new NotificationDraft(
+                                MEMBER_ID, 10L, 20L, "제목", Map.of("workDate", "4/2"), KEY))));
+                return true;
+              } catch (DuplicateKeyException e) {
+                return false;
+              }
             }));
       }
       start.countDown();
@@ -78,16 +85,51 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
                   KEY))
           .containsEntry("count", 1L)
           .containsEntry("created_at", LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+      List<String> stored =
+          jdbc.queryForList(
+              "SELECT dedupe_key FROM notification WHERE member_id = ? ORDER BY dedupe_key",
+              String.class,
+              MEMBER_ID);
+      String winnerOtherKey = outcomes.get(0) ? otherKeys.get(0) : otherKeys.get(1);
+      String loserOtherKey = outcomes.get(0) ? otherKeys.get(1) : otherKeys.get(0);
+      assertThat(stored)
+          .containsExactlyInAnyOrder(KEY, winnerOtherKey)
+          .doesNotContain(loserOtherKey);
       assertThat(
               jdbc.queryForObject(
-                  "SELECT COUNT(*) FROM notification_outbox WHERE member_id = ?",
+                  "SELECT COUNT(*) FROM notification WHERE member_id = ?",
                   Integer.class,
                   MEMBER_ID))
-          .isEqualTo(1);
+          .isEqualTo(2);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification_outbox o"
+                      + " JOIN notification n ON n.id = o.notification_id"
+                      + " WHERE n.member_id = ?",
+                  Integer.class,
+                  MEMBER_ID))
+          .isEqualTo(2);
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification_outbox o"
+                      + " JOIN notification n ON n.id = o.notification_id"
+                      + " WHERE n.member_id = ?"
+                      + " AND (o.member_id <> n.member_id OR o.type <> n.type)",
+                  Integer.class,
+                  MEMBER_ID))
+          .isZero();
+      assertThat(
+              jdbc.queryForObject(
+                  "SELECT COUNT(DISTINCT o.notification_id) FROM notification_outbox o"
+                      + " JOIN notification n ON n.id = o.notification_id"
+                      + " WHERE n.member_id = ?",
+                  Integer.class,
+                  MEMBER_ID))
+          .isEqualTo(2);
     } finally {
       executor.shutdownNow();
       jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", MEMBER_ID);
-      jdbc.update("DELETE FROM notification WHERE dedupe_key = ?", KEY);
+      jdbc.update("DELETE FROM notification WHERE member_id = ?", MEMBER_ID);
       Mockito.reset(spiedNotificationService());
     }
   }
