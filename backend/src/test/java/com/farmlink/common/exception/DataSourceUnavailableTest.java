@@ -33,17 +33,20 @@ class DataSourceUnavailableTest extends IntegrationTestBase {
     HikariDataSource hikari = dataSource.unwrap(HikariDataSource.class);
     long originalTimeout = hikari.getConnectionTimeout();
     List<Connection> held = new ArrayList<>();
-    hikari.setConnectionTimeout(250);
     try {
       for (int i = 0; i < hikari.getMaximumPoolSize(); i++) {
         held.add(hikari.getConnection());
       }
+      hikari.setConnectionTimeout(250);
       body.run();
     } finally {
-      for (Connection connection : held) {
-        connection.close();
+      try {
+        for (Connection connection : held) {
+          connection.close();
+        }
+      } finally {
+        hikari.setConnectionTimeout(originalTimeout);
       }
-      hikari.setConnectionTimeout(originalTimeout);
     }
   }
 
