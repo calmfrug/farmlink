@@ -495,6 +495,49 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[GRD-02] 같은 회원이 작업자로 기각된 이의 1건과 구인자로 인정된 이의 1건이 있으면 감점 2라 완료 30건 회원은 배치 실행 뒤 NORMAL이다")
+  void workerAndPosterDisputePenaltiesAreSummed() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    long worker = member("SPROUT");
+    dispute(member, other, "DISMISSED", IN_RANGE, TARGET.minusDays(100));
+    dispute(worker, member, "ACCEPTED", IN_RANGE, TARGET.minusDays(1));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] processed_at이 D - 89일 00:00인 진 이의는 세고 D - 90일 00:00인 진 이의는 세지 않아 완료 30건 회원은 배치 실행 뒤 GOOD이다")
+  void disputeWindowIncludesDay89AndExcludesDay90() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    dispute(member, other, "DISMISSED", TARGET.minusDays(89).atStartOfDay(), TARGET.minusDays(100));
+    dispute(member, other, "DISMISSED", TARGET.minusDays(90).atStartOfDay(), TARGET.minusDays(101));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 작업자로 인정된 이의와 구인자로 기각된 이의만 있는 완료 30건 회원은 감점이 없어 배치 실행 뒤 BEST다")
+  void oppositeDisputeStatusesAreNotPenalty() {
+    long member = member("SPROUT");
+    completed(member, 30);
+    long worker = member("SPROUT");
+    dispute(member, other, "ACCEPTED", IN_RANGE, TARGET);
+    dispute(worker, member, "DISMISSED", IN_RANGE, TARGET.minusDays(100));
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("BEST");
+  }
+
+  @Test
   @DisplayName("[GRD-02] RECEIVED 이의가 있는 완료 30건 구인자와 작업자는 어느 쪽도 감점에 들지 않아 배치 실행 뒤 BEST다")
   void receivedDisputeIsNotPenalty() {
     long poster = member("SPROUT");

@@ -427,6 +427,20 @@ class ReportAdminApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.activity.activeBlockCount").value(1));
   }
 
+  @Test
+  @DisplayName(
+      "[RPT-05] 회원이 low로 걸린 활성 차단과 high로 걸린 활성 차단이 하나씩 있고 해제된 차단은 세지 않아 관리자 회원 상세의 activeBlockCount는 2다")
+  void memberDetailCountsLowHighAndIgnoresReleased() throws Exception {
+    BlockFixture.active(jdbc, aId, bId, adminId);
+    BlockFixture.active(jdbc, bId, cId, adminId);
+    BlockFixture.released(jdbc, bId, dId, adminId);
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", bId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.activeBlockCount").value(2));
+  }
+
   private long report(long reporterId, long targetId, String reasonType, LocalDateTime createdAt) {
     return ReportFixture.insert(jdbc, reporterId, targetId, reasonType, null, null, createdAt);
   }
