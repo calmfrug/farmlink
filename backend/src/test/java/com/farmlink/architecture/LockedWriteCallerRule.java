@@ -40,7 +40,7 @@ final class LockedWriteCallerRule {
               tables.get(new MapperSqlRule.StatementKey(owner.getSimpleName(), call.getName()));
           if (!lockedEarlier(method, call, owner, table, tables)) {
             found.add(
-                "%s#%s:%d 가 같은 매퍼의 같은 테이블(%s)을 *ForUpdate보다 앞선 줄에서 잠그지 않고 %s.%s를 부른다. %s 테이블을 WHERE id IN (...) ORDER BY id FOR UPDATE로 먼저 잠근 뒤 *Locked 문을 부른다."
+                "%s#%s:%d 가 %s 테이블을 먼저 잠그지 않고 %s.%s를 부른다. 같은 메서드의 앞선 줄에서 같은 매퍼의 *ForUpdate로 %s 테이블을 잠근 뒤 *Locked 문을 부른다."
                     .formatted(
                         type.getName(),
                         method.getName(),
