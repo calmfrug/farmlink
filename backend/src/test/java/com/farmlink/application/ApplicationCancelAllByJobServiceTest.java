@@ -178,6 +178,13 @@ class ApplicationCancelAllByJobServiceTest {
     verify(mapper, never()).cancel(13L, CanceledBy.POSTER, NOW, REASON);
     verify(notificationService)
         .notifyAll(List.of(31L, 22L, 32L, 21L), NotificationType.JOB_CANCELED, JOB_ID, null);
+    InOrder order = inOrder(mapper);
+    order.verify(mapper).findActiveByJobForUpdate(JOB_ID);
+    order.verify(mapper).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
+    order.verify(mapper).lockPendingScheduleIds(12L);
+    order.verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
+    order.verify(mapper).lockPendingScheduleIds(14L);
+    order.verify(mapper).cancel(14L, CanceledBy.POSTER, NOW, REASON);
   }
 
   @Test

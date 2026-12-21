@@ -10,6 +10,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -406,7 +407,7 @@ class JobOfferServiceTest {
 
     assertThat(canceled).isEqualTo(1);
     verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper, never()).cancelBySystemLocked(eq(List.of(20L)), any());
+    verify(mapper, times(1)).cancelBySystemLocked(any(), any());
   }
 
   @Test
@@ -489,7 +490,7 @@ class JobOfferServiceTest {
 
     assertThat(canceled).isEqualTo(1);
     verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper, never()).cancelBySystemLocked(eq(List.of(20L)), any());
+    verify(mapper, times(1)).cancelBySystemLocked(any(), any());
   }
 
   @Test
