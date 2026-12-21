@@ -104,6 +104,21 @@ class JobBlindApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-08] 첫 쪽이 가득 차 건수 쿼리가 실행돼도 가려진 공고는 totalElements에서 빠진다")
+  void blindedJobIsNotCountedWhenFirstPageIsFull() throws Exception {
+    job("OPEN");
+    job("OPEN");
+    blindedJob("OPEN");
+
+    mockMvc
+        .perform(get("/api/jobs").param("page", "0").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.totalPages").value(2));
+  }
+
+  @Test
   @DisplayName(
       "[RPT-08] 가려진 공고의 상세는 지원 이력이 없는 회원과 비로그인에게 404이고 작성자·관리자·APPLIED·ACCEPTED 작업자·OFFERED 구직자에게는 200이며 blindedAt이 있다")
   void detailVisibleToPartiesOnly() throws Exception {

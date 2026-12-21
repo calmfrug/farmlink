@@ -66,14 +66,14 @@ class JobSearchExplainTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "1만 건 시드에서 기본 건수 쿼리는 job_post를 status 인덱스로 읽어 가려진 공고를 거르고 작성자를 기본키로 붙인다 (ADR-036, E-33)")
+      "1만 건 시드에서 기본 건수 쿼리는 job_post를 (status, blinded_at, poster_id) 인덱스만으로 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountReadsIndexesOnly() throws SQLException {
     assertJobPostCoveringJoin(explain("countSearch", params(null, null, null)));
   }
 
   @Test
   @DisplayName(
-      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 status 인덱스로 읽어 가려진 공고를 거르고 작성자를 기본키로 붙인다 (ADR-036, E-33)")
+      "1만 건 시드에서 로그인 사용자의 기본 건수 쿼리도 차단 서브쿼리와 함께 job_post를 (status, blinded_at, poster_id) 인덱스만으로 읽고 작성자를 기본키로 붙인다 (ADR-036)")
   void defaultCountWithViewerReadsIndexesOnly() throws SQLException {
     Map<String, Object> params = params(null, null, null);
     params.put("viewerId", VIEWER_ID);
@@ -85,12 +85,65 @@ class JobSearchExplainTest extends IntegrationTestBase {
     assertThat(table(plan, "j"))
         .as(plan.toString())
         .containsEntry("type", "ref")
-        .containsEntry("key", "idx_job_post_status_created")
-        .containsEntry("Extra", "Using where");
+        .containsEntry("key", "idx_job_post_status_blinded_poster")
+        .containsEntry("Extra", "Using where; Using index");
     assertThat(table(plan, "m"))
         .as(plan.toString())
         .containsEntry("type", "eq_ref")
         .containsEntry("key", "PRIMARY");
+  }
+
+  @Test
+  @DisplayName("검색 조건이 하나라도 있는 건수 쿼리에는 인덱스 힌트를 붙이지 않는다")
+  void countSearchWithoutHintWhenFiltered() {
+    for (NamedParams condition : filterConditions()) {
+      String sql = boundSql("countSearch", condition.params()).getSql();
+      assertThat(sql).as(condition.name()).contains("SELECT COUNT(*) FROM job_post j");
+      assertThat(sql)
+          .as(condition.name())
+          .doesNotContain("FORCE INDEX (idx_job_post_status_blinded_poster)");
+    }
+  }
+
+  @Test
+  @DisplayName("검색 조건이 없거나 viewerId만 있는 건수 쿼리에는 인덱스 힌트를 붙인다")
+  void countSearchForcesIndexWithoutFiltersOrWithViewerOnly() {
+    assertThat(boundSql("countSearch", params(null, null, null)).getSql())
+        .contains("FORCE INDEX (idx_job_post_status_blinded_poster)");
+
+    Map<String, Object> viewerOnly = params(null, null, null);
+    viewerOnly.put("viewerId", VIEWER_ID);
+    assertThat(boundSql("countSearch", viewerOnly).getSql())
+        .contains("FORCE INDEX (idx_job_post_status_blinded_poster)");
+  }
+
+  private static List<NamedParams> filterConditions() {
+    List<NamedParams> conditions = new ArrayList<>();
+    Map<String, Object> keyword = params(null, null, null);
+    putKeyword(keyword, "일손", "all");
+    conditions.add(new NamedParams("keyword", keyword));
+    Map<String, Object> region = params(null, null, null);
+    region.put("regionCodes", List.of(REGION));
+    conditions.add(new NamedParams("regionCodes", region));
+    Map<String, Object> crop = params(null, null, null);
+    crop.put("cropCodes", List.of("FRUIT"));
+    conditions.add(new NamedParams("cropCodes", crop));
+    Map<String, Object> workType = params(null, null, null);
+    workType.put("workTypeCodes", List.of("HARVEST"));
+    conditions.add(new NamedParams("workTypeCodes", workType));
+    Map<String, Object> minWage = params(null, null, null);
+    minWage.put("minWage", 100000);
+    conditions.add(new NamedParams("minWage", minWage));
+    Map<String, Object> dateFrom = params(null, null, null);
+    dateFrom.put("dateFrom", today);
+    conditions.add(new NamedParams("dateFrom", dateFrom));
+    Map<String, Object> dateTo = params(null, null, null);
+    dateTo.put("dateTo", today);
+    conditions.add(new NamedParams("dateTo", dateTo));
+    Map<String, Object> location = params(null, null, null);
+    location.put("location", location());
+    conditions.add(new NamedParams("location", location));
+    return conditions;
   }
 
   @Test
