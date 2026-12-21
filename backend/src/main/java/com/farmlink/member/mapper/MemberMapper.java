@@ -42,7 +42,7 @@ public interface MemberMapper {
 
   List<MemberLock> lockRowsForShareOrderById(@Param("ids") Collection<Long> ids);
 
-  List<MemberGradeLock> lockRowsForUpdateOrderById(@Param("ids") Collection<Long> ids);
+  List<MemberGradeLock> lockGradeRowsForUpdate(@Param("ids") Collection<Long> ids);
 
   List<MemberGrade> findGradesByIds(@Param("ids") Collection<Long> ids);
 
@@ -72,6 +72,11 @@ public interface MemberMapper {
       @Param("id") Long id,
       @Param("gradeCode") String gradeCode,
       @Param("lockedUntil") LocalDate lockedUntil,
+      @Param("updatedAt") LocalDateTime updatedAt);
+
+  void updateGradeLocked(
+      @Param("ids") Collection<Long> ids,
+      @Param("gradeCode") String gradeCode,
       @Param("updatedAt") LocalDateTime updatedAt);
 
   void withdraw(

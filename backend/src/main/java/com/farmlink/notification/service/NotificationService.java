@@ -21,7 +21,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -88,7 +87,7 @@ public class NotificationService {
                   NewNotification.of(
                       draft.memberId(),
                       type,
-                      type.message(draft.jobTitle()),
+                      type.message(draft.jobTitle(), draft.params()),
                       draft.jobPostId(),
                       draft.applicationId(),
                       draft.dedupeKey(),
@@ -97,34 +96,6 @@ public class NotificationService {
       mapper.insert(notifications);
       insertOutbox(type, notifications, now);
     }
-  }
-
-  @Transactional(propagation = Propagation.MANDATORY)
-  public boolean notifyOnce(
-      Long memberId,
-      NotificationType type,
-      Long jobPostId,
-      Long applicationId,
-      String jobTitle,
-      Map<String, String> params,
-      String dedupeKey) {
-    LocalDateTime now = now();
-    NewNotification notification =
-        NewNotification.of(
-            memberId,
-            type,
-            type.message(jobTitle, params),
-            jobPostId,
-            applicationId,
-            dedupeKey,
-            now);
-    try {
-      mapper.insert(List.of(notification));
-    } catch (DuplicateKeyException e) {
-      return false;
-    }
-    insertOutbox(type, List.of(notification), now);
-    return true;
   }
 
   private void save(

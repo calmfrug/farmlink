@@ -2,8 +2,6 @@ package com.farmlink.weather.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyMap;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.doReturn;
@@ -11,6 +9,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
@@ -26,6 +25,7 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,29 +127,41 @@ class WeatherAlertServiceTest extends SpyBeansIntegrationTestBase {
     int second = weatherService.alert(TODAY);
 
     assertThat(second).isEqualTo(1);
+    ArgumentCaptor<List<NotificationDraft>> captor = ArgumentCaptor.forClass(List.class);
     verify(notificationService, times(1))
-        .notifyOnce(
-            eq(worker2),
-            eq(NotificationType.WEATHER_ALERT),
-            eq(job),
-            eq(app2),
-            eq("사과 수확 일손"),
-            anyMap(),
-            anyString());
-    verify(notificationService, never())
-        .notifyOnce(
-            eq(worker1),
-            eq(NotificationType.WEATHER_ALERT),
-            eq(job),
-            any(),
-            any(),
-            anyMap(),
-            anyString());
+        .notifyEach(eq(NotificationType.WEATHER_ALERT), captor.capture());
+    assertThat(captor.getValue())
+        .singleElement()
+        .satisfies(draft -> {
+          assertThat(draft.memberId()).isEqualTo(worker2);
+          assertThat(draft.jobPostId()).isEqualTo(job);
+          assertThat(draft.applicationId()).isEqualTo(app2);
+          assertThat(draft.jobTitle()).isEqualTo("사과 수확 일손");
+          assertThat(draft.params()).containsEntry("workDate", "4/1");
+          assertThat(draft.params().get("reason")).contains("폭염");
+          assertThat(draft.dedupeKey())
+              .isEqualTo("WEATHER_ALERT:" + job + ":" + TODAY + ":" + worker2);
+        });
     assertThat(notificationCount(poster)).isEqualTo(1);
     assertThat(notificationCount(worker1)).isEqualTo(1);
     assertThat(notificationCount(worker2)).isEqualTo(1);
     assertThat(messageOf(worker1)).contains("강풍").doesNotContain("폭염");
     assertThat(messageOf(worker2)).contains("폭염").doesNotContain("강풍");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT n.member_id FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.type = 'WEATHER_ALERT'",
+                Long.class))
+        .containsExactlyInAnyOrder(poster, worker1, worker2);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.member_id = ?",
+                Integer.class,
+                worker2))
+        .isEqualTo(1);
   }
 
   @Test
@@ -181,8 +193,8 @@ class WeatherAlertServiceTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[WTH-02] 이미 경보를 받은 회원은 alert를 다시 실행해도 notifyOnce를 부르지 않는다")
-  void alreadyAlertedMemberIsExcludedBeforeNotifyOnce() {
+  @DisplayName("[WTH-02] 이미 경보를 받은 회원은 alert를 다시 실행해도 notifyEach를 부르지 않는다")
+  void alreadyAlertedMemberIsExcludedBeforeNotifyEach() {
     long job = job(poster, "OPEN", LAT_A, LON_A, TODAY);
     forecast(60, 127, TODAY.atTime(9, 0), 20, 10, 0, "9.0");
     assertThat(weatherService.alert(TODAY)).isEqualTo(1);
@@ -191,8 +203,7 @@ class WeatherAlertServiceTest extends SpyBeansIntegrationTestBase {
     int second = weatherService.alert(TODAY);
 
     assertThat(second).isZero();
-    verify(notificationService, never())
-        .notifyOnce(any(), any(), any(), any(), any(), any(), any());
+    verify(notificationService, never()).notifyEach(any(), any());
     assertThat(notificationCount(poster)).isEqualTo(1);
   }
 

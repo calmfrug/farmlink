@@ -20,7 +20,6 @@ import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WaitingApplication;
-import com.farmlink.application.domain.WorkReminderTarget;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.dto.ApplicantHistory;
 import com.farmlink.application.dto.ApplicationItem;
@@ -468,23 +467,20 @@ public class ApplicationService {
     if (!workDate.isAfter(today())) {
       return 0;
     }
-    int created = 0;
     String formattedWorkDate = WORK_DATE_FORMAT.format(workDate);
-    for (WorkReminderTarget target : mapper.findWorkReminderTargets(workDate)) {
-      boolean inserted =
-          notificationService.notifyOnce(
-              target.workerId(),
-              NotificationType.WORK_REMINDER,
-              target.jobPostId(),
-              target.applicationId(),
-              target.jobTitle(),
-              Map.of("workDate", formattedWorkDate),
-              "WORK_REMINDER:" + target.applicationId() + ":" + workDate);
-      if (inserted) {
-        created++;
-      }
-    }
-    return created;
+    List<NotificationDraft> drafts =
+        mapper.findWorkReminderTargets(workDate).stream()
+            .map(target ->
+                new NotificationDraft(
+                    target.workerId(),
+                    target.jobPostId(),
+                    target.applicationId(),
+                    target.jobTitle(),
+                    Map.of("workDate", formattedWorkDate),
+                    "WORK_REMINDER:" + target.applicationId() + ":" + workDate))
+            .toList();
+    notificationService.notifyEach(NotificationType.WORK_REMINDER, drafts);
+    return drafts.size();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

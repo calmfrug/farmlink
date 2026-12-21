@@ -12,6 +12,7 @@ import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
 import com.farmlink.grade.domain.GradeStats;
+import com.farmlink.grade.domain.NewGradeHistory;
 import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.dto.GradeCriteria;
@@ -27,6 +28,7 @@ import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import java.math.BigDecimal;
@@ -35,6 +37,8 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -142,10 +146,25 @@ public class GradeService {
       }
     }
     if (!changes.isEmpty()) {
+      List<AppliedChange> applied = new ArrayList<>();
       for (MemberGradeLock lock : memberService.lockForUpdate(List.copyOf(changes.keySet()))) {
-        if (isGradeTarget(lock, targetDate)) {
-          results.put(lock.id(), apply(lock, changes.get(lock.id()), policies));
+        if (!isGradeTarget(lock, targetDate)) {
+          continue;
         }
+        GradePolicy after = changes.get(lock.id());
+        if (after.gradeCode().equals(lock.gradeCode())) {
+          results.put(lock.id(), unchanged(lock.id(), lock.gradeCode()));
+          continue;
+        }
+        GradePolicy before = findPolicy(policies, lock.gradeCode());
+        applied.add(new AppliedChange(lock.id(), before, after));
+        results.put(
+            lock.id(),
+            new GradeChangeResult(
+                lock.id(), GradeChangeResult.Outcome.CHANGED, lock.gradeCode(), after.gradeCode()));
+      }
+      if (!applied.isEmpty()) {
+        applyChanges(applied);
       }
     }
     return List.copyOf(results.values());
@@ -163,36 +182,34 @@ public class GradeService {
         .orElseThrow(() -> new IllegalStateException("grade_policy에 맞는 등급이 없다"));
   }
 
-  private GradeChangeResult apply(
-      MemberGradeLock member, GradePolicy after, List<GradePolicy> policies) {
-    Long memberId = member.id();
-    String gradeCode = after.gradeCode();
-    if (gradeCode.equals(member.gradeCode())) {
-      return unchanged(memberId, gradeCode);
+  private void applyChanges(List<AppliedChange> applied) {
+    Map<String, List<Long>> idsByGrade = new TreeMap<>();
+    List<NewGradeHistory> histories = new ArrayList<>();
+    Map<NotificationType, List<NotificationDraft>> draftsByType =
+        new EnumMap<>(NotificationType.class);
+    for (AppliedChange change : applied) {
+      GradePolicy before = change.before();
+      GradePolicy after = change.after();
+      idsByGrade
+          .computeIfAbsent(after.gradeCode(), key -> new ArrayList<>())
+          .add(change.memberId());
+      histories.add(new NewGradeHistory(change.memberId(), before.gradeCode(), after.gradeCode()));
+      NotificationType type =
+          after.sortOrder() > before.sortOrder()
+              ? NotificationType.GRADE_UP
+              : NotificationType.GRADE_DOWN;
+      draftsByType
+          .computeIfAbsent(type, key -> new ArrayList<>())
+          .add(
+              new NotificationDraft(
+                  change.memberId(), null, null, null, Map.of("grade", after.gradeName()), null));
     }
-    GradePolicy before = findPolicy(policies, member.gradeCode());
-    memberService.changeGrade(memberId, gradeCode, null);
-    mapper.insertHistory(
-        memberId,
-        member.gradeCode(),
-        gradeCode,
-        GradeChangeType.AUTO,
-        null,
-        null,
-        null,
-        LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
-    notificationService.notify(
-        memberId,
-        after.sortOrder() > before.sortOrder()
-            ? NotificationType.GRADE_UP
-            : NotificationType.GRADE_DOWN,
-        null,
-        null,
-        null,
-        Map.of("grade", after.gradeName()));
-    return new GradeChangeResult(
-        memberId, GradeChangeResult.Outcome.CHANGED, member.gradeCode(), gradeCode);
+    idsByGrade.forEach((gradeCode, ids) -> memberService.changeGrades(ids, gradeCode));
+    mapper.insertAutoHistories(histories, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    draftsByType.forEach(notificationService::notifyEach);
   }
+
+  private record AppliedChange(Long memberId, GradePolicy before, GradePolicy after) {}
 
   @Transactional(readOnly = true)
   public GradeProgress getProgress(Long memberId) {

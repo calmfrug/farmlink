@@ -4,6 +4,7 @@ import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
+import com.farmlink.grade.domain.NewGradeHistory;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Collection;
@@ -37,6 +38,9 @@ public interface GradeMapper {
       @Param("lockedUntil") LocalDate lockedUntil,
       @Param("changedBy") Long changedBy,
       @Param("createdAt") LocalDateTime createdAt);
+
+  void insertAutoHistories(
+      @Param("rows") List<NewGradeHistory> rows, @Param("createdAt") LocalDateTime createdAt);
 
   List<GradeHistoryRow> findByMemberId(
       @Param("memberId") Long memberId, @Param("limit") int limit, @Param("offset") long offset);

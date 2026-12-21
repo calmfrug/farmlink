@@ -123,7 +123,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
         "member",
         ids,
         targets ->
-            memberMapper.lockRowsForUpdateOrderById(targets).stream()
+            memberMapper.lockGradeRowsForUpdate(targets).stream()
                 .map(MemberGradeLock::id)
                 .toList());
   }

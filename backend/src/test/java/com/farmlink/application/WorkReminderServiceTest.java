@@ -94,6 +94,12 @@ class WorkReminderServiceTest extends SpyBeansIntegrationTestBase {
     long job = JobFixture.insert(jdbc, poster, "OPEN", CREATED_AT, List.of(WORK_DATE));
     ApplicationFixture.insert(jdbc, job, worker1, "ACCEPTED");
     assertThat(applicationService.remindWork(TARGET)).isEqualTo(1);
+    Map<String, Object> existingOutbox =
+        jdbc.queryForMap(
+            "SELECT o.id, o.notification_id, o.send_after FROM notification_outbox o"
+                + " JOIN notification n ON n.id = o.notification_id"
+                + " WHERE n.member_id = ?",
+            worker1);
     ApplicationFixture.insert(jdbc, job, worker2, "ACCEPTED");
 
     assertThat(applicationService.remindWork(TARGET)).isEqualTo(1);
@@ -103,6 +109,29 @@ class WorkReminderServiceTest extends SpyBeansIntegrationTestBase {
     assertThat(
             jdbc.queryForList("SELECT member_id FROM notification_outbox ORDER BY id", Long.class))
         .containsExactly(worker1, worker2);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT o.id, o.notification_id, o.send_after FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.member_id = ?",
+                worker1))
+        .isEqualTo(existingOutbox);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.member_id = ?",
+                Integer.class,
+                worker1))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification_outbox o"
+                    + " JOIN notification n ON n.id = o.notification_id"
+                    + " WHERE n.member_id = ?",
+                Integer.class,
+                worker2))
+        .isEqualTo(1);
   }
 
   @Test

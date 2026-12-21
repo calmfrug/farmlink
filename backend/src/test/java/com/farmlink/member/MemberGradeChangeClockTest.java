@@ -68,6 +68,42 @@ class MemberGradeChangeClockTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[GRD-02] changeGrades는 ids의 grade_code와 updated_at에 주입된 Clock 시각을 기록하고 grade_locked_until은 유지한다")
+  void changeGradesUsesClock() {
+    long first = MemberFixture.insert(jdbc, passwordEncoder, "cg1@farm.com", "USER", "ACTIVE");
+    long second = MemberFixture.insert(jdbc, passwordEncoder, "cg2@farm.com", "USER", "ACTIVE");
+    jdbc.update(
+        "UPDATE member SET grade_code = 'NORMAL', grade_locked_until = ? WHERE id = ?",
+        LOCKED_UNTIL,
+        first);
+    MemberService service =
+        new MemberService(
+            mapper,
+            historyMapper,
+            commonCodeService,
+            passwordEncoder,
+            FIXED,
+            List.of(),
+            event -> {});
+
+    service.changeGrades(List.of(first, second), "GOOD");
+
+    Map<String, Object> firstRow =
+        jdbc.queryForMap(
+            "SELECT grade_code, grade_locked_until, updated_at FROM member WHERE id = ?", first);
+    assertThat(firstRow.get("grade_code")).isEqualTo("GOOD");
+    assertThat(firstRow.get("grade_locked_until").toString()).isEqualTo(LOCKED_UNTIL.toString());
+    assertThat(firstRow.get("updated_at")).isEqualTo(NOW_KST);
+    Map<String, Object> secondRow =
+        jdbc.queryForMap(
+            "SELECT grade_code, grade_locked_until, updated_at FROM member WHERE id = ?", second);
+    assertThat(secondRow.get("grade_code")).isEqualTo("GOOD");
+    assertThat(secondRow.get("grade_locked_until")).isNull();
+    assertThat(secondRow.get("updated_at")).isEqualTo(NOW_KST);
+  }
+
+  @Test
   @DisplayName("[MEM-08] recordGradeAssigned는 member_history GRADE의 created_at에 주입된 Clock 시각을 기록한다")
   void recordGradeAssignedUsesClock() {
     long adminId = MemberFixture.insert(jdbc, passwordEncoder, "a@farm.com", "ADMIN", "ACTIVE");

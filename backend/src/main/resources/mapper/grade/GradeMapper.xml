@@ -62,6 +62,17 @@
        #{changedBy}, #{createdAt})
   </insert>
 
+  <insert id="insertAutoHistories">
+    INSERT INTO grade_history
+      (member_id, before_grade, after_grade, change_type, reason, locked_until, changed_by,
+       created_at)
+    VALUES
+      <foreach collection="rows" item="row" separator=",">
+        (#{row.memberId}, #{row.beforeGrade}, #{row.afterGrade}, 'AUTO', NULL, NULL, NULL,
+         #{createdAt})
+      </foreach>
+  </insert>
+
   <select id="findByMemberId" resultType="com.farmlink.grade.domain.GradeHistoryRow">
     SELECT id, before_grade, after_grade, change_type, reason, locked_until, created_at
     FROM grade_history
