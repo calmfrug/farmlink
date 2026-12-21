@@ -220,6 +220,16 @@ class MapperSqlTest {
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE job_post_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         </update>
+        <update id="orConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            OR job_post_id IN <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+        </update>
+        <update id="andIdConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND id IN <foreach collection="otherIds" item="otherId" open="(" separator="," close=")">#{otherId}</foreach>
+        </update>
         """;
 
     assertThat(MapperSqlRule.bulkWritesOnLockedTables(MapperSqlRule.statements("Fake.xml", xml)))
@@ -228,6 +238,8 @@ class MapperSqlTest {
                 "Fake.xml finish",
                 "Fake.xml hintMissingLocked",
                 "Fake.xml andConditionLocked",
-                "Fake.xml jobConditionLocked"));
+                "Fake.xml jobConditionLocked",
+                "Fake.xml orConditionLocked",
+                "Fake.xml andIdConditionLocked"));
   }
 }

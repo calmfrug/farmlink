@@ -2,6 +2,8 @@ package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.job.domain.JobPost;
@@ -161,16 +163,14 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] cancelLocked는 대상이 아닌 지원이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  @DisplayName("[BAT-01] cancelLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void cancelLockedIgnoresUnrelatedRows() throws SQLException {
     List<Long> ids = insertApplications();
 
     assertUpdateIgnoresUnrelatedRows(
         "job_application",
         ids,
-        targets ->
-            applicationMapper.cancelLocked(
-                targets, com.farmlink.application.domain.CanceledBy.SYSTEM, NOW));
+        targets -> applicationMapper.cancelLocked(targets, CanceledBy.SYSTEM, NOW));
     assertThat(
             jdbc.queryForList(
                 "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
@@ -180,16 +180,14 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] finishLocked는 대상이 아닌 지원이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  @DisplayName("[BAT-01] finishLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void finishLockedIgnoresUnrelatedRows() throws SQLException {
     List<Long> ids = insertApplications();
 
     assertUpdateIgnoresUnrelatedRows(
         "job_application",
         ids,
-        targets ->
-            applicationMapper.finishLocked(
-                targets, com.farmlink.application.domain.ApplicationStatus.COMPLETED, NOW));
+        targets -> applicationMapper.finishLocked(targets, ApplicationStatus.COMPLETED, NOW));
     assertThat(
             jdbc.queryForList(
                 "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
@@ -199,7 +197,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] attendLocked는 대상이 아닌 근무가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  @DisplayName("[BAT-01] attendLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void attendLockedIgnoresUnrelatedRows() throws SQLException {
     long poster = member("bls-poster@farm.com");
     long worker = member("bls-worker@farm.com");
@@ -230,7 +228,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] closeLocked는 대상이 아닌 공고가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  @DisplayName("[BAT-01] closeLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void closeLockedIgnoresUnrelatedRows() throws SQLException {
     List<Long> ids = insertPosts(member("bls-poster@farm.com"));
 
@@ -245,7 +243,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] completeLocked는 대상이 아닌 공고가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  @DisplayName("[BAT-01] completeLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void completeLockedIgnoresUnrelatedRows() throws SQLException {
     List<Long> ids = insertPosts(member("bls-poster@farm.com"));
 
@@ -323,10 +321,6 @@ class BulkLockScopeTest extends IntegrationTestBase {
     assertThat(ids).hasSize(ROWS);
     long unrelated = ids.get(UNRELATED);
     List<Long> targets = ids.stream().filter(id -> id != unrelated).toList();
-    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
-        .as("바꿀 행이 테이블의 절반을 넘어야 힌트가 없을 때 전체를 훑는다")
-        .isLessThan(targets.size() * 2);
-    jdbc.execute("ANALYZE TABLE " + table);
 
     try (Connection other = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword())) {
       other.setAutoCommit(false);

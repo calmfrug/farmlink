@@ -7,36 +7,87 @@ import com.farmlink.fakea.service.LockedWriteCaller;
 import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import java.nio.file.Path;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 class LockedWriteCallerTest {
 
+  private static final Path MAPPERS = Path.of("src/main/resources/mapper");
+
   @Test
-  @DisplayName("운영 코드는 매퍼의 *Locked 메서드를 같은 메서드의 앞선 줄에서 같은 매퍼의 *ForUpdate 호출 뒤에만 부른다")
+  @DisplayName("운영 코드는 매퍼의 *Locked 메서드를 같은 메서드의 앞선 줄에서 같은 매퍼의 같은 테이블 *ForUpdate 호출 뒤에만 직접 부른다")
   void realCodeLocksBeforeLockedWrite() {
     JavaClasses production =
         new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("com.farmlink");
 
-    assertThat(LockedWriteCallerRule.violations(production)).isEmpty();
+    assertThat(
+            LockedWriteCallerRule.violations(
+                production, MapperSqlRule.lockedWriteTables(MapperSqlRule.statements(MAPPERS))))
+        .isEmpty();
   }
 
   @Test
-  @DisplayName("가짜 호출자가 잠금 없이 부르거나 잠금을 뒤에 두고 부르면 위반이고, 앞선 줄에서 잠그면 통과한다")
+  @DisplayName(
+      "가짜 호출자가 잠금 없이 부르거나, 잠금을 뒤에 두거나, 다른 테이블을 잠그거나, 메서드 참조로 부르면 위반이고 앞선 줄에서 같은 테이블을 잠그면 통과한다")
   void fakeCallerViolations() {
     JavaClasses classes =
         new ClassFileImporter().importClasses(LockedWriteMapper.class, LockedWriteCaller.class);
+    String mapper = LockedWriteMapper.class.getSimpleName();
     String caller = LockedWriteCaller.class.getName();
 
-    assertThat(LockedWriteCallerRule.violations(classes))
+    assertThat(
+            LockedWriteCallerRule.violations(
+                classes,
+                Map.of(
+                    new MapperSqlRule.StatementKey(mapper, "findByIdsForUpdate"), "job_application",
+                    new MapperSqlRule.StatementKey(mapper, "findOtherForUpdate"), "job_post",
+                    new MapperSqlRule.StatementKey(mapper, "updateLocked"), "job_application")))
         .extracting(violation -> {
           String head = violation.substring(0, violation.indexOf(' '));
           return head.substring(0, head.lastIndexOf(':'));
         })
-        .containsExactlyInAnyOrder(caller + "#withoutLock", caller + "#lockAfterUpdate");
-    assertThat(LockedWriteCallerRule.violations(classes))
+        .containsExactlyInAnyOrder(
+            caller + "#withoutLock",
+            caller + "#lockAfterUpdate",
+            caller + "#differentTableLock",
+            caller + "#methodReference");
+    assertThat(
+            LockedWriteCallerRule.violations(
+                classes,
+                Map.of(
+                    new MapperSqlRule.StatementKey(mapper, "findByIdsForUpdate"), "job_application",
+                    new MapperSqlRule.StatementKey(mapper, "findOtherForUpdate"), "job_post",
+                    new MapperSqlRule.StatementKey(mapper, "updateLocked"), "job_application")))
         .noneMatch(violation -> violation.startsWith(caller + "#allowed"));
+  }
+
+  @Test
+  @DisplayName("매퍼 문의 *Locked UPDATE 테이블과 *ForUpdate FROM 테이블을 읽고 FOR UPDATE OF 별칭은 그 별칭의 테이블로 본다")
+  void statementTablesUseFromAndLockOfAlias() {
+    String xml =
+        """
+        <select id="findScheduleForUpdate" resultType="long">
+          SELECT s.id FROM work_schedule s JOIN job_post j ON j.id = s.job_post_id
+          WHERE s.id = #{id} FOR UPDATE OF s
+        </select>
+        <update id="attendLocked">
+          UPDATE work_schedule FORCE INDEX (PRIMARY)
+          SET attendance = 'ATTENDED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        """;
+
+    assertThat(
+            MapperSqlRule.lockedWriteTables(
+                MapperSqlRule.statements("application/ApplicationMapper.xml", xml)))
+        .containsEntry(
+            new MapperSqlRule.StatementKey("ApplicationMapper", "findScheduleForUpdate"),
+            "work_schedule")
+        .containsEntry(
+            new MapperSqlRule.StatementKey("ApplicationMapper", "attendLocked"), "work_schedule");
   }
 }

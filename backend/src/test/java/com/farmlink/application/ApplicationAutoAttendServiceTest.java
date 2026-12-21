@@ -139,6 +139,8 @@ class ApplicationAutoAttendServiceTest {
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
 
+    verify(jobService, never()).lockAllForUpdate(any());
+    verify(memberService, never()).lockForShare(any());
     verify(mapper, never()).findByIdsForUpdate(any());
   }
 

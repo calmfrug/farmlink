@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +46,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
@@ -242,6 +244,40 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
     List<Long> targets = applicationService.findAutoAttendTargets(TARGET);
 
     assertThat(targets).containsExactly(due);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 대상 2건 묶음에서 autoAttend가 PessimisticLockingFailureException을 던지면 묶음이 롤백되고 Spring Batch가 한 건씩 새 트랜잭션으로 다시 처리해 모두 COMPLETED, 지원마다 정산 1건, WRITE_SKIP_COUNT 0, WRITE_COUNT는 대상 수다")
+  void pessimisticLockFailureOnBundleIsRetriedOneByOne() {
+    long first = accepted(DUE_DAYS);
+    long second = accepted(DUE_DAYS);
+    List<Integer> callSizes = new CopyOnWriteArrayList<>();
+    doAnswer(
+            invocation -> {
+              List<Long> ids = invocation.getArgument(0);
+              callSizes.add(ids.size());
+              Object result = invocation.callRealMethod();
+              if (ids.size() >= 2) {
+                throw new PessimisticLockingFailureException("묶음 잠금 예외");
+              }
+              return result;
+            })
+        .when(spiedApplicationService())
+        .autoAttend(anyList(), any());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(callSizes).containsExactlyInAnyOrder(2, 1, 1);
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId()))
+        .containsEntry("STATUS", "COMPLETED")
+        .containsEntry("WRITE_SKIP_COUNT", 0L)
+        .containsEntry("WRITE_COUNT", 2L);
+    for (long application : List.of(first, second)) {
+      assertThat(application(application)).containsEntry("status", "COMPLETED");
+      assertThat(settlements(application)).hasSize(1);
+    }
   }
 
   @Test

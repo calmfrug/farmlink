@@ -5,6 +5,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -22,6 +23,8 @@ final class MapperSqlRule {
       return file + " " + id;
     }
   }
+
+  record StatementKey(String mapper, String id) {}
 
   private static final Pattern STATEMENT =
       Pattern.compile(
@@ -50,8 +53,17 @@ final class MapperSqlRule {
   private static final Pattern LOCKED_BULK_UPDATE =
       Pattern.compile(
           "^\\s*UPDATE\\s+\\w+\\s+FORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)\\s+SET\\b.*"
-              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>.*?</foreach>\\s*$",
+              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*$",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+  private static final Pattern TABLE_ALIAS =
+      Pattern.compile(
+          "\\b(?:FROM|JOIN)\\s+(\\w+)(?:\\s+(?:AS\\s+)?(\\w+))?", Pattern.CASE_INSENSITIVE);
+  private static final Pattern FOR_UPDATE_OF =
+      Pattern.compile("\\bFOR\\s+UPDATE\\s+OF\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Set<String> NOT_ALIAS =
+      Set.of(
+          "FORCE", "WHERE", "ORDER", "FOR", "JOIN", "LEFT", "RIGHT", "INNER", "OUTER", "ON",
+          "GROUP", "HAVING", "LIMIT", "UNION", "USE", "IGNORE");
 
   private MapperSqlRule() {}
 
@@ -95,6 +107,47 @@ final class MapperSqlRule {
             "%s: WHERE id IN (...) 묶음 잠금에 FORCE INDEX (PRIMARY)가 없으면 목록이 테이블의 약 30~40%%를 넘을 때 기본키 전체를 훑어 대상이 아닌 행의 잠금까지 기다린다(#562). FROM 테이블 FORCE INDEX (PRIMARY) WHERE id IN (...) ORDER BY id FOR UPDATE로 쓰고 BulkLockScopeTest에 새 매퍼를 더한다."
                 .formatted(s.name()))
         .toList();
+  }
+
+  static Map<StatementKey, String> lockedWriteTables(List<Statement> statements) {
+    Map<StatementKey, String> tables = new HashMap<>();
+    for (Statement statement : statements) {
+      String table = lockedWriteTable(statement);
+      if (table != null) {
+        tables.put(new StatementKey(mapperName(statement.file()), statement.id()), table);
+      }
+    }
+    return tables;
+  }
+
+  private static String lockedWriteTable(Statement statement) {
+    if (statement.kind().equals("update") && statement.id().endsWith("Locked")) {
+      Matcher table = WRITE_TABLE.matcher(statement.sql());
+      return table.find() ? table.group(1) : null;
+    }
+    if (!statement.id().endsWith("ForUpdate")) {
+      return null;
+    }
+    String firstFrom = null;
+    Map<String, String> aliasToTable = new HashMap<>();
+    Matcher matcher = TABLE_ALIAS.matcher(statement.sql());
+    while (matcher.find()) {
+      String table = matcher.group(1);
+      if (firstFrom == null) {
+        firstFrom = table;
+      }
+      String alias = matcher.group(2);
+      if (alias != null && !NOT_ALIAS.contains(alias.toUpperCase())) {
+        aliasToTable.put(alias, table);
+      }
+    }
+    Matcher lockOf = FOR_UPDATE_OF.matcher(statement.sql());
+    return lockOf.find() ? aliasToTable.get(lockOf.group(1)) : firstFrom;
+  }
+
+  private static String mapperName(String file) {
+    String name = Path.of(file).getFileName().toString();
+    return name.endsWith(".xml") ? name.substring(0, name.length() - 4) : name;
   }
 
   static List<String> forUpdateNamesWithoutLock(List<Statement> statements) {

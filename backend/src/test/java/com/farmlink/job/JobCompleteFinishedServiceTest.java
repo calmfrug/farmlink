@@ -2,6 +2,7 @@ package com.farmlink.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -123,7 +125,12 @@ class JobCompleteFinishedServiceTest {
             TARGET, List.of(notYetId, FINISHED_JOB_ID, completedAlreadyId, ACCEPTED_JOB_ID));
 
     assertThat(completed).isEqualTo(1);
-    verify(mapper).completeLocked(List.of(FINISHED_JOB_ID), NOW);
+    InOrder order = inOrder(mapper);
+    order
+        .verify(mapper)
+        .findPostsForUpdate(Set.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID, completedAlreadyId, notYetId));
+    order.verify(mapper).findIdsWithAcceptedIn(List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID));
+    order.verify(mapper).completeLocked(List.of(FINISHED_JOB_ID), NOW);
   }
 
   @Test

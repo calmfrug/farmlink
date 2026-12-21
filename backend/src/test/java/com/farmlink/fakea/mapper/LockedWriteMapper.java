@@ -8,5 +8,9 @@ public class LockedWriteMapper {
     return ids;
   }
 
+  public List<Long> findOtherForUpdate(List<Long> ids) {
+    return ids;
+  }
+
   public void updateLocked(List<Long> ids) {}
 }
