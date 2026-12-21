@@ -1374,7 +1374,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     completed(member, 3);
     doThrow(new DataAccessResourceFailureException("알림 DB 오류"))
         .when(spiedNotificationService())
-        .notify(eq(member), eq(NotificationType.GRADE_UP), any(), any(), any(), any());
+        .notifyEach(eq(NotificationType.GRADE_UP), any());
 
     JobExecution execution = runAndWait(TARGET);
 

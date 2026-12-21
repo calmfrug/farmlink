@@ -232,7 +232,7 @@ public class MemberService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public List<MemberGradeLock> lockForUpdate(Collection<Long> ids) {
-    return mapper.lockRowsForUpdateOrderById(ids);
+    return mapper.lockGradeRowsForUpdate(ids);
   }
 
   @Transactional(readOnly = true)
@@ -258,6 +258,12 @@ public class MemberService {
   @Transactional(propagation = Propagation.MANDATORY)
   public void changeGrade(Long memberId, String gradeCode, LocalDate lockedUntil) {
     mapper.updateGrade(memberId, gradeCode, lockedUntil, now());
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void changeGrades(Collection<Long> ids, String gradeCode) {
+    mapper.lockGradeRowsForUpdate(ids);
+    mapper.updateGradeLocked(ids, gradeCode, now());
   }
 
   @Transactional(readOnly = true)

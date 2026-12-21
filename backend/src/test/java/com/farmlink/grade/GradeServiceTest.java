@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -16,6 +17,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeMemberStats;
 import com.farmlink.grade.domain.GradePolicy;
+import com.farmlink.grade.domain.NewGradeHistory;
 import com.farmlink.grade.dto.GradeAssignRequest;
 import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.mapper.GradeMapper;
@@ -28,6 +30,8 @@ import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationDraft;
+import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -36,8 +40,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class GradeServiceTest {
 
@@ -58,9 +64,9 @@ class GradeServiceTest {
   private final GradeMapper mapper = mock(GradeMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final MemberAdminService memberAdminService = mock(MemberAdminService.class);
+  private final NotificationService notificationService = mock(NotificationService.class);
   private final GradeService service =
-      new GradeService(
-          mapper, memberService, memberAdminService, mock(NotificationService.class), FIXED);
+      new GradeService(mapper, memberService, memberAdminService, notificationService, FIXED);
 
   @Test
   @DisplayName("[GRD-03] ADMIN·WITHDRAWN 대상 지정은 changeGrade를 부르지 않고 INVALID_STATE를 던진다")
@@ -116,7 +122,7 @@ class GradeServiceTest {
 
   @Test
   @DisplayName(
-      "[GRD-02] recalculateAll은 등급이 바뀌면 changeGrade에 lockedUntil null을 넘기고 AUTO 이력의 created_at에 Clock 시각을 기록한다")
+      "[GRD-02] recalculateAll은 등급이 바뀌면 changeGrades로 쓰고 AUTO 이력의 created_at에 Clock 시각을 기록한다")
   void recalculateRecordsAutoHistoryAtClockTime() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
     when(memberService.findGrades(List.of(MEMBER_ID)))
@@ -130,10 +136,14 @@ class GradeServiceTest {
         service.recalculateAll(List.of(MEMBER_ID), targetDate, POLICIES).getFirst();
 
     assertThat(result.outcome()).isEqualTo(GradeChangeResult.Outcome.CHANGED);
-    verify(memberService).changeGrade(MEMBER_ID, "NORMAL", null);
+    verify(memberService).changeGrades(List.of(MEMBER_ID), "NORMAL");
     verify(mapper)
-        .insertHistory(
-            MEMBER_ID, "SPROUT", "NORMAL", GradeChangeType.AUTO, null, null, null, NOW_KST);
+        .insertAutoHistories(List.of(new NewGradeHistory(MEMBER_ID, "SPROUT", "NORMAL")), NOW_KST);
+    verify(notificationService)
+        .notifyEach(
+            NotificationType.GRADE_UP,
+            List.of(
+                new NotificationDraft(MEMBER_ID, null, null, null, Map.of("grade", "일반"), null)));
   }
 
   @Test
@@ -159,7 +169,10 @@ class GradeServiceTest {
     }
     verify(memberService, times(3)).lockForUpdate(List.of(MEMBER_ID));
     verify(memberService, never()).changeGrade(any(), any(), any());
+    verify(memberService, never()).changeGrades(anyCollection(), any(String.class));
     verify(mapper, never()).insertHistory(any(), any(), any(), any(), any(), any(), any(), any());
+    verify(mapper, never()).insertAutoHistories(any(), any());
+    verify(notificationService, never()).notifyEach(any(), any());
   }
 
   @Test
@@ -216,6 +229,75 @@ class GradeServiceTest {
         .extracting(GradeChangeResult::outcome)
         .isEqualTo(GradeChangeResult.Outcome.UNCHANGED);
     verify(memberService, never()).lockForUpdate(anyCollection());
+    verify(memberService, never()).changeGrades(anyCollection(), any(String.class));
+    verify(mapper, never()).insertAutoHistories(any(), any());
+    verify(notificationService, never()).notifyEach(any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] recalculateAll은 새 등급마다 changeGrades를 한 번, insertAutoHistories를 한 번, 종류마다 notifyEach를 한 번 부른다")
+  void recalculateAllBatchesWritesByNewGradeAndNotificationType() {
+    long up1 = 10L;
+    long down = 20L;
+    long up2 = 30L;
+    long unchanged = 40L;
+    List<Long> memberIds = List.of(unchanged, up2, down, up1);
+    LocalDate targetDate = LocalDate.of(2031, 3, 31);
+    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364)))
+        .thenReturn(
+            List.of(
+                new GradeMemberStats(up1, 9, 3, 3, 0),
+                new GradeMemberStats(down, 0, 0, 30, 1),
+                new GradeMemberStats(up2, 0, 0, 3, 0),
+                new GradeMemberStats(unchanged, 0, 0, 0, 0)));
+    when(memberService.findGrades(memberIds))
+        .thenReturn(
+            List.of(
+                new MemberGrade(up1, "SPROUT"),
+                new MemberGrade(down, "BEST"),
+                new MemberGrade(up2, "SPROUT"),
+                new MemberGrade(unchanged, "SPROUT")));
+    when(memberService.lockForUpdate(List.of(up1, down, up2)))
+        .thenReturn(
+            List.of(
+                new MemberGradeLock(up1, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null),
+                new MemberGradeLock(down, MemberType.USER, MemberStatus.ACTIVE, "BEST", null),
+                new MemberGradeLock(up2, MemberType.USER, MemberStatus.ACTIVE, "SPROUT", null)));
+
+    List<GradeChangeResult> results = service.recalculateAll(memberIds, targetDate, POLICIES);
+
+    verify(memberService).changeGrades(List.of(up1, up2), "NORMAL");
+    verify(memberService).changeGrades(List.of(down), "GOOD");
+    ArgumentCaptor<List<NewGradeHistory>> histories = ArgumentCaptor.forClass(List.class);
+    verify(mapper).insertAutoHistories(histories.capture(), eq(NOW_KST));
+    assertThat(histories.getValue())
+        .containsExactly(
+            new NewGradeHistory(up1, "SPROUT", "NORMAL"),
+            new NewGradeHistory(down, "BEST", "GOOD"),
+            new NewGradeHistory(up2, "SPROUT", "NORMAL"));
+    ArgumentCaptor<List<NotificationDraft>> upDrafts = ArgumentCaptor.forClass(List.class);
+    verify(notificationService).notifyEach(eq(NotificationType.GRADE_UP), upDrafts.capture());
+    assertThat(upDrafts.getValue())
+        .containsExactly(
+            new NotificationDraft(up1, null, null, null, Map.of("grade", "일반"), null),
+            new NotificationDraft(up2, null, null, null, Map.of("grade", "일반"), null));
+    ArgumentCaptor<List<NotificationDraft>> downDrafts = ArgumentCaptor.forClass(List.class);
+    verify(notificationService).notifyEach(eq(NotificationType.GRADE_DOWN), downDrafts.capture());
+    assertThat(downDrafts.getValue())
+        .containsExactly(
+            new NotificationDraft(down, null, null, null, Map.of("grade", "우수"), null));
+    assertThat(results)
+        .extracting(
+            GradeChangeResult::memberId,
+            GradeChangeResult::outcome,
+            GradeChangeResult::beforeGrade,
+            GradeChangeResult::afterGrade)
+        .containsExactly(
+            tuple(up1, GradeChangeResult.Outcome.CHANGED, "SPROUT", "NORMAL"),
+            tuple(down, GradeChangeResult.Outcome.CHANGED, "BEST", "GOOD"),
+            tuple(up2, GradeChangeResult.Outcome.CHANGED, "SPROUT", "NORMAL"),
+            tuple(unchanged, GradeChangeResult.Outcome.UNCHANGED, "SPROUT", "SPROUT"));
   }
 
   @Test

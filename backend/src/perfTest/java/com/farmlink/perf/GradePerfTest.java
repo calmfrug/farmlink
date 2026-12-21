@@ -104,16 +104,21 @@ class GradePerfTest {
     @Override
     public Object intercept(Invocation invocation) throws Throwable {
       MappedStatement statement = (MappedStatement) invocation.getArgs()[0];
-      if (!statement.getId().endsWith(".lockRowsForUpdateOrderById")) {
+      if (!statement.getId().endsWith(".lockGradeRowsForUpdate")) {
+        return invocation.proceed();
+      }
+      if (TransactionSynchronizationManager.hasResource(this)) {
         return invocation.proceed();
       }
       long start = System.nanoTime();
       Object result = invocation.proceed();
       int rows = ((List<?>) result).size();
+      TransactionSynchronizationManager.bindResource(this, Boolean.TRUE);
       TransactionSynchronizationManager.registerSynchronization(
           new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
+              TransactionSynchronizationManager.unbindResourceIfPossible(LockHoldRecorder.this);
               holds.add(new LockHold(rows, (System.nanoTime() - start) / 1_000));
             }
           });

@@ -1,6 +1,7 @@
 package com.farmlink.grade;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.spy;
@@ -124,6 +125,44 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[GRD-02] 같은 청크의 한 회원이 잠근 뒤 대상이 아니게 되면 그 회원만 SKIPPED이고 나머지 회원은 등급이 바뀌어 이력과 알림이 생긴다")
+  void notTargetAfterLockIsSkippedWhileOthersInSameChunkChange() {
+    long secondId =
+        MemberFixture.insert(jdbc, passwordEncoder, "gri-second@farm.com", "USER", "ACTIVE");
+    completed(3);
+    completed(secondId, 3);
+    GradeService service =
+        serviceWithLockHook(() ->
+            runInOtherThread(
+                () -> jdbc.update("UPDATE member SET status = 'WITHDRAWN' WHERE id = ?", userId)));
+
+    List<GradeChangeResult> results = recalculate(service, List.of(userId, secondId));
+
+    assertThat(results)
+        .extracting(GradeChangeResult::memberId, GradeChangeResult::outcome)
+        .containsExactly(
+            tuple(userId, GradeChangeResult.Outcome.SKIPPED),
+            tuple(secondId, GradeChangeResult.Outcome.CHANGED));
+    assertThat(gradeCode(userId)).isEqualTo("SPROUT");
+    assertThat(autoHistoryCount(userId)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id = ?", Integer.class, userId))
+        .isZero();
+    assertThat(gradeCode(secondId)).isEqualTo("NORMAL");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM grade_history WHERE member_id = ? AND change_type = 'AUTO'",
+                Integer.class,
+                secondId))
+        .isEqualTo(1);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT type FROM notification WHERE member_id = ?", String.class, secondId))
+        .containsExactly("GRADE_UP");
+  }
+
+  @Test
   @DisplayName(
       "[GRD-02] 실적 집계가 끝나고 lockForUpdate를 부르기 직전에 그 회원의 노쇼가 커밋되면 첫 recalculateAll은 노쇼 전 실적의 등급이고 다음 실행은 노쇼를 센 등급이다 (ADR-094)")
   void noShowCommittedBeforeLockIsCountedByNextRecalculation() {
@@ -165,15 +204,23 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
   }
 
   private GradeChangeResult recalculate(GradeService service) {
+    return recalculate(service, List.of(userId)).getFirst();
+  }
+
+  private List<GradeChangeResult> recalculate(GradeService service, List<Long> ids) {
     List<GradePolicy> policies = gradeMapper.findPoliciesHighestFirst();
     return new TransactionTemplate(transactionManager)
-        .execute(
-            status -> service.recalculateAll(List.of(userId), targetDate, policies).getFirst());
+        .execute(status -> service.recalculateAll(ids, targetDate, policies));
   }
 
   private void completed(int count) {
+    completed(userId, count);
+  }
+
+  private void completed(long memberId, int count) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, jobId, userId, "COMPLETED", targetDate.atTime(10, 0));
+      ApplicationFixture.insertFinished(
+          jdbc, jobId, memberId, "COMPLETED", targetDate.atTime(10, 0));
     }
   }
 
@@ -197,7 +244,12 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
   }
 
   private String gradeCode() {
-    return jdbc.queryForObject("SELECT grade_code FROM member WHERE id = ?", String.class, userId);
+    return gradeCode(userId);
+  }
+
+  private String gradeCode(long memberId) {
+    return jdbc.queryForObject(
+        "SELECT grade_code FROM member WHERE id = ?", String.class, memberId);
   }
 
   private LocalDate lockedUntil() {
@@ -208,9 +260,13 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
   }
 
   private int autoHistoryCount() {
+    return autoHistoryCount(userId);
+  }
+
+  private int autoHistoryCount(long memberId) {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM grade_history WHERE member_id = ? AND change_type = 'AUTO'",
         Integer.class,
-        userId);
+        memberId);
   }
 }
