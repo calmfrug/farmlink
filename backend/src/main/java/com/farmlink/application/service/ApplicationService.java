@@ -317,14 +317,22 @@ public class ApplicationService {
         .forEach(a -> memberIds.add(a.getApplicantId()));
     memberService.lockForShare(memberIds);
     List<Long> workerIds = new ArrayList<>();
+    List<Long> appliedIds = new ArrayList<>();
+    List<JobApplication> accepted = new ArrayList<>();
     for (JobApplication application : mapper.findActiveByJobForUpdate(jobId)) {
       workerIds.add(application.getApplicantId());
       if (application.getStatus() == ApplicationStatus.ACCEPTED) {
-        cancelAccepted(
-            application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
+        accepted.add(application);
       } else {
-        mapper.cancel(application.getId(), CanceledBy.POSTER, canceledAt, reason);
+        appliedIds.add(application.getId());
       }
+    }
+    if (!appliedIds.isEmpty()) {
+      mapper.cancelLocked(appliedIds, CanceledBy.POSTER, canceledAt, reason);
+    }
+    for (JobApplication application : accepted) {
+      cancelAccepted(
+          application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
     }
     notificationService.notifyAll(workerIds, NotificationType.JOB_CANCELED, jobId, job.getTitle());
   }
@@ -425,7 +433,7 @@ public class ApplicationService {
       expired.add(application.getId());
     }
     if (!expired.isEmpty()) {
-      mapper.cancelLocked(expired, CanceledBy.SYSTEM, now);
+      mapper.cancelLocked(expired, CanceledBy.SYSTEM, now, null);
     }
     notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;
@@ -567,7 +575,7 @@ public class ApplicationService {
       }
     }
     if (!canceledIds.isEmpty()) {
-      mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now);
+      mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now, null);
     }
     return canceledIds.size();
   }

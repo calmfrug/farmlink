@@ -390,10 +390,8 @@ class JobOfferServiceTest {
     assertThat(canceled).isEqualTo(3);
     verify(mapper).findByIdsForUpdate(List.of(10L, 20L, 30L));
     verify(mapper, never()).findByIdForUpdate(any());
-    InOrder order = inOrder(mapper);
-    for (long id : List.of(10L, 20L, 30L)) {
-      order.verify(mapper).cancelBySystem(id, LocalDateTime.of(2031, 3, 10, 12, 0));
-    }
+    verify(mapper)
+        .cancelBySystemLocked(List.of(10L, 20L, 30L), LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
@@ -407,8 +405,8 @@ class JobOfferServiceTest {
     int canceled = service.cancelOfferedOfWorker(WORKER_ID);
 
     assertThat(canceled).isEqualTo(1);
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper, never()).cancelBySystem(eq(20L), any());
+    verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper, never()).cancelBySystemLocked(eq(List.of(20L)), any());
   }
 
   @Test
@@ -425,9 +423,7 @@ class JobOfferServiceTest {
     assertThat(canceled).isEqualTo(2);
     verify(mapper).findByIdsForUpdate(List.of(10L, 20L));
     verify(mapper, never()).findByIdForUpdate(any());
-    InOrder order = inOrder(mapper);
-    order.verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
-    order.verify(mapper).cancelBySystem(20L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystemLocked(List.of(10L, 20L), LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
@@ -440,7 +436,7 @@ class JobOfferServiceTest {
     int canceled = service.cancelOfferedByJob(JOB_ID);
 
     assertThat(canceled).isEqualTo(1);
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
@@ -462,7 +458,7 @@ class JobOfferServiceTest {
     int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
 
     assertThat(canceled).isEqualTo(1);
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
@@ -478,8 +474,7 @@ class JobOfferServiceTest {
     assertThat(canceled).isEqualTo(2);
     verify(mapper).findByIdsForUpdate(List.of(10L, 30L));
     verify(mapper, never()).findByIdForUpdate(any());
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper).cancelBySystem(30L, LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper).cancelBySystemLocked(List.of(10L, 30L), LocalDateTime.of(2031, 3, 10, 12, 0));
   }
 
   @Test
@@ -493,8 +488,22 @@ class JobOfferServiceTest {
     int canceled = service.cancelOfferedOfStartedJobs(List.of(JOB_ID));
 
     assertThat(canceled).isEqualTo(1);
-    verify(mapper).cancelBySystem(10L, LocalDateTime.of(2031, 3, 10, 12, 0));
-    verify(mapper, never()).cancelBySystem(eq(20L), any());
+    verify(mapper).cancelBySystemLocked(List.of(10L), LocalDateTime.of(2031, 3, 10, 12, 0));
+    verify(mapper, never()).cancelBySystemLocked(eq(List.of(20L)), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] (E-26) 잠근 제안이 모두 OFFERED가 아니면 일괄 취소 문을 부르지 않고 0건을 돌려준다")
+  void cancelOfferedSkipsLockedWriteWhenNoneOffered() {
+    when(mapper.findOfferedIdsOfWorker(WORKER_ID)).thenReturn(List.of(10L, 20L));
+    when(mapper.findByIdsForUpdate(List.of(10L, 20L)))
+        .thenReturn(
+            List.of(offerRow(10L, OfferStatus.ACCEPTED), offerRow(20L, OfferStatus.DECLINED)));
+
+    int canceled = service.cancelOfferedOfWorker(WORKER_ID);
+
+    assertThat(canceled).isZero();
+    verify(mapper, never()).cancelBySystemLocked(any(), any());
   }
 
   @Test

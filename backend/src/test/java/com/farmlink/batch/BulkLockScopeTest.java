@@ -170,13 +170,33 @@ class BulkLockScopeTest extends IntegrationTestBase {
     assertUpdateIgnoresUnrelatedRows(
         "job_application",
         ids,
-        targets -> applicationMapper.cancelLocked(targets, CanceledBy.SYSTEM, NOW));
+        targets -> applicationMapper.cancelLocked(targets, CanceledBy.SYSTEM, NOW, null));
     assertThat(
             jdbc.queryForList(
                 "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
                 String.class))
         .allMatch("CANCELED"::equals);
     assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] cancelBySystemLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
+  void cancelBySystemLockedIgnoresUnrelatedRows() throws SQLException {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids =
+        insertPosts(poster).stream()
+            .map(job -> JobOfferFixture.insert(jdbc, job, null, poster, worker, "OFFERED"))
+            .toList();
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_offer", ids, targets -> jobOfferMapper.cancelBySystemLocked(targets, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_offer WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
+                String.class))
+        .allMatch("CANCELED"::equals);
+    assertThat(statusOf("job_offer", ids.get(UNRELATED))).isEqualTo("OFFERED");
   }
 
   @Test
