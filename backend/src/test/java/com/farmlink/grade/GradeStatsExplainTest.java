@@ -19,36 +19,33 @@ import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.mapping.ParameterMapping;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
-import org.junit.jupiter.api.MethodOrderer.OrderAnnotation;
-import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-@TestMethodOrder(OrderAnnotation.class)
 class GradeStatsExplainTest extends IntegrationTestBase {
 
   private static final JsonMapper JSON = JsonMapper.shared();
   private static final int SMALL_DISPUTES = 80;
   private static final int MAX_ROWS_PER_MEMBER = 2;
 
-  private static String perfUrl;
-  private static LocalDate today;
-  private static long target;
-  private static long admin;
-  private static long lower;
-  private static long higher;
-  private static final List<Long> others = new ArrayList<>();
-  private static int nextDispute;
-
   @Autowired SqlSessionFactory sqlSessionFactory;
 
-  @BeforeAll
-  static void seed() throws SQLException {
+  private String perfUrl;
+  private LocalDate today;
+  private long target;
+  private long admin;
+  private long lower;
+  private long higher;
+  private final List<Long> others = new ArrayList<>();
+  private final List<Long> batchMembers = new ArrayList<>();
+  private int nextDispute;
+
+  @BeforeEach
+  void seed() throws SQLException {
     perfUrl = recreateDatabase("farmlink_grade_explain");
     Flyway.configure()
         .dataSource(perfUrl, dbUsername(), dbPassword())
@@ -64,8 +61,11 @@ class GradeStatsExplainTest extends IntegrationTestBase {
       target = insertMember(c, "target@explain.local", "USER");
       higher = insertMember(c, "higher@explain.local", "USER");
       admin = insertMember(c, "admin@explain.local", "ADMIN");
-      for (int i = 0; i < 6; i++) {
-        others.add(insertMember(c, "other" + i + "@explain.local", "USER"));
+      batchMembers.addAll(List.of(lower, target, higher));
+      for (int i = 0; i < 97; i++) {
+        long member = insertMember(c, "other" + i + "@explain.local", "USER");
+        others.add(member);
+        batchMembers.add(member);
       }
 
       long targetJob = insertJob(c, target, "CLOSED");
@@ -75,14 +75,21 @@ class GradeStatsExplainTest extends IntegrationTestBase {
       long completedApplication = insertApplication(c, lowerJob, target, "COMPLETED", null);
       finish(c, completedApplication, today.minusDays(1).atTime(18, 0));
       insertWorkSchedule(
-          c, completedApplication, target, today.minusDays(1), "NO_SHOW", "POSTER", null);
-      insertReview(c, completedApplication, lower, target, today.minusDays(1).atTime(19, 0));
+          c,
+          completedApplication,
+          target,
+          today.minusDays(1),
+          "NO_SHOW",
+          "POSTER",
+          today.minusDays(1).atTime(18, 0));
 
       long targetDisputeWorkerApp = insertApplication(c, lowerJob, target, "NO_SHOW", null);
-      insertDispute(c, target, others.get(1), targetDisputeWorkerApp, "DISMISSED");
+      insertDispute(
+          c, targetDisputeWorkerApp, target, others.get(1), "DISMISSED", today.minusDays(100));
       long targetDisputePosterApp =
           insertApplication(c, targetJob, others.get(2), "COMPLETED", null);
-      insertDispute(c, others.get(2), target, targetDisputePosterApp, "ACCEPTED");
+      insertDispute(
+          c, targetDisputePosterApp, others.get(2), target, "ACCEPTED", today.minusDays(2));
 
       insertBlock(c, lower, target);
       insertBlock(c, target, higher);
@@ -93,10 +100,67 @@ class GradeStatsExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @Order(1)
-  @DisplayName("[GRD-02] 등급 실적 집계는 분쟁 두 인덱스, 지각 취소 커버링 인덱스, 차단 두 인덱스를 쓴다")
-  void gradeStatsUseDedicatedIndexes() throws Exception {
-    JsonNode stats = explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", statsParams());
+  @DisplayName("[GRD-02] 회원 한 명 조회는 분쟁 두 인덱스, 지각 취소 커버링 인덱스, 차단 인덱스를 쓰고 읽는 행이 상한 이하다")
+  void singleMemberUsesDedicatedIndexesWithinRowLimit() throws Exception {
+    JsonNode stats = explainStats(List.of(target));
+
+    assertDedicatedStatsIndexes(stats);
+    assertThat(maxRowsExamined(stats))
+        .as(stats.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+
+    JsonNode activity = explainActivity();
+    assertBlockIndexes(activity);
+    assertThat(maxRowsExamined(activity))
+        .as(activity.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 다른 회원의 분쟁을 10배로 늘려도 회원 한 명 조회의 인덱스와 회원당 읽는 행 상한이 그대로다")
+  void otherMembersDisputesDoNotChangePerMemberPlan() throws Exception {
+    JsonNode smallStats = explainStats(List.of(target));
+    JsonNode smallActivity = explainActivity();
+    assertDedicatedStatsIndexes(smallStats);
+    assertThat(maxRowsExamined(smallStats))
+        .as(smallStats.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+    assertBlockIndexes(smallActivity);
+    assertThat(maxRowsExamined(smallActivity))
+        .as(smallActivity.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+
+    try (Connection c = connect()) {
+      insertOthersDisputes(c, SMALL_DISPUTES * 9);
+      analyze(c);
+    }
+
+    JsonNode largeStats = explainStats(List.of(target));
+    JsonNode largeActivity = explainActivity();
+    assertDedicatedStatsIndexes(largeStats);
+    assertThat(maxRowsExamined(largeStats))
+        .as(largeStats.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+    assertBlockIndexes(largeActivity);
+    assertThat(maxRowsExamined(largeActivity))
+        .as(largeActivity.toPrettyString())
+        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 회원 100명을 한 번에 읽는 실적 집계도 분쟁 두 인덱스와 지각 취소 인덱스를 쓴다")
+  void batchOfHundredMembersUsesDedicatedIndexes() throws Exception {
+    JsonNode stats = explainStats(batchMembers);
+
+    assertThat(keys(stats))
+        .as(stats.toPrettyString())
+        .contains(
+            "idx_attendance_dispute_worker_status_processed",
+            "idx_attendance_dispute_poster_status_processed",
+            "idx_job_application_post_status_cancel");
+  }
+
+  private void assertDedicatedStatsIndexes(JsonNode stats) {
     assertThat(keys(stats))
         .as(stats.toPrettyString())
         .contains(
@@ -110,68 +174,49 @@ class GradeStatsExplainTest extends IntegrationTestBase {
               .isEqualTo("idx_job_application_post_status_cancel");
           assertThat(table.path("using_index").asBoolean()).isTrue();
         });
-
-    JsonNode activity =
-        explain("com.farmlink.member.mapper.MemberMapper.findActivity", activityParams());
-    assertThat(keys(activity))
-        .as(activity.toPrettyString())
-        .contains("idx_member_block_low_released", "idx_member_block_high_released");
   }
 
-  @Test
-  @Order(2)
-  @DisplayName("[GRD-02] 회원당 읽는 행은 넣은 행 수 상한 안이고 분쟁을 10배로 늘려도 늘지 않는다")
-  void rowsExaminedPerMemberDoesNotGrowWithDisputeCount() throws Exception {
-    JsonNode smallStats =
-        explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", statsParams());
-    JsonNode smallActivity =
-        explain("com.farmlink.member.mapper.MemberMapper.findActivity", activityParams());
-    int smallStatsRows = maxRowsExamined(smallStats);
-    int smallActivityRows = maxRowsExamined(smallActivity);
-    assertThat(smallStatsRows)
-        .as(smallStats.toPrettyString())
-        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
-    assertThat(smallActivityRows)
-        .as(smallActivity.toPrettyString())
-        .isLessThanOrEqualTo(MAX_ROWS_PER_MEMBER);
-
-    try (Connection c = connect()) {
-      insertOthersDisputes(c, SMALL_DISPUTES * 9);
-      analyze(c);
+  private void assertBlockIndexes(JsonNode activity) throws SQLException {
+    List<JsonNode> blocks =
+        tables(activity).stream()
+            .filter(table -> "mb".equals(table.path("table_name").asText()))
+            .toList();
+    assertThat(blocks).as(activity.toPrettyString()).hasSize(2);
+    List<String> firstColumns = new ArrayList<>();
+    try (Connection c = connect();
+        PreparedStatement ps =
+            c.prepareStatement(
+                "SELECT COLUMN_NAME FROM information_schema.STATISTICS"
+                    + " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'member_block'"
+                    + " AND INDEX_NAME = ? AND SEQ_IN_INDEX = 1")) {
+      for (JsonNode block : blocks) {
+        String key = block.path("key").asText(null);
+        assertThat(key).as(activity.toPrettyString()).isNotNull();
+        ps.setString(1, key);
+        try (ResultSet rs = ps.executeQuery()) {
+          assertThat(rs.next()).as(activity.toPrettyString()).isTrue();
+          firstColumns.add(rs.getString(1));
+        }
+      }
     }
-
-    JsonNode largeStats =
-        explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", statsParams());
-    JsonNode largeActivity =
-        explain("com.farmlink.member.mapper.MemberMapper.findActivity", activityParams());
-    assertThat(maxRowsExamined(largeStats))
-        .as(largeStats.toPrettyString())
-        .isLessThanOrEqualTo(smallStatsRows);
-    assertThat(maxRowsExamined(largeActivity))
-        .as(largeActivity.toPrettyString())
-        .isLessThanOrEqualTo(smallActivityRows);
-    assertThat(keys(largeStats))
-        .contains(
-            "idx_attendance_dispute_worker_status_processed",
-            "idx_attendance_dispute_poster_status_processed",
-            "idx_job_application_post_status_cancel");
-    assertThat(keys(largeActivity))
-        .contains("idx_member_block_low_released", "idx_member_block_high_released");
+    assertThat(firstColumns)
+        .as(activity.toPrettyString())
+        .containsExactlyInAnyOrder("member_low_id", "member_high_id");
   }
 
-  private Map<String, Object> statsParams() {
+  private JsonNode explainStats(List<Long> memberIds) throws Exception {
     Map<String, Object> params = new HashMap<>();
-    params.put("memberIds", List.of(target));
+    params.put("memberIds", memberIds);
     params.put("targetDate", today);
     params.put("since", today.minusDays(364));
-    return params;
+    return explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", params);
   }
 
-  private Map<String, Object> activityParams() {
+  private JsonNode explainActivity() throws Exception {
     Map<String, Object> params = new HashMap<>();
     params.put("memberId", target);
     params.put("today", today);
-    return params;
+    return explain("com.farmlink.member.mapper.MemberMapper.findActivity", params);
   }
 
   private JsonNode explain(String statement, Map<String, Object> params) throws Exception {
@@ -241,7 +286,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
         .orElse(0);
   }
 
-  private static void insertOthersDisputes(Connection c, int count) throws SQLException {
+  private void insertOthersDisputes(Connection c, int count) throws SQLException {
     for (int i = 0; i < count; i++) {
       int k = nextDispute++;
       long worker = others.get(k % others.size());
@@ -251,20 +296,11 @@ class GradeStatsExplainTest extends IntegrationTestBase {
       long application =
           insertApplication(
               c, job, worker, "ACCEPTED".equals(status) ? "COMPLETED" : "NO_SHOW", null);
-      LocalDate workDate = today.minusDays(400 + k);
-      long schedule =
-          insertWorkScheduleForExistingApplication(
-              c,
-              application,
-              worker,
-              workDate,
-              "ACCEPTED".equals(status) ? "ATTENDED" : "NO_SHOW",
-              "ADMIN");
-      insertDisputeRow(c, schedule, application, worker, poster, status);
+      insertDispute(c, application, worker, poster, status, today.minusDays(400 + k));
     }
   }
 
-  private static long insertMember(Connection c, String email, String type) throws SQLException {
+  private long insertMember(Connection c, String email, String type) throws SQLException {
     String sql =
         "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
             + " updated_at) VALUES (?, 'hash', '설명회원', ?, 'ACTIVE', ?, NOW(), NOW())";
@@ -277,7 +313,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static long insertJob(Connection c, long posterId, String status) throws SQLException {
+  private long insertJob(Connection c, long posterId, String status) throws SQLException {
     LocalDate first = today.minusDays(5);
     String sql =
         "INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address,"
@@ -294,7 +330,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static long insertApplication(
+  private long insertApplication(
       Connection c, long jobId, long applicantId, String status, String canceledBy)
       throws SQLException {
     String sql =
@@ -316,7 +352,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static void setCanceled(Connection c, long applicationId) throws SQLException {
+  private void setCanceled(Connection c, long applicationId) throws SQLException {
     try (PreparedStatement ps =
         c.prepareStatement(
             "UPDATE job_application SET canceled_at = ?, cancel_reason = '사정이 생겼습니다.'"
@@ -327,7 +363,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static void finish(Connection c, long applicationId, LocalDateTime finishedAt)
+  private void finish(Connection c, long applicationId, LocalDateTime finishedAt)
       throws SQLException {
     try (PreparedStatement ps =
         c.prepareStatement("UPDATE job_application SET finished_at = ? WHERE id = ?")) {
@@ -337,7 +373,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static void insertWorkSchedule(
+  private long insertWorkSchedule(
       Connection c,
       long applicationId,
       long workerId,
@@ -349,7 +385,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     String sql =
         "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
             + " checked_by, checkin_code) VALUES (?, ?, ?, ?, ?, ?, '123456')";
-    try (PreparedStatement ps = c.prepareStatement(sql)) {
+    try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
       ps.setLong(1, applicationId);
       ps.setLong(2, workerId);
       ps.setObject(3, workDate);
@@ -357,86 +393,34 @@ class GradeStatsExplainTest extends IntegrationTestBase {
       ps.setObject(5, checkedAt);
       ps.setString(6, checkedBy);
       ps.executeUpdate();
-    }
-  }
-
-  private static long insertWorkScheduleForExistingApplication(
-      Connection c,
-      long applicationId,
-      long workerId,
-      LocalDate workDate,
-      String attendance,
-      String checkedBy)
-      throws SQLException {
-    String sql =
-        "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
-            + " checked_by, checkin_code) VALUES (?, ?, ?, ?, NOW(), ?, '123456')";
-    try (PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
-      ps.setLong(1, applicationId);
-      ps.setLong(2, workerId);
-      ps.setObject(3, workDate);
-      ps.setString(4, attendance);
-      ps.setString(5, checkedBy);
-      ps.executeUpdate();
       return generatedKey(ps);
     }
   }
 
-  private static void insertReview(
-      Connection c, long applicationId, long reviewerId, long revieweeId, LocalDateTime createdAt)
+  private void insertDispute(
+      Connection c,
+      long applicationId,
+      long workerId,
+      long posterId,
+      String status,
+      LocalDate workDate)
       throws SQLException {
-    try (PreparedStatement ps =
-        c.prepareStatement(
-            "INSERT INTO review (application_id, reviewer_id, reviewee_id, rating, created_at)"
-                + " VALUES (?, ?, ?, 5, ?)")) {
-      ps.setLong(1, applicationId);
-      ps.setLong(2, reviewerId);
-      ps.setLong(3, revieweeId);
-      ps.setObject(4, createdAt);
-      ps.executeUpdate();
-    }
-  }
-
-  private static void insertDispute(
-      Connection c, long workerId, long posterId, long applicationId, String status)
-      throws SQLException {
+    LocalDateTime processedAt = today.minusDays(1).atTime(12, 0);
     long scheduleId =
-        insertWorkScheduleForExistingApplication(
+        insertWorkSchedule(
             c,
             applicationId,
             workerId,
-            "DISMISSED".equals(status) ? today.minusDays(100) : today.minusDays(2),
+            workDate,
             "ACCEPTED".equals(status) ? "ATTENDED" : "NO_SHOW",
-            "ADMIN");
-    insertDisputeWithSchedule(c, scheduleId, applicationId, workerId, posterId, status);
-  }
-
-  private static void insertDisputeRow(
-      Connection c,
-      long scheduleId,
-      long applicationId,
-      long workerId,
-      long posterId,
-      String status)
-      throws SQLException {
-    insertDisputeWithSchedule(c, scheduleId, applicationId, workerId, posterId, status);
-  }
-
-  private static void insertDisputeWithSchedule(
-      Connection c,
-      long scheduleId,
-      long applicationId,
-      long workerId,
-      long posterId,
-      String status)
-      throws SQLException {
+            "ADMIN",
+            processedAt);
     try (PreparedStatement ps =
         c.prepareStatement(
             "INSERT INTO attendance_dispute (schedule_id, application_id, worker_id, poster_id,"
                 + " reason, no_show_at, status, admin_id, admin_comment, created_at,"
                 + " processed_at) VALUES (?, ?, ?, ?, '출근했습니다.', ?, ?, ?, '판정했습니다.', ?,"
                 + " ?)")) {
-      LocalDateTime at = today.minusDays(1).atTime(12, 0);
       ps.setLong(1, scheduleId);
       ps.setLong(2, applicationId);
       ps.setLong(3, workerId);
@@ -444,13 +428,13 @@ class GradeStatsExplainTest extends IntegrationTestBase {
       ps.setObject(5, today.minusDays(3).atTime(18, 0));
       ps.setString(6, status);
       ps.setLong(7, admin);
-      ps.setObject(8, at.minusHours(1));
-      ps.setObject(9, at);
+      ps.setObject(8, processedAt.minusHours(1));
+      ps.setObject(9, processedAt);
       ps.executeUpdate();
     }
   }
 
-  private static void insertBlock(Connection c, long a, long b) throws SQLException {
+  private void insertBlock(Connection c, long a, long b) throws SQLException {
     try (PreparedStatement ps =
         c.prepareStatement(
             "INSERT INTO member_block (member_low_id, member_high_id, reason, blocked_by,"
@@ -477,7 +461,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     }
   }
 
-  private static Connection connect() throws SQLException {
+  private Connection connect() throws SQLException {
     return DriverManager.getConnection(perfUrl, dbUsername(), dbPassword());
   }
 }

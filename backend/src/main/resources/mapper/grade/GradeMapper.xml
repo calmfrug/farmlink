@@ -23,8 +23,7 @@
 
   <sql id="posterLateCancelCount90dOf">
     (SELECT COUNT(*) FROM job_post jp
-     STRAIGHT_JOIN job_application ja FORCE INDEX (idx_job_application_post_status_cancel)
-       ON ja.job_post_id = jp.id
+     JOIN job_application ja ON ja.job_post_id = jp.id
      WHERE jp.poster_id = ${memberId} AND ja.status = 'CANCELED' AND ja.canceled_by = 'POSTER'
        AND ja.accepted_at IS NOT NULL
        AND ja.canceled_at &gt;= DATE_SUB(jp.first_work_date, INTERVAL 1 DAY)
