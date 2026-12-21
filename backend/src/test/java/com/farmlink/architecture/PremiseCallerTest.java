@@ -37,6 +37,11 @@ class PremiseCallerTest {
               "createFor",
               Set.of(APP),
               "SettlementService#createFor를 부르는 곳은 ApplicationService뿐"),
+          new Premise(
+              "com.farmlink.settlement.service.SettlementService",
+              "createForAll",
+              Set.of(APP),
+              "SettlementService#createForAll을 부르는 곳은 ApplicationService뿐"),
           new Premise(APP_MAPPER, "insert", Set.of(APP), "지원 INSERT는 job_post FOR UPDATE 잠금 안에서만"),
           new Premise(APP_MAPPER, "cancel", Set.of(APP), "지원 상태 UPDATE(cancel·reject)는 잠근 서비스만"),
           new Premise(APP_MAPPER, "reject", Set.of(APP), "지원 상태 UPDATE(cancel·reject)는 잠근 서비스만"));
