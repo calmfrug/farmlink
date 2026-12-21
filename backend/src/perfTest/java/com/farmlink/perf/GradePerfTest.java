@@ -152,6 +152,11 @@ class GradePerfTest {
         for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
           ScriptUtils.executeSqlScript(c, new ClassPathResource(script));
         }
+        int disputes = Integer.parseInt(System.getenv().getOrDefault("PERF_DISPUTES", "3000"));
+        try (Statement s = c.createStatement()) {
+          s.execute("SET @disputes = " + disputes);
+        }
+        ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/grade_penalty.sql"));
       }
       LocalDate target = LocalDate.now().minusDays(1);
       out.append("label ").append(label).append(" targetDate ").append(target).append('\n');

@@ -22,8 +22,8 @@
   </select>
 
   <sql id="posterLateCancelCount90dOf">
-    (SELECT COUNT(*) FROM job_application ja
-     JOIN job_post jp ON jp.id = ja.job_post_id
+    (SELECT COUNT(*) FROM job_post jp
+     JOIN job_application ja ON ja.job_post_id = jp.id
      WHERE jp.poster_id = ${memberId} AND ja.status = 'CANCELED' AND ja.canceled_by = 'POSTER'
        AND ja.accepted_at IS NOT NULL
        AND ja.canceled_at &gt;= DATE_SUB(jp.first_work_date, INTERVAL 1 DAY)
@@ -31,10 +31,16 @@
        AND ja.canceled_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
 
-  <sql id="lostDisputeCount90dOf">
+  <sql id="workerDismissedDisputeCount90dOf">
     (SELECT COUNT(*) FROM attendance_dispute ad
-     WHERE ((ad.worker_id = ${memberId} AND ad.status = 'DISMISSED')
-         OR (ad.poster_id = ${memberId} AND ad.status = 'ACCEPTED'))
+     WHERE ad.worker_id = ${memberId} AND ad.status = 'DISMISSED'
+       AND ad.processed_at &gt;= DATE_SUB(#{today}, INTERVAL 89 DAY)
+       AND ad.processed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
+  </sql>
+
+  <sql id="posterAcceptedDisputeCount90dOf">
+    (SELECT COUNT(*) FROM attendance_dispute ad
+     WHERE ad.poster_id = ${memberId} AND ad.status = 'ACCEPTED'
        AND ad.processed_at &gt;= DATE_SUB(#{today}, INTERVAL 89 DAY)
        AND ad.processed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY))
   </sql>
@@ -48,7 +54,8 @@
             + <include refid="com.farmlink.member.mapper.MemberMapper.completedAsPosterSince"><property name="memberId" value="m.id"/><property name="since" value="#{since}"/></include>) AS completed_count,
            (<include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="m.id"/></include>
             + <include refid="posterLateCancelCount90dOf"><property name="memberId" value="m.id"/></include>
-            + <include refid="lostDisputeCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
+            + <include refid="workerDismissedDisputeCount90dOf"><property name="memberId" value="m.id"/></include>
+            + <include refid="posterAcceptedDisputeCount90dOf"><property name="memberId" value="m.id"/></include>) AS penalty
     FROM member m
     WHERE m.id IN <foreach collection="memberIds" item="id" open="(" separator="," close=")">#{id}</foreach>
   </select>
