@@ -4,7 +4,7 @@ SET @disputes = COALESCE(@disputes, 3000);
 
 CREATE TEMPORARY TABLE tmp_late_cancel (
     rn              INT      PRIMARY KEY,
-    application_id  BIGINT   NOT NULL,
+    application_id  BIGINT   NOT NULL UNIQUE,
     job_post_id     BIGINT   NOT NULL,
     first_work_date DATE     NOT NULL,
     canceled_at     DATETIME NOT NULL
@@ -13,24 +13,11 @@ CREATE TEMPORARY TABLE tmp_late_cancel (
 INSERT INTO tmp_late_cancel
     (rn, application_id, job_post_id, first_work_date, canceled_at)
 SELECT rn, application_id, job_post_id, first_work_date,
-       TIMESTAMP(first_work_date) - INTERVAL 1 DAY + INTERVAL 10 HOUR
-FROM (
-    SELECT ROW_NUMBER() OVER (ORDER BY a.id) AS rn,
-           a.id AS application_id, a.job_post_id, j.first_work_date
-    FROM job_application a
-    JOIN job_post j ON j.id = a.job_post_id
-    WHERE a.status = 'ACCEPTED'
-      AND a.accepted_at IS NOT NULL
-      AND j.status = 'CLOSED'
-      AND j.first_work_date BETWEEN @cutoff AND CURDATE()
-) ranked
-WHERE rn <= 80;
-
-INSERT INTO tmp_late_cancel
-    (rn, application_id, job_post_id, first_work_date, canceled_at)
-SELECT rn + 80, application_id, job_post_id, first_work_date,
-       GREATEST(accepted_at + INTERVAL 10 MINUTE,
-                TIMESTAMP(first_work_date) - INTERVAL 2 DAY + INTERVAL 10 HOUR)
+       CASE WHEN rn <= 80
+            THEN TIMESTAMP(first_work_date) - INTERVAL 1 DAY + INTERVAL 10 HOUR
+            ELSE GREATEST(accepted_at + INTERVAL 10 MINUTE,
+                          TIMESTAMP(first_work_date) - INTERVAL 2 DAY + INTERVAL 10 HOUR)
+       END
 FROM (
     SELECT ROW_NUMBER() OVER (ORDER BY a.id) AS rn,
            a.id AS application_id, a.job_post_id, j.first_work_date, a.accepted_at
@@ -43,7 +30,7 @@ FROM (
       AND a.accepted_at <= TIMESTAMP(j.first_work_date) - INTERVAL 1 DAY
           - INTERVAL 20 MINUTE
 ) ranked
-WHERE rn <= 80;
+WHERE rn <= 160;
 
 UPDATE job_application a
 JOIN tmp_late_cancel t ON t.application_id = a.id
