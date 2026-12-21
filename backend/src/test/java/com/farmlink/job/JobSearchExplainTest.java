@@ -203,7 +203,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("1만 건 시드에서 검색 목록 쿼리는 안쪽 파생 테이블에서 j와 m만 조인하고 바깥 j는 기본키로 붙는다 (ADR-095)")
+  @DisplayName("1만 건 시드에서 검색 목록 쿼리는 안쪽 파생 테이블에서 j와 m만 조인하고 바깥은 j를 기본키로 붙여 다시 정렬한다 (ADR-095)")
   void listPicksPageFirstThenJoinsCodesAndMember() throws SQLException {
     List<List<Map<String, Object>>> plans = new ArrayList<>();
     plans.add(explain("search", listParams(null, null, null)));
@@ -223,6 +223,11 @@ class JobSearchExplainTest extends IntegrationTestBase {
           .as(plan.toString())
           .containsEntry("type", "eq_ref")
           .containsEntry("key", "PRIMARY");
+      assertThat(plan)
+          .as(plan.toString())
+          .anyMatch(row ->
+              "PRIMARY".equals(row.get("select_type"))
+                  && String.valueOf(row.get("Extra")).contains("Using filesort"));
     }
   }
 
