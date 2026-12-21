@@ -34,7 +34,7 @@ public interface JobOfferMapper {
 
   int declineByWorker(@Param("id") Long id, @Param("now") LocalDateTime now);
 
-  int cancelBySystem(@Param("id") Long id, @Param("now") LocalDateTime now);
+  void cancelBySystemLocked(@Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
 
   List<Long> findOfferedIdsOfWorker(@Param("workerId") Long workerId);
 

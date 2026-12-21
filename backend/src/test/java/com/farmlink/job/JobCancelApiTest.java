@@ -73,6 +73,8 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
     long applied1 = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
     long applied2 = ApplicationFixture.insert(jdbc, jobId, worker2Id, "APPLIED");
     long accepted = accepted(jobId, worker3Id, today.plusDays(2), today.plusDays(3));
+    long otherJob = job("OPEN", 1, today.plusDays(2), today.plusDays(3));
+    long otherApplied = ApplicationFixture.insert(jdbc, otherJob, workerId, "APPLIED");
 
     cancel(jobId, poster, BODY)
         .andExpect(status().isOk())
@@ -91,6 +93,13 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
     assertThat(jobRow(jobId))
         .containsEntry("status", "CANCELED")
         .containsEntry("cancel_reason", REASON);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT status, canceled_by, cancel_reason FROM job_application WHERE id = ?",
+                otherApplied))
+        .containsEntry("status", "APPLIED")
+        .containsEntry("canceled_by", null)
+        .containsEntry("cancel_reason", null);
   }
 
   @Test

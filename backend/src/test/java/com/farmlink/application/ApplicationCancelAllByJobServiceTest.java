@@ -21,6 +21,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
@@ -51,13 +52,14 @@ class ApplicationCancelAllByJobServiceTest {
   private final ApplicationMapper mapper = mock(ApplicationMapper.class);
   private final JobService jobService = mock(JobService.class);
   private final MemberService memberService = mock(MemberService.class);
+  private final NotificationService notificationService = mock(NotificationService.class);
   private final ApplicationService service =
       new ApplicationService(
           mapper,
           jobService,
           memberService,
           mock(SettlementService.class),
-          mock(NotificationService.class),
+          notificationService,
           mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of())
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
@@ -94,7 +96,7 @@ class ApplicationCancelAllByJobServiceTest {
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(memberService).lockForShare(java.util.Set.of(POSTER_ID, 21L));
     order.verify(mapper).findActiveByJobForUpdate(JOB_ID);
-    order.verify(mapper).cancel(11L, CanceledBy.POSTER, NOW, REASON);
+    order.verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, NOW, REASON);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(mapper).lockPendingScheduleIds(12L);
     order.verify(mapper).attendPendingBefore(12L, TODAY, NOW);
@@ -133,7 +135,7 @@ class ApplicationCancelAllByJobServiceTest {
     new JobCanceledListener(lateService)
         .onJobCanceled(new JobCanceledEvent(JOB_ID, beforeMidnight, REASON));
 
-    verify(mapper).cancel(11L, CanceledBy.POSTER, beforeMidnight, REASON);
+    verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, beforeMidnight, REASON);
     verify(mapper).cancel(12L, CanceledBy.POSTER, beforeMidnight, REASON);
     verify(mapper).attendPendingBefore(12L, TODAY, beforeMidnight);
     verify(mapper).deletePendingFrom(12L, TODAY);
@@ -148,10 +150,53 @@ class ApplicationCancelAllByJobServiceTest {
 
     service.cancelAllByJob(JOB_ID, NOW, REASON);
 
-    verify(mapper).cancel(11L, CanceledBy.POSTER, NOW, REASON);
+    verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, NOW, REASON);
+    verify(mapper, never()).cancel(any(), any(), any(), any());
     verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
     verify(jobService, never()).decreaseAccepted(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-05] APPLIED 여러 건과 ACCEPTED가 섞이면 APPLIED는 한 문장으로 한 번, ACCEPTED는 한 건씩 취소하고 알림 작업자 목록은 지원 id 순서다")
+  void cancelsAppliedInOneStatementAndAcceptedOneByOne() {
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
+    stubActive(
+        List.of(
+            application(11, 31, ApplicationStatus.APPLIED),
+            application(12, 22, ApplicationStatus.ACCEPTED),
+            application(13, 32, ApplicationStatus.APPLIED),
+            application(14, 21, ApplicationStatus.ACCEPTED)));
+
+    service.cancelAllByJob(JOB_ID, NOW, REASON);
+
+    verify(mapper, times(1)).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
+    verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
+    verify(mapper).cancel(14L, CanceledBy.POSTER, NOW, REASON);
+    verify(mapper, never()).cancel(11L, CanceledBy.POSTER, NOW, REASON);
+    verify(mapper, never()).cancel(13L, CanceledBy.POSTER, NOW, REASON);
+    verify(notificationService)
+        .notifyAll(List.of(31L, 22L, 32L, 21L), NotificationType.JOB_CANCELED, JOB_ID, null);
+    InOrder order = inOrder(mapper);
+    order.verify(mapper).findActiveByJobForUpdate(JOB_ID);
+    order.verify(mapper).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
+    order.verify(mapper).lockPendingScheduleIds(12L);
+    order.verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
+    order.verify(mapper).lockPendingScheduleIds(14L);
+    order.verify(mapper).cancel(14L, CanceledBy.POSTER, NOW, REASON);
+  }
+
+  @Test
+  @DisplayName("[JOB-05] 취소할 APPLIED 지원이 없으면 APPLIED 일괄 취소 문을 부르지 않는다")
+  void doesNotCallCancelLockedWithoutApplied() {
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
+    stubActive(List.of(application(12, 21, ApplicationStatus.ACCEPTED)));
+
+    service.cancelAllByJob(JOB_ID, NOW, REASON);
+
+    verify(mapper, never()).cancelLocked(any(), any(), any(), any());
+    verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
   }
 
   private void stubActive(List<JobApplication> active) {

@@ -37,6 +37,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -256,14 +257,16 @@ public class JobOfferService {
     if (targetIds.isEmpty()) {
       return 0;
     }
-    int canceled = 0;
+    List<Long> canceledIds = new ArrayList<>();
     for (JobOffer offer : mapper.findByIdsForUpdate(List.copyOf(targetIds))) {
       if (offer.getStatus() == OfferStatus.OFFERED) {
-        mapper.cancelBySystem(offer.getId(), now);
-        canceled++;
+        canceledIds.add(offer.getId());
       }
     }
-    return canceled;
+    if (!canceledIds.isEmpty()) {
+      mapper.cancelBySystemLocked(canceledIds, now);
+    }
+    return canceledIds.size();
   }
 
   private JobOffer findOwnOffer(Long offerId, Long workerId) {

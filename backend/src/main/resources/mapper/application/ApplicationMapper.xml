@@ -217,7 +217,7 @@
   <update id="cancelLocked">
     UPDATE job_application FORCE INDEX (PRIMARY)
     SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
-        cancel_reason = NULL
+        cancel_reason = #{reason}
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
   </update>

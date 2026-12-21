@@ -77,7 +77,8 @@ public interface ApplicationMapper {
   void cancelLocked(
       @Param("ids") Collection<Long> ids,
       @Param("canceledBy") CanceledBy canceledBy,
-      @Param("canceledAt") LocalDateTime canceledAt);
+      @Param("canceledAt") LocalDateTime canceledAt,
+      @Param("reason") String reason);
 
   void reject(
       @Param("id") Long id,
