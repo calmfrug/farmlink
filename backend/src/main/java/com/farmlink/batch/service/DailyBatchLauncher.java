@@ -118,7 +118,7 @@ public class DailyBatchLauncher {
                     toOffset(row.endTime()),
                     steps.getOrDefault(row.id(), List.of())))
             .toList();
-    return PageResponse.of(content, page, mapper.countExecutions(JOB_NAME));
+    return PageResponse.of(content, page, () -> mapper.countExecutions(JOB_NAME));
   }
 
   private JobParameters parametersFor(LocalDate targetDate, long rerun) {

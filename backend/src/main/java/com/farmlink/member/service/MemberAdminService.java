@@ -91,7 +91,7 @@ public class MemberAdminService {
             .map(member -> toDetail(member, null, true))
             .toList();
     return PageResponse.of(
-        content, page, mapper.countSearch(request, keywords.name(), keywords.email()));
+        content, page, () -> mapper.countSearch(request, keywords.name(), keywords.email()));
   }
 
   @Transactional(readOnly = true)
@@ -286,7 +286,7 @@ public class MemberAdminService {
         historyMapper.findByMemberId(memberId, page.size(), page.offset()).stream()
             .map(this::toHistoryItem)
             .toList();
-    return PageResponse.of(content, page, historyMapper.countByMemberId(memberId));
+    return PageResponse.of(content, page, () -> historyMapper.countByMemberId(memberId));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

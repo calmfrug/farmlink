@@ -136,7 +136,7 @@ public class FavoriteWorkerService {
         mapper.findRows(posterId, today, page.size(), page.offset()).stream()
             .map(this::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countRows(posterId));
+    return PageResponse.of(content, page, () -> mapper.countRows(posterId));
   }
 
   private FavoriteWorkerItem toItem(FavoriteWorkerRow row) {

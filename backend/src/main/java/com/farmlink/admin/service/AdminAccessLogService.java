@@ -44,7 +44,7 @@ public class AdminAccessLogService {
         mapper.findRows(request, page.size(), page.offset()).stream()
             .map(AdminAccessLogService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countRows(request));
+    return PageResponse.of(content, page, () -> mapper.countRows(request));
   }
 
   private static AccessLogItem toItem(AdminAccessLogRow row) {

@@ -48,7 +48,7 @@ public class BlockService implements MemberBlockPolicy {
         mapper.search(request, page.size(), page.offset()).stream()
             .map(BlockService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countSearch(request));
+    return PageResponse.of(content, page, () -> mapper.countSearch(request));
   }
 
   @Transactional

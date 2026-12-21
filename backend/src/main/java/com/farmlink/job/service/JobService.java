@@ -185,7 +185,7 @@ public class JobService {
     jobIdsWithApplication.addAll(reportChecker.jobIdsWithReport(jobIds));
     List<JobSummary> content =
         rows.stream().map(row -> converter.toMineSummary(row, jobIdsWithApplication)).toList();
-    return PageResponse.of(content, page, mapper.countMine(posterId, status));
+    return PageResponse.of(content, page, () -> mapper.countMine(posterId, status));
   }
 
   @Transactional(readOnly = true)
@@ -218,19 +218,21 @@ public class JobService {
             .stream()
             .map(converter::toSearchSummary)
             .toList();
-    long total =
-        mapper.countSearch(
-            likeKeyword,
-            searchType,
-            request.regionCode(),
-            request.cropCode(),
-            request.workTypeCode(),
-            request.dateFrom(),
-            request.dateTo(),
-            request.minWage(),
-            viewerId,
-            location);
-    return PageResponse.of(content, page, total);
+    return PageResponse.of(
+        content,
+        page,
+        () ->
+            mapper.countSearch(
+                likeKeyword,
+                searchType,
+                request.regionCode(),
+                request.cropCode(),
+                request.workTypeCode(),
+                request.dateFrom(),
+                request.dateTo(),
+                request.minWage(),
+                viewerId,
+                location));
   }
 
   @Transactional(readOnly = true)
@@ -244,7 +246,7 @@ public class JobService {
             .stream()
             .map(converter::toAdminSummary)
             .toList();
-    return PageResponse.of(content, page, mapper.countForAdmin(status, likeKeyword, blinded));
+    return PageResponse.of(content, page, () -> mapper.countForAdmin(status, likeKeyword, blinded));
   }
 
   @Transactional

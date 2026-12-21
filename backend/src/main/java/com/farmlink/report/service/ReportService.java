@@ -167,7 +167,7 @@ public class ReportService {
         mapper.findRowsByReporter(reporterId, page.size(), page.offset()).stream()
             .map(this::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countByReporter(reporterId));
+    return PageResponse.of(content, page, () -> mapper.countByReporter(reporterId));
   }
 
   @Transactional(readOnly = true)
@@ -179,7 +179,7 @@ public class ReportService {
         mapper.search(request, fromAt, toAt, page.size(), page.offset()).stream()
             .map(this::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countSearch(request, fromAt, toAt));
+    return PageResponse.of(content, page, () -> mapper.countSearch(request, fromAt, toAt));
   }
 
   @Transactional(readOnly = true)

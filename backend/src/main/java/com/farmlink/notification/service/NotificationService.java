@@ -170,7 +170,7 @@ public class NotificationService {
         mapper.findByMember(memberId, page.size(), page.offset()).stream()
             .map(NotificationService::toItem)
             .toList();
-    return PageResponse.of(content, page, mapper.countByMember(memberId));
+    return PageResponse.of(content, page, () -> mapper.countByMember(memberId));
   }
 
   @Transactional(readOnly = true)
