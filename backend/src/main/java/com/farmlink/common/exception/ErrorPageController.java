@@ -27,15 +27,21 @@ public class ErrorPageController implements ErrorController {
   @RequestMapping("/error")
   ResponseEntity<ErrorResponse> error(HttpServletRequest request) {
     Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
+    int statusCode = status instanceof Integer i ? i : 500;
+    Object cause = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
     ErrorCode code =
-        switch (status instanceof Integer i ? i : 500) {
+        switch (statusCode) {
           case 400 -> ErrorCode.INVALID_INPUT;
           case 413 -> ErrorCode.PAYLOAD_TOO_LARGE;
-          default -> ErrorCode.INTERNAL_ERROR;
+          default ->
+              statusCode == 500
+                      && cause instanceof Throwable t
+                      && TransientConnectionFailure.matches(t)
+                  ? ErrorCode.SERVICE_UNAVAILABLE
+                  : ErrorCode.INTERNAL_ERROR;
         };
-    Object cause = request.getAttribute(RequestDispatcher.ERROR_EXCEPTION);
     String type = cause instanceof Throwable t ? t.getClass().getName() : "-";
-    if (code == ErrorCode.INTERNAL_ERROR) {
+    if (code == ErrorCode.INTERNAL_ERROR || code == ErrorCode.SERVICE_UNAVAILABLE) {
       log.error("ERROR 디스패치 status={} type={}", status, type);
     } else {
       log.warn("ERROR 디스패치 status={} type={}", status, type);
