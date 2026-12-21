@@ -2,6 +2,7 @@ package com.farmlink.common.dto;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.function.LongSupplier;
 import org.junit.jupiter.api.DisplayName;
@@ -18,11 +19,12 @@ class PageRequestUnitTest {
   @Test
   @DisplayName("전체 41건과 size 20이면 totalPages 3, totalElements 41이고 page·size는 요청 값이다")
   void totalPages() {
-    PageResponse<String> r = PageResponse.of(List.of("a"), new PageRequest(2, 20), mustNotCount());
+    PageResponse<String> r =
+        PageResponse.of(Collections.nCopies(20, "a"), new PageRequest(1, 20), () -> 41L);
 
     assertThat(r.totalPages()).isEqualTo(3);
     assertThat(r.totalElements()).isEqualTo(41);
-    assertThat(r.page()).isEqualTo(2);
+    assertThat(r.page()).isEqualTo(1);
     assertThat(r.size()).isEqualTo(20);
   }
 

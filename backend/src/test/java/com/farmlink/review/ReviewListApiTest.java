@@ -69,6 +69,20 @@ class ReviewListApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[REV-01] 첫 쪽이 가득 차면 받은 평가 건수는 받은 회원 조건을 적용한 수다")
+  void listCountAppliesReviewee() throws Exception {
+    reviewReceived(workerId, 4, LocalDateTime.of(2031, 3, 1, 9, 0));
+    reviewReceived(workerId, 5, LocalDateTime.of(2031, 3, 2, 9, 0));
+    reviewReceived(posterId, 3, LocalDateTime.of(2031, 3, 3, 9, 0));
+
+    mockMvc
+        .perform(get("/api/members/{id}/reviews", workerId).param("size", "1").session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[REV-01] 받은 평가는 요청한 회원의 것만 준다")
   void onlyReceivedByTarget() throws Exception {
     reviewReceived(workerId, 3, LocalDateTime.of(2031, 3, 1, 9, 0));

@@ -88,6 +88,20 @@ class BlockAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-07] 첫 쪽이 가득 차면 차단 건수는 memberId와 active 조건을 함께 적용한 수다")
+  void listCountAppliesMemberAndActive() throws Exception {
+    BlockFixture.active(jdbc, aId, bId, adminId, at(2031, 3, 10));
+    BlockFixture.active(jdbc, aId, cId, adminId, at(2031, 3, 20));
+    BlockFixture.active(jdbc, bId, dId, adminId, at(2031, 3, 15));
+    BlockFixture.released(jdbc, aId, dId, adminId, at(2031, 3, 25));
+
+    search(Map.of("memberId", String.valueOf(aId), "active", "true", "size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[RPT-07] 활성 차단 2건과 해제된 차단 1건이 있을 때 active=false로 조회하면 해제된 1건만 온다")
   void activeFalseReturnsReleasedOnly() throws Exception {
     BlockFixture.active(jdbc, aId, bId, adminId, at(2031, 3, 10));

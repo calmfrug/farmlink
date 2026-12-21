@@ -83,6 +83,20 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-01] 첫 쪽이 가득 차면 내 알림 건수는 회원 조건을 적용한 수다")
+  void listCountAppliesMember() throws Exception {
+    notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(30));
+    notifyAt(memberId, NotificationType.JOB_HIDDEN, NOW.minusSeconds(20));
+    notifyAt(otherId, NotificationType.JOB_CANCELED, NOW.minusSeconds(10));
+
+    mockMvc
+        .perform(get("/api/notifications").param("size", "1").session(member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[NOT-01] 내 알림 3건 중 1건이 읽음이면 안 읽은 개수는 2다")
   void countsUnread() throws Exception {
     notifyAt(memberId, NotificationType.JOB_CANCELED, NOW.minusSeconds(30));

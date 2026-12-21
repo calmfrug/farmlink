@@ -123,6 +123,22 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-06] 첫 쪽이 가득 차면 문의 건수는 공고 조건을 적용한 수다")
+  void listCountAppliesJob() throws Exception {
+    long jobId = job("OPEN");
+    long otherJobId = job("OPEN");
+    question(jobId, askerId, LocalDateTime.of(2031, 3, 10, 9, 0));
+    question(jobId, otherId, LocalDateTime.of(2031, 3, 10, 10, 0));
+    question(otherJobId, askerId, LocalDateTime.of(2031, 3, 10, 11, 0));
+
+    mockMvc
+        .perform(get("/api/jobs/{id}/questions", jobId).param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[JOB-06] 질문자가 탈퇴하면 목록의 asker.name이 탈퇴회원이다")
   void withdrawnAskerIsShownAsWithdrawn() throws Exception {
     long jobId = job("OPEN");

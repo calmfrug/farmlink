@@ -96,6 +96,31 @@ class ReportAdminApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-04] 첫 쪽이 가득 차면 관리자 신고 건수는 status·reasonType·기간 조건을 모두 적용한 수다")
+  void searchCountAppliesAllConditions() throws Exception {
+    report(aId, cId, "NO_SHOW", at(2031, 3, 20));
+    report(aId, bId, "NO_SHOW", at(2031, 3, 10));
+    ReportFixture.insertProcessed(
+        jdbc, aId, dId, "ACCEPTED", adminId, at(2031, 3, 15), at(2031, 3, 16));
+    report(bId, aId, "ABUSE", at(2031, 3, 15));
+    report(bId, cId, "NO_SHOW", at(2031, 4, 2));
+    report(cId, aId, "NO_SHOW", at(2031, 2, 28));
+
+    mockMvc
+        .perform(
+            get("/api/admin/reports")
+                .param("status", "RECEIVED")
+                .param("reasonType", "NO_SHOW")
+                .param("from", "2031-03-01")
+                .param("to", "2031-03-31")
+                .param("size", "1")
+                .session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[RPT-04] from이 to보다 늦으면 GET /api/admin/reports는 400 INVALID_INPUT(field to)이다")
   void fromAfterToIsInvalid() throws Exception {
     mockMvc

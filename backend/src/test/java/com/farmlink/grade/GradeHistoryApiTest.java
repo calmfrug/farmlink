@@ -65,6 +65,20 @@ class GradeHistoryApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[GRD-04] 첫 쪽이 가득 차면 내 등급 이력 건수는 회원 조건을 적용한 수다")
+  void historyCountAppliesMember() throws Exception {
+    manual(aId, "SPROUT", "GOOD", "첫 지정", "2031-05-01", "2031-04-01 09:00:00");
+    manual(aId, "GOOD", "BEST", "두 번째 지정", "2031-06-01", "2031-04-10 09:00:00");
+    manual(bId, "SPROUT", "NORMAL", "B 지정", "2031-05-01", "2031-04-20 09:00:00");
+
+    mockMvc
+        .perform(get(PATH).param("size", "1").session(login("a@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content.length()").value(1))
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
   @DisplayName("[GRD-04] 이력이 없는 회원이 내 등급 이력을 조회하면 빈 content와 totalElements 0이다")
   void emptyHistory() throws Exception {
     mockMvc
