@@ -97,6 +97,9 @@ class ApplicationAutoAttendServiceTest {
         .thenReturn(List.of(SCHEDULE_ID));
     when(mapper.findSchedulesByApplications(Set.of(APPLICATION_ID)))
         .thenReturn(List.of(schedule(Attendance.ATTENDED)));
+    when(mapper.attendLocked(List.of(SCHEDULE_ID), NOW)).thenReturn(1);
+    when(mapper.finishLocked(List.of(APPLICATION_ID), ApplicationStatus.COMPLETED, NOW))
+        .thenReturn(1);
 
     service.autoAttend(List.of(APPLICATION_ID), TARGET);
 

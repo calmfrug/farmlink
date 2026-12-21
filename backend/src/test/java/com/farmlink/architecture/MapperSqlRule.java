@@ -53,7 +53,8 @@ final class MapperSqlRule {
   private static final Pattern LOCKED_BULK_UPDATE =
       Pattern.compile(
           "^\\s*UPDATE\\s+\\w+\\s+FORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)\\s+SET\\b.*"
-              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*$",
+              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*"
+              + "AND\\s+(?:\\w+\\s*=\\s*'[^']*'|\\w+\\s*(?:<>|&lt;&gt;)\\s*#\\{\\w+\\})\\s*$",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern TABLE_ALIAS =
       Pattern.compile(

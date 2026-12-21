@@ -12,5 +12,13 @@ public class LockedWriteMapper {
     return ids;
   }
 
-  public void updateLocked(List<Long> ids) {}
+  public int updateLocked(List<Long> ids) {
+    return ids.size();
+  }
+
+  public int updateTwiceLocked(List<Long> ids) {
+    return ids.size();
+  }
+
+  public void voidReturnLocked(List<Long> ids) {}
 }

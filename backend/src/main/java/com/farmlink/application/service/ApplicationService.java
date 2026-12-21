@@ -46,6 +46,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.Viewer;
@@ -327,7 +328,8 @@ public class ApplicationService {
       }
     }
     if (!appliedIds.isEmpty()) {
-      mapper.cancelLocked(appliedIds, CanceledBy.POSTER, canceledAt, reason);
+      int updated = mapper.cancelLocked(appliedIds, CanceledBy.POSTER, canceledAt, reason);
+      LockedRows.requireAll(appliedIds, updated);
     }
     for (JobApplication application : accepted) {
       cancelAccepted(
@@ -432,7 +434,8 @@ public class ApplicationService {
       expired.add(application.getId());
     }
     if (!expired.isEmpty()) {
-      mapper.cancelLocked(expired, CanceledBy.SYSTEM, now, null);
+      int updated = mapper.cancelLocked(expired, CanceledBy.SYSTEM, now, null);
+      LockedRows.requireAll(expired, updated);
     }
     notificationService.notifyEach(NotificationType.APPLICATION_EXPIRED, drafts);
     return expired;
@@ -533,10 +536,12 @@ public class ApplicationService {
       (attended ? completedIds : noShowIds).add(id);
     }
     if (!completedIds.isEmpty()) {
-      mapper.finishLocked(completedIds, ApplicationStatus.COMPLETED, now);
+      int updated = mapper.finishLocked(completedIds, ApplicationStatus.COMPLETED, now);
+      LockedRows.requireAll(completedIds, updated);
     }
     if (!noShowIds.isEmpty()) {
-      mapper.finishLocked(noShowIds, ApplicationStatus.NO_SHOW, now);
+      int updated = mapper.finishLocked(noShowIds, ApplicationStatus.NO_SHOW, now);
+      LockedRows.requireAll(noShowIds, updated);
     }
     settlementService.createForAll(completedIds);
   }
@@ -548,7 +553,8 @@ public class ApplicationService {
     }
     List<Long> lockedIds = mapper.lockPendingSchedulesForUpdate(pendingIds);
     if (!lockedIds.isEmpty()) {
-      mapper.attendLocked(lockedIds, now);
+      int updated = mapper.attendLocked(lockedIds, now);
+      LockedRows.requireAll(lockedIds, updated);
     }
   }
 
@@ -571,7 +577,8 @@ public class ApplicationService {
       }
     }
     if (!canceledIds.isEmpty()) {
-      mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now, null);
+      int updated = mapper.cancelLocked(canceledIds, CanceledBy.SYSTEM, now, null);
+      LockedRows.requireAll(canceledIds, updated);
     }
     return canceledIds.size();
   }

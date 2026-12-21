@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -65,6 +66,12 @@ class ApplicationCancelAllByJobServiceTest {
               .getBeanProvider(com.farmlink.common.block.MemberBlockPolicy.class),
           new ApplicationItemConverter(),
           CLOCK);
+
+  @BeforeEach
+  void stubLockedWrites() {
+    when(mapper.cancelLocked(any(), any(), any(), any()))
+        .thenAnswer(invocation -> ((List<?>) invocation.getArgument(0)).size());
+  }
 
   @Test
   @DisplayName("[JOB-05] 정원이 찬 공고를 취소해도 재오픈하지 않는다: 공고가 CANCELED로 읽혀 accepted_count만 줄인다")

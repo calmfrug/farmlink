@@ -74,7 +74,7 @@ public interface ApplicationMapper {
       @Param("canceledAt") LocalDateTime canceledAt,
       @Param("reason") String reason);
 
-  void cancelLocked(
+  int cancelLocked(
       @Param("ids") Collection<Long> ids,
       @Param("canceledBy") CanceledBy canceledBy,
       @Param("canceledAt") LocalDateTime canceledAt,
@@ -104,8 +104,7 @@ public interface ApplicationMapper {
 
   List<Long> lockPendingSchedulesForUpdate(@Param("ids") Collection<Long> ids);
 
-  void attendLocked(
-      @Param("ids") Collection<Long> ids, @Param("checkedAt") LocalDateTime checkedAt);
+  int attendLocked(@Param("ids") Collection<Long> ids, @Param("checkedAt") LocalDateTime checkedAt);
 
   int deletePendingFrom(
       @Param("applicationId") Long applicationId, @Param("today") LocalDate today);
@@ -184,7 +183,7 @@ public interface ApplicationMapper {
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);
 
-  void finishLocked(
+  int finishLocked(
       @Param("ids") Collection<Long> ids,
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);

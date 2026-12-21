@@ -167,13 +167,13 @@ public interface JobMapper {
   List<Long> findStartedRecruitingIdsIn(
       @Param("targetDate") LocalDate targetDate, @Param("jobIds") Collection<Long> jobIds);
 
-  void closeLocked(@Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
+  int closeLocked(@Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
 
   List<Long> findFinishedClosedIds(@Param("targetDate") LocalDate targetDate);
 
   List<Long> findIdsWithAcceptedIn(@Param("ids") Collection<Long> ids);
 
-  void completeLocked(@Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
+  int completeLocked(@Param("ids") Collection<Long> ids, @Param("now") LocalDateTime now);
 
   int clearPost(@Param("id") Long id, @Param("now") LocalDateTime now);
 

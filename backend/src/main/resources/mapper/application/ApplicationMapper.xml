@@ -220,6 +220,7 @@
         cancel_reason = #{reason}
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND status = 'APPLIED'
   </update>
 
   <update id="reject">
@@ -278,6 +279,7 @@
     SET attendance = 'ATTENDED', checked_by = 'SYSTEM', checked_at = #{checkedAt}
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND attendance = 'PENDING'
   </update>
 
   <delete id="deletePendingFrom">
@@ -468,6 +470,7 @@
     SET status = #{status}, finished_at = #{finishedAt}
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND status = 'ACCEPTED'
   </update>
 
   <select id="existsAcceptedOfApplicant" resultType="boolean">

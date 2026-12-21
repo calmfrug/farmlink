@@ -13,6 +13,7 @@ import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
 import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.common.search.LikeEscaper;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobDetailRow;
@@ -284,7 +285,8 @@ public class JobService {
     if (closingIds.isEmpty()) {
       return 0;
     }
-    mapper.closeLocked(closingIds, now);
+    int updated = mapper.closeLocked(closingIds, now);
+    LockedRows.requireAll(closingIds, updated);
     return closingIds.size();
   }
 
@@ -309,7 +311,8 @@ public class JobService {
     if (completingIds.isEmpty()) {
       return 0;
     }
-    mapper.completeLocked(completingIds, now);
+    int updated = mapper.completeLocked(completingIds, now);
+    LockedRows.requireAll(completingIds, updated);
     return completingIds.size();
   }
 
