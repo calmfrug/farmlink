@@ -13,10 +13,7 @@ CREATE TEMPORARY TABLE tmp_late_cancel (
 INSERT INTO tmp_late_cancel
     (rn, application_id, job_post_id, first_work_date, canceled_at)
 SELECT rn, application_id, job_post_id, first_work_date,
-       CASE WHEN (rn / 50) % 2 = 0
-            THEN TIMESTAMP(first_work_date) - INTERVAL 1 DAY + INTERVAL 10 HOUR
-            ELSE TIMESTAMP(first_work_date) - INTERVAL 2 DAY + INTERVAL 10 HOUR
-       END
+       TIMESTAMP(first_work_date) - INTERVAL 1 DAY + INTERVAL 10 HOUR
 FROM (
     SELECT ROW_NUMBER() OVER (ORDER BY a.id) AS rn,
            a.id AS application_id, a.job_post_id, j.first_work_date
@@ -27,7 +24,26 @@ FROM (
       AND j.status = 'CLOSED'
       AND j.first_work_date BETWEEN @cutoff AND CURDATE()
 ) ranked
-WHERE rn % 50 = 0;
+WHERE rn <= 80;
+
+INSERT INTO tmp_late_cancel
+    (rn, application_id, job_post_id, first_work_date, canceled_at)
+SELECT rn + 80, application_id, job_post_id, first_work_date,
+       GREATEST(accepted_at + INTERVAL 10 MINUTE,
+                TIMESTAMP(first_work_date) - INTERVAL 2 DAY + INTERVAL 10 HOUR)
+FROM (
+    SELECT ROW_NUMBER() OVER (ORDER BY a.id) AS rn,
+           a.id AS application_id, a.job_post_id, j.first_work_date, a.accepted_at
+    FROM job_application a
+    JOIN job_post j ON j.id = a.job_post_id
+    WHERE a.status = 'ACCEPTED'
+      AND a.accepted_at IS NOT NULL
+      AND j.status = 'CLOSED'
+      AND j.first_work_date BETWEEN @cutoff AND CURDATE()
+      AND a.accepted_at <= TIMESTAMP(j.first_work_date) - INTERVAL 1 DAY
+          - INTERVAL 20 MINUTE
+) ranked
+WHERE rn <= 80;
 
 UPDATE job_application a
 JOIN tmp_late_cancel t ON t.application_id = a.id
@@ -104,7 +120,7 @@ WHERE rn <= @disputes;
 UPDATE work_schedule ws
 JOIN tmp_dispute t ON t.schedule_id = ws.id
 SET ws.checkin_at = TIMESTAMP(ws.work_date, '08:30:00'),
-    ws.checkin_type = IF(t.rn % 2 = 0, 'SELF', 'CODE');
+    ws.checkin_type = 'SELF';
 
 INSERT INTO attendance_dispute
     (schedule_id, application_id, worker_id, poster_id, reason, no_show_at, status, admin_id,
