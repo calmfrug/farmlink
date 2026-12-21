@@ -150,7 +150,8 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     member("park@farm.com", "박농부", "USER", "ACTIVE", "SPROUT");
     member("kim3@farm.com", "김농부3", "USER", "SUSPENDED", "SPROUT");
     member("kim4@farm.com", "김농부4", "USER", "ACTIVE", "GOOD");
-    member("kim5@farm.com", "김농부5", "ADMIN", "ACTIVE", null);
+    long adminTypeOnly = member("kim5@farm.com", "김농부5", "ADMIN", "ACTIVE", null);
+    jdbc.update("UPDATE member SET grade_code = 'SPROUT' WHERE id = ?", adminTypeOnly);
     long resetRequested = member("kim6@farm.com", "김농부6", "USER", "ACTIVE", "SPROUT");
     jdbc.update(
         "UPDATE member SET password_reset_requested_at = NOW() WHERE id = ?", resetRequested);
