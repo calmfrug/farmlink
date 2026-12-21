@@ -139,7 +139,7 @@ class ApplicationDisputeResolveConcurrencyTest extends SpyBeansIntegrationTestBa
             start.await();
             return DeadlockWatch.outcome(() ->
                 tx.execute(s -> {
-                  applicationService.autoAttend(applicationId, TODAY);
+                  applicationService.autoAttend(List.of(applicationId), TODAY);
                   return null;
                 }));
           });

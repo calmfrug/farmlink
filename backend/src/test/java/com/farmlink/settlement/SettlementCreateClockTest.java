@@ -5,6 +5,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.notification.service.NotificationService;
+import com.farmlink.settlement.domain.SettlementInsert;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
 import com.farmlink.settlement.mapper.SettlementMapper;
@@ -13,6 +14,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +54,19 @@ class SettlementCreateClockTest {
     service.createFor(3L);
 
     verify(mapper).insert(3L, 7L, 9L, 120000, 2, 240000, LocalDateTime.of(2031, 4, 1, 18, 0, 0));
+  }
+
+  @Test
+  @DisplayName("[PAY-01] createForAll은 Clock의 지금을 초 단위로 버린 시각을 created_at으로 여러 행 INSERT한다")
+  void createForAllCreatedAtComesFromClock() {
+    when(mapper.findSourcesForAll(Set.of(3L)))
+        .thenReturn(List.of(new SettlementSource(3L, 7L, 9L, 120000, 2)));
+
+    service.createForAll(List.of(3L));
+
+    verify(mapper)
+        .insertAll(
+            List.of(new SettlementInsert(3L, 7L, 9L, 120000, 2, 240000)),
+            LocalDateTime.of(2031, 4, 1, 18, 0, 0));
   }
 }

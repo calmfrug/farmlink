@@ -101,7 +101,7 @@ class ApplicationDisputeResolveServiceTest extends SpyBeansIntegrationTestBase {
     long applicationId = application(List.of(DAY1, DAY2));
     WorkScheduleFixture.pending(jdbc, applicationId, workerId, DAY1);
     long disputeId = disputed(applicationId, DAY2);
-    applicationService.autoAttend(applicationId, TODAY);
+    applicationService.autoAttend(List.of(applicationId), TODAY);
     assertThat(applicationRow(applicationId)).containsEntry("status", "ACCEPTED");
 
     applicationService.resolveDispute(disputeId, adminId, true, COMMENT);

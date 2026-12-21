@@ -213,7 +213,10 @@ public class MemberService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void lockForShare(Collection<Long> ids) {
-    lockMixed(List.of(), ids);
+    if (ids.isEmpty()) {
+      return;
+    }
+    mapper.lockRowsForShareOrderById(new TreeSet<>(ids));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

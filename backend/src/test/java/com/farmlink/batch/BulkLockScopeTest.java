@@ -7,6 +7,7 @@ import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.member.domain.MemberGradeLock;
+import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.seeker.domain.JobOffer;
 import com.farmlink.seeker.mapper.JobOfferMapper;
@@ -15,11 +16,15 @@ import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.WorkScheduleFixture;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
@@ -34,6 +39,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
 
   private static final int ROWS = 100;
   private static final int UNRELATED = 50;
+  private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
 
   @Autowired JobMapper jobMapper;
   @Autowired ApplicationMapper applicationMapper;
@@ -45,6 +51,9 @@ class BulkLockScopeTest extends IntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM settlement");
+    jdbc.update("DELETE FROM attendance_dispute");
+    jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_offer_date");
     jdbc.update("DELETE FROM job_offer");
     jdbc.update("DELETE FROM job_application_date");
@@ -117,6 +126,139 @@ class BulkLockScopeTest extends IntegrationTestBase {
                 .toList());
   }
 
+  @Test
+  @DisplayName(
+      "[BAT-01] 회원 대부분을 한 문장으로 FOR SHARE로 잠글 때 대상이 아닌 회원이 잠겨 있어도 기다리지 않고 대상만 id 오름차순으로 잠근다")
+  void memberShareLockIgnoresUnrelatedRows() throws SQLException {
+    MemberFixture.insertMany(jdbc, "bls-", ROWS, "ACTIVE");
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM member WHERE email LIKE 'bls-%@farm.com' ORDER BY id", Long.class);
+
+    assertLocksOnlyTargets(
+        "member",
+        ids,
+        targets ->
+            memberMapper.lockRowsForShareOrderById(targets).stream().map(MemberLock::id).toList());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 근무 대부분을 한 문장으로 잠글 때 대상이 아닌 근무가 잠겨 있어도 기다리지 않고 대상만 id 오름차순으로 잠근다")
+  void scheduleLockIgnoresUnrelatedRows() throws SQLException {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids = new ArrayList<>();
+    List<Long> jobs = insertPosts(poster);
+    for (int i = 0; i < ROWS; i++) {
+      long application = ApplicationFixture.insert(jdbc, jobs.get(i), worker, "ACCEPTED");
+      LocalDate date = LocalDate.of(2031, 1, 1).plusDays(i);
+      WorkScheduleFixture.pending(jdbc, application, worker, date);
+      ids.add(WorkScheduleFixture.idOf(jdbc, application, date));
+    }
+
+    assertLocksOnlyTargets(
+        "work_schedule", ids, targets -> applicationMapper.lockPendingSchedulesForUpdate(targets));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] cancelLocked는 대상이 아닌 지원이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void cancelLockedIgnoresUnrelatedRows() throws SQLException {
+    List<Long> ids = insertApplications();
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_application",
+        ids,
+        targets ->
+            applicationMapper.cancelLocked(
+                targets, com.farmlink.application.domain.CanceledBy.SYSTEM, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
+                String.class))
+        .allMatch("CANCELED"::equals);
+    assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] finishLocked는 대상이 아닌 지원이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void finishLockedIgnoresUnrelatedRows() throws SQLException {
+    List<Long> ids = insertApplications();
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_application",
+        ids,
+        targets ->
+            applicationMapper.finishLocked(
+                targets, com.farmlink.application.domain.ApplicationStatus.COMPLETED, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
+                String.class))
+        .allMatch("COMPLETED"::equals);
+    assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("APPLIED");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] attendLocked는 대상이 아닌 근무가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void attendLockedIgnoresUnrelatedRows() throws SQLException {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids = new ArrayList<>();
+    List<Long> jobs = insertPosts(poster);
+    for (int i = 0; i < ROWS; i++) {
+      long application = ApplicationFixture.insert(jdbc, jobs.get(i), worker, "ACCEPTED");
+      LocalDate date = LocalDate.of(2031, 1, 1).plusDays(i);
+      WorkScheduleFixture.pending(jdbc, application, worker, date);
+      ids.add(WorkScheduleFixture.idOf(jdbc, application, date));
+    }
+
+    assertUpdateIgnoresUnrelatedRows(
+        "work_schedule", ids, targets -> applicationMapper.attendLocked(targets, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT attendance FROM work_schedule WHERE id IN ("
+                    + joinIds(targetsOf(ids))
+                    + ")",
+                String.class))
+        .allMatch("ATTENDED"::equals);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT attendance FROM work_schedule WHERE id = ?",
+                String.class,
+                ids.get(UNRELATED)))
+        .isEqualTo("PENDING");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] closeLocked는 대상이 아닌 공고가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void closeLockedIgnoresUnrelatedRows() throws SQLException {
+    List<Long> ids = insertPosts(member("bls-poster@farm.com"));
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_post", ids, targets -> jobMapper.closeLocked(targets, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_post WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
+                String.class))
+        .allMatch("CLOSED"::equals);
+    assertThat(statusOf("job_post", ids.get(UNRELATED))).isEqualTo("OPEN");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] completeLocked는 대상이 아닌 공고가 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void completeLockedIgnoresUnrelatedRows() throws SQLException {
+    List<Long> ids = insertPosts(member("bls-poster@farm.com"));
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_post", ids, targets -> jobMapper.completeLocked(targets, NOW));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_post WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
+                String.class))
+        .allMatch("COMPLETED"::equals);
+    assertThat(statusOf("job_post", ids.get(UNRELATED))).isEqualTo("OPEN");
+  }
+
   private long member(String email) {
     return MemberFixture.insert(jdbc, encoder, email, "USER", "ACTIVE");
   }
@@ -127,6 +269,27 @@ class BulkLockScopeTest extends IntegrationTestBase {
       ids.add(JobFixture.insert(jdbc, poster, "OPEN"));
     }
     return ids;
+  }
+
+  private List<Long> insertApplications() {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    return insertPosts(poster).stream()
+        .map(job -> ApplicationFixture.insert(jdbc, job, worker, "APPLIED"))
+        .toList();
+  }
+
+  private static List<Long> targetsOf(List<Long> ids) {
+    long unrelated = ids.get(UNRELATED);
+    return ids.stream().filter(id -> id != unrelated).toList();
+  }
+
+  private static String joinIds(List<Long> ids) {
+    return String.join(",", ids.stream().map(String::valueOf).toList());
+  }
+
+  private String statusOf(String table, long id) {
+    return jdbc.queryForObject("SELECT status FROM " + table + " WHERE id = ?", String.class, id);
   }
 
   private void assertLocksOnlyTargets(
@@ -149,6 +312,30 @@ class BulkLockScopeTest extends IntegrationTestBase {
             new TransactionTemplate(transactionManager).execute(tx -> lock.apply(targets));
 
         assertThat(locked).isEqualTo(targets);
+      } finally {
+        other.rollback();
+      }
+    }
+  }
+
+  private void assertUpdateIgnoresUnrelatedRows(
+      String table, List<Long> ids, Consumer<List<Long>> update) throws SQLException {
+    assertThat(ids).hasSize(ROWS);
+    long unrelated = ids.get(UNRELATED);
+    List<Long> targets = ids.stream().filter(id -> id != unrelated).toList();
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class))
+        .as("바꿀 행이 테이블의 절반을 넘어야 힌트가 없을 때 전체를 훑는다")
+        .isLessThan(targets.size() * 2);
+    jdbc.execute("ANALYZE TABLE " + table);
+
+    try (Connection other = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword())) {
+      other.setAutoCommit(false);
+      try (var statement = other.createStatement()) {
+        statement.executeQuery(
+            "SELECT id FROM " + table + " WHERE id = " + unrelated + " FOR UPDATE");
+
+        new TransactionTemplate(transactionManager)
+            .executeWithoutResult(tx -> update.accept(targets));
       } finally {
         other.rollback();
       }

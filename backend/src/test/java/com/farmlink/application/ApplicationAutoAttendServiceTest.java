@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,7 +33,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -47,6 +46,7 @@ class ApplicationAutoAttendServiceTest {
   private static final long JOB_ID = 5L;
   private static final long POSTER_ID = 7L;
   private static final long WORKER_ID = 9L;
+  private static final long SCHEDULE_ID = 11L;
   private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
   private static final LocalDate LAST_WORK_DATE = LocalDate.of(2031, 3, 28);
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
@@ -75,39 +75,42 @@ class ApplicationAutoAttendServiceTest {
   void notAcceptedThrowsAndKeepsSchedules() {
     given(ApplicationStatus.COMPLETED, LAST_WORK_DATE);
 
-    assertThatThrownBy(() -> service.autoAttend(APPLICATION_ID, TARGET))
+    assertThatThrownBy(() -> service.autoAttend(List.of(APPLICATION_ID), TARGET))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
-    verify(mapper, never()).attendPending(any(), any());
-    verify(mapper, never()).finish(any(), any(), any());
-    verify(settlementService, never()).createFor(any());
+    verify(mapper, never()).findPendingScheduleIdsByApplications(any());
+    verify(mapper, never()).attendLocked(any(), any());
+    verify(mapper, never()).finishLocked(any(), any(), any());
+    verify(settlementService, never()).createForAll(any());
   }
 
   @Test
   @DisplayName(
-      "[APP-04] (E-01) 자동 출근은 일반 SELECT, 공고, 회원, 지원, 근무 순으로 잠그고 PENDING 근무를 Clock 시각의 ATTENDED(SYSTEM)로 바꾼 뒤 COMPLETED로 끝내고 정산을 만든다")
+      "[APP-04] (E-01) 자동 출근은 일반 SELECT, 공고, 회원, 지원, 근무 순으로 잠그고 PENDING 근무를 Clock 시각의 ATTENDED(SYSTEM)로 바꾼 뒤 COMPLETED로 끝내고 정산을 한 번 만든다")
   void locksInOrderThenCompletes() {
     given(ApplicationStatus.ACCEPTED, LAST_WORK_DATE);
-    when(mapper.findSchedulesByApplication(APPLICATION_ID))
+    when(mapper.findPendingScheduleIdsByApplications(Set.of(APPLICATION_ID)))
+        .thenReturn(List.of(SCHEDULE_ID));
+    when(mapper.lockPendingSchedulesForUpdate(List.of(SCHEDULE_ID)))
+        .thenReturn(List.of(SCHEDULE_ID));
+    when(mapper.findSchedulesByApplications(Set.of(APPLICATION_ID)))
         .thenReturn(List.of(schedule(Attendance.ATTENDED)));
-    when(settlementService.createFor(APPLICATION_ID)).thenReturn(Optional.empty());
 
-    service.autoAttend(APPLICATION_ID, TARGET);
+    service.autoAttend(List.of(APPLICATION_ID), TARGET);
 
     InOrder order = inOrder(jobService, memberService, mapper, settlementService);
-    order.verify(mapper).findById(APPLICATION_ID);
-    order.verify(jobService).lockForUpdate(JOB_ID);
-    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID));
-    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
-    order.verify(mapper).lockPendingScheduleIds(APPLICATION_ID);
-    order.verify(mapper).attendPending(APPLICATION_ID, NOW);
-    order.verify(mapper).finish(APPLICATION_ID, ApplicationStatus.COMPLETED, NOW);
-    order.verify(settlementService).createFor(APPLICATION_ID);
-    verify(jobService, times(1)).lockForUpdate(JOB_ID);
-    verify(memberService, times(1)).lockForShare(any());
-    verify(mapper, times(1)).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).findByIds(Set.of(APPLICATION_ID));
+    order.verify(jobService).lockAllForUpdate(Set.of(JOB_ID));
+    order.verify(memberService).lockForShare(Set.of(WORKER_ID, POSTER_ID));
+    order.verify(mapper).findByIdsForUpdate(Set.of(APPLICATION_ID));
+    order.verify(mapper).findPendingScheduleIdsByApplications(Set.of(APPLICATION_ID));
+    order.verify(mapper).lockPendingSchedulesForUpdate(List.of(SCHEDULE_ID));
+    order.verify(mapper).attendLocked(List.of(SCHEDULE_ID), NOW);
+    order.verify(mapper).findSchedulesByApplications(Set.of(APPLICATION_ID));
+    order.verify(mapper).finishLocked(List.of(APPLICATION_ID), ApplicationStatus.COMPLETED, NOW);
+    order.verify(settlementService).createForAll(List.of(APPLICATION_ID));
   }
 
   @Test
@@ -116,22 +119,39 @@ class ApplicationAutoAttendServiceTest {
   void notYetDueThrowsAndKeepsSchedules() {
     given(ApplicationStatus.ACCEPTED, TARGET.minusDays(2));
 
-    assertThatThrownBy(() -> service.autoAttend(APPLICATION_ID, TARGET))
+    assertThatThrownBy(() -> service.autoAttend(List.of(APPLICATION_ID), TARGET))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
-    verify(mapper, never()).attendPending(any(), any());
-    verify(mapper, never()).finish(any(), any(), any());
+    verify(mapper, never()).findPendingScheduleIdsByApplications(any());
+    verify(mapper, never()).attendLocked(any(), any());
+    verify(mapper, never()).finishLocked(any(), any(), any());
+    verify(settlementService, never()).createForAll(any());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 일반 SELECT로 읽은 지원 id 중 없는 id가 있으면 autoAttend는 NOT_FOUND를 던지고 잠그지 않는다")
+  void missingApplicationIdIsNotFound() {
+    when(mapper.findByIds(Set.of(APPLICATION_ID))).thenReturn(List.of());
+
+    assertThatThrownBy(() -> service.autoAttend(List.of(APPLICATION_ID), TARGET))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+
+    verify(mapper, never()).findByIdsForUpdate(any());
   }
 
   private void given(ApplicationStatus status, LocalDate lastWorkDate) {
-    when(mapper.findById(APPLICATION_ID)).thenReturn(application(ApplicationStatus.ACCEPTED));
+    when(mapper.findByIds(Set.of(APPLICATION_ID)))
+        .thenReturn(List.of(application(ApplicationStatus.ACCEPTED)));
     JobPost job = mock(JobPost.class);
+    when(job.getId()).thenReturn(JOB_ID);
     when(job.getPosterId()).thenReturn(POSTER_ID);
     when(job.getLastWorkDate()).thenReturn(lastWorkDate);
-    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
-    when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application(status));
+    when(jobService.lockAllForUpdate(Set.of(JOB_ID))).thenReturn(List.of(job));
+    when(mapper.findByIdsForUpdate(Set.of(APPLICATION_ID)))
+        .thenReturn(List.of(application(status)));
   }
 
   private static JobApplication application(ApplicationStatus status) {
@@ -145,7 +165,7 @@ class ApplicationAutoAttendServiceTest {
 
   private static WorkSchedule schedule(Attendance attendance) {
     return new WorkSchedule(
-        1L,
+        SCHEDULE_ID,
         APPLICATION_ID,
         WORKER_ID,
         LAST_WORK_DATE,

@@ -56,6 +56,8 @@ public interface ApplicationMapper {
 
   JobApplication findById(@Param("id") Long id);
 
+  List<JobApplication> findByIds(@Param("ids") Collection<Long> ids);
+
   JobApplication findByIdForUpdate(@Param("id") Long id);
 
   List<JobApplication> findByIdsForUpdate(@Param("ids") Collection<Long> ids);
@@ -96,8 +98,13 @@ public interface ApplicationMapper {
       @Param("today") LocalDate today,
       @Param("checkedAt") LocalDateTime checkedAt);
 
-  int attendPending(
-      @Param("applicationId") Long applicationId, @Param("checkedAt") LocalDateTime checkedAt);
+  List<Long> findPendingScheduleIdsByApplications(
+      @Param("applicationIds") Collection<Long> applicationIds);
+
+  List<Long> lockPendingSchedulesForUpdate(@Param("ids") Collection<Long> ids);
+
+  void attendLocked(
+      @Param("ids") Collection<Long> ids, @Param("checkedAt") LocalDateTime checkedAt);
 
   int deletePendingFrom(
       @Param("applicationId") Long applicationId, @Param("today") LocalDate today);
@@ -128,6 +135,9 @@ public interface ApplicationMapper {
   WorkSchedule findScheduleByIdForUpdate(@Param("scheduleId") Long scheduleId);
 
   List<WorkSchedule> findSchedulesByApplication(@Param("applicationId") Long applicationId);
+
+  List<WorkSchedule> findSchedulesByApplications(
+      @Param("applicationIds") Collection<Long> applicationIds);
 
   void markAttendance(
       @Param("scheduleId") Long scheduleId,
@@ -170,6 +180,11 @@ public interface ApplicationMapper {
 
   void finish(
       @Param("id") Long id,
+      @Param("status") ApplicationStatus status,
+      @Param("finishedAt") LocalDateTime finishedAt);
+
+  void finishLocked(
+      @Param("ids") Collection<Long> ids,
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);
 

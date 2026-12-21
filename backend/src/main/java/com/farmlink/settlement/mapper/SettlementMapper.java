@@ -1,10 +1,12 @@
 package com.farmlink.settlement.mapper;
 
+import com.farmlink.settlement.domain.SettlementInsert;
 import com.farmlink.settlement.domain.SettlementRole;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
 import com.farmlink.settlement.domain.SettlementStatus;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -13,6 +15,9 @@ import org.apache.ibatis.annotations.Param;
 public interface SettlementMapper {
 
   SettlementSource findSourceForShare(@Param("applicationId") Long applicationId);
+
+  List<SettlementSource> findSourcesForAll(
+      @Param("applicationIds") Collection<Long> applicationIds);
 
   SettlementRow findByApplicationId(@Param("applicationId") Long applicationId);
 
@@ -24,6 +29,9 @@ public interface SettlementMapper {
       @Param("workDays") int workDays,
       @Param("amount") int amount,
       @Param("createdAt") LocalDateTime createdAt);
+
+  void insertAll(
+      @Param("rows") List<SettlementInsert> rows, @Param("createdAt") LocalDateTime createdAt);
 
   SettlementRow findById(@Param("id") Long id);
 

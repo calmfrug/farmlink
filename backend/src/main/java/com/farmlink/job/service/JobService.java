@@ -433,6 +433,19 @@ public class JobService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
+  public List<JobPost> lockAllForUpdate(Collection<Long> ids) {
+    if (ids.isEmpty()) {
+      return List.of();
+    }
+    Set<Long> distinctIds = new TreeSet<>(ids);
+    List<JobPost> posts = mapper.findPostsForUpdate(distinctIds);
+    if (posts.size() != distinctIds.size()) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    return posts;
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
   public JobPost lockForShare(Long jobId) {
     JobPost post = mapper.findPostForShare(jobId);
     if (post == null) {

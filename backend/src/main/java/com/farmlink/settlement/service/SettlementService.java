@@ -7,6 +7,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
+import com.farmlink.settlement.domain.SettlementInsert;
 import com.farmlink.settlement.domain.SettlementRole;
 import com.farmlink.settlement.domain.SettlementRow;
 import com.farmlink.settlement.domain.SettlementSource;
@@ -20,10 +21,13 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.TreeSet;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -52,6 +56,23 @@ public class SettlementService {
       existing = mapper.findByApplicationId(applicationId);
     }
     return Optional.of(toItem(existing));
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void createForAll(Collection<Long> applicationIds) {
+    if (applicationIds.isEmpty()) {
+      return;
+    }
+    List<SettlementInsert> rows =
+        mapper.findSourcesForAll(new TreeSet<>(applicationIds)).stream()
+            .filter(source -> source.workDays() > 0)
+            .map(SettlementInsert::of)
+            .toList();
+    if (rows.isEmpty()) {
+      return;
+    }
+    LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    mapper.insertAll(rows, now);
   }
 
   @Transactional(readOnly = true)
