@@ -97,6 +97,16 @@ final class MapperSqlRule {
         .toList();
   }
 
+  static List<String> forUpdateNamesWithoutLock(List<Statement> statements) {
+    return statements.stream()
+        .filter(s -> s.id().endsWith("ForUpdate"))
+        .filter(s -> !FOR_UPDATE.matcher(s.sql()).find())
+        .map(s ->
+            "%s: 이름이 ForUpdate인데 FOR UPDATE가 없다. LockedWriteCallerTest는 이 이름을 보고 행을 잠갔다고 판단한다."
+                .formatted(s.name()))
+        .toList();
+  }
+
   static Map<String, String> bulkWritesOnLockedTables(List<Statement> statements) {
     Set<String> locked = new HashSet<>();
     statements.stream()

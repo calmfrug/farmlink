@@ -8,6 +8,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 
 import com.farmlink.application.service.ApplicationService;
+import com.farmlink.batch.config.DailyJobConfig;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.common.exception.BusinessException;
@@ -64,6 +65,7 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0);
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
   private static final int DAILY_WAGE = 120000;
+  private static final int CHUNK = DailyJobConfig.AUTO_ATTENDANCE_CHUNK_SIZE;
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired JobRepository jobRepository;
@@ -366,17 +368,18 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 대상이 청크 크기보다 많고 둘째 청크에서 DataAccessException이 나면 첫 묶음 50건은 커밋된 채 남고 둘째 묶음 1건만 롤백되어 Step이 FAILED다")
+      "[BAT-01] 대상이 청크 크기보다 많고 둘째 청크에서 DataAccessException이 나면 첫 묶음은 커밋된 채 남고 둘째 묶음 1건만 롤백되어 Step이 FAILED다")
   void firstChunkStaysCommittedWhenSecondChunkFails() {
-    List<Long> applications = LongStream.range(0, 51).mapToObj(i -> accepted(DUE_DAYS)).toList();
-    long failing = applications.get(50);
+    List<Long> applications =
+        LongStream.rangeClosed(0, CHUNK).mapToObj(i -> accepted(DUE_DAYS)).toList();
+    long failing = applications.get(CHUNK);
     failAfterRealWork(failing);
 
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.FAILED);
     assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
-    for (int i = 0; i < 50; i++) {
+    for (int i = 0; i < CHUNK; i++) {
       long application = applications.get(i);
       assertThat(application(application)).containsEntry("status", "COMPLETED");
       assertThat(settlements(application)).hasSize(1);

@@ -128,6 +128,28 @@ class MapperSqlTest {
   }
 
   @Test
+  @DisplayName("실제 매퍼에서 이름이 ForUpdate로 끝나는 문은 FOR UPDATE로 잠근다")
+  void realMappersForUpdateNamesLock() {
+    assertThat(MapperSqlRule.forUpdateNamesWithoutLock(MapperSqlRule.statements(MAPPERS)))
+        .isEmpty();
+  }
+
+  @Test
+  @DisplayName("이름이 ForUpdate로 끝나는데 잠그지 않거나 FOR SHARE로 잠그면 위반이다")
+  void forUpdateNameWithoutLockIsViolation() {
+    String xml =
+        """
+        <select id="findByIdForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id} FOR UPDATE</select>
+        <select id="findNoLockForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id}</select>
+        <select id="findShareForUpdate" resultType="Job">SELECT id FROM job_post WHERE id = #{id} FOR SHARE</select>
+        """;
+
+    assertThat(MapperSqlRule.forUpdateNamesWithoutLock(MapperSqlRule.statements("Fake.xml", xml)))
+        .extracting(v -> v.substring(0, v.indexOf(':')))
+        .containsExactly("Fake.xml findNoLockForUpdate", "Fake.xml findShareForUpdate");
+  }
+
+  @Test
   @DisplayName("COUNT(*), 곱셈, XML 주석 안의 SELECT *는 위반이 아니다")
   void countAndCommentPass() {
     String xml =
