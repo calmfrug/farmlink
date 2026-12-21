@@ -44,7 +44,7 @@ public class DailyJobConfig {
   public static final int CLOSE_RECRUITING_CHUNK_ROWS = 200;
   public static final int COMPLETE_POSTS_CHUNK_SIZE = 50;
   static final int EXPIRE_APPLICATIONS_CHUNK_SIZE = 50;
-  static final int AUTO_ATTENDANCE_CHUNK_SIZE = 50;
+  public static final int AUTO_ATTENDANCE_CHUNK_SIZE = 50;
   static final int GRADE_CHUNK_SIZE = 100;
   static final int REENCRYPT_PHONE_CHUNK_SIZE = 1_000;
   static final int REENCRYPT_HISTORY_PHONE_CHUNK_SIZE = 1_000;

@@ -294,12 +294,8 @@ public class JobService {
       return 0;
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    List<JobPost> posts = mapper.findPostsForUpdate(new TreeSet<>(jobIds));
-    if (posts.isEmpty()) {
-      return 0;
-    }
     List<Long> candidates =
-        posts.stream()
+        mapper.findPostsForUpdate(new TreeSet<>(jobIds)).stream()
             .filter(post ->
                 post.getStatus() == JobStatus.CLOSED && !post.getLastWorkDate().isAfter(targetDate))
             .map(JobPost::getId)

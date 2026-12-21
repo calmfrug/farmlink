@@ -513,16 +513,10 @@ public class ApplicationService {
       }
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    List<Long> pendingIds = mapper.findPendingScheduleIdsByApplications(ids);
-    if (!pendingIds.isEmpty()) {
-      List<Long> lockedPendingIds = mapper.lockPendingSchedulesForUpdate(pendingIds);
-      if (!lockedPendingIds.isEmpty()) {
-        mapper.attendLocked(lockedPendingIds, now);
-      }
-    }
-    List<WorkSchedule> schedules = mapper.findSchedulesByApplications(ids);
+    attendPendingSchedules(ids, now);
     Map<Long, List<WorkSchedule>> schedulesByApplication =
-        schedules.stream().collect(Collectors.groupingBy(WorkSchedule::applicationId));
+        mapper.findSchedulesByApplications(ids).stream()
+            .collect(Collectors.groupingBy(WorkSchedule::applicationId));
     List<Long> completedIds = new ArrayList<>();
     List<Long> noShowIds = new ArrayList<>();
     for (Long id : ids) {
@@ -540,10 +534,17 @@ public class ApplicationService {
     if (!noShowIds.isEmpty()) {
       mapper.finishLocked(noShowIds, ApplicationStatus.NO_SHOW, now);
     }
-    List<Long> finishedIds = new ArrayList<>(completedIds);
-    finishedIds.addAll(noShowIds);
-    if (!finishedIds.isEmpty()) {
-      settlementService.createForAll(finishedIds);
+    settlementService.createForAll(completedIds);
+  }
+
+  private void attendPendingSchedules(Set<Long> applicationIds, LocalDateTime now) {
+    List<Long> pendingIds = mapper.findPendingScheduleIdsByApplications(applicationIds);
+    if (pendingIds.isEmpty()) {
+      return;
+    }
+    List<Long> lockedIds = mapper.lockPendingSchedulesForUpdate(pendingIds);
+    if (!lockedIds.isEmpty()) {
+      mapper.attendLocked(lockedIds, now);
     }
   }
 
