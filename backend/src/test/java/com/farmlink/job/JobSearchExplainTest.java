@@ -12,6 +12,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -180,6 +181,59 @@ class JobSearchExplainTest extends IntegrationTestBase {
         .as(plan.toString())
         .containsEntry("type", "range")
         .containsEntry("key", "idx_job_post_status_location");
+  }
+
+  private record SortExpectation(String key, boolean expectsFilesort) {}
+
+  @Test
+  @DisplayName(
+      "1만 건 시드에서 공고 목록은 조건 없음과 로그인 모두 정렬마다 정렬 인덱스로 읽고 안쪽 j에 filesort가 없다. distanceAsc는 거리 계산 값으로 정렬하므로 반경 경계 상자 안의 행을 모두 읽고 정렬한다 (#602)")
+  void listSortsUseSortIndexesWithoutFilesort() throws SQLException {
+    for (JobSort sort : JobSort.values()) {
+      for (Long viewerId : Arrays.asList(null, VIEWER_ID)) {
+        Map<String, Object> params = listParams(null, null, null);
+        params.put("orderBy", sort.orderBy());
+        if (viewerId != null) {
+          params.put("viewerId", viewerId);
+        }
+        SortExpectation expected =
+            switch (sort) {
+              case latest -> new SortExpectation("idx_job_post_status_created", false);
+              case wageDesc -> new SortExpectation("idx_job_post_status_daily_wage", false);
+              case workDateAsc -> new SortExpectation("idx_job_post_status_first_work_date", false);
+              case distanceAsc -> {
+                params.put("location", location());
+                yield new SortExpectation("idx_job_post_status_location", true);
+              }
+            };
+        List<Map<String, Object>> plan = explain("search", params);
+        Map<String, Object> j = derivedTable(plan, "j");
+        String description = sort + " viewerId=" + viewerId + " " + plan;
+        assertThat(j.get("key")).as(description).isEqualTo(expected.key());
+        if (expected.expectsFilesort()) {
+          assertThat(j.get("type")).as(description).isEqualTo("range");
+          assertThat(String.valueOf(j.get("Extra"))).as(description).contains("Using filesort");
+        } else {
+          assertThat(String.valueOf(j.get("Extra")))
+              .as(description)
+              .doesNotContain("Using filesort");
+        }
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 최소 일당 140000 이상 wageDesc 목록의 안쪽 j는 정렬 인덱스로 읽고 filesort가 없다 (#602)")
+  void wageDescWithMinWageUsesDailyWageIndexWithoutFilesort() throws SQLException {
+    Map<String, Object> params = listParams(null, null, null);
+    params.put("orderBy", JobSort.wageDesc.orderBy());
+    params.put("minWage", 140000);
+
+    List<Map<String, Object>> plan = explain("search", params);
+    Map<String, Object> j = derivedTable(plan, "j");
+
+    assertThat(j.get("key")).as(plan.toString()).isEqualTo("idx_job_post_status_daily_wage");
+    assertThat(String.valueOf(j.get("Extra"))).as(plan.toString()).doesNotContain("Using filesort");
   }
 
   @Test

@@ -6,7 +6,7 @@
 
 ## 시드와 확인 방법
 - 시드: `backend/src/test/resources/db/perf/job_post_10k.sql`. 공고 10,000건(품목 6개·작업 종류 10개 균등, 세부 작업은 3건 중 1건, 설명은 모든 공고(검색어 낱말은 아래 "시드의 검색어"), OPEN 60%, HIDDEN 15%, CLOSED 10%, COMPLETED 10%, CANCELED 5%), 임시로 가려진 공고(`blinded_at`) 0건, 지역 17개 균등, 구인자 1,000명(공고 10건당 1명), 작업자 4,000명. 넣은 뒤 `ANALYZE TABLE`을 돈다.
-- 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 목록은 페이지를 먼저 고르는 안쪽 쿼리의 `j`를 본다(#580). 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다.
+- 테스트: `JobSearchExplainTest`. Testcontainers MySQL 8.4의 별도 DB에 Flyway 마이그레이션과 시드를 넣는다. MyBatis가 만든 실제 SQL에 `EXPLAIN`을 붙여 `j`(job_post) 행의 key를 단언한다. 목록은 페이지를 먼저 고르는 안쪽 쿼리의 `j`를 본다(#580). 기본 건수는 비로그인과 로그인(`viewerId`가 있어 차단 서브쿼리가 붙는다) 두 경우에 `j`의 type·Extra와 `m`(member) 행의 type·key도 단언한다. 지역+기간 조건은 `regionCode = 47`, `dateFrom = 오늘`, `dateTo = 오늘 + 14일`이다. 정렬은 기본값 `latest`다. 정렬 4개의 기본 목록은 비로그인과 로그인 두 경우에 안쪽 쿼리 `j`의 key와 filesort 유무를 단언한다(#602, 아래 "정렬별 계획").
 - 테스트는 시드를 넣을 때마다 통계 표본이 달라 rows 값이 조금씩 바뀐다. 아래 rows는 한 번 실행한 값이다.
 - 아래 rows와 응답 시간은 목록·건수 쿼리에 임시 가림 조건(`j.blinded_at IS NULL`, S124)이 들어간 뒤 다시 잰 값이다(2026-12-15). 시드에 가려진 공고가 없어 조건이 거르는 행은 0건이다. 기본 건수의 계획은 #581에서 인덱스를 바꾼 뒤의 값이다(2026-12-21).
 
@@ -16,6 +16,7 @@
 |---|---|---|---|---|---|---|
 | 기본 목록 `search` | `idx_job_post_status_created (status, created_at, id)` | j | ref | `idx_job_post_status_created` | 5005 | Using where; Backward index scan |
 | | | f | ref | `idx_job_post_file_job_post_id` | 1 | Using index |
+| 일당 높은순 목록 `search` (`wageDesc`) | `idx_job_post_status_daily_wage (status, daily_wage, id)` (V44, ADR-110) | j | ref | `idx_job_post_status_daily_wage` | 4981 | Using where; Backward index scan |
 | 기본 건수 `countSearch` | `idx_job_post_status_blinded_poster (status, blinded_at, poster_id)`, 공고를 인덱스만으로 읽는 조인 (ADR-036, #581) | j | ref | `idx_job_post_status_blinded_poster` | 4984 | Using where; Using index |
 | | | m | eq_ref | `PRIMARY` | 1 | Using where |
 | 기본 건수(로그인, 차단 서브쿼리 포함) | 같음 | j | ref | `idx_job_post_status_blinded_poster` | 4984 | Using where; Using index |
@@ -54,11 +55,53 @@
 - `job_post`를 읽는 다른 쿼리까지 58개의 계획을 전후로 견줬다. 이전 인덱스를 쓰던 관리자 공고 건수(OPEN) 하나가 `idx_job_post_status_location`만 읽는 계획으로 바뀌었고 시간은 0.39 ms와 0.40 ms다.
 - 목록이 한 쪽을 채우지 못하면 건수 쿼리를 실행하지 않는다. 전체 건수는 `offset + 행 수`다. 이 처리는 모든 페이지 목록에 적용한다.
 
+## 정렬별 계획 (#602)
+정렬 4개에 자주 쓰는 필터를 붙여 목록의 계획과 시간을 쟀다. V44가 일당 높은순 인덱스 `idx_job_post_status_daily_wage (status, daily_wage, id)`를 더했다(ADR-110). 아래는 OPEN 공고 10만 건 시드의 목록 시간(ms)이다. 화살표 왼쪽이 V44 전, 오른쪽이 V44 뒤다. FS는 안쪽 쿼리의 `j` 행에 `Using filesort`가 있다는 뜻이다.
+
+| 필터 | latest | wageDesc | workDateAsc | distanceAsc |
+|---|---|---|---|---|
+| none | 0.35 → 0.43 | 51.77 FS → 0.35 | 0.35 → 0.32 | 0.84 FS → 0.93 FS |
+| viewer | 0.40 → 0.40 | 51.72 FS → 0.49 | 0.34 → 0.38 | 0.94 FS → 0.93 FS |
+| region | 0.58 → 0.59 | 6.41 FS → 0.61 | 0.30 → 0.33 | 0.65 FS → 0.69 FS |
+| crop | 0.41 → 0.39 | 49.57 FS → 3.24 | 0.32 → 0.31 | 0.72 FS → 0.69 FS |
+| workType | 0.38 → 0.38 | 49.58 FS → 13.83 | 0.35 → 0.30 | 0.60 FS → 0.59 FS |
+| minWage | 0.40 → 0.39 | 46.24 FS → 0.35 | 0.43 → 0.43 | 0.84 FS → 0.83 FS |
+| period | 0.37 → 0.38 | 50.07 FS → 0.41 | 0.36 → 0.34 | 0.87 FS → 0.83 FS |
+| region+period | 2.26 FS → 2.27 FS | 2.10 FS → 2.28 FS | 0.31 → 0.32 | 2.01 FS → 2.04 FS |
+| region+viewer | 0.62 → 0.59 | 6.73 FS → 0.68 | 0.34 → 0.35 | 0.78 FS → 0.70 FS |
+| minWage+viewer | 0.47 → 0.42 | 46.65 FS → 0.38 | 0.39 → 0.40 | 0.86 FS → 0.92 FS |
+| location | 27.76 → 28.81 | 0.87 FS → 23.07 | 26.87 → 28.14 |  |
+
+- 조건: MySQL 8.4.13 일회용 컨테이너(버퍼 풀 128 MiB), 마이그레이션 V1~V43과 시드, 같은 쿼리를 9번 실행한 중앙값이다. 앱과 HTTP는 포함하지 않고 동시 요청은 없었다(2026-12-22).
+- 시드: `job_post_10k.sql`에서 개수만 늘렸다. 공고 166,667건(OPEN 100,001건), 구인자 1만 명, 작업자 4만 명이다. 1만 건(OPEN 6천 건)과 10만 건(OPEN 6만 건) 시드에서도 바뀐 방향이 같다. 1만 건의 wageDesc 기본 목록은 2.99 ms에서 0.32 ms가 됐다.
+- 필터 값: viewer는 작업자 한 명의 로그인(차단 서브쿼리), region은 `47`, crop은 `FRUIT`, workType은 `HARVEST`, minWage는 140,000원, period는 오늘부터 14일, location은 (37.5, 127.0)에서 반경 10 km다. distanceAsc는 모든 행에 location을 함께 넣었다.
+- 응답: 모든 목록과 건수의 결과(행과 순서)가 V44 전후로 같다.
+- wageDesc: OPEN 공고를 모두 읽고 정렬하던 계획이 인덱스를 거꾸로 읽어 20건에서 멈추는 계획이 됐다. crop·workType에서 더 읽는 것은 시드가 일당과 작물·작업을 모두 공고 번호의 나머지로 정해서 높은 일당 공고에 그 작물·작업이 드물기 때문이다(workType `HARVEST`는 16,947행).
+- 남는 filesort
+  - 지역 + 기간: `(region_code, status, first_work_date)`로 좁힌 1,636행을 정렬한다(약 2.3 ms). 지역과 정렬 조합마다 인덱스를 더하지 않았다. 인덱스 하나가 이 시드에서 약 4.7 MB이고 공고 INSERT와 상태 UPDATE마다 항목을 하나 더 고친다.
+  - 1만 건 시드의 지역 필터: latest와 wageDesc가 지역 인덱스로 약 350행을 정렬한다(0.5 ms). OPEN 10만 건에서는 정렬 인덱스를 거꾸로 읽는다.
+  - distanceAsc: 의도한 예외다. 거리 계산 값으로 정렬하므로 경계 상자 안의 행을 모두 읽고 정렬한다.
+  - `JobSearchExplainTest`는 조건 없음과 로그인 기본 목록에서 latest·wageDesc·workDateAsc에 filesort가 없고 distanceAsc에만 있다고 단언한다.
+- 위치 조건과 정렬(location 행): latest·workDateAsc는 전부터 정렬 인덱스 순서로 읽다가 반경 안 20건을 찾으면 멈춘다. V44 뒤에는 wageDesc도 같다. 시드 좌표는 전국에 고르게 흩어져 반경 10 km 안에 OPEN 공고가 68건뿐이라 23,467행을 읽는다(0.87 → 23.07 ms). 1만 건 시드에서는 위치 인덱스로 읽는 계획 그대로다. 좌표가 있는 OPEN 공고 83,335건을 모두 반경 50 km 안에 모은 데이터에서는 반대로 53.18 → 0.58 ms다.
+- 위치 인덱스 힌트(버린 안): 위치 조건이 있을 때 `FORCE INDEX (idx_job_post_status_location)`을 주면 반경 안 공고가 성길 때 빨라지고 빽빽할 때 느려진다. 아래는 V44 뒤의 값(ms)이다.
+
+| 쿼리 | 성김, 힌트 없음 | 성김, 힌트 | 빽빽함, 힌트 없음 | 빽빽함, 힌트 |
+|---|---|---|---|---|
+| 반경 10 km wageDesc 목록 | 22.92 | 0.78 | 0.56 | 15.87 |
+| 반경 10 km distanceAsc 목록 | 0.85 | 0.83 | 55.31 | 17.25 |
+| 반경 10 km 건수 | 0.53 | 0.48 | 54.15 | 16.06 |
+| 반경 50 km wageDesc 목록 | 1.19 | 4.65 | 0.41 | 143.74 |
+| 반경 50 km distanceAsc 목록 | 48.99 | 5.41 | 133.86 | 180.93 |
+| 반경 50 km 건수 | 47.80 | 4.92 | 118.61 | 171.26 |
+
+- 새 인덱스만 무시하는 안(`IGNORE INDEX (idx_job_post_status_daily_wage)`, 버린 안): 위치 조건 + wageDesc를 V44 전 계획으로 되돌린다. 이것도 밀도에 따라 뒤집힌다. 새로 만든 성긴 시드에서 반경 10 km는 32.66 → 0.81 ms, 반경 50 km는 1.02 → 49.45 ms다. 빽빽한 데이터에서는 반경 10 km 0.55 → 53.02 ms, 50 km 0.40 → 93.78 ms다. 세 번 잰 값의 중앙값이다. 시드 좌표는 무작위라 새로 만든 시드의 반경 10 km 값이 위 표와 다르다.
+- 최소 일당 범위가 좁을 때: 14.5만 원(OPEN 공고의 약 3%)에서 작업일순 목록이 같은 인덱스와 같은 행 수로 읽는데 약 11.0 ms에서 약 13.8 ms가 된다(번갈아 세 번 잰 값). 옵티마이저 트레이스를 보면 새 인덱스의 범위를 먼저 고른다. 그 뒤 LIMIT 20이 작다는 이유(`low_limit`)로 인덱스를 다시 검사해 작업일 인덱스의 range 접근으로 바꾼다. 이 접근은 행마다 `status = 'OPEN'`을 인덱스 조건으로 다시 검사한다. 최신순은 약 0.6 ms에서 0.7 ms다.
+- 반경 상한의 한계: 반경은 50 km까지다. 50 km에서 읽는 행은 많으면 OPEN 공고 전체다. 옵티마이저가 경계 상자가 넓다고 보면 위치 인덱스 대신 `idx_job_post_status_created`로 OPEN 공고를 모두 읽는다. 시드에서는 100,272행을 읽고 반경 안 1,527행을 정렬해 49 ms다. 모든 공고가 반경 안이면 83,335행을 정렬해 목록이 136 ms, 건수가 120 ms다.
+
 ## 그 밖의 메모
 - 기간 조건은 컬럼에 함수를 씌우지 않고 `last_work_date >= ?`, `first_work_date <= ?`로 쓴다.
 - `thumbnailFileId`는 `job_post_file (job_post_id, id)` 인덱스로 `MIN(id)`를 구한다(위 표의 `f` 행).
-- 정렬 `workDateAsc`(`first_work_date ASC, id ASC`) 기본 목록은 `j ref idx_job_post_status_first_work_date [Using where]`로 인덱스 순서대로 읽어 filesort가 없다.
-- 정렬 `wageDesc`(`daily_wage DESC, id DESC`)는 전용 인덱스가 없다. 기본 목록은 `j ref idx_job_post_status_created [Using where; Using filesort]`로 OPEN 공고를 모두 읽고 정렬한다.
+- 정렬별 계획은 위 "정렬별 계획 (#602)"에 있다.
 
 ## 검색어 조건 (keyword, searchType)
 검색어는 제목·설명·세부 작업·작성자 이름을 `LIKE CONCAT('%', #{keyword}, '%')`로 찾는다(S165에서 S163 이전으로 되돌림, ADR-028, ADR-047, ADR-083 "S164 측정 뒤 다시 정함"). 앞에 `%`가 붙어 인덱스로 범위를 좁히지 못하고 상태 인덱스로 OPEN 공고를 읽으며 `Using where`로 거른다. S163에서 넣은 FULLTEXT(ngram) 문장과 인덱스는 S164 측정 뒤 S165에서 지웠다.
