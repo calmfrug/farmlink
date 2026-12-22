@@ -1827,9 +1827,20 @@ export interface components {
              */
             useYn?: "Y" | "N" | null;
         };
+        CountedCursorPageJobSummary: {
+            content?: components["schemas"]["JobSummary"][];
+            nextCursor?: string;
+            totalCapped?: boolean;
+            /** Format: int64 */
+            totalElements?: number;
+        };
         CsrfTokenInfo: {
             headerName?: string;
             token?: string;
+        };
+        CursorPageSeekerPostSummary: {
+            content?: components["schemas"]["SeekerPostSummary"][];
+            nextCursor?: string;
         };
         DateSlot: {
             /** Format: int32 */
@@ -4391,7 +4402,7 @@ export interface operations {
                 lng?: number;
                 radiusKm?: number;
                 sort?: "latest" | "wageDesc" | "workDateAsc" | "distanceAsc";
-                page?: number;
+                cursor?: string;
                 size?: number;
             };
             header?: never;
@@ -4406,7 +4417,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseJobSummary"];
+                    "*/*": components["schemas"]["CountedCursorPageJobSummary"];
                 };
             };
         };
@@ -5377,7 +5388,7 @@ export interface operations {
                 dateFrom?: string;
                 dateTo?: string;
                 maxWage?: number;
-                page?: number;
+                cursor?: string;
                 size?: number;
             };
             header?: never;
@@ -5392,7 +5403,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageResponseSeekerPostSummary"];
+                    "*/*": components["schemas"]["CursorPageSeekerPostSummary"];
                 };
             };
         };

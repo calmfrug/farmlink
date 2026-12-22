@@ -5,7 +5,7 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import type { JobCard } from '../../api/hooks/useJobs';
-import { useJobSearch } from '../../api/hooks/useJobs';
+import { useFirstJobs } from '../../api/hooks/useJobs';
 import { SkeletonRows } from '../../components/Skeleton';
 import { formatMonthDay, todayKst, weekdayOf } from '../../lib/date';
 import { formatWon } from '../../lib/format';
@@ -76,7 +76,7 @@ function JobItem({ job, isMobile }: { job: JobCard; isMobile: boolean }) {
 
 export function LandingJobs() {
   const isMobile = useMediaQuery('(max-width: 820px)');
-  const query = useJobSearch({ dateFrom: todayKst(), sort: 'workDateAsc', size: '10' });
+  const query = useFirstJobs({ dateFrom: todayKst(), sort: 'workDateAsc', size: '10' });
 
   if (query.isError) {
     return null;

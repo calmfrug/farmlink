@@ -3,7 +3,7 @@ import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { questionsQueryKey } from './useJobQuestions';
-import { parseJobDetail, type JobSearchParams, type JobSearchResult } from './useJobs';
+import { parseJobDetail, type JobSearchParams, type JobPage } from './useJobs';
 import { useListQuery } from '../listQuery';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
@@ -18,7 +18,7 @@ export function jobKey(id: number): QueryKey {
 export function useAdminJobs(params: JobSearchParams) {
   return useListQuery({
     queryKey: [...JOBS_KEY, params],
-    queryFn: async (): Promise<JobSearchResult> => {
+    queryFn: async (): Promise<JobPage> => {
       const body = await api<JobPageResponse>(
         `/api/admin/jobs?${new URLSearchParams(params).toString()}`,
       );

@@ -165,7 +165,7 @@ export function renderAt({
       </AuthProvider>
     </QueryClientProvider>,
   );
-  return { client, fetchMock, visited };
+  return { client, fetchMock, router, visited };
 }
 
 export function flushQueryNotifications(): Promise<void> {

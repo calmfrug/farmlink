@@ -1,4 +1,3 @@
-import { Center } from '@astryxdesign/core/Center';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
@@ -6,22 +5,22 @@ import { List } from '@astryxdesign/core/List';
 import { Section } from '@astryxdesign/core/Section';
 import { Text } from '@astryxdesign/core/Text';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
-import { useJobSearch, type JobSearchResult } from '../../api/hooks/useJobs';
+import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
+import { useJobSearch, type JobSearchPage as JobSearchPageData } from '../../api/hooks/useJobs';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
 import { BasePointModal } from '../../components/map/BasePointModal';
-import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { MultiChips } from '../../components/FilterChips';
 import { ListBusy } from '../../components/ListBusy';
+import { LoadMore } from '../../components/LoadMore';
 import { SkeletonRows } from '../../components/Skeleton';
 import { useToast } from '../../components/Toast';
 import { Page, PagePanel } from '../../components/Page';
@@ -39,6 +38,7 @@ import {
 } from '../../lib/listParams';
 import { LIMITS } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
+import { useScrollRestore } from '../../lib/useScrollRestore';
 import { dateRangeRule, minWageRule, validate, type Rules } from '../../lib/validation';
 import {
   CODE_LABELS,
@@ -98,6 +98,7 @@ function listSchema(codes: LoadedCodes): ListSchema {
       radiusKm: { kind: 'oneOf', values: RADIUS_OPTIONS },
     },
     ranges: [['dateFrom', 'dateTo']],
+    usesCursor: true,
   };
 }
 
@@ -444,29 +445,36 @@ function FilterBar({
   );
 }
 
+function totalLabel(first: JobSearchPageData | undefined): string | null {
+  if (first === undefined || first.totalElements === null) {
+    return null;
+  }
+  const total = `총 ${first.totalElements.toLocaleString('ko-KR')}건`;
+  return first.totalCapped ? `${total} 이상` : total;
+}
+
 function JobResults({
   jobs,
-  page,
+  isDistanceSort,
   widenTo,
-  onPage,
   onReset,
 }: {
-  jobs: UseQueryResult<JobSearchResult>;
-  page: number;
+  jobs: CursorListQuery<JobSearchPageData>;
+  isDistanceSort: boolean;
   widenTo: string | null;
-  onPage: (page: number) => void;
   onReset: () => void;
 }) {
   if (jobs.isPending) {
     return <SkeletonRows rows={4} />;
   }
-  if (jobs.isError) {
+  if (jobs.isError && !jobs.isFetchNextPageError) {
     if (Object.keys(serverDateErrors(jobs.error)).length > 0) {
       return null;
     }
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
   }
-  if (jobs.data.totalElements === 0) {
+  const rows = uniqueById(jobs.data.pages.flatMap((page) => page.content));
+  if (rows.length === 0) {
     return (
       <EmptyState
         message="조건에 맞는 공고가 없어요."
@@ -479,13 +487,16 @@ function JobResults({
     <ListBusy busy={jobs.isPlaceholderData}>
       <VStack gap={4}>
         <List hasDividers>
-          {jobs.data.content.map((job) => (
+          {rows.map((job) => (
             <JobRow key={job.id} job={job} />
           ))}
         </List>
-        <Center axis="horizontal">
-          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-        </Center>
+        <LoadMore query={jobs} loaded={`공고 ${rows.length}건을 불러왔어요.`} />
+        {isDistanceSort && !jobs.hasNextPage && jobs.data.pages[0]?.totalCapped && (
+          <Text color="secondary">
+            가까운순은 1,000건까지만 보여요. 반경이나 조건을 좁히면 더 찾기 쉬워요.
+          </Text>
+        )}
       </VStack>
     </ListBusy>
   );
@@ -511,6 +522,8 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
     request.kind === 'ready' ? Object.fromEntries(request.params) : {},
     request.kind === 'ready',
   );
+  useScrollRestore(jobs.data !== undefined && !jobs.isPlaceholderData);
+  const total = totalLabel(jobs.data?.pages[0]);
   const serverErrors = serverDateErrors(jobs.error);
   const [resetCount, setResetCount] = useState(0);
   const urlRangeError = request.kind === 'invalidRange' ? request.message : null;
@@ -550,14 +563,6 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
     return true;
   }
 
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
-
   return (
     <VStack gap={6}>
       <FilterBar
@@ -575,7 +580,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         selected={selected}
         chips={chips}
         filterCount={filterCountOf(query.values)}
-        queryApplied={Object.keys(query.values).length > 0 || query.page > 1}
+        queryApplied={Object.keys(query.values).length > 0}
         expanded={open}
         urlRangeError={urlRangeError}
         serverErrors={serverErrors}
@@ -593,7 +598,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
         <VStack gap={4}>
           <HStack justify="between" align="center" wrap="wrap" gap={3}>
             <Text color="secondary" hasTabularNumbers>
-              {jobs.data !== undefined && `총 ${jobs.data.totalElements.toLocaleString('ko-KR')}건`}
+              {total}
             </Text>
             <HStack gap={2} align="center">
               <Text color="secondary" aria-hidden="true">
@@ -618,9 +623,8 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
           {request.kind === 'ready' && (
             <JobResults
               jobs={jobs}
-              page={query.page}
+              isDistanceSort={query.values.sort === 'distanceAsc'}
               widenTo={widens ? `/jobs?${changeFilters(search, { searchType: null })}` : null}
-              onPage={changePage}
               onReset={() => {
                 setOpen(false);
                 setResetCount((count) => count + 1);

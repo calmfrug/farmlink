@@ -3,6 +3,7 @@ import { isStaleOrUnknown as refreshesData } from '../apiError';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
+import { useCursorQuery, withCursor } from '../cursorQuery';
 import { useListQuery } from '../listQuery';
 
 export type SeekerPostDetail = components['schemas']['SeekerPostDetail'];
@@ -43,22 +44,18 @@ export function useSeekerPostDetail(id: number) {
 }
 
 export type SeekerSearchParams = Readonly<Record<string, string>>;
-export type SeekerSearchResult = MySeekerPostPage;
+export type SeekerSearchPage = { content: SeekerPostSummary[]; nextCursor: string | null };
 
-export function useSeekerPostSearch(params: SeekerSearchParams, enabled = true) {
-  return useListQuery({
-    enabled,
+export function useSeekerPostSearch(params: SeekerSearchParams, enabled: boolean) {
+  return useCursorQuery({
     queryKey: [...ROOT_KEY, 'search', params],
-    queryFn: async (): Promise<SeekerSearchResult> => {
-      const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(
-        `/api/seeker-posts?${new URLSearchParams(params).toString()}`,
+    fetchPage: async (cursor): Promise<SeekerSearchPage> => {
+      const body = await api<components['schemas']['CursorPageSeekerPostSummary']>(
+        `/api/seeker-posts?${withCursor(params, cursor)}`,
       );
-      return {
-        content: body.content ?? [],
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
+      return { content: body.content ?? [], nextCursor: body.nextCursor ?? null };
     },
+    enabled,
   });
 }
 

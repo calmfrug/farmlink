@@ -2,7 +2,7 @@ import { useMutation, type QueryKey } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
-import type { SeekerSearchParams, SeekerSearchResult } from './useSeekerPosts';
+import type { SeekerSearchParams, MySeekerPostPage } from './useSeekerPosts';
 import { useListQuery } from '../listQuery';
 
 const ROOT_KEY = ['admin', 'seekerPosts'] as const;
@@ -10,7 +10,7 @@ const ROOT_KEY = ['admin', 'seekerPosts'] as const;
 export function useAdminSeekerPosts(params: SeekerSearchParams) {
   return useListQuery({
     queryKey: [...ROOT_KEY, params],
-    queryFn: async (): Promise<SeekerSearchResult> => {
+    queryFn: async (): Promise<MySeekerPostPage> => {
       const body = await api<components['schemas']['PageResponseSeekerPostSummary']>(
         `/api/admin/seeker-posts?${new URLSearchParams(params).toString()}`,
       );

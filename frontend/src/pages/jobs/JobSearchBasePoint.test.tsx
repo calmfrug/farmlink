@@ -141,7 +141,7 @@ describe('JobSearchPage 기준 위치', () => {
 
     await waitFor(() => expect(urlParams()).toEqual({ lat: '37.5', lng: '127.1' }));
     await waitFor(() =>
-      expect(searchRequests(fetchMock).at(-1)).toEqual({ page: '0', lat: '37.5', lng: '127.1' }),
+      expect(searchRequests(fetchMock).at(-1)).toEqual({ lat: '37.5', lng: '127.1' }),
     );
   });
 
@@ -225,7 +225,6 @@ describe('JobSearchPage 기준 위치', () => {
     expect(urlParams()).toEqual({ lat: '37.512346', lng: '127.123457' });
     await waitFor(() =>
       expect(searchRequests(fetchMock).at(-1)).toEqual({
-        page: '0',
         lat: '37.512346',
         lng: '127.123457',
       }),
@@ -303,7 +302,6 @@ describe('JobSearchPage 기준 위치', () => {
     await waitFor(() => expect(urlParams()).toEqual({ lat: '37.5', lng: '127.1', radiusKm: '5' }));
     await waitFor(() =>
       expect(searchRequests(fetchMock).at(-1)).toEqual({
-        page: '0',
         lat: '37.5',
         lng: '127.1',
         radiusKm: '5',
@@ -363,7 +361,7 @@ describe('JobSearchPage 기준 위치', () => {
     const { fetchMock } = enter('/jobs?sort=distanceAsc');
     await screen.findByRole('link', { name: NEAR.title });
 
-    expect(searchRequests(fetchMock)).toEqual([{ page: '0' }]);
+    expect(searchRequests(fetchMock)).toEqual([{}]);
     expect(screen.getByRole('combobox', { name: '정렬' })).toHaveTextContent('최신순');
   });
 
@@ -378,7 +376,7 @@ describe('JobSearchPage 기준 위치', () => {
       const { fetchMock } = enter(path);
       await screen.findByRole('link', { name: NEAR.title });
 
-      expect(searchRequests(fetchMock)).toEqual([{ page: '0' }]);
+      expect(searchRequests(fetchMock)).toEqual([{}]);
       expect(screen.queryByText(/반경:/)).toBeNull();
       expect(queryAlert()).toBeNull();
     },
@@ -388,7 +386,7 @@ describe('JobSearchPage 기준 위치', () => {
     const { fetchMock } = enter('/jobs?lat=37.5&lng=127.1&radiusKm=7');
     await screen.findByRole('link', { name: NEAR.title });
 
-    expect(searchRequests(fetchMock)).toEqual([{ page: '0', lat: '37.5', lng: '127.1' }]);
+    expect(searchRequests(fetchMock)).toEqual([{ lat: '37.5', lng: '127.1' }]);
     expect(screen.getByText('반경: 10km 이내')).toBeVisible();
   });
 

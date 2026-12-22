@@ -1,5 +1,5 @@
 import { pickOption, queryAlert } from './testHelpers';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { stubScreen } from '../../testing/media';
 import { toggleOption } from '../../testing/multiSelect';
@@ -55,14 +55,23 @@ const JOB = {
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
 function page(content: unknown[]) {
-  return {
-    content,
-    page: 0,
-    size: 20,
-    totalElements: content.length,
-    totalPages: content.length === 0 ? 0 : 1,
+  return { content, nextCursor: null, totalElements: content.length, totalCapped: false };
+}
+
+function pagedApi(pages: Record<string, () => Response>): ApiHandler {
+  const other = searchApi();
+  return (request) => {
+    if (request.method === 'GET' && request.url.startsWith('/api/jobs?')) {
+      const cursor = new URLSearchParams(request.url.split('?')[1]).get('cursor') ?? '';
+      return Promise.resolve(pages[cursor]?.() ?? json(500, {}));
+    }
+    return other(request);
   };
 }
+
+const NEXT_JOB = { ...JOB, id: 102, title: '둘째 쪽 공고' };
+const FIRST_PAGE = { content: [JOB], nextCursor: 'c1', totalElements: 41, totalCapped: false };
+const LAST_PAGE = { content: [NEXT_JOB], nextCursor: null, totalElements: null, totalCapped: null };
 
 function searchApi(search: () => Response = () => json(200, page([JOB]))): ApiHandler {
   return ({ method, url }) => {
@@ -269,13 +278,13 @@ describe('일자리 찾기 /jobs', () => {
     expect(links[0]).toHaveAttribute('href', `/jobs/${JOB.id}`);
   });
 
-  it('[JOB-03] Given URL regionCode=47&sort=wageDesc&page=2, When 렌더, Then GET /api/jobs에 같은 키와 page=1을 보내고 size는 보내지 않는다', async () => {
+  it('[JOB-03] Given URL regionCode=47&sort=wageDesc&page=2, When 렌더, Then GET /api/jobs에 같은 키를 보내고 page, size, cursor는 보내지 않는다', async () => {
     const { fetchMock } = enter('/jobs?regionCode=47&sort=wageDesc&page=2');
 
     await card(JOB.title);
 
     expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
-      { page: '1', regionCode: '47', sort: 'wageDesc' },
+      { regionCode: '47', sort: 'wageDesc' },
     ]);
   });
 
@@ -302,7 +311,7 @@ describe('일자리 찾기 /jobs', () => {
     );
   });
 
-  it.each(['/jobs?keyword=샤인', '/jobs?cropCode=FRUIT', '/jobs?sort=wageDesc', '/jobs?page=2'])(
+  it.each(['/jobs?keyword=샤인', '/jobs?cropCode=FRUIT', '/jobs?sort=wageDesc'])(
     '[JOB-03] Given 조건 버튼 없이 %s, When [초기화], Then 쿼리가 모두 지워진다',
     async (path) => {
       const user = userEvent.setup();
@@ -439,22 +448,17 @@ describe('일자리 찾기 /jobs', () => {
     await waitFor(() => expect(currentLocation()).toBe('/jobs/101'));
   });
 
-  it('[JOB-03] Given 필터 입력 뒤 [검색] 전, When 정렬과 페이지를 바꿈, Then 입력한 필터 값이 남는다', async () => {
+  it('[JOB-03] Given 필터 입력 뒤 [검색] 전, When 정렬을 바꾸고 [더 보기], Then 입력한 필터 값이 남는다', async () => {
     const user = userEvent.setup();
-    enter(
-      '/jobs',
-      searchApi(() =>
-        json(200, { content: [JOB], page: 0, size: 20, totalElements: 41, totalPages: 3 }),
-      ),
-    );
+    enter('/jobs', pagedApi({ '': () => json(200, FIRST_PAGE), c1: () => json(200, LAST_PAGE) }));
     await card(JOB.title);
 
     await openConditions(user);
     await user.type(screen.getByLabelText('최소 일당'), '100000');
     await pickOption(user, '정렬', '일당 높은순');
     await waitFor(() => expect(searchParams().get('sort')).toBe('wageDesc'));
-    await user.click(await screen.findByRole('button', { name: '2 페이지로 이동' }));
-    await waitFor(() => expect(searchParams().get('page')).toBe('2'));
+    await user.click(await screen.findByRole('button', { name: '더 보기' }));
+    await card(NEXT_JOB.title);
 
     expect(screen.getByLabelText('최소 일당')).toHaveValue('100000');
   });
@@ -539,35 +543,113 @@ describe('일자리 찾기 /jobs', () => {
     expect(screen.queryByText(RANGE_MESSAGE)).not.toBeInTheDocument();
   });
 
-  it('[JOB-03] Given 마지막 페이지를 넘는 page(content 빈 배열, totalElements > 0), When 렌더, Then 빈 상태 문구 대신 페이지 이동이 보인다', async () => {
-    enter(
-      '/jobs?page=5',
-      searchApi(() =>
-        json(200, { content: [], page: 4, size: 20, totalElements: 41, totalPages: 3 }),
-      ),
+  it('[JOB-03] Given 다음 쪽이 있음, When [더 보기], Then 받은 커서로 요청하고 행이 아래에 붙으며 끝에서는 버튼이 없다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      '/jobs?sort=wageDesc',
+      pagedApi({ '': () => json(200, FIRST_PAGE), c1: () => json(200, LAST_PAGE) }),
     );
+    await card(JOB.title);
 
-    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
 
-    expect(await list.findByRole('navigation', { name: '페이지' })).toBeVisible();
-    expect(list.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
+    await card(NEXT_JOB.title);
+    const titles = within(screen.getByRole('region', { name: '공고 목록' }))
+      .getAllByRole('link')
+      .map((link) => link.textContent);
+    expect(titles).toEqual([JOB.title, NEXT_JOB.title]);
+    expect(Object.fromEntries(searchRequests(fetchMock).at(-1) ?? [])).toEqual({
+      sort: 'wageDesc',
+      cursor: 'c1',
+    });
+    expect(screen.getByText('총 41건')).toBeVisible();
+    expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+    expect(currentLocation()).toBe('/jobs?sort=wageDesc');
   });
 
-  it('[JOB-03] Given 결과가 한 쪽뿐인데 page=2(content 빈 배열, totalPages 1), When 렌더, Then 빈 상태 대신 페이지 이동이 보이고 1을 누르면 page=1이다', async () => {
+  it('[JOB-03] Given 다음 쪽에 이미 보인 공고가 섞임, When [더 보기], Then 같은 공고를 한 번만 보인다', async () => {
     const user = userEvent.setup();
     enter(
-      '/jobs?page=2',
-      searchApi(() =>
-        json(200, { content: [], page: 1, size: 20, totalElements: 3, totalPages: 1 }),
-      ),
+      '/jobs',
+      pagedApi({
+        '': () => json(200, FIRST_PAGE),
+        c1: () => json(200, { ...LAST_PAGE, content: [JOB, NEXT_JOB] }),
+      }),
+    );
+    await card(JOB.title);
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    await card(NEXT_JOB.title);
+    expect(screen.getAllByRole('link', { name: JOB.title })).toHaveLength(1);
+  });
+
+  it('[JOB-03] Given 다음 쪽 조회가 실패, When [더 보기], Then 보던 행과 버튼이 남고 다시 누르면 이어서 보인다', async () => {
+    const user = userEvent.setup();
+    let fails = true;
+    enter(
+      '/jobs',
+      pagedApi({
+        '': () => json(200, FIRST_PAGE),
+        c1: () =>
+          fails
+            ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] })
+            : json(200, LAST_PAGE),
+      }),
+    );
+    await card(JOB.title);
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    expect(
+      await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.', {}, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: JOB.title })).toBeVisible();
+    fails = false;
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    await card(NEXT_JOB.title);
+  });
+
+  it('[JOB-03] Given 건수가 상한에 닿음, When 렌더, Then "총 1,000건 이상"을 보인다', async () => {
+    enter(
+      '/jobs',
+      searchApi(() => json(200, { ...FIRST_PAGE, totalElements: 1000, totalCapped: true })),
     );
 
-    const list = within(await screen.findByRole('region', { name: '공고 목록' }));
-    const nav = await list.findByRole('navigation', { name: '페이지' });
+    expect(await screen.findByText('총 1,000건 이상')).toBeVisible();
+  });
 
-    expect(list.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
-    await user.click(within(nav).getByRole('button', { name: '1 페이지로 이동' }));
-    await waitFor(() => expect(searchParams().get('page')).toBe('1'));
+  it('[JOB-08] Given 가까운순 목록이 상한에서 끝남, When 렌더, Then 1,000건까지만 보인다는 안내가 있다', async () => {
+    const notice = /가까운순은 1,000건까지만 보여요/;
+    enter(
+      '/jobs?lat=37.5&lng=127&sort=distanceAsc',
+      searchApi(() => json(200, { ...page([JOB]), totalElements: 1000, totalCapped: true })),
+    );
+
+    expect(await screen.findByText(notice)).toBeVisible();
+  });
+
+  it('[JOB-03] Given [더 보기]로 두 쪽을 보고 공고에 들어감, When 뒤로 가기, Then 두 쪽의 행과 스크롤 위치가 돌아온다', async () => {
+    const user = userEvent.setup();
+    const { router } = enter(
+      '/jobs',
+      pagedApi({ '': () => json(200, FIRST_PAGE), c1: () => json(200, LAST_PAGE) }),
+    );
+    await card(JOB.title);
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    await card(NEXT_JOB.title);
+    const main = screen.getByRole('main');
+    main.scrollTop = 640;
+    fireEvent.scroll(main);
+
+    await user.click(screen.getByRole('link', { name: NEXT_JOB.title }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs/102'));
+    main.scrollTop = 0;
+    await act(() => router.navigate(-1));
+
+    expect(screen.getByRole('link', { name: JOB.title })).toBeVisible();
+    expect(screen.getByRole('link', { name: NEXT_JOB.title })).toBeVisible();
+    expect(screen.getByRole('main').scrollTop).toBe(640);
   });
 
   it('[JOB-03] Given URL regionCode가 코드 목록에 없는 값, When 렌더, Then regionCode를 보내지 않고 오류를 보이지 않는다', async () => {
@@ -597,7 +679,6 @@ describe('일자리 찾기 /jobs', () => {
     );
     await waitFor(() =>
       expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
-        page: '0',
         sort: 'wageDesc',
         keyword: '샤인농장',
         searchType: 'poster',
@@ -644,7 +725,6 @@ describe('일자리 찾기 /jobs', () => {
     await waitFor(() => expect(Object.fromEntries(searchParams())).toEqual({ minWage: '100000' }));
     await waitFor(() =>
       expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
-        page: '0',
         minWage: '100000',
       }),
     );
@@ -684,9 +764,7 @@ describe('일자리 찾기 /jobs', () => {
 
     await card(JOB.title);
 
-    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
-      { page: '0' },
-    ]);
+    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([{}]);
   });
 
   it('[JOB-03] Given 조건 영역에 기간 오류, When [적용], Then 요청하지 않고 영역이 펼쳐진 채 문구가 보인다', async () => {
@@ -785,7 +863,7 @@ describe('일자리 찾기 /jobs', () => {
     await card(JOB.title);
 
     expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
-      { page: '0', keyword: '사과' },
+      { keyword: '사과' },
     ]);
   });
 
@@ -854,7 +932,6 @@ describe('일자리 찾기 /jobs', () => {
     );
     await waitFor(() =>
       expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toContainEqual({
-        page: '0',
         cropCode: 'FRUIT,VEGETABLE',
         workTypeCode: 'HARVEST',
       }),
@@ -880,7 +957,7 @@ describe('일자리 찾기 /jobs', () => {
     await card(JOB.title);
 
     expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
-      { page: '0', regionCode: '47' },
+      { regionCode: '47' },
     ]);
   });
 
@@ -1114,7 +1191,7 @@ describe('일자리 찾기 목록 전환', () => {
     vi.unstubAllGlobals();
   });
 
-  function slowSecondPage(release: { current: () => void }): ApiHandler {
+  function slowSecondSearch(release: { current: () => void }): ApiHandler {
     let calls = 0;
     return ({ method, url }) => {
       const code = /^\/api\/codes\/(\w+)$/.exec(url)?.[1];
@@ -1123,7 +1200,7 @@ describe('일자리 찾기 목록 전환', () => {
       }
       if (method === 'GET' && url.startsWith('/api/jobs?')) {
         calls += 1;
-        const body = { content: [JOB], page: 0, size: 20, totalElements: 41, totalPages: 3 };
+        const body = page([JOB]);
         if (calls === 1) {
           return Promise.resolve(json(200, body));
         }
@@ -1136,13 +1213,13 @@ describe('일자리 찾기 목록 전환', () => {
     };
   }
 
-  it('(ID 없음) Given 1쪽 목록, When 2쪽을 받는 중, Then 이전 행이 남고 aria-busy와 "불러오는 중이에요."가 보이며 도착하면 새 행으로 바뀐다', async () => {
+  it('(ID 없음) Given 최신순 목록, When 일당 높은순을 받는 중, Then 이전 행이 남고 aria-busy와 "불러오는 중이에요."가 보이며 도착하면 새 행으로 바뀐다', async () => {
     const user = userEvent.setup();
     const release = { current: vi.fn() };
-    enter('/jobs', slowSecondPage(release));
+    enter('/jobs', slowSecondSearch(release));
     await card(JOB.title);
 
-    await user.click(await screen.findByRole('button', { name: '2 페이지로 이동' }));
+    await pickOption(user, '정렬', '일당 높은순');
 
     expect(await screen.findByText('불러오는 중이에요.')).toBeVisible();
     expect(screen.getByRole('link', { name: JOB.title })).toBeVisible();

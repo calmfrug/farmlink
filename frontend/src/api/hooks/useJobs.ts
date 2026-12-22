@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
-import { useListQuery } from '../listQuery';
+import { useCursorQuery, withCursor } from '../cursorQuery';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
 type JobSummaryResponse = components['schemas']['JobSummary'];
-type JobPageResponse = components['schemas']['PageResponseJobSummary'];
+type JobPageResponse = components['schemas']['CountedCursorPageJobSummary'];
 
 export type JobStatus = JobSummaryResponse['status'];
 export type ApplicationStatus = NonNullable<components['schemas']['ApplicationItem']['status']>;
@@ -16,23 +16,40 @@ export type JobDetail = Omit<JobDetailResponse, 'myApplication'> & {
 };
 
 export type JobCard = JobSummaryResponse;
-export type JobSearchResult = { content: JobCard[]; totalElements: number; totalPages: number };
+export type JobPage = { content: JobCard[]; totalElements: number; totalPages: number };
+export type JobSearchPage = {
+  content: JobCard[];
+  nextCursor: string | null;
+  totalElements: number | null;
+  totalCapped: boolean;
+};
 export type JobSearchParams = Readonly<Record<string, string>>;
 
-async function fetchJobSearch(params: JobSearchParams): Promise<JobSearchResult> {
-  const body = await api<JobPageResponse>(`/api/jobs?${new URLSearchParams(params).toString()}`);
+async function fetchJobSearch(
+  params: JobSearchParams,
+  cursor: string | null,
+): Promise<JobSearchPage> {
+  const body = await api<JobPageResponse>(`/api/jobs?${withCursor(params, cursor)}`);
   return {
     content: body.content ?? [],
-    totalElements: body.totalElements ?? 0,
-    totalPages: body.totalPages ?? 0,
+    nextCursor: body.nextCursor ?? null,
+    totalElements: body.totalElements ?? null,
+    totalCapped: body.totalCapped ?? false,
   };
 }
 
-export function useJobSearch(params: JobSearchParams, enabled = true) {
-  return useListQuery({
+export function useJobSearch(params: JobSearchParams, enabled: boolean) {
+  return useCursorQuery({
     queryKey: ['jobs', 'search', params],
-    queryFn: () => fetchJobSearch(params),
+    fetchPage: (cursor) => fetchJobSearch(params, cursor),
     enabled,
+  });
+}
+
+export function useFirstJobs(params: JobSearchParams) {
+  return useQuery({
+    queryKey: ['jobs', 'search', 'first', params],
+    queryFn: () => fetchJobSearch(params, null),
   });
 }
 
