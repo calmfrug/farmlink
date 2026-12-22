@@ -239,6 +239,11 @@ class MapperSqlTest {
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
             OR job_post_id IN <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
         </update>
+        <update id="idEqualsConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND id = '1'
+        </update>
         <update id="andIdConditionLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
@@ -255,6 +260,7 @@ class MapperSqlTest {
                 "Fake.xml twoConditionsLocked",
                 "Fake.xml jobConditionLocked",
                 "Fake.xml orConditionLocked",
+                "Fake.xml idEqualsConditionLocked",
                 "Fake.xml andIdConditionLocked"));
   }
 }
