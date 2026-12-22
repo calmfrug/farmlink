@@ -202,6 +202,12 @@ class JobSearchExplainTest extends IntegrationTestBase {
         .as(countPlan.toString())
         .containsEntry("type", "range")
         .containsEntry("key", "idx_job_post_status_location");
+    assertThat(boundSql("search", list).getSql())
+        .contains(
+            "FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date)");
+    assertThat(boundSql("countSearch", count).getSql())
+        .contains(
+            "FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date)");
   }
 
   @Test
