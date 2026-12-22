@@ -9,11 +9,14 @@ import com.farmlink.support.IntegrationTestBase;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BrokenBarrierException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +48,7 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
 
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
     CountDownLatch start = new CountDownLatch(1);
+    CyclicBarrier barrier = new CyclicBarrier(2);
     List<Future<?>> futures = new ArrayList<>();
     ExecutorService executor = Executors.newFixedThreadPool(2);
     try {
@@ -53,7 +57,7 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
         long base = thread == 0 ? FIRST_RANGE : SECOND_RANGE;
         futures.add(
             executor.submit(() -> {
-              start.await(30, TimeUnit.SECONDS);
+              assertThat(start.await(30, TimeUnit.SECONDS)).isTrue();
               for (int run = 0; run < RUNS; run++) {
                 int runIndex = run;
                 long runBase = base + (long) run * PER_RUN;
@@ -68,8 +72,10 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
                                 Map.of("workDate", "4/2"),
                                 "GENKEY:" + threadIndex + ":" + runIndex + ":" + i))
                         .toList();
-                tx.executeWithoutResult(status ->
-                    notificationService.notifyEach(NotificationType.WORK_REMINDER, drafts));
+                tx.executeWithoutResult(status -> {
+                  awaitBarrier(barrier);
+                  notificationService.notifyEach(NotificationType.WORK_REMINDER, drafts);
+                });
               }
               return null;
             }));
@@ -84,6 +90,7 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
       assertThat(outboxCount()).isEqualTo(expected);
       assertThat(mismatchedOutboxCount()).isZero();
       assertThat(distinctOutboxNotificationCount()).isEqualTo(expected);
+      assertThat(threadChangesInNotificationIdOrder()).isGreaterThanOrEqualTo(2);
     } finally {
       executor.shutdownNow();
       executor.awaitTermination(30, TimeUnit.SECONDS);
@@ -97,6 +104,36 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
           FIRST_RANGE,
           SECOND_RANGE + RANGE_SIZE);
     }
+  }
+
+  private static void awaitBarrier(CyclicBarrier barrier) {
+    try {
+      barrier.await(30, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException(e);
+    } catch (BrokenBarrierException | TimeoutException e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
+  private int threadChangesInNotificationIdOrder() {
+    List<Long> memberIds =
+        jdbc.queryForList(
+            "SELECT member_id FROM notification WHERE member_id >= ? AND member_id < ? ORDER BY id",
+            Long.class,
+            FIRST_RANGE,
+            SECOND_RANGE + RANGE_SIZE);
+    int changes = 0;
+    Integer previous = null;
+    for (Long memberId : memberIds) {
+      int thread = memberId < SECOND_RANGE ? 0 : 1;
+      if (previous != null && previous != thread) {
+        changes++;
+      }
+      previous = thread;
+    }
+    return changes;
   }
 
   private long notificationCount() {

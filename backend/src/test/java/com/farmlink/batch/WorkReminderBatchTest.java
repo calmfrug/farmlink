@@ -100,7 +100,7 @@ class WorkReminderBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[NOT-06] 대상 조회 뒤 다른 실행이 같은 키를 먼저 넣어도 notifyEach의 사전 조회가 그 초안을 빼고 나머지를 넣으며 다시 실행해도 중복이 없다 (ADR-109)")
+      "[NOT-06] 대상 조회 뒤 다른 실행이 같은 키를 먼저 넣어도 notifyEach는 중복 키를 만나면 이미 있는 키를 빼고 다시 넣으며 다시 실행해도 중복이 없다 (ADR-109)")
   void duplicateKeyBetweenTargetsAndWriteSkipsExistingAndCreatesRemaining() throws Exception {
     long poster =
         MemberFixture.insert(jdbc, passwordEncoder, "wrb-poster@farm.com", "USER", "ACTIVE");

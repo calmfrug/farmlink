@@ -85,6 +85,7 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
       assertThat(secondStarted.await(30, TimeUnit.SECONDS)).isTrue();
       org.awaitility.Awaitility.await()
           .atMost(java.time.Duration.ofSeconds(30))
+          .pollInterval(java.time.Duration.ofMillis(20))
           .until(() -> lockWaits() > 0);
       releaseFirst.countDown();
 
@@ -152,6 +153,7 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
     } finally {
       releaseFirst.countDown();
       executor.shutdownNow();
+      executor.awaitTermination(30, TimeUnit.SECONDS);
       jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", MEMBER_ID);
       jdbc.update("DELETE FROM notification WHERE member_id = ?", MEMBER_ID);
       Mockito.reset(spiedNotificationService());
