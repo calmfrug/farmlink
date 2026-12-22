@@ -71,7 +71,7 @@ class SeekerPostDetailApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
+        .andExpect(jsonPath("$.content.length()").value(0));
     mockMvc
         .perform(get("/api/seeker-posts/{id}", id).session(viewer))
         .andExpect(status().isNotFound())
@@ -103,7 +103,7 @@ class SeekerPostDetailApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(owner))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
+        .andExpect(jsonPath("$.content.length()").value(0));
     mockMvc
         .perform(get("/api/seeker-posts/{id}", id).session(owner))
         .andExpect(status().isNotFound())

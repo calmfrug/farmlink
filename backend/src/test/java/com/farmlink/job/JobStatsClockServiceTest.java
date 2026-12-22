@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobPost;
@@ -57,10 +58,11 @@ class JobStatsClockServiceTest {
             new JobSearchRequest(
                 null, null, null, null, null, null, null, null, null, null, null, null),
             null,
-            PAGE);
+            new CursorRequest(null, 20));
 
     verify(mapper)
         .search(
+            any(),
             any(),
             any(),
             any(),

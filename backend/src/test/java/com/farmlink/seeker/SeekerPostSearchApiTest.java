@@ -11,16 +11,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.common.cursor.CursorToken;
 import com.farmlink.support.BlockFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SeekerPostFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.apache.ibatis.mapping.BoundSql;
 import org.apache.ibatis.session.Configuration;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -29,6 +32,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,7 +74,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) newer, (int) older)))
         .andExpect(jsonPath("$.content[0].inProgress").value(true));
   }
@@ -85,7 +89,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("workTypeCode", "HARVEST").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) blank, (int) harvest)));
   }
 
@@ -103,7 +107,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("regionCode", "11")
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) seoul, (int) gyeongbuk)));
   }
 
@@ -131,7 +135,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("regionCode", "99").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
+        .andExpect(jsonPath("$.content.length()").value(0));
   }
 
   @Test
@@ -147,7 +151,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("dateTo", day(15).toString())
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) inside)));
   }
 
@@ -160,7 +164,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("dateFrom", day(15).toString()).session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) later)));
   }
 
@@ -174,7 +178,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("dateTo", day(15).toString()).session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) today, (int) inside)));
   }
 
@@ -187,7 +191,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("dateTo", day(9).toString()).session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0))
+        .andExpect(jsonPath("$.content.length()").value(0))
         .andExpect(jsonPath("$.content.length()").value(0));
     mockMvc
         .perform(
@@ -196,7 +200,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("dateTo", day(20).toString())
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) post)));
   }
 
@@ -214,7 +218,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                   .param("dateTo", day(day).toString())
                   .session(viewer))
           .andExpect(status().isOk())
-          .andExpect(jsonPath("$.totalElements").value(1))
+          .andExpect(jsonPath("$.content.length()").value(1))
           .andExpect(jsonPath("$.content[*].id").value(contains((int) both)));
     }
   }
@@ -295,7 +299,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("dateTo", day(15).toString())
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].id").value((int) match));
   }
@@ -310,7 +314,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("maxWage", "120000").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) cheap)));
     mockMvc
         .perform(get("/api/seeker-posts").param("maxWage", "-1").session(viewer))
@@ -321,7 +325,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[SEK-02] 조건을 함께 주면 모두 AND로 적용되고 totalElements가 목록 건수와 같다")
+  @DisplayName("[SEK-02] 조건을 함께 주면 모두 AND로 적용된다")
   void combinedFiltersAreAnded() throws Exception {
     LocalDate target = TODAY.plusDays(2);
     long match = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, target);
@@ -340,7 +344,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("maxWage", "120000")
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].id").value((int) match));
   }
@@ -388,26 +392,89 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(login("middle@farm.com")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content.length()").value(2))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) other, (int) released)));
   }
 
   @Test
-  @DisplayName("[SEK-02] 등록 시각이 같은 글 셋을 2건씩 보면 id가 큰 순서로 겹치거나 빠지지 않고 나뉜다")
+  @DisplayName("[SEK-02] 등록 시각이 같은 글 셋을 2건씩 넘기면 사이에 새 글이 올라오고 읽은 글이 닫혀도 id가 큰 순서로 겹치거나 빠지지 않는다")
   void pagesKeepOrderForSameCreatedAt() throws Exception {
     long first = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
     long second = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
     long third = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
 
+    String body =
+        mockMvc
+            .perform(get("/api/seeker-posts").param("size", "2").session(viewer))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.content[*].id").value(contains((int) third, (int) second)))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+    jdbc.update("UPDATE seeker_post SET status = 'CLOSED' WHERE id = ?", third);
+
     mockMvc
-        .perform(get("/api/seeker-posts").param("size", "2").session(viewer))
+        .perform(
+            get("/api/seeker-posts")
+                .param("size", "2")
+                .param("cursor", JsonPath.<String>read(body, "$.nextCursor"))
+                .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(3))
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) third, (int) second)));
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) first)))
+        .andExpect(jsonPath("$.nextCursor").value((Object) null));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 다음 쪽에서도 차단 관계인 회원의 글과 임시로 가려진 글은 빠진다")
+  void nextPageKeepsVisibilityFilters() throws Exception {
+    long visible = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(12));
+    long blocked = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(12));
+    long blinded = seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(12));
+    seed("ACTIVE", "OPEN", 4, "47", "HARVEST", 100000, day(12));
+    long viewerId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = 'viewer@farm.com'", Long.class);
+    long adminId = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    BlockFixture.active(jdbc, viewerId, ownerOf(blocked), adminId);
+    jdbc.update("UPDATE seeker_post SET blinded_at = created_at WHERE id = ?", blinded);
+    String body =
+        mockMvc
+            .perform(get("/api/seeker-posts").param("size", "1").session(viewer))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
     mockMvc
-        .perform(get("/api/seeker-posts").param("size", "2").param("page", "1").session(viewer))
+        .perform(
+            get("/api/seeker-posts")
+                .param("size", "3")
+                .param("cursor", JsonPath.<String>read(body, "$.nextCursor"))
+                .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) first)));
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) visible)));
+  }
+
+  static Stream<String> invalidCursors() {
+    return Stream.of(
+        "!!!",
+        "abc",
+        new CursorToken("latest", "2031-03-01T09:00", 1).encode(),
+        new CursorToken("seekerLatest", "2031-03-01T09:00:00", 1).encode(),
+        new CursorToken("seekerLatest", "+10000-03-01T09:00", 1).encode(),
+        new CursorToken("seekerLatest", "2031-03-01T09:00", 0).encode());
+  }
+
+  @ParameterizedTest
+  @MethodSource("invalidCursors")
+  @DisplayName("[SEK-02] 깨졌거나 공고 검색의 것이거나 값이 범위 밖인 커서면 400 INVALID_INPUT이고 field cursor다")
+  void rejectsInvalidCursor(String cursor) throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("cursor", cursor).session(viewer))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("cursor"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("목록 위치가 올바르지 않습니다. 처음부터 다시 검색하세요."));
   }
 
   @Test
@@ -419,7 +486,6 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
     params.put("keyword", "사과");
     params.put("searchType", "title");
     params.put("limit", 20);
-    params.put("offset", 0L);
     Configuration configuration = sqlSessionFactory.getConfiguration();
     BoundSql bound =
         configuration

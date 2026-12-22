@@ -1,6 +1,7 @@
 package com.farmlink.job.mapper;
 
 import com.farmlink.job.domain.CloseRecruitingTarget;
+import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
@@ -58,6 +59,7 @@ public interface JobMapper {
       @Param("viewerId") Long viewerId,
       @Param("location") JobSearchLocation location,
       @Param("orderBy") String orderBy,
+      @Param("after") JobCursor after,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
@@ -72,7 +74,8 @@ public interface JobMapper {
       @Param("dateTo") LocalDate dateTo,
       @Param("minWage") Integer minWage,
       @Param("viewerId") Long viewerId,
-      @Param("location") JobSearchLocation location);
+      @Param("location") JobSearchLocation location,
+      @Param("limit") int limit);
 
   List<JobSummaryRow> findForAdmin(
       @Param("status") JobStatus status,

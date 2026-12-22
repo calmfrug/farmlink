@@ -2,7 +2,9 @@ package com.farmlink.job;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.common.dto.CountedCursorPage;
 import com.farmlink.common.search.LikeEscaper;
+import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobSort;
 import com.farmlink.support.IntegrationTestBase;
 import java.sql.Connection;
@@ -99,7 +101,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
   void countSearchWithoutHintWhenFiltered() {
     for (NamedParams condition : filterConditions()) {
       String sql = boundSql("countSearch", condition.params()).getSql();
-      assertThat(sql).as(condition.name()).contains("SELECT COUNT(*) FROM job_post j");
+      assertThat(sql).as(condition.name()).contains("SELECT 1 FROM job_post j");
       assertThat(sql)
           .as(condition.name())
           .doesNotContain("FORCE INDEX (idx_job_post_status_blinded_poster)");
@@ -305,6 +307,36 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("1만 건 시드에서 커서 다음 쪽은 조건 없음과 로그인 모두 안쪽 j를 정렬 인덱스의 range로 읽고 filesort가 없다 (#603)")
+  void cursorPagesReadSortIndexRange() throws SQLException {
+    Map<JobCursor, String> cursors =
+        Map.of(
+            new JobCursor(JobSort.latest, today.atStartOfDay(), 5000),
+                "idx_job_post_status_created",
+            new JobCursor(JobSort.wageDesc, 120000, 5000), "idx_job_post_status_daily_wage",
+            new JobCursor(JobSort.workDateAsc, today.plusDays(5), 5000),
+                "idx_job_post_status_first_work_date");
+    for (Map.Entry<JobCursor, String> cursor : cursors.entrySet()) {
+      for (Long viewerId : Arrays.asList(null, VIEWER_ID)) {
+        Map<String, Object> params = listParams(null, null, null);
+        params.put("orderBy", cursor.getKey().sort().orderBy());
+        params.put("after", cursor.getKey());
+        params.put("viewerId", viewerId);
+
+        List<Map<String, Object>> plan = explain("search", params);
+        Map<String, Object> j = derivedTable(plan, "j");
+
+        String description = cursor.getKey() + " viewerId=" + viewerId + " " + plan;
+        assertThat(j)
+            .as(description)
+            .containsEntry("type", "range")
+            .containsEntry("key", cursor.getValue());
+        assertThat(String.valueOf(j.get("Extra"))).as(description).doesNotContain("Using filesort");
+      }
+    }
+  }
+
+  @Test
   @DisplayName("1만 건 시드에서 최소 일당 140000 이상 wageDesc 목록의 안쪽 j는 정렬 인덱스로 읽고 filesort가 없다 (#602)")
   void wageDescWithMinWageUsesDailyWageIndexWithoutFilesort() throws SQLException {
     Map<String, Object> params = listParams(null, null, null);
@@ -503,7 +535,9 @@ class JobSearchExplainTest extends IntegrationTestBase {
     return location;
   }
 
-  private long count(Map<String, Object> params) throws SQLException {
+  private long count(Map<String, Object> filter) throws SQLException {
+    Map<String, Object> params = new HashMap<>(filter);
+    params.put("limit", Integer.MAX_VALUE);
     BoundSql bound = boundSql("countSearch", params);
     try (Connection connection = connect();
         PreparedStatement ps = connection.prepareStatement(bound.getSql())) {
@@ -532,12 +566,16 @@ class JobSearchExplainTest extends IntegrationTestBase {
     } else {
       select += "CAST(NULL AS DOUBLE) AS distance_m";
     }
+    String counted = bound.getSql();
     String sql =
-        bound.getSql().replace("SELECT COUNT(*)", select)
+        counted
+                .substring(counted.indexOf("SELECT 1"), counted.lastIndexOf("LIMIT ?"))
+                .replace("SELECT 1 ", select + " ")
             + " ORDER BY "
             + params.get("orderBy")
             + " LIMIT ? OFFSET ?";
-    values.addAll(parameterValues(bound, params));
+    List<Object> countValues = parameterValues(bound, params);
+    values.addAll(countValues.subList(0, countValues.size() - 1));
     values.add(params.get("limit"));
     values.add(params.get("offset"));
     return pageRows(sql, values);
@@ -621,6 +659,7 @@ class JobSearchExplainTest extends IntegrationTestBase {
     params.put("regionCodes", regionCode == null ? null : List.of(regionCode));
     params.put("dateFrom", dateFrom);
     params.put("dateTo", dateTo);
+    params.put("limit", CountedCursorPage.TOTAL_MAX);
     return params;
   }
 

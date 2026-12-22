@@ -290,7 +290,6 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/jobs").param("size", "100"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.size").value(100))
         .andExpect(jsonPath("$.content.length()").value(1));
   }
 
@@ -350,20 +349,19 @@ class JobSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[JOB-03] OPEN 공고 25건이면 page=1, size=10은 content 10건, totalElements 25, totalPages 3이다")
+  @DisplayName("[JOB-03] OPEN 공고 25건이면 size=10의 첫 쪽은 content 10건, totalElements 25이고 다음 쪽이 있다")
   void searchPaginates() throws Exception {
     for (int i = 0; i < 25; i++) {
       job(posterId, "OPEN", 1, D, D);
     }
 
     mockMvc
-        .perform(get("/api/jobs").param("page", "1").param("size", "10"))
+        .perform(get("/api/jobs").param("size", "10"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(10))
-        .andExpect(jsonPath("$.page").value(1))
+        .andExpect(jsonPath("$.nextCursor").isNotEmpty())
         .andExpect(jsonPath("$.totalElements").value(25))
-        .andExpect(jsonPath("$.totalPages").value(3));
+        .andExpect(jsonPath("$.totalCapped").value(false));
   }
 
   @Test

@@ -2,6 +2,8 @@ package com.farmlink.seeker.service;
 
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.dto.CursorPage;
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
@@ -17,6 +19,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.domain.SeekerPostCursor;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import com.farmlink.seeker.dto.SeekerPostDetail;
@@ -199,42 +202,30 @@ public class SeekerPostService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<SeekerPostSummary> search(
-      SeekerPostSearchRequest request, Viewer viewer, PageRequest page) {
+  public CursorPage<SeekerPostSummary> search(
+      SeekerPostSearchRequest request, Viewer viewer, CursorRequest page) {
     LocalDate today = LocalDate.now(clock);
     Long blockViewerId = viewer.admin() ? null : viewer.memberId();
     String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
-    List<SeekerPostSummary> content =
-        mapper
-            .search(
-                blockViewerId,
-                likeKeyword,
-                request.searchType().name(),
-                request.regionCode(),
-                request.workTypeCode(),
-                request.dateFrom(),
-                request.dateTo(),
-                request.maxWage(),
-                today,
-                page.size(),
-                page.offset())
-            .stream()
-            .map(row -> toSummary(row, today, false))
-            .toList();
-    return PageResponse.of(
-        content,
-        page,
-        () ->
-            mapper.countSearch(
-                blockViewerId,
-                likeKeyword,
-                request.searchType().name(),
-                request.regionCode(),
-                request.workTypeCode(),
-                request.dateFrom(),
-                request.dateTo(),
-                request.maxWage(),
-                today));
+    SeekerPostCursor after = page.cursor() == null ? null : SeekerPostCursor.parse(page.cursor());
+    List<SeekerPostRow> found =
+        mapper.search(
+            blockViewerId,
+            likeKeyword,
+            request.searchType().name(),
+            request.regionCode(),
+            request.workTypeCode(),
+            request.dateFrom(),
+            request.dateTo(),
+            request.maxWage(),
+            after,
+            today,
+            page.size() + 1);
+    List<SeekerPostRow> rows = found.subList(0, Math.min(found.size(), page.size()));
+    String nextCursor =
+        found.size() > page.size() ? SeekerPostCursor.after(rows.getLast()).encode() : null;
+    return new CursorPage<>(
+        rows.stream().map(row -> toSummary(row, today, false)).toList(), nextCursor);
   }
 
   @Transactional(readOnly = true)
