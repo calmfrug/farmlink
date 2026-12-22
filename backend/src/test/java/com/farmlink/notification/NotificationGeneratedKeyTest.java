@@ -1,11 +1,12 @@
 package com.farmlink.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 
 import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationType;
-import com.farmlink.notification.service.NotificationService;
-import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -20,12 +21,13 @@ import java.util.concurrent.TimeoutException;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-class NotificationGeneratedKeyTest extends IntegrationTestBase {
+class NotificationGeneratedKeyTest extends SpyBeansIntegrationTestBase {
 
   private static final int RUNS = 5;
   private static final int PER_RUN = 600;
@@ -33,7 +35,6 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
   private static final long FIRST_RANGE = 960_000L;
   private static final long SECOND_RANGE = 970_000L;
 
-  @Autowired NotificationService notificationService;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
 
@@ -47,6 +48,18 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
         .isEqualTo(1);
 
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CyclicBarrier insertBarrier = new CyclicBarrier(2);
+    doAnswer(
+            invocation -> {
+              Mockito.mockingDetails(notificationMapper)
+                  .getMockCreationSettings()
+                  .getDefaultAnswer()
+                  .answer(invocation);
+              awaitBarrier(insertBarrier);
+              return null;
+            })
+        .when(notificationMapper)
+        .insert(any());
     CountDownLatch start = new CountDownLatch(1);
     CyclicBarrier barrier = new CyclicBarrier(2);
     List<Future<?>> futures = new ArrayList<>();
@@ -91,6 +104,9 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
       assertThat(mismatchedOutboxCount()).isZero();
       assertThat(distinctOutboxNotificationCount()).isEqualTo(expected);
       assertThat(threadChangesInNotificationIdOrder()).isGreaterThanOrEqualTo(2);
+      for (int run = 0; run < RUNS; run++) {
+        assertThat(threadChangesInNotificationIdOrder(run)).isGreaterThanOrEqualTo(2);
+      }
     } finally {
       executor.shutdownNow();
       executor.awaitTermination(30, TimeUnit.SECONDS);
@@ -103,6 +119,7 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
           "DELETE FROM notification WHERE member_id >= ? AND member_id < ?",
           FIRST_RANGE,
           SECOND_RANGE + RANGE_SIZE);
+      Mockito.reset(notificationMapper);
     }
   }
 
@@ -124,6 +141,25 @@ class NotificationGeneratedKeyTest extends IntegrationTestBase {
             Long.class,
             FIRST_RANGE,
             SECOND_RANGE + RANGE_SIZE);
+    return threadChanges(memberIds);
+  }
+
+  private int threadChangesInNotificationIdOrder(int run) {
+    long firstBase = FIRST_RANGE + (long) run * PER_RUN;
+    long secondBase = SECOND_RANGE + (long) run * PER_RUN;
+    List<Long> memberIds =
+        jdbc.queryForList(
+            "SELECT member_id FROM notification WHERE (member_id >= ? AND member_id < ?)"
+                + " OR (member_id >= ? AND member_id < ?) ORDER BY id",
+            Long.class,
+            firstBase,
+            firstBase + PER_RUN,
+            secondBase,
+            secondBase + PER_RUN);
+    return threadChanges(memberIds);
+  }
+
+  private static int threadChanges(List<Long> memberIds) {
     int changes = 0;
     Integer previous = null;
     for (Long memberId : memberIds) {
