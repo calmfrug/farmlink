@@ -214,8 +214,9 @@ public class JobService {
   }
 
   private JobCursor findScanEnd(JobSort sort, JobCursor after) {
-    JobScanEndRow end = mapper.findScanEnd(sort.orderBy(), after, KEYWORD_SCAN_MAX - 1);
-    return end == null ? null : JobCursor.at(end, sort);
+    List<JobScanEndRow> endAndNext =
+        mapper.findScanEndAndNext(sort.orderBy(), after, KEYWORD_SCAN_MAX - 1);
+    return endAndNext.size() < 2 ? null : JobCursor.at(endAndNext.getFirst(), sort);
   }
 
   private CountedCursorPage<JobSummary> searchByDistance(

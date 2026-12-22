@@ -105,6 +105,51 @@ class JobKeywordScanApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-03] 한 쪽이 차면 커서는 마지막 행을 가리켜 살핀 범위의 나머지 공고가 다음 쪽에 온다")
+  void fullPageContinuesFromLastRow() throws Exception {
+    long last = matching(job(CREATED.minusDays(1), 90000, WORK_DATE));
+    fillers();
+    long second = matching(job(CREATED.plusDays(1), 100000, WORK_DATE));
+    long first = matching(job(CREATED.plusDays(2), 100000, WORK_DATE));
+
+    String firstPage = body(search("latest", 1));
+    String secondPage = body(search("latest", 1).param("cursor", nextCursor(firstPage)));
+    String thirdPage = body(search("latest", 1).param("cursor", nextCursor(secondPage)));
+
+    assertThat(ids(firstPage)).containsExactly((int) first);
+    assertThat(ids(secondPage)).containsExactly((int) second);
+    assertThat(ids(thirdPage)).containsExactly((int) last);
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 살핀 범위의 맞는 공고가 정확히 size건이면 건수는 size이고 다음 커서로 범위 밖 공고가 온다")
+  void exactlyFullPageContinuesFromScanEnd() throws Exception {
+    long last = matching(job(CREATED.minusDays(1), 90000, WORK_DATE));
+    fillers();
+    long first = matching(job(CREATED.plusDays(1), 100000, WORK_DATE));
+
+    String firstPage = body(search("latest", 1));
+
+    assertThat(ids(firstPage)).containsExactly((int) first);
+    assertThat((Integer) JsonPath.read(firstPage, "$.totalElements")).isEqualTo(1);
+    assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isTrue();
+    assertThat(ids(body(search("latest", 1).param("cursor", nextCursor(firstPage)))))
+        .containsExactly((int) last);
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 남은 공고가 정확히 20,000건이면 모두 살핀 것이라 nextCursor는 null이고 totalCapped는 false다")
+  void exactScanMaxHasNoNextPage() throws Exception {
+    fillers();
+
+    String firstPage = body(search("latest", 20));
+
+    assertThat(ids(firstPage)).isEmpty();
+    assertThat(nextCursor(firstPage)).isNull();
+    assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isFalse();
+  }
+
+  @Test
   @DisplayName("[JOB-08] 기준 위치가 있는 검색어는 살필 끝을 두지 않고 반경 안을 한 번에 모두 찾는다")
   void radiusKeywordIsNotBounded() throws Exception {
     long last = matching(job(CREATED.minusDays(1), 90000, WORK_DATE));

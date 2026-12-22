@@ -372,18 +372,67 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("1만 건 시드에서 기준 위치와 검색어를 함께 쓴 최신순 목록은 위치 인덱스로 읽는다 (#604)")
+  @DisplayName("1만 건 시드에서 두 번째 살핀 범위의 목록과 살필 끝 찾기는 세 정렬 모두 정렬 인덱스의 range로 읽고 filesort가 없다 (#604)")
+  void nextScanReadsSortIndexRange() throws SQLException {
+    Map<JobCursor, JobCursor> ranges =
+        Map.of(
+            new JobCursor(JobSort.latest, today.atStartOfDay(), 5000),
+                new JobCursor(JobSort.latest, today.minusDays(3).atStartOfDay(), 1),
+            new JobCursor(JobSort.wageDesc, 145000, 5000),
+                new JobCursor(JobSort.wageDesc, 140000, 1),
+            new JobCursor(JobSort.workDateAsc, today.plusDays(5), 5000),
+                new JobCursor(JobSort.workDateAsc, today.plusDays(9), 1));
+    for (Map.Entry<JobCursor, JobCursor> range : ranges.entrySet()) {
+      JobSort sort = range.getKey().sort();
+      String index =
+          switch (sort) {
+            case wageDesc -> "idx_job_post_status_daily_wage";
+            case workDateAsc -> "idx_job_post_status_first_work_date";
+            default -> "idx_job_post_status_created";
+          };
+      Map<String, Object> list = listParams(null, null, null);
+      putKeyword(list, "블루베리", "all");
+      list.put("orderBy", sort.orderBy());
+      list.put("after", range.getKey());
+      list.put("scanEnd", range.getValue());
+      Map<String, Object> end = new HashMap<>();
+      end.put("orderBy", sort.orderBy());
+      end.put("after", range.getKey());
+      end.put("offset", 1000);
+
+      for (List<Map<String, Object>> plan :
+          List.of(explain("search", list), explain("findScanEndAndNext", end))) {
+        assertThat(derivedTable(plan, "j"))
+            .as(plan.toString())
+            .containsEntry("type", "range")
+            .containsEntry("key", index);
+        assertThat(String.valueOf(derivedTable(plan, "j").get("Extra")))
+            .as(plan.toString())
+            .doesNotContain("Using filesort");
+      }
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 기준 위치와 검색어를 함께 쓴 목록은 정렬, 최소 일당, 지역이 무엇이든 위치 인덱스로 읽는다 (#604)")
   void keywordWithLocationReadsLocationIndex() throws SQLException {
-    Map<String, Object> params = listParams(null, null, null);
-    putKeyword(params, "블루베리", "all");
-    params.put("location", location());
+    for (JobSort sort : JobSort.values()) {
+      for (boolean narrowed : List.of(false, true)) {
+        Map<String, Object> params = listParams(narrowed ? "47" : null, null, null);
+        putKeyword(params, "블루베리", "all");
+        params.put("orderBy", sort.orderBy());
+        params.put("location", location());
+        params.put("minWage", narrowed ? 10000 : null);
 
-    List<Map<String, Object>> plan = explain("search", params);
-
-    assertThat(derivedTable(plan, "j"))
-        .as(plan.toString())
-        .containsEntry("type", "range")
-        .containsEntry("key", "idx_job_post_status_location");
+        Map<String, Object> sql = new HashMap<>(params);
+        assertThat(boundSql("search", sql).getSql())
+            .contains("FORCE INDEX (idx_job_post_status_location)");
+        assertThat(derivedTable(explain("search", params), "j"))
+            .as(sort + " narrowed=" + narrowed)
+            .containsEntry("type", "range")
+            .containsEntry("key", "idx_job_post_status_location");
+      }
+    }
   }
 
   @Test

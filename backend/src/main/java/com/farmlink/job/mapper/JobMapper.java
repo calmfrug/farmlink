@@ -66,7 +66,7 @@ public interface JobMapper {
       @Param("limit") int limit,
       @Param("offset") long offset);
 
-  JobScanEndRow findScanEnd(
+  List<JobScanEndRow> findScanEndAndNext(
       @Param("orderBy") String orderBy,
       @Param("after") JobCursor after,
       @Param("offset") int offset);
