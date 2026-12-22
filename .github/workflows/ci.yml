@@ -89,7 +89,7 @@ jobs:
             backend/build/test-results/test/*.xml
           if-no-files-found: error
       - name: 셸에 export된 관리자 변수가 통합 테스트에 새지 않는지
-        if: steps.guard.outputs.run == 'true' && matrix.shard == 2
+        if: steps.guard.outputs.run == 'true' && matrix.shard == 6
         working-directory: backend
         env:
           ADMIN_EMAIL: shell-admin@example.com
@@ -395,6 +395,7 @@ jobs:
           docker compose up -d --build
           scripts/wait-for.sh http://localhost:8080/actuator/health 180
           wait "$playwright" || { cat "$logs/playwright.log"; exit 1; }
+          trap - EXIT
       - name: e2e 실행
         if: steps.guard.outputs.run == 'true'
         working-directory: e2e
