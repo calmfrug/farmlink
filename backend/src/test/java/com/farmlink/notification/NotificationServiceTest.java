@@ -304,7 +304,22 @@ class NotificationServiceTest {
   }
 
   @Test
-  @DisplayName("[NOT-02] notifyEach는 알림 INSERT의 유일 위반을 잡지 않고 그대로 던지며 outbox를 넣지 않는다")
+  @DisplayName("[NOT-02] notifyEach는 키가 있어도 중복이 없으면 사전 조회를 하지 않는다")
+  void notifyEachDoesNotQueryExistingKeysWhenKeysDoNotCollide() {
+    List<NotificationDraft> drafts =
+        List.of(
+            new NotificationDraft(7L, 11L, 13L, TITLE, "AUTO_ATTENDANCE_SOON:13"),
+            new NotificationDraft(8L, 12L, 14L, TITLE, "AUTO_ATTENDANCE_SOON:14"));
+
+    service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
+
+    verify(mapper, never()).findExistingDedupeKeys(any());
+    verify(mapper).insert(any());
+    verify(outboxMapper).insertAll(any());
+  }
+
+  @Test
+  @DisplayName("[NOT-02] notifyEach는 다시 넣기에서도 유일 위반이 나면 그대로 던지며 outbox를 넣지 않는다")
   void notifyEachPropagatesDuplicateKey() {
     doThrow(new org.springframework.dao.DuplicateKeyException("중복")).when(mapper).insert(any());
     NotificationDraft draft = new NotificationDraft(7L, 11L, 13L, TITLE, "AUTO_ATTENDANCE_SOON:13");
@@ -312,6 +327,7 @@ class NotificationServiceTest {
     assertThatThrownBy(
             () -> service.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, List.of(draft)))
         .isInstanceOf(org.springframework.dao.DuplicateKeyException.class);
+    verify(mapper, times(2)).insert(any());
     verifyNoInteractions(outboxMapper);
   }
 

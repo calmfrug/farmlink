@@ -11,6 +11,7 @@ import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.notification.mapper.NotificationMapper;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.mapper.SeekerPostMapper;
 import com.farmlink.seeker.service.JobOfferService;
@@ -47,6 +48,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
   @MockitoSpyBean protected JobService jobService;
   @MockitoSpyBean protected GradeService gradeService;
   @MockitoSpyBean protected AdminStatsService adminStatsService;
+  @MockitoSpyBean protected NotificationMapper notificationMapper;
   @MockitoSpyBean protected NotificationService notificationService;
   @MockitoSpyBean protected SeekerPostMapper seekerPostMapper;
   @MockitoSpyBean protected JobOfferService jobOfferService;

@@ -24,6 +24,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -92,37 +93,50 @@ public class NotificationService {
           kept.add(draft);
         }
       }
-      List<String> keys =
-          kept.stream()
-              .map(NotificationDraft::dedupeKey)
-              .filter(key -> key != null)
-              .distinct()
-              .toList();
-      if (!keys.isEmpty()) {
-        Set<String> existing = new HashSet<>(mapper.findExistingDedupeKeys(keys));
-        kept =
-            kept.stream()
-                .filter(draft -> draft.dedupeKey() == null || !existing.contains(draft.dedupeKey()))
-                .toList();
-      }
       if (kept.isEmpty()) {
         continue;
       }
-      List<NewNotification> notifications =
-          kept.stream()
-              .map(draft ->
-                  NewNotification.of(
-                      draft.memberId(),
-                      type,
-                      type.message(draft.jobTitle(), draft.params()),
-                      draft.jobPostId(),
-                      draft.applicationId(),
-                      draft.dedupeKey(),
-                      now))
-              .toList();
-      mapper.insert(notifications);
+      List<NewNotification> notifications = toNotifications(type, kept, now);
+      try {
+        mapper.insert(notifications);
+      } catch (DuplicateKeyException e) {
+        List<String> keys =
+            kept.stream()
+                .map(NotificationDraft::dedupeKey)
+                .filter(key -> key != null)
+                .distinct()
+                .toList();
+        if (keys.isEmpty()) {
+          throw e;
+        }
+        Set<String> existing = new HashSet<>(mapper.findExistingDedupeKeys(keys));
+        List<NotificationDraft> remaining =
+            kept.stream()
+                .filter(draft -> draft.dedupeKey() == null || !existing.contains(draft.dedupeKey()))
+                .toList();
+        if (remaining.isEmpty()) {
+          continue;
+        }
+        notifications = toNotifications(type, remaining, now);
+        mapper.insert(notifications);
+      }
       insertOutbox(type, notifications, now);
     }
+  }
+
+  private static List<NewNotification> toNotifications(
+      NotificationType type, List<NotificationDraft> drafts, LocalDateTime now) {
+    return drafts.stream()
+        .map(draft ->
+            NewNotification.of(
+                draft.memberId(),
+                type,
+                type.message(draft.jobTitle(), draft.params()),
+                draft.jobPostId(),
+                draft.applicationId(),
+                draft.dedupeKey(),
+                now))
+        .toList();
   }
 
   private void save(
