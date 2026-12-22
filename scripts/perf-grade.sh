@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 등급 배치 측정(#432): 넓은 시드를 넣은 MySQL에서 GRADE step의 시간, 서버 실행 시간, 쿼리 수, 등급 결과 해시를 잰다. PERF_USER_MS가 있으면 회원 행을 잠그는 사용자 요청(MemberService#updateMe)을 그 간격으로 함께 보낸다.
-# 사용: PERF_LABEL=<이름> [PERF_REPEAT=3] [PERF_NORESET=1] [PERF_HOLD_LOCK=1] [PERF_USER_MS=2 PERF_USER_THREADS=4] [PERF_DISPUTES=3000] scripts/perf-grade.sh
+# 사용: PERF_LABEL=<이름> [PERF_REPEAT=3] [PERF_NORESET=1] [PERF_DAILY=1] [PERF_HOLD_LOCK=1] [PERF_USER_MS=2 PERF_USER_THREADS=4] [PERF_DISPUTES=3000] scripts/perf-grade.sh
+# PERF_DAILY: 등급을 초기화하지 않고 targetDate를 하루씩 올리며 어제까지 돌린다(이어지는 일일 실행).
 # PERF_NORESET: 1번째 이후 실행에서 등급을 초기화하지 않는다(변경 0명인 일일 실행). PERF_HOLD_LOCK: 대상 회원 한 명의 행을 다른 연결이 `FOR UPDATE`로 잡은 채 Job을 돌린다. 배치는 등급이 바뀌는 회원만 잠그므로(#438) 잡힌 회원의 등급이 그대로면 잠금 대기가 생기지 않는다. 결과의 `Innodb_row_lock_waits`로 대기가 있었는지 확인한다.
 # 결과: $PERF_OUT/<PERF_LABEL>.txt (기본 docs/troubleshooting/432-grade-batch/raw)
 set -euo pipefail

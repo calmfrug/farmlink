@@ -146,7 +146,8 @@ class GradePerfTest {
     int repeat = Integer.parseInt(System.getenv().getOrDefault("PERF_REPEAT", "3"));
     long userIntervalMs = Long.parseLong(System.getenv().getOrDefault("PERF_USER_MS", "0"));
     String label = System.getenv().getOrDefault("PERF_LABEL", "unlabeled");
-    boolean noReset = System.getenv("PERF_NORESET") != null;
+    boolean daily = System.getenv("PERF_DAILY") != null;
+    boolean noReset = daily || System.getenv("PERF_NORESET") != null;
     try (Connection c = dataSource.getConnection()) {
       if (scalar(c, "SELECT COUNT(*) FROM member WHERE email LIKE 'perf-worker%'") == 0) {
         for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
@@ -155,6 +156,7 @@ class GradePerfTest {
         int disputes = Integer.parseInt(System.getenv().getOrDefault("PERF_DISPUTES", "3000"));
         try (Statement s = c.createStatement()) {
           s.execute("SET @disputes = " + disputes);
+          s.execute("UPDATE grade_policy SET updated_at = NOW() - INTERVAL 1 YEAR");
         }
         ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/grade_penalty.sql"));
       }
@@ -166,7 +168,7 @@ class GradePerfTest {
         if (i > 0 && !noReset) {
           resetGrades(c);
         }
-        measureOnce(c, target, i, userIntervalMs);
+        measureOnce(c, daily ? target.minusDays(repeat - i) : target, i, userIntervalMs);
       }
     }
     Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-grade"));
@@ -209,7 +211,7 @@ class GradePerfTest {
         scalar(holder, "SELECT id FROM member WHERE id = " + held + " FOR UPDATE");
         out.append("lock held member ").append(held).append('\n');
       }
-      runJob();
+      runJob(target);
     } finally {
       if (holder != null) {
         holder.rollback();
@@ -225,6 +227,7 @@ class GradePerfTest {
       throw new IllegalStateException(window.error);
     }
     out.append("\n## run ").append(run == 0 ? "0 (첫 실행, 워밍업 없음)" : run).append('\n');
+    out.append("job targetDate ").append(target).append('\n');
     appendGradeStep(c);
     appendJobSteps(c);
     appendLockHolds(List.copyOf(lockHolds.holds));
@@ -533,8 +536,8 @@ class GradePerfTest {
     out.append('\n');
   }
 
-  private void runJob() {
-    launcher.run(LocalDate.now().minusDays(1));
+  private void runJob(LocalDate target) {
+    launcher.run(target);
     await()
         .atMost(BATCH_WAIT)
         .pollInterval(Duration.ofSeconds(1))
