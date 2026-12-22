@@ -7,8 +7,9 @@ public record CountedCursorPage<T>(
 
   public static final int TOTAL_MAX = 1000;
 
-  public static <T> CountedCursorPage<T> first(List<T> content, String nextCursor, long total) {
-    return new CountedCursorPage<>(content, nextCursor, total, total >= TOTAL_MAX);
+  public static <T> CountedCursorPage<T> first(
+      List<T> content, String nextCursor, long total, boolean partial) {
+    return new CountedCursorPage<>(content, nextCursor, total, partial || total >= TOTAL_MAX);
   }
 
   public static <T> CountedCursorPage<T> next(List<T> content, String nextCursor) {

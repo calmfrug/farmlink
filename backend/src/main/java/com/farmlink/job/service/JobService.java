@@ -24,6 +24,7 @@ import com.farmlink.job.domain.JobDistanceCursor;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
+import com.farmlink.job.domain.JobScanEndRow;
 import com.farmlink.job.domain.JobSort;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
@@ -80,6 +81,7 @@ public class JobService {
 
   private static final Logger log = LoggerFactory.getLogger(JobService.class);
   private static final int BLIND_REVIEW_DAYS = 7;
+  private static final int KEYWORD_SCAN_MAX = 20_000;
   private static final String OFFERED_EDIT_MESSAGE = "응답을 기다리는 제안이 있어서 설명과 사진만 고칠 수 있어요.";
   private static final String OFFERED_DELETE_MESSAGE = "응답을 기다리는 제안이 있어서 삭제할 수 없어요. 제안을 철회해 주세요.";
 
@@ -201,13 +203,19 @@ public class JobService {
       return searchByDistance(request, viewerId, page);
     }
     JobCursor after = page.cursor() == null ? null : JobCursor.parse(page.cursor(), request.sort());
-    List<JobSummaryRow> found = findPage(request, viewerId, after, page.size() + 1, 0);
-    List<JobSummaryRow> rows = found.subList(0, Math.min(found.size(), page.size()));
-    String nextCursor =
-        found.size() > page.size()
-            ? JobCursor.after(rows.getLast(), request.sort()).encode()
-            : null;
-    return toPage(rows, nextCursor, after == null, request, viewerId);
+    boolean bounded = request.keyword() != null && !request.hasBasePoint();
+    JobCursor scanEnd = bounded ? findScanEnd(request.sort(), after) : null;
+    List<JobSummaryRow> found = findPage(request, viewerId, after, scanEnd, page.size() + 1, 0);
+    boolean full = found.size() > page.size();
+    List<JobSummaryRow> rows = full ? found.subList(0, page.size()) : found;
+    JobCursor next = full ? JobCursor.after(rows.getLast(), request.sort()) : scanEnd;
+    String nextCursor = next == null ? null : next.encode();
+    return toPage(rows, nextCursor, after == null, full, scanEnd, request, viewerId);
+  }
+
+  private JobCursor findScanEnd(JobSort sort, JobCursor after) {
+    JobScanEndRow end = mapper.findScanEnd(sort.orderBy(), after, KEYWORD_SCAN_MAX - 1);
+    return end == null ? null : JobCursor.at(end, sort);
   }
 
   private CountedCursorPage<JobSummary> searchByDistance(
@@ -216,17 +224,23 @@ public class JobService {
         page.cursor() == null ? JobDistanceCursor.START : JobDistanceCursor.parse(page.cursor());
     int size = Math.min(page.size(), JobDistanceCursor.DEPTH_MAX - start.offset());
     int nextOffset = start.offset() + size;
-    List<JobSummaryRow> found = findPage(request, viewerId, null, size + 1, start.offset());
+    List<JobSummaryRow> found = findPage(request, viewerId, null, null, size + 1, start.offset());
     List<JobSummaryRow> rows = found.subList(0, Math.min(found.size(), size));
     String nextCursor =
         found.size() > size && nextOffset < JobDistanceCursor.DEPTH_MAX
             ? new JobDistanceCursor(nextOffset).encode()
             : null;
-    return toPage(rows, nextCursor, start.offset() == 0, request, viewerId);
+    return toPage(
+        rows, nextCursor, start.offset() == 0, nextCursor != null, null, request, viewerId);
   }
 
   private List<JobSummaryRow> findPage(
-      JobSearchRequest request, Long viewerId, JobCursor after, int limit, int offset) {
+      JobSearchRequest request,
+      Long viewerId,
+      JobCursor after,
+      JobCursor scanEnd,
+      int limit,
+      int offset) {
     return mapper.search(
         likeKeyword(request),
         request.searchType().name(),
@@ -240,6 +254,7 @@ public class JobService {
         locationOf(request),
         request.sort().orderBy(),
         after,
+        scanEnd,
         today(),
         limit,
         offset);
@@ -249,17 +264,19 @@ public class JobService {
       List<JobSummaryRow> rows,
       String nextCursor,
       boolean first,
+      boolean full,
+      JobCursor scanEnd,
       JobSearchRequest request,
       Long viewerId) {
     List<JobSummary> content = rows.stream().map(converter::toSearchSummary).toList();
     if (!first) {
       return CountedCursorPage.next(content, nextCursor);
     }
-    long total = nextCursor == null ? content.size() : countUpToMax(request, viewerId);
-    return CountedCursorPage.first(content, nextCursor, total);
+    long total = full ? countUpToMax(request, viewerId, scanEnd) : content.size();
+    return CountedCursorPage.first(content, nextCursor, total, scanEnd != null);
   }
 
-  private long countUpToMax(JobSearchRequest request, Long viewerId) {
+  private long countUpToMax(JobSearchRequest request, Long viewerId, JobCursor scanEnd) {
     return mapper.countSearch(
         likeKeyword(request),
         request.searchType().name(),
@@ -271,6 +288,7 @@ public class JobService {
         request.minWage(),
         viewerId,
         locationOf(request),
+        scanEnd,
         CountedCursorPage.TOTAL_MAX);
   }
 

@@ -449,6 +449,9 @@ function totalLabel(first: JobSearchPageData | undefined): string | null {
   if (first === undefined || first.totalElements === null) {
     return null;
   }
+  if (first.totalElements === 0 && first.totalCapped) {
+    return null;
+  }
   const total = `총 ${first.totalElements.toLocaleString('ko-KR')}건`;
   return first.totalCapped ? `${total} 이상` : total;
 }
@@ -474,7 +477,7 @@ function JobResults({
     return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
   }
   const rows = uniqueById(jobs.data.pages.flatMap((page) => page.content));
-  if (rows.length === 0) {
+  if (rows.length === 0 && !jobs.hasNextPage) {
     return (
       <EmptyState
         message="조건에 맞는 공고가 없어요."
@@ -486,11 +489,18 @@ function JobResults({
   return (
     <ListBusy busy={jobs.isPlaceholderData}>
       <VStack gap={4}>
-        <List hasDividers>
-          {rows.map((job) => (
-            <JobRow key={job.id} job={job} />
-          ))}
-        </List>
+        {rows.length > 0 && (
+          <List hasDividers>
+            {rows.map((job) => (
+              <JobRow key={job.id} job={job} />
+            ))}
+          </List>
+        )}
+        {jobs.hasNextPage && jobs.data.pages.at(-1)?.content.length === 0 && (
+          <Text role="status" color="secondary">
+            여기까지는 맞는 공고가 없어요. [더 보기]를 누르면 이어서 찾아요.
+          </Text>
+        )}
         <LoadMore query={jobs} loaded={`공고 ${rows.length}건을 불러왔어요.`} />
         {isDistanceSort && !jobs.hasNextPage && jobs.data.pages[0]?.totalCapped && (
           <Text color="secondary">

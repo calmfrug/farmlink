@@ -337,6 +337,56 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("1만 건 시드에서 살필 끝을 정한 검색어 목록과 건수는 세 정렬 모두 정렬 인덱스의 range로 읽고 목록에 filesort가 없다 (#604)")
+  void keywordScanReadsSortIndexRange() throws SQLException {
+    Map<JobCursor, String> ends =
+        Map.of(
+            new JobCursor(JobSort.latest, today.atStartOfDay(), 5000),
+                "idx_job_post_status_created",
+            new JobCursor(JobSort.wageDesc, 145000, 5000), "idx_job_post_status_daily_wage",
+            new JobCursor(JobSort.workDateAsc, today.plusDays(5), 5000),
+                "idx_job_post_status_first_work_date");
+    for (Map.Entry<JobCursor, String> end : ends.entrySet()) {
+      Map<String, Object> list = listParams(null, null, null);
+      putKeyword(list, "블루베리", "all");
+      list.put("orderBy", end.getKey().sort().orderBy());
+      list.put("scanEnd", end.getKey());
+      Map<String, Object> count = keywordCountParams("블루베리", "all");
+      count.put("scanEnd", end.getKey());
+
+      List<Map<String, Object>> listPlan = explain("search", list);
+      List<Map<String, Object>> countPlan = explain("countSearch", count);
+
+      assertThat(derivedTable(listPlan, "j"))
+          .as(listPlan.toString())
+          .containsEntry("type", "range")
+          .containsEntry("key", end.getValue());
+      assertThat(String.valueOf(derivedTable(listPlan, "j").get("Extra")))
+          .as(listPlan.toString())
+          .doesNotContain("Using filesort");
+      assertThat(table(countPlan, "j"))
+          .as(countPlan.toString())
+          .containsEntry("type", "range")
+          .containsEntry("key", end.getValue());
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 기준 위치와 검색어를 함께 쓴 최신순 목록은 위치 인덱스로 읽는다 (#604)")
+  void keywordWithLocationReadsLocationIndex() throws SQLException {
+    Map<String, Object> params = listParams(null, null, null);
+    putKeyword(params, "블루베리", "all");
+    params.put("location", location());
+
+    List<Map<String, Object>> plan = explain("search", params);
+
+    assertThat(derivedTable(plan, "j"))
+        .as(plan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+  }
+
+  @Test
   @DisplayName("1만 건 시드에서 최소 일당 140000 이상 wageDesc 목록의 안쪽 j는 정렬 인덱스로 읽고 filesort가 없다 (#602)")
   void wageDescWithMinWageUsesDailyWageIndexWithoutFilesort() throws SQLException {
     Map<String, Object> params = listParams(null, null, null);

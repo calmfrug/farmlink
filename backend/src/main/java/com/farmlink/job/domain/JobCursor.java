@@ -22,6 +22,17 @@ public record JobCursor(JobSort sort, Object key, long id) {
     return new JobCursor(sort, key, last.id());
   }
 
+  public static JobCursor at(JobScanEndRow end, JobSort sort) {
+    Object key =
+        switch (sort) {
+          case latest -> end.createdAt();
+          case wageDesc -> end.dailyWage();
+          case workDateAsc -> end.firstWorkDate();
+          case distanceAsc -> throw new IllegalArgumentException("거리순은 JobDistanceCursor를 쓴다.");
+        };
+    return new JobCursor(sort, key, end.id());
+  }
+
   public String encode() {
     return new CursorToken(sort.name(), key.toString(), id).encode();
   }
@@ -32,6 +43,10 @@ public record JobCursor(JobSort sort, Object key, long id) {
 
   public String comparison() {
     return sort.cursorComparison();
+  }
+
+  public String reverseComparison() {
+    return "<".equals(sort.cursorComparison()) ? ">" : "<";
   }
 
   private static JobCursor read(CursorToken token, JobSort sort) {
