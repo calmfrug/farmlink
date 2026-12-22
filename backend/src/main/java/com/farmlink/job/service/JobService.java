@@ -1,6 +1,8 @@
 package com.farmlink.job.service;
 
 import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.common.dto.CountedCursorPage;
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
@@ -16,10 +18,13 @@ import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCanceledEvent;
+import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobDetailRow;
+import com.farmlink.job.domain.JobDistanceCursor;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
+import com.farmlink.job.domain.JobSort;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
@@ -190,50 +195,94 @@ public class JobService {
   }
 
   @Transactional(readOnly = true)
-  public PageResponse<JobSummary> search(
-      JobSearchRequest request, Long viewerId, PageRequest page) {
-    String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
-    String searchType = request.searchType().name();
-    JobSearchLocation location =
-        request.hasBasePoint()
-            ? JobSearchLocation.of(
-                request.lat().doubleValue(), request.lng().doubleValue(), request.radiusKm())
+  public CountedCursorPage<JobSummary> search(
+      JobSearchRequest request, Long viewerId, CursorRequest page) {
+    if (request.sort() == JobSort.distanceAsc) {
+      return searchByDistance(request, viewerId, page);
+    }
+    JobCursor after = page.cursor() == null ? null : JobCursor.parse(page.cursor(), request.sort());
+    List<JobSummaryRow> found = findPage(request, viewerId, after, page.size() + 1, 0);
+    List<JobSummaryRow> rows = found.subList(0, Math.min(found.size(), page.size()));
+    String nextCursor =
+        found.size() > page.size()
+            ? JobCursor.after(rows.getLast(), request.sort()).encode()
             : null;
-    List<JobSummary> content =
-        mapper
-            .search(
-                likeKeyword,
-                searchType,
-                request.regionCode(),
-                request.cropCode(),
-                request.workTypeCode(),
-                request.dateFrom(),
-                request.dateTo(),
-                request.minWage(),
-                viewerId,
-                location,
-                request.sort().orderBy(),
-                today(),
-                page.size(),
-                page.offset())
-            .stream()
-            .map(converter::toSearchSummary)
-            .toList();
-    return PageResponse.of(
-        content,
-        page,
-        () ->
-            mapper.countSearch(
-                likeKeyword,
-                searchType,
-                request.regionCode(),
-                request.cropCode(),
-                request.workTypeCode(),
-                request.dateFrom(),
-                request.dateTo(),
-                request.minWage(),
-                viewerId,
-                location));
+    return toPage(rows, nextCursor, after == null, request, viewerId);
+  }
+
+  private CountedCursorPage<JobSummary> searchByDistance(
+      JobSearchRequest request, Long viewerId, CursorRequest page) {
+    JobDistanceCursor start =
+        page.cursor() == null ? JobDistanceCursor.START : JobDistanceCursor.parse(page.cursor());
+    int size = Math.min(page.size(), JobDistanceCursor.DEPTH_MAX - start.offset());
+    int nextOffset = start.offset() + size;
+    List<JobSummaryRow> found = findPage(request, viewerId, null, size + 1, start.offset());
+    List<JobSummaryRow> rows = found.subList(0, Math.min(found.size(), size));
+    String nextCursor =
+        found.size() > size && nextOffset < JobDistanceCursor.DEPTH_MAX
+            ? new JobDistanceCursor(nextOffset).encode()
+            : null;
+    return toPage(rows, nextCursor, start.offset() == 0, request, viewerId);
+  }
+
+  private List<JobSummaryRow> findPage(
+      JobSearchRequest request, Long viewerId, JobCursor after, int limit, int offset) {
+    return mapper.search(
+        likeKeyword(request),
+        request.searchType().name(),
+        request.regionCode(),
+        request.cropCode(),
+        request.workTypeCode(),
+        request.dateFrom(),
+        request.dateTo(),
+        request.minWage(),
+        viewerId,
+        locationOf(request),
+        request.sort().orderBy(),
+        after,
+        today(),
+        limit,
+        offset);
+  }
+
+  private CountedCursorPage<JobSummary> toPage(
+      List<JobSummaryRow> rows,
+      String nextCursor,
+      boolean first,
+      JobSearchRequest request,
+      Long viewerId) {
+    List<JobSummary> content = rows.stream().map(converter::toSearchSummary).toList();
+    if (!first) {
+      return CountedCursorPage.next(content, nextCursor);
+    }
+    long total = nextCursor == null ? content.size() : countUpToMax(request, viewerId);
+    return CountedCursorPage.first(content, nextCursor, total);
+  }
+
+  private long countUpToMax(JobSearchRequest request, Long viewerId) {
+    return mapper.countSearch(
+        likeKeyword(request),
+        request.searchType().name(),
+        request.regionCode(),
+        request.cropCode(),
+        request.workTypeCode(),
+        request.dateFrom(),
+        request.dateTo(),
+        request.minWage(),
+        viewerId,
+        locationOf(request),
+        CountedCursorPage.TOTAL_MAX);
+  }
+
+  private static String likeKeyword(JobSearchRequest request) {
+    return request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
+  }
+
+  private static JobSearchLocation locationOf(JobSearchRequest request) {
+    return request.hasBasePoint()
+        ? JobSearchLocation.of(
+            request.lat().doubleValue(), request.lng().doubleValue(), request.radiusKm())
+        : null;
   }
 
   @Transactional(readOnly = true)

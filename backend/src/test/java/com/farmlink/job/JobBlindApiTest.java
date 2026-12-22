@@ -111,11 +111,11 @@ class JobBlindApiTest extends SpyBeansIntegrationTestBase {
     blindedJob("OPEN");
 
     mockMvc
-        .perform(get("/api/jobs").param("page", "0").param("size", "1"))
+        .perform(get("/api/jobs").param("size", "1"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.totalElements").value(2))
-        .andExpect(jsonPath("$.totalPages").value(2));
+        .andExpect(jsonPath("$.totalCapped").value(false));
   }
 
   @Test

@@ -200,6 +200,13 @@
     </if>
   </sql>
 
+  <sql id="afterCursor">
+    <if test="after != null">
+      AND (${after.column()} ${after.comparison()} #{after.key}
+        OR (${after.column()} = #{after.key} AND j.id ${after.comparison()} #{after.id}))
+    </if>
+  </sql>
+
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
     SELECT <include refid="summaryColumns"/>, page.distance_m
     FROM (
@@ -216,6 +223,7 @@
       </if>
       JOIN member m ON m.id = j.poster_id
       <include refid="searchWhere"/>
+      <include refid="afterCursor"/>
       ORDER BY ${orderBy}
       LIMIT #{limit} OFFSET #{offset}
     ) page
@@ -225,7 +233,8 @@
   </select>
 
   <select id="countSearch" resultType="long">
-    SELECT COUNT(*) FROM job_post j
+    SELECT COUNT(*) FROM (
+      SELECT 1 FROM job_post j
     <if test="keyword == null and regionCodes == null and cropCodes == null and workTypeCodes == null and minWage == null and dateFrom == null and dateTo == null and location == null">
       FORCE INDEX (idx_job_post_status_blinded_poster)
     </if><if test="location != null">
@@ -233,6 +242,8 @@
     </if>
     STRAIGHT_JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>
+      LIMIT #{limit}
+    ) capped
   </select>
 
   <sql id="adminWhere">

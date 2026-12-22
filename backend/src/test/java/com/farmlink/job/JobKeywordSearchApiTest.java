@@ -14,6 +14,7 @@ import com.farmlink.support.BlockFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.jayway.jsonpath.JsonPath;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -403,6 +404,25 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         workDate.plusDays(11),
         otherDate);
 
+    String firstPage =
+        mockMvc
+            .perform(
+                get("/api/jobs")
+                    .param("keyword", "사과 수확")
+                    .param("regionCode", "47")
+                    .param("cropCode", "FRUIT")
+                    .param("workTypeCode", "HARVEST")
+                    .param("dateFrom", workDate.plusDays(2).toString())
+                    .param("dateTo", workDate.plusDays(4).toString())
+                    .param("minWage", "100000")
+                    .param("sort", "wageDesc")
+                    .param("size", "2"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.totalElements").value(3))
+            .andExpect(jsonPath("$.content[*].id").value(contains((int) highWage, (int) midWage)))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
     mockMvc
         .perform(
             get("/api/jobs")
@@ -415,25 +435,9 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("minWage", "100000")
                 .param("sort", "wageDesc")
                 .param("size", "2")
-                .param("page", "0"))
+                .param("cursor", JsonPath.<String>read(firstPage, "$.nextCursor")))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(3))
-        .andExpect(jsonPath("$.content[*].id").value(contains((int) highWage, (int) midWage)));
-    mockMvc
-        .perform(
-            get("/api/jobs")
-                .param("keyword", "사과 수확")
-                .param("regionCode", "47")
-                .param("cropCode", "FRUIT")
-                .param("workTypeCode", "HARVEST")
-                .param("dateFrom", workDate.plusDays(2).toString())
-                .param("dateTo", workDate.plusDays(4).toString())
-                .param("minWage", "100000")
-                .param("sort", "wageDesc")
-                .param("size", "2")
-                .param("page", "1"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.totalElements").value((Object) null))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) lowWage)));
     mockMvc
         .perform(

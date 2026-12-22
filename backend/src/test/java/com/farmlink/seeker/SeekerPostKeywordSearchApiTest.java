@@ -54,7 +54,7 @@ class SeekerPostKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("keyword", "샤인").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(3))
+        .andExpect(jsonPath("$.content.length()").value(3))
         .andExpect(
             jsonPath("$.content[*].id")
                 .value(
@@ -83,7 +83,7 @@ class SeekerPostKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("searchType", "content")
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
+        .andExpect(jsonPath("$.content.length()").value(0));
     mockMvc
         .perform(
             get("/api/seeker-posts")
@@ -102,7 +102,7 @@ class SeekerPostKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("keyword", "100%").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) percent)));
   }
 
@@ -114,7 +114,7 @@ class SeekerPostKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/seeker-posts").param("keyword", "   ").session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(4));
+        .andExpect(jsonPath("$.content.length()").value(4));
   }
 
   @Test
@@ -157,7 +157,7 @@ class SeekerPostKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
                 .param("searchType", searchType)
                 .session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) expectedId)));
   }
 

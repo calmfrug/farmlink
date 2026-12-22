@@ -85,7 +85,7 @@ class SeekerPostBlindApiTest extends JobOfferApiBase {
   }
 
   @Test
-  @DisplayName("[SEK-02] 가려진 구직 글은 GET /api/seeker-posts 검색 결과와 totalElements에 없다")
+  @DisplayName("[SEK-02] 가려진 구직 글은 GET /api/seeker-posts 검색 결과에 없다")
   void blindedPostIsNotSearchable() throws Exception {
     long visible = inProgressPost(otherId);
     blind(postId);
@@ -93,7 +93,7 @@ class SeekerPostBlindApiTest extends JobOfferApiBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(poster))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1))
+        .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.content[0].id").value(visible));
   }
 

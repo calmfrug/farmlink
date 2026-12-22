@@ -1,5 +1,7 @@
 package com.farmlink.seeker.controller;
 
+import com.farmlink.common.dto.CursorPage;
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
@@ -40,10 +42,10 @@ public class SeekerPostController {
   }
 
   @GetMapping("/api/seeker-posts")
-  PageResponse<SeekerPostSummary> search(
+  CursorPage<SeekerPostSummary> search(
       @AuthenticationPrincipal LoginMember login,
       @Valid SeekerPostSearchRequest request,
-      @Valid PageRequest page) {
+      @Valid CursorRequest page) {
     return seekerPostService.search(request, viewer(login), page);
   }
 

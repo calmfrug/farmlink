@@ -13,6 +13,7 @@ export type ListSchema = {
   fields: Readonly<Record<string, FieldRule>>;
   ranges?: readonly (readonly [from: string, to: string])[];
   limitsPeriod?: boolean;
+  usesCursor?: boolean;
 };
 
 export type ListQuery = { page: number; values: Readonly<Record<string, string>> };
@@ -100,7 +101,7 @@ export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {
       return { kind: 'invalidRange', field: to, message };
     }
   }
-  const params = new URLSearchParams({ page: String(query.page - 1) });
+  const params = new URLSearchParams(schema.usesCursor ? {} : { page: String(query.page - 1) });
   for (const [key, value] of Object.entries(query.values)) {
     params.set(key, value);
   }

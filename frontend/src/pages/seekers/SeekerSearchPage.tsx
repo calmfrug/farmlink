@@ -1,6 +1,4 @@
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { Center } from '@astryxdesign/core/Center';
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
@@ -9,10 +7,11 @@ import { Heading, Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
+import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import {
   useSeekerPostSearch,
   type SeekerPostSummary,
-  type SeekerSearchResult,
+  type SeekerSearchPage as SeekerSearchPageData,
 } from '../../api/hooks/useSeekerPosts';
 import { AreaError } from '../../components/AreaError';
 import { Button, LinkButton } from '../../components/Button';
@@ -21,9 +20,9 @@ import { Input } from '../../components/Input';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { MultiChips } from '../../components/FilterChips';
-import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
+import { LoadMore } from '../../components/LoadMore';
 import { SkeletonRows } from '../../components/Skeleton';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
 import { formatWon } from '../../lib/format';
@@ -39,6 +38,7 @@ import {
 } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
 import { dateRangeRule, maxWageRule, type Rules } from '../../lib/validation';
+import { useScrollRestore } from '../../lib/useScrollRestore';
 
 const SEARCH_SCOPES = [
   { value: 'all', label: '전체' },
@@ -66,6 +66,7 @@ function listSchema(codes: LoadedCodes): ListSchema {
       maxWage: { kind: 'nonNegativeInt' },
     },
     ranges: [['dateFrom', 'dateTo']],
+    usesCursor: true,
   };
 }
 
@@ -258,25 +259,22 @@ function SeekerPostRow({ post }: { post: SeekerPostSummary }) {
 
 function SeekerResults({
   posts,
-  page,
   filtered,
-  onPage,
 }: {
-  posts: UseQueryResult<SeekerSearchResult>;
-  page: number;
+  posts: CursorListQuery<SeekerSearchPageData>;
   filtered: boolean;
-  onPage: (page: number) => void;
 }) {
   if (posts.isPending) {
     return <SkeletonRows rows={4} />;
   }
-  if (posts.isError) {
+  if (posts.isError && !posts.isFetchNextPageError) {
     if (Object.keys(serverDateErrors(posts.error)).length > 0) {
       return null;
     }
     return <AreaError error={posts.error} onRetry={() => void posts.refetch()} />;
   }
-  if (posts.data.totalElements === 0) {
+  const rows = uniqueById(posts.data.pages.flatMap((page) => page.content));
+  if (rows.length === 0) {
     return (
       <EmptyState
         message={filtered ? '조건에 맞는 구직 글이 없어요.' : '아직 올라온 구직 글이 없어요.'}
@@ -287,13 +285,11 @@ function SeekerResults({
     <ListBusy busy={posts.isPlaceholderData}>
       <VStack gap={4}>
         <List hasDividers>
-          {posts.data.content.map((post) => (
+          {rows.map((post) => (
             <SeekerPostRow key={post.id} post={post} />
           ))}
         </List>
-        <Center axis="horizontal">
-          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-        </Center>
+        <LoadMore query={posts} loaded={`구직 글 ${rows.length}건을 불러왔어요.`} />
       </VStack>
     </ListBusy>
   );
@@ -319,14 +315,7 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
     request.kind === 'ready' ? Object.fromEntries(request.params) : {},
     request.kind === 'ready',
   );
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  useScrollRestore(posts.data !== undefined && !posts.isPlaceholderData);
 
   return (
     <VStack gap={6}>
@@ -340,12 +329,7 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
         onCodes={(key, next) => setSearch(changeFilters(search, { [key]: next.join(',') }))}
       />
       {request.kind === 'ready' && (
-        <SeekerResults
-          posts={posts}
-          page={query.page}
-          filtered={Object.keys(query.values).length > 0}
-          onPage={changePage}
-        />
+        <SeekerResults posts={posts} filtered={Object.keys(query.values).length > 0} />
       )}
     </VStack>
   );

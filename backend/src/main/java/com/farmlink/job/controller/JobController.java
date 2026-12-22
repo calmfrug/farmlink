@@ -1,5 +1,7 @@
 package com.farmlink.job.controller;
 
+import com.farmlink.common.dto.CountedCursorPage;
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.security.LoginMember;
@@ -89,10 +91,10 @@ public class JobController {
   }
 
   @GetMapping("/api/jobs")
-  PageResponse<JobSummary> search(
+  CountedCursorPage<JobSummary> search(
       @AuthenticationPrincipal LoginMember login,
       @Valid JobSearchRequest request,
-      @Valid PageRequest page) {
+      @Valid CursorRequest page) {
     return jobService.search(request, login == null ? null : login.id(), page);
   }
 

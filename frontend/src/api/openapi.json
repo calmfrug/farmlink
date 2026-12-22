@@ -648,12 +648,47 @@
         },
         "type" : "object"
       },
+      "CountedCursorPageJobSummary" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/JobSummary"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
+            "type" : "string"
+          },
+          "totalCapped" : {
+            "type" : "boolean"
+          },
+          "totalElements" : {
+            "format" : "int64",
+            "type" : "integer"
+          }
+        },
+        "type" : "object"
+      },
       "CsrfTokenInfo" : {
         "properties" : {
           "headerName" : {
             "type" : "string"
           },
           "token" : {
+            "type" : "string"
+          }
+        },
+        "type" : "object"
+      },
+      "CursorPageSeekerPostSummary" : {
+        "properties" : {
+          "content" : {
+            "items" : {
+              "$ref" : "#/components/schemas/SeekerPostSummary"
+            },
+            "type" : "array"
+          },
+          "nextCursor" : {
             "type" : "string"
           }
         },
@@ -5717,12 +5752,10 @@
           }
         }, {
           "in" : "query",
-          "name" : "page",
+          "name" : "cursor",
           "required" : false,
           "schema" : {
-            "format" : "int32",
-            "minimum" : 0,
-            "type" : "integer"
+            "type" : "string"
           }
         }, {
           "in" : "query",
@@ -5740,7 +5773,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseJobSummary"
+                  "$ref" : "#/components/schemas/CountedCursorPageJobSummary"
                 }
               }
             },
@@ -7104,12 +7137,10 @@
           }
         }, {
           "in" : "query",
-          "name" : "page",
+          "name" : "cursor",
           "required" : false,
           "schema" : {
-            "format" : "int32",
-            "minimum" : 0,
-            "type" : "integer"
+            "type" : "string"
           }
         }, {
           "in" : "query",
@@ -7127,7 +7158,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageResponseSeekerPostSummary"
+                  "$ref" : "#/components/schemas/CursorPageSeekerPostSummary"
                 }
               }
             },

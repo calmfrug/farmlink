@@ -1,6 +1,7 @@
 package com.farmlink.seeker.mapper;
 
 import com.farmlink.seeker.domain.SeekerPost;
+import com.farmlink.seeker.domain.SeekerPostCursor;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import java.time.LocalDate;
@@ -45,20 +46,9 @@ public interface SeekerPostMapper {
       @Param("dateFrom") LocalDate dateFrom,
       @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
+      @Param("after") SeekerPostCursor after,
       @Param("today") LocalDate today,
-      @Param("limit") int limit,
-      @Param("offset") long offset);
-
-  long countSearch(
-      @Param("viewerId") Long viewerId,
-      @Param("keyword") String keyword,
-      @Param("searchType") String searchType,
-      @Param("regionCodes") List<String> regionCodes,
-      @Param("workTypeCodes") List<String> workTypeCodes,
-      @Param("dateFrom") LocalDate dateFrom,
-      @Param("dateTo") LocalDate dateTo,
-      @Param("maxWage") Integer maxWage,
-      @Param("today") LocalDate today);
+      @Param("limit") int limit);
 
   List<SeekerPostRow> findForAdmin(
       @Param("status") SeekerPostStatus status,

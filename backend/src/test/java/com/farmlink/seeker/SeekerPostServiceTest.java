@@ -8,6 +8,8 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
 import com.farmlink.common.code.service.CommonCodeService;
+import com.farmlink.common.dto.CursorPage;
+import com.farmlink.common.dto.CursorRequest;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.dto.PatchField;
@@ -195,11 +197,11 @@ class SeekerPostServiceTest extends IntegrationTestBase {
     long thirdId = MemberFixture.insert(jdbc, passwordEncoder, "third@farm.com", "USER", "ACTIVE");
     openPost(thirdId, List.of(TODAY.minusDays(1)));
 
-    PageResponse<SeekerPostSummary> page =
+    CursorPage<SeekerPostSummary> page =
         service.search(
             new SeekerPostSearchRequest(null, null, null, null, null, null, null),
             new Viewer(memberId, false),
-            new PageRequest(0, 20));
+            new CursorRequest(null, 20));
 
     assertThat(page.content())
         .singleElement()

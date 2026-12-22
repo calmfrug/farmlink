@@ -164,18 +164,16 @@
       SELECT p.id FROM seeker_post p
       JOIN member m ON m.id = p.member_id
       <include refid="searchWhere"/>
+      <if test="after != null">
+        AND (p.created_at &lt; #{after.createdAt}
+          OR (p.created_at = #{after.createdAt} AND p.id &lt; #{after.id}))
+      </if>
       ORDER BY p.created_at DESC, p.id DESC
-      LIMIT #{limit} OFFSET #{offset}
+      LIMIT #{limit}
     ) page
     JOIN seeker_post p ON p.id = page.id
     <include refid="rowJoins"/>
     ORDER BY p.created_at DESC, p.id DESC
-  </select>
-
-  <select id="countSearch" resultType="long">
-    SELECT COUNT(*) FROM seeker_post p
-    JOIN member m ON m.id = p.member_id
-    <include refid="searchWhere"/>
   </select>
 
   <sql id="adminWhere">

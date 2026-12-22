@@ -198,8 +198,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[JOB-08] 반경 안의 공고가 페이지 크기보다 많으면 둘째 쪽 totalElements는 반경 안 건수이고 쪽 사이에 겹치거나 빠지는 공고가 없다")
+  @DisplayName("[JOB-08] 반경 안의 공고가 페이지 크기보다 많으면 첫 쪽 totalElements는 반경 안 건수이고 쪽 사이에 겹치거나 빠지는 공고가 없다")
   void radiusPagesWithoutOverlap() throws Exception {
     List<Long> inside = new ArrayList<>();
     for (int i = 0; i < 5; i++) {
@@ -208,16 +207,19 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     at(posterId, "OPEN", offset(30.0, 0));
 
     List<Integer> seen = new ArrayList<>();
+    String cursor = "";
     for (int page = 0; page < 3; page++) {
       String body =
           mockMvc
-              .perform(withBase(get("/api/jobs"), 10).param("size", "2").param("page", "" + page))
-              .andExpect(jsonPath("$.totalElements").value(5))
+              .perform(withBase(get("/api/jobs"), 10).param("size", "2").param("cursor", cursor))
+              .andExpect(jsonPath("$.totalElements").value(page == 0 ? 5 : null))
               .andReturn()
               .getResponse()
               .getContentAsString();
       seen.addAll(com.jayway.jsonpath.JsonPath.<List<Integer>>read(body, "$.content[*].id"));
+      cursor = com.jayway.jsonpath.JsonPath.read(body, "$.nextCursor");
     }
+    assertThat(cursor).isNull();
 
     assertThat(seen)
         .containsExactlyInAnyOrderElementsOf(inside.stream().map(Long::intValue).toList());
