@@ -9,7 +9,7 @@ from backend_test_shard import problems, shard, test_classes as find_classes
 class BackendTestShardTest(unittest.TestCase):
     def test_every_class_is_in_exactly_one_shard(self):
         classes = find_classes()
-        for total in (1, 2, 3):
+        for total in (1, 2, 3, 6):
             with self.subTest(total=total):
                 parts = [name for i in range(1, total + 1) for name in shard(classes, i, total)]
                 self.assertEqual(sorted(classes), sorted(parts))
