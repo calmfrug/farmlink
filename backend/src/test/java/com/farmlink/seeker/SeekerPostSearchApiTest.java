@@ -461,6 +461,7 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
         new CursorToken("latest", "2031-03-01T09:00", 1).encode(),
         new CursorToken("seekerLatest", "2031-03-01T09:00:00", 1).encode(),
         new CursorToken("seekerLatest", "+10000-03-01T09:00", 1).encode(),
+        new CursorToken("seekerLatest", "9999-12-31T23:59:59.999999999", 1).encode(),
         new CursorToken("seekerLatest", "2031-03-01T09:00", 0).encode());
   }
 

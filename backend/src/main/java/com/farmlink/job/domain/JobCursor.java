@@ -50,7 +50,8 @@ public record JobCursor(JobSort sort, Object key, long id) {
 
   private static boolean outOfRange(Object key) {
     return switch (key) {
-      case LocalDateTime createdAt -> PeriodRules.outOfRange(createdAt.toLocalDate());
+      case LocalDateTime createdAt ->
+          createdAt.getNano() != 0 || PeriodRules.outOfRange(createdAt.toLocalDate());
       case LocalDate workDate -> PeriodRules.outOfRange(workDate);
       case Integer wage -> wage < 0;
       default -> true;

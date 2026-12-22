@@ -12,9 +12,8 @@ export function useScrollRestore(ready: boolean): void {
     if (!ready || main === null) {
       return;
     }
-    const saved = positions.get(key);
-    if (navigationType === NavigationType.Pop && saved !== undefined) {
-      main.scrollTop = saved;
+    if (navigationType === NavigationType.Pop) {
+      main.scrollTop = positions.get(key) ?? 0;
     }
     const save = () => positions.set(key, main.scrollTop);
     main.addEventListener('scroll', save, { passive: true });

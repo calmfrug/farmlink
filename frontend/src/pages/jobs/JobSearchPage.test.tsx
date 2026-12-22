@@ -652,6 +652,21 @@ describe('일자리 찾기 /jobs', () => {
     expect(screen.getByRole('main').scrollTop).toBe(640);
   });
 
+  it('[JOB-03] Given 목록을 스크롤하지 않고 공고에 들어가 아래로 내림, When 뒤로 가기, Then 목록은 맨 위에서 보인다', async () => {
+    const user = userEvent.setup();
+    const { router } = enter('/jobs');
+    await card(JOB.title);
+    await act(() => router.navigate('/jobs?sort=wageDesc'));
+    await user.click(await screen.findByRole('link', { name: JOB.title }));
+    await waitFor(() => expect(currentLocation()).toBe('/jobs/101'));
+    screen.getByRole('main').scrollTop = 500;
+
+    await act(() => router.navigate(-1));
+
+    expect(await screen.findByRole('link', { name: JOB.title })).toBeVisible();
+    expect(screen.getByRole('main').scrollTop).toBe(0);
+  });
+
   it('[JOB-03] Given URL regionCode가 코드 목록에 없는 값, When 렌더, Then regionCode를 보내지 않고 오류를 보이지 않는다', async () => {
     const { fetchMock } = enter('/jobs?regionCode=99');
 

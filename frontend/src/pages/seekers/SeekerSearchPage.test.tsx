@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toggleOption } from '../../testing/multiSelect';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -351,21 +351,25 @@ describe('작업자 찾기 /seekers', () => {
     expect(input).not.toHaveFocus();
   });
 
+  function pagedApi(next: () => Response): ApiHandler {
+    const other = searchApi();
+    return (request) => {
+      if (!request.url.startsWith('/api/seeker-posts?')) {
+        return other(request);
+      }
+      return Promise.resolve(
+        request.url.includes('cursor=c1')
+          ? next()
+          : json(200, { content: [FIRST], nextCursor: 'c1' }),
+      );
+    };
+  }
+
+  const lastPage = () => json(200, { content: [SECOND], nextCursor: null });
+
   it('[SEK-02] Given 다음 쪽이 있음, When [더 보기], Then 받은 커서로 요청하고 행이 아래에 붙으며 끝에서는 버튼이 없다', async () => {
     const user = userEvent.setup();
-    const codes = searchApi();
-    const { fetchMock } = enter('/seekers?regionCode=47', 'USER', (request) => {
-      if (!request.url.startsWith('/api/seeker-posts?')) {
-        return codes(request);
-      }
-      const isNext = request.url.includes('cursor=c1');
-      return Promise.resolve(
-        json(
-          200,
-          isNext ? { content: [SECOND], nextCursor: null } : { content: [FIRST], nextCursor: 'c1' },
-        ),
-      );
-    });
+    const { fetchMock } = enter('/seekers?regionCode=47', 'USER', pagedApi(lastPage));
     await card(FIRST.title);
 
     await user.click(screen.getByRole('button', { name: '더 보기' }));
@@ -377,5 +381,48 @@ describe('작업자 찾기 /seekers', () => {
       cursor: 'c1',
     });
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 다음 쪽 조회가 실패, When [더 보기], Then 보던 행이 남고 다시 누르면 이어서 보인다', async () => {
+    const user = userEvent.setup();
+    let fails = true;
+    enter(
+      '/seekers',
+      'USER',
+      pagedApi(() =>
+        fails ? json(500, { code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }) : lastPage(),
+      ),
+    );
+    await card(FIRST.title);
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    expect(
+      await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.', {}, { timeout: 3000 }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: FIRST.title })).toBeVisible();
+    fails = false;
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    await card(SECOND.title);
+  });
+
+  it('[SEK-02] Given [더 보기]로 두 쪽을 보고 글에 들어감, When 뒤로 가기, Then 두 쪽의 행과 스크롤 위치가 돌아온다', async () => {
+    const user = userEvent.setup();
+    const { router } = enter('/seekers', 'USER', pagedApi(lastPage));
+    await card(FIRST.title);
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    await card(SECOND.title);
+    const main = screen.getByRole('main');
+    main.scrollTop = 640;
+    fireEvent.scroll(main);
+
+    await user.click(screen.getByRole('link', { name: SECOND.title }));
+    await waitFor(() => expect(currentLocation()).toBe('/seekers/2'));
+    main.scrollTop = 0;
+    await act(() => router.navigate(-1));
+
+    expect(screen.getByRole('link', { name: FIRST.title })).toBeVisible();
+    expect(screen.getByRole('link', { name: SECOND.title })).toBeVisible();
+    expect(screen.getByRole('main').scrollTop).toBe(640);
   });
 });

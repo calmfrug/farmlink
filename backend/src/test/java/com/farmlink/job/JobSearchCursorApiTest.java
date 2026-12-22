@@ -1,13 +1,17 @@
 package com.farmlink.job;
 
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.common.cursor.CursorToken;
+import com.farmlink.support.BlockFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -22,10 +26,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -127,6 +134,24 @@ class JobSearchCursorApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-06] 다음 쪽에서도 차단 관계인 구인자의 공고는 빠진다")
+  void nextPageHidesBlockedPoster() throws Exception {
+    long visible = job(CREATED, 100000, WORK_DATE);
+    long blockedId = MemberFixture.insert(jdbc, encoder, "blocked@farm.com", "USER", "ACTIVE");
+    JobFixture.insert(jdbc, blockedId, "OPEN", CREATED.plusHours(1), List.of(WORK_DATE));
+    job(CREATED.plusHours(2), 100000, WORK_DATE);
+    long viewerId = MemberFixture.insert(jdbc, encoder, "viewer@farm.com", "USER", "ACTIVE");
+    long adminId = MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    BlockFixture.active(jdbc, viewerId, blockedId, adminId);
+    String first = page("latest", null, 1);
+
+    mockMvc
+        .perform(request("latest", nextCursor(first), 2).session(login("viewer@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) visible)));
+  }
+
+  @Test
   @DisplayName("[JOB-03] size=1에 맞는 공고 2건과 맞지 않는 공고가 있으면 totalElements는 2다")
   void totalCountsOnlyMatching() throws Exception {
     job(CREATED, 100000, WORK_DATE);
@@ -191,6 +216,7 @@ class JobSearchCursorApiTest extends SpyBeansIntegrationTestBase {
         new CursorToken("latest", "2031-03-01T09:00:00", 1).encode(),
         new CursorToken("latest", "2031-03-01", 1).encode(),
         new CursorToken("latest", "+10000-03-01T09:00", 1).encode(),
+        new CursorToken("latest", "9999-12-31T23:59:59.999999999", 1).encode(),
         new CursorToken("latest", "2031-03-01T09:00", 0).encode(),
         new CursorToken("latest", "2031-03-01T09:00|1", 1).encode());
   }
@@ -200,6 +226,22 @@ class JobSearchCursorApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[JOB-03] 깨졌거나 다른 정렬의 것이거나 값이 범위 밖인 커서면 400 INVALID_INPUT이고 field cursor다")
   void rejectsInvalidCursor(String cursor) throws Exception {
     expectInvalidCursor(request("latest", cursor, 20));
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "wageDesc, -1", "wageDesc, +100000", "wageDesc, 99999999999",
+    "workDateAsc, 0999-12-31", "workDateAsc, 2031-02-30", "workDateAsc, 100000"
+  })
+  @DisplayName("[JOB-03] 일당순과 작업일순 커서의 값이 범위 밖이거나 형식이 다르면 400 INVALID_INPUT이고 field cursor다")
+  void rejectsInvalidSortKey(String sort, String key) throws Exception {
+    expectInvalidCursor(request(sort, new CursorToken(sort, key, 1).encode(), 20));
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 거리순 커서의 id 자리가 0이 아니면 400 INVALID_INPUT이고 field cursor다")
+  void rejectsDistanceCursorWithId() throws Exception {
+    expectInvalidCursor(near(new CursorToken("distanceAsc", "20", 1).encode(), 20));
   }
 
   @ParameterizedTest
@@ -242,6 +284,19 @@ class JobSearchCursorApiTest extends SpyBeansIntegrationTestBase {
 
   private static MockHttpServletRequestBuilder near(String cursor, int size) {
     return request("distanceAsc", cursor, size).param("lat", "37.5").param("lng", "127.0");
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
   }
 
   private static List<Integer> ids(String body) {

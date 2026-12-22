@@ -24,6 +24,7 @@ public record SeekerPostCursor(LocalDateTime createdAt, long id) {
     LocalDateTime createdAt = LocalDateTime.parse(token.key());
     if (token.id() < 1
         || !createdAt.toString().equals(token.key())
+        || createdAt.getNano() != 0
         || PeriodRules.outOfRange(createdAt.toLocalDate())) {
       throw new IllegalArgumentException("커서 값이 범위 밖이다.");
     }
