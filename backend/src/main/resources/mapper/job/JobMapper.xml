@@ -112,6 +112,17 @@
 
   <sql id="noDistance">CAST(NULL AS DOUBLE) AS distance_m</sql>
 
+  <sql id="locationIndexes">
+    <choose>
+      <when test="minWage != null">
+        FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date, idx_job_post_status_daily_wage)
+      </when>
+      <otherwise>
+        FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date)
+      </otherwise>
+    </choose>
+  </sql>
+
   <sql id="summaryJoins">
     JOIN member m ON m.id = j.poster_id
     LEFT JOIN common_code r ON r.group_code = 'REGION' AND r.code = j.region_code
@@ -200,7 +211,9 @@
         </when>
         <otherwise>, <include refid="noDistance"/></otherwise>
       </choose>
-      FROM job_post j
+      FROM job_post j<if test="location != null and orderBy != null and orderBy.startsWith('distance_m')">
+        <include refid="locationIndexes"/>
+      </if>
       JOIN member m ON m.id = j.poster_id
       <include refid="searchWhere"/>
       ORDER BY ${orderBy}
@@ -215,6 +228,8 @@
     SELECT COUNT(*) FROM job_post j
     <if test="keyword == null and regionCodes == null and cropCodes == null and workTypeCodes == null and minWage == null and dateFrom == null and dateTo == null and location == null">
       FORCE INDEX (idx_job_post_status_blinded_poster)
+    </if><if test="location != null">
+      <include refid="locationIndexes"/>
     </if>
     STRAIGHT_JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>

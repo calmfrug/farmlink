@@ -183,6 +183,88 @@ class JobSearchExplainTest extends IntegrationTestBase {
         .containsEntry("key", "idx_job_post_status_location");
   }
 
+  @Test
+  @DisplayName("[JOB-08] 1만 건 시드에서 위치 조건이 넓은 상자여도 distanceAsc 목록과 건수 쿼리의 j는 위치 인덱스의 range다 (#615)")
+  void broadLocationDistanceAscAndCountUseLocationIndexRange() throws SQLException {
+    Map<String, Object> list = listParams(null, null, null);
+    list.put("location", broadLocation());
+    list.put("orderBy", "distance_m ASC, j.id DESC");
+    Map<String, Object> count = params(null, null, null);
+    count.put("location", broadLocation());
+
+    List<Map<String, Object>> listPlan = explain("search", list);
+    assertThat(derivedTable(listPlan, "j"))
+        .as(listPlan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+    List<Map<String, Object>> countPlan = explain("countSearch", count);
+    assertThat(table(countPlan, "j"))
+        .as(countPlan.toString())
+        .containsEntry("type", "range")
+        .containsEntry("key", "idx_job_post_status_location");
+    assertThat(boundSql("search", list).getSql())
+        .contains(
+            "FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date)");
+    assertThat(boundSql("countSearch", count).getSql())
+        .contains(
+            "FORCE INDEX (idx_job_post_status_location, idx_job_post_region_status_first_work_date)");
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-08] 1만 건 시드에서 넓은 위치에 최소 일당 145000을 더한 distanceAsc 목록과 건수 쿼리의 j는 일당 인덱스를 쓴다 (#615)")
+  void broadLocationWithMinWageUsesDailyWageIndex() throws SQLException {
+    Map<String, Object> list = listParams(null, null, null);
+    list.put("location", broadLocation());
+    list.put("orderBy", "distance_m ASC, j.id DESC");
+    list.put("minWage", 145000);
+    Map<String, Object> count = params(null, null, null);
+    count.put("location", broadLocation());
+    count.put("minWage", 145000);
+
+    List<Map<String, Object>> listPlan = explain("search", list);
+    assertThat(derivedTable(listPlan, "j").get("key"))
+        .as(listPlan.toString())
+        .isEqualTo("idx_job_post_status_daily_wage");
+    List<Map<String, Object>> countPlan = explain("countSearch", count);
+    assertThat(table(countPlan, "j").get("key"))
+        .as(countPlan.toString())
+        .isEqualTo("idx_job_post_status_daily_wage");
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 1만 건 시드에서 넓은 위치에 지역+기간을 더한 distanceAsc 목록과 건수 쿼리의 j는 지역+기간 인덱스를 쓴다 (#615)")
+  void broadLocationWithRegionPeriodUsesRegionIndex() throws SQLException {
+    Map<String, Object> list = listParams(REGION, today, today.plusDays(14));
+    list.put("location", broadLocation());
+    list.put("orderBy", "distance_m ASC, j.id DESC");
+    Map<String, Object> count = params(REGION, today, today.plusDays(14));
+    count.put("location", broadLocation());
+
+    List<Map<String, Object>> listPlan = explain("search", list);
+    assertThat(derivedTable(listPlan, "j").get("key"))
+        .as(listPlan.toString())
+        .isEqualTo("idx_job_post_region_status_first_work_date");
+    List<Map<String, Object>> countPlan = explain("countSearch", count);
+    assertThat(table(countPlan, "j").get("key"))
+        .as(countPlan.toString())
+        .isEqualTo("idx_job_post_region_status_first_work_date");
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 같은 위치의 latest·wageDesc·workDateAsc 목록 쿼리에는 FORCE INDEX가 없다 (#615)")
+  void nonDistanceSortsWithLocationHaveNoForceIndex() {
+    for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
+      Map<String, Object> list = listParams(null, null, null);
+      list.put("location", broadLocation());
+      list.put("orderBy", sort.orderBy());
+
+      String sql = boundSql("search", list).getSql();
+      assertThat(sql).as(sort.name()).contains("FROM job_post j");
+      assertThat(sql).as(sort.name()).doesNotContain("FORCE INDEX");
+    }
+  }
+
   private record SortExpectation(String key, boolean expectsFilesort) {}
 
   @Test
