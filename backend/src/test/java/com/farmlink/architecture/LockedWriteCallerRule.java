@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaMethodReference;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -18,6 +19,16 @@ final class LockedWriteCallerRule {
     List<String> found = new ArrayList<>();
     for (JavaClass type : classes) {
       for (JavaMethod method : type.getMethods()) {
+        if (isLockedMapper(type, method.getName())
+            && !method.getRawReturnType().getName().equals("int")) {
+          found.add(
+              "%s#%s:%d 는 *Locked 매퍼 메서드인데 반환형이 %s다. 바뀐 행 수를 돌려주도록 int를 돌려준다."
+                  .formatted(
+                      type.getName(),
+                      method.getName(),
+                      method.getSourceCodeLocation().getLineNumber(),
+                      method.getRawReturnType().getName()));
+        }
         for (JavaMethodReference reference : method.getMethodReferencesFromSelf()) {
           JavaClass owner = reference.getTargetOwner();
           if (isLockedMapper(owner, reference.getName())) {
@@ -31,11 +42,13 @@ final class LockedWriteCallerRule {
                         reference.getName()));
           }
         }
+        List<JavaMethodCall> lockedCalls = new ArrayList<>();
         for (JavaMethodCall call : method.getMethodCallsFromSelf()) {
           JavaClass owner = call.getTargetOwner();
           if (!isLockedMapper(owner, call.getName())) {
             continue;
           }
+          lockedCalls.add(call);
           String table =
               tables.get(new MapperSqlRule.StatementKey(owner.getSimpleName(), call.getName()));
           if (!lockedEarlier(method, call, owner, table, tables)) {
@@ -49,6 +62,36 @@ final class LockedWriteCallerRule {
                         owner.getSimpleName(),
                         call.getName(),
                         table));
+          }
+        }
+        if (!lockedCalls.isEmpty()) {
+          List<JavaMethodCall> confirmations =
+              method.getMethodCallsFromSelf().stream()
+                  .filter(call -> call.getName().equals("requireAll"))
+                  .filter(call -> call.getTargetOwner().getSimpleName().equals("LockedRows"))
+                  .sorted(Comparator.comparingInt(JavaMethodCall::getLineNumber))
+                  .toList();
+          List<JavaMethodCall> sortedLocked =
+              lockedCalls.stream()
+                  .sorted(Comparator.comparingInt(JavaMethodCall::getLineNumber))
+                  .toList();
+          for (int i = 0; i < sortedLocked.size(); i++) {
+            JavaMethodCall lockedCall = sortedLocked.get(i);
+            int startLine = lockedCall.getLineNumber();
+            int endLine =
+                i + 1 < sortedLocked.size()
+                    ? sortedLocked.get(i + 1).getLineNumber()
+                    : Integer.MAX_VALUE;
+            boolean paired =
+                confirmations.stream()
+                    .anyMatch(confirmation ->
+                        confirmation.getLineNumber() >= startLine
+                            && confirmation.getLineNumber() < endLine);
+            if (!paired) {
+              found.add(
+                  "%s#%s:%d 가 *Locked 호출과 다음 *Locked 호출 사이에 LockedRows.requireAll로 바뀐 행 수를 확인하지 않는다. *Locked 호출마다 그 호출 줄 이상, 다음 *Locked 호출 줄 미만에서 LockedRows.requireAll(ids, updated)를 부른다."
+                      .formatted(type.getName(), method.getName(), startLine));
+            }
           }
         }
       }

@@ -185,12 +185,12 @@ class MapperSqlTest {
         .allSatisfy(message ->
             assertThat(message)
                 .contains(
-                    "UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문"));
+                    "UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach> AND 상태 조건 하나의 *Locked 문"));
   }
 
   @Test
   @DisplayName(
-      "잠근 테이블의 *Locked UPDATE는 FORCE INDEX (PRIMARY), WHERE id IN foreach만의 조건까지 맞으면 통과하고, 이름·힌트·AND 조건·다른 id 조건은 위반이다")
+      "잠근 테이블의 *Locked UPDATE는 FORCE INDEX (PRIMARY), WHERE id IN foreach 뒤에 상태 상수 또는 <> 파라미터 조건이 정확히 하나일 때만 통과하고, 조건 없음·둘·id·OR·다른 컬럼·힌트 없음은 위반이다")
   void lockedBulkUpdatePassAndViolations() {
     String xml =
         """
@@ -202,28 +202,47 @@ class MapperSqlTest {
           SET status = 'COMPLETED'
           WHERE id IN
           <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND status = 'APPLIED'
+        </update>
+        <update id="paramConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY)
+          SET status = 'COMPLETED'
+          WHERE id IN
+          <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND status &lt;&gt; #{expected}
         </update>
         <update id="finish">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        </update>
+        <update id="conditionMissingLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
         </update>
         <update id="hintMissingLocked">
           UPDATE job_application SET status = 'COMPLETED'
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND status = 'APPLIED'
         </update>
-        <update id="andConditionLocked">
+        <update id="twoConditionsLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
-            AND status = 'APPLIED'
+            AND status = 'APPLIED' AND canceled_by = 'SYSTEM'
         </update>
         <update id="jobConditionLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE job_post_id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND status = 'APPLIED'
         </update>
         <update id="orConditionLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
           WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
             OR job_post_id IN <foreach collection="jobIds" item="jobId" open="(" separator="," close=")">#{jobId}</foreach>
+        </update>
+        <update id="idEqualsConditionLocked">
+          UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
+          WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+            AND id = '1'
         </update>
         <update id="andIdConditionLocked">
           UPDATE job_application FORCE INDEX (PRIMARY) SET status = 'COMPLETED'
@@ -236,10 +255,12 @@ class MapperSqlTest {
         .containsOnlyKeys(
             List.of(
                 "Fake.xml finish",
+                "Fake.xml conditionMissingLocked",
                 "Fake.xml hintMissingLocked",
-                "Fake.xml andConditionLocked",
+                "Fake.xml twoConditionsLocked",
                 "Fake.xml jobConditionLocked",
                 "Fake.xml orConditionLocked",
+                "Fake.xml idEqualsConditionLocked",
                 "Fake.xml andIdConditionLocked"));
   }
 }

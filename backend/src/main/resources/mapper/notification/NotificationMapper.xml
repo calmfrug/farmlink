@@ -16,6 +16,13 @@
     </foreach>
   </insert>
 
+  <select id="findExistingDedupeKeys" resultType="string">
+    SELECT dedupe_key
+    FROM notification
+    WHERE dedupe_key IN
+    <foreach collection="keys" item="key" open="(" separator="," close=")">#{key}</foreach>
+  </select>
+
   <select id="findByMember" resultType="com.farmlink.notification.domain.NotificationRow">
     SELECT <include refid="rowColumns"/>
     FROM notification

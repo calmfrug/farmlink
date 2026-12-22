@@ -48,6 +48,7 @@ import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -85,6 +86,12 @@ class JobOfferServiceTest {
               .getBeanProvider(MemberBlockPolicy.class),
           mock(NotificationService.class),
           CLOCK);
+
+  @BeforeEach
+  void stubLockedWrites() {
+    when(mapper.cancelBySystemLocked(any(), any()))
+        .thenAnswer(invocation -> ((List<?>) invocation.getArgument(0)).size());
+  }
 
   @Test
   @DisplayName(

@@ -5,6 +5,7 @@ import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
@@ -265,8 +266,10 @@ public class MemberService {
     if (ids.isEmpty()) {
       return;
     }
-    mapper.lockGradeRowsForUpdate(ids);
-    mapper.updateGradeLocked(ids, gradeCode, now());
+    Set<Long> sortedIds = new TreeSet<>(ids);
+    mapper.lockGradeRowsForUpdate(sortedIds);
+    int updated = mapper.updateGradeLocked(sortedIds, gradeCode, now());
+    LockedRows.requireAll(sortedIds, updated);
   }
 
   @Transactional(readOnly = true)

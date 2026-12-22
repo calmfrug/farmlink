@@ -3,6 +3,7 @@ package com.farmlink.notification.mapper;
 import com.farmlink.notification.domain.NewNotification;
 import com.farmlink.notification.domain.NotificationRow;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -11,6 +12,8 @@ import org.apache.ibatis.annotations.Param;
 public interface NotificationMapper {
 
   void insert(List<NewNotification> notifications);
+
+  List<String> findExistingDedupeKeys(@Param("keys") Collection<String> keys);
 
   List<NotificationRow> findByMember(
       @Param("memberId") Long memberId, @Param("limit") int limit, @Param("offset") long offset);

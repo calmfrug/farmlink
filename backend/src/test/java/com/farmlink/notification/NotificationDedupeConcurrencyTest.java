@@ -11,7 +11,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -23,8 +22,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.util.AopTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,46 +37,61 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
+  private final JdbcTemplate root =
+      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "root", dbPassword()));
 
   @Test
   @DisplayName(
-      "[NOT-06] 같은 dedupe_key로 동시에 두 번 notifyEach하면 하나는 커밋되고 하나는 DuplicateKeyException으로 롤백되며 알림과 발송 대기가 한 행씩이고 지는 쪽 묶음에 있던 다른 키의 알림도 남지 않는다")
-  void concurrentNotifyEachWithSameKeyKeepsOneCommittedBundle() throws Exception {
+      "[NOT-06] 한 트랜잭션이 같은 dedupe_key를 넣고 커밋하기 전에 다른 트랜잭션이 같은 키가 든 묶음을 notifyEach하면 앞쪽 커밋 뒤 뒤쪽은 그 키만 빼고 나머지를 넣으며 중복 알림과 발송 대기 없는 외부 알림이 0건이다")
+  void concurrentNotifyEachWithSameKeySkipsCommittedKeyOnRetry() throws Exception {
     doReturn(FIXED.instant()).when(clock).instant();
     TransactionTemplate tx = new TransactionTemplate(transactionManager);
-    CountDownLatch start = new CountDownLatch(1);
-    List<String> otherKeys = List.of(KEY + ":a", KEY + ":b");
-    List<Future<Boolean>> futures = new ArrayList<>();
+    String firstOtherKey = KEY + ":a";
+    String secondOtherKey = KEY + ":b";
+    CountDownLatch firstInserted = new CountDownLatch(1);
+    CountDownLatch releaseFirst = new CountDownLatch(1);
+    CountDownLatch secondStarted = new CountDownLatch(1);
     ExecutorService executor = Executors.newFixedThreadPool(2);
     try {
-      for (int i = 0; i < 2; i++) {
-        String otherKey = otherKeys.get(i);
-        futures.add(
-            executor.submit(() -> {
-              start.await(30, TimeUnit.SECONDS);
-              try {
-                tx.executeWithoutResult(status ->
-                    notificationService.notifyEach(
-                        NotificationType.WORK_REMINDER,
-                        List.of(
-                            new NotificationDraft(
-                                MEMBER_ID, 10L, 21L, "제목", Map.of("workDate", "4/2"), otherKey),
-                            new NotificationDraft(
-                                MEMBER_ID, 10L, 20L, "제목", Map.of("workDate", "4/2"), KEY))));
-                return true;
-              } catch (DuplicateKeyException e) {
-                return false;
-              }
-            }));
-      }
-      start.countDown();
+      Future<Boolean> first =
+          executor.submit(() -> {
+            tx.executeWithoutResult(status -> {
+              notificationService.notifyEach(
+                  NotificationType.WORK_REMINDER,
+                  List.of(
+                      new NotificationDraft(
+                          MEMBER_ID, 10L, 21L, "제목", Map.of("workDate", "4/2"), firstOtherKey),
+                      new NotificationDraft(
+                          MEMBER_ID, 10L, 20L, "제목", Map.of("workDate", "4/2"), KEY)));
+              firstInserted.countDown();
+              await(releaseFirst);
+            });
+            return true;
+          });
+      assertThat(firstInserted.await(30, TimeUnit.SECONDS)).isTrue();
+      Future<Boolean> second =
+          executor.submit(() -> {
+            secondStarted.countDown();
+            tx.executeWithoutResult(status ->
+                notificationService.notifyEach(
+                    NotificationType.WORK_REMINDER,
+                    List.of(
+                        new NotificationDraft(
+                            MEMBER_ID, 10L, 22L, "제목", Map.of("workDate", "4/2"), secondOtherKey),
+                        new NotificationDraft(
+                            MEMBER_ID, 10L, 20L, "제목", Map.of("workDate", "4/2"), KEY))));
+            return true;
+          });
+      assertThat(secondStarted.await(30, TimeUnit.SECONDS)).isTrue();
+      org.awaitility.Awaitility.await()
+          .atMost(java.time.Duration.ofSeconds(30))
+          .pollInterval(java.time.Duration.ofMillis(20))
+          .until(() -> lockWaits() > 0);
+      releaseFirst.countDown();
 
-      List<Boolean> outcomes = new ArrayList<>();
-      for (Future<Boolean> future : futures) {
-        outcomes.add(future.get(30, TimeUnit.SECONDS));
-      }
+      assertThat(first.get(30, TimeUnit.SECONDS)).isTrue();
+      assertThat(second.get(30, TimeUnit.SECONDS)).isTrue();
 
-      assertThat(outcomes).containsExactlyInAnyOrder(true, false);
       assertThat(
               jdbc.queryForMap(
                   "SELECT COUNT(*) AS count, MAX(created_at) AS created_at FROM notification"
@@ -85,22 +99,25 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
                   KEY))
           .containsEntry("count", 1L)
           .containsEntry("created_at", LocalDateTime.of(2031, 4, 1, 12, 0, 0));
+      assertThat(
+              jdbc.queryForList(
+                  "SELECT dedupe_key FROM notification WHERE member_id = ? GROUP BY dedupe_key"
+                      + " HAVING COUNT(*) > 1",
+                  String.class,
+                  MEMBER_ID))
+          .isEmpty();
       List<String> stored =
           jdbc.queryForList(
               "SELECT dedupe_key FROM notification WHERE member_id = ? ORDER BY dedupe_key",
               String.class,
               MEMBER_ID);
-      String winnerOtherKey = outcomes.get(0) ? otherKeys.get(0) : otherKeys.get(1);
-      String loserOtherKey = outcomes.get(0) ? otherKeys.get(1) : otherKeys.get(0);
-      assertThat(stored)
-          .containsExactlyInAnyOrder(KEY, winnerOtherKey)
-          .doesNotContain(loserOtherKey);
+      assertThat(stored).containsExactlyInAnyOrder(KEY, firstOtherKey, secondOtherKey);
       assertThat(
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM notification WHERE member_id = ?",
                   Integer.class,
                   MEMBER_ID))
-          .isEqualTo(2);
+          .isEqualTo(3);
       assertThat(
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM notification_outbox o"
@@ -108,7 +125,7 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
                       + " WHERE n.member_id = ?",
                   Integer.class,
                   MEMBER_ID))
-          .isEqualTo(2);
+          .isEqualTo(3);
       assertThat(
               jdbc.queryForObject(
                   "SELECT COUNT(*) FROM notification_outbox o"
@@ -120,14 +137,23 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
           .isZero();
       assertThat(
               jdbc.queryForObject(
+                  "SELECT COUNT(*) FROM notification n LEFT JOIN notification_outbox o"
+                      + " ON o.notification_id = n.id WHERE n.member_id = ? AND o.id IS NULL",
+                  Integer.class,
+                  MEMBER_ID))
+          .isZero();
+      assertThat(
+              jdbc.queryForObject(
                   "SELECT COUNT(DISTINCT o.notification_id) FROM notification_outbox o"
                       + " JOIN notification n ON n.id = o.notification_id"
                       + " WHERE n.member_id = ?",
                   Integer.class,
                   MEMBER_ID))
-          .isEqualTo(2);
+          .isEqualTo(3);
     } finally {
+      releaseFirst.countDown();
       executor.shutdownNow();
+      executor.awaitTermination(30, TimeUnit.SECONDS);
       jdbc.update("DELETE FROM notification_outbox WHERE member_id = ?", MEMBER_ID);
       jdbc.update("DELETE FROM notification WHERE member_id = ?", MEMBER_ID);
       Mockito.reset(spiedNotificationService());
@@ -220,6 +246,11 @@ class NotificationDedupeConcurrencyTest extends SpyBeansIntegrationTestBase {
       jdbc.update("DELETE FROM notification WHERE member_id = ?", memberId);
       Mockito.reset(spiedNotificationService());
     }
+  }
+
+  private int lockWaits() {
+    return root.queryForObject(
+        "SELECT COUNT(*) FROM performance_schema.data_lock_waits", Integer.class);
   }
 
   private static void await(CountDownLatch latch) {

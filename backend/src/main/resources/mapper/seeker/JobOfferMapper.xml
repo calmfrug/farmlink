@@ -68,6 +68,7 @@
     SET status = 'CANCELED', canceled_by = 'SYSTEM', canceled_at = #{now}
     WHERE id IN
       <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND status = 'OFFERED'
   </update>
 
   <select id="findOfferedIdsOfWorker" resultType="long">

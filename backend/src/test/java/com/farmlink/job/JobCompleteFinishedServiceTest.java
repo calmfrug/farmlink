@@ -64,6 +64,7 @@ class JobCompleteFinishedServiceTest {
         .thenReturn(List.of(closed(ACCEPTED_JOB_ID), closed(FINISHED_JOB_ID)));
     when(mapper.findIdsWithAcceptedIn(List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID)))
         .thenReturn(List.of(ACCEPTED_JOB_ID));
+    when(mapper.completeLocked(List.of(FINISHED_JOB_ID), NOW)).thenReturn(1);
 
     int completed = service.completeFinished(TARGET, List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID));
 
@@ -79,6 +80,7 @@ class JobCompleteFinishedServiceTest {
         .thenReturn(
             List.of(post(SKIPPED_JOB_ID, JobStatus.COMPLETED, TARGET), closed(FINISHED_JOB_ID)));
     when(mapper.findIdsWithAcceptedIn(List.of(FINISHED_JOB_ID))).thenReturn(List.of());
+    when(mapper.completeLocked(List.of(FINISHED_JOB_ID), NOW)).thenReturn(1);
 
     int completed = service.completeFinished(TARGET, List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
 
@@ -96,6 +98,7 @@ class JobCompleteFinishedServiceTest {
                 post(SKIPPED_JOB_ID, JobStatus.CLOSED, TARGET.plusDays(1)),
                 closed(FINISHED_JOB_ID)));
     when(mapper.findIdsWithAcceptedIn(List.of(FINISHED_JOB_ID))).thenReturn(List.of());
+    when(mapper.completeLocked(List.of(FINISHED_JOB_ID), NOW)).thenReturn(1);
 
     int completed = service.completeFinished(TARGET, List.of(SKIPPED_JOB_ID, FINISHED_JOB_ID));
 
@@ -119,6 +122,7 @@ class JobCompleteFinishedServiceTest {
                 post(notYetId, JobStatus.CLOSED, TARGET.plusDays(1))));
     when(mapper.findIdsWithAcceptedIn(List.of(ACCEPTED_JOB_ID, FINISHED_JOB_ID)))
         .thenReturn(List.of(ACCEPTED_JOB_ID));
+    when(mapper.completeLocked(List.of(FINISHED_JOB_ID), NOW)).thenReturn(1);
 
     int completed =
         service.completeFinished(

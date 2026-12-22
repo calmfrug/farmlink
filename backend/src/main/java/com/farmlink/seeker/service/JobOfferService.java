@@ -10,6 +10,7 @@ import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.rating.RatingAverage;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.dto.JobView;
@@ -264,7 +265,8 @@ public class JobOfferService {
       }
     }
     if (!canceledIds.isEmpty()) {
-      mapper.cancelBySystemLocked(canceledIds, now);
+      int updated = mapper.cancelBySystemLocked(canceledIds, now);
+      LockedRows.requireAll(canceledIds, updated);
     }
     return canceledIds.size();
   }

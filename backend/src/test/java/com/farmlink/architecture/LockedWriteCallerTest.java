@@ -32,36 +32,37 @@ class LockedWriteCallerTest {
 
   @Test
   @DisplayName(
-      "가짜 호출자가 잠금 없이 부르거나, 잠금을 뒤에 두거나, 다른 테이블을 잠그거나, 메서드 참조로 부르면 위반이고 앞선 줄에서 같은 테이블을 잠그면 통과한다")
+      "가짜 호출자가 잠금 없이 부르거나, 잠금을 뒤에 두거나, 다른 테이블을 잠그거나, 메서드 참조로 부르거나, 확인이 없거나 앞 줄이거나 호출 둘에 확인이 하나이거나 확인이 호출 사이에 짝이 없으면 위반이고, *Locked 매퍼가 void를 돌려주면 위반이다. 허용 모양과 앞선 줄에서 같은 테이블을 잠그고 호출마다 바로 뒤에 확인하면 통과한다")
   void fakeCallerViolations() {
     JavaClasses classes =
         new ClassFileImporter().importClasses(LockedWriteMapper.class, LockedWriteCaller.class);
     String mapper = LockedWriteMapper.class.getSimpleName();
     String caller = LockedWriteCaller.class.getName();
+    Map<MapperSqlRule.StatementKey, String> tables =
+        Map.of(
+            new MapperSqlRule.StatementKey(mapper, "findByIdsForUpdate"), "job_application",
+            new MapperSqlRule.StatementKey(mapper, "findOtherForUpdate"), "job_post",
+            new MapperSqlRule.StatementKey(mapper, "updateLocked"), "job_application",
+            new MapperSqlRule.StatementKey(mapper, "updateTwiceLocked"), "job_application",
+            new MapperSqlRule.StatementKey(mapper, "voidReturnLocked"), "job_application");
 
-    assertThat(
-            LockedWriteCallerRule.violations(
-                classes,
-                Map.of(
-                    new MapperSqlRule.StatementKey(mapper, "findByIdsForUpdate"), "job_application",
-                    new MapperSqlRule.StatementKey(mapper, "findOtherForUpdate"), "job_post",
-                    new MapperSqlRule.StatementKey(mapper, "updateLocked"), "job_application")))
+    assertThat(LockedWriteCallerRule.violations(classes, tables))
         .extracting(violation -> {
           String head = violation.substring(0, violation.indexOf(' '));
           return head.substring(0, head.lastIndexOf(':'));
         })
         .containsExactlyInAnyOrder(
+            LockedWriteMapper.class.getName() + "#voidReturnLocked",
             caller + "#withoutLock",
             caller + "#lockAfterUpdate",
             caller + "#differentTableLock",
-            caller + "#methodReference");
-    assertThat(
-            LockedWriteCallerRule.violations(
-                classes,
-                Map.of(
-                    new MapperSqlRule.StatementKey(mapper, "findByIdsForUpdate"), "job_application",
-                    new MapperSqlRule.StatementKey(mapper, "findOtherForUpdate"), "job_post",
-                    new MapperSqlRule.StatementKey(mapper, "updateLocked"), "job_application")))
+            caller + "#methodReference",
+            caller + "#missingConfirm",
+            caller + "#confirmBefore",
+            caller + "#twoCallsOneConfirm",
+            caller + "#confirmBeforeTwoCalls",
+            caller + "#twoCallsThenTwoConfirms");
+    assertThat(LockedWriteCallerRule.violations(classes, tables))
         .noneMatch(violation -> violation.startsWith(caller + "#allowed"));
   }
 

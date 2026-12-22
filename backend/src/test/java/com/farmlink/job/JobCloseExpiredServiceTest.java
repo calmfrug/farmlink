@@ -60,6 +60,7 @@ class JobCloseExpiredServiceTest {
     when(mapper.findPostsForUpdate(List.of(CLOSED_JOB_ID, OPEN_JOB_ID)))
         .thenReturn(
             List.of(post(CLOSED_JOB_ID, JobStatus.CLOSED), post(OPEN_JOB_ID, JobStatus.OPEN)));
+    when(mapper.closeLocked(List.of(OPEN_JOB_ID), NOW)).thenReturn(1);
 
     int closed = service.closeExpired(TARGET, jobIds);
 
@@ -80,6 +81,7 @@ class JobCloseExpiredServiceTest {
             List.of(
                 post(CLOSED_JOB_ID, JobStatus.OPEN, TARGET.plusDays(1)),
                 post(OPEN_JOB_ID, JobStatus.OPEN)));
+    when(mapper.closeLocked(List.of(OPEN_JOB_ID), NOW)).thenReturn(1);
 
     int closed = service.closeExpired(TARGET, jobIds);
 

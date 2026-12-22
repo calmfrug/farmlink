@@ -202,7 +202,12 @@ class BulkLockScopeTest extends IntegrationTestBase {
   @Test
   @DisplayName("[BAT-01] finishLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void finishLockedIgnoresUnrelatedRows() throws SQLException {
-    List<Long> ids = insertApplications();
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids =
+        insertPosts(poster).stream()
+            .map(job -> ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED"))
+            .toList();
 
     assertUpdateIgnoresUnrelatedRows(
         "job_application",
@@ -213,7 +218,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
                 "SELECT status FROM job_application WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
                 String.class))
         .allMatch("COMPLETED"::equals);
-    assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("APPLIED");
+    assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("ACCEPTED");
   }
 
   @Test
@@ -265,7 +270,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
   @Test
   @DisplayName("[BAT-01] completeLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void completeLockedIgnoresUnrelatedRows() throws SQLException {
-    List<Long> ids = insertPosts(member("bls-poster@farm.com"));
+    List<Long> ids = insertPosts(member("bls-poster@farm.com"), "CLOSED");
 
     assertUpdateIgnoresUnrelatedRows(
         "job_post", ids, targets -> jobMapper.completeLocked(targets, NOW));
@@ -274,7 +279,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
                 "SELECT status FROM job_post WHERE id IN (" + joinIds(targetsOf(ids)) + ")",
                 String.class))
         .allMatch("COMPLETED"::equals);
-    assertThat(statusOf("job_post", ids.get(UNRELATED))).isEqualTo("OPEN");
+    assertThat(statusOf("job_post", ids.get(UNRELATED))).isEqualTo("CLOSED");
   }
 
   private long member(String email) {
@@ -282,9 +287,13 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   private List<Long> insertPosts(long poster) {
+    return insertPosts(poster, "OPEN");
+  }
+
+  private List<Long> insertPosts(long poster, String status) {
     List<Long> ids = new ArrayList<>();
     for (int i = 0; i < ROWS; i++) {
-      ids.add(JobFixture.insert(jdbc, poster, "OPEN"));
+      ids.add(JobFixture.insert(jdbc, poster, status));
     }
     return ids;
   }

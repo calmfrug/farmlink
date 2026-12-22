@@ -53,7 +53,8 @@ final class MapperSqlRule {
   private static final Pattern LOCKED_BULK_UPDATE =
       Pattern.compile(
           "^\\s*UPDATE\\s+\\w+\\s+FORCE\\s+INDEX\\s*\\(\\s*PRIMARY\\s*\\)\\s+SET\\b.*"
-              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*$",
+              + "\\bWHERE\\s+id\\s+IN\\s*<foreach\\b[^>]*>[^<]*</foreach>\\s*"
+              + "AND\\s+(?!id\\b)(?:\\w+\\s*=\\s*'[^']*'|\\w+\\s*(?:<>|&lt;&gt;)\\s*#\\{\\w+\\})\\s*$",
           Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
   private static final Pattern TABLE_ALIAS =
       Pattern.compile(
@@ -181,7 +182,7 @@ final class MapperSqlRule {
             "%s: %s 테이블은 행 단위로 잠그는데 이 문은 조건에 맞는 여러 행을 한 번에 바꾼다. 잠금 순서를 정할 수 없어 행 단위 잠금 경로와 교착한다(#188, #194, #205)."
                     .formatted(s.name(), table.group(1))
                 + " id를 일반 SELECT로 모아 FORCE INDEX (PRIMARY), WHERE id IN (...), ORDER BY id를 쓴 *ForUpdate 한 문장으로 잠그고 상태를 다시 확인한다."
-                + " 남은 id는 UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문 하나로 바꾼다(예: ApplicationService#cancelAppliedInIdOrder)."
+                + " 남은 id는 UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach> AND 상태 조건 하나의 *Locked 문 하나로 바꾼다(예: ApplicationService#cancelAppliedInIdOrder)."
                 + " 한 행만 바꾸는 UPDATE와 DELETE는 WHERE id = #{id}로 쓴다.");
       }
     }

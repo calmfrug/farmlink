@@ -74,7 +74,7 @@ public interface MemberMapper {
       @Param("lockedUntil") LocalDate lockedUntil,
       @Param("updatedAt") LocalDateTime updatedAt);
 
-  void updateGradeLocked(
+  int updateGradeLocked(
       @Param("ids") Collection<Long> ids,
       @Param("gradeCode") String gradeCode,
       @Param("updatedAt") LocalDateTime updatedAt);
