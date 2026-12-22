@@ -266,9 +266,10 @@ public class MemberService {
     if (ids.isEmpty()) {
       return;
     }
-    mapper.lockGradeRowsForUpdate(ids);
-    int updated = mapper.updateGradeLocked(ids, gradeCode, now());
-    LockedRows.requireAll(ids, updated);
+    Set<Long> sortedIds = new TreeSet<>(ids);
+    mapper.lockGradeRowsForUpdate(sortedIds);
+    int updated = mapper.updateGradeLocked(sortedIds, gradeCode, now());
+    LockedRows.requireAll(sortedIds, updated);
   }
 
   @Transactional(readOnly = true)

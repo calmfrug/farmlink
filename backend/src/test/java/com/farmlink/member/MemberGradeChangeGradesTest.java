@@ -79,6 +79,18 @@ class MemberGradeChangeGradesTest extends IntegrationTestBase {
     assertThat(grade(member)).isEqualTo("NORMAL");
   }
 
+  @Test
+  @DisplayName("[GRD-02] changeGrades는 같은 회원 id가 겹쳐도 예외 없이 한 번만 잠그고 등급을 바꾼다")
+  void changeGradesHandlesDuplicateIds() {
+    long member =
+        MemberFixture.insert(jdbc, passwordEncoder, "mgc-duplicate@farm.com", "USER", "ACTIVE");
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(tx -> memberService.changeGrades(List.of(member, member), "GOOD"));
+
+    assertThat(grade(member)).isEqualTo("GOOD");
+  }
+
   private String grade(long id) {
     return jdbc.queryForObject("SELECT grade_code FROM member WHERE id = ?", String.class, id);
   }
