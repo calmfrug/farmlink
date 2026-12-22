@@ -1,5 +1,6 @@
 package com.farmlink.grade.mapper;
 
+import com.farmlink.grade.domain.GradeChangePeriod;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.domain.GradeMemberStats;
@@ -18,6 +19,10 @@ public interface GradeMapper {
   boolean existsPolicy(@Param("gradeCode") String gradeCode);
 
   List<GradePolicy> findPoliciesHighestFirst();
+
+  boolean existsPolicyUpdatedSince(@Param("since") LocalDate since);
+
+  List<Long> findChangedTargetIds(GradeChangePeriod period);
 
   List<Long> findTargetIds(
       @Param("targetDate") LocalDate targetDate,

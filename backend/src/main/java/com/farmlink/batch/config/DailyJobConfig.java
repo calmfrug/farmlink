@@ -5,9 +5,11 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.domain.DailyStep;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.batch.service.DailyBatchTasks;
+import com.farmlink.batch.service.GradeTargetPlanner;
 import com.farmlink.batch.service.PurgeWithdrawnService;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.grade.domain.GradePolicy;
+import com.farmlink.grade.dto.GradeChangeResult;
 import com.farmlink.grade.service.GradeService;
 import com.farmlink.member.domain.StoredHistoryChanges;
 import com.farmlink.member.domain.StoredPhone;
@@ -20,6 +22,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.ToLongBiFunction;
 import java.util.function.ToLongFunction;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.batch.core.configuration.annotation.StepScope;
 import org.springframework.batch.core.job.Job;
 import org.springframework.batch.core.repository.JobRepository;
@@ -40,6 +44,8 @@ import org.springframework.transaction.interceptor.DefaultTransactionAttribute;
 @Configuration
 @EnableScheduling
 public class DailyJobConfig {
+
+  private static final Logger log = LoggerFactory.getLogger(DailyJobConfig.class);
 
   public static final int CLOSE_RECRUITING_CHUNK_ROWS = 200;
   public static final int COMPLETE_POSTS_CHUNK_SIZE = 50;
@@ -103,20 +109,40 @@ public class DailyJobConfig {
 
   @Bean
   @StepScope
+  GradeTargets gradeTargets(
+      GradeTargetPlanner planner,
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate,
+      @Value("#{stepExecution.id}") long stepExecutionId) {
+    return new GradeTargets(planner, targetDate, stepExecutionId);
+  }
+
+  @Bean
+  @StepScope
   GradeTargetReader gradeTargetReader(
       GradeService gradeService,
-      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
-    return new GradeTargetReader(gradeService, targetDate);
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate,
+      GradeTargets gradeTargets) {
+    return new GradeTargetReader(gradeService, targetDate, gradeTargets);
   }
 
   @Bean
   @StepScope
   ItemWriter<Long> gradeWriter(
       GradeService gradeService,
-      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate) {
+      @Value("#{jobParameters['" + DailyBatchLauncher.TARGET_DATE + "']}") LocalDate targetDate,
+      GradeTargets gradeTargets) {
     List<GradePolicy> policies = gradeService.findPoliciesHighestFirst();
-    return chunk ->
-        gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies);
+    return chunk -> {
+      List<Long> changed =
+          gradeService.recalculateAll(List.copyOf(chunk.getItems()), targetDate, policies).stream()
+              .filter(result -> result.outcome() == GradeChangeResult.Outcome.CHANGED)
+              .map(GradeChangeResult::memberId)
+              .toList();
+      List<Long> missed = gradeTargets.plan().missedAmong(changed);
+      if (!missed.isEmpty()) {
+        log.warn("등급 증분 대상에서 빠졌던 회원이 있습니다. memberIds={}", missed);
+      }
+    };
   }
 
   @Bean

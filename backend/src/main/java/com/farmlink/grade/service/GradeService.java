@@ -7,6 +7,7 @@ import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.validation.PeriodRules;
+import com.farmlink.grade.domain.GradeChangePeriod;
 import com.farmlink.grade.domain.GradeChangeType;
 import com.farmlink.grade.domain.GradeHistoryRow;
 import com.farmlink.grade.domain.GradeMemberStats;
@@ -50,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GradeService {
 
   private static final int RECENT_DAYS = 365;
+  private static final int PENALTY_DAYS = 90;
   private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
   private static final LocalDate DATE_MAX = PeriodRules.DATE_MAX;
   private static final String DATE_RANGE_MESSAGE = PeriodRules.DATE_RANGE_MESSAGE;
@@ -118,6 +120,17 @@ public class GradeService {
   @Transactional(readOnly = true)
   public List<Long> findRecalculateTargets(LocalDate targetDate, long afterId, int limit) {
     return mapper.findTargetIds(targetDate, afterId, limit);
+  }
+
+  @Transactional(readOnly = true)
+  public List<Long> findChangedTargets(LocalDate lastTargetDate, LocalDate targetDate) {
+    return mapper.findChangedTargetIds(
+        GradeChangePeriod.between(lastTargetDate, targetDate, RECENT_DAYS, PENALTY_DAYS));
+  }
+
+  @Transactional(readOnly = true)
+  public boolean isPolicyChangedAfter(LocalDate lastTargetDate) {
+    return mapper.existsPolicyUpdatedSince(lastTargetDate.plusDays(1));
   }
 
   @Transactional(readOnly = true)

@@ -16,6 +16,17 @@
     LIMIT 1
   </select>
 
+  <select id="findLastGradeBefore" resultType="com.farmlink.batch.domain.LastGradeExecution">
+    SELECT CAST(T.PARAMETER_VALUE AS DATE), S.STATUS,
+           S.READ_SKIP_COUNT + S.PROCESS_SKIP_COUNT + S.WRITE_SKIP_COUNT
+    FROM BATCH_STEP_EXECUTION S
+    JOIN BATCH_JOB_EXECUTION_PARAMS T
+      ON T.JOB_EXECUTION_ID = S.JOB_EXECUTION_ID AND T.PARAMETER_NAME = 'targetDate'
+    WHERE S.STEP_NAME = 'GRADE' AND S.STEP_EXECUTION_ID &lt; #{stepExecutionId}
+    ORDER BY S.STEP_EXECUTION_ID DESC
+    LIMIT 1
+  </select>
+
   <select id="findExecutions" resultType="com.farmlink.batch.domain.BatchExecutionRow">
     SELECT E.JOB_EXECUTION_ID, CAST(T.PARAMETER_VALUE AS DATE), E.STATUS, E.CREATE_TIME,
            E.END_TIME

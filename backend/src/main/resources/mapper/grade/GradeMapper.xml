@@ -21,6 +21,64 @@
     LIMIT #{limit}
   </select>
 
+  <select id="existsPolicyUpdatedSince" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM grade_policy WHERE updated_at &gt;= #{since})
+  </select>
+
+  <select id="findChangedTargetIds" resultType="long">
+    SELECT m.id
+    FROM (
+      SELECT rv.reviewee_id AS member_id FROM review rv
+      WHERE rv.created_at &gt;= #{changedSince}
+      UNION
+      SELECT rv.reviewee_id FROM review rv
+      WHERE rv.created_at &gt;= #{yearLeftFrom} AND rv.created_at &lt; #{yearLeftBefore}
+      UNION
+      SELECT ja.applicant_id FROM job_application ja
+      WHERE ja.status = 'COMPLETED' AND ja.finished_at &gt;= #{changedSince}
+      UNION
+      SELECT ja.applicant_id FROM job_application ja
+      WHERE ja.status = 'COMPLETED'
+        AND ja.finished_at &gt;= #{yearLeftFrom} AND ja.finished_at &lt; #{yearLeftBefore}
+      UNION
+      SELECT jp.poster_id FROM job_post jp
+      WHERE jp.status = 'COMPLETED' AND jp.completed_at &gt;= #{changedSince}
+      UNION
+      SELECT jp.poster_id FROM job_post jp
+      WHERE jp.status = 'COMPLETED'
+        AND jp.completed_at &gt;= #{yearLeftFrom} AND jp.completed_at &lt; #{yearLeftBefore}
+      UNION
+      SELECT ws.worker_id FROM work_schedule ws
+      WHERE ws.attendance = 'NO_SHOW'
+        AND ws.work_date &gt;= #{penaltyLeftFrom} AND ws.work_date &lt;= #{targetDate}
+        AND (ws.work_date &lt; #{penaltyLeftBefore} OR ws.checked_at &gt;= #{changedSince})
+      UNION
+      SELECT jp.poster_id FROM job_application ja
+      JOIN job_post jp ON jp.id = ja.job_post_id
+      WHERE ja.canceled_by = 'POSTER' AND ja.accepted_at IS NOT NULL
+        AND ja.canceled_at &gt;= #{penaltyLeftFrom}
+        AND (ja.canceled_at &lt; #{penaltyLeftBefore} OR ja.canceled_at &gt;= #{changedSince}
+             OR jp.updated_at &gt;= #{changedSince})
+      UNION
+      SELECT ad.worker_id FROM attendance_dispute ad
+      WHERE ad.status IN ('RECEIVED', 'ACCEPTED', 'DISMISSED')
+        AND ad.created_at &gt;= #{changedSince}
+      UNION
+      SELECT IF(ad.status = 'DISMISSED', ad.worker_id, ad.poster_id) FROM attendance_dispute ad
+      WHERE ad.processed_at &gt;= #{changedSince}
+      UNION
+      SELECT IF(ad.status = 'DISMISSED', ad.worker_id, ad.poster_id) FROM attendance_dispute ad
+      WHERE ad.processed_at &gt;= #{penaltyLeftFrom} AND ad.processed_at &lt; #{penaltyLeftBefore}
+      UNION
+      SELECT lm.id FROM member lm
+      WHERE lm.grade_locked_until &gt;= #{lastTargetDate} AND lm.grade_locked_until &lt; #{targetDate}
+    ) changed
+    STRAIGHT_JOIN member m FORCE INDEX (PRIMARY) ON m.id = changed.member_id
+    WHERE m.member_type = 'USER' AND m.status IN ('ACTIVE', 'SUSPENDED')
+      AND (m.grade_locked_until IS NULL OR m.grade_locked_until &lt; #{targetDate})
+    ORDER BY m.id
+  </select>
+
   <sql id="posterLateCancelCount90dOf">
     (SELECT COUNT(*) FROM job_post jp
      JOIN job_application ja ON ja.job_post_id = jp.id
