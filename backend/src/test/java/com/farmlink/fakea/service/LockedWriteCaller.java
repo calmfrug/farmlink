@@ -74,6 +74,24 @@ public class LockedWriteCaller {
     LockedRows.requireAll(ids, first + second);
   }
 
+  public void confirmBeforeTwoCalls() {
+    List<Long> ids = List.of(1L);
+    mapper.findByIdsForUpdate(ids);
+    LockedRows.requireAll(ids, 1);
+    int first = mapper.updateLocked(ids);
+    int second = mapper.updateTwiceLocked(ids);
+    LockedRows.requireAll(ids, first + second);
+  }
+
+  public void twoCallsThenTwoConfirms() {
+    List<Long> ids = List.of(1L);
+    mapper.findByIdsForUpdate(ids);
+    int first = mapper.updateLocked(ids);
+    int second = mapper.updateTwiceLocked(ids);
+    LockedRows.requireAll(ids, first);
+    LockedRows.requireAll(ids, second);
+  }
+
   public void voidReturn() {
     List<Long> ids = List.of(1L);
     mapper.findByIdsForUpdate(ids);

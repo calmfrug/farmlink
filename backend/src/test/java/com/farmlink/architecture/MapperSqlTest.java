@@ -185,7 +185,7 @@ class MapperSqlTest {
         .allSatisfy(message ->
             assertThat(message)
                 .contains(
-                    "UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach>의 *Locked 문"));
+                    "UPDATE 테이블 FORCE INDEX (PRIMARY) SET ... WHERE id IN <foreach>...</foreach> AND 상태 조건 하나의 *Locked 문"));
   }
 
   @Test

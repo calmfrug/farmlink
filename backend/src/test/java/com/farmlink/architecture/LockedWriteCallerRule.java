@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaMethodCall;
 import com.tngtech.archunit.core.domain.JavaMethodReference;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -68,18 +69,29 @@ final class LockedWriteCallerRule {
               method.getMethodCallsFromSelf().stream()
                   .filter(call -> call.getName().equals("requireAll"))
                   .filter(call -> call.getTargetOwner().getSimpleName().equals("LockedRows"))
+                  .sorted(Comparator.comparingInt(JavaMethodCall::getLineNumber))
                   .toList();
-          boolean missingAfterEveryCall =
+          List<JavaMethodCall> sortedLocked =
               lockedCalls.stream()
-                  .anyMatch(call ->
-                      confirmations.stream()
-                          .noneMatch(confirmation ->
-                              confirmation.getLineNumber() >= call.getLineNumber()));
-          if (missingAfterEveryCall || confirmations.size() < lockedCalls.size()) {
-            found.add(
-                "%s#%s:%d 가 *Locked 호출 뒤에 LockedRows.requireAll로 바뀐 행 수를 확인하지 않는다. *Locked 호출마다 그 뒤 줄에서 LockedRows.requireAll(ids, updated)를 부른다."
-                    .formatted(
-                        type.getName(), method.getName(), lockedCalls.get(0).getLineNumber()));
+                  .sorted(Comparator.comparingInt(JavaMethodCall::getLineNumber))
+                  .toList();
+          for (int i = 0; i < sortedLocked.size(); i++) {
+            JavaMethodCall lockedCall = sortedLocked.get(i);
+            int startLine = lockedCall.getLineNumber();
+            int endLine =
+                i + 1 < sortedLocked.size()
+                    ? sortedLocked.get(i + 1).getLineNumber()
+                    : Integer.MAX_VALUE;
+            boolean paired =
+                confirmations.stream()
+                    .anyMatch(confirmation ->
+                        confirmation.getLineNumber() >= startLine
+                            && confirmation.getLineNumber() < endLine);
+            if (!paired) {
+              found.add(
+                  "%s#%s:%d 가 *Locked 호출과 다음 *Locked 호출 사이에 LockedRows.requireAll로 바뀐 행 수를 확인하지 않는다. *Locked 호출마다 그 호출 줄 이상, 다음 *Locked 호출 줄 미만에서 LockedRows.requireAll(ids, updated)를 부른다."
+                      .formatted(type.getName(), method.getName(), startLine));
+            }
           }
         }
       }
