@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,7 +21,7 @@ import org.testcontainers.mysql.MySQLContainer;
 
 @SpringBootTest
 @AutoConfigureMockMvc
-@Import(DeadlockWatchConfig.class)
+@Import({DeadlockWatchConfig.class, FastPasswordEncoderConfig.class})
 @ExtendWith(DeadlockWatchExtension.class)
 @ActiveProfiles("test")
 @TestPropertySource(
@@ -38,6 +39,7 @@ public abstract class IntegrationTestBase {
           .withDatabaseName("farmlink")
           .withUsername("farmlink")
           .withPassword("farmlink")
+          .withTmpFs(Map.of("/var/lib/mysql", "rw"))
           .withCommand(
               "--character-set-server=utf8mb4",
               "--collation-server=utf8mb4_0900_ai_ci",
