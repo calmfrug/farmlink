@@ -7,6 +7,7 @@ import com.farmlink.grade.service.GradeService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
+import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -36,14 +37,13 @@ public class GradeTargetPlanner {
     if (gradeService.isPolicyChangedAfter(last.targetDate())) {
       return full("등급 정책 변경");
     }
-    GradeTargetPlan changed =
-        GradeTargetPlan.only(gradeService.findChangedTargets(last.targetDate(), targetDate));
+    List<Long> changedIds = gradeService.findChangedTargets(last.targetDate(), targetDate);
     if (!last.targetDate().with(TemporalAdjusters.next(FULL_DAY)).isAfter(targetDate)) {
       log.info("등급 산정 대상: 전체. 이유=주간 대조");
-      return GradeTargetPlan.allVerifying(changed.changedIds());
+      return GradeTargetPlan.allVerifying(changedIds);
     }
-    log.info("등급 산정 대상: 바뀐 회원 {}명", changed.changedIds().size());
-    return changed;
+    log.info("등급 산정 대상: 바뀐 회원 {}명", changedIds.size());
+    return GradeTargetPlan.only(changedIds);
   }
 
   private static GradeTargetPlan full(String reason) {
