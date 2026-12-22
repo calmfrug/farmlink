@@ -57,6 +57,8 @@ tasks.named('test') {
     useJUnitPlatform()
     maxParallelForks = (providers.gradleProperty('testForks').orNull ?: Math.min(4, Runtime.runtime.availableProcessors())) as int
     jvmArgs "-Duser.timezone=${serviceTimeZone}"
+    // 테스트 JVM은 짧게 살아 C2 최적화 비용을 돌려받지 못한다. C1까지만 컴파일한다.
+    jvmArgs '-XX:TieredStopAtLevel=1'
     systemProperty 'spring.profiles.active', 'test'
     inputs.property 'ADMIN_EMAIL', providers.environmentVariable('ADMIN_EMAIL').orElse('')
     inputs.property 'ADMIN_PASSWORD_SET', providers.environmentVariable('ADMIN_PASSWORD').map { 'set' }.orElse('')
