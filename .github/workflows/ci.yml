@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     outputs:
       run: ${{ steps.guard.outputs.run }}
     steps:
@@ -387,6 +387,8 @@ jobs:
           mysql=$!
           docker compose build nginx >"$logs/nginx.log" 2>&1 &
           nginx=$!
+          # 중간에 실패하면 남은 작업이 뒤의 로그·정리 단계와 겹치지 않게 끝낸다.
+          trap 'kill "$playwright" "$mysql" "$nginx" 2>/dev/null; :' EXIT
           (cd backend && ./gradlew bootJar)
           wait "$mysql" || { cat "$logs/mysql.log"; exit 1; }
           wait "$nginx" || { cat "$logs/nginx.log"; exit 1; }
