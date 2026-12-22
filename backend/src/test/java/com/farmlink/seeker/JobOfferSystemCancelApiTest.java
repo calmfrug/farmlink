@@ -77,7 +77,7 @@ class JobOfferSystemCancelApiTest extends JobOfferApiBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(other))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
+        .andExpect(jsonPath("$.content.length()").value(0));
     mockMvc
         .perform(get("/api/seeker-posts/{id}", postId).session(other))
         .andExpect(status().isNotFound());
@@ -93,7 +93,7 @@ class JobOfferSystemCancelApiTest extends JobOfferApiBase {
     mockMvc
         .perform(get("/api/seeker-posts").session(other))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(1));
+        .andExpect(jsonPath("$.content.length()").value(1));
     mockMvc
         .perform(get("/api/seeker-posts/{id}", postId).session(other))
         .andExpect(status().isOk());
