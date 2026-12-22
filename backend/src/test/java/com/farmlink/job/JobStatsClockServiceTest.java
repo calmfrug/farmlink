@@ -74,6 +74,7 @@ class JobStatsClockServiceTest {
             any(),
             any(),
             any(),
+            any(),
             eq(LocalDate.of(2031, 4, 1)),
             anyInt(),
             anyLong());

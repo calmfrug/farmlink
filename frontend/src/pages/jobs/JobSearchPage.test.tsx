@@ -619,6 +619,66 @@ describe('일자리 찾기 /jobs', () => {
     expect(await screen.findByText('총 1,000건 이상')).toBeVisible();
   });
 
+  it('[JOB-03] Given 검색어로 살핀 범위에 맞는 공고가 없고 더 남음, When [더 보기], Then 이어서 찾은 공고가 보이고 안내가 사라진다', async () => {
+    const notice = /여기까지는 맞는 공고가 없어요/;
+    const user = userEvent.setup();
+    enter(
+      '/jobs?keyword=샤인',
+      pagedApi({
+        '': () => json(200, { content: [], nextCursor: 'c1', totalElements: 0, totalCapped: true }),
+        c1: () => json(200, LAST_PAGE),
+      }),
+    );
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(screen.queryByText('조건에 맞는 공고가 없어요.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^총 0건/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    await card(NEXT_JOB.title);
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it('[JOB-03] Given 첫 쪽에 공고가 있고 이어 찾은 두 범위가 비어 있음, When [더 보기]를 두 번, Then 보던 공고와 안내와 버튼이 함께 남는다', async () => {
+    const notice = /여기까지는 맞는 공고가 없어요/;
+    const user = userEvent.setup();
+    const empty = { content: [], totalElements: null, totalCapped: null };
+    const { fetchMock } = enter(
+      '/jobs?keyword=샤인',
+      pagedApi({
+        '': () => json(200, { ...FIRST_PAGE, totalElements: 1, totalCapped: true }),
+        c1: () => json(200, { ...empty, nextCursor: 'c2' }),
+        c2: () => json(200, { ...empty, nextCursor: 'c3' }),
+      }),
+    );
+    await card(JOB.title);
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+    expect(await screen.findByText(notice)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    await waitFor(() => expect(searchRequests(fetchMock).at(-1)?.get('cursor')).toBe('c2'));
+    expect(screen.getByRole('link', { name: JOB.title })).toBeVisible();
+    expect(screen.getByText(notice)).toBeVisible();
+    expect(screen.getByRole('button', { name: '더 보기' })).toBeVisible();
+  });
+
+  it('[JOB-03] Given 끝까지 이어서 찾아도 맞는 공고가 없음, When [더 보기], Then 빈 상태를 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/jobs?keyword=샤인',
+      pagedApi({
+        '': () => json(200, { content: [], nextCursor: 'c1', totalElements: 0, totalCapped: true }),
+        c1: () => json(200, { ...LAST_PAGE, content: [] }),
+      }),
+    );
+
+    await user.click(await screen.findByRole('button', { name: '더 보기' }));
+
+    expect(await screen.findByText('조건에 맞는 공고가 없어요.')).toBeVisible();
+  });
+
   it('[JOB-08] Given 가까운순 목록이 상한에서 끝남, When 렌더, Then 1,000건까지만 보인다는 안내가 있다', async () => {
     const notice = /가까운순은 1,000건까지만 보여요/;
     enter(

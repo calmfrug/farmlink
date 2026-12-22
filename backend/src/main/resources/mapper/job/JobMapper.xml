@@ -207,6 +207,35 @@
     </if>
   </sql>
 
+  <sql id="scanIndex">
+    <choose>
+      <when test="scanEnd.sort().name() == 'wageDesc'">FORCE INDEX (idx_job_post_status_daily_wage)</when>
+      <when test="scanEnd.sort().name() == 'workDateAsc'">FORCE INDEX (idx_job_post_status_first_work_date)</when>
+      <otherwise>FORCE INDEX (idx_job_post_status_created)</otherwise>
+    </choose>
+  </sql>
+
+  <sql id="untilScanEnd">
+    <if test="scanEnd != null">
+      AND ${scanEnd.column()} ${scanEnd.reverseComparison()}= #{scanEnd.key}
+      AND (${scanEnd.column()} ${scanEnd.reverseComparison()} #{scanEnd.key}
+        OR j.id ${scanEnd.reverseComparison()}= #{scanEnd.id})
+    </if>
+  </sql>
+
+  <select id="findScanEndAndNext" resultType="com.farmlink.job.domain.JobScanEndRow">
+    SELECT j.id, j.created_at, j.daily_wage, j.first_work_date
+    FROM (
+      SELECT j.id FROM job_post j
+      WHERE j.status = 'OPEN'
+      <include refid="afterCursor"/>
+      ORDER BY ${orderBy}
+      LIMIT 2 OFFSET #{offset}
+    ) last
+    JOIN job_post j ON j.id = last.id
+    ORDER BY ${orderBy}
+  </select>
+
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
     SELECT <include refid="summaryColumns"/>, page.distance_m
     FROM (
@@ -218,12 +247,18 @@
         </when>
         <otherwise>, <include refid="noDistance"/></otherwise>
       </choose>
-      FROM job_post j<if test="location != null and orderBy != null and orderBy.startsWith('distance_m')">
-        <include refid="locationIndexes"/>
-      </if>
+      FROM job_post j
+      <choose>
+        <when test="scanEnd != null"><include refid="scanIndex"/></when>
+        <when test="location != null and keyword != null">FORCE INDEX (idx_job_post_status_location)</when>
+        <when test="location != null and orderBy != null and orderBy.startsWith('distance_m')">
+          <include refid="locationIndexes"/>
+        </when>
+      </choose>
       JOIN member m ON m.id = j.poster_id
       <include refid="searchWhere"/>
       <include refid="afterCursor"/>
+      <include refid="untilScanEnd"/>
       ORDER BY ${orderBy}
       LIMIT #{limit} OFFSET #{offset}
     ) page
@@ -239,9 +274,12 @@
       FORCE INDEX (idx_job_post_status_blinded_poster)
     </if><if test="location != null">
       <include refid="locationIndexes"/>
+    </if><if test="scanEnd != null">
+      <include refid="scanIndex"/>
     </if>
     STRAIGHT_JOIN member m ON m.id = j.poster_id
     <include refid="searchWhere"/>
+    <include refid="untilScanEnd"/>
       LIMIT #{limit}
     ) capped
   </select>

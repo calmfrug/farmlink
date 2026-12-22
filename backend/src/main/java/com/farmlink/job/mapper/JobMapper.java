@@ -6,6 +6,7 @@ import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
+import com.farmlink.job.domain.JobScanEndRow;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
@@ -60,9 +61,15 @@ public interface JobMapper {
       @Param("location") JobSearchLocation location,
       @Param("orderBy") String orderBy,
       @Param("after") JobCursor after,
+      @Param("scanEnd") JobCursor scanEnd,
       @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
+
+  List<JobScanEndRow> findScanEndAndNext(
+      @Param("orderBy") String orderBy,
+      @Param("after") JobCursor after,
+      @Param("offset") int offset);
 
   long countSearch(
       @Param("keyword") String keyword,
@@ -75,6 +82,7 @@ public interface JobMapper {
       @Param("minWage") Integer minWage,
       @Param("viewerId") Long viewerId,
       @Param("location") JobSearchLocation location,
+      @Param("scanEnd") JobCursor scanEnd,
       @Param("limit") int limit);
 
   List<JobSummaryRow> findForAdmin(
