@@ -89,7 +89,7 @@ Handler_read 554,007, 버퍼 풀 읽기 55,668, 55.9 ms, 결과 4,000행. `notif
 EXPIRE_APPLICATIONS의 건수는 실행 날짜에 따라 달라진다(시드의 날짜가 `CURDATE()` 기준이다).
 
 ### GRADE step의 쿼리 수
-서버가 실행한 문장의 digest 실행 횟수를 GRADE 읽기 수 50,000으로 나눈 값이다. 이 표는 문장을 묶기 전에 잰 값이다. 묶은 뒤의 값은 [등급 배치의 쿼리 수](grade-batch.md)와 [등급 변경과 알림의 묶음 쓰기](bulk-notification-writes.md)에 있다.
+서버가 실행한 문장의 digest 실행 횟수를 GRADE 읽기 수 50,000으로 나눈 값이다. 이 표는 문장을 묶기 전에 잰 값이다. 지금은 평소에 바뀐 회원만 읽는다. 그 값과 묶은 뒤의 값은 [등급 배치의 쿼리 수와 대상 수](grade-batch.md)와 [등급 변경과 알림의 묶음 쓰기](bulk-notification-writes.md)에 있다.
 
 | 문장 | 실행 횟수 | 회원당 | 읽은 행(examined) | 시간 합 (ms) |
 |---|---|---|---|---|
