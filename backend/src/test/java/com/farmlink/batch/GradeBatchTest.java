@@ -756,7 +756,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-02] 전체 산정의 대상 회원이 101명이어도 대상 조회 한 번과 산정 호출 한 번으로 처리된다 (#638)")
+  @DisplayName("[GRD-02] 전체 산정의 대상 회원이 100명을 넘어도 500명까지는 한 쪽으로 읽어 산정 호출 한 번으로 처리된다 (#638)")
   void fullRecalculationHandlesMoreThanHundredMembersInOneChunk() {
     List<Long> members = IntStream.range(0, 101).mapToObj(i -> member("SPROUT")).toList();
 
@@ -765,8 +765,10 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     GradeService spied = spiedGradeService();
     Mockito.verify(spied, Mockito.times(1))
         .recalculateAll(argThat(ids -> ids.containsAll(members)), any(), any());
-    Mockito.verify(spied, Mockito.times(1))
-        .findRecalculateTargets(eq(TARGET), eq(0L), Mockito.anyInt());
+    Mockito.verify(spied, Mockito.times(2))
+        .findRecalculateTargets(eq(TARGET), Mockito.anyLong(), eq(500));
+    Mockito.verify(spied, Mockito.times(2))
+        .findRecalculateTargets(any(), Mockito.anyLong(), Mockito.anyInt());
   }
 
   @Test
@@ -1162,10 +1164,10 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-02] 청크 크기 100보다 많은 150명의 대상 회원은 배치 실행 뒤 모두 산정되고 GRADE readCount가 대상 수와 같다")
+  @DisplayName("[GRD-02] 청크 크기 500보다 많은 501명의 대상 회원은 배치 실행 뒤 모두 산정되고 GRADE readCount가 대상 수와 같다")
   void moreTargetsThanChunkAreAllRecalculated() {
     List<Long> members = new ArrayList<>();
-    for (int i = 0; i < 150; i++) {
+    for (int i = 0; i < 501; i++) {
       members.add(memberWithoutPassword("NORMAL"));
     }
     long targets =
@@ -1179,7 +1181,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(targets).isGreaterThanOrEqualTo(150L);
+    assertThat(targets).isGreaterThanOrEqualTo(501L);
     assertThat(gradeStep(execution.getId()))
         .containsEntry("READ_COUNT", targets)
         .containsEntry("WRITE_COUNT", targets);

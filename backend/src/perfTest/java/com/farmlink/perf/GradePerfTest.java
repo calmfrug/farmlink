@@ -24,7 +24,6 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicLong;
 import javax.sql.DataSource;
 import org.apache.ibatis.executor.Executor;
 import org.apache.ibatis.mapping.MappedStatement;
@@ -63,6 +62,7 @@ class GradePerfTest {
 
   private static final Duration BATCH_WAIT = Duration.ofMinutes(60);
   private static final long POLL_MS = 5;
+  private static final long SLOW_USER_MICROS = 500_000;
   private static final List<String> STATUS_NAMES =
       List.of(
           "Questions",
@@ -193,7 +193,8 @@ class GradePerfTest {
     Window window = new Window();
     AtomicBoolean stop = new AtomicBoolean();
     List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
-    AtomicLong errors = new AtomicLong();
+    List<Long> failed = Collections.synchronizedList(new ArrayList<>());
+    List<Long> slow = Collections.synchronizedList(new ArrayList<>());
     Thread observer = new Thread(() -> observe(url, lastStepId, window, stop));
     observer.start();
     List<Thread> users = List.of();
@@ -203,7 +204,8 @@ class GradePerfTest {
       users = new ArrayList<>();
       for (int t = 0; t < threads; t++) {
         Thread user =
-            new Thread(() -> userRequests(ids, window, stop, userIntervalMs, latencies, errors));
+            new Thread(
+                () -> userRequests(ids, window, stop, userIntervalMs, latencies, failed, slow));
         user.start();
         users.add(user);
       }
@@ -241,7 +243,12 @@ class GradePerfTest {
     appendLockHolds(List.copyOf(lockHolds.holds));
     appendWindow(window);
     if (userIntervalMs > 0) {
-      appendUser(latencies, errors.get());
+      appendUser(latencies, failed.size());
+      out.append("user failed_members ")
+          .append(failed)
+          .append(" slow_members ")
+          .append(slow)
+          .append('\n');
     }
     out.append("hash ").append(gradeHash(c)).append('\n');
   }
@@ -323,7 +330,8 @@ class GradePerfTest {
       AtomicBoolean stop,
       long intervalMs,
       List<Long> latencies,
-      AtomicLong errors) {
+      List<Long> failed,
+      List<Long> slow) {
     try {
       while (!stop.get()) {
         if (!w.open) {
@@ -334,9 +342,13 @@ class GradePerfTest {
         long start = System.nanoTime();
         try {
           memberService.updateMe(id, new UpdateMemberRequest(null, null, null));
-          latencies.add((System.nanoTime() - start) / 1_000);
+          long micros = (System.nanoTime() - start) / 1_000;
+          latencies.add(micros);
+          if (micros > SLOW_USER_MICROS) {
+            slow.add(id);
+          }
         } catch (RuntimeException e) {
-          errors.incrementAndGet();
+          failed.add(id);
         }
         Thread.sleep(intervalMs);
       }
