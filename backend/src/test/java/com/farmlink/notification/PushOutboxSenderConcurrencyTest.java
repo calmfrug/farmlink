@@ -23,15 +23,20 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 @Timeout(60)
+@ExtendWith(OutputCaptureExtension.class)
 class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private static final ZoneId ZONE = ZoneId.of("Asia/Seoul");
@@ -190,6 +195,40 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-04] 연속 5건 실패로 멈춘 뒤 보내던 행이 성공해도 WARN을 남기고 다음 주기는 남은 행을 보낸다")
+  void warnsWhenHaltedEvenIfInFlightRowSucceeds(CapturedOutput output) {
+    insertDueRows(20);
+    AtomicInteger sends = new AtomicInteger();
+    CountDownLatch lastFailures = new CountDownLatch(CONCURRENCY - 1);
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          int call = sends.incrementAndGet();
+          if (call > 7) {
+            return PushResult.sent();
+          }
+          if (call == 1) {
+            Awaitility.await().until(() -> countErrors() == 6);
+            return PushResult.sent();
+          }
+          if (call > CONCURRENCY) {
+            lastFailures.countDown();
+            await(lastFailures);
+          }
+          return PushResult.retry("HTTP 503");
+        });
+
+    sender.sendPending();
+
+    assertThat(sends).hasValue(7);
+    assertThat(countByStatus("SENT")).isEqualTo(1);
+    assertThat(output.getAll()).containsOnlyOnce("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
+
+    sender.sendPending();
+
+    assertThat(countByStatus("SENT")).isEqualTo(14);
+  }
+
+  @Test
   @DisplayName("[NOT-04] Retry-After를 받으면 그 시간이 지날 때까지 아무 행도 보내지 않고 받은 행도 그 뒤로 미룬다")
   void pausesUntilRetryAfterPasses() {
     insertDueRows(40);
@@ -294,11 +333,7 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(interrupted).hasValue(CONCURRENCY);
     assertThat(countByStatus("PENDING")).isEqualTo(20);
     assertThat(countAttempted()).isEqualTo(CONCURRENCY);
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM notification_outbox WHERE last_error IS NOT NULL",
-                Integer.class))
-        .isZero();
+    assertThat(countErrors()).isZero();
   }
 
   private static Void runAfter(CountDownLatch start, PushOutboxSender sender) {
@@ -357,6 +392,11 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   private int countByStatus(String status) {
     return jdbc.queryForObject(
         "SELECT COUNT(*) FROM notification_outbox WHERE status = ?", Integer.class, status);
+  }
+
+  private int countErrors() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification_outbox WHERE last_error IS NOT NULL", Integer.class);
   }
 
   private int countAttempted() {
