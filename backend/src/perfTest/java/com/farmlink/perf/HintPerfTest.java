@@ -1,0 +1,390 @@
+package com.farmlink.perf;
+
+import com.farmlink.grade.domain.GradeChangePeriod;
+import com.farmlink.job.domain.JobSort;
+import com.farmlink.support.MapperQuery;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+import javax.sql.DataSource;
+import org.apache.ibatis.session.SqlSessionFactory;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+
+@SpringBootTest
+@ActiveProfiles("test")
+@TestPropertySource(
+    properties = {
+      "ADMIN_EMAIL=",
+      "ADMIN_PASSWORD=",
+      "spring.datasource.url=${PERF_JDBC_URL:}",
+      "spring.datasource.username=root",
+      "spring.datasource.password=root",
+      "farmlink.upload-dir=build/perf-uploads"
+    })
+class HintPerfTest {
+
+  private static final int TIMING_RUNS = 5;
+  private static final int SMALL_ROWS = 60;
+  private static final int LOCKED_ROWS = 50;
+  private static final Map<String, List<String>> HISTOGRAM_COLUMNS = histogramColumns();
+  private static final Map<String, UnaryOperator<String>> VARIANTS = variants();
+
+  @Autowired DataSource dataSource;
+  @Autowired SqlSessionFactory sqlSessionFactory;
+
+  private final StringBuilder out = new StringBuilder();
+
+  private record Case(String name, MapperQuery query) {}
+
+  @Test
+  @DisplayName("힌트 측정: 통계 설정 네 가지에서 힌트를 하나씩 뺀 쿼리의 계획, 읽은 행, 시간을 낸다")
+  void measureHints() throws Exception {
+    int posts = Integer.parseInt(System.getenv().getOrDefault("PERF_POSTS", "10000"));
+    int samples = Integer.parseInt(System.getenv().getOrDefault("PERF_SAMPLES", "5"));
+    try (Connection c = dataSource.getConnection()) {
+      PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
+      try (Connection small = smallDatabase(c)) {
+        for (String mode : List.of("default", "histogram", "pages", "both")) {
+          for (int sample = 0; sample < samples; sample++) {
+            refreshStatistics(c, mode);
+            refreshStatistics(small, mode);
+            for (Case item : readCases(c)) {
+              measure(c, mode, sample, item);
+            }
+            for (Case item : lockCases(small)) {
+              explainOnly(small, mode, sample, item);
+            }
+          }
+        }
+      }
+    }
+    Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-hints"));
+    Files.createDirectories(dir);
+    Files.writeString(dir.resolve("hints-" + posts + ".tsv"), out.toString());
+  }
+
+  private Connection smallDatabase(Connection c) throws SQLException {
+    try (Statement s = c.createStatement()) {
+      s.execute("CREATE DATABASE farmlink_small");
+    }
+    String url = c.getMetaData().getURL().replace("/farmlink?", "/farmlink_small?");
+    Flyway.configure()
+        .dataSource(url, "root", "root")
+        .locations("classpath:db/migration")
+        .load()
+        .migrate();
+    Connection small = DriverManager.getConnection(url, "root", "root");
+    try (Statement s = small.createStatement()) {
+      s.execute("SET FOREIGN_KEY_CHECKS = 0");
+      for (String table : List.of("member", "job_post", "job_application", "job_offer")) {
+        s.execute(
+            "INSERT INTO %s SELECT * FROM farmlink.%s ORDER BY id DESC LIMIT %d"
+                .formatted(table, table, SMALL_ROWS));
+      }
+      s.execute(
+          "INSERT INTO work_schedule SELECT * FROM farmlink.work_schedule"
+              + " WHERE attendance = 'PENDING' ORDER BY id DESC LIMIT "
+              + SMALL_ROWS);
+    }
+    return small;
+  }
+
+  private static void refreshStatistics(Connection c, String mode) throws SQLException {
+    boolean histogram = mode.equals("histogram") || mode.equals("both");
+    int pages = mode.equals("pages") || mode.equals("both") ? 400 : 20;
+    try (Statement s = c.createStatement()) {
+      for (Map.Entry<String, List<String>> entry : HISTOGRAM_COLUMNS.entrySet()) {
+        String table = entry.getKey();
+        String columns = String.join(", ", entry.getValue());
+        s.execute("ALTER TABLE " + table + " STATS_SAMPLE_PAGES = " + pages);
+        s.execute("ANALYZE TABLE " + table);
+        s.execute(
+            "ANALYZE TABLE "
+                + table
+                + (histogram ? " UPDATE HISTOGRAM ON " : " DROP HISTOGRAM ON ")
+                + columns
+                + (histogram ? " WITH 200 BUCKETS" : ""));
+      }
+    }
+  }
+
+  private static Map<String, List<String>> histogramColumns() {
+    Map<String, List<String>> columns = new LinkedHashMap<>();
+    columns.put(
+        "job_post",
+        List.of(
+            "status",
+            "blinded_at",
+            "region_code",
+            "daily_wage",
+            "latitude",
+            "longitude",
+            "first_work_date",
+            "last_work_date",
+            "created_at",
+            "poster_id"));
+    columns.put("member", List.of("status", "grade_locked_until"));
+    columns.put(
+        "job_application",
+        List.of("status", "applicant_id", "canceled_by", "canceled_at", "finished_at"));
+    columns.put("work_schedule", List.of("attendance", "worker_id", "checked_at"));
+    columns.put("review", List.of("reviewee_id", "created_at"));
+    columns.put("attendance_dispute", List.of("status", "created_at", "processed_at"));
+    columns.put("job_offer", List.of("status", "worker_id"));
+    return columns;
+  }
+
+  private static Map<String, UnaryOperator<String>> variants() {
+    UnaryOperator<String> force = sql -> sql.replaceAll("FORCE INDEX \\([^)]*\\)", "");
+    UnaryOperator<String> order = sql -> sql.replaceAll("/\\*\\+[^*]*\\*/", "");
+    UnaryOperator<String> straight = sql -> sql.replace("STRAIGHT_JOIN", "JOIN");
+    Map<String, UnaryOperator<String>> variants = new LinkedHashMap<>();
+    variants.put("hinted", sql -> sql);
+    variants.put("-force", force);
+    variants.put("-join_order", order);
+    variants.put("-straight", straight);
+    variants.put("none", sql -> straight.apply(order.apply(force.apply(sql))));
+    return variants;
+  }
+
+  private List<Case> readCases(Connection c) throws SQLException {
+    LocalDate today = LocalDate.now();
+    List<Case> cases = new ArrayList<>();
+    cases.add(count("count default", Map.of()));
+    cases.add(count("count viewer", Map.of("viewerId", 1L)));
+    cases.add(
+        count(
+            "count region+period",
+            Map.of("regionCodes", List.of("47"), "dateFrom", today, "dateTo", today.plusDays(14))));
+    for (int radius : List.of(10, 20, 50)) {
+      Map<String, Object> location = Map.of("location", location(36.5, 128.0, radius));
+      cases.add(list("distance " + radius + "km", JobSort.distanceAsc, location));
+      cases.add(count("count " + radius + "km", location));
+    }
+    Map<String, Object> wage = Map.of("location", location(36.5, 128.0, 50), "minWage", 145000);
+    cases.add(list("distance 50km wage", JobSort.distanceAsc, wage));
+    cases.add(count("count 50km wage", wage));
+    Map<String, Object> region =
+        Map.of("location", location(36.5, 128.0, 50), "regionCodes", List.of("47"));
+    cases.add(list("distance 50km region", JobSort.distanceAsc, region));
+    cases.add(count("count 50km region", region));
+    for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
+      for (String keyword : List.of("드론방제", "없는낱말")) {
+        Map<String, Object> scan = new HashMap<>();
+        scan.put("keyword", keyword);
+        scan.put("searchType", "all");
+        scan.put("scanEnd", PerfData.scanEnd(c, sort));
+        cases.add(list("keyword " + sort + " " + keyword, sort, scan));
+        cases.add(count("count keyword " + sort + " " + keyword, scan));
+      }
+    }
+    Map<String, Object> near =
+        Map.of("location", location(36.5, 128.0, 50), "keyword", "드론방제", "searchType", "all");
+    cases.add(list("keyword latest 50km", JobSort.latest, near));
+    cases.add(list("keyword distance 50km", JobSort.distanceAsc, near));
+    for (int days : List.of(1, 7)) {
+      LocalDate target = today.minusDays(1);
+      cases.add(
+          new Case(
+              "grade changed " + days + "d",
+              mapper(
+                  "grade.mapper.GradeMapper.findChangedTargetIds",
+                  GradeChangePeriod.between(target.minusDays(days), target, 365, 90))));
+    }
+    return cases;
+  }
+
+  private List<Case> lockCases(Connection small) throws SQLException {
+    LocalDateTime now = LocalDateTime.now();
+    List<Case> cases = new ArrayList<>();
+    Map<String, List<String>> statements = new LinkedHashMap<>();
+    statements.put(
+        "member",
+        List.of(
+            "member.mapper.MemberMapper.lockGradeRowsForUpdate",
+            "member.mapper.MemberMapper.lockRowsForShareOrderById",
+            "member.mapper.MemberMapper.updateGradeLocked"));
+    statements.put(
+        "job_post",
+        List.of(
+            "job.mapper.JobMapper.findPostsForUpdate",
+            "job.mapper.JobMapper.closeLocked",
+            "job.mapper.JobMapper.completeLocked"));
+    statements.put(
+        "job_application",
+        List.of(
+            "application.mapper.ApplicationMapper.findByIdsForUpdate",
+            "application.mapper.ApplicationMapper.cancelLocked",
+            "application.mapper.ApplicationMapper.finishLocked"));
+    statements.put(
+        "work_schedule",
+        List.of(
+            "application.mapper.ApplicationMapper.lockPendingSchedulesForUpdate",
+            "application.mapper.ApplicationMapper.attendLocked"));
+    statements.put(
+        "job_offer",
+        List.of(
+            "seeker.mapper.JobOfferMapper.findByIdsForUpdate",
+            "seeker.mapper.JobOfferMapper.cancelBySystemLocked"));
+    for (Map.Entry<String, List<String>> entry : statements.entrySet()) {
+      Map<String, Object> params = new HashMap<>();
+      params.put("ids", ids(small, entry.getKey()));
+      params.put("now", now);
+      params.put("updatedAt", now);
+      params.put("checkedAt", now);
+      params.put("canceledAt", now);
+      params.put("finishedAt", now);
+      params.put("canceledBy", "SYSTEM");
+      params.put("reason", "측정");
+      params.put("status", "COMPLETED");
+      params.put("gradeCode", "TREE");
+      for (String statement : entry.getValue()) {
+        cases.add(
+            new Case("lock " + statement.replaceAll(".*mapper\\.", ""), mapper(statement, params)));
+      }
+    }
+    return cases;
+  }
+
+  private static List<Long> ids(Connection c, String table) throws SQLException {
+    List<Long> ids = new ArrayList<>();
+    try (Statement s = c.createStatement();
+        ResultSet rs =
+            s.executeQuery("SELECT id FROM " + table + " ORDER BY id LIMIT " + LOCKED_ROWS)) {
+      while (rs.next()) {
+        ids.add(rs.getLong(1));
+      }
+    }
+    return ids;
+  }
+
+  private static Map<String, Object> location(double lat, double lng, int radiusKm) {
+    double dLat = radiusKm / 110.0;
+    double dLng = radiusKm / (110.0 * Math.cos(Math.toRadians(lat)));
+    return Map.of(
+        "lat",
+        lat,
+        "lng",
+        lng,
+        "radiusKm",
+        radiusKm,
+        "minLat",
+        lat - dLat,
+        "maxLat",
+        lat + dLat,
+        "minLng",
+        lng - dLng,
+        "maxLng",
+        lng + dLng);
+  }
+
+  private Case count(String name, Map<String, Object> filter) {
+    Map<String, Object> params = searchParams(filter);
+    params.put("limit", 1001);
+    return new Case(name, mapper("job.mapper.JobMapper.countSearch", params));
+  }
+
+  private Case list(String name, JobSort sort, Map<String, Object> filter) {
+    Map<String, Object> params = searchParams(filter);
+    params.put("orderBy", sort.orderBy());
+    params.put("limit", 21);
+    params.put("offset", 0L);
+    return new Case(name, mapper("job.mapper.JobMapper.search", params));
+  }
+
+  private static Map<String, Object> searchParams(Map<String, Object> filter) {
+    Map<String, Object> params = new HashMap<>();
+    params.put("today", LocalDate.now());
+    params.putAll(filter);
+    return params;
+  }
+
+  private MapperQuery mapper(String statement, Object params) {
+    return MapperQuery.of(sqlSessionFactory, "com.farmlink." + statement, params);
+  }
+
+  private void measure(Connection c, String mode, int sample, Case item) throws SQLException {
+    for (Map.Entry<String, MapperQuery> variant : distinctVariants(item).entrySet()) {
+      MapperQuery query = variant.getValue();
+      String plan = plan(c, query);
+      long rowsRead = query.rowsRead(c);
+      List<Double> millis = new ArrayList<>();
+      for (int i = 0; i < TIMING_RUNS; i++) {
+        long start = System.nanoTime();
+        query.rows(c);
+        millis.add((System.nanoTime() - start) / 1_000_000.0);
+      }
+      millis.sort(null);
+      write(
+          mode, sample, item.name(), variant.getKey(), rowsRead, millis.get(TIMING_RUNS / 2), plan);
+    }
+  }
+
+  private void explainOnly(Connection c, String mode, int sample, Case item) throws SQLException {
+    for (Map.Entry<String, MapperQuery> variant : distinctVariants(item).entrySet()) {
+      write(mode, sample, item.name(), variant.getKey(), -1, -1, plan(c, variant.getValue()));
+    }
+  }
+
+  private static Map<String, MapperQuery> distinctVariants(Case item) {
+    Map<String, MapperQuery> distinct = new LinkedHashMap<>();
+    for (Map.Entry<String, UnaryOperator<String>> variant : VARIANTS.entrySet()) {
+      MapperQuery query = item.query().mapSql(variant.getValue());
+      if (distinct.values().stream().noneMatch(query::equals)) {
+        distinct.put(variant.getKey(), query);
+      }
+    }
+    return distinct;
+  }
+
+  private static String plan(Connection c, MapperQuery query) throws SQLException {
+    StringBuilder plan = new StringBuilder();
+    for (Map<String, Object> row : query.explain(c)) {
+      if (!List.of("j", "m", "job_post", "member", "job_application", "work_schedule", "job_offer")
+          .contains(String.valueOf(row.get("table")))) {
+        continue;
+      }
+      if ("PRIMARY".equals(row.get("select_type"))) {
+        continue;
+      }
+      plan.append(row.get("table"))
+          .append(':')
+          .append(row.get("type"))
+          .append(':')
+          .append(row.get("key"))
+          .append(String.valueOf(row.get("Extra")).contains("filesort") ? ":filesort" : "")
+          .append(' ');
+    }
+    if (plan.isEmpty()) {
+      for (Map<String, Object> row : query.explain(c)) {
+        plan.append(row.get("table")).append(':').append(row.get("type")).append(':');
+        plan.append(row.get("key")).append(' ');
+      }
+    }
+    return plan.toString().trim();
+  }
+
+  private void write(
+      String mode, int sample, String name, String variant, long rows, double ms, String plan) {
+    out.append(
+        "%s\t%d\t%s\t%s\t%d\t%.2f\t%s%n".formatted(mode, sample, name, variant, rows, ms, plan));
+  }
+}
