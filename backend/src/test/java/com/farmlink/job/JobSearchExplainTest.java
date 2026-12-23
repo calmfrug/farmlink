@@ -7,6 +7,7 @@ import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobSort;
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.MapperQuery;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.PreparedStatement;
@@ -586,6 +587,50 @@ class JobSearchExplainTest extends IntegrationTestBase {
           }
         }
       }
+    }
+  }
+
+  @Test
+  @DisplayName("1만 건 시드에서 정렬별 목록, 건수, 검색어, 위치 검색은 읽는 행이 상한 이하다 (#610)")
+  void searchReadsWithinLimits() throws SQLException {
+    for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
+      Map<String, Object> list = listParams(null, null, null);
+      list.put("orderBy", sort.orderBy());
+      assertReadsWithin(sort + " 목록", 600, "search", list);
+      list.put("viewerId", VIEWER_ID);
+      assertReadsWithin(sort + " 로그인 목록", 700, "search", list);
+    }
+    assertReadsWithin("기본 건수", 3_000, "countSearch", params(null, null, null));
+
+    LocalDate end = today.plusDays(14);
+    assertReadsWithin("지역+기간 목록", 800, "search", listParams(REGION, today, end));
+    assertReadsWithin("지역+기간 건수", 800, "countSearch", params(REGION, today, end));
+
+    JobCursor scanEnd = new JobCursor(JobSort.latest, today.minusDays(30).atStartOfDay(), 1);
+    Map<String, Object> keywordList = keywordListParams("없는낱말", "all");
+    keywordList.put("scanEnd", scanEnd);
+    assertReadsWithin("없는 검색어 목록", 15_000, "search", keywordList);
+    Map<String, Object> keywordCount = keywordCountParams("없는낱말", "all");
+    keywordCount.put("scanEnd", scanEnd);
+    assertReadsWithin("없는 검색어 건수", 15_000, "countSearch", keywordCount);
+
+    Map<String, Object> near = listParams(null, null, null);
+    near.put("orderBy", JobSort.distanceAsc.orderBy());
+    near.put("location", location());
+    assertReadsWithin("10km 거리순 목록", 500, "search", near);
+    Map<String, Object> nearCount = params(null, null, null);
+    nearCount.put("location", location());
+    assertReadsWithin("10km 건수", 200, "countSearch", nearCount);
+  }
+
+  private void assertReadsWithin(
+      String name, long limit, String statement, Map<String, Object> params) throws SQLException {
+    MapperQuery query =
+        MapperQuery.of(sqlSessionFactory, "com.farmlink.job.mapper.JobMapper." + statement, params);
+    try (Connection connection = connect()) {
+      assertThat(query.rowsRead(connection))
+          .as(() -> name + " " + query.explain(connection))
+          .isBetween(1L, limit);
     }
   }
 
