@@ -47,6 +47,9 @@ public class PushOutboxSender {
       PushChannel channel,
       PushProperties properties,
       Clock clock) {
+    if (properties.concurrency() < 1) {
+      throw new IllegalStateException("farmlink.push.concurrency는 1 이상이어야 합니다.");
+    }
     this.outboxMapper = outboxMapper;
     this.subscriptionService = subscriptionService;
     this.channel = channel;
@@ -72,7 +75,6 @@ public class PushOutboxSender {
       dispatchDueRows(startedAt, workers);
     }
     if (consecutiveFailures.get() >= MAX_CONSECUTIVE_FAILURES) {
-      log.warn("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
       consecutiveFailures.set(MAX_CONSECUTIVE_FAILURES - 1);
     }
   }
@@ -189,7 +191,13 @@ public class PushOutboxSender {
   private void countResult(boolean deliveredOrGone) {
     if (deliveredOrGone) {
       consecutiveFailures.set(0);
-    } else if (consecutiveFailures.incrementAndGet() >= MAX_CONSECUTIVE_FAILURES) {
+      return;
+    }
+    int failures = consecutiveFailures.incrementAndGet();
+    if (failures == MAX_CONSECUTIVE_FAILURES) {
+      log.warn("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
+    }
+    if (failures >= MAX_CONSECUTIVE_FAILURES) {
       cycleHalted = true;
     }
   }

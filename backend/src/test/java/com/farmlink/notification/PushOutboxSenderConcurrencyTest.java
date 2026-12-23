@@ -193,31 +193,36 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[NOT-04] Retry-After를 받으면 그 시간이 지날 때까지 아무 행도 보내지 않고 받은 행도 그 뒤로 미룬다")
   void pausesUntilRetryAfterPasses() {
     insertDueRows(40);
+    CountDownLatch together = new CountDownLatch(CONCURRENCY);
     AtomicInteger sends = new AtomicInteger();
     PushOutboxSender sender =
-        sender((target, message) ->
-            sends.incrementAndGet() == 1
-                ? PushResult.retry("HTTP 429", Duration.ofSeconds(120))
-                : PushResult.sent());
+        sender((target, message) -> {
+          if (sends.incrementAndGet() > CONCURRENCY) {
+            return PushResult.sent();
+          }
+          together.countDown();
+          await(together);
+          return PushResult.retry("HTTP 429", Duration.ofSeconds(120));
+        });
 
     sender.sendPending();
 
-    int firstCycle = sends.get();
-    assertThat(firstCycle).isBetween(1, 1 + CONCURRENCY);
-    assertThat(countByStatus("SENT")).isEqualTo(firstCycle - 1);
+    assertThat(sends).hasValue(CONCURRENCY);
+    assertThat(countAttempted()).isEqualTo(CONCURRENCY);
     assertThat(
-            jdbc.queryForObject(
+            jdbc.queryForList(
                 "SELECT next_attempt_at FROM notification_outbox WHERE last_error = 'HTTP 429'",
                 LocalDateTime.class))
-        .isEqualTo(T0.plusSeconds(121));
+        .hasSize(CONCURRENCY)
+        .containsOnly(T0.plusSeconds(121));
 
     setClock(T0.plusSeconds(120));
     sender.sendPending();
-    assertThat(sends).hasValue(firstCycle);
+    assertThat(sends).hasValue(CONCURRENCY);
 
     setClock(T0.plusSeconds(121));
     sender.sendPending();
-    assertThat(sends).hasValue(41);
+    assertThat(sends).hasValue(CONCURRENCY + 40);
     assertThat(countByStatus("SENT")).isEqualTo(40);
   }
 

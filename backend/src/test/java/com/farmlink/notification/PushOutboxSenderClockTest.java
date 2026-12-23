@@ -1,5 +1,6 @@
 package com.farmlink.notification;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -39,5 +40,22 @@ class PushOutboxSenderClockTest {
     sender.sendPending();
 
     verify(mapper).findDuePendingIds(NOW, 0L, 50);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 동시 발송 수가 1보다 작으면 발송기를 만들지 못한다")
+  void rejectsConcurrencyBelowOne() {
+    PushProperties properties =
+        new PushProperties(List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1), 0);
+
+    assertThatThrownBy(() ->
+            new PushOutboxSender(
+                mock(NotificationOutboxMapper.class),
+                mock(PushSubscriptionService.class),
+                mock(PushChannel.class),
+                properties,
+                CLOCK))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("farmlink.push.concurrency");
   }
 }
