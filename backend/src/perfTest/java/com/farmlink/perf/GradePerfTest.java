@@ -43,6 +43,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -53,7 +55,6 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
     properties = {
       "ADMIN_EMAIL=",
       "ADMIN_PASSWORD=",
-      "spring.datasource.url=${PERF_JDBC_URL:}",
       "spring.datasource.username=root",
       "spring.datasource.password=root",
       "farmlink.upload-dir=build/perf-uploads"
@@ -82,6 +83,15 @@ class GradePerfTest {
   @Autowired LockHoldRecorder lockHolds;
 
   private record LockHold(int rows, long micros) {}
+
+  @DynamicPropertySource
+  static void delayedDatabase(DynamicPropertyRegistry registry) {
+    String url =
+        DelayProxy.route(
+            System.getenv("PERF_JDBC_URL"),
+            Long.parseLong(System.getenv().getOrDefault("PERF_DELAY_US", "-1")));
+    registry.add("spring.datasource.url", () -> url);
+  }
 
   @TestConfiguration
   static class LockHoldConfig {
@@ -125,6 +135,7 @@ class GradePerfTest {
   }
 
   private final StringBuilder out = new StringBuilder();
+  private long changedMember;
 
   private static final class Window {
     volatile boolean open;
@@ -134,6 +145,8 @@ class GradePerfTest {
     Map<String, Long> metrics = new LinkedHashMap<>();
     List<Map<String, Object>> digests = List.of();
     List<Long> txMicros = List.of();
+    DelayProxy.Totals proxyBefore;
+    DelayProxy.Totals proxy;
     long polls;
     volatile Throwable error;
   }
@@ -160,6 +173,7 @@ class GradePerfTest {
       appendRoundTrip(c);
       for (int i = 0; i <= repeat; i++) {
         if (i > 0 && !noReset) {
+          changedMember = middleChangedMember(c);
           resetGrades(c);
         }
         measureOnce(c, daily ? target.minusDays(repeat - i) : target, i, userIntervalMs);
@@ -175,7 +189,7 @@ class GradePerfTest {
     long lastStepId =
         scalar(c, "SELECT COALESCE(MAX(step_execution_id), 0) FROM BATCH_STEP_EXECUTION");
     lockHolds.holds.clear();
-    String url = c.getMetaData().getURL();
+    String url = System.getenv("PERF_JDBC_URL");
     Window window = new Window();
     AtomicBoolean stop = new AtomicBoolean();
     List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
@@ -201,7 +215,7 @@ class GradePerfTest {
         List<Long> ids = memberIds(c);
         holder = DriverManager.getConnection(url, "root", "root");
         holder.setAutoCommit(false);
-        long held = ids.get(ids.size() / 2);
+        long held = changedMember > 0 ? changedMember : ids.get(ids.size() / 2);
         scalar(holder, "SELECT id FROM member WHERE id = " + held + " FOR UPDATE");
         out.append("lock held member ").append(held).append('\n');
       }
@@ -256,6 +270,7 @@ class GradePerfTest {
       }
       Map<String, Long> metricsBefore = lockMetrics(o);
       w.before = status(o);
+      w.proxyBefore = DelayProxy.totals();
       w.open = true;
       while (true) {
         String st =
@@ -271,6 +286,7 @@ class GradePerfTest {
         Thread.sleep(POLL_MS);
       }
       w.open = false;
+      w.proxy = DelayProxy.totals().minus(w.proxyBefore);
       w.after = status(o);
       Map<String, Long> metricsAfter = lockMetrics(o);
       for (String name : LOCK_METRICS) {
@@ -329,6 +345,16 @@ class GradePerfTest {
     }
   }
 
+  private long middleChangedMember(Connection c) throws SQLException {
+    long changed = scalar(c, "SELECT COUNT(DISTINCT member_id) FROM grade_history");
+    return changed == 0
+        ? 0
+        : scalar(
+            c,
+            "SELECT DISTINCT member_id FROM grade_history ORDER BY member_id LIMIT 1 OFFSET "
+                + changed / 2);
+  }
+
   private List<Long> memberIds(Connection c) throws SQLException {
     List<Long> ids = new ArrayList<>();
     try (Statement s = c.createStatement();
@@ -384,6 +410,13 @@ class GradePerfTest {
           .append(w.after.get(name) - w.before.get(name))
           .append('\n');
     }
+    out.append("window proxy round_trips ")
+        .append(w.proxy.roundTrips())
+        .append(" database_ms ")
+        .append(w.proxy.databaseNanos() / 1_000_000)
+        .append(" late_ms ")
+        .append(w.proxy.lateNanos() / 1_000_000)
+        .append('\n');
     out.append("window innodb_metrics ").append(w.metrics).append('\n');
     out.append("window digest_statements ")
         .append(statements)
