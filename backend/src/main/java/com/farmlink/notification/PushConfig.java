@@ -42,8 +42,8 @@ public class PushConfig {
   @Bean
   @Profile("prod")
   @Conditional(WebPushCondition.class)
-  WebPushChannel webPushChannel(PushProperties properties) {
-    return new WebPushChannel(properties);
+  WebPushChannel webPushChannel(PushProperties properties, Clock clock) {
+    return new WebPushChannel(properties, clock);
   }
 
   @Bean

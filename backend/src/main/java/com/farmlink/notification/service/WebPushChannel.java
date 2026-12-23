@@ -13,7 +13,11 @@ import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Security;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import nl.martijndwars.webpush.AbstractPushService;
 import nl.martijndwars.webpush.Encoding;
 import nl.martijndwars.webpush.HttpRequest;
@@ -28,12 +32,17 @@ public class WebPushChannel implements PushChannel {
   private static final int TTL_SECONDS = 86400;
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+  private static final int TOO_MANY_REQUESTS = 429;
+  private static final Duration DEFAULT_RETRY_AFTER = Duration.ofSeconds(60);
+  private static final Duration MAX_RETRY_AFTER = Duration.ofHours(1);
 
   private final Service service;
   private final HttpClient httpClient;
+  private final Clock clock;
   private final JsonMapper jsonMapper = JsonMapper.shared();
 
-  public WebPushChannel(PushProperties properties) {
+  public WebPushChannel(PushProperties properties, Clock clock) {
+    this.clock = clock;
     ensureProvider();
     PublicKey publicKey;
     PrivateKey privateKey;
@@ -83,12 +92,34 @@ public class WebPushChannel implements PushChannel {
       if (status == 404 || status == 410) {
         return PushResult.gone();
       }
-      return PushResult.retry("HTTP " + status);
+      Duration retryAfter =
+          response.headers().firstValue("Retry-After").map(this::parseRetryAfter).orElse(null);
+      if (retryAfter == null && status == TOO_MANY_REQUESTS) {
+        retryAfter = DEFAULT_RETRY_AFTER;
+      }
+      return PushResult.retry("HTTP " + status, retryAfter);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
       return PushResult.retry(e.getClass().getSimpleName());
     } catch (Exception e) {
       return PushResult.retry(e.getClass().getSimpleName());
+    }
+  }
+
+  private Duration parseRetryAfter(String value) {
+    try {
+      Duration wait =
+          value.matches("\\d+")
+              ? Duration.ofSeconds(Long.parseLong(value))
+              : Duration.between(
+                  clock.instant(),
+                  ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant());
+      if (wait.isNegative()) {
+        return Duration.ZERO;
+      }
+      return wait.compareTo(MAX_RETRY_AFTER) > 0 ? MAX_RETRY_AFTER : wait;
+    } catch (NumberFormatException | DateTimeParseException e) {
+      return null;
     }
   }
 

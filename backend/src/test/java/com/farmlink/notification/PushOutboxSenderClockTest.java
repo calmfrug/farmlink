@@ -33,7 +33,7 @@ class PushOutboxSenderClockTest {
             mock(PushSubscriptionService.class),
             mock(PushChannel.class),
             new PushProperties(
-                List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120)),
+                List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120), 1),
             CLOCK);
 
     sender.sendPending();

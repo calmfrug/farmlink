@@ -33,7 +33,7 @@
     FROM notification_outbox o
     LEFT JOIN notification n ON n.id = o.notification_id
     LEFT JOIN member m ON m.id = o.member_id
-    WHERE o.id = #{id}
+    WHERE o.id = #{id} AND o.next_attempt_at &lt;= #{dueAt}
   </select>
 
   <update id="markSent">
@@ -45,28 +45,28 @@
   <update id="markSkipped">
     UPDATE notification_outbox
     SET status = 'SKIPPED', sent_at = #{sentAt}
-    WHERE id = #{id} AND status = 'PENDING'
+    WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount}
   </update>
 
   <update id="recordAttempt">
     UPDATE notification_outbox
     SET attempt_count = #{attemptCount},
         next_attempt_at = #{nextAttemptAt}
-    WHERE id = #{id} AND status = 'PENDING'
+    WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount} - 1
   </update>
 
   <update id="markRetry">
     UPDATE notification_outbox
     SET next_attempt_at = #{nextAttemptAt},
         last_error = #{lastError}
-    WHERE id = #{id} AND status = 'PENDING'
+    WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount}
   </update>
 
   <update id="markFailed">
     UPDATE notification_outbox
     SET status = 'FAILED',
         last_error = #{lastError}
-    WHERE id = #{id} AND status = 'PENDING'
+    WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount}
   </update>
 
   <select id="summary" resultType="com.farmlink.notification.dto.OutboxSummary">

@@ -46,7 +46,7 @@ class PushOutboxSenderShutdownTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final PushProperties PROPERTIES =
-      new PushProperties(List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120));
+      new PushProperties(List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120), 1);
   private static final PushTarget TARGET =
       new PushTarget("https://fcm.googleapis.com/fcm/send/test", "p", "a");
 
@@ -90,7 +90,7 @@ class PushOutboxSenderShutdownTest {
 
       assertThat(channelCalls).hasValue(1);
       verify(mapper).markSent(any(), any());
-      verify(mapper, never()).markRetry(anyLong(), any(), any());
+      verify(mapper, never()).markRetry(anyLong(), anyInt(), any(), any());
       assertThat(interrupts).hasValue(0);
     } finally {
       context.close();
@@ -131,7 +131,7 @@ class PushOutboxSenderShutdownTest {
       assertThat(channelCalls).hasValue(2);
       assertThat(sentEndpoints).containsExactlyInAnyOrder(first.endpoint(), second.endpoint());
       verify(mapper).markSent(any(), any());
-      verify(mapper, never()).markRetry(anyLong(), any(), any());
+      verify(mapper, never()).markRetry(anyLong(), anyInt(), any(), any());
     } finally {
       context.close();
     }
@@ -227,16 +227,16 @@ class PushOutboxSenderShutdownTest {
 
     assertThat(channelCalls).hasValue(0);
     verify(mapper, never()).markSent(any(), any());
-    verify(mapper, never()).markSkipped(any(), any());
-    verify(mapper, never()).markRetry(anyLong(), any(), any());
-    verify(mapper, never()).markFailed(anyLong(), any());
+    verify(mapper, never()).markSkipped(any(), anyInt(), any());
+    verify(mapper, never()).markRetry(anyLong(), anyInt(), any(), any());
+    verify(mapper, never()).markFailed(anyLong(), anyInt(), any());
   }
 
   private static void stubRow(
       NotificationOutboxMapper mapper,
       PushSubscriptionService subscriptionService,
       List<PushTarget> targets) {
-    when(mapper.findSendRow(anyLong()))
+    when(mapper.findSendRow(anyLong(), any()))
         .thenAnswer(invocation ->
             new NotificationOutboxSendRow(
                 invocation.getArgument(0), 1L, 1L, "PENDING", 0, "문구", "ACTIVE"));

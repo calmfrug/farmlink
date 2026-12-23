@@ -17,7 +17,10 @@ import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
@@ -41,6 +44,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -49,6 +53,9 @@ class WebPushChannelTest {
 
   private static final PushMessage MESSAGE =
       new PushMessage("farmlink", "지원이 수락되었습니다.", "notification-7", "/my/notifications");
+
+  private static final Clock CLOCK =
+      Clock.fixed(Instant.parse("2031-04-01T00:00:00Z"), ZoneId.of("Asia/Seoul"));
 
   private HttpServer server;
 
@@ -229,6 +236,39 @@ class WebPushChannelTest {
     assertThat(claims.getAudience()).containsExactly(origin);
   }
 
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "429 | 120 | 120",
+        "503 | 7 | 7",
+        "429 | Tue, 01 Apr 2031 00:02:00 GMT | 120",
+        "429 | Mon, 31 Mar 2031 23:00:00 GMT | 0",
+        "429 | 86400 | 3600",
+        "429 | 99999999999999999999 | 60",
+        "429 | -5 | 60",
+        "429 | soon | 60",
+        "429 | | 60",
+        "503 | soon | ",
+        "503 | | "
+      })
+  @DisplayName("[NOT-04] WebPushChannel은 Retry-After를 초와 날짜로 읽고 1시간까지만 따르며 429에 없으면 60초로 둔다")
+  void readsRetryAfter(int status, String header, Long expectedSeconds) throws Exception {
+    String endpoint =
+        start(exchange -> {
+          if (header != null) {
+            exchange.getResponseHeaders().add("Retry-After", header);
+          }
+          respond(exchange, status);
+        });
+
+    PushResult result = channel().send(target(endpoint), MESSAGE);
+
+    assertThat(result.outcome()).isEqualTo(PushResult.Outcome.RETRY);
+    assertThat(result.retryAfter())
+        .isEqualTo(expectedSeconds == null ? null : Duration.ofSeconds(expectedSeconds));
+  }
+
   private WebPushChannel channel() {
     return channel(VapidKeys.generate());
   }
@@ -241,8 +281,9 @@ class WebPushChannelTest {
             9,
             vapid.privateKey(),
             "mailto:ops@farmlink.test",
-            List.of(1, 5, 30, 120));
-    return new WebPushChannel(properties);
+            List.of(1, 5, 30, 120),
+            1);
+    return new WebPushChannel(properties, CLOCK);
   }
 
   private static PushTarget target(String endpoint) {

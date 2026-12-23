@@ -21,7 +21,8 @@ class PushSubscriptionControllerTest {
   private final PushSubscriptionService service =
       new PushSubscriptionService(
           mapper,
-          new PushProperties(List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120)),
+          new PushProperties(
+              List.of("fcm.googleapis.com"), "", 9, "", "", List.of(1, 5, 30, 120), 1),
           Clock.systemUTC());
   private final MockMvc mockMvc =
       MockMvcBuilders.standaloneSetup(new PushController(service)).build();

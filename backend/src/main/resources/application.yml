@@ -87,6 +87,7 @@ farmlink:
     batch-send-hour: 9
     poll-ms: 30000
     retry-minutes: 1,5,30,120
+    concurrency: 8
   admin:
     email: ${ADMIN_EMAIL:}
     password: ${ADMIN_PASSWORD:}

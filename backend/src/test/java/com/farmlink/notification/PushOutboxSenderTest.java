@@ -1144,7 +1144,16 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   private PushOutboxSender sender(PushChannel channel) {
-    return new PushOutboxSender(outboxMapper, subscriptionService, channel, pushProperties, clock);
+    PushProperties oneAtATime =
+        new PushProperties(
+            pushProperties.allowedHosts(),
+            pushProperties.vapidPublicKey(),
+            pushProperties.batchSendHour(),
+            pushProperties.vapidPrivateKey(),
+            pushProperties.vapidSubject(),
+            pushProperties.retryMinutes(),
+            1);
+    return new PushOutboxSender(outboxMapper, subscriptionService, channel, oneAtATime, clock);
   }
 
   private void setClock(LocalDateTime kst) {
