@@ -10,7 +10,7 @@ import org.springframework.batch.infrastructure.item.support.AbstractItemCountin
 
 class GradeTargetReader extends AbstractItemCountingItemStreamItemReader<Long> {
 
-  static final int PAGE_SIZE = 100;
+  static final int PAGE_SIZE = DailyJobConfig.GRADE_CHUNK_SIZE;
 
   private final GradeService gradeService;
   private final LocalDate targetDate;

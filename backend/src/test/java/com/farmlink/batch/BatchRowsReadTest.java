@@ -89,7 +89,7 @@ class BatchRowsReadTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-02] 회원 5만 명 시드에서 등급 증분 대상 조회와 회원 100명의 실적 집계는 읽는 행이 상한 이하다 (#610)")
+  @DisplayName("[GRD-02] 회원 5만 명 시드에서 등급 증분 대상 조회와 청크 하나인 회원 500명의 실적 집계는 읽는 행이 상한 이하다 (#610)")
   void gradeQueriesReadWithinLimits() throws SQLException {
     LocalDate target = today.minusDays(1);
 
@@ -98,7 +98,7 @@ class BatchRowsReadTest extends IntegrationTestBase {
         "grade.mapper.GradeMapper.findChangedTargetIds",
         GradeChangePeriod.between(target.minusDays(1), target, 365, 90));
     assertReadsWithin(
-        10_000,
+        20_000,
         "grade.mapper.GradeMapper.findStatsByIds",
         Map.of("memberIds", lastMembers(), "targetDate", target, "since", target.minusDays(364)));
   }
@@ -139,7 +139,7 @@ class BatchRowsReadTest extends IntegrationTestBase {
     try (Statement statement = connection.createStatement();
         ResultSet rs =
             statement.executeQuery(
-                "SELECT id FROM member WHERE member_type = 'USER' ORDER BY id DESC LIMIT 100")) {
+                "SELECT id FROM member WHERE member_type = 'USER' ORDER BY id DESC LIMIT 500")) {
       while (rs.next()) {
         ids.add(rs.getLong(1));
       }

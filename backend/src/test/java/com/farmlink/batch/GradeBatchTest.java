@@ -756,6 +756,22 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[GRD-02] 전체 산정의 대상 회원이 100명을 넘어도 500명까지는 한 쪽으로 읽어 산정 호출 한 번으로 처리된다 (#638)")
+  void fullRecalculationHandlesMoreThanHundredMembersInOneChunk() {
+    List<Long> members = IntStream.range(0, 101).mapToObj(i -> member("SPROUT")).toList();
+
+    runAndWait(TARGET);
+
+    GradeService spied = spiedGradeService();
+    Mockito.verify(spied, Mockito.times(1))
+        .recalculateAll(argThat(ids -> ids.containsAll(members)), any(), any());
+    Mockito.verify(spied, Mockito.times(2))
+        .findRecalculateTargets(eq(TARGET), Mockito.anyLong(), eq(500));
+    Mockito.verify(spied, Mockito.times(2))
+        .findRecalculateTargets(any(), Mockito.anyLong(), Mockito.anyInt());
+  }
+
+  @Test
   @DisplayName(
       "[GRD-02] 같은 청크의 한 회원 행을 다른 트랜잭션이 잡고 있고 잠금 대기 제한이 짧으면 그 회원만 건너뛰고 나머지 회원은 산정되며 회원 id와 예외 이름이 WARN 로그에 남고 STATS 이후 Step이 돌아 Job이 COMPLETED다 (ADR-092)")
   void lockWaitTimeoutSkipsMemberAndContinuesRemainingSteps(CapturedOutput output)
@@ -985,8 +1001,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     GradeService spied = spiedGradeService();
     doReturn(LongStream.rangeClosed(1, 10).boxed().toList())
         .when(spied)
-        .findRecalculateTargets(TARGET, 0L, 100);
-    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 10L, 100);
+        .findRecalculateTargets(TARGET, 0L, 500);
+    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 10L, 500);
     doThrow(new CannotAcquireLockException("잠금 대기 제한 초과"))
         .when(spied)
         .recalculateAll(any(), any(), any());
@@ -1004,13 +1020,13 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS부터 PURGE_WITHDRAWN까지 돈다 (ADR-092, ADR-093)")
   void skipLimitExceededFailsJob(CapturedOutput output) {
     GradeService spied = spiedGradeService();
-    doReturn(LongStream.rangeClosed(1, 100).boxed().toList())
+    doReturn(LongStream.rangeClosed(1, 500).boxed().toList())
         .when(spied)
-        .findRecalculateTargets(TARGET, 0L, 100);
-    doReturn(List.of(101L)).when(spied).findRecalculateTargets(TARGET, 100L, 100);
-    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 101L, 100);
+        .findRecalculateTargets(TARGET, 0L, 500);
+    doReturn(List.of(501L)).when(spied).findRecalculateTargets(TARGET, 500L, 500);
+    doReturn(List.of()).when(spied).findRecalculateTargets(TARGET, 501L, 500);
     Set<Long> failing = new HashSet<>(LongStream.rangeClosed(1, 10).boxed().toList());
-    failing.add(101L);
+    failing.add(501L);
     doAnswer(
             invocation -> {
               List<Long> ids = invocation.getArgument(0);
@@ -1148,10 +1164,10 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-02] 청크 크기 100보다 많은 150명의 대상 회원은 배치 실행 뒤 모두 산정되고 GRADE readCount가 대상 수와 같다")
+  @DisplayName("[GRD-02] 청크 크기 500보다 많은 501명의 대상 회원은 배치 실행 뒤 모두 산정되고 GRADE readCount가 대상 수와 같다")
   void moreTargetsThanChunkAreAllRecalculated() {
     List<Long> members = new ArrayList<>();
-    for (int i = 0; i < 150; i++) {
+    for (int i = 0; i < 501; i++) {
       members.add(memberWithoutPassword("NORMAL"));
     }
     long targets =
@@ -1165,7 +1181,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(targets).isGreaterThanOrEqualTo(150L);
+    assertThat(targets).isGreaterThanOrEqualTo(501L);
     assertThat(gradeStep(execution.getId()))
         .containsEntry("READ_COUNT", targets)
         .containsEntry("WRITE_COUNT", targets);
