@@ -5,6 +5,9 @@ import static org.awaitility.Awaitility.await;
 
 import com.farmlink.application.domain.ApplicantSort;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.common.dto.CountedCursorPage;
+import com.farmlink.job.domain.JobCursor;
+import com.farmlink.job.domain.JobSort;
 import com.farmlink.job.dto.JobSearchLocation;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -31,8 +34,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -59,6 +60,10 @@ class PerfBaselineTest {
       "SELECT variable_value FROM performance_schema.global_status"
           + " WHERE variable_name = 'Innodb_buffer_pool_read_requests'";
 
+  private static final String DISK_PAGES =
+      "SELECT SUM(variable_value) FROM performance_schema.global_status WHERE variable_name IN"
+          + " ('Innodb_buffer_pool_reads', 'Innodb_buffer_pool_read_ahead')";
+
   @Autowired DataSource dataSource;
   @Autowired SqlSessionFactory sqlSessionFactory;
   @Autowired DailyBatchLauncher launcher;
@@ -71,9 +76,7 @@ class PerfBaselineTest {
   @DisplayName("성능 기준값: 넓은 시드를 넣고 목록·후보 쿼리를 재고 일일 배치를 한 번 돌린다")
   void measureBaseline() throws Exception {
     try (Connection connection = dataSource.getConnection()) {
-      for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
-        ScriptUtils.executeSqlScript(connection, new ClassPathResource(script));
-      }
+      PerfData.seed(connection, PerfData.DEFAULT_POSTS, PerfData.DEFAULT_DISPUTES);
       assertThat(
               scalar(
                   connection,
@@ -185,13 +188,8 @@ class PerfBaselineTest {
         "list/job count region+period",
         "JobMapper.countSearch",
         jobFilter("47", today, today.plusDays(14)));
-    query(c, "list/seeker search", "SeekerPostMapper.search", seekerParams(viewerId, today, true));
-    query(
-        c,
-        "list/seeker count",
-        "SeekerPostMapper.countSearch",
-        seekerParams(viewerId, today, false));
-    Map<String, Object> seekerKeyword = seekerParams(viewerId, today, true);
+    query(c, "list/seeker search", "SeekerPostMapper.search", seekerParams(viewerId, today));
+    Map<String, Object> seekerKeyword = seekerParams(viewerId, today);
     seekerKeyword.put("keyword", "성능");
     seekerKeyword.put("searchType", "title");
     query(c, "list/seeker search keyword title", "SeekerPostMapper.search", seekerKeyword);
@@ -242,13 +240,16 @@ class PerfBaselineTest {
     radiusCount.putAll(radius);
     query(c, "F/radius list", "JobMapper.search", radiusList);
     query(c, "F/radius count", "JobMapper.countSearch", radiusCount);
+    JobCursor scanEnd = PerfData.scanEnd(c, JobSort.latest);
     for (String type : List.of("all", "title", "content", "poster")) {
       Map<String, Object> list = jobList(null, null, null, latest, today);
       list.put("keyword", "세부");
       list.put("searchType", type);
+      list.put("scanEnd", scanEnd);
       Map<String, Object> count = jobFilter(null, null, null);
       count.put("keyword", "세부");
       count.put("searchType", type);
+      count.put("scanEnd", scanEnd);
       query(c, "F/keyword list " + type, "JobMapper.search", list);
       query(c, "F/keyword count " + type, "JobMapper.countSearch", count);
     }
@@ -309,6 +310,15 @@ class PerfBaselineTest {
         String.format(
             "time_ms_median %.2f min %.2f max %.2f%n",
             millis.get(TIMING_RUNS / 2), millis.getFirst(), millis.getLast()));
+    PerfData.emptyBufferPool(c);
+    long pagesBefore = scalar(c, DISK_PAGES, Long.class);
+    long start = System.nanoTime();
+    execute(c, sql, args, write);
+    double cold = (System.nanoTime() - start) / 1_000_000.0;
+    out.append(
+        String.format(
+            "cold_ms %.2f pages_from_disk %d%n",
+            cold, scalar(c, DISK_PAGES, Long.class) - pagesBefore));
   }
 
   private long handlerOfSelectOne(Connection c) throws SQLException {
@@ -414,6 +424,7 @@ class PerfBaselineTest {
     params.put("regionCodes", region == null ? null : List.of(region));
     params.put("dateFrom", from);
     params.put("dateTo", to);
+    params.put("limit", CountedCursorPage.TOTAL_MAX);
     return params;
   }
 
@@ -432,14 +443,11 @@ class PerfBaselineTest {
     return params;
   }
 
-  private static Map<String, Object> seekerParams(long viewerId, LocalDate today, boolean list) {
+  private static Map<String, Object> seekerParams(long viewerId, LocalDate today) {
     Map<String, Object> params = new HashMap<>();
     params.put("viewerId", viewerId);
     params.put("today", today);
-    if (list) {
-      params.put("limit", 20);
-      params.put("offset", 0L);
-    }
+    params.put("limit", 20);
     return params;
   }
 

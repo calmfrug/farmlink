@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 성능 기준값 측정(#431): 넓은 시드를 넣은 MySQL에서 목록·후보 쿼리와 일일 배치를 잰다.
 # 사용: scripts/perf-baseline.sh   (인자 없음. Docker 필요. 컨테이너는 끝나면 지운다.)
+# 쿼리마다 버퍼 풀을 비운 뒤 한 번 더 재서 디스크에서 읽은 페이지와 시간을 남긴다(#610).
 # 결과: $PERF_OUT/results.txt (기본 docs/troubleshooting/431-perf-baseline/raw)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -14,7 +15,7 @@ cleanup
 docker run -d --name "$NAME" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
   -p 127.0.0.1::3306 mysql:8.4 \
   --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
-  --default-time-zone=+09:00 --max-connections=500 >/dev/null
+  --default-time-zone=+09:00 --max-connections=500 --innodb-buffer-pool-chunk-size=1M >/dev/null
 for _ in $(seq 1 90); do
   if docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep 2

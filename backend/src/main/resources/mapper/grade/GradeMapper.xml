@@ -73,7 +73,7 @@
       SELECT lm.id FROM member lm
       WHERE lm.grade_locked_until &gt;= #{lastTargetDate} AND lm.grade_locked_until &lt; #{targetDate}
     ) changed
-    STRAIGHT_JOIN member m FORCE INDEX (PRIMARY) ON m.id = changed.member_id
+    STRAIGHT_JOIN member m ON m.id = changed.member_id
     WHERE m.member_type = 'USER' AND m.status IN ('ACTIVE', 'SUSPENDED')
       AND (m.grade_locked_until IS NULL OR m.grade_locked_until &lt; #{targetDate})
     ORDER BY m.id

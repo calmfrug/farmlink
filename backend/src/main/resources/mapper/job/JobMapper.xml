@@ -239,8 +239,7 @@
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
     SELECT <include refid="summaryColumns"/>, page.distance_m
     FROM (
-      SELECT <if test="keyword != null">/*+ JOIN_ORDER(j, m) */</if>
-      j.id
+      SELECT j.id
       <choose>
         <when test="location != null">
           , ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(#{location.lng}, #{location.lat})) AS distance_m

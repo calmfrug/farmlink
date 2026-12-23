@@ -6,7 +6,7 @@
 앞서 대상 조회에 [인덱스를 더해](batch-indexes.md) 조회를 50.9 ms에서 16.6 ms로 줄였다. step은 1,312 ms에서 1,251 ms가 됐고 전후 범위가 겹쳤다. 시간은 조회가 아니라 INSERT 8,000번에 있었다.
 
 ## 조건
-- MySQL 8.4.13 컨테이너(버퍼 풀 128 MiB), macOS arm64 10코어. 시드는 `job_post_10k.sql` 뒤에 `baseline_850k.sql`이다. 실제 사용자의 데이터가 아니다.
+- MySQL 8.4.13 컨테이너(버퍼 풀 128 MiB), macOS arm64 10코어. 시드는 `job_post_10k.sql` 뒤에 `member_50k.sql`이다. 실제 사용자의 데이터가 아니다.
 - `scripts/perf-baseline.sh`로 main과 브랜치를 번갈아 세 번씩 돌렸다. 값은 중앙값(최소~최대)이다.
 - 앱과 DB가 같은 기계에 있다. 네트워크를 건너는 환경의 값은 재지 않았다.
 

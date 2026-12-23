@@ -41,8 +41,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
@@ -150,15 +148,11 @@ class GradePerfTest {
     boolean noReset = daily || System.getenv("PERF_NORESET") != null;
     try (Connection c = dataSource.getConnection()) {
       if (scalar(c, "SELECT COUNT(*) FROM member WHERE email LIKE 'perf-worker%'") == 0) {
-        for (String script : List.of("db/perf/job_post_10k.sql", "db/perf/baseline_850k.sql")) {
-          ScriptUtils.executeSqlScript(c, new ClassPathResource(script));
-        }
-        int disputes = Integer.parseInt(System.getenv().getOrDefault("PERF_DISPUTES", "3000"));
-        try (Statement s = c.createStatement()) {
-          s.execute("SET @disputes = " + disputes);
-          s.execute("UPDATE grade_policy SET updated_at = NOW() - INTERVAL 1 YEAR");
-        }
-        ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/grade_penalty.sql"));
+        int disputes =
+            Integer.parseInt(
+                System.getenv()
+                    .getOrDefault("PERF_DISPUTES", String.valueOf(PerfData.DEFAULT_DISPUTES)));
+        PerfData.seed(c, PerfData.DEFAULT_POSTS, disputes);
       }
       LocalDate target = LocalDate.now().minusDays(1);
       out.append("label ").append(label).append(" targetDate ").append(target).append('\n');
