@@ -60,17 +60,25 @@ final class PerfData {
 
   static void emptyBufferPool(Connection c) throws SQLException {
     long size = Long.parseLong(one(c, POOL_SIZE));
-    for (long target : List.of(EMPTY_POOL_BYTES, size)) {
-      try (Statement statement = c.createStatement()) {
-        statement.execute("SET GLOBAL innodb_buffer_pool_size = " + target);
-      }
-      await()
-          .atMost(Duration.ofMinutes(2))
-          .pollInterval(Duration.ofMillis(20))
-          .until(() ->
-              Long.parseLong(one(c, POOL_SIZE)) == target
-                  && one(c, RESIZE_STATUS).startsWith("Completed"));
+    resizeBufferPool(c, EMPTY_POOL_BYTES);
+    try (Statement statement = c.createStatement()) {
+      statement.execute("SET GLOBAL innodb_old_blocks_time = 0");
+      one(c, "SELECT COUNT(*) FROM notification FORCE INDEX (PRIMARY) WHERE message <> ''");
+      statement.execute("SET GLOBAL innodb_old_blocks_time = DEFAULT");
     }
+    resizeBufferPool(c, size);
+  }
+
+  private static void resizeBufferPool(Connection c, long bytes) throws SQLException {
+    try (Statement statement = c.createStatement()) {
+      statement.execute("SET GLOBAL innodb_buffer_pool_size = " + bytes);
+    }
+    await()
+        .atMost(Duration.ofMinutes(2))
+        .pollInterval(Duration.ofMillis(20))
+        .until(() ->
+            Long.parseLong(one(c, POOL_SIZE)) == bytes
+                && one(c, RESIZE_STATUS).startsWith("Completed"));
   }
 
   private static String one(Connection c, String sql) throws SQLException {
