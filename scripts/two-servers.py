@@ -29,7 +29,7 @@ TICK_SECONDS = 15
 MYSQL = "two-servers-mysql"
 NEVER = "-"
 servers = []
-# 공고 30개에 작업자 500명. 0~9는 지난 날짜의 수락, 10~19는 내일 작업의 수락, 20~29는 어제가 작업일인 답하지 않은 지원이다.
+# 공고 40개에 작업자 500명. 0~9는 지난 날짜의 수락, 10~19는 내일 작업의 수락, 20~29는 어제가 작업일인 답하지 않은 지원, 30~39는 응답 기한이 지난 지원이다.
 BATCH_SEED = """
 START TRANSACTION;
 SET @poster = (SELECT id FROM member WHERE email = 'poster1@demo.local');
@@ -39,8 +39,8 @@ INSERT INTO member (email, password, name, member_type, grade_code, created_at, 
     (SELECT grade_code FROM grade_policy ORDER BY sort_order LIMIT 1), NOW() - INTERVAL 40 DAY, NOW() - INTERVAL 40 DAY FROM n;
 INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time, headcount,
     daily_wage, description, work_detail, first_work_date, last_work_date, status, created_at, updated_at)
-  WITH RECURSIVE n AS (SELECT 0 i UNION ALL SELECT i + 1 FROM n WHERE i < 29),
-    d AS (SELECT i, CURDATE() + INTERVAL (CASE WHEN i < 10 THEN -1 - i WHEN i < 20 THEN 1 ELSE -1 END) DAY day FROM n)
+  WITH RECURSIVE n AS (SELECT 0 i UNION ALL SELECT i + 1 FROM n WHERE i < 39),
+    d AS (SELECT i, CURDATE() + INTERVAL (CASE WHEN i < 10 THEN -1 - i WHEN i < 20 THEN 1 WHEN i < 30 THEN -1 ELSE 20 END) DAY day FROM n)
   SELECT @poster, CONCAT('두 서버 ', i), '47', 'FRUIT', 'HARVEST', '경북', '08:00', 50, 100000, '설명', '수확', day, day,
     IF(i < 20, 'CLOSED', 'OPEN'), NOW() - INTERVAL 20 DAY, NOW() - INTERVAL 20 DAY FROM d;
 INSERT INTO job_post_date (job_post_id, work_date, accepted_count)
@@ -145,10 +145,14 @@ def stop_servers():
     servers.clear()
 
 
+def load(dump):
+    subprocess.run(mysql_command(), input=dump, check=True, capture_output=True)
+
+
 def reset(dump):
     subprocess.run(["docker", "exec", "-i", "-e", "MYSQL_PWD=root", MYSQL, "mysql", "-uroot", "-e",
                     "DROP DATABASE farmlink; CREATE DATABASE farmlink"], check=True, capture_output=True)
-    subprocess.run(mysql_command(), input=dump, check=True, capture_output=True)
+    load(dump)
 
 
 def dump_database(*tables):
@@ -178,22 +182,22 @@ def domain_state():
         "schedule": "SELECT attendance, COUNT(*) FROM work_schedule GROUP BY attendance ORDER BY attendance",
         "notification": "SELECT type, COUNT(*) FROM notification GROUP BY type ORDER BY type",
         "outbox": "SELECT type, COUNT(*) FROM notification_outbox GROUP BY type ORDER BY type",
-        "settlement": "SELECT status, COUNT(*) FROM settlement GROUP BY status ORDER BY status",
+        "settlement": "SELECT status, COUNT(*), SUM(amount) FROM settlement GROUP BY status ORDER BY status",
         "grade": "SELECT COUNT(*) FROM grade_history",
-        "stat": "SELECT COUNT(*) FROM daily_stat",
+        "stat": "SELECT * FROM daily_stat ORDER BY stat_date, region_code",
         "duplicated": "SELECT type, member_id, job_post_id, application_id, COUNT(*) FROM notification"
                       " GROUP BY 1, 2, 3, 4 HAVING COUNT(*) > 1 LIMIT 5",
     }
     return {name: sql(query) for name, query in tables.items()}
 
 
-def errors(server):
-    found = re.findall(r"(?:ERROR|WARN) .*|^(?:Caused by: )?[\w.]+Exception.*", server.text(), re.M)
+def errors(server, offset=0):
+    found = re.findall(r"(?:ERROR|WARN) .*|^(?:Caused by: )?[\w.]+Exception.*", server.text()[offset:], re.M)
     found = [line for line in found if "AbstractListenerFactoryBean" not in line]
     return collections.Counter(re.sub(r"\d+", "N", line)[:200] for line in found)
 
 
-def push(db_port):
+def push(db_port, base):
     pair = [Server(f"push-{n}", db_port, poll_ms=1000) for n in "ab"]
     [server.ready() for server in pair]
     sql(f"""
@@ -220,15 +224,28 @@ COMMIT;""")
             f"outbox {sql('SELECT status, attempt_count, COUNT(*) FROM notification_outbox GROUP BY 1, 2')}"]
 
 
-def start(db_port, count=2):
+def run_once(db_port, names):
     cron = cron_after(45)
-    group = [Server(f"start{count}-{n}", db_port, cron=cron) for n in "ab"[:count]]
+    group = [Server(name, db_port, cron=cron) for name in names]
     [server.ready() for server in group]
     wait_until(executions, "배치 시작", 90)
     wait_until(idle, "배치 끝")
     time.sleep(3)
-    return [f"서버 {count}대 실행 {executions()}", f"상태 {domain_state()}",
-            *[f"{server.log.name} {dict(errors(server))}" for server in group]]
+    return [f"서버 {len(group)}대 실행 {executions()}", *[f"{server.log.name} {dict(errors(server))}" for server in group]]
+
+
+def start(db_port, base):
+    lines = run_once(db_port, ["start-a", "start-b"])
+    return [*lines, f"서버 한 대와 다른 값 {differences(base.expected)}"]
+
+
+class Baseline:
+    def __init__(self, db_port):
+        self.dump = dump_database()
+        self.lines = run_once(db_port, ["baseline"])
+        stop_servers()
+        self.expected = domain_state()
+        self.batch_dump = dump_database(*[row[0] for row in sql("SHOW TABLES LIKE 'BATCH%'")])
 
 
 def next_tick():
@@ -240,44 +257,34 @@ def differences(expected):
     return {name: (expected[name], rows) for name, rows in domain_state().items() if rows != expected[name]}
 
 
-def rounds(db_port, status):
-    dump = dump_database()
-    start(db_port, 1)
-    stop_servers()
-    expected = domain_state()
-    fail = ("UPDATE BATCH_STEP_EXECUTION SET STATUS='FAILED', EXIT_CODE='FAILED';"
-            "UPDATE BATCH_JOB_EXECUTION SET STATUS='FAILED', EXIT_CODE='FAILED';")
-    if status == "FAILED":
-        sql(fail)
-    batch_dump = dump_database(*[row[0] for row in sql("SHOW TABLES LIKE 'BATCH\\_%'")])
-
-    def prepare():
-        subprocess.run(mysql_command(), input=dump + batch_dump, check=True, capture_output=True)
-
-    prepare()
+def rounds(db_port, base, status):
     pair = [Server(f"{status.lower()}-{n}", db_port, cron=f"0/{TICK_SECONDS} * * * * *") for n in "ab"]
     [server.ready() for server in pair]
     lines, overlapped, differed = [], 0, 0
     next_tick()
     time.sleep(TICK_SECONDS - 5)
+    offsets = [len(server.text()) for server in pair]
     for number in range(1, ROUNDS + 1):
         wait_until(idle, "배치 끝")
-        prepare()
+        load(base.dump + base.batch_dump)
+        if status == "FAILED":
+            sql("UPDATE BATCH_STEP_EXECUTION SET STATUS='FAILED', EXIT_CODE='FAILED';"
+                "UPDATE BATCH_JOB_EXECUTION SET STATUS='FAILED', EXIT_CODE='FAILED';")
         time.sleep(1.5)
         next_tick()
         time.sleep(TICK_SECONDS - 7)
         wait_until(idle, "배치 끝")
         new = executions()[1:]
-        both = len(new) > 1 and new[1][3] < new[0][4]
-        difference = differences(expected)
+        both = len(new) > 1 and new[1][3] < new[0][4] and new[0][3] < new[1][4]
+        difference = differences(base.expected)
         overlapped += both
         differed += bool(difference)
         lines.append(f"{number}회 실행 {len(new)}개, 겹침 {'예' if both else '아니오'}, 서버 한 대와 다른 값 {difference}: {new}")
     return [f"{ROUNDS}회 가운데 실행이 겹친 회 {overlapped}, 결과가 서버 한 대와 다른 회 {differed}", *lines,
-            *[f"{server.log.name} {dict(errors(server))}" for server in pair]]
+            *[f"{server.log.name} {dict(errors(server, offset))}" for server, offset in zip(pair, offsets)]]
 
 
-def boot(db_port):
+def boot(db_port, base):
     first = Server("boot-a", db_port, cron=cron_after(30)).ready()
     holder = subprocess.Popen(mysql_command("--unbuffered"), stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
     holder.stdin.write("LOCK TABLES daily_stat WRITE; SELECT 'locked';\n")
@@ -295,15 +302,15 @@ def boot(db_port):
     holder.wait(10)
     time.sleep(TICK_SECONDS * 2)
     lines.append(f"잠금을 푼 뒤 {executions()} / {sql(steps)}")
-    return [*lines, f"상태 {domain_state()}",
+    return [*lines, f"서버 한 대와 다른 값 {differences(base.expected)}",
             *[f"{server.log.name} {dict(errors(server))}" for server in (first, second)]]
 
 
 SCENARIOS = {
     "push": push,
-    "start": lambda port: start(port, 2),
-    "restart": lambda port: rounds(port, "FAILED"),
-    "rerun": lambda port: rounds(port, "COMPLETED"),
+    "start": start,
+    "restart": lambda port, base: rounds(port, base, "FAILED"),
+    "rerun": lambda port, base: rounds(port, base, "COMPLETED"),
     "boot": boot,
 }
 
@@ -319,13 +326,11 @@ def main():
         Server("seed", db_port).ready()
         stop_servers()
         sql(BATCH_SEED)
-        dump = dump_database()
-        if "start" in names:
-            report("start-one-server", start(db_port, 1))
-            stop_servers()
+        base = Baseline(db_port)
+        report("one-server", [*base.lines, f"상태 {base.expected}"])
         for name in names:
-            reset(dump)
-            report(name, SCENARIOS[name](db_port))
+            reset(base.dump)
+            report(name, SCENARIOS[name](db_port, base))
             stop_servers()
     finally:
         stop_servers()
