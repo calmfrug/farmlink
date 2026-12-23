@@ -687,8 +687,7 @@ public class ApplicationService {
   public PageResponse<ApplicationItem> listMine(
       Long workerId, ApplicationStatus status, PageRequest page) {
     LocalDate today = today();
-    List<ApplicationRow> rows =
-        mapper.findMineRows(workerId, status, today, page.size(), page.offset());
+    List<ApplicationRow> rows = mapper.findMineRows(workerId, status, page.size(), page.offset());
     Map<Long, List<LocalDate>> workDates = workDatesOf(rows);
     List<ApplicationItem> content =
         rows.stream()

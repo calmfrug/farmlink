@@ -104,7 +104,7 @@ class BatchRowsReadTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("회원 5만 명 시드에서 평가가 몰린 회원의 통계, 구직 글 검색, 지원자 목록은 읽는 행이 상한 이하다 (#610)")
+  @DisplayName("회원 5만 명 시드에서 평가가 몰린 회원의 통계, 구직 글 검색, 지원자 목록, 내 지원 목록은 읽는 행이 상한 이하다 (#610)")
   void memberPagesReadWithinLimits() throws SQLException {
     long hotPoster = one("SELECT id FROM member WHERE email LIKE 'perf-hot-poster%'", Long.class);
     long viewer = one("SELECT MIN(id) FROM member WHERE email LIKE 'perf-worker%'", Long.class);
@@ -120,6 +120,9 @@ class BatchRowsReadTest extends IntegrationTestBase {
     page.put("jobId", finishedJob);
     page.put("orderBy", "a.applied_at DESC, a.id DESC");
     assertReadsWithin(500, "application.mapper.ApplicationMapper.findByJobRows", page);
+    page.put(
+        "workerId", one("SELECT id FROM member WHERE email LIKE 'perf-hot-worker%'", Long.class));
+    assertReadsWithin(1_000, "application.mapper.ApplicationMapper.findMineRows", page);
   }
 
   private void assertReadsWithin(long limit, String statement, Object params) throws SQLException {

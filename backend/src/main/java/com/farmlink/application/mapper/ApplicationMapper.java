@@ -114,7 +114,6 @@ public interface ApplicationMapper {
   List<ApplicationRow> findMineRows(
       @Param("workerId") Long workerId,
       @Param("status") ApplicationStatus status,
-      @Param("today") LocalDate today,
       @Param("limit") int limit,
       @Param("offset") long offset);
 

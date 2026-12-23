@@ -73,7 +73,7 @@ class ApplicationReviewableServiceTest {
   @DisplayName(
       "[REV-01] 내 지원 목록의 COMPLETED 지원은 고정 시계 기준 기한 안이면 reviewable true, 이미 썼으면 false·myReviewWritten true다")
   void mineListUsesFixedClockWindowAndWrittenFlag() {
-    when(mapper.findMineRows(eq(WORKER_ID), isNull(), any(), eq(20), eq(0L)))
+    when(mapper.findMineRows(eq(WORKER_ID), isNull(), eq(20), eq(0L)))
         .thenReturn(
             List.of(
                 row(ApplicationStatus.COMPLETED, LocalDateTime.of(2031, 3, 18, 9, 0), false),
