@@ -94,17 +94,36 @@ class HintPerfTest {
     Connection small = DriverManager.getConnection(url, "root", "root");
     try (Statement s = small.createStatement()) {
       s.execute("SET FOREIGN_KEY_CHECKS = 0");
-      for (String table : List.of("member", "job_post", "job_application", "job_offer")) {
+      s.execute("SET SESSION group_concat_max_len = 10000");
+      for (String table :
+          List.of("member", "job_post", "job_application", "job_offer", "work_schedule")) {
+        String columns = ordinaryColumns(s, table);
+        s.execute("DELETE FROM " + table);
         s.execute(
-            "INSERT INTO %s SELECT * FROM farmlink.%s ORDER BY id DESC LIMIT %d"
-                .formatted(table, table, SMALL_ROWS));
+            "INSERT INTO %s (%s) SELECT %s FROM farmlink.%s %s ORDER BY id DESC LIMIT %d"
+                .formatted(
+                    table,
+                    columns,
+                    columns,
+                    table,
+                    table.equals("work_schedule") ? "WHERE attendance = 'PENDING'" : "",
+                    SMALL_ROWS));
       }
-      s.execute(
-          "INSERT INTO work_schedule SELECT * FROM farmlink.work_schedule"
-              + " WHERE attendance = 'PENDING' ORDER BY id DESC LIMIT "
-              + SMALL_ROWS);
     }
     return small;
+  }
+
+  private static String ordinaryColumns(Statement s, String table) throws SQLException {
+    try (ResultSet rs =
+        s.executeQuery(
+            "SELECT GROUP_CONCAT(column_name ORDER BY ordinal_position) FROM"
+                + " information_schema.columns WHERE table_schema = 'farmlink'"
+                + " AND generation_expression = '' AND table_name = '"
+                + table
+                + "'")) {
+      rs.next();
+      return rs.getString(1);
+    }
   }
 
   private static void refreshStatistics(Connection c, String mode) throws SQLException {
