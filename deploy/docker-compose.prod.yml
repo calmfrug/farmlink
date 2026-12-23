@@ -7,8 +7,10 @@ services:
     mem_limit: ${BACKEND_MEMORY:-896m}
     memswap_limit: ${BACKEND_MEMORY:-896m}
     environment:
-      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=40
+      JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=30
       MALLOC_ARENA_MAX: 2
+      # glibc는 큰 메모리를 한 번 돌려받으면 이 기준을 32 MB까지 스스로 올리고, 그보다 작은 것은 돌려받아도 쥐고 있다. 값을 적으면 기준이 바뀌지 않는다.
+      MALLOC_MMAP_THRESHOLD_: 131072
 
   nginx:
     mem_limit: 64m
