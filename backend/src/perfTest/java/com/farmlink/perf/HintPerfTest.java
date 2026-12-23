@@ -52,6 +52,7 @@ class HintPerfTest {
   @Autowired SqlSessionFactory sqlSessionFactory;
 
   private final StringBuilder out = new StringBuilder();
+  private LocalDate today;
 
   private record Case(String name, MapperQuery query) {}
 
@@ -216,7 +217,7 @@ class HintPerfTest {
   }
 
   private List<Case> readCases(Connection c) throws SQLException {
-    LocalDate today = LocalDate.now();
+    today = PerfData.today(c);
     List<Case> cases = new ArrayList<>();
     cases.add(count("count default", Map.of()));
     cases.add(count("count viewer", Map.of("viewerId", 1L)));
@@ -379,9 +380,9 @@ class HintPerfTest {
     return new Case(name, mapper("job.mapper.JobMapper.search", params));
   }
 
-  private static Map<String, Object> searchParams(Map<String, Object> filter) {
+  private Map<String, Object> searchParams(Map<String, Object> filter) {
     Map<String, Object> params = new HashMap<>();
-    params.put("today", LocalDate.now());
+    params.put("today", today);
     params.putAll(filter);
     return params;
   }

@@ -10,7 +10,6 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Duration;
-import java.time.LocalDate;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -63,7 +62,7 @@ class BatchLatencyPerfTest {
       ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/batch_targets.sql"));
       out.append("roundtrip_us ").append(roundTripMicros(s)).append('\n');
       long questions = questions(s);
-      launcher.run(LocalDate.now().minusDays(1));
+      launcher.run(PerfData.today(c).minusDays(1));
       await()
           .atMost(Duration.ofMinutes(30))
           .pollInterval(Duration.ofSeconds(1))

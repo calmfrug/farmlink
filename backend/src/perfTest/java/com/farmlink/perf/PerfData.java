@@ -58,6 +58,10 @@ final class PerfData {
     }
   }
 
+  static LocalDate today(Connection c) throws SQLException {
+    return LocalDate.parse(one(c, "SELECT CURDATE()"));
+  }
+
   static void emptyBufferPool(Connection c) throws SQLException {
     long size = Long.parseLong(one(c, POOL_SIZE));
     resizeBufferPool(c, EMPTY_POOL_BYTES);

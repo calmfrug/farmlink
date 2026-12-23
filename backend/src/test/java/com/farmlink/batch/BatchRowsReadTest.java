@@ -52,9 +52,12 @@ class BatchRowsReadTest extends IntegrationTestBase {
 
   @AfterAll
   static void dropSeed() throws SQLException {
+    if (connection == null) {
+      return;
+    }
     try (Connection seeded = connection;
         Statement statement = seeded.createStatement()) {
-      statement.execute("DROP DATABASE " + DATABASE);
+      statement.execute("DROP DATABASE IF EXISTS " + DATABASE);
     }
   }
 
