@@ -70,6 +70,9 @@ services:
         condition: service_healthy
     ports:
       - "80:8080"
+    # nginx-main.conf의 worker_connections보다 커야 한다. 기본값은 Docker 설치에 따라 1,024일 수 있다.
+    ulimits:
+      nofile: 4096
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/healthz >/dev/null"]
       interval: 5s
