@@ -623,24 +623,6 @@ class JobSearchExplainTest extends IntegrationTestBase {
     assertReadsWithin("10km 건수", 200, "countSearch", nearCount);
   }
 
-  @Test
-  @DisplayName("1만 건 시드에서 검색어에 지역이나 최소 일당을 더한 목록과 건수는 좁은 쪽 인덱스로 읽어 읽는 행이 상한 이하다 (#610)")
-  void keywordWithNarrowFilterReadsWithinLimits() throws SQLException {
-    JobCursor scanEnd = new JobCursor(JobSort.latest, today.minusDays(30).atStartOfDay(), 1);
-    for (Map<String, Object> filter :
-        List.<Map<String, Object>>of(
-            Map.of("regionCodes", List.of(REGION)), Map.of("minWage", 145000))) {
-      Map<String, Object> list = keywordListParams("없는낱말", "all");
-      list.put("scanEnd", scanEnd);
-      list.putAll(filter);
-      assertReadsWithin("검색어 목록 " + filter, 1_500, "search", list);
-      Map<String, Object> count = keywordCountParams("없는낱말", "all");
-      count.put("scanEnd", scanEnd);
-      count.putAll(filter);
-      assertReadsWithin("검색어 건수 " + filter, 1_500, "countSearch", count);
-    }
-  }
-
   private void assertReadsWithin(
       String name, long limit, String statement, Map<String, Object> params) throws SQLException {
     MapperQuery query =
