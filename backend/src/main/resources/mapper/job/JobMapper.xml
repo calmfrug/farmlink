@@ -208,11 +208,14 @@
   </sql>
 
   <sql id="scanIndex">
+    FORCE INDEX (
     <choose>
-      <when test="scanEnd.sort().name() == 'wageDesc'">FORCE INDEX (idx_job_post_status_daily_wage)</when>
-      <when test="scanEnd.sort().name() == 'workDateAsc'">FORCE INDEX (idx_job_post_status_first_work_date)</when>
-      <otherwise>FORCE INDEX (idx_job_post_status_created)</otherwise>
+      <when test="scanEnd.sort().name() == 'wageDesc'">idx_job_post_status_daily_wage</when>
+      <when test="scanEnd.sort().name() == 'workDateAsc'">idx_job_post_status_first_work_date</when>
+      <otherwise>idx_job_post_status_created</otherwise>
     </choose>
+    <if test="regionCodes != null">, idx_job_post_region_status_first_work_date</if>
+    <if test="minWage != null and scanEnd.sort().name() != 'wageDesc'">, idx_job_post_status_daily_wage</if>)
   </sql>
 
   <sql id="untilScanEnd">
@@ -239,8 +242,7 @@
   <select id="search" resultType="com.farmlink.job.domain.JobSummaryRow">
     SELECT <include refid="summaryColumns"/>, page.distance_m
     FROM (
-      SELECT <if test="keyword != null">/*+ JOIN_ORDER(j, m) */</if>
-      j.id
+      SELECT j.id
       <choose>
         <when test="location != null">
           , ST_Distance_Sphere(POINT(j.longitude, j.latitude), POINT(#{location.lng}, #{location.lat})) AS distance_m
