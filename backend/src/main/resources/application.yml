@@ -59,6 +59,8 @@ server:
   forward-headers-strategy: none
   tomcat:
     max-swallow-size: 11MB
+    threads:
+      max: 50
   servlet:
     session:
       timeout: 30m
