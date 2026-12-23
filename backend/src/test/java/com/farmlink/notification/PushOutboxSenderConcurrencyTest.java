@@ -195,9 +195,9 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 연속 5건 실패로 멈춘 뒤 보내던 행이 성공해도 WARN을 남기고 다음 주기는 남은 행을 보낸다")
+  @DisplayName("[NOT-04] 연속 5건 실패로 멈춘 뒤 보내던 행이 성공해도 WARN을 남기고 다음 주기는 실패한 행을 모두 보낸다")
   void warnsWhenHaltedEvenIfInFlightRowSucceeds(CapturedOutput output) {
-    insertDueRows(20);
+    insertDueRows(7);
     AtomicInteger sends = new AtomicInteger();
     CountDownLatch lastFailures = new CountDownLatch(CONCURRENCY - 1);
     PushOutboxSender sender =
@@ -223,9 +223,11 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
     assertThat(countByStatus("SENT")).isEqualTo(1);
     assertThat(output.getAll()).containsOnlyOnce("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
 
+    setClock(T0.plusMinutes(1));
     sender.sendPending();
 
-    assertThat(countByStatus("SENT")).isEqualTo(14);
+    assertThat(sends).hasValue(13);
+    assertThat(countByStatus("SENT")).isEqualTo(7);
   }
 
   @Test
