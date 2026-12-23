@@ -76,6 +76,11 @@
     <include refid="com.farmlink.member.mapper.MemberMapper.noShowCount90dOf"><property name="memberId" value="w.id"/></include> AS applicant_no_show_count90d
   </sql>
 
+  <sql id="noApplicantStatColumns">
+    NULL AS applicant_rating_sum, NULL AS applicant_review_count,
+    NULL AS applicant_completed_count, NULL AS applicant_no_show_count90d
+  </sql>
+
   <sql id="contactDisclosed">
     (a.status = 'ACCEPTED' OR st.status = 'UNPAID')
   </sql>
@@ -109,11 +114,11 @@
       <arg column="applicant_phone" name="applicantPhone" javaType="java.lang.String"
            typeHandler="com.farmlink.common.privacy.PhoneTypeHandler"/>
       <arg column="applicant_grade_code" name="applicantGradeCode" javaType="java.lang.String"/>
-      <arg column="applicant_rating_sum" name="applicantRatingSum" javaType="_long"/>
-      <arg column="applicant_review_count" name="applicantReviewCount" javaType="_int"/>
-      <arg column="applicant_completed_count" name="applicantCompletedCount" javaType="_int"/>
+      <arg column="applicant_rating_sum" name="applicantRatingSum" javaType="long"/>
+      <arg column="applicant_review_count" name="applicantReviewCount" javaType="int"/>
+      <arg column="applicant_completed_count" name="applicantCompletedCount" javaType="int"/>
       <arg column="applicant_no_show_count90d" name="applicantNoShowCount90d"
-           javaType="_int"/>
+           javaType="int"/>
       <arg column="applicant_review_written" name="applicantReviewWritten"
            javaType="_boolean"/>
       <arg column="poster_review_written" name="posterReviewWritten" javaType="_boolean"/>
@@ -131,7 +136,6 @@
     w.id AS applicant_id, w.name AS applicant_name,
     CASE WHEN <include refid="contactDisclosed"/> THEN w.phone END AS applicant_phone,
     w.grade_code AS applicant_grade_code,
-    <include refid="applicantStatColumns"/>,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = w.id)
       AS applicant_review_written,
     EXISTS (SELECT 1 FROM review r WHERE r.application_id = a.id AND r.reviewer_id = p.id)
@@ -288,14 +292,14 @@
   </delete>
 
   <select id="findRowById" resultMap="applicationRowMap">
-    SELECT <include refid="rowColumns"/>
+    SELECT <include refid="rowColumns"/>, <include refid="applicantStatColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
     WHERE a.id = #{id}
   </select>
 
   <select id="findMineRows" resultMap="applicationRowMap">
-    SELECT <include refid="rowColumns"/>
+    SELECT <include refid="rowColumns"/>, <include refid="noApplicantStatColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
     WHERE a.applicant_id = #{workerId}
@@ -311,7 +315,7 @@
   </select>
 
   <select id="findByJobRows" resultMap="applicationRowMap">
-    SELECT <include refid="rowColumns"/>
+    SELECT <include refid="rowColumns"/>, <include refid="applicantStatColumns"/>
     FROM job_application a
     <include refid="rowJoins"/>
     WHERE a.job_post_id = #{jobId}
