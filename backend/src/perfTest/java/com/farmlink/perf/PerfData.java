@@ -1,5 +1,7 @@
 package com.farmlink.perf;
 
+import static org.awaitility.Awaitility.await;
+
 import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobSort;
 import java.io.IOException;
@@ -8,6 +10,7 @@ import java.sql.Connection;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -19,22 +22,32 @@ final class PerfData {
 
   static final int DEFAULT_POSTS = 10_000;
   static final int DEFAULT_DISPUTES = 3_000;
+  static final int DEFAULT_WORKERS = 4_000;
+
+  private static final String POOL_SIZE = "SELECT @@innodb_buffer_pool_size";
+  private static final long EMPTY_POOL_BYTES = 8L << 20;
+  private static final String RESIZE_STATUS =
+      "SELECT variable_value FROM performance_schema.global_status"
+          + " WHERE variable_name = 'Innodb_buffer_pool_resize_status'";
 
   private PerfData() {}
 
-  static void seedPosts(Connection c, int posts) throws IOException {
+  static void seedPosts(Connection c, int posts, int workers) throws SQLException, IOException {
     String jobPosts =
         new ClassPathResource("db/perf/job_post_10k.sql")
             .getContentAsString(StandardCharsets.UTF_8)
-            .replace("cte_max_recursion_depth = 10000", "cte_max_recursion_depth = " + posts)
+            .replace(
+                "cte_max_recursion_depth = 10000",
+                "cte_max_recursion_depth = " + Math.max(posts, workers))
             .replace("WHERE n < 10000)", "WHERE n < " + posts + ")")
+            .replace("WHERE n < 4000)", "WHERE n < " + Math.max(1, workers) + ")")
             .replace("(10000 - n)", "(" + posts + " - n)");
     ScriptUtils.executeSqlScript(
         c, new ByteArrayResource(jobPosts.getBytes(StandardCharsets.UTF_8)));
   }
 
   static void seed(Connection c, int posts, int disputes) throws SQLException, IOException {
-    seedPosts(c, posts);
+    seedPosts(c, posts, DEFAULT_WORKERS);
     ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/member_50k.sql"));
     try (Statement s = c.createStatement()) {
       s.execute("SET @disputes = " + disputes);
@@ -42,6 +55,29 @@ final class PerfData {
     }
     for (String script : List.of("grade_penalty.sql", "hot_member.sql")) {
       ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/" + script));
+    }
+  }
+
+  static void emptyBufferPool(Connection c) throws SQLException {
+    long size = Long.parseLong(one(c, POOL_SIZE));
+    for (long target : List.of(EMPTY_POOL_BYTES, size)) {
+      try (Statement statement = c.createStatement()) {
+        statement.execute("SET GLOBAL innodb_buffer_pool_size = " + target);
+      }
+      await()
+          .atMost(Duration.ofMinutes(2))
+          .pollInterval(Duration.ofMillis(20))
+          .until(() ->
+              Long.parseLong(one(c, POOL_SIZE)) == target
+                  && one(c, RESIZE_STATUS).startsWith("Completed"));
+    }
+  }
+
+  private static String one(Connection c, String sql) throws SQLException {
+    try (Statement s = c.createStatement();
+        ResultSet rs = s.executeQuery(sql)) {
+      rs.next();
+      return rs.getString(1);
     }
   }
 

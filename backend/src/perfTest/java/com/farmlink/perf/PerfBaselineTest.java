@@ -60,13 +60,9 @@ class PerfBaselineTest {
       "SELECT variable_value FROM performance_schema.global_status"
           + " WHERE variable_name = 'Innodb_buffer_pool_read_requests'";
 
-  private static final long EMPTY_POOL_BYTES = 8L << 20;
   private static final String DISK_PAGES =
       "SELECT SUM(variable_value) FROM performance_schema.global_status WHERE variable_name IN"
           + " ('Innodb_buffer_pool_reads', 'Innodb_buffer_pool_read_ahead')";
-  private static final String RESIZE_STATUS =
-      "SELECT variable_value FROM performance_schema.global_status"
-          + " WHERE variable_name = 'Innodb_buffer_pool_resize_status'";
 
   @Autowired DataSource dataSource;
   @Autowired SqlSessionFactory sqlSessionFactory;
@@ -314,7 +310,7 @@ class PerfBaselineTest {
         String.format(
             "time_ms_median %.2f min %.2f max %.2f%n",
             millis.get(TIMING_RUNS / 2), millis.getFirst(), millis.getLast()));
-    emptyBufferPool(c);
+    PerfData.emptyBufferPool(c);
     long pagesBefore = scalar(c, DISK_PAGES, Long.class);
     long start = System.nanoTime();
     execute(c, sql, args, write);
@@ -323,21 +319,6 @@ class PerfBaselineTest {
         String.format(
             "cold_ms %.2f pages_from_disk %d%n",
             cold, scalar(c, DISK_PAGES, Long.class) - pagesBefore));
-  }
-
-  private void emptyBufferPool(Connection c) throws SQLException {
-    long size = scalar(c, "SELECT @@innodb_buffer_pool_size", Long.class);
-    for (long target : List.of(EMPTY_POOL_BYTES, size)) {
-      try (Statement statement = c.createStatement()) {
-        statement.execute("SET GLOBAL innodb_buffer_pool_size = " + target);
-      }
-      await()
-          .atMost(Duration.ofMinutes(2))
-          .pollInterval(Duration.ofMillis(20))
-          .until(() ->
-              scalar(c, "SELECT @@innodb_buffer_pool_size", Long.class) == target
-                  && scalar(c, RESIZE_STATUS, String.class).startsWith("Completed"));
-    }
   }
 
   private long handlerOfSelectOne(Connection c) throws SQLException {

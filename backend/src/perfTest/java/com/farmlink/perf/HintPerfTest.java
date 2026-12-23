@@ -60,29 +60,43 @@ class HintPerfTest {
   void measureHints() throws Exception {
     int posts = Integer.parseInt(System.getenv().getOrDefault("PERF_POSTS", "10000"));
     int samples = Integer.parseInt(System.getenv().getOrDefault("PERF_SAMPLES", "5"));
-    boolean postsOnly = System.getenv("PERF_POSTS_ONLY") != null;
+    int workers =
+        Integer.parseInt(
+            System.getenv().getOrDefault("PERF_WORKERS", String.valueOf(PerfData.DEFAULT_WORKERS)));
+    String seed = System.getenv().getOrDefault("PERF_SEED", "full");
     try (Connection c = dataSource.getConnection()) {
-      if (postsOnly) {
-        PerfData.seedPosts(c, posts);
-      } else {
-        PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
+      switch (seed) {
+        case "full" -> PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
+        case "posts" -> PerfData.seedPosts(c, posts, workers);
+        default -> throw new IllegalArgumentException("PERF_SEED " + seed);
       }
       for (String mode : MODES) {
         for (int sample = 0; sample < samples; sample++) {
           refreshStatistics(c, mode);
-          for (Case item : readCases(c)) {
-            measure(c, mode, sample, item);
+          List<Case> cases = readCases(c);
+          if (sample % 2 == 1) {
+            PerfData.emptyBufferPool(c);
+          }
+          Map<MapperQuery, String> plans = new HashMap<>();
+          for (Case item : cases) {
+            for (MapperQuery query : distinctVariants(item).values()) {
+              plans.put(query, plan(c, query));
+            }
+          }
+          for (Case item : cases) {
+            measure(c, mode, sample, item, plans);
           }
         }
       }
-      if (!postsOnly) {
+      if (seed.equals("full")) {
         explainLocks(c, samples);
       }
     }
     Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-hints"));
     Files.createDirectories(dir);
     Files.writeString(
-        dir.resolve("hints-" + posts + (postsOnly ? "-posts-only" : "") + ".tsv"), out.toString());
+        dir.resolve("hints-" + posts + "-" + seed + (seed.equals("posts") ? workers : "") + ".tsv"),
+        out.toString());
   }
 
   private void explainLocks(Connection c, int samples) throws SQLException {
@@ -232,6 +246,19 @@ class HintPerfTest {
         cases.add(count("count keyword " + sort + " " + keyword, scan));
       }
     }
+    for (Map<String, Object> filter :
+        List.<Map<String, Object>>of(
+            Map.of("regionCodes", List.of("47")),
+            Map.of("minWage", 145000),
+            Map.of("dateFrom", today, "dateTo", today.plusDays(7)))) {
+      Map<String, Object> scan = new HashMap<>(filter);
+      scan.put("keyword", "없는낱말");
+      scan.put("searchType", "all");
+      scan.put("scanEnd", PerfData.scanEnd(c, JobSort.latest));
+      String name = " keyword " + filter.keySet().iterator().next().replaceAll("Codes|date.*", "");
+      cases.add(list("list" + name + filter.size(), JobSort.latest, scan));
+      cases.add(count("count" + name + filter.size(), scan));
+    }
     Map<String, Object> poster = new HashMap<>();
     poster.put("keyword", "성능구인자12");
     poster.put("searchType", "poster");
@@ -363,10 +390,12 @@ class HintPerfTest {
     return MapperQuery.of(sqlSessionFactory, "com.farmlink." + statement, params);
   }
 
-  private void measure(Connection c, String mode, int sample, Case item) throws SQLException {
+  private void measure(
+      Connection c, String mode, int sample, Case item, Map<MapperQuery, String> plans)
+      throws SQLException {
     for (Map.Entry<String, MapperQuery> variant : distinctVariants(item).entrySet()) {
       MapperQuery query = variant.getValue();
-      String plan = plan(c, query);
+      String plan = plans.get(query);
       long rowsRead = query.rowsRead(c);
       List<Double> millis = new ArrayList<>();
       for (int i = 0; i < TIMING_RUNS; i++) {
@@ -380,7 +409,7 @@ class HintPerfTest {
     }
   }
 
-  private void explainOnly(Connection c, String mode, int sample, Case item) throws SQLException {
+  private void explainOnly(Connection c, String mode, int sample, Case item) {
     for (Map.Entry<String, MapperQuery> variant : distinctVariants(item).entrySet()) {
       write(mode, sample, item.name(), variant.getKey(), -1, -1, plan(c, variant.getValue()));
     }
@@ -397,14 +426,12 @@ class HintPerfTest {
     return distinct;
   }
 
-  private static String plan(Connection c, MapperQuery query) throws SQLException {
+  private static String plan(Connection c, MapperQuery query) {
+    List<Map<String, Object>> rows = query.explain(c);
+    boolean pagedFirst = rows.stream().anyMatch(row -> "DERIVED".equals(row.get("select_type")));
     StringBuilder plan = new StringBuilder();
-    for (Map<String, Object> row : query.explain(c)) {
-      if (!List.of("j", "m", "job_post", "member", "job_application", "work_schedule", "job_offer")
-          .contains(String.valueOf(row.get("table")))) {
-        continue;
-      }
-      if ("PRIMARY".equals(row.get("select_type"))) {
+    for (Map<String, Object> row : rows) {
+      if (pagedFirst && "PRIMARY".equals(row.get("select_type")) && !"m".equals(row.get("table"))) {
         continue;
       }
       plan.append(row.get("table"))
@@ -414,12 +441,6 @@ class HintPerfTest {
           .append(row.get("key"))
           .append(String.valueOf(row.get("Extra")).contains("filesort") ? ":filesort" : "")
           .append(' ');
-    }
-    if (plan.isEmpty()) {
-      for (Map<String, Object> row : query.explain(c)) {
-        plan.append(row.get("table")).append(':').append(row.get("type")).append(':');
-        plan.append(row.get("key")).append(' ');
-      }
     }
     return plan.toString().trim();
   }
