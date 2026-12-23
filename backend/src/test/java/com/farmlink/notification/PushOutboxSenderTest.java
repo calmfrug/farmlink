@@ -706,8 +706,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
 
     sender(
             (target, message) -> {
-              sends.incrementAndGet();
-              setClock(T0.plusMinutes(10));
+              setClock(T0.plusMinutes(2L * sends.incrementAndGet()));
               return target.endpoint().equals(sentEndpoint)
                   ? PushResult.sent()
                   : PushResult.retry("HTTP 503");
