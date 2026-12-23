@@ -30,7 +30,7 @@ class PushSubscriptionServiceTest {
       new PushSubscriptionService(
           mapper,
           new PushProperties(
-              List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120)),
+              List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120), 1),
           CLOCK);
 
   @Test

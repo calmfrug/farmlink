@@ -105,7 +105,7 @@ class NotificationServiceTest {
           mapper,
           outboxMapper,
           new PushProperties(
-              List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120)),
+              List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120), 1),
           CLOCK);
 
   @ParameterizedTest
@@ -247,7 +247,7 @@ class NotificationServiceTest {
             localMapper,
             localOutbox,
             new PushProperties(
-                List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120)),
+                List.of("fcm.googleapis.com"), "vapid-key", 9, "", "", List.of(1, 5, 30, 120), 1),
             morning);
     Map<String, String> params = Map.of("workDate", "4/1", "reason", "강풍");
     NotificationDraft draft =

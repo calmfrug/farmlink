@@ -10,7 +10,8 @@ public record PushProperties(
     int batchSendHour,
     String vapidPrivateKey,
     String vapidSubject,
-    List<Integer> retryMinutes) {
+    List<Integer> retryMinutes,
+    int concurrency) {
 
   @Override
   public String toString() {
