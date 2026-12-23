@@ -42,6 +42,7 @@ import org.springframework.test.context.TestPropertySource;
 class HintPerfTest {
 
   private static final int TIMING_RUNS = 5;
+  private static final List<String> MODES = List.of("default", "histogram", "pages", "both");
   private static final int SMALL_ROWS = 60;
   private static final int LOCKED_ROWS = 50;
   private static final Map<String, List<String>> HISTOGRAM_COLUMNS = histogramColumns();
@@ -59,26 +60,42 @@ class HintPerfTest {
   void measureHints() throws Exception {
     int posts = Integer.parseInt(System.getenv().getOrDefault("PERF_POSTS", "10000"));
     int samples = Integer.parseInt(System.getenv().getOrDefault("PERF_SAMPLES", "5"));
+    boolean postsOnly = System.getenv("PERF_POSTS_ONLY") != null;
     try (Connection c = dataSource.getConnection()) {
-      PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
-      try (Connection small = smallDatabase(c)) {
-        for (String mode : List.of("default", "histogram", "pages", "both")) {
-          for (int sample = 0; sample < samples; sample++) {
-            refreshStatistics(c, mode);
-            refreshStatistics(small, mode);
-            for (Case item : readCases(c)) {
-              measure(c, mode, sample, item);
-            }
-            for (Case item : lockCases(small)) {
-              explainOnly(small, mode, sample, item);
-            }
+      if (postsOnly) {
+        PerfData.seedPosts(c, posts);
+      } else {
+        PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
+      }
+      for (String mode : MODES) {
+        for (int sample = 0; sample < samples; sample++) {
+          refreshStatistics(c, mode);
+          for (Case item : readCases(c)) {
+            measure(c, mode, sample, item);
           }
         }
+      }
+      if (!postsOnly) {
+        explainLocks(c, samples);
       }
     }
     Path dir = Path.of(System.getenv().getOrDefault("PERF_OUT", "build/perf-hints"));
     Files.createDirectories(dir);
-    Files.writeString(dir.resolve("hints-" + posts + ".tsv"), out.toString());
+    Files.writeString(
+        dir.resolve("hints-" + posts + (postsOnly ? "-posts-only" : "") + ".tsv"), out.toString());
+  }
+
+  private void explainLocks(Connection c, int samples) throws SQLException {
+    try (Connection small = smallDatabase(c)) {
+      for (String mode : MODES) {
+        for (int sample = 0; sample < samples; sample++) {
+          refreshStatistics(small, mode);
+          for (Case item : lockCases(small)) {
+            explainOnly(small, mode, sample, item);
+          }
+        }
+      }
+    }
   }
 
   private Connection smallDatabase(Connection c) throws SQLException {
@@ -215,6 +232,12 @@ class HintPerfTest {
         cases.add(count("count keyword " + sort + " " + keyword, scan));
       }
     }
+    Map<String, Object> poster = new HashMap<>();
+    poster.put("keyword", "성능구인자12");
+    poster.put("searchType", "poster");
+    poster.put("scanEnd", PerfData.scanEnd(c, JobSort.latest));
+    cases.add(list("keyword poster", JobSort.latest, poster));
+    cases.add(count("count keyword poster", poster));
     Map<String, Object> near =
         Map.of("location", location(36.5, 128.0, 50), "keyword", "드론방제", "searchType", "all");
     cases.add(list("keyword latest 50km", JobSort.latest, near));

@@ -22,7 +22,7 @@ final class PerfData {
 
   private PerfData() {}
 
-  static void seed(Connection c, int posts, int disputes) throws SQLException, IOException {
+  static void seedPosts(Connection c, int posts) throws IOException {
     String jobPosts =
         new ClassPathResource("db/perf/job_post_10k.sql")
             .getContentAsString(StandardCharsets.UTF_8)
@@ -31,6 +31,10 @@ final class PerfData {
             .replace("(10000 - n)", "(" + posts + " - n)");
     ScriptUtils.executeSqlScript(
         c, new ByteArrayResource(jobPosts.getBytes(StandardCharsets.UTF_8)));
+  }
+
+  static void seed(Connection c, int posts, int disputes) throws SQLException, IOException {
+    seedPosts(c, posts);
     ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/member_50k.sql"));
     try (Statement s = c.createStatement()) {
       s.execute("SET @disputes = " + disputes);

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # 힌트 측정(#610): 통계 설정 네 가지에서 매퍼의 힌트를 하나씩 뺀 쿼리의 계획, 읽은 행, 시간을 잰다.
-# 사용: [PERF_POSTS=10000] [PERF_SAMPLES=5] scripts/perf-hints.sh
+# 사용: [PERF_POSTS=10000] [PERF_SAMPLES=5] [PERF_POSTS_ONLY=1] scripts/perf-hints.sh
 # PERF_SAMPLES: 설정마다 통계를 다시 모으는 횟수. 표본이 달라 계획이 바뀌는지 본다.
+# PERF_POSTS_ONLY: 공고 시드만 넣어 회원이 5,000명인 상태에서 잰다.
 # 결과: $PERF_OUT/hints-<PERF_POSTS>.tsv (기본 docs/troubleshooting/610-perf-conditions/raw/hints)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -27,4 +28,4 @@ mkdir -p "$PERF_OUT"
 cd "$ROOT/backend"
 PERF_JDBC_URL="jdbc:mysql://127.0.0.1:$PORT/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false" \
   ./gradlew perfTest --tests '*HintPerfTest'
-echo "결과: $PERF_OUT/hints-${PERF_POSTS:-10000}.tsv"
+echo "결과: $PERF_OUT/hints-${PERF_POSTS:-10000}${PERF_POSTS_ONLY:+-posts-only}.tsv"
