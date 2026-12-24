@@ -11,6 +11,7 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const MY_ID = 1;
 const USER: Session = 'USER';
@@ -461,5 +462,21 @@ describe('공고 상세 문의 영역 답변', () => {
 
     expect(await screen.findByText(MESSAGES.NOT_FOUND)).toBeVisible();
     await waitFor(() => expect(listRequests(fetchMock).length).toBeGreaterThan(before));
+  });
+});
+
+describe('공고 상세 문의 영역 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-06] Given 받은 문의 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(questionsApi());
+    await screen.findByText(WAITING.content);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByText(WAITING.content)).toBeVisible();
   });
 });

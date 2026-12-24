@@ -11,7 +11,7 @@ import {
   useReceivedOffers,
   type JobOffer,
 } from '../../api/hooks/useOffers';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
@@ -22,7 +22,6 @@ import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
@@ -216,39 +215,41 @@ function OfferList({
   const offers = useReceivedOffers(params);
   const narrow = useMediaQuery('(max-width: 820px)');
   const [pending, setPending] = useState<Pending>(null);
-  if (offers.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (offers.isError) {
-    return <AreaError error={offers.error} onRetry={() => void offers.refetch()} />;
-  }
-  if (offers.data.totalElements === 0) {
-    return <EmptyState message={filtered ? '조건에 맞는 제안이 없어요.' : '받은 제안이 없어요.'} />;
-  }
-  const close = () => setPending(null);
   return (
-    <ListBusy busy={offers.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label="받은 제안">
-            {offers.data.content.map((item) => (
-              <OfferItem key={item.id} item={item} onAction={setPending} />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {offers.data.content.map((item) => (
-              <OfferRow key={item.id} item={item} onAction={setPending} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={offers.data.totalPages} onChange={onPage} />
-        </HStack>
-        {pending?.kind === 'accept' && <AcceptModal item={pending.item} onClose={close} />}
-        {pending?.kind === 'decline' && <DeclineModal item={pending.item} onClose={close} />}
-      </VStack>
-    </ListBusy>
+    <QueryArea query={offers} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState message={filtered ? '조건에 맞는 제안이 없어요.' : '받은 제안이 없어요.'} />
+          );
+        }
+        const close = () => setPending(null);
+        return (
+          <ListBusy busy={offers.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label="받은 제안">
+                  {data.content.map((item) => (
+                    <OfferItem key={item.id} item={item} onAction={setPending} />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <OfferRow key={item.id} item={item} onAction={setPending} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+              {pending?.kind === 'accept' && <AcceptModal item={pending.item} onClose={close} />}
+              {pending?.kind === 'decline' && <DeclineModal item={pending.item} onClose={close} />}
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

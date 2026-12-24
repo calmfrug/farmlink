@@ -10,12 +10,11 @@ import {
   type GradeProgress,
 } from '../../api/hooks/useMe';
 import type { Me } from '../../auth/AuthContext';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime, todayKst } from '../../lib/date';
 import { formatRating } from '../../lib/format';
@@ -72,29 +71,30 @@ function ProgressLines({ progress }: { progress: GradeProgress }) {
 
 function GradeProgressArea() {
   const progress = useGradeProgress();
-  if (progress.isPending) {
-    return <SkeletonRows />;
-  }
-  if (progress.isError) {
-    return <AreaError error={progress.error} onRetry={() => void progress.refetch()} />;
-  }
-  const data = progress.data;
-  const lockedUntil = data.gradeLockedUntil;
   return (
-    <VStack gap={3}>
-      <Text type="body" weight="bold">
-        {data.next ? `다음 등급 ${gradeLabel(data.next.gradeCode)}까지` : '가장 높은 등급이에요.'}
-      </Text>
-      <ProgressLines progress={data} />
-      <Text type="body" size="sm" color="secondary">
-        등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.
-      </Text>
-      {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
-        <Text type="body" size="sm" color="secondary">
-          {`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}
-        </Text>
-      )}
-    </VStack>
+    <QueryArea query={progress}>
+      {(data) => {
+        const lockedUntil = data.gradeLockedUntil;
+        return (
+          <VStack gap={3}>
+            <Text type="body" weight="bold">
+              {data.next
+                ? `다음 등급 ${gradeLabel(data.next.gradeCode)}까지`
+                : '가장 높은 등급이에요.'}
+            </Text>
+            <ProgressLines progress={data} />
+            <Text type="body" size="sm" color="secondary">
+              등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.
+            </Text>
+            {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
+              <Text type="body" size="sm" color="secondary">
+                {`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}
+              </Text>
+            )}
+          </VStack>
+        );
+      }}
+    </QueryArea>
   );
 }
 
@@ -111,27 +111,27 @@ function GradeHistory() {
     });
   }
 
-  if (history.isPending) {
-    return <SkeletonRows />;
-  }
-  if (history.isError) {
-    return <AreaError error={history.error} onRetry={() => void history.refetch()} />;
-  }
-  const items = history.data.content ?? [];
-  if ((history.data.totalElements ?? items.length) === 0) {
-    return <EmptyState message="등급 변경 이력이 없어요." />;
-  }
   return (
-    <ListBusy busy={history.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={HISTORY_COLUMNS}>
-          {items.map((item, index) => (
-            <HistoryRow key={item.id ?? index} item={item} />
-          ))}
-        </Table>
-        <Pagination page={page} totalPages={history.data.totalPages ?? 0} onChange={changePage} />
-      </VStack>
-    </ListBusy>
+    <QueryArea query={history}>
+      {(data) => {
+        const items = data.content ?? [];
+        if ((data.totalElements ?? items.length) === 0) {
+          return <EmptyState message="등급 변경 이력이 없어요." />;
+        }
+        return (
+          <ListBusy busy={history.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={HISTORY_COLUMNS}>
+                {items.map((item, index) => (
+                  <HistoryRow key={item.id ?? index} item={item} />
+                ))}
+              </Table>
+              <Pagination page={page} totalPages={data.totalPages ?? 0} onChange={changePage} />
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

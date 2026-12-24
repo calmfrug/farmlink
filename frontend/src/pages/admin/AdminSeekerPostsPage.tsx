@@ -13,7 +13,7 @@ import {
   useUnblindSeekerPost,
 } from '../../api/hooks/useAdminSeekerPosts';
 import type { SeekerPostSummary } from '../../api/hooks/useSeekerPosts';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -22,7 +22,6 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { UnblindButton } from '../../components/UnblindButton';
 import { formatDate } from '../../lib/date';
@@ -195,28 +194,28 @@ function PostTable({
   onPage: (page: number) => void;
   onHide: (id: number) => void;
 }) {
-  if (posts.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (posts.isError) {
-    return <AreaError error={posts.error} onRetry={() => void posts.refetch()} />;
-  }
-  if (posts.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 구직 글이 없어요." />;
-  }
   return (
-    <ListBusy busy={posts.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {posts.data.content.map((post) => (
-            <PostRow key={post.id} post={post} onHide={onHide} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={posts} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 구직 글이 없어요." />;
+        }
+        return (
+          <ListBusy busy={posts.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((post) => (
+                  <PostRow key={post.id} post={post} onHide={onHide} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

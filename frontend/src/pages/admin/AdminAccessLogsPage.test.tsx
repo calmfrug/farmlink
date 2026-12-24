@@ -9,6 +9,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 import { choose } from './selector';
 
 const LOGS = [
@@ -142,5 +143,21 @@ describe('관리자 접근 기록', () => {
     await waitFor(() => expect(listRequests(reloadedFetch)).toHaveLength(1));
     expect(screen.getByRole('combobox', { name: '행위' })).toHaveTextContent('정산 엑셀');
     expect(paramsOf(listRequests(reloadedFetch)[0]).get('action')).toBe('SETTLEMENT_EXCEL');
+  });
+});
+
+describe('관리자 접근 기록 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[PRV-05] Given 받은 기록 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByText('조건 없음, 4행');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByText('조건 없음, 4행')).toBeVisible();
   });
 });

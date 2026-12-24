@@ -10,12 +10,11 @@ import {
   type NotificationsParams,
   type NotificationView,
 } from '../../api/hooks/useNotifications';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { formatDateTime } from '../../lib/date';
@@ -62,30 +61,30 @@ function NotificationList({
   onPage: (page: number) => void;
 }) {
   const notifications = useNotifications(params);
-  if (notifications.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (notifications.isError) {
-    return <AreaError error={notifications.error} onRetry={() => void notifications.refetch()} />;
-  }
-  if (notifications.data.totalElements === 0) {
-    return <EmptyState message="알림이 없어요." />;
-  }
   return (
-    <ListBusy busy={notifications.isPlaceholderData}>
-      <VStack gap={4}>
-        {notifications.data.content.length > 0 && (
-          <List>
-            {notifications.data.content.map((item) => (
-              <NotificationRow key={item.id} item={item} />
-            ))}
-          </List>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={notifications.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={notifications} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="알림이 없어요." />;
+        }
+        return (
+          <ListBusy busy={notifications.isPlaceholderData}>
+            <VStack gap={4}>
+              {data.content.length > 0 && (
+                <List>
+                  {data.content.map((item) => (
+                    <NotificationRow key={item.id} item={item} />
+                  ))}
+                </List>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

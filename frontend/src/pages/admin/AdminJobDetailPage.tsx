@@ -15,14 +15,12 @@ import {
   useDeleteQuestionByAdmin,
 } from '../../api/hooks/useAdminJobs';
 import type { JobDetail } from '../../api/hooks/useJobs';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { ReasonModal } from '../../components/ReasonModal';
-import { SkeletonRows } from '../../components/Skeleton';
 import { UnblindButton } from '../../components/UnblindButton';
 import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime, todayKst } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { isBlinded } from '../../lib/labels';
 import { JobHeading, JobInfo, JobPhotos, PosterRow } from '../jobs/JobInfo';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
@@ -155,16 +153,11 @@ function JobDetailView({ job }: { job: JobDetail }) {
 
 function JobDetailContent({ id }: { id: number }) {
   const detail = useAdminJob(id);
-  if (detail.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <NotFoundJob />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
-  return <JobDetailView job={detail.data} />;
+  return (
+    <QueryArea query={detail} rows={5} notFound={<NotFoundJob />}>
+      {(data) => <JobDetailView job={data} />}
+    </QueryArea>
+  );
 }
 
 function NotFoundJob() {

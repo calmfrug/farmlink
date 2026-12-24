@@ -11,6 +11,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const JOB = {
   id: 101,
@@ -475,5 +476,21 @@ describe('평가 /applications/:id/review 저장', () => {
     const saving = screen.getByRole('button', { name: '저장' });
     await waitFor(() => expect(saving).toHaveAttribute('aria-disabled', 'true'));
     expect(saving).toHaveAttribute('aria-busy', 'true');
+  });
+});
+
+describe('평가 /applications/:id/review 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[REV-01] Given 받은 평가할 지원, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(reviewApi());
+    await screen.findByText(JOB.title);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByText(JOB.title)).toBeVisible();
   });
 });

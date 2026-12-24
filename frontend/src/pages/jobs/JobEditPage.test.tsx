@@ -221,6 +221,10 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('button', { name: '2026-12-17 빼기' })).toBeVisible();
     expect(screen.getByRole('list', { name: '선택한 날짜 (2)' })).toBeVisible();
     expect(fileItem('orchard.jpg')).toBeVisible();
+    expect(fileItem('orchard.jpg').querySelector('img')).toHaveAttribute(
+      'src',
+      '/api/files/55/thumbnail',
+    );
   });
 
   it('[JOB-01] Given poster.id가 내 id가 아님, When 렌더, Then 권한 없음 화면이다', async () => {

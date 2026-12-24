@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const DONE = {
   id: 41,
@@ -258,5 +259,21 @@ describe('관리자 배치', () => {
 
     const [line] = listRequests(fetchMock);
     expect(new URLSearchParams(line?.split('?')[1]).get('page')).toBe('1');
+  });
+});
+
+describe('관리자 배치 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[BAT-01] Given 받은 실행 기록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByText('41');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByText('41')).toBeVisible();
   });
 });

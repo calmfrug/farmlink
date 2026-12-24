@@ -10,6 +10,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const SEEKER = { id: 7, name: '박구직', grade: 'NORMAL', completedCount: 0, noShowCount: 0 };
 
@@ -276,5 +277,21 @@ describe('관리자 구직 글 목록', () => {
     ).toBeVisible();
     expect(screen.queryByRole('alertdialog')).toBeNull();
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+  });
+});
+
+describe('관리자 구직 글 목록 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-05] Given 받은 구직 글 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter('/admin/seeker-posts');
+    await screen.findByRole('link', { name: '사과 따기 가능합니다' });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('link', { name: '사과 따기 가능합니다' })).toBeVisible();
   });
 });

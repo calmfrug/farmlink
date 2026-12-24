@@ -6,7 +6,7 @@ import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useCancelOffer, useJobOffers, type JobOffer } from '../../api/hooks/useOffers';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
@@ -14,7 +14,6 @@ import { EmptyState } from '../../components/EmptyState';
 import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays } from '../../lib/date';
@@ -167,38 +166,43 @@ export function SentOffersTab({ jobId, label }: { jobId: number; label: string }
     });
   }
 
-  if (offers.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (offers.isError) {
-    return <AreaError error={offers.error} onRetry={() => void offers.refetch()} />;
-  }
-  if (offers.data.totalElements === 0) {
-    return (
-      <EmptyState message="보낸 제안이 없어요." link={{ to: '/seekers', label: '작업자 찾기' }} />
-    );
-  }
   return (
-    <ListBusy busy={offers.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label={label}>
-            {offers.data.content.map((item) => (
-              <OfferItem key={item.id} item={item} onCancel={setCanceling} />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {offers.data.content.map((item) => (
-              <OfferRow key={item.id} item={item} onCancel={setCanceling} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={query.page} totalPages={offers.data.totalPages} onChange={changePage} />
-        </HStack>
-        {canceling !== null && <CancelModal item={canceling} onClose={() => setCanceling(null)} />}
-      </VStack>
-    </ListBusy>
+    <QueryArea query={offers} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState
+              message="보낸 제안이 없어요."
+              link={{ to: '/seekers', label: '작업자 찾기' }}
+            />
+          );
+        }
+        return (
+          <ListBusy busy={offers.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label={label}>
+                  {data.content.map((item) => (
+                    <OfferItem key={item.id} item={item} onCancel={setCanceling} />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <OfferRow key={item.id} item={item} onCancel={setCanceling} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={query.page} totalPages={data.totalPages} onChange={changePage} />
+              </HStack>
+              {canceling !== null && (
+                <CancelModal item={canceling} onClose={() => setCanceling(null)} />
+              )}
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }

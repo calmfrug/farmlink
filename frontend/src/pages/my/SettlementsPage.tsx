@@ -5,7 +5,7 @@ import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useCallback, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMarkPaid, useSettlements, type SettlementView } from '../../api/hooks/useSettlements';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -14,7 +14,6 @@ import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Table, Td } from '../../components/Table';
@@ -198,66 +197,66 @@ function SettlementList({
     setEmphasizedId(null);
   }
   const counterpartColumn = role === 'WORKER' ? '구인자' : '작업자';
-  if (settlements.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (settlements.isError) {
-    return <AreaError error={settlements.error} onRetry={() => void settlements.refetch()} />;
-  }
-  if (settlements.data.totalElements === 0) {
-    return <EmptyState message="정산 내역이 없어요." />;
-  }
   return (
-    <ListBusy busy={settlements.isPlaceholderData}>
-      <VStack gap={4}>
-        {settlements.data.content.length > 0 &&
-          (narrow ? (
-            <MobileList label="정산">
-              {settlements.data.content.map((item) => (
-                <SettlementItem
-                  key={item.id}
-                  item={item}
-                  role={role}
-                  emphasized={emphasizedId === item.id}
-                  onEmphasized={clearEmphasis}
-                  onPaid={setPaying}
-                />
-              ))}
-            </MobileList>
-          ) : (
-            <Table
-              columns={[
-                '공고',
-                counterpartColumn,
-                { label: '일당', align: 'end' },
-                { label: '근무일수', align: 'end' },
-                { label: '금액', align: 'end' },
-                '상태',
-                '지급 시각',
-                '생성 시각',
-                '처리',
-              ]}
-            >
-              {settlements.data.content.map((item) => (
-                <SettlementRow
-                  key={item.id}
-                  item={item}
-                  role={role}
-                  emphasized={emphasizedId === item.id}
-                  onEmphasized={clearEmphasis}
-                  onPaid={setPaying}
-                />
-              ))}
-            </Table>
-          ))}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={settlements.data.totalPages} onChange={onPage} />
-        </HStack>
-        {paying !== null && (
-          <PaidModal item={paying} onPaid={setEmphasizedId} onClose={() => setPaying(null)} />
-        )}
-      </VStack>
-    </ListBusy>
+    <QueryArea query={settlements} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="정산 내역이 없어요." />;
+        }
+        return (
+          <ListBusy busy={settlements.isPlaceholderData}>
+            <VStack gap={4}>
+              {data.content.length > 0 &&
+                (narrow ? (
+                  <MobileList label="정산">
+                    {data.content.map((item) => (
+                      <SettlementItem
+                        key={item.id}
+                        item={item}
+                        role={role}
+                        emphasized={emphasizedId === item.id}
+                        onEmphasized={clearEmphasis}
+                        onPaid={setPaying}
+                      />
+                    ))}
+                  </MobileList>
+                ) : (
+                  <Table
+                    columns={[
+                      '공고',
+                      counterpartColumn,
+                      { label: '일당', align: 'end' },
+                      { label: '근무일수', align: 'end' },
+                      { label: '금액', align: 'end' },
+                      '상태',
+                      '지급 시각',
+                      '생성 시각',
+                      '처리',
+                    ]}
+                  >
+                    {data.content.map((item) => (
+                      <SettlementRow
+                        key={item.id}
+                        item={item}
+                        role={role}
+                        emphasized={emphasizedId === item.id}
+                        onEmphasized={clearEmphasis}
+                        onPaid={setPaying}
+                      />
+                    ))}
+                  </Table>
+                ))}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+              {paying !== null && (
+                <PaidModal item={paying} onPaid={setEmphasizedId} onClose={() => setPaying(null)} />
+              )}
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

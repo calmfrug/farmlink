@@ -12,7 +12,7 @@ import {
   type FavoriteWorker,
   type FavoriteWorkersParams,
 } from '../../api/hooks/useFavoriteWorkers';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { GradeToken } from '../../components/GradeToken';
@@ -22,7 +22,6 @@ import { Modal } from '../../components/Modal';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { OfferModal } from '../../components/seeker/OfferModal';
 import { formatRating, ratingDetail } from '../../lib/format';
@@ -204,48 +203,48 @@ function FavoriteWorkerList({
 }) {
   const workers = useFavoriteWorkers(params);
   const narrow = useMediaQuery('(max-width: 820px)');
-  if (workers.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (workers.isError) {
-    return <AreaError error={workers.error} onRetry={() => void workers.refetch()} />;
-  }
-  if (workers.data.totalElements === 0) {
-    return (
-      <EmptyState message="담은 작업자가 없어요. 함께 일을 마친 작업자의 프로필에서 담을 수 있어요." />
-    );
-  }
   return (
-    <ListBusy busy={workers.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label="다시 부르기">
-            {workers.data.content.map((item) => (
-              <FavoriteWorkerItem
-                key={item.worker.id}
-                item={item}
-                onOffer={onOffer}
-                onRemove={onRemove}
-              />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {workers.data.content.map((item) => (
-              <FavoriteWorkerRow
-                key={item.worker.id}
-                item={item}
-                onOffer={onOffer}
-                onRemove={onRemove}
-              />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={workers.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={workers} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState message="담은 작업자가 없어요. 함께 일을 마친 작업자의 프로필에서 담을 수 있어요." />
+          );
+        }
+        return (
+          <ListBusy busy={workers.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label="다시 부르기">
+                  {data.content.map((item) => (
+                    <FavoriteWorkerItem
+                      key={item.worker.id}
+                      item={item}
+                      onOffer={onOffer}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <FavoriteWorkerRow
+                      key={item.worker.id}
+                      item={item}
+                      onOffer={onOffer}
+                      onRemove={onRemove}
+                    />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

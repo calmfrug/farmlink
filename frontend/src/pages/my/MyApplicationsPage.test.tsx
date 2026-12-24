@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const JOB = {
   id: 101,
@@ -1052,5 +1053,21 @@ describe('내 지원 /my/applications 좁은 화면', () => {
 
     expect(screen.getByRole('table')).toBeVisible();
     expect(screen.queryByRole('list', { name: '내 지원' })).not.toBeInTheDocument();
+  });
+});
+
+describe('내 지원 /my/applications 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-01] Given 받은 지원 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(myApi());
+    await row(JOB.title);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await row(JOB.title)).toBeVisible();
   });
 });

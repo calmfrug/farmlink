@@ -14,6 +14,8 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import { withFailingCodes } from '../../testing/codes';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   REGION: [
@@ -1320,5 +1322,88 @@ describe('일자리 찾기 목록 전환', () => {
     expect(await screen.findByRole('link', { name: '배 수확 일손' })).toBeVisible();
     expect(screen.queryByRole('link', { name: JOB.title })).not.toBeInTheDocument();
     expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
+  });
+});
+
+describe('일자리 찾기 /jobs 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-03] Given 받은 공고 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter('/jobs');
+    await card(JOB.title);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await card(JOB.title)).toBeVisible();
+  });
+});
+
+describe('일자리 찾기 /jobs 코드 조회 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-03] Given 지역·품목 코드 조회가 실패하고 URL에 지역 조건이 있음, When /jobs 진입, Then 목록은 보이고 두 필터만 끄며 URL 값으로 조회한다', async () => {
+    const { fetchMock } = enter(
+      '/jobs?regionCode=47,46&workTypeCode=HARVEST,NONE',
+      withFailingCodes(new Set(['REGION', 'CROP']), searchApi()),
+    );
+
+    expect(await card(JOB.title)).toBeVisible();
+    expect(
+      screen.getByText('품목, 지역 목록을 불러오지 못해 지금은 고를 수 없어요.'),
+    ).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^지역/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('combobox', { name: /^품목/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('combobox', { name: /^작업 종류/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    const [sent] = searchRequests(fetchMock);
+    expect(sent?.get('regionCode')).toBe('47,46');
+    expect(sent?.get('workTypeCode')).toBe('HARVEST');
+  });
+
+  it('[JOB-03] Given 고를 수 없는 지역 조건 2개가 적용됨, When [지역 조건 2개 지우기], Then 지역 없이 다시 조회한다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      '/jobs?regionCode=47,46',
+      withFailingCodes(new Set(['REGION']), searchApi()),
+    );
+    await card(JOB.title);
+
+    await user.click(screen.getByRole('button', { name: '지역 조건 2개 지우기' }));
+
+    await waitFor(() => expect(searchRequests(fetchMock)).toHaveLength(2));
+    expect(searchRequests(fetchMock)[1]?.has('regionCode')).toBe(false);
+    expect(searchParams().has('regionCode')).toBe(false);
+  });
+
+  it('[JOB-03] Given 지역 코드 조회 실패, When [다시 시도]가 성공, Then 목록을 유지한 채 필터가 켜지고 안내가 사라진다', async () => {
+    const user = userEvent.setup();
+    const failing = new Set(['REGION']);
+    enter('/jobs', withFailingCodes(failing, searchApi()));
+    const row = await card(JOB.title);
+    failing.clear();
+
+    await user.click(screen.getByRole('button', { name: '다시 시도' }));
+
+    await waitFor(() =>
+      expect(screen.getByRole('combobox', { name: /^지역/ })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    expect(screen.queryByText(/지금은 고를 수 없어요/)).not.toBeInTheDocument();
+    expect(row).toBeInTheDocument();
   });
 });

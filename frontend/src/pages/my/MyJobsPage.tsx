@@ -12,7 +12,7 @@ import {
   type MyJob,
   type MyJobsParams,
 } from '../../api/hooks/useMyJobs';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { MobileList, MobileListItem } from '../../components/MobileList';
@@ -24,7 +24,6 @@ import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDate, todayKst } from '../../lib/date';
@@ -241,44 +240,44 @@ function MyJobListView({
   onAction: (pending: Pending) => void;
 }) {
   const narrow = useMediaQuery('(max-width: 820px)');
-  if (jobs.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (jobs.isError) {
-    return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
-  }
-  if (jobs.data.totalElements === 0 && filtered) {
-    return <EmptyState message="조건에 맞는 공고가 없어요." />;
-  }
-  if (jobs.data.totalElements === 0) {
-    return (
-      <EmptyState
-        message="등록한 공고가 없어요."
-        link={{ to: '/jobs/new', label: '공고 등록하기' }}
-      />
-    );
-  }
   return (
-    <ListBusy busy={jobs.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label="내 공고">
-            {jobs.data.content.map((job) => (
-              <MyJobItem key={job.id} job={job} onAction={onAction} />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {jobs.data.content.map((job) => (
-              <MyJobRow key={job.id} job={job} onAction={onAction} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={jobs} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0 && filtered) {
+          return <EmptyState message="조건에 맞는 공고가 없어요." />;
+        }
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState
+              message="등록한 공고가 없어요."
+              link={{ to: '/jobs/new', label: '공고 등록하기' }}
+            />
+          );
+        }
+        return (
+          <ListBusy busy={jobs.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label="내 공고">
+                  {data.content.map((job) => (
+                    <MyJobItem key={job.id} job={job} onAction={onAction} />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((job) => (
+                    <MyJobRow key={job.id} job={job} onAction={onAction} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

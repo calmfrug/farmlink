@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '../api/client';
 import {
   changeFilters,
+  codeValuesOf,
   parseListQuery,
   serverDateErrors,
   toApiRequest,
@@ -149,5 +150,22 @@ describe('listParams', () => {
         new ApiError({ status: 500, code: 'INTERNAL_ERROR', message: '', fieldErrors: [] }),
       ),
     ).toEqual({});
+  });
+
+  it('(ID 없음) Given 코드 목록을 받지 못함, When URL의 코드 값을 해석, Then 검사하지 않고 그대로 쓰며 빈 값만 버린다', () => {
+    const schema: ListSchema = {
+      fields: {
+        regionCode: { kind: 'anyOf', values: codeValuesOf(null) },
+        cropCode: { kind: 'anyOf', values: codeValuesOf(null) },
+        reasonType: { kind: 'oneOf', values: codeValuesOf(null) },
+        status: { kind: 'oneOf', values: codeValuesOf(null) },
+      },
+    };
+    const search = new URLSearchParams('regionCode=47,,46&cropCode=,&reasonType=R1&status=');
+
+    expect(parseListQuery(search, schema).values).toEqual({
+      regionCode: '47,46',
+      reasonType: 'R1',
+    });
   });
 });

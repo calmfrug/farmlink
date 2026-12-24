@@ -11,7 +11,7 @@ import {
   useRetryPush,
   type OutboxItem,
 } from '../../api/hooks/useAdminPush';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -21,7 +21,6 @@ import { Modal } from '../../components/Modal';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { PUSH_STATUS } from '../../lib/labels';
@@ -75,18 +74,16 @@ function SummaryCard({ label, value }: { label: string; value: number }) {
 
 function PushSummary() {
   const summary = usePushSummary();
-  if (summary.isPending) {
-    return <SkeletonRows rows={1} />;
-  }
-  if (summary.isError) {
-    return <AreaError error={summary.error} onRetry={() => void summary.refetch()} />;
-  }
   return (
-    <Grid columns={{ minWidth: 140 }} gap={4}>
-      {SUMMARY_FIELDS.map(([status, field]) => (
-        <SummaryCard key={status} label={PUSH_STATUS[status].label} value={summary.data[field]} />
-      ))}
-    </Grid>
+    <QueryArea query={summary} rows={1}>
+      {(data) => (
+        <Grid columns={{ minWidth: 140 }} gap={4}>
+          {SUMMARY_FIELDS.map(([status, field]) => (
+            <SummaryCard key={status} label={PUSH_STATUS[status].label} value={data[field]} />
+          ))}
+        </Grid>
+      )}
+    </QueryArea>
   );
 }
 
@@ -162,31 +159,31 @@ function PushListView({
   onPage: (page: number) => void;
   onRetry: (item: OutboxItem) => void;
 }) {
-  if (list.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (list.isError) {
-    return <AreaError error={list.error} onRetry={() => void list.refetch()} />;
-  }
-  if (list.data.totalElements === 0) {
-    return <EmptyState message="해당하는 발송 기록이 없어요." />;
-  }
-  const emptyPage = list.data.content.length === 0;
   return (
-    <ListBusy busy={list.isPlaceholderData}>
-      <VStack gap={4}>
-        {!emptyPage && (
-          <Table columns={COLUMNS}>
-            {list.data.content.map((item) => (
-              <PushRow key={item.id} item={item} onRetry={() => onRetry(item)} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={list.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={list} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="해당하는 발송 기록이 없어요." />;
+        }
+        const emptyPage = data.content.length === 0;
+        return (
+          <ListBusy busy={list.isPlaceholderData}>
+            <VStack gap={4}>
+              {!emptyPage && (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <PushRow key={item.id} item={item} onRetry={() => onRetry(item)} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

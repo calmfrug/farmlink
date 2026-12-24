@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { useCursorQuery, withCursor } from '../cursorQuery';
+import { refetchesOnFocus } from '../listQuery';
 
 type JobDetailResponse = components['schemas']['JobDetail'];
 type JobSummaryResponse = components['schemas']['JobSummary'];
@@ -50,6 +51,7 @@ export function useFirstJobs(params: JobSearchParams) {
   return useQuery({
     queryKey: ['jobs', 'search', 'first', params],
     queryFn: () => fetchJobSearch(params, null),
+    refetchOnWindowFocus: refetchesOnFocus,
   });
 }
 

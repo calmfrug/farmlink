@@ -18,7 +18,7 @@ import {
 import { useCancelApplication } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
@@ -38,7 +38,6 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDay, formatMonthDays, todayKst } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { formatRating, ratingDetail } from '../../lib/format';
 import { useHitstop } from '../../lib/impact';
 import { APPLICATION_STATUS, JOB_STATUS } from '../../lib/labels';
@@ -424,55 +423,57 @@ function ApplicantListView({
   onAction: (pending: Pending) => void;
 }) {
   const narrow = useMediaQuery('(max-width: 820px)');
-  if (applicants.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (applicants.isError) {
-    return <AreaError error={applicants.error} onRetry={() => void applicants.refetch()} />;
-  }
-  if (applicants.data.totalElements === 0) {
-    return (
-      <EmptyState message={filtered ? '조건에 맞는 지원자가 없어요.' : '아직 지원자가 없어요.'} />
-    );
-  }
   return (
-    <ListBusy busy={applicants.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label={job.title}>
-            {applicants.data.content.map((item) => (
-              <ApplicantItem
-                key={item.id}
-                job={job}
-                item={item}
-                emphasized={emphasizedId === item.id}
-                onEmphasized={onEmphasized}
-                onAction={onAction}
-              />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {applicants.data.content.map((item) => (
-              <ApplicantRow
-                key={item.id}
-                job={job}
-                item={item}
-                emphasized={emphasizedId === item.id}
-                onEmphasized={onEmphasized}
-                onAction={onAction}
-              />
-            ))}
-          </Table>
-        )}
-        <Text type="body" size="sm" color="secondary" as="p">
-          {CONTACT_NOTICE}
-        </Text>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={applicants.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={applicants} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState
+              message={filtered ? '조건에 맞는 지원자가 없어요.' : '아직 지원자가 없어요.'}
+            />
+          );
+        }
+        return (
+          <ListBusy busy={applicants.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label={job.title}>
+                  {data.content.map((item) => (
+                    <ApplicantItem
+                      key={item.id}
+                      job={job}
+                      item={item}
+                      emphasized={emphasizedId === item.id}
+                      onEmphasized={onEmphasized}
+                      onAction={onAction}
+                    />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <ApplicantRow
+                      key={item.id}
+                      job={job}
+                      item={item}
+                      emphasized={emphasizedId === item.id}
+                      onEmphasized={onEmphasized}
+                      onAction={onAction}
+                    />
+                  ))}
+                </Table>
+              )}
+              <Text type="body" size="sm" color="secondary" as="p">
+                {CONTACT_NOTICE}
+              </Text>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
@@ -574,19 +575,19 @@ function Applicants({ job }: { job: JobDetail }) {
 function ApplicantsContent({ id }: { id: number }) {
   const detail = useJobDetail(id);
   const auth = useAuth();
-  if (detail.isPending || auth.status !== 'member') {
+  if (auth.status !== 'member') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <JobNotFound />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
-  if (viewerOf(detail.data, auth.me) !== 'owner') {
-    return <Forbidden home="user" />;
-  }
-  return <Applicants job={detail.data} />;
+  return (
+    <QueryArea query={detail} rows={5} notFound={<JobNotFound />}>
+      {(data) => {
+        if (viewerOf(data, auth.me) !== 'owner') {
+          return <Forbidden home="user" />;
+        }
+        return <Applicants job={data} />;
+      }}
+    </QueryArea>
+  );
 }
 
 export function ApplicantsPage() {

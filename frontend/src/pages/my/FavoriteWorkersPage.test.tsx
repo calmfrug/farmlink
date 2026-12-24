@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
 import { json, queryAnyDialog, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const ACTIVE = {
   worker: {
@@ -459,5 +460,21 @@ describe('다시 부르기 /my/favorites 좁은 화면', () => {
       'aria-disabled',
       'true',
     );
+  });
+});
+
+describe('다시 부르기 /my/favorites 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-06] Given 받은 회원 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(favoritesApi());
+    await row('이일꾼');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await row('이일꾼')).toBeVisible();
   });
 });

@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { choose } from './selector';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const RECEIVED = {
   id: 12,
@@ -106,5 +107,21 @@ describe('관리자 출근 이의 목록', () => {
       status: 'ACCEPTED',
       page: '1',
     });
+  });
+});
+
+describe('관리자 출근 이의 목록 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-04] Given 받은 이의 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByRole('link', { name: '12' });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('link', { name: '12' })).toBeVisible();
   });
 });

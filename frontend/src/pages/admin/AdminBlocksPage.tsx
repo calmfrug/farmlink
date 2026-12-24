@@ -6,7 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminBlocks, useReleaseBlock, type Block } from '../../api/hooks/useAdminBlocks';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { FieldAction } from '../../components/Field';
 import { Button } from '../../components/Button';
@@ -16,7 +16,6 @@ import { Pagination } from '../../components/Pagination';
 import { ReasonModal } from '../../components/ReasonModal';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { BLOCK_ACTIVE } from '../../lib/labels';
@@ -186,28 +185,28 @@ function BlockListView({
   onPage: (page: number) => void;
   onRelease: (block: Block) => void;
 }) {
-  if (blocks.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (blocks.isError) {
-    return <AreaError error={blocks.error} onRetry={() => void blocks.refetch()} />;
-  }
-  if (blocks.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 차단이 없어요." />;
-  }
   return (
-    <ListBusy busy={blocks.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {blocks.data.content.map((block) => (
-            <BlockRow key={block.id} block={block} onRelease={() => onRelease(block)} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={blocks.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={blocks} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 차단이 없어요." />;
+        }
+        return (
+          <ListBusy busy={blocks.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((block) => (
+                  <BlockRow key={block.id} block={block} onRelease={() => onRelease(block)} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

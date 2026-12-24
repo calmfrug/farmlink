@@ -6,10 +6,11 @@ import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminReports, type ReportRow } from '../../api/hooks/useAdminReports';
-import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
-import { AreaError } from '../../components/AreaError';
+import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { CodeFilterError, CodeFilterSelect } from '../../components/CodeFilter';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -22,6 +23,7 @@ import { formatDate } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
 import {
   changeFilters,
+  codeValuesOf,
   parseListQuery,
   toApiRequest,
   type ListQuery,
@@ -33,11 +35,11 @@ const COLUMNS = ['번호', '피신고자', '사유 유형', '공고·구직 글'
 
 type FilterValues = { status: string; reasonType: string; from: string; to: string };
 
-function listSchema(reasons: readonly CodeOption[]): ListSchema {
+function listSchema(reasons: CodeFilter): ListSchema {
   return {
     fields: {
       status: { kind: 'oneOf', values: Object.keys(REPORT_STATUS) },
-      reasonType: { kind: 'oneOf', values: reasons.map((reason) => reason.code) },
+      reasonType: { kind: 'oneOf', values: codeValuesOf(reasons.options) },
       from: { kind: 'date' },
       to: { kind: 'date' },
     },
@@ -57,13 +59,14 @@ function filterValuesOf(query: ListQuery): FilterValues {
 }
 
 type FilterBarProps = {
-  reasons: readonly CodeOption[];
+  reasons: CodeFilter;
   initial: FilterValues;
   urlRangeError: string | null;
+  onClearReason: () => void;
   onSearch: (values: FilterValues) => void;
 };
 
-function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps) {
+function FilterBar({ reasons, initial, urlRangeError, onClearReason, onSearch }: FilterBarProps) {
   const [values, setValues] = useState(initial);
   const [rangeError, setRangeError] = useState(urlRangeError);
 
@@ -99,20 +102,13 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
               </option>
             ))}
           </Select>
-          <Select
+          <CodeFilterSelect
             label="사유 유형"
             name="reasonType"
-            size="medium"
+            filter={reasons}
             value={values.reasonType}
-            onChange={(event) => change('reasonType', event.target.value)}
-          >
-            <option value="">전체</option>
-            {reasons.map((reason) => (
-              <option key={reason.code} value={reason.code}>
-                {reason.codeName}
-              </option>
-            ))}
-          </Select>
+            onChange={(value) => change('reasonType', value)}
+          />
           <Input
             label="접수일 시작"
             name="from"
@@ -134,6 +130,16 @@ function FilterBar({ reasons, initial, urlRangeError, onSearch }: FilterBarProps
             <Button type="submit">검색</Button>
           </FieldAction>
         </HStack>
+        <CodeFilterError
+          filters={[
+            {
+              label: '사유 유형',
+              filter: reasons,
+              appliedCount: initial.reasonType === '' ? 0 : 1,
+              onClear: onClearReason,
+            },
+          ]}
+        />
       </PagePanel>
     </form>
   );
@@ -166,32 +172,32 @@ function ReportList({
   onPage: (page: number) => void;
 }) {
   const reports = useAdminReports(params);
-  if (reports.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (reports.isError) {
-    return <AreaError error={reports.error} onRetry={() => void reports.refetch()} />;
-  }
-  if (reports.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 신고가 없어요." />;
-  }
   return (
-    <ListBusy busy={reports.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {reports.data.content.map((report) => (
-            <ReportRowView key={report.id} report={report} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={reports} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 신고가 없어요." />;
+        }
+        return (
+          <ListBusy busy={reports.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((report) => (
+                  <ReportRowView key={report.id} report={report} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
-function Reports({ reasons }: { reasons: readonly CodeOption[] }) {
+function Reports({ reasons }: { reasons: CodeFilter }) {
   const [search, setSearch] = useSearchParams();
   const schema = listSchema(reasons);
   const query = parseListQuery(search, schema);
@@ -213,6 +219,7 @@ function Reports({ reasons }: { reasons: readonly CodeOption[] }) {
         reasons={reasons}
         initial={filters}
         urlRangeError={request.kind === 'invalidRange' ? request.message : null}
+        onClearReason={() => setSearch(changeFilters(search, { reasonType: null }))}
         onSearch={(values) => setSearch(changeFilters(search, values))}
       />
       {request.kind === 'ready' && (
@@ -227,15 +234,11 @@ function Reports({ reasons }: { reasons: readonly CodeOption[] }) {
 }
 
 export function AdminReportsPage() {
-  const reasons = useCodes('REPORT_REASON');
+  const reasons = useCodeFilter('REPORT_REASON');
   return (
     <Page>
       <PageHeader title="신고 목록" />
-      {reasons.isPending && <SkeletonRows />}
-      {reasons.isError && (
-        <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />
-      )}
-      {reasons.isSuccess && <Reports reasons={reasons.data} />}
+      {reasons.isLoading ? <SkeletonRows /> : <Reports reasons={reasons} />}
     </Page>
   );
 }

@@ -6,14 +6,13 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminDisputes, type DisputeRow } from '../../api/hooks/useAdminDisputes';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { DISPUTE_STATUS } from '../../lib/labels';
@@ -90,28 +89,28 @@ function DisputeList({
   onPage: (page: number) => void;
 }) {
   const disputes = useAdminDisputes(params);
-  if (disputes.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (disputes.isError) {
-    return <AreaError error={disputes.error} onRetry={() => void disputes.refetch()} />;
-  }
-  if (disputes.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 이의가 없어요." />;
-  }
   return (
-    <ListBusy busy={disputes.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {disputes.data.content.map((dispute) => (
-            <DisputeRowView key={dispute.id} dispute={dispute} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={disputes.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={disputes} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 이의가 없어요." />;
+        }
+        return (
+          <ListBusy busy={disputes.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((dispute) => (
+                  <DisputeRowView key={dispute.id} dispute={dispute} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

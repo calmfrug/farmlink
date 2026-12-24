@@ -2,8 +2,8 @@ import { ApiError } from '../api/client';
 import { dateRangeRule, isNonNegativeInt, periodRule } from './validation';
 
 export type FieldRule =
-  | { kind: 'oneOf'; values: readonly string[] }
-  | { kind: 'anyOf'; values: readonly string[] }
+  | { kind: 'oneOf'; values: readonly string[] | null }
+  | { kind: 'anyOf'; values: readonly string[] | null }
   | { kind: 'date' }
   | { kind: 'nonNegativeInt' }
   | { kind: 'coordinate'; min: number; max: number }
@@ -41,9 +41,10 @@ export function codesOf(value: string | undefined): string[] {
 function accepted(rule: FieldRule, value: string): string | null {
   switch (rule.kind) {
     case 'oneOf':
-      return rule.values.includes(value) ? value : null;
+      return (rule.values?.includes(value) ?? value !== '') ? value : null;
     case 'anyOf': {
-      const picked = rule.values.filter((code) => codesOf(value).includes(code));
+      const given = codesOf(value).filter((code) => code !== '');
+      const picked = rule.values?.filter((code) => given.includes(code)) ?? given;
       return picked.length > 0 ? picked.join(',') : null;
     }
     case 'date':
@@ -90,6 +91,10 @@ export function serverDateErrors(error: unknown): DateFieldErrors {
     }
   }
   return found;
+}
+
+export function codeValuesOf(options: readonly { code: string }[] | null): string[] | null {
+  return options?.map((option) => option.code) ?? null;
 }
 
 export function toApiRequest(query: ListQuery, schema: ListSchema): ApiRequest {

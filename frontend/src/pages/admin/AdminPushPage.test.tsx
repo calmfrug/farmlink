@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, queryAnyDialog, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const SUMMARY = { pending: 3, sent: 10, skipped: 1, failed: 2 };
 
@@ -307,5 +308,21 @@ describe('관리자 외부 알림 발송 현황', () => {
     expect(await screen.findByRole('region', { name: '대기' })).toBeVisible();
     expect(within(screen.getByRole('region', { name: '대기' })).getByText('3')).toBeVisible();
     await waitFor(() => expect(summaryRequests(fetchMock).length).toBeGreaterThanOrEqual(2));
+  });
+});
+
+describe('관리자 외부 알림 발송 현황 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[NOT-05] Given 받은 요약과 발송 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByText('등급이 올랐어요.');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByText('등급이 올랐어요.')).toBeVisible();
   });
 });

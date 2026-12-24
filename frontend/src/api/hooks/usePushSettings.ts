@@ -75,6 +75,15 @@ function invalidatePushState(client: ReturnType<typeof useQueryClient>): Promise
   ]).then(() => undefined);
 }
 
+async function updateSetting(pushEnabled: boolean): Promise<void> {
+  const body: NotificationSettingUpdateRequest = { pushEnabled };
+  await api<NotificationSetting>('/api/members/me/notification-setting', {
+    method: 'PATCH',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+}
+
 export type EnablePushVariables = {
   permission: Promise<NotificationPermission>;
   publicKey: string;
@@ -105,12 +114,7 @@ export function useEnablePush() {
         await unsubscribePush(subscription).catch(() => undefined);
         throw error;
       }
-      const update: NotificationSettingUpdateRequest = { pushEnabled: true };
-      await api<NotificationSetting>('/api/members/me/notification-setting', {
-        method: 'PATCH',
-        headers: JSON_HEADERS,
-        body: JSON.stringify(update),
-      });
+      await updateSetting(true);
       return true;
     },
     onSuccess: (changed) => {
@@ -123,30 +127,35 @@ export function useEnablePush() {
   });
 }
 
-export function useDisablePush() {
+async function disableThisDevice(): Promise<void> {
+  const subscription = await getDevicePushSubscription();
+  if (subscription === null) {
+    return;
+  }
+  const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
+  await api<null>('/api/push/subscriptions/unsubscribe', {
+    method: 'POST',
+    headers: JSON_HEADERS,
+    body: JSON.stringify(body),
+  });
+  await unsubscribePush(subscription);
+}
+
+function useDisable(disable: () => Promise<void>, message: string) {
   const client = useQueryClient();
   const toast = useToast();
   return useMutation({
-    mutationFn: async () => {
-      const subscription = await getDevicePushSubscription();
-      const update: NotificationSettingUpdateRequest = { pushEnabled: false };
-      await api<NotificationSetting>('/api/members/me/notification-setting', {
-        method: 'PATCH',
-        headers: JSON_HEADERS,
-        body: JSON.stringify(update),
-      });
-      if (subscription !== null) {
-        const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
-        await api<null>('/api/push/subscriptions/unsubscribe', {
-          method: 'POST',
-          headers: JSON_HEADERS,
-          body: JSON.stringify(body),
-        });
-        await unsubscribePush(subscription);
-      }
-    },
-    onSuccess: () => toast.show('푸시 알림을 껐어요'),
+    mutationFn: disable,
+    onSuccess: () => toast.show(message),
     onError: (error) => showActionError(toast, error),
     onSettled: () => invalidatePushState(client),
   });
+}
+
+export function useDisablePushHere() {
+  return useDisable(disableThisDevice, '이 기기의 푸시 알림을 껐어요');
+}
+
+export function useDisablePushEverywhere() {
+  return useDisable(() => updateSetting(false), '모든 기기의 푸시 알림을 껐어요');
 }

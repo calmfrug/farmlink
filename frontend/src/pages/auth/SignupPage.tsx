@@ -205,7 +205,7 @@ export function SignupPage() {
                     </option>
                   ))}
                 </Select>
-                {regions.isError && (
+                {regions.isLoadingError && (
                   <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
                 )}
               </VStack>

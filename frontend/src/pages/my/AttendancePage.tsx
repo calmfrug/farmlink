@@ -7,17 +7,15 @@ import { Fragment, useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApplication, useMarkAttendance, useSchedules } from '../../api/hooks/useMyApplications';
 import type { ApplicationView, ScheduleView } from '../../api/hooks/useMyApplications';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { Page } from '../../components/Page';
 import { Forbidden } from '../../components/Forbidden';
-import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
-import { errorView } from '../../lib/errors';
 import { formatTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE } from '../../lib/labels';
@@ -110,141 +108,141 @@ function Attendance({ application }: { application: ApplicationView }) {
   const mark = useMarkAttendance(application.id);
   const [confirming, setConfirming] = useState<ScheduleView | null>(null);
   const now = useNow();
-  if (schedules.isPending) {
-    return <SkeletonRows rows={3} />;
-  }
-  if (schedules.isError) {
-    return <AreaError error={schedules.error} onRetry={() => void schedules.refetch()} />;
-  }
   return (
-    <>
-      <Table columns={COLUMNS}>
-        {schedules.data.map((schedule) => {
-          const actions = attendanceActions(
-            application.status,
-            application.job.lastWorkDate,
-            schedule,
-            now,
-          );
-          return (
-            <Fragment key={schedule.id}>
-              <TableRow>
-                <Td numeric>{schedule.workDate}</Td>
-                <Td>
-                  <Badge {...ATTENDANCE[schedule.attendance]} />
-                </Td>
-                <Td wrap>
-                  <HStack gap={2} align="center" wrap="wrap">
-                    <ScheduleNotes schedule={schedule} hideReceived />
-                    {schedule.attendance === 'DISPUTED' && (
-                      <Text color="secondary">관리자 확인 중</Text>
+    <QueryArea query={schedules} rows={3}>
+      {(data) => {
+        return (
+          <>
+            <Table columns={COLUMNS}>
+              {data.map((schedule) => {
+                const actions = attendanceActions(
+                  application.status,
+                  application.job.lastWorkDate,
+                  schedule,
+                  now,
+                );
+                return (
+                  <Fragment key={schedule.id}>
+                    <TableRow>
+                      <Td numeric>{schedule.workDate}</Td>
+                      <Td>
+                        <Badge {...ATTENDANCE[schedule.attendance]} />
+                      </Td>
+                      <Td wrap>
+                        <HStack gap={2} align="center" wrap="wrap">
+                          <ScheduleNotes schedule={schedule} hideReceived />
+                          {schedule.attendance === 'DISPUTED' && (
+                            <Text color="secondary">관리자 확인 중</Text>
+                          )}
+                          {actions.attend === 'beforeWorkDate' && (
+                            <Button variant="secondary" size="sm" disabled>
+                              작업일 전
+                            </Button>
+                          )}
+                          {actions.attend === 'enabled' && (
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              disabled={mark.isPending}
+                              onClick={() =>
+                                mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
+                              }
+                            >
+                              출근
+                            </Button>
+                          )}
+                          {actions.noShow === 'enabled' && (
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              disabled={mark.isPending}
+                              onClick={() => setConfirming(schedule)}
+                            >
+                              노쇼
+                            </Button>
+                          )}
+                          {typeof actions.noShow === 'object' && (
+                            <Button variant="outline" size="sm" disabled>
+                              {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
+                            </Button>
+                          )}
+                        </HStack>
+                      </Td>
+                    </TableRow>
+                    {schedule.checkinCode != null && (
+                      <TableRow>
+                        <Td colSpan={COLUMNS.length}>
+                          <HStack gap={3} wrap="wrap" align="center">
+                            <Text weight="semibold">{`현장 확인 코드 ${schedule.checkinCode}`}</Text>
+                            <Text color="secondary">{CODE_NOTICE}</Text>
+                          </HStack>
+                        </Td>
+                      </TableRow>
                     )}
-                    {actions.attend === 'beforeWorkDate' && (
-                      <Button variant="secondary" size="sm" disabled>
-                        작업일 전
-                      </Button>
-                    )}
-                    {actions.attend === 'enabled' && (
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        disabled={mark.isPending}
-                        onClick={() =>
-                          mark.mutate({ scheduleId: schedule.id, attendance: 'ATTENDED' })
-                        }
-                      >
-                        출근
-                      </Button>
-                    )}
-                    {actions.noShow === 'enabled' && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={mark.isPending}
-                        onClick={() => setConfirming(schedule)}
-                      >
-                        노쇼
-                      </Button>
-                    )}
-                    {typeof actions.noShow === 'object' && (
-                      <Button variant="outline" size="sm" disabled>
-                        {`${actions.noShow.waitsUntil}부터 노쇼 처리`}
-                      </Button>
-                    )}
-                  </HStack>
-                </Td>
-              </TableRow>
-              {schedule.checkinCode != null && (
-                <TableRow>
-                  <Td colSpan={COLUMNS.length}>
-                    <HStack gap={3} wrap="wrap" align="center">
-                      <Text weight="semibold">{`현장 확인 코드 ${schedule.checkinCode}`}</Text>
-                      <Text color="secondary">{CODE_NOTICE}</Text>
-                    </HStack>
-                  </Td>
-                </TableRow>
+                  </Fragment>
+                );
+              })}
+            </Table>
+            <VStack gap={1}>
+              <Text as="p" type="body" size="sm" color="secondary">
+                {NOTICE}
+              </Text>
+              <Text as="p" type="body" size="sm" color="secondary">
+                {DISPUTE_NOTICE}
+              </Text>
+            </VStack>
+            {mark.data?.applicationStatus === 'ACCEPTED' &&
+              data.every((schedule) => schedule.attendance !== 'PENDING') && (
+                <Text as="p" type="body" size="sm" color="secondary">
+                  {AFTER_NO_SHOW_NOTICE}
+                </Text>
               )}
-            </Fragment>
-          );
-        })}
-      </Table>
-      <VStack gap={1}>
-        <Text as="p" type="body" size="sm" color="secondary">
-          {NOTICE}
-        </Text>
-        <Text as="p" type="body" size="sm" color="secondary">
-          {DISPUTE_NOTICE}
-        </Text>
-      </VStack>
-      {mark.data?.applicationStatus === 'ACCEPTED' &&
-        schedules.data.every((schedule) => schedule.attendance !== 'PENDING') && (
-          <Text as="p" type="body" size="sm" color="secondary">
-            {AFTER_NO_SHOW_NOTICE}
-          </Text>
-        )}
-      {mark.data?.settlementId != null && <Link href="/my/settlements?as=POSTER">정산 보기</Link>}
-      {confirming !== null && (
-        <NoShowModal
-          schedule={confirming}
-          pending={mark.isPending}
-          onConfirm={() =>
-            mark.mutate(
-              { scheduleId: confirming.id, attendance: 'NO_SHOW' },
-              { onSettled: () => setConfirming(null) },
-            )
-          }
-          onClose={() => setConfirming(null)}
-        />
-      )}
-    </>
+            {mark.data?.settlementId != null && (
+              <Link href="/my/settlements?as=POSTER">정산 보기</Link>
+            )}
+            {confirming !== null && (
+              <NoShowModal
+                schedule={confirming}
+                pending={mark.isPending}
+                onConfirm={() =>
+                  mark.mutate(
+                    { scheduleId: confirming.id, attendance: 'NO_SHOW' },
+                    { onSettled: () => setConfirming(null) },
+                  )
+                }
+                onClose={() => setConfirming(null)}
+              />
+            )}
+          </>
+        );
+      }}
+    </QueryArea>
   );
 }
 
 function AttendanceContent({ id }: { id: number }) {
   const application = useApplication(id);
-  if (application.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (application.isError) {
-    const { display } = errorView(application.error, 'query');
-    if (display === 'notFound') {
-      return <ApplicationNotFound />;
-    }
-    if (display === 'forbidden') {
-      return <Forbidden home="user" />;
-    }
-    return <AreaError error={application.error} onRetry={() => void application.refetch()} />;
-  }
-  const { applicant } = application.data;
-  if (applicant === null) {
-    return <Forbidden home="user" />;
-  }
   return (
-    <>
-      <Link href={`/my/jobs/${application.data.job.id}/applicants`}>&lt; 지원자 관리</Link>
-      <Summary application={application.data} applicant={applicant} />
-      <Attendance application={application.data} />
-    </>
+    <QueryArea
+      query={application}
+      rows={4}
+      notFound={<ApplicationNotFound />}
+      forbidden={<Forbidden home="user" />}
+    >
+      {(data) => {
+        const { applicant } = data;
+        if (applicant === null) {
+          return <Forbidden home="user" />;
+        }
+        return (
+          <>
+            <Link href={`/my/jobs/${data.job.id}/applicants`}>&lt; 지원자 관리</Link>
+            <Summary application={data} applicant={applicant} />
+            <Attendance application={data} />
+          </>
+        );
+      }}
+    </QueryArea>
   );
 }
 

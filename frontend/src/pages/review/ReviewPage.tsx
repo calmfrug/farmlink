@@ -6,12 +6,11 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ApiError } from '../../api/client';
 import { useCreateReview } from '../../api/hooks/useReviews';
 import { useApplication, type ApplicationView } from '../../api/hooks/useMyApplications';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { RequiredGroup } from '../../components/RequiredGroup';
@@ -19,7 +18,7 @@ import { StarRating } from '../../components/StarRating';
 import { StatusPage } from '../../components/StatusPage';
 import { Textarea } from '../../components/Textarea';
 import { formatDateTime } from '../../lib/date';
-import { errorView, showsInForm } from '../../lib/errors';
+import { showsInForm } from '../../lib/errors';
 import { APPLICATION_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
@@ -162,41 +161,37 @@ function ReviewForm({
 
 function ReviewContent({ id }: { id: number }) {
   const application = useApplication(id);
-  if (application.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (application.isError) {
-    const { display } = errorView(application.error, 'query');
-    if (display === 'notFound') {
-      return <ApplicationNotFound />;
-    }
-    if (display === 'forbidden') {
-      return <Forbidden home="user" />;
-    }
-    if (application.data === undefined) {
-      return <AreaError error={application.error} onRetry={() => void application.refetch()} />;
-    }
-  }
-  const role = roleOf(application.data);
-  if (role === null) {
-    return <Forbidden home="user" />;
-  }
-  const counterpart = application.data.poster?.name ?? application.data.applicant?.name ?? '-';
-  const state = reviewStateOf({
-    status: application.data.status,
-    reviewable: application.data.reviewable ?? false,
-    myReviewWritten: application.data.myReviewWritten ?? false,
-    role,
-  });
   return (
-    <VStack gap={6}>
-      <Summary application={application.data} counterpart={counterpart} />
-      {state === 'written' ? (
-        <Text color="secondary">평가 완료</Text>
-      ) : (
-        <ReviewForm application={application.data} role={role} state={state} />
-      )}
-    </VStack>
+    <QueryArea
+      query={application}
+      rows={4}
+      notFound={<ApplicationNotFound />}
+      forbidden={<Forbidden home="user" />}
+    >
+      {(data) => {
+        const role = roleOf(data);
+        if (role === null) {
+          return <Forbidden home="user" />;
+        }
+        const counterpart = data.poster?.name ?? data.applicant?.name ?? '-';
+        const state = reviewStateOf({
+          status: data.status,
+          reviewable: data.reviewable ?? false,
+          myReviewWritten: data.myReviewWritten ?? false,
+          role,
+        });
+        return (
+          <VStack gap={6}>
+            <Summary application={data} counterpart={counterpart} />
+            {state === 'written' ? (
+              <Text color="secondary">평가 완료</Text>
+            ) : (
+              <ReviewForm application={data} role={role} state={state} />
+            )}
+          </VStack>
+        );
+      }}
+    </QueryArea>
   );
 }
 

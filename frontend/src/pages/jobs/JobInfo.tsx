@@ -87,7 +87,7 @@ export function JobPhotos({ job }: { job: JobDetail }) {
           {files.map((file, index) => (
             <Thumbnail
               key={file.id ?? index}
-              src={`/api/files/${file.id}`}
+              src={`/api/files/${file.id}/thumbnail`}
               label={`사진 ${index + 1} 크게 보기`}
               onClick={() => setPicked(index)}
             />

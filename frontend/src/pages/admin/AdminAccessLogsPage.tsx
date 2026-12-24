@@ -6,7 +6,7 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminAccessLogs, type AccessLog } from '../../api/hooks/useAdminAccessLogs';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { FieldAction } from '../../components/Field';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -14,7 +14,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { ACCESS_ACTION } from '../../lib/labels';
@@ -119,28 +118,30 @@ function AccessLogList({
   filtered: boolean;
 }) {
   const logs = useAdminAccessLogs(params);
-  if (logs.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (logs.isError) {
-    return <AreaError error={logs.error} onRetry={() => void logs.refetch()} />;
-  }
-  if (logs.data.totalElements === 0) {
-    return <EmptyState message={filtered ? '조건에 맞는 기록이 없어요.' : '접근 기록이 없어요.'} />;
-  }
   return (
-    <ListBusy busy={logs.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {logs.data.content.map((log) => (
-            <AccessLogRow key={log.id} log={log} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={logs.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={logs} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState message={filtered ? '조건에 맞는 기록이 없어요.' : '접근 기록이 없어요.'} />
+          );
+        }
+        return (
+          <ListBusy busy={logs.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((log) => (
+                  <AccessLogRow key={log.id} log={log} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
