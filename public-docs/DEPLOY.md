@@ -1,0 +1,168 @@
+# 배포
+
+AWS EC2 한 대에 Docker Compose로 nginx, backend, MySQL을 띄운다. 도메인은 DuckDNS 무료 서브도메인, 인증서는 Let's Encrypt를 쓴다. 이미지는 GitHub Container Registry(GHCR)에서 받고 서버에서 빌드하지 않는다.
+
+## 구성도
+```mermaid
+flowchart LR
+    user[브라우저] -->|HTTPS 443| nginx
+    user -->|HTTP 80| nginx
+    ghcr[GHCR 이미지] -->|pull| ec2
+    le[Let's Encrypt] -->|HTTP-01 확인| nginx
+    subgraph ec2[EC2, Docker Compose]
+        nginx[nginx<br/>TLS 종단, 정적 파일] -->|/api/| backend[backend<br/>Spring Boot 8080]
+        backend --> mysql[(MySQL 8.4)]
+        backend --> uploads[(사진 볼륨)]
+        certbot[certbot<br/>호스트 cron] -->|인증서 복사, reload| nginx
+    end
+```
+
+## 보안 그룹
+| 포트 | 허용 | 용도 |
+|---|---|---|
+| 443 | 전체 | HTTPS. nginx 컨테이너 8443으로 간다 |
+| 80 | 전체 | 인증서 발급 확인과 `/healthz`. 나머지는 HTTPS로 301. nginx 컨테이너 8080으로 간다 |
+| 22 | 관리자 IP만 | SSH |
+
+backend 8080은 서버의 `127.0.0.1`에만 열리고 MySQL은 호스트에 열지 않는다. 두 포트는 보안 그룹에도 넣지 않는다.
+
+## 환경 변수
+`deploy/prod.env.example`을 `deploy/prod.env`로 복사해 채운다. `prod.env`는 git에 올라가지 않는다.
+
+| 이름 | 설명 | 비밀 |
+|---|---|---|
+| `APP_DOMAIN` | 접속 도메인. `<이름>.duckdns.org`. backend가 받는 유일한 Host다 | 아니오 |
+| `IMAGE_TAG` | 배포할 커밋의 40자 git sha | 아니오 |
+| `DB_NAME`, `DB_URL` | DB 이름과 JDBC 주소. 예시 값을 그대로 쓴다 | 아니오 |
+| `DB_USERNAME`, `DB_PASSWORD` | 앱 전용 DB 계정. root를 쓰지 않는다 | 비밀번호만 예 |
+| `MYSQL_ROOT_PASSWORD` | MySQL root 비밀번호 | 예 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 처음 기동할 때 만드는 관리자 계정 | 비밀번호만 예 |
+| `PRIVACY_ENCRYPTION_KEYS` | 전화번호 암호화 키. `1=<openssl rand -base64 32의 값>` | 예 |
+| `PRIVACY_ACTIVE_KEY_VERSION` | 새로 암호화할 때 쓰는 키 버전. 처음은 `1` | 아니오 |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | 웹 푸시 키 쌍과 연락처(`mailto:` 주소). 비우면 푸시를 보내지 않는다 | 비밀 키만 예 |
+| `KMA_SERVICE_KEY` | 기상청 단기예보 서비스 키. 비우면 예보를 받지 않는다 | 예 |
+| `MYSQL_MEMORY`, `MYSQL_BUFFER_POOL_SIZE`, `BACKEND_MEMORY` | 컨테이너 메모리. 아래 표에서 고른다 | 아니오 |
+
+쓰지 않는 선택 값은 `<입력>`을 지우고 비워 둔다. 값에 `$`가 있으면 작은따옴표로 감싼다. 감싸지 않으면 Compose가 변수로 읽는다.
+
+| 인스턴스 메모리 | `MYSQL_MEMORY` | `MYSQL_BUFFER_POOL_SIZE` | `BACKEND_MEMORY` |
+|---|---|---|---|
+| 2 GiB | 800m | 256M | 896m |
+| 4 GiB | 1600m | 1G | 1536m |
+
+1 GiB에서는 MySQL이 뜨지 않는다. 잰 방법은 [운영 메모리](perf/prod-memory.md)에 있다.
+
+**암호화 키를 잃으면 전화번호를 복구할 수 없다.** 키는 DB 백업과 다른 곳에 보관한다. 운영을 시작한 뒤에는 값을 덮어쓰지 않는다. 키를 바꿀 때는 `1=<기존>,2=<새 키>`로 더하고 활성 버전을 `2`로 올린다. 일 배치가 옛 값을 새 키로 바꾼다.
+
+## 첫 배포
+서버에 Docker와 Compose 플러그인, certbot을 설치하고 저장소를 받는다. 아래 명령은 저장소 루트에서 실행한다.
+
+1. `deploy/prod.env`를 만들고 채운다. `chmod 600 deploy/prod.env`로 다른 사용자가 읽지 못하게 한다.
+2. DuckDNS 서브도메인이 서버의 공인 IP를 가리키는지 확인한다.
+3. 인증서를 발급한다. 인증서가 없으면 nginx가 뜨지 않으므로 Compose보다 먼저 한다. certbot이 80 포트를 직접 쓴다.
+   ```bash
+   sudo certbot certonly --standalone -d <APP_DOMAIN> \
+     --deploy-hook "$PWD/deploy/certbot-deploy-hook.sh"
+   ```
+4. 인증서 확인 파일을 둘 폴더를 만든다: `mkdir -p deploy/acme`
+5. 이미지를 받고 띄운다.
+   ```bash
+   dc() { docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml "$@"; }
+   dc pull
+   dc up -d --no-build --wait
+   ```
+
+`dc`는 긴 명령을 줄인 셸 함수다. 새 터미널을 열면 다시 정의한다. 아래 절도 이 함수를 쓴다.
+
+## 새 버전 배포
+1. `deploy/prod.env`의 `IMAGE_TAG`를 배포할 커밋의 40자 git sha로 바꾼다.
+2. `git fetch && git checkout <같은 sha>`로 Compose와 nginx 설정도 맞춘다.
+3. `dc pull`과 `dc up -d --no-build --wait`를 차례로 실행한다.
+
+nginx 설정만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --force-recreate nginx`를 실행한다.
+
+backend는 늘 하나만 띄운다. `up -d`는 옛 컨테이너를 멈춘 뒤 새 컨테이너를 띄운다. 두 개가 같은 DB를 쓰면 새 컨테이너가 옛 컨테이너의 일 배치를 실패로 바꾼다. 그래서 `--scale`이나 무중단 배포를 쓰지 않는다. 그동안 `/api/` 요청은 잠깐 503을 받는다.
+
+backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 푸시 서비스에 한 알림을 구독 5개로 보내던 중 멈추면 끝나는 데 25초가 걸렸다. Docker 기본값 10초에서는 결과를 쓰기 전에 강제 종료됐다.
+
+이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않으므로 배포 전에 백업한다.
+
+## 인증서 갱신
+갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다. root의 crontab에 넣는다.
+
+```cron
+17 4 * * * certbot renew --quiet --webroot -w <저장소 절대경로>/deploy/acme
+```
+
+등록한 뒤 `sudo certbot renew --dry-run --webroot -w "$PWD/deploy/acme"`로 확인한다.
+
+발급하거나 갱신하면 certbot이 `deploy/certbot-deploy-hook.sh`를 부른다.
+- `fullchain.pem`과 `privkey.pem`을 `deploy/certs/`에 복사한다.
+- 그룹을 101(nginx 컨테이너의 그룹), 권한을 0640으로 맞춘다.
+- nginx가 떠 있으면 다시 읽게 한다. 떠 있지 않으면 복사만 한다.
+
+## 확인
+| 확인 | 기대 |
+|---|---|
+| `curl -I http://<APP_DOMAIN>/jobs` | 301, `Location: https://<APP_DOMAIN>/jobs` |
+| `curl https://<APP_DOMAIN>/healthz` | 200 |
+| `curl -i https://<APP_DOMAIN>/api/auth/csrf` | 200, `XSRF-TOKEN` 쿠키에 `Secure` |
+| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly` |
+| 공고 등록 → 지원 → 수락 | 일반회원 두 명으로 끝까지 된다 |
+| `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
+
+## 백업과 복구
+DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으면 백업으로만 되살릴 수 있다. 백업에는 이름과 이메일이 들어 있으므로 저장소에 올리지 않고 접근을 제한한다. 암호화 키는 백업에 넣지 않는다.
+
+### 백업
+DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다.
+
+```bash
+set -o pipefail
+umask 077
+mkdir -p ~/farmlink-backup
+dc stop backend
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' \
+  | gzip > ~/farmlink-backup/db.sql.gz
+dc run --rm --no-deps -T --entrypoint tar backend czf - -C /data/uploads . > ~/farmlink-backup/uploads.tar.gz
+dc up -d --no-build --wait
+```
+
+두 파일을 서버 밖으로 옮긴다. 다음 백업은 같은 이름의 파일을 덮어쓴다.
+
+### 복구
+빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다.
+
+```bash
+set -o pipefail
+dc up -d --no-build --wait mysql
+gunzip -c ~/farmlink-backup/db.sql.gz \
+  | dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'
+dc run --rm --no-deps -T --entrypoint tar backend xzf - -C /data/uploads < ~/farmlink-backup/uploads.tar.gz
+dc up -d --no-build --wait
+```
+
+로컬의 빈 환경에 이 순서로 되살려 표의 행 수, 사진 파일, 관리자 로그인을 확인했다(2026-12-24).
+
+## 비용과 자원 정리
+만들기 전에 AWS 요금 계산기로 인스턴스, 디스크, 공인 IPv4의 월 비용을 확인하고 예산 알림을 건다. 상시 가동하지 않는다. 인스턴스를 중지해도 디스크와 고정 IP 요금은 계속 나간다.
+
+정리 순서
+1. 남길 데이터를 백업해 서버 밖으로 옮긴다.
+2. 인스턴스를 종료(terminate)한다.
+3. 디스크(EBS 볼륨)와 스냅샷이 지워졌는지 확인한다.
+4. 고정 IP를 해제한다.
+5. DuckDNS 레코드를 지운다.
+6. 다음 청구서에서 남은 요금이 없는지 확인한다.
+
+## 실패할 때
+| 증상 | 확인할 것 |
+|---|---|
+| Compose가 `APP_DOMAIN is required`로 멈춘다 | `--env-file deploy/prod.env`를 썼는지, 값이 비지 않았는지 |
+| 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지 |
+| nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
+| backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
+| 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
+| 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
+| 인증서 발급이 실패한다 | DuckDNS가 서버 IP를 가리키는지, 80 포트가 열렸는지 |
+| MySQL 비밀번호를 바꿨는데 접속이 안 된다 | 비밀번호는 볼륨을 처음 만들 때만 적용된다. DB 안에서 바꾼다 |

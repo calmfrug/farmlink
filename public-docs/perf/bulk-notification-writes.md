@@ -60,5 +60,4 @@
 
 - 작업 전날 알림과 날씨 경보는 전후 범위가 겹친다. 알림 해시, 발송 대기 짝, 재실행 결과가 같다.
 - GRADE는 범위가 겹치고 등급 결과 해시(`3628bd0af3cff4ae18e5a485e78e6a6a`, 변경 회원 10,441명)가 같다.
-- 묶음마다 INSERT 전에 이미 있는 키를 조회하던 첫 구현은 작업 전날 알림이 269 ~ 286 ms에서 311 ~ 344 ms로 느려져 버렸다. 버린 값은 `docs/troubleshooting/601-locked-write-guards/results.md`에 있다.
-- 원자료는 `docs/troubleshooting/601-locked-write-guards/raw/583-retry/`와 `raw/grade/`에 있다.
+- 묶음마다 INSERT 전에 이미 있는 키를 조회하던 첫 구현은 작업 전날 알림이 269 ~ 286 ms에서 311 ~ 344 ms로 느려져 버렸다.

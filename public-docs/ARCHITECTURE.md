@@ -1,0 +1,224 @@
+# 아키텍처
+
+## 구성
+```mermaid
+flowchart LR
+    browser[브라우저] --> nginx[nginx<br/>정적 파일, 프록시, TLS]
+    nginx -->|/api/| app[Spring Boot 8080]
+    app -->|MyBatis| db[(MySQL 8.4)]
+    app --> files[(사진 볼륨)]
+    app -->|Web Push| push[브라우저 푸시 서비스]
+    app -->|단기예보| kma[기상청 API]
+```
+
+- 외부 진입점은 nginx 하나다. backend는 호스트의 `127.0.0.1:8080`에만 열고 MySQL은 열지 않는다.
+- 접속 주소는 운영이 `https://<도메인>`, 나머지 환경이 `http://localhost`다. 운영 구성은 [배포](DEPLOY.md)에 있다.
+- 컨테이너는 비루트로 돈다. 모든 서비스에 healthcheck가 있고, backend가 healthy일 때 nginx가 시작한다.
+- backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
+
+## 엣지의 역할
+nginx는 다섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
+
+- 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
+- `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
+- 메모리와 연결 수를 잰 결과는 [엣지 프록시](perf/edge-proxy.md)에 있다.
+
+## 계층별 보안 책임
+한 위협은 한 계층이 책임진다. 오류 코드의 응답 형식은 [API](API.md)에 있다.
+
+| 위협·검사 | 책임 계층 | 응답 | 구현 위치 |
+|---|---|---|---|
+| 평문 HTTP 접근 (prod만) | 엣지(nginx) | 301 → `https://$host$request_uri` (ACME·`/healthz` 제외) | `deploy/nginx.prod.conf` |
+| 요청 전체 크기 초과 | 엣지(nginx) | 413 PAYLOAD_TOO_LARGE | `client_max_body_size` |
+| backend 무응답, backend로 가는 연결 1,000개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
+| 경로 정규화, 이상 경로(`;`, 인코딩된 `\`·`.`·`%`, `..`, `//`, 비출력 문자), 허용하지 않는 HTTP 메서드 이름 | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall` + `RequestRejectedHandler` |
+| 허용하지 않는 Host | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall#setAllowedHostnames`(설정값 `farmlink.allowed-hosts`) |
+| CSRF 토큰 없음·불일치 | 서블릿 필터 | 403 CSRF_INVALID | `CsrfFilter` + `AccessDeniedHandler` |
+| 미인증, 세션 만료 | 서블릿 필터 | 401 UNAUTHORIZED | `AuthenticationEntryPoint`, `ConcurrentSessionFilter`의 `expiredSessionStrategy` |
+| 정지·탈퇴 회원의 남은 세션 | 서블릿 필터 | 401 UNAUTHORIZED (세션 무효화) | `MemberStatusFilter`(`common/security`, 인증 필터 뒤). 인증된 요청마다 `MemberStatusReader`로 회원 상태를 PK로 읽어 ACTIVE가 아니면 세션을 무효화한다. 세션 만료 리스너가 실패했을 때의 보완 수단이고 요청 시작 시점의 회원 상태 검사 위치다. 트랜잭션 안에서 경쟁하는 상태 검사(API 지원 검사 순서 2, "경로별 잠금")는 서비스가 하고 409 INVALID_STATE를 낸다 |
+| 역할 불일치(URL 규칙) | 서블릿 필터 | 403 FORBIDDEN | `authorizeHttpRequests` + `AccessDeniedHandler` |
+| 입력 검증(본문 `@Valid`, 메서드 파라미터 검증), 깨진 JSON, 타입 불일치, 필수 파라미터·헤더·multipart part 누락, 받아들일 수 없는 `Accept` | MVC | 400 INVALID_INPUT. field는 본문 필드 이름, 또는 파라미터·경로 변수·헤더·part 이름(깨진 JSON과 `Accept`는 빈 배열). 타입 불일치의 `fieldErrors[].message`는 "형식이 맞지 않습니다. 값을 확인하세요.", 누락은 필수 입력 문구. 그 밖의 Spring MVC 예외(경로 변수 매핑 누락 같은 서버 설정 오류)는 "처리하지 못한 예외" 행 | Bean Validation + `@RestControllerAdvice`. 바인딩 실패(`@ModelAttribute`의 타입 불일치 포함)의 `fieldErrors[].message`도 위 타입 불일치 문구이고 Spring 변환 문구·입력값을 넣지 않는다. 본문 DTO의 필드 오류는 메서드 파라미터 검증으로 올라와도 field가 본문 필드 이름이다. 필드 사이 검사(기간의 `dateFrom <= dateTo` 등)는 클래스 수준 global error를 만들지 않고 field를 정해 보고한다(field dateTo처럼). Bean Validation 제약은 DTO마다 `message`에 입력 검증 문구를 직접 적는다(기본 메시지는 로케일을 따르므로 쓰지 않는다). DTO를 만드는 step이 그 DTO의 문구를 맡는다. 깨진 multipart 본문(`MultipartException`, 크기 초과 제외)도 400 INVALID_INPUT, 빈 배열이다 |
+| 없는 `/api/` 경로(URL 역할 규칙 통과 뒤), 허용하지 않는 메서드, 지원하지 않는 Content-Type | MVC | 404 NOT_FOUND, 405 METHOD_NOT_ALLOWED, 415 UNSUPPORTED_MEDIA_TYPE | `@RestControllerAdvice` |
+| 파일당 크기 초과 | MVC | 413 PAYLOAD_TOO_LARGE | multipart `max-file-size` + `@RestControllerAdvice` |
+| 파일 형식(확장자, 매직 바이트), 개수 | 서비스 | 400 FILE_INVALID | `FileStorage` |
+| 데이터 소유자 확인, 상태 규칙 | 서비스 | 403 FORBIDDEN, 404 NOT_FOUND, 409 | 각 Service |
+| DB 커넥션을 제한 시간 안에 얻지 못함 | MVC | 503 SERVICE_UNAVAILABLE. ERROR 로그를 남긴다. 필터에서 났으면 ERROR 디스패치가 같은 응답을 만든다 | `GlobalExceptionHandler`, `ErrorPageController`(원인 사슬의 `SQLTransientConnectionException`) |
+| 처리하지 못한 예외 | MVC | 500 INTERNAL_ERROR(고정 문구, 내부 정보 없음). 클라이언트 연결 끊김(`AsyncRequestNotUsableException`, `ClientAbortException`)은 응답을 쓰지 않고 ERROR 로그도 남기지 않는다 | `@RestControllerAdvice` |
+| 필터·컨테이너 단계 오류의 ERROR 디스패치(`/error`) | MVC | `{code, message, fieldErrors}`. 400 INVALID_INPUT, 413 PAYLOAD_TOO_LARGE, 원인이 DB 커넥션 대기 초과면 503 SERVICE_UNAVAILABLE, 그 외 500 INTERNAL_ERROR | Boot `ErrorController`를 대체한 구현. ERROR 디스패치(`dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()`)만 공개다. 요청으로 직접 부른 `/error`(REQUEST 디스패치)는 "인증" 접근 규칙의 거부(denyAll) 행을 따른다 |
+
+## 코드 구조
+도메인마다 `controller`, `service`, `mapper`, `domain`, `dto` 패키지를 둔다. 도메인은 `member`, `grade`, `job`, `application`, `settlement`, `review`, `seeker`, `report`, `notification`, `weather`, `admin`이다. `common`은 공통 코드, `batch`는 일 배치다.
+
+| 계층 | 하는 일 |
+|---|---|
+| Controller | 요청 검증, 인증 사용자 전달, DTO 변환 |
+| Service | 업무 규칙, 상태 전이, 트랜잭션 |
+| Mapper | SQL |
+
+- Service는 자기 도메인의 Mapper와 다른 도메인의 Service만 부른다. 다른 도메인의 테이블은 읽기 조인만 하고 쓰지 않는다.
+- 순환 의존은 도메인 이벤트로 푼다. 예를 들어 회원을 정지하면 `member`가 이벤트를 내고 `application`이 지원을 취소한다. 이벤트는 같은 트랜잭션에서 처리한다.
+- 앞 도메인이 뒤 도메인의 정보를 물어야 하면 앞 도메인에 인터페이스를 두고 뒤 도메인이 구현한다.
+- 이 규칙은 ArchUnit 테스트가 검사한다.
+
+## 인증
+- 서버 세션과 쿠키를 쓴다. 정지, 탈퇴, 비밀번호 변경 때 세션을 바로 끊을 수 있다.
+- 변경 요청은 `XSRF-TOKEN` 쿠키의 값을 `X-XSRF-TOKEN` 헤더로 보내야 한다.
+- 로그인한 요청마다 회원 상태를 DB에서 확인한다. 정지된 회원의 요청은 다음 요청부터 막힌다.
+- 비밀번호는 BCrypt로 해시한다. 연속으로 실패하면 로그인을 잠근다.
+- 전화번호는 AES-256-GCM으로 암호화해 저장한다. 값에 키 버전을 적어 키를 바꿀 수 있다.
+
+## 동시성
+### 원칙
+- 격리 수준은 READ COMMITTED다. 경쟁하는 상태는 행을 잠근 뒤 읽은 값으로 판단한다.
+- 잠금 순서는 공고, 회원, 지원, 근무다. 같은 테이블의 여러 행은 id 오름차순으로 잠근다. 모든 경로가 이 순서를 지켜 교착을 줄인다.
+- 교착이나 잠금 대기 초과가 나면 409 CONFLICT_RETRY를 준다. 서버가 다시 시도하지 않는다.
+- 같은 날 두 곳에서 일하는 것은 `work_schedule`의 `UNIQUE (worker_id, work_date)`가 마지막으로 막는다.
+
+### 수락
+```mermaid
+sequenceDiagram
+    participant A as 수락 요청 1
+    participant DB as MySQL
+    participant B as 수락 요청 2
+    A->>DB: 공고 행 FOR UPDATE
+    B->>DB: 공고 행 FOR UPDATE (기다림)
+    A->>DB: 회원 FOR SHARE, 지원 FOR UPDATE
+    A->>DB: 날짜별 자리 확인, 근무 INSERT, 지원 ACCEPTED
+    A->>DB: COMMIT
+    DB-->>B: 잠금 얻음
+    B->>DB: 날짜별 자리 확인
+    B-->>B: 자리가 없으면 409 HEADCOUNT_FULL
+```
+
+### 경로별 잠금
+| 경로 | 잠그는 순서 | 경쟁 결과 |
+|---|---|---|
+| 가입·관리자 회원 등록·공통코드 등록 | 잠금 없이 INSERT | UNIQUE(email)·PK(group_code, code) 위반(`DuplicateKeyException`)은 Service가 잡아 409 DUPLICATE(field email / code)로 바꾼다. `@RestControllerAdvice`에서 일괄 변환하지 않는다(수락의 유니크 위반은 SCHEDULE_CONFLICT) |
+| 수락 vs 수락 (같은 공고) | `job_post` FOR UPDATE → 지원자·구인자 `member` FOR SHARE → 지원 FOR UPDATE → `work_schedule` INSERT | `job_post` 잠금으로 줄을 선다. 같은 날짜의 자리가 1개면 그 날짜를 고른 지원 중 첫 건만 성공하고 나머지는 HEADCOUNT_FULL이다(날짜가 겹치지 않는 지원은 모두 성공한다). 수락의 시각(`accepted_at`, 날짜 규칙의 오늘)은 `job_post` 잠금 직후에 한 번 읽는다 |
+| 수락 vs 수락 (다른 공고, 같은 작업자) | 각자 자기 `job_post` → `member` FOR SHARE(공유라 서로 막지 않음) → `work_schedule` INSERT(날짜 오름차순) | `UNIQUE (worker_id, work_date)`에서 뒤 건이 기다렸다가 앞 건이 커밋하면 SCHEDULE_CONFLICT, 롤백하면 성공 |
+| 수락 vs 공고 취소 | 둘 다 `job_post` FOR UPDATE부터 | 취소가 먼저면 수락은 공고 상태에서 INVALID_STATE. 수락이 먼저면 취소가 그 ACCEPTED 지원까지 E-16대로 취소 |
+| 수락 vs 지원 취소 | 둘 다 `job_post` FOR UPDATE → 구인자·작업자 `member` FOR SHARE(id 오름차순) → 지원 FOR UPDATE | 취소가 먼저면 수락은 지원 상태에서 INVALID_STATE. 수락이 먼저면 취소는 ACCEPTED 취소로 처리(E-16, E-02) |
+| 거절 | `job_post` FOR UPDATE → 지원 FOR UPDATE, APPLIED 확인 | 수락·취소와 `job_post` 잠금으로 줄을 선다. 먼저 상태가 바뀌었으면 INVALID_STATE |
+| 지원 취소 (작업자·구인자, 지원 상태 무관) | 지원 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`) → `job_post` FOR UPDATE(`lockForUpdate`) → (지원이 ACCEPTED면 일반 SELECT로 승계 대기 지원을 모은다) → 구인자·작업자(와 승계 대기 지원자) `member` FOR SHARE(합친 id 오름차순) → 지원 FOR UPDATE(취소할 지원과 승계 대기 지원을 합친 id 오름차순 한 행씩) → (ACCEPTED면) `work_schedule` FOR UPDATE → (승계 후보마다) 이미 잠근 지원자 `member` FOR SHARE와 지원 FOR UPDATE를 다시 읽는다 → (승계로 수락한 지원마다) `work_schedule` INSERT | 당사자 확인은 잠근 뒤 `applicant_id`·`poster_id`로 한다. 403·404 구분은 API "당사자 권한 판정"이다. 상태가 먼저 바뀌었으면 INVALID_STATE. 승계는 취소와 같은 `job_post` 잠금 안이라 같은 공고의 수락·제안 수락·다른 취소와 줄을 선다. 승계 대기 지원자의 정지·탈퇴(`member` FOR UPDATE)와는 `member` 잠금에서 줄을 선다(먼저 취소된 대기 지원은 APPLIED 재확인에서 건너뛴다). 승계와 같은 작업자의 다른 공고 수락이 겹치면 `UNIQUE (worker_id, work_date)`가 SCHEDULE_CONFLICT로 막고 승계는 그 후보를 건너뛴다 |
+| 지원(apply) vs 정지·차단 | 지원: `job_post` FOR UPDATE → 지원자·구인자 `member` FOR SHARE → `member_block` FOR SHARE → 지원 INSERT. 정지: 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → APPLIED 지원 UPDATE. 차단 생성: 두 `member` FOR UPDATE(id 오름차순) → `member_block` INSERT → APPLIED 지원 취소("동시성"의 일괄 취소: id 수집 → id 오름차순 한 문장 FOR UPDATE) | 정지·차단이 먼저면 지원은 회원 상태(404 또는 INVALID_STATE)나 BLOCKED로 실패. 지원이 먼저면 정지·차단의 APPLIED 취소 UPDATE가 새 지원까지 취소 |
+| 수락 vs 정지·차단 | 수락: 위 수락 순서. 정지·차단: 위와 같음 | 정지·차단이 먼저면 수락은 지원 상태(이미 CANCELED)나 회원 상태에서 INVALID_STATE. 수락이 먼저면 ACCEPTED는 유지(E-05, E-11) |
+| 탈퇴 vs 수락 | 탈퇴: 본인 `member` FOR UPDATE → MEM-05 검사(잠금 뒤 첫 읽기) → 비식별 처리 → APPLIED 지원 취소(E-15, "동시성"의 일괄 취소). 수락: 위 수락 순서 | 탈퇴가 먼저면 수락은 지원자가 ACTIVE가 아니라 INVALID_STATE(E-15). 수락이 먼저면 탈퇴는 ACCEPTED 근무를 보고 WITHDRAW_BLOCKED |
+| 출근 체크 vs 자동 출근 vs 이의 판정 vs 지원·공고 취소 | 출근 체크·자동 출근·지원·공고 취소는 `job_post` FOR UPDATE → 구인자·작업자 `member` FOR SHARE(id 오름차순) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE(출근 체크는 대상 날짜 한 행). 이의 판정은 아래 이의 판정 행의 순서다(처리 관리자 `member`와 `attendance_dispute` 포함) | 출근 체크는 근무가 PENDING이고 지원이 ACCEPTED일 때만 바꾸고, 아니면 409 INVALID_STATE다. 자동 출근은 묶음 단위로 이 순서를 지킨다(종류마다 id 오름차순 한 문장). 지원이 ACCEPTED가 아니거나 마지막 작업일 + 3일이 targetDate보다 뒤면 BusinessException이고, 묶음을 롤백한 뒤 한 건씩 다시 처리해 그 건만 건너뛴다("배치"). 지원이 ACCEPTED면 PENDING 근무만 ATTENDED(SYSTEM)로 바꾸고 PENDING이 아닌 근무는 그대로 둔다. 이의 판정과 자동 출근은 `job_post` 잠금으로 줄을 선다. 판정이 먼저면 배치는 DISPUTED가 없어진 지원을 처리하고, 배치가 먼저면 PENDING만 ATTENDED(SYSTEM)로 바꾸고 지원은 판정이 나중에 끝낸다. 지원·공고 취소는 잠근 뒤 근무를 읽어 E-21의 취소 제한을 판정한다 |
+| 출근 신고 | 근무와 지원을 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`) → `job_post` FOR UPDATE(`lockForUpdate`) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE(대상 한 행) | `member`는 잠그지 않는다(INSERT가 없다). 근무 변경을 모두 `job_post` 잠금 뒤에 두는 원칙(settlement `createFor`)을 지킨다. 출근 체크가 먼저 NO_SHOW로 바꿨으면 출근 신고는 PENDING이 아니라 INVALID_STATE. 출근 신고가 먼저 CODE를 남겼으면 노쇼 처리는 INVALID_STATE |
+| 노쇼 이의 | 근무와 지원을 조인한 일반 SELECT → `job_post` FOR UPDATE(`lockForUpdate`) → 구인자·작업자 `member` FOR SHARE(id 오름차순, `lockForShare(ids)`, 상태를 보지 않는다) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE → `attendance_dispute` INSERT | `UNIQUE (schedule_id)`가 근무 하나에 이의 한 번을 지킨다. 근무가 이미 DISPUTED면 그 전에 INVALID_STATE. 자동 출근이 먼저 지원을 끝냈으면 지원 상태에서 INVALID_STATE |
+| 이의 판정 | `attendance_dispute`와 지원을 조인한 일반 SELECT(바뀌지 않는 `schedule_id`, `application_id`, `job_post_id`, `poster_id`, `worker_id`) → `job_post` FOR UPDATE(`lockForUpdate`) → 구인자·작업자·처리 관리자 `member` FOR SHARE(합친 id 오름차순, `lockForShare(ids)`. `admin_id` FK 검사가 거는 S 잠금을 미리 잡는다) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE → `attendance_dispute` FOR UPDATE, RECEIVED 확인 → (종료 조건) `SettlementService#createFor` | 두 관리자가 같은 이의를 동시에 판정하면 뒤 건은 RECEIVED가 아니라 INVALID_STATE |
+| 신고 처리 | `report` FOR UPDATE → RECEIVED 확인 → 신고자·피신고자 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`로 세 행을 합친 id 오름차순으로 한 행씩) → 상태 확인 → (승인) `member_block` INSERT → APPLIED 지원 취소("동시성"의 일괄 취소) | RECEIVED가 아니면 INVALID_STATE. 둘 중 하나라도 WITHDRAWN이면 차단 없이 승인(E-12). INSERT가 활성 차단 유니크(`UNIQUE (member_low_id, active_key)`)에 걸리면 같은 트랜잭션에서 기존 활성 차단을 `FOR SHARE`로 다시 읽어 `block_id`로 연결하고 이벤트는 내지 않는다. 유니크 위반 예외는 Service 안에서 잡고 `@Transactional` 경계 밖으로 던지지 않는다 |
+| 차단 해제 | `member_block` 일반 SELECT(바뀌지 않는 `member_low_id`, `member_high_id`) → 두 회원 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`로 합친 id 오름차순으로 한 행씩) → `member_block` FOR UPDATE → 활성 확인 | 이미 해제됐으면 INVALID_STATE |
+| 신고 접수 | 잠그기 전 일반 SELECT로 대상 `member` 존재와 본인·ADMIN 여부 확인(API "신고 접수 판정 순서" 2·3) → (`applicationId`를 지정했으면) `peekParties`: 지원과 공고를 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`, `poster_id`), (`jobPostId`를 지정했으면) `job_post` 일반 SELECT로 존재와 바뀌지 않는 `poster_id` 확인(`applicationId`가 없고 `poster_id`가 `targetId`이면 글 신고다. 이 값으로 아래 공고 잠금의 종류를 정한다), (`seekerPostId`를 지정했으면) `seeker_post` 일반 SELECT로 존재와 바뀌지 않는 `author_id` 확인(같은 순서 4·5. 대상 회원과 공고의 두 일반 SELECT는 report Mapper XML의 읽기 조인으로 행 존재와 바뀌지 않는 `member_type`·`poster_id`만 본다. `requireViewable`·`getProfile`은 쓰지 않는다. 오류 우선순위는 API "신고 접수 판정 순서" 4) → (공고가 정해졌으면) `job_post` FOR SHARE(`lockForShare`. 글 신고면 처음부터 FOR UPDATE인 `lockForUpdate`로 잠근다(E-33). FOR SHARE로 잠근 뒤 FOR UPDATE로 올리지 않는다(동시 신고끼리 교착한다). 그사이 공고가 삭제돼 404면 400 INVALID_INPUT(field jobPostId)로 바꾼다) → 신고자·대상 `member` FOR SHARE(id 오름차순) → (지정했으면) 지원 FOR SHARE(`getParties`) → (`seekerPostId`를 지정했으면) `seeker_post` FOR UPDATE(`lockForUpdate`, 임시 가림 판정을 직렬화한다) → 활성 `member_block` FOR SHARE(조회 가능 여부 판정, 제안 보내기와 같은 순서) → `report` INSERT → (글 신고면) RECEIVED 글 신고 수를 세고 기준 이상이면 `blind`(이미 잡은 글 행의 UPDATE와 알림 INSERT뿐이라 새 잠금이 없다. 격리 수준이 READ COMMITTED라 먼저 커밋한 신고가 수에 들어간다). `seeker_post`는 `member` 뒤에 잠그므로 관리자 구직 글 내리기(관리자 `member` → `seeker_post`)와 순서가 어긋나지 않는다 | 대상 상태는 잠근 뒤 읽은 값으로 판단한다. 신고자가 잠근 뒤 ACTIVE가 아니면 409 INVALID_STATE(API "신고 접수 판정 순서"). 같은 신고자의 처리 전 중복은 `report`의 유니크 제약에서 DUPLICATE |
+| 임시 가림 다시 보이기 (관리자, 일 배치 RESTORE_BLINDED) | 글 행(`job_post` 또는 `seeker_post`) FOR UPDATE 하나만 잠근다. 일 배치는 대상 id를 일반 SELECT로 읽어 공고를 id 오름차순으로 모두 처리한 뒤 구직 글을 id 오름차순으로 처리한다. 알림 INSERT는 FK가 없어 부모 행을 잠그지 않는다 | 잠근 뒤 `blinded_at`과 `status`를 다시 확인한다. 조건이 아니면 관리자 요청은 409 INVALID_STATE, 일 배치는 건너뛴다 |
+| 평가 작성 | `peekParties`: 지원과 공고를 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`, `poster_id`) → 구인자·작업자 `member` FOR SHARE(id 오름차순) → 지원 FOR SHARE(`getParties`) → `review` INSERT | 중복은 `review`의 유니크 제약에서 DUPLICATE |
+| 등급 재산정 vs 등급 지정 | 재산정은 잠금 없이 실적을 센 뒤 등급이 바뀌는 회원만, 지정은 대상만 `member` FOR UPDATE → 상태와 `grade_locked_until` 다시 확인 | 지정이 먼저면 재산정은 잠금 뒤 `grade_locked_until`을 보고 예외 없이 건너뛴다(skip 아님, "배치" Step). 재산정이 먼저면 지정이 그 결과 위에 덮어쓴다 |
+| 정보 수정·공고 등록 vs 탈퇴 | 정보 수정: 본인 `member` FOR UPDATE. 공고 등록: 구인자 `member` FOR SHARE → `job_post` INSERT. 탈퇴: 본인 `member` FOR UPDATE | 탈퇴가 먼저면 정보 수정·공고 등록은 잠근 뒤 읽은 회원 상태가 ACTIVE가 아니라 409 INVALID_STATE다. 공고 등록이 먼저면 탈퇴는 진행 중 공고를 보고 WITHDRAW_BLOCKED |
+| 공고 수정·삭제·사진 추가·삭제, 마감·완료 배치 | `job_post` FOR UPDATE → 진행 중·전체 지원 유무 확인. 사진 추가·삭제는 지원 유무를 보지 않는다. 사진 추가는 잠그기 전에 권한, 상태, 장수를 일반 SELECT로 먼저 확인한다 | 수락·지원과 `job_post` 잠금으로 줄을 선다. 진행 중 지원 유무 판단(E-04, E-13)이 수락과 어긋나지 않는다. |
+| 관리자 공고 내리기 | 처리 관리자 `member` FOR SHARE → `job_post` FOR UPDATE → 상태·날짜 확인 → 구인자·ACCEPTED 작업자 `member` FOR SHARE(id 오름차순) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE(공고 취소와 같은 순서, 리스너가 이어서 `job_offer`) | 공고 수정·취소·수락과 `job_post` 잠금으로 줄을 선다. 먼저 상태가 바뀌었으면 INVALID_STATE. 내리기가 먼저면 구인자의 수정·삭제·취소는 OPEN·CLOSED가 아니라 INVALID_STATE. 구직 글 내리기와 같이 관리자 `member`를 먼저 잠근다(`hidden_by` FK) |
+| 지급 완료 | `settlement` FOR UPDATE → 소유자(`poster_id`) 확인 → UNPAID 확인 | 이미 PAID면 INVALID_STATE |
+| 문의 등록 | `job_post` FOR SHARE(`lockForShare`) → 조회 가능 여부 확인 → 질문자·구인자 `member` FOR SHARE(id 오름차순, `lockForShare(ids, 질문자 id)`) → `member_block` FOR SHARE → 문의 수 일반 SELECT → `job_question` INSERT | 정지·탈퇴가 먼저면 잠근 뒤 질문자가 ACTIVE가 아니라 INVALID_STATE. 차단이 먼저면 BLOCKED. 공고 삭제가 먼저면 NOT_FOUND. 같은 회원의 동시 등록은 서로 막지 않아 문의 수 한도를 넘길 수 있다(API "문의 등록 판정 순서" 6) |
+| 문의 삭제 vs 답변 | 삭제: `job_question` 일반 SELECT로 소유자 확인 → 답변이 없다는 조건의 DELETE. 답변: 공고 일반 SELECT로 당사자 판정 → `answer IS NULL` 조건의 `job_question` UPDATE → 0행이면 조건 없는 UPDATE(API "문의 답변 판정 순서" 3) | 답변이 먼저면 삭제는 지운 행이 0이라 INVALID_STATE. 삭제가 먼저면 답변은 두 UPDATE 모두 바꾼 행이 0이라 NOT_FOUND. 같은 문의의 첫 답변 둘이 겹치면 조건 UPDATE는 하나만 1행을 바꿔 알림은 한 건이다 |
+| 구직 글 등록 vs 등록·탈퇴 | 작성자 `member` FOR SHARE → 내 OPEN 구직 글 FOR UPDATE → (지났으면 CLOSED) → `seeker_post` INSERT. 탈퇴: 본인 `member` FOR UPDATE → … → OPEN 구직 글 FOR UPDATE → CLOSED → OFFERED 제안 일괄 취소(`job_offer` id 오름차순 FOR UPDATE). seeker 리스너도 `seeker_post` → `job_offer` 순서로 잠근다 | 같은 회원의 동시 등록은 OPEN 글이 없으면 서로 막지 않고 INSERT의 UNIQUE(open_key)에서 뒤 건이 앞 건 커밋을 기다렸다가 `DuplicateKeyException` → 409 DUPLICATE. 탈퇴가 먼저면 등록은 잠근 뒤 회원이 ACTIVE가 아니라 INVALID_STATE |
+| 구직 글 수정·마감 vs 관리자 내리기 | 수정·마감: `seeker_post` FOR UPDATE. 내리기: 처리 관리자 `member` FOR SHARE → `seeker_post` FOR UPDATE | 줄을 선다. 내리기가 먼저면 수정·마감은 OPEN이 아니라 INVALID_STATE |
+| 제안 보내기 | 구직 글 일반 SELECT(조회 가능 여부) → `job_post` FOR UPDATE(`lockOwnedForUpdate`) → 구인자·구직자 `member` FOR SHARE(id 오름차순) → `seeker_post` FOR SHARE → `member_block` FOR SHARE → 지원·제안 일반 SELECT → `job_offer` INSERT | 같은 공고의 제안·수락과 `job_post` 잠금으로 줄을 선다. 정지·차단이 먼저면 회원 상태(INVALID_STATE)나 BLOCKED, 구직 글 수정·마감이 먼저면 커밋된 값으로 판정한다(FOR SHARE가 기다린다) |
+| 다시 부르기 제안 보내기 | 담은 사이 일반 SELECT(`favorite_worker`) → `job_post` FOR UPDATE(`lockOwnedForUpdate`) → 구인자·작업자 `member` FOR SHARE(id 오름차순, 작업자 ACTIVE 확인) → `member_block` FOR SHARE → 지원·제안 일반 SELECT → `job_offer` INSERT | "제안 보내기"에서 구직 글 읽기·`seeker_post` FOR SHARE만 빠지고 나머지 순서·판정은 같다(E-43). 담은 사이는 구인자 자신의 행이라 일반 SELECT로 읽고, 그 뒤 빼기는 제안을 막지 않는다(제안 쓰기 시점의 행으로 충분하다) |
+| 다시 부르기 담기·빼기 | 담기: 구인자·작업자 `member` FOR SHARE(id 오름차순) → 지원 COMPLETED 일반 SELECT → `member_block` FOR SHARE(`MemberBlockPolicy`, 지원·제안과 같은 읽기) → `favorite_worker` INSERT. 빼기: id 일반 SELECT → id로 DELETE. 탈퇴 파기도 id를 모아 오름차순으로 한 행씩 DELETE | 담기는 정지·탈퇴·차단과 `member` 잠금으로 줄을 선다. 중복은 UNIQUE `(poster_id, worker_id)`가 막고 DuplicateKey를 409 DUPLICATE로 바꾼다. 빼기와 파기가 같은 행을 지울 때 모두 PK부터 잠가 교착하지 않는다(`(poster_id, worker_id)`나 `worker_id` 조건으로 지우면 서로 다른 보조 인덱스부터 잠근다) |
+| 제안 수락 vs 수락·철회·거절·공고 취소 | 제안 일반 SELECT(바뀌지 않는 `job_post_id`, `poster_id`, `worker_id`) → `job_post` FOR UPDATE(`lockForUpdate`) → 구인자·구직자 `member` FOR SHARE(id 오름차순) → 제안 일반 SELECT(OFFERED) → `job_application` INSERT → `job_application_date` INSERT → `work_schedule` INSERT(날짜 오름차순) → `job_offer` OFFERED 조건 UPDATE. 철회·거절: 제안 일반 SELECT → `job_post` FOR UPDATE → `job_offer` FOR UPDATE | 모두 `job_post` 잠금으로 줄을 선다. 같은 날짜의 자리가 1개일 때 그 날짜를 제안한 두 제안을 동시에 수락하면 뒤 건은 HEADCOUNT_FULL. 같은 구직자의 다른 공고 수락과는 지원 수락처럼 `UNIQUE (worker_id, work_date)`에서 SCHEDULE_CONFLICT |
+| 제안 수락 vs 정지·탈퇴·차단 | 수락: 위 순서. 정지·탈퇴·차단: 대상 `member` FOR UPDATE → APPLIED 지원 취소 → OFFERED 제안 일괄 취소("동시성"의 일괄 취소 규칙) | `member` 잠금으로 줄을 선다. 정지·차단이 먼저면 수락은 제안 상태(CANCELED)에서 INVALID_STATE. 수락이 먼저면 만든 ACCEPTED 지원은 유지된다(E-05, E-11) |
+| 모집 마감 배치의 제안 취소 | 대상 공고 id를 `job_post` 일반 SELECT로 구함 → OFFERED 제안 id 수집 → id 오름차순 한 문장으로 `job_offer` FOR UPDATE → OFFERED 재확인 → 한 문장으로 CANCELED(SYSTEM) | 대상 공고는 오늘 >= 첫 작업일이라 같은 제안의 수락은 날짜 판정에서 실패한다. 철회·거절과는 제안 행 잠금으로 줄을 선다 |
+| 재설정 요청 무시 | 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → `password_reset_requested_at` NOT NULL 확인 → NULL UPDATE, `member_history` INSERT | 같은 요청을 두 관리자가 동시에 처리하면 뒤 건은 앞 건이 커밋한 NULL을 읽고 INVALID_STATE다. 임시 비밀번호 발급과 탈퇴 처리와도 `member` 잠금으로 줄을 선다 |
+| 재설정 요청 접수 | 이메일로 찾은 회원 한 행만 FOR UPDATE로 잠그고 id로 UPDATE한다. 다른 행·테이블을 잠그지 않아 잠금 순서 문제가 없다 | 같은 회원의 동시 요청은 행 잠금으로 줄을 서고 뒤 시각이 남는다. 관리자 처리와 겹치면 먼저 커밋한 쪽 값 위에 뒤 건이 쓴다(발급 뒤 요청이면 다시 요청이 남는다) |
+| 임시 비밀번호 발급 | 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → USER·WITHDRAWN 아님 확인 → 비밀번호·실패 횟수·잠금·`password_reset_requested_at` UPDATE | 탈퇴 처리가 먼저면 INVALID_STATE. 본인의 비밀번호 변경과는 `member` 잠금으로 줄을 서고 뒤에 커밋한 쪽의 비밀번호가 남는다 |
+| 공통코드 수정 | `common_code` FOR UPDATE(대상 한 행) → 없는 코드·REPORT_REASON 확인 → 요청에 있는 필드만 합쳐 UPDATE | 같은 코드의 동시 수정은 잠금으로 줄을 선다. 뒤 건은 앞 건이 커밋한 값을 읽고 자기 요청의 필드만 바꾼다. 다른 필드를 고친 앞 건의 변경이 사라지지 않는다 |
+| 푸시 구독 저장 | 잠금 읽기 없이 `push_subscription` 업서트 → 구독 수 일반 SELECT → 5개를 넘은 만큼 DELETE(방금 저장한 endpoint 제외, `created_at`, `id` 오름차순) | 같은 endpoint의 동시 저장은 UNIQUE(endpoint)에서 줄을 서고 뒤 건의 키와 소유가 남는다. 같은 회원의 동시 저장은 잠시 5개를 넘을 수 있다 |
+| 탈퇴 파기 (`PURGE_WITHDRAWN`, 회원마다 한 트랜잭션) | 공고 id 일반 SELECT → 그 구인자의 `job_post`를 id 오름차순 FOR UPDATE → 대상 `member` FOR UPDATE(대상 조건 재확인) → `job_offer`, `job_question`, `seeker_post`를 id로 한 행씩 UPDATE, 나머지 UPDATE·DELETE | 관리자의 공고 내리기와는 `job_post` 잠금으로 줄을 선다. 두 실행이 겹치면 뒤 건은 `purged_at`이 채워져 대상이 아니다 |
+| 로그인 | 회원 일반 SELECT(잠금 없음)로 판정 → 첫 판정이 API 로그인 판정 3)~5)이면 같은 트랜잭션에서 대상 `member` FOR UPDATE로 다시 읽고 갱신("인증") | 잠그는 행은 `member` 하나다. 같은 회원의 동시 로그인은 FOR UPDATE에서 줄을 서서 횟수를 차례로 센다 |
+
+## 일 배치
+Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순서로 돈다. 매일 00:10에 어제 날짜로 시작한다. 끝나지 않았으면 00:40, 01:40, 02:40에 다시 시도한다. 관리자가 지난 날짜로 직접 실행할 수도 있다.
+
+대상을 상태로 고르므로 같은 날짜로 다시 돌려도 결과가 중복되지 않는다. 등급은 대상 전체를 다시 계산하고 결과가 같다. 처리 시간을 잰 결과는 [배치 지연](perf/batch-latency.md)에 있다.
+
+| 순서 | Step | 방식 | 내용 |
+|---|---|---|---|
+| 1 | `CLOSE_RECRUITING` 모집 마감 | Tasklet(공고 묶음마다 커밋) | 첫 작업일이 지난 OPEN 공고와, APPLIED 지원이나 OFFERED 제안이 남은 CLOSED 공고를 step 시작 때 한 번 읽는다. 공고마다 처리할 행 수(공고 1 + APPLIED 지원 + OFFERED 제안)를 함께 세고, id 오름차순으로 담아 합이 `CLOSE_RECRUITING_CHUNK_ROWS`를 넘기 전에 묶음을 끊는다. 공고 하나는 나누지 않아 혼자 상한을 넘는 공고는 단독 묶음이다. 묶음 하나가 트랜잭션 하나다. 그 안에서 `JobService#closeExpired`, `ApplicationService#cancelAppliedOfStartedJobs`(E-14), `JobOfferService#cancelOfferedOfStartedJobs`(E-26)를 차례로 부른다. 그래서 커밋된 묶음의 공고에는 APPLIED 지원이나 OFFERED 제안이 남지 않는다. 하나가 실패하면 그 묶음만 롤백되고 Step이 FAILED다. 앞 묶음은 커밋된 채 남고, 같은 사슬의 2번은 돌지 않는다. 다시 실행하면 남은 건만 처리한다 |
+| 2 | `EXPIRE_APPLICATIONS` 지원 응답 기한 취소 (E-31) | 청크 | reader는 `ApplicationService#findExpireTargets(targetDate)`가 돌려준 대상을 읽고 writer가 청크마다 `expireUnanswered(targets)`를 부른다. 1번이 첫 작업일이 지난 공고의 APPLIED 지원을 먼저 취소하므로 남은 지원만 본다. 청크 크기는 50이고 청크 하나가 트랜잭션 하나다. 잠금을 짧게 쥐어 지원 요청이 커넥션을 쥔 채 기다리는 시간을 줄인다. 청크 안에서 공고를 id 순으로 잠근 뒤 지원을 id 순으로 잠그고 다시 확인한다. 다른 트랜잭션이 잠근 공고는 기다리지 않고 그 지원을 이번 실행에서 뺀다(`SKIP LOCKED`). 빠진 지원은 다음 일 배치가 다시 대상으로 고른다. 그때 첫 작업일이 지났으면 1번이 알림 없이 취소한다(E-14). 취소와 알림은 같은 트랜잭션이다. 예외가 나면 그 청크만 롤백되고 Step이 FAILED다. 앞 청크는 커밋된 채 남고 다시 실행하면 남은 건만 처리한다. reader는 `saveState=false`라 재시작하면 대상 조회를 처음부터 한다 |
+| 3 | `AUTO_ATTENDANCE` 자동 출근 (E-01) | 청크 | `ApplicationService#findAutoAttendTargets(targetDate)`가 돌려준 지원 id를 읽어 writer가 청크마다 `autoAttend(ids, targetDate)`를 한 번 부른다. 청크 크기는 50건(`AUTO_ATTENDANCE_CHUNK_SIZE`)이고 청크 하나가 트랜잭션 하나다. 묶음의 공고를 모두 잠근 뒤 회원, 지원, 근무로 넘어간다. 한 건씩 돌며 다음 건의 `job_post`를 잠그면 `member` 뒤에 `job_post`를 잠그게 되어 잠금 순서("동시성")를 어긴다. reader는 `saveState=false`라 재시작하면 대상 조회를 처음부터 한다. skip 대상 예외가 나면 Spring Batch가 청크를 롤백하고 지원마다 새 트랜잭션으로 한 건씩 다시 처리한다. 다시 처리해도 예외가 난 지원만 건너뛴다. skip 대상이 아닌 예외가 나면 그 청크만 롤백되고 Step이 FAILED다. 앞 청크는 커밋된 채 남는다 |
+| 4 | `ATTENDANCE_NOTICE` 자동 출근 예정 알림 (E-19) | Tasklet | `ApplicationService#noticeAutoAttendance(targetDate)`. 마지막 작업일 + 2일 = targetDate인 지원만 보므로 같은 실행의 AUTO_ATTENDANCE 대상(마지막 작업일 + 3일 <= targetDate)과 겹치지 않는다 |
+| 5 | `COMPLETE_POSTS` 공고 완료 (E-03) | Tasklet(공고 묶음마다 커밋) | 마지막 작업일이 지났고 ACCEPTED 지원이 없는 CLOSED 공고 id를 step 시작 때 한 번 읽고 id 오름차순으로 묶음(`COMPLETE_POSTS_CHUNK_SIZE`)마다 `JobService#completeFinished`를 부른다. 묶음 하나가 트랜잭션 하나다. ACCEPTED 지원이 남은 공고는 잠그지 않는다. 잠근 뒤 상태, 날짜, ACCEPTED 0건을 다시 확인한다. `completed_at`에 처리 시각을 남긴다. 실패와 재실행은 1번과 같다 |
+| 6 | `GRADE` 등급 산정 | 청크 | 평소에는 지난 실행 뒤 실적이 바뀐 회원만 산정한다(증분). `GradeTargetPlanner`가 step을 시작할 때 대상을 정한다. 지난 GRADE가 없거나 실패했거나 회원을 건너뛰었거나, 기준일이 지난 기준일보다 뒤가 아니거나, 등급 정책이 바뀌었거나, 지난 기준일 뒤로 일요일이 지났으면 전체를 산정한다. 일요일 전체 산정은 증분 대상 밖에서 등급이 바뀐 회원 id를 WARN으로 남긴다. 전체 산정의 reader는 산정 대상 회원(REQUIREMENTS 3절 산정 기준)의 id를 `id > 마지막으로 읽은 id` 조건의 키셋 페이징으로 id 오름차순으로 읽는다. 페이지 크기는 청크 크기와 같은 500이다. reader는 `saveState=false`라 재시작하면 처음부터 다시 읽는다(재산정이 멱등이라 결과가 같다). writer는 step에서 등급 정책을 한 번 읽고, 청크마다 `GradeService#recalculateAll(memberIds, targetDate, policies)`를 부른다. 실적을 잠그지 않고 한 쿼리로 센 뒤, 계산한 등급이 현재와 다른 회원만 `WHERE id IN (...) ORDER BY id FOR UPDATE` 한 쿼리로 잠근다. 등급, 이력, 알림은 청크마다 모아 쓴다. 바뀌는 회원이 없는 청크는 `member`를 잠그지 않는다. 잠근 뒤 대상이 아니게 된 회원(`grade_locked_until`, 상태 변경)은 예외 없이 건너뛴 결과를 반환한다. 이것은 skip이 아니다. 청크 크기는 500이다. 한 청크가 `member` 여러 행을 FOR UPDATE로 잠그지만 id 오름차순으로만 잠그므로 잠금 순서 위반이 아니다. 잠금 예외가 나면 Spring Batch가 청크를 롤백하고 회원마다 새 트랜잭션으로 한 명씩 다시 처리한다. 다시 처리해도 잠금 예외가 난 회원만 건너뛴다 |
+| 7 | `STATS` 통계 집계 | Tasklet | `AdminStatsService#aggregate(targetDate)` |
+| 8 | `RESTORE_BLINDED` 임시 가림 복원 (E-33) | Tasklet | `JobService#restoreExpiredBlinds(targetDate)`, 이어서 `SeekerPostService#restoreExpiredBlinds(targetDate)`. 두 호출은 Tasklet Step 트랜잭션 하나에 참여한다. 앞 Step과 입력을 주고받지 않아 맨 뒤에 둔다. 대상은 `blinded_at`이 있고 HIDDEN이 아니며 검토 기한이 지난 글이라 다시 실행하면 남은 글만 처리한다 |
+| 9 | `REMIND_WORK` 작업 전날 알림 (E-35) | Tasklet | `ApplicationService#remindWork(targetDate)`가 작업일이 `targetDate + 2일`이고 실행일(`todayKst()`)보다 뒤인 날짜를 고른 ACCEPTED 지원(공고 OPEN·CLOSED)의 작업자에게 `NotificationService#notifyEach`로 WORK_REMINDER를 만든다. 대상 조회가 이미 같은 `dedupe_key`의 알림이 있는 지원을 빼서 재실행이 멱등이다. 작업일이 실행일 이하이면(과거 targetDate의 수동 재실행) 만들지 않는다. 반환값은 만든 알림 수다 |
+| 10 | `COLLECT_WEATHER` 예보 수집 (E-37) | Tasklet | `WeatherService#collect(todayKst())`. 대상 격자를 모으고 격자마다 `ForecastClient#fetch`로 받아 `weather_forecast`에 업서트한다. 마지막에 어제 이전 예보 행을 지운다. `readCount`는 상한으로 자른 뒤의 대상 격자 수, `writeCount`는 저장에 성공한 격자(이미 같은 발표가 있어 건너뛴 격자 포함) 수다. Step은 트랜잭션 없이 돌고(`PROPAGATION_NOT_SUPPORTED`) 격자마다 바로 커밋된다. 호출 실패(`ForecastException`)는 격자 단위로 건너뛰고 Step은 COMPLETED다. 연속 5번 실패하면 남은 격자를 부르지 않는다. 재실행은 같은 발표를 가진 격자를 부르지 않고 업서트가 행을 늘리지 않아 멱등이다 |
+| 11 | `ALERT_WEATHER` 날씨 경보 (E-38) | Tasklet | `WeatherService#alert(todayKst())`. 저장된 예보로 작업일마다 판정하고 이유가 있으면 구인자와 수락된 작업자에게 `notifyEach`로 WEATHER_ALERT를 만든다. 반환값은 만든 알림 수다. 이미 같은 `dedupe_key`의 알림이 있는 회원은 대상 조회에서 빠져 재실행이 멱등이다 |
+| 12 | `REENCRYPT_PHONE` 전화번호 재암호화 (PRV-01) | 청크 | reader는 `phone`이 NULL이 아니고 활성 버전 접두사(`v{활성 버전}:`)로 시작하지 않는 회원을 `id > 마지막으로 읽은 id` 키셋 페이징으로 id 오름차순 1,000건씩 읽는다(`saveState=false`, 암호화 TypeHandler를 쓰지 않는 원본 문자열). writer가 건마다 `UPDATE member SET phone = 새 암호문 WHERE id = ? AND phone = 읽은 원본`을 한다(본인·관리자의 동시 수정과 겹쳐도 새 값을 덮어쓰지 않는다. 바꾼 행이 0이면 건너뛴다). 평문은 그대로 암호화하고, 활성이 아닌 버전의 암호문은 그 버전 키로 복호화한 뒤 활성 버전으로 다시 쓴다. 목록에 없는 버전이면 예외로 Step이 FAILED다. 청크 크기 1,000은 `member` 행만 id 오름차순으로 잠근다. 예외로 처리 관리자 `member`를 먼저 잠그는 공고 내리기와는 관리자 id가 구인자나 ACCEPTED 작업자 id보다 크고 둘이 한 청크의 대상이면 교착할 수 있다. 대상이 남은 첫 이전과 키 교체 때만 생기고, 관리자 요청은 409 CONFLICT_RETRY, 또는 이 Step이 FAILED가 된다. 값은 유실되지 않고 다시 실행하면 남은 행만 처리하므로 받아들인다. skip은 없다 |
+| 13 | `REENCRYPT_HISTORY_PHONE` 변경 이력의 전화번호 재암호화 (PRV-01) | 청크 | 방식은 12번과 같다. reader는 `member_history.changes`의 `phone` before·after 중 하나라도 null이 아니고 활성 버전 접두사로 시작하지 않는 행을 id 키셋으로 1,000건씩 읽는다(JSON 원본 문자열). writer가 건마다 두 값을 활성 버전으로 바꿔 `UPDATE member_history SET changes = 새 값 WHERE id = ? AND changes = 읽은 원본`을 한다(사이에 탈퇴 처리가 값을 null로 지웠으면 0행이라 지운 번호를 되살리지 않는다). `member_history` 행만 id 오름차순으로 잠근다. skip은 없다 |
+| 14 | `PURGE_WITHDRAWN` 탈퇴 회원 파기 (PRV-04, E-39) | 청크 | `MemberService#findPurgeTargets(targetDate)`가 돌려준 회원 id를 읽어 writer가 `PurgeWithdrawnService#purge(memberId, targetDate)`(batch 패키지)를 부른다. 청크 크기는 1이라 회원 한 명이 트랜잭션 하나다. 한 회원의 순서는 (1) `JobService#lockPostsOfPoster`가 그 회원이 구인자인 공고를 id 오름차순 FOR UPDATE로 잠그고 id를 돌려준다. (2) `MemberService#lockForPurge`가 그 `member`를 FOR UPDATE로 잠그고 대상인지 다시 확인한다(아니면 여기서 끝낸다). (3) `JobOfferService`(구인자가 보낸 제안 `message`), `FavoriteWorkerService`(구인자·작업자 어느 쪽이든 담기 행 삭제), `JobService#clearPosts`(공고 내용·좌표·주소·사진 행, 공고 문의의 답변), `JobService#clearQuestionsOf`(쓴 문의 내용), `SeekerPostService`(구직 글 `intro`), `ReviewService`(평가 `comment`), `NotificationService`(알림 삭제), `PushSubscriptionService#deleteOf`(구독과 수신 설정 삭제)가 각자 도메인의 행을 바꾼다. (4) `MemberService#markPurged`가 `region_code`를 NULL로 하고 `purged_at`을 채운다. batch가 모든 도메인을 호출하고 반대 방향 호출은 없다. 잠금 순서("동시성")를 따르므로 건마다 나눈다. 저장 파일 삭제는 `AFTER_COMMIT`이다(사진 삭제와 같다). skip 대상은 `BusinessException`이고 한도는 100건이다. 같은 targetDate로 다시 돌리면 `purged_at`이 있는 회원은 대상이 아니다 |
+
+## 외부 알림
+알림을 만드는 트랜잭션이 발송 대기 행(outbox)을 함께 남긴다. 스케줄러가 30초마다 이 행을 읽어 Web Push로 보낸다. 업무 처리는 푸시 서비스의 상태에 영향을 받지 않는다.
+
+- 보내기 직전에 시도 횟수를 조건부 UPDATE로 늘린다. 성공한 쪽만 보내므로 서버가 여러 대여도 같은 시도를 두 번 보내지 않는다.
+- 일시 실패는 5번째 시도까지 다시 보낸다. 사라진 구독은 지운다.
+- 종료가 시작되면 보내던 알림까지만 처리한다. 잰 결과는 [푸시 보내기](perf/push-send.md)에 있다.
+
+## 설정값
+| 이름 | 값 | 적용 위치 |
+|---|---|---|
+| 외부 포트 | 호스트 80 → nginx 컨테이너 8080 | compose |
+| 외부 포트 (prod) | 호스트 443 → nginx 컨테이너 8443(TLS), 호스트 80 → 컨테이너 8080(ACME, `/healthz`, 나머지는 HTTPS로 301) | prod override `deploy/docker-compose.prod.yml`(이미지 태그, 443 publish, `deploy/nginx.prod.conf`·인증서·webroot 마운트), `deploy/nginx.prod.conf` |
+| TLS (prod) | Let's Encrypt 인증서. 컨테이너 `/etc/nginx/certs/fullchain.pem`, `/etc/nginx/certs/privkey.pem`(호스트 `deploy/certs/`). `ssl_protocols TLSv1.2 TLSv1.3` | `deploy/nginx.prod.conf` |
+| backend 포트 | 8080, 호스트에는 `127.0.0.1:8080` | compose, Spring |
+| 요청 전체 크기 | 10MB | nginx `client_max_body_size 10m`, Spring multipart `max-request-size 10MB` |
+| 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |
+| Tomcat `max-swallow-size` | 11MB (요청 한도보다 크게 둔다. 작으면 한도를 조금 넘는 요청에서 413 대신 연결이 끊긴다) | Spring |
+| 세션 유휴 만료 | 30분 | Spring `server.servlet.session.timeout` |
+| 세션 쿠키 | `JSESSIONID`, HttpOnly, SameSite=Lax, Path=/, Secure는 prod에서만 켠다. backend는 `X-Forwarded-Proto`를 해석하지 않아 요청이 HTTPS인지 모르므로 설정으로 켠다: 세션은 `server.servlet.session.cookie.secure`, `XSRF-TOKEN`은 `CookieCsrfTokenRepository#setCookieCustomizer`. 값은 설정 `farmlink.cookie-secure`(prod `true`, 그 밖 `false`) 하나에서 읽는다 | Spring |
+| CSRF | `csrf.csrfTokenRepository(repo)`와 `csrf.csrfTokenRequestHandler(handler)`로 설정한다. `repo`는 `CookieCsrfTokenRepository.withHttpOnlyFalse()`에 `setCookieCustomizer`를 적용한 것이다. `handler`는 `common/security`에 두는 SPA용 `CsrfTokenRequestHandler`다. `CsrfTokenRequestAttributeHandler`(평문)를 상속해 응답마다 토큰을 로드한다. 토큰은 XOR로 가리지 않는다. 그래서 `GET /api/auth/csrf` 본문의 `token`과 `XSRF-TOKEN` 쿠키 값이 같고 헤더에는 둘 중 어느 것을 넣어도 된다. `csrf.spa()`는 저장소를 새로 만들어 쿠키 설정을 덮을 수 있으므로 쓰지 않는다. 쿠키 `XSRF-TOKEN`(HttpOnly=false, SameSite=Lax, Path=/, Secure는 세션 쿠키와 같다), 헤더 `X-XSRF-TOKEN` | Spring, 프론트 |
+| 허용 Host | `farmlink.allowed-hosts` ← 환경 변수 `ALLOWED_HOSTS`(쉼표 구분). local·demo·e2e·test 기본값 `localhost,127.0.0.1`. 이 기본값은 base compose가 `ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}`로 컨테이너 환경에 넣고, Spring도 같은 값을 `farmlink.allowed-hosts`의 기본값으로 둔다. prod는 `${APP_DOMAIN}` 하나만이다. prod의 기동 실패는 override의 `${APP_DOMAIN:?}` 보간 실패를 말한다. Spring도 `farmlink.allowed-hosts`가 비면 프로필과 상관없이 방화벽 빈 생성에서 기동이 실패한다(compose 밖에서 띄울 때의 안전망). 포트는 비교하지 않는다. 항목은 호스트 이름만 적는다. `:`(포트)나 `/`가 든 항목이 있으면 모든 요청이 400이 되므로 같은 자리에서 기동이 실패한다. backend healthcheck는 컨테이너 환경 변수의 첫 값 `$${ALLOWED_HOSTS%%,*}`를 Host 헤더로 보낸다 | Spring, compose, compose healthcheck |
+| 목록 쿼리 DTO 문서화 | `springdoc.default-flat-param-object: true`. 컨트롤러가 `@Valid PageRequest`처럼 받은 복합 쿼리 DTO의 필드를 각각 쿼리 파라미터로 문서에 보인다(`@ParameterObject`를 따로 붙이지 않는다). 모든 복합 쿼리 DTO에 적용된다 | Spring(springdoc) |
+| 로그인 잠금 (P2) | 5회 연속 실패, 10분 | Spring |
+| 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAdminService`) |
+| 요청 ID | `X-Request-Id`는 `[A-Za-z0-9-]{1,64}`만 받는다. 없거나 형식이 다르면 UUID v4를 만든다(거절하지 않는다). 응답 헤더로 돌려준다. 필터는 `springSecurityFilterChain`보다 앞(가장 높은 우선순위)이다. 응답 헤더는 backend가 만든 응답에만 붙고 nginx·HTTP 파서가 만든 응답에는 없다. 필터는 ERROR·ASYNC 디스패치에서도 돈다. 처음 정한 값을 요청 속성에 두고 다시 디스패치될 때 그 값을 MDC에 다시 넣는다. MDC는 각 디스패치가 끝날 때 지운다 | Spring 필터 |
+| 로그 패턴 | `%d{ISO8601} %-5level [%X{requestId}] %logger{36} - %msg%n`, 모든 프로필 같음 | logback |
+| 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
+| 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
+| DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
+| nginx 연결 | 작업 프로세스 2개가 2,048개씩(`worker_connections`), 여는 파일 4,096개(`ulimits.nofile`), backend로 가는 연결 1,000개(`max_conns`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `deploy/nginx.prod.conf`를 만들 때도 `max_conns`와 `error_page`를 같게 둔다. `sndbuf`는 옮기지 않고 TLS에서 다시 재서 정한다 |
+| 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
+| 컨테이너 메모리 (prod) | mysql 800 MB, backend 896 MB, nginx 64 MB(2 GiB 인스턴스). backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
+| 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10) | Spring `@Scheduled` |
+| 일 배치 자동 재실행 | `farmlink.batch.retry-cron` = `0 40 0-2 * * *` (매일 00:40, 01:40, 02:40). test 프로필은 `-` | Spring `@Scheduled` |
+| 푸시 발송 주기 | `farmlink.push.poll-ms` = 30000 (고정 지연, 첫 실행도 기동 뒤 같은 시간을 기다린다). 50건씩 읽어 보낼 행이 없어질 때까지 이어서 처리한 뒤 쉰다. test 프로필은 86400000으로 두어 시험이 직접 부른다 | `PushOutboxSender`의 `@Scheduled(fixedDelayString)` (REQUIREMENTS E-35) |
+| 푸시 재시도 | 최대 5번째 시도, 시도 사이 1분·5분·30분·2시간(`farmlink.push.retry-minutes` = `1,5,30,120`). 푸시 보관 시간(TTL) 24시간 | `PushOutboxSender`, `WebPushChannel` |
+| 푸시 연속 실패 상한 | 알림 5건(결과가 나온 순서). 닿으면 그 주기를 끝내고 다음 주기는 1건만 확인한다 | `PushOutboxSender` |
+| 푸시 동시 발송 수 | `farmlink.push.concurrency` = 8. 서버 한 대의 값이다. 커넥션 풀 10개보다 작게 둔다. 1보다 작으면 기동하지 않는다 | `PushOutboxSender` |
+| 푸시 `Retry-After` | 1시간까지 따른다. 429에 없으면 60초 | `WebPushChannel`이 읽고 `PushOutboxSender`가 쉰다 |
+| 푸시 일 배치 알림 발송 시각 | `farmlink.push.batch-send-hour` = 9 (KST 09:00) | `NotificationService`가 outbox의 `send_after`를 정할 때 (REQUIREMENTS E-35) |
+| 푸시 endpoint 허용 호스트 | `farmlink.push.allowed-hosts` = `fcm.googleapis.com, web.push.apple.com, updates.push.services.mozilla.com, push.services.mozilla.com, notify.windows.com`. 적힌 호스트와 그 하위 도메인만 받는다 | `PushSubscriptionService` (REQUIREMENTS E-36) |
+| 푸시 채널 | prod만 `WebPushChannel`, local·demo·e2e·test는 `RecordingPushChannel`(최근 100건만 쌓는다) | 프로필별 빈 |
+| 푸시 요청 시간 제한 | 연결 3초, 응답 5초, 리다이렉트 안 따름 | `WebPushChannel` |
+| 스케줄러 스레드 | `spring.task.scheduling.pool.size` = 2. 푸시 발송이 일 배치 시작을 막지 않게 한다 | `application.yml` |
+| 날씨 호출 시간 제한 | 연결 3초, 읽기 5초. 한 쪽은 본문까지 합쳐 8초(`farmlink.weather.connect-timeout-ms` = 3000, `read-timeout-ms` = 5000) | `KmaForecastClient` |
+| 날씨 API 주소 | `farmlink.weather.base-url` = `https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0` | `KmaForecastClient` |
+| 날씨 한 실행 격자 상한 | `farmlink.weather.max-grids` = 1000 | `WeatherService#collect` (REQUIREMENTS E-37) |
+| 날씨 연속 실패 상한 | 5번. 넘으면 그 실행에서 더 부르지 않는다 | `WeatherService#collect` |
+| 날씨 예보 클라이언트 | prod만 `KmaForecastClient`, local·demo·e2e·test는 `FakeForecastClient`이고 `farmlink.weather.service-key`는 `fake`다 | 프로필별 빈 |
+| 전화번호 암호화 (PRV-01) | AES-256-GCM, IV 12바이트(값마다 `SecureRandom`), 태그 128비트. 저장 형식 `v{버전}:{base64(IV + 암호문 + 태그)}`. 키 목록 `farmlink.privacy.keys` ← 환경 변수 `PRIVACY_ENCRYPTION_KEYS`(`버전=base64(32바이트)`를 쉼표로 이은 목록, 예 `1=...,2=...`), 활성 버전 `farmlink.privacy.active-key-version` ← `PRIVACY_ACTIVE_KEY_VERSION`. 활성 버전의 키가 목록에 없거나 키 길이가 32바이트가 아니면 기동이 실패한다. 재암호화 한 번의 건수 1,000 | Spring(`PhoneCipher`, `common/privacy`) |
+| 탈퇴 회원 파기 (PRV-04) | 보관 30일 = REQUIREMENTS 6절 "탈퇴 회원 보관 기간". 파기 대상 목록은 REQUIREMENTS E-39 | Spring(`PURGE_WITHDRAWN`) |
+| 시간대 | JVM `-Duser.timezone=Asia/Seoul`(컨테이너, 테스트, bootRun), MySQL `--default-time-zone=+09:00`, Jackson Asia/Seoul, JDBC `connectionTimeZone=Asia/Seoul`(환경 변수 `DB_URL`). 테스트 MySQL도 compose와 같은 문자셋(utf8mb4)·정렬(utf8mb4_0900_ai_ci)·시간대 | JVM, MySQL |
+| 카카오 지도 키 (JOB-08) | 프론트가 쓰는 카카오 JavaScript 키다. Vite 환경 변수 `VITE_KAKAO_MAP_KEY`로 빌드 때 번들에 들어간다(`import.meta.env.VITE_KAKAO_MAP_KEY`). 저장소에 올리지 않는다. 사람이 Kakao Developers에서 앱을 만들어 JavaScript 키를 발급하고 "앱 > 플랫폼 키 > JavaScript 키"의 "JavaScript SDK 도메인"에 `http://localhost`(compose), `http://localhost:5173`(Vite 개발 서버)과 배포 도메인(`https://${APP_DOMAIN}`)을 등록하고, "카카오맵 > 사용 설정"을 ON으로 한다(2024-12-01 뒤에 만든 앱은 이 설정이 없으면 지도 API를 거절한다). 도메인이 등록되지 않으면 SDK가 거절한다. SDK는 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&libraries=services&autoload=false`로 지도 화면에 처음 들어갈 때 불러온다. 키가 비어 있어도 앱은 뜨고 지도 화면만 SDK 오류 안내를 보인다 | 프론트 빌드(Dockerfile `ARG`), compose `build.args`, CI 이미지 빌드, Vite 개발 서버(`frontend/.env.local`) |
+| CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
+
+## 품질 검사
+GitHub Actions가 PR마다 아래를 돌린다.
+
+| 검사 | 도구 |
+|---|---|
+| 백엔드 테스트 | JUnit 5, Testcontainers(MySQL 8.4) |
+| 구조 규칙 | ArchUnit |
+| 프론트 테스트, 형식, 타입 | Vitest, ESLint, Prettier, tsc |
+| E2E | Playwright. Compose로 띄운 전체 구성에서 돈다 |
+| 요구사항 추적 | 필수 요구사항마다 ID를 적은 테스트가 있는지 검사한다 |
