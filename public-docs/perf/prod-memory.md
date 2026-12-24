@@ -92,7 +92,7 @@
 | 다른 스레드가 데이터 쪽을 함께 씀 | 1,235 / 1,189 | 12.27 / 12.76 | 17.9 / 20.0 | 27.6 / 24.3 |
 
 - 50 ms를 넘은 fsync는 없다. 로컬 OrbStack 볼륨에서는 같은 측정의 최대가 352 ms와 473 ms였다([묶음 쓰기](batch-locked-writes.md)).
-- 측정 직후 `free -m`의 available은 663 MB다. 컨테이너는 MySQL 454 MB, backend 243 MB, nginx 9 MB를 썼다.
+- 측정 직후 `free -m`의 available은 663 MiB다. 컨테이너는 MySQL 453.9 MiB, backend 242.7 MiB, nginx 9.1 MiB를 썼다.
 
 ## 한계
 - "운영 디스크의 fsync"를 뺀 값은 로컬 한 기계에서 쟀다. 운영 인스턴스에서는 부하를 주지 않았다.
