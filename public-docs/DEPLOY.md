@@ -55,6 +55,8 @@ backend 8080은 서버의 `127.0.0.1`에만 열리고 MySQL은 호스트에 열�
 **암호화 키를 잃으면 전화번호를 복구할 수 없다.** 키는 DB 백업과 다른 곳에 보관한다. 운영을 시작한 뒤에는 값을 덮어쓰지 않는다. 키를 바꿀 때는 `1=<기존>,2=<새 키>`로 더하고 활성 버전을 `2`로 올린다. 일 배치가 옛 값을 새 키로 바꾼다.
 
 ## 첫 배포
+이미지는 `main`에 머지할 때 CI의 `images` job이 40자 git sha 태그로 GHCR에 올린다. 배포할 커밋의 이 job이 성공했는지 먼저 확인한다. 이미지는 x86_64용이라 ARM 인스턴스(t4g 등)에서는 뜨지 않는다. 처음 올라간 패키지가 private이면 GitHub의 패키지 설정에서 `farmlink-backend`와 `farmlink-frontend`를 public으로 바꾼다.
+
 서버에 Docker와 Compose 플러그인, certbot을 설치하고 저장소를 받는다. 아래 명령은 저장소 루트에서 실행한다.
 
 1. `deploy/prod.env`를 만들고 채운다. `chmod 600 deploy/prod.env`로 다른 사용자가 읽지 못하게 한다.
@@ -166,7 +168,7 @@ dc up -d --no-build --wait
 | 증상 | 확인할 것 |
 |---|---|
 | Compose가 `APP_DOMAIN is required`로 멈춘다 | `--env-file deploy/prod.env`를 썼는지, 값이 비지 않았는지 |
-| 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지 |
+| 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지. 머지가 잇달으면 앞 커밋의 CI가 취소되어 이미지가 없을 수 있다 |
 | nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
