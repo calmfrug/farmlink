@@ -209,6 +209,27 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-07] 관리자가 등록할 비밀번호의 해시를 만드는 사이 같은 이메일이 먼저 쓰이면 409 DUPLICATE이고 그 이메일의 회원은 한 명이다")
+  void adminCreateAfterDuplicate() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    jdbc.update("UPDATE member SET email = 'before-hashing@farm.com' WHERE id = ?", memberId);
+    doAnswer(
+            invocation -> {
+              jdbc.update("UPDATE member SET email = ? WHERE id = ?", EMAIL, memberId);
+              return invocation.callRealMethod();
+            })
+        .when(passwordEncoder)
+        .encode(any());
+
+    send(post("/api/admin/members"), adminCreateBody(), admin)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE"));
+
+    assertThat(jdbc.queryForList("SELECT id FROM member WHERE email = ?", Long.class, EMAIL))
+        .containsExactly(memberId);
+  }
+
+  @Test
   @DisplayName("[MEM-11] 임시 비밀번호 발급은 비밀번호 해시를 트랜잭션 밖에서 만든다")
   void temporaryPasswordHashesOutsideTransaction() throws Exception {
     MockHttpSession admin = loginAsAdmin();

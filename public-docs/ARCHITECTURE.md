@@ -237,7 +237,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분 | Spring |
 | 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 2초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
 | 비밀번호를 계산하는 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴. IP마다 초당 1번, 한꺼번에 21번까지. 네 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
-| 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAdminService`) |
+| 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 요청 ID | `X-Request-Id`는 `[A-Za-z0-9-]{1,64}`만 받는다. 없거나 형식이 다르면 UUID v4를 만든다(거절하지 않는다). 응답 헤더로 돌려준다. 필터는 `springSecurityFilterChain`보다 앞(가장 높은 우선순위)이다. 응답 헤더는 backend가 만든 응답에만 붙고 nginx·HTTP 파서가 만든 응답에는 없다. 필터는 ERROR·ASYNC 디스패치에서도 돈다. 처음 정한 값을 요청 속성에 두고 다시 디스패치될 때 그 값을 MDC에 다시 넣는다. MDC는 각 디스패치가 끝날 때 지운다 | Spring 필터 |
 | 로그 패턴 | `%d{ISO8601} %-5level [%X{requestId}] %logger{36} - %msg%n`, 모든 프로필 같음 | logback |
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
