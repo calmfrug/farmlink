@@ -24,6 +24,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.io.IOException;
+import java.sql.SQLTransientConnectionException;
 import java.util.List;
 import org.apache.catalina.connector.ClientAbortException;
 import org.junit.jupiter.api.DisplayName;
@@ -413,6 +414,35 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("처리하지 못한 예외는 원인 예외까지 종류와 코드 위치를 로그에 남기고 메시지는 남기지 않는다")
+  void unhandledLogsLocationWithoutMessage(CapturedOutput output) throws Exception {
+    mockMvc
+        .perform(get("/__probe__/unhandled"))
+        .andExpect(status().isInternalServerError())
+        .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+
+    assertThat(output.getAll())
+        .contains("처리하지 못한 예외 java.lang.IllegalStateException")
+        .contains("Caused by: java.lang.IllegalArgumentException")
+        .contains("GlobalExceptionHandlerTest$Probe.unhandled(GlobalExceptionHandlerTest.java:")
+        .contains("GlobalExceptionHandlerTest$Probe.parsePhone(GlobalExceptionHandlerTest.java:")
+        .doesNotContain("010-1234-5678");
+  }
+
+  @Test
+  @DisplayName("DB 커넥션을 얻지 못한 예외는 종류만 한 줄로 남긴다")
+  void connectionFailureLogsOneLine(CapturedOutput output) throws Exception {
+    mockMvc
+        .perform(get("/__probe__/no-connection"))
+        .andExpect(status().isServiceUnavailable())
+        .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"));
+
+    assertThat(output.getAll())
+        .contains("DB 커넥션을 얻지 못했습니다. type=java.lang.IllegalStateException")
+        .doesNotContain("GlobalExceptionHandlerTest$Probe.noConnection(");
+  }
+
+  @Test
   @DisplayName("AsyncRequestNotUsableException(연결 끊김)은 처리하지 못한 예외 로그를 남기지 않는다")
   void asyncAbortNotLogged(CapturedOutput output) throws Exception {
     MvcResult result = mockMvc.perform(get("/__probe__/abort-async")).andReturn();
@@ -517,6 +547,24 @@ class GlobalExceptionHandlerTest extends IntegrationTestBase {
 
     @GetMapping("/__probe__/broken-path")
     void brokenPath(@PathVariable("nothing") String nothing) {}
+
+    @GetMapping("/__probe__/unhandled")
+    void unhandled() {
+      try {
+        parsePhone("010-1234-5678");
+      } catch (IllegalArgumentException e) {
+        throw new IllegalStateException("저장 실패 010-1234-5678", e);
+      }
+    }
+
+    private void parsePhone(String phone) {
+      throw new IllegalArgumentException("잘못된 번호 " + phone);
+    }
+
+    @GetMapping("/__probe__/no-connection")
+    void noConnection() {
+      throw new IllegalStateException(new SQLTransientConnectionException("timeout"));
+    }
 
     @GetMapping("/__probe__/abort-async")
     void abortAsync() throws Exception {
