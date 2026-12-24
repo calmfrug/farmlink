@@ -7,13 +7,16 @@ Before=docker.service
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-# DNAT 조건은 밖에서 공개 포트로 들어온 연결만 고른다. 없으면 nginx가 backend로 여는 연결도 센다.
-Environment="RULE=-p tcp --syn -m conntrack --ctstate DNAT --ctdir ORIGINAL -m connlimit --connlimit-above 100 --connlimit-mask 32 -j DROP"
 # 앞의 -는 실패를 넘긴다. 체인이 이미 있거나 지울 규칙이 없을 때다.
 ExecStartPre=-/usr/sbin/iptables -w -N DOCKER-USER
-ExecStartPre=-/usr/sbin/iptables -w -D DOCKER-USER $RULE
-ExecStart=/usr/sbin/iptables -w -I DOCKER-USER $RULE
-ExecStop=/usr/sbin/iptables -w -D DOCKER-USER $RULE
+ExecStartPre=-/usr/sbin/iptables -w -N FARMLINK-CONNLIMIT
+# 전용 체인을 비우고 다시 채운다. 숫자를 바꿔 다시 시작해도 옛 규칙이 남지 않는다.
+ExecStartPre=/usr/sbin/iptables -w -F FARMLINK-CONNLIMIT
+# DNAT 조건은 밖에서 공개 포트로 들어온 연결만 고른다. 없으면 nginx가 backend로 여는 연결도 센다.
+ExecStart=/usr/sbin/iptables -w -A FARMLINK-CONNLIMIT -p tcp --syn -m conntrack --ctstate DNAT --ctdir ORIGINAL -m connlimit --connlimit-above 100 --connlimit-mask 32 -j DROP
+ExecStart=-/usr/sbin/iptables -w -D DOCKER-USER -j FARMLINK-CONNLIMIT
+ExecStart=/usr/sbin/iptables -w -I DOCKER-USER -j FARMLINK-CONNLIMIT
+ExecStop=/usr/sbin/iptables -w -F FARMLINK-CONNLIMIT
 
 [Install]
 WantedBy=multi-user.target

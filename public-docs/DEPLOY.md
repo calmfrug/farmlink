@@ -34,12 +34,12 @@ sudo install -m 0644 deploy/farmlink-connlimit.service /etc/systemd/system/
 sudo systemctl daemon-reload
 sudo systemctl enable farmlink-connlimit
 sudo systemctl restart farmlink-connlimit
-sudo iptables -nvL DOCKER-USER
+sudo iptables -nvL FARMLINK-CONNLIMIT
 ```
 
 마지막 명령에 `#conn src/32 > 100`이 보이면 들어간 것이다. 규칙은 Docker보다 먼저 들어가서 재부팅하거나 Docker를 다시 시작해도 남는다. 서비스 파일이 바뀐 버전을 배포할 때는 위 명령을 다시 실행한다.
 
-- Docker가 공개한 포트는 `ufw`나 `INPUT` 규칙을 지나지 않는다. 그래서 Docker가 사용자 규칙용으로 두는 `DOCKER-USER`에 넣는다.
+- Docker가 공개한 포트는 `ufw`나 `INPUT` 규칙을 지나지 않는다. 그래서 Docker가 사용자 규칙용으로 두는 `DOCKER-USER`에서 전용 체인 `FARMLINK-CONNLIMIT`을 부른다.
 - IPv4만 센다. 서버에 IPv6 주소를 붙이면 `ip6tables` 규칙도 넣어야 한다.
 - 한 공인 IP를 함께 쓰는 회사나 통신사의 이용자는 100개를 나눠 쓴다. 브라우저 하나가 보통 6개까지 연다.
 
@@ -191,6 +191,6 @@ dc up -d --no-build --wait
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
-| 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL DOCKER-USER`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |
+| 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |
 | 인증서 발급이 실패한다 | DuckDNS가 서버 IP를 가리키는지, 80 포트가 열렸는지 |
 | MySQL 비밀번호를 바꿨는데 접속이 안 된다 | 비밀번호는 볼륨을 처음 만들 때만 적용된다. DB 안에서 바꾼다 |
