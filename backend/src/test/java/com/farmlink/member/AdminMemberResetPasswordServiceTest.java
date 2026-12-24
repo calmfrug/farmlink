@@ -1,6 +1,5 @@
 package com.farmlink.member;
 
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -14,7 +13,6 @@ import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberPasswordResetEvent;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
-import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
@@ -28,7 +26,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.json.JsonMapper;
 
 class AdminMemberResetPasswordServiceTest {
@@ -42,12 +39,10 @@ class AdminMemberResetPasswordServiceTest {
 
   private final MemberMapper mapper = mock(MemberMapper.class);
   private final MemberHistoryMapper historyMapper = mock(MemberHistoryMapper.class);
-  private final PasswordEncoder passwordEncoder = mock(PasswordEncoder.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final CommonCodeService commonCodeService = mock(CommonCodeService.class);
   private final MemberService memberService =
-      new MemberService(
-          mapper, historyMapper, commonCodeService, passwordEncoder, FIXED, List.of(), events);
+      new MemberService(mapper, historyMapper, commonCodeService, FIXED, List.of(), events);
   private final MemberAdminService service =
       new MemberAdminService(
           mapper,
@@ -67,15 +62,12 @@ class AdminMemberResetPasswordServiceTest {
         .thenReturn(new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE));
     when(mapper.lockRowForShare(ADMIN_ID))
         .thenReturn(new MemberLock(ADMIN_ID, MemberType.ADMIN, MemberStatus.ACTIVE));
-    when(passwordEncoder.encode(anyString())).thenReturn("hashed");
 
-    TemporaryPassword result =
-        service.resetPassword(TARGET_ID, new ReasonRequest(REASON), ADMIN_ID);
+    service.resetPassword(TARGET_ID, "hashed", new ReasonRequest(REASON), ADMIN_ID);
 
-    InOrder order = inOrder(mapper, passwordEncoder, historyMapper, events);
+    InOrder order = inOrder(mapper, historyMapper, events);
     order.verify(mapper).lockRowForShare(ADMIN_ID);
     order.verify(mapper).lockRowForUpdate(TARGET_ID);
-    order.verify(passwordEncoder).encode(result.temporaryPassword());
     order.verify(mapper).resetPassword(TARGET_ID, "hashed", NOW);
     order
         .verify(historyMapper)

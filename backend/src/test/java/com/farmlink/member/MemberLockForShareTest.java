@@ -20,7 +20,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 class MemberLockForShareTest {
 
@@ -33,7 +32,6 @@ class MemberLockForShareTest {
           mapper,
           mock(MemberHistoryMapper.class),
           mock(CommonCodeService.class),
-          mock(PasswordEncoder.class),
           Clock.systemUTC(),
           List.of(),
           event -> {});

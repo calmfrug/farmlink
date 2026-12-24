@@ -37,6 +37,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
 
   private static final String EMAIL = "hashing@farm.com";
+  private static final String ADMIN_EMAIL = "hashing-admin@farm.com";
   private static final String WRONG_PASSWORD = "wrong1234";
   private static final String LOGIN = "/api/auth/login";
   private static final String CHANGE = "/api/members/me/password";
@@ -59,7 +60,10 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
-    jdbc.update("DELETE FROM member WHERE email = ? OR id = ?", EMAIL, memberId);
+    jdbc.update(
+        "DELETE FROM member_history WHERE admin_id IN (SELECT id FROM member WHERE email = ?)",
+        ADMIN_EMAIL);
+    jdbc.update("DELETE FROM member WHERE email IN (?, ?) OR id = ?", EMAIL, ADMIN_EMAIL, memberId);
   }
 
   @Test
@@ -179,6 +183,92 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
     assertThat(hashedInTransaction).containsExactly(false);
   }
 
+  @Test
+  @DisplayName("[MEM-07] 관리자의 회원 등록은 비밀번호 해시를 트랜잭션 밖에서 만든다")
+  void adminCreateHashesOutsideTransaction() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    jdbc.update("DELETE FROM member WHERE id = ?", memberId);
+    recordTransactionWhileHashing();
+
+    send(post("/api/admin/members"), adminCreateBody(), admin).andExpect(status().isCreated());
+
+    assertThat(hashedInTransaction).containsExactly(false);
+  }
+
+  @Test
+  @DisplayName("[MEM-07] 관리자가 이미 있는 이메일로 등록하면 409 DUPLICATE이고 비밀번호 해시를 만들지 않는다")
+  void duplicateAdminCreateDoesNotHash() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    recordTransactionWhileHashing();
+
+    send(post("/api/admin/members"), adminCreateBody(), admin)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE"));
+
+    assertThat(hashedInTransaction).isEmpty();
+  }
+
+  @Test
+  @DisplayName("[MEM-07] 관리자가 등록할 비밀번호의 해시를 만드는 사이 같은 이메일이 먼저 쓰이면 409 DUPLICATE이고 그 이메일의 회원은 한 명이다")
+  void adminCreateAfterDuplicate() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    jdbc.update("UPDATE member SET email = 'before-hashing@farm.com' WHERE id = ?", memberId);
+    doAnswer(
+            invocation -> {
+              jdbc.update("UPDATE member SET email = ? WHERE id = ?", EMAIL, memberId);
+              return invocation.callRealMethod();
+            })
+        .when(passwordEncoder)
+        .encode(any());
+
+    send(post("/api/admin/members"), adminCreateBody(), admin)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE"));
+
+    assertThat(jdbc.queryForList("SELECT id FROM member WHERE email = ?", Long.class, EMAIL))
+        .containsExactly(memberId);
+  }
+
+  @Test
+  @DisplayName("[MEM-11] 임시 비밀번호 발급은 비밀번호 해시를 트랜잭션 밖에서 만든다")
+  void temporaryPasswordHashesOutsideTransaction() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    recordTransactionWhileHashing();
+
+    send(
+            post("/api/admin/members/" + memberId + "/reset-password"),
+            "{\"reason\":\"전화로 요청함\"}",
+            admin)
+        .andExpect(status().isOk());
+
+    assertThat(hashedInTransaction).containsExactly(false);
+  }
+
+  @Test
+  @DisplayName("[MEM-11] 임시 비밀번호의 해시를 만드는 사이 회원이 탈퇴하면 409 INVALID_STATE이고 비밀번호는 그대로다")
+  void temporaryPasswordAfterWithdrawal() throws Exception {
+    MockHttpSession admin = loginAsAdmin();
+    Object before = member().get("password");
+    doAnswer(
+            invocation -> {
+              jdbc.update(
+                  "UPDATE member SET status = 'WITHDRAWN', withdrawn_at = NOW() WHERE id = ?",
+                  memberId);
+              return invocation.callRealMethod();
+            })
+        .when(passwordEncoder)
+        .encode(any());
+
+    send(
+            post("/api/admin/members/" + memberId + "/reset-password"),
+            "{\"reason\":\"전화로 요청함\"}",
+            admin)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(member()).containsEntry("password", before);
+  }
+
   private static ResultActions expectPasswordChanged(ResultActions result) throws Exception {
     result.andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CONFLICT_RETRY"));
     DeadlockWatch.clear();
@@ -215,9 +305,18 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
         .encode(any());
   }
 
+  private MockHttpSession loginAsAdmin() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
+    return login(ADMIN_EMAIL);
+  }
+
   private MockHttpSession login() throws Exception {
+    return login(EMAIL);
+  }
+
+  private MockHttpSession login(String email) throws Exception {
     return (MockHttpSession)
-        send(post(LOGIN), loginBody(PASSWORD), new MockHttpSession())
+        send(post(LOGIN), loginBody(email, PASSWORD), new MockHttpSession())
             .andExpect(status().isOk())
             .andReturn()
             .getRequest()
@@ -239,8 +338,20 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
         .formatted(EMAIL);
   }
 
+  private static String adminCreateBody() {
+    return """
+    {"email":"%s","password":"farm1234","name":"김농부","phone":"010-1234-5678",
+     "memberType":"USER","reason":"오프라인 신청"}
+    """
+        .formatted(EMAIL);
+  }
+
   private static String loginBody(String password) {
-    return "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(EMAIL, password);
+    return loginBody(EMAIL, password);
+  }
+
+  private static String loginBody(String email, String password) {
+    return "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password);
   }
 
   private Map<String, Object> member() {

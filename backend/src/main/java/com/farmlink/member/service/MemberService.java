@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.TreeSet;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,7 +48,6 @@ public class MemberService {
   private final MemberMapper mapper;
   private final MemberHistoryMapper historyMapper;
   private final CommonCodeService commonCodeService;
-  private final PasswordEncoder passwordEncoder;
   private final Clock clock;
   private final List<WithdrawalGuard> withdrawalGuards;
   private final ApplicationEventPublisher events;
@@ -58,22 +56,20 @@ public class MemberService {
       MemberMapper mapper,
       MemberHistoryMapper historyMapper,
       CommonCodeService commonCodeService,
-      PasswordEncoder passwordEncoder,
       Clock clock,
       List<WithdrawalGuard> withdrawalGuards,
       ApplicationEventPublisher events) {
     this.mapper = mapper;
     this.historyMapper = historyMapper;
     this.commonCodeService = commonCodeService;
-    this.passwordEncoder = passwordEncoder;
     this.clock = clock;
     this.withdrawalGuards = List.copyOf(withdrawalGuards);
     this.events = events;
   }
 
   @Transactional(readOnly = true)
-  public void precheckSignup(SignupRequest request) {
-    requireRegistrable(request.email(), request.regionCode());
+  public void precheckRegistration(String email, String regionCode) {
+    requireRegistrable(email, regionCode);
   }
 
   @Transactional
@@ -97,15 +93,13 @@ public class MemberService {
   Member register(
       MemberType memberType,
       String email,
-      String rawPassword,
+      String passwordHash,
       String name,
       String phone,
       String regionCode,
       LocalDateTime now) {
     requireRegistrable(email, regionCode);
-    return insert(
-        Member.create(
-            memberType, email, passwordEncoder.encode(rawPassword), name, phone, regionCode, now));
+    return insert(Member.create(memberType, email, passwordHash, name, phone, regionCode, now));
   }
 
   private void requireRegistrable(String email, String regionCode) {
@@ -208,10 +202,6 @@ public class MemberService {
     if (lock.memberType() == MemberType.USER && lock.status() != MemberStatus.WITHDRAWN) {
       mapper.requestPasswordReset(id, now());
     }
-  }
-
-  void resetPassword(Long memberId, String rawPassword, LocalDateTime now) {
-    mapper.resetPassword(memberId, passwordEncoder.encode(rawPassword), now);
   }
 
   void deidentify(Long memberId) {

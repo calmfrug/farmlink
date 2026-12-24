@@ -17,7 +17,7 @@ flowchart LR
 - backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
 
 ## 엣지의 역할
-nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입의 IP별 요청 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
+nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴의 IP별 요청 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
 
 - 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
 - `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
@@ -30,7 +30,7 @@ nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크�
 |---|---|---|---|
 | 평문 HTTP 접근 (prod만) | 엣지(nginx) | 301 → `https://$host$request_uri` (ACME·`/healthz` 제외) | `deploy/nginx.prod.conf` |
 | 요청 전체 크기 초과 | 엣지(nginx) | 413 PAYLOAD_TOO_LARGE | `client_max_body_size` |
-| 한 IP의 로그인·가입이 요청 제한을 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_req` |
+| 한 IP의 로그인·가입·비밀번호 변경·탈퇴가 요청 제한을 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_req` |
 | 비밀번호 해시 계산이 밀림 | 서비스 | 503 SERVICE_UNAVAILABLE | `PasswordHasher` |
 | backend 무응답, backend로 가는 연결 100개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
 | 경로 정규화, 이상 경로(`;`, 인코딩된 `\`·`.`·`%`, `..`, `//`, 비출력 문자), 허용하지 않는 HTTP 메서드 이름 | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall` + `RequestRejectedHandler` |
@@ -147,7 +147,7 @@ sequenceDiagram
 | 모집 마감 배치의 제안 취소 | 대상 공고 id를 `job_post` 일반 SELECT로 구함 → OFFERED 제안 id 수집 → id 오름차순 한 문장으로 `job_offer` FOR UPDATE → OFFERED 재확인 → 한 문장으로 CANCELED(SYSTEM) | 대상 공고는 오늘 >= 첫 작업일이라 같은 제안의 수락은 날짜 판정에서 실패한다. 철회·거절과는 제안 행 잠금으로 줄을 선다 |
 | 재설정 요청 무시 | 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → `password_reset_requested_at` NOT NULL 확인 → NULL UPDATE, `member_history` INSERT | 같은 요청을 두 관리자가 동시에 처리하면 뒤 건은 앞 건이 커밋한 NULL을 읽고 INVALID_STATE다. 임시 비밀번호 발급과 탈퇴 처리와도 `member` 잠금으로 줄을 선다 |
 | 재설정 요청 접수 | 이메일로 찾은 회원 한 행만 FOR UPDATE로 잠그고 id로 UPDATE한다. 다른 행·테이블을 잠그지 않아 잠금 순서 문제가 없다 | 같은 회원의 동시 요청은 행 잠금으로 줄을 서고 뒤 시각이 남는다. 관리자 처리와 겹치면 먼저 커밋한 쪽 값 위에 뒤 건이 쓴다(발급 뒤 요청이면 다시 요청이 남는다) |
-| 임시 비밀번호 발급 | 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → USER·WITHDRAWN 아님 확인 → 비밀번호·실패 횟수·잠금·`password_reset_requested_at` UPDATE | 탈퇴 처리가 먼저면 INVALID_STATE. 본인의 비밀번호 변경과는 `member` 잠금으로 줄을 선다. 어느 쪽이 먼저 커밋해도 임시 비밀번호가 남는다. 발급이 먼저면 본인 변경은 409 CONFLICT_RETRY다 |
+| 임시 비밀번호 발급 | 트랜잭션 밖에서 새 해시를 만든다 → 트랜잭션을 열어 대상 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`) → USER·WITHDRAWN 아님 확인 → 비밀번호·실패 횟수·잠금·`password_reset_requested_at` UPDATE | 탈퇴 처리가 먼저면 INVALID_STATE. 본인의 비밀번호 변경과는 `member` 잠금으로 줄을 선다. 어느 쪽이 먼저 커밋해도 임시 비밀번호가 남는다. 발급이 먼저면 본인 변경은 409 CONFLICT_RETRY다 |
 | 공통코드 수정 | `common_code` FOR UPDATE(대상 한 행) → 없는 코드·REPORT_REASON 확인 → 요청에 있는 필드만 합쳐 UPDATE | 같은 코드의 동시 수정은 잠금으로 줄을 선다. 뒤 건은 앞 건이 커밋한 값을 읽고 자기 요청의 필드만 바꾼다. 다른 필드를 고친 앞 건의 변경이 사라지지 않는다 |
 | 푸시 구독 저장 | 잠금 읽기 없이 `push_subscription` 업서트 → 구독 수 일반 SELECT → 5개를 넘은 만큼 DELETE(방금 저장한 endpoint 제외, `created_at`, `id` 오름차순) | 같은 endpoint의 동시 저장은 UNIQUE(endpoint)에서 줄을 서고 뒤 건의 키와 소유가 남는다. 같은 회원의 동시 저장은 잠시 5개를 넘을 수 있다 |
 | 탈퇴 파기 (`PURGE_WITHDRAWN`, 회원마다 한 트랜잭션) | 공고 id 일반 SELECT → 그 구인자의 `job_post`를 id 오름차순 FOR UPDATE → 대상 `member` FOR UPDATE(대상 조건 재확인) → `job_offer`, `job_question`, `seeker_post`를 id로 한 행씩 UPDATE, 나머지 UPDATE·DELETE | 관리자의 공고 내리기와는 `job_post` 잠금으로 줄을 선다. 두 실행이 겹치면 뒤 건은 `purged_at`이 채워져 대상이 아니다 |
@@ -236,8 +236,8 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 목록 쿼리 DTO 문서화 | `springdoc.default-flat-param-object: true`. 컨트롤러가 `@Valid PageRequest`처럼 받은 복합 쿼리 DTO의 필드를 각각 쿼리 파라미터로 문서에 보인다(`@ParameterObject`를 따로 붙이지 않는다). 모든 복합 쿼리 DTO에 적용된다 | Spring(springdoc) |
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분 | Spring |
 | 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 2초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
-| 로그인·가입 요청 제한 | IP마다 초당 1번, 한꺼번에 21번까지. 두 경로를 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
-| 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAdminService`) |
+| 비밀번호를 계산하는 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴. IP마다 초당 1번, 한꺼번에 21번까지. 네 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
+| 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 요청 ID | `X-Request-Id`는 `[A-Za-z0-9-]{1,64}`만 받는다. 없거나 형식이 다르면 UUID v4를 만든다(거절하지 않는다). 응답 헤더로 돌려준다. 필터는 `springSecurityFilterChain`보다 앞(가장 높은 우선순위)이다. 응답 헤더는 backend가 만든 응답에만 붙고 nginx·HTTP 파서가 만든 응답에는 없다. 필터는 ERROR·ASYNC 디스패치에서도 돈다. 처음 정한 값을 요청 속성에 두고 다시 디스패치될 때 그 값을 MDC에 다시 넣는다. MDC는 각 디스패치가 끝날 때 지운다 | Spring 필터 |
 | 로그 패턴 | `%d{ISO8601} %-5level [%X{requestId}] %logger{36} - %msg%n`, 모든 프로필 같음 | logback |
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |

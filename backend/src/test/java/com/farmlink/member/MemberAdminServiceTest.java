@@ -24,7 +24,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.json.JsonMapper;
 
 class MemberAdminServiceTest {
@@ -39,7 +38,6 @@ class MemberAdminServiceTest {
               mapper,
               mock(MemberHistoryMapper.class),
               commonCodeService,
-              mock(PasswordEncoder.class),
               Clock.systemUTC(),
               List.of(),
               event -> {}),

@@ -381,8 +381,10 @@ describe('가입 화면', () => {
 
     await user.click(submitButton());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      '잠시 문제가 생겼어요. 다시 시도해 주세요.',
+    await waitFor(() =>
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        '잠시 문제가 생겼어요. 다시 시도해 주세요.',
+      ),
     );
     expect(screen.getByLabelText('이메일')).toHaveValue('farmer@example.com');
     expect(screen.getByRole('checkbox', { name: TERMS })).toBeChecked();

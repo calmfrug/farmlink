@@ -21,6 +21,7 @@ import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAccountService;
+import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.PasswordHasher;
 import com.farmlink.member.service.WithdrawalGuard;
@@ -55,13 +56,13 @@ class MemberWithdrawServiceTest {
           mapper,
           mock(MemberHistoryMapper.class),
           mock(CommonCodeService.class),
-          encoder,
           FIXED,
           List.of(guard),
           events);
   private final MemberAccountService service =
       new MemberAccountService(
           memberService,
+          mock(MemberAdminService.class),
           new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)));
 
   @ParameterizedTest

@@ -24,7 +24,6 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 class PasswordResetRequestServiceTest {
 
@@ -39,7 +38,6 @@ class PasswordResetRequestServiceTest {
           mapper,
           mock(MemberHistoryMapper.class),
           mock(CommonCodeService.class),
-          mock(PasswordEncoder.class),
           FIXED,
           List.of(),
           mock(ApplicationEventPublisher.class));

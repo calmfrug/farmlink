@@ -10,6 +10,7 @@ import com.farmlink.member.dto.AdminMemberUpdateRequest;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
 import com.farmlink.member.dto.TemporaryPassword;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberAdminService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -27,9 +28,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberAdminController {
 
   private final MemberAdminService service;
+  private final MemberAccountService accountService;
 
-  public MemberAdminController(MemberAdminService service) {
+  public MemberAdminController(MemberAdminService service, MemberAccountService accountService) {
     this.service = service;
+    this.accountService = accountService;
   }
 
   @GetMapping("/api/admin/members")
@@ -43,7 +46,7 @@ public class MemberAdminController {
   MemberAdminDetail create(
       @Valid @RequestBody AdminMemberCreateRequest request,
       @AuthenticationPrincipal LoginMember login) {
-    return service.create(request, login.id());
+    return accountService.createByAdmin(request, login.id());
   }
 
   @PatchMapping("/api/admin/members/{id}")
@@ -93,7 +96,7 @@ public class MemberAdminController {
       @PathVariable Long id,
       @Valid @RequestBody ReasonRequest request,
       @AuthenticationPrincipal LoginMember login) {
-    return service.resetPassword(id, request, login.id());
+    return accountService.issueTemporaryPassword(id, request, login.id());
   }
 
   @DeleteMapping("/api/admin/members/{id}/password-reset-request")

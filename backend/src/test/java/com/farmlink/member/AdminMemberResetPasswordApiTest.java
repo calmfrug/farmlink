@@ -11,7 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.common.dto.ReasonRequest;
-import com.farmlink.member.service.MemberAdminService;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.time.LocalDateTime;
@@ -39,7 +39,7 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
-  @Autowired MemberAdminService adminService;
+  @Autowired MemberAccountService accountService;
 
   private final JsonMapper json = JsonMapper.builder().build();
   private MockHttpSession admin;
@@ -81,7 +81,7 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
         LocalDateTime.of(2099, 1, 1, 0, 0),
         userId);
 
-    adminService.resetPassword(userId, new ReasonRequest(REASON), adminId);
+    accountService.issueTemporaryPassword(userId, new ReasonRequest(REASON), adminId);
 
     Map<String, Object> row =
         jdbc.queryForMap(
