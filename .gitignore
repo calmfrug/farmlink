@@ -3,6 +3,8 @@
 !.env.example
 !*.env.example
 deploy/prod.env
+deploy/certs/
+deploy/acme/
 __pycache__/
 *.pyc
 .DS_Store

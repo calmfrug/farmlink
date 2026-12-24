@@ -4,14 +4,25 @@ services:
     memswap_limit: ${MYSQL_MEMORY:-800m}
 
   backend:
+    image: ghcr.io/calmfrug/farmlink-backend:${IMAGE_TAG:?IMAGE_TAG is required}
+    stop_grace_period: 40s
     mem_limit: ${BACKEND_MEMORY:-896m}
     memswap_limit: ${BACKEND_MEMORY:-896m}
     environment:
+      SPRING_PROFILES_ACTIVE: prod
+      ALLOWED_HOSTS: ${APP_DOMAIN:?APP_DOMAIN is required}
       JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=30
       MALLOC_ARENA_MAX: 2
       # glibc는 큰 메모리를 한 번 돌려받으면 이 기준을 32 MB까지 스스로 올리고, 그보다 작은 것은 돌려받아도 쥐고 있다. 값을 적으면 기준이 바뀌지 않는다.
       MALLOC_MMAP_THRESHOLD_: 131072
 
   nginx:
-    mem_limit: 64m
-    memswap_limit: 64m
+    image: ghcr.io/calmfrug/farmlink-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
+    mem_limit: 128m
+    memswap_limit: 128m
+    ports:
+      - "443:8443"
+    volumes:
+      - ./deploy/nginx.prod.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+      - ./deploy/acme:/var/www/acme:ro
