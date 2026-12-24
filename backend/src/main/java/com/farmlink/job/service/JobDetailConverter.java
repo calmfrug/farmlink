@@ -1,6 +1,7 @@
 package com.farmlink.job.service;
 
 import com.farmlink.common.config.ClockConfig;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.rating.RatingAverage;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobSummaryRow;
@@ -10,6 +11,7 @@ import com.farmlink.job.dto.JobFileItem;
 import com.farmlink.job.dto.JobPosterSummary;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.MyApplicationRef;
+import com.farmlink.job.dto.Viewer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.LocalDateTime;
@@ -36,15 +38,18 @@ public class JobDetailConverter {
   }
 
   JobDetail toPosterView(JobDetailRow row, List<DateSlot> dateSlots) {
-    return toDetail(row, dateSlots, List.of(), true, null);
+    return toDetail(row, dateSlots, List.of(), new Viewer(row.posterId(), false), null);
   }
 
   JobDetail toDetail(
       JobDetailRow row,
       List<DateSlot> dateSlots,
       List<JobFileItem> files,
-      boolean ownerOrAdmin,
+      Viewer viewer,
       Long myApplicantId) {
+    boolean anonymous = viewer.isAnonymous();
+    boolean ownerOrAdmin = viewer.admin() || viewer.isMember(row.posterId());
+    String posterName = visibleName(row.posterName(), anonymous);
     MyApplicationRef myApplication =
         myApplicantId == null
             ? null
@@ -68,16 +73,16 @@ public class JobDetailConverter {
         row.remainingHeadcount(),
         row.status(),
         row.posterId(),
-        row.posterName(),
+        posterName,
         row.posterGradeCode(),
         posterAvgRating,
         files.isEmpty() ? null : files.get(0).id(),
         row.createdAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
         null,
         null,
-        row.address(),
-        row.latitude(),
-        row.longitude(),
+        anonymous ? PersonalDataMasker.maskAddress(row.regionName(), row.address()) : row.address(),
+        anonymous ? null : row.latitude(),
+        anonymous ? null : row.longitude(),
         row.startTime(),
         row.description(),
         dateSlots.stream().map(DateSlot::workDate).toList(),
@@ -85,7 +90,7 @@ public class JobDetailConverter {
         files,
         new JobPosterSummary(
             row.posterId(),
-            row.posterName(),
+            posterName,
             row.posterGradeCode(),
             posterAvgRating,
             row.posterCompletedCount()),
@@ -100,18 +105,26 @@ public class JobDetailConverter {
         weatherProvider.daysOf(row.id()));
   }
 
-  JobSummary toSearchSummary(JobSummaryRow row) {
-    return toSummary(row, null, null, null);
+  JobSummary toSearchSummary(JobSummaryRow row, boolean anonymous) {
+    return toSummary(row, visibleName(row.posterName(), anonymous), null, null, null);
   }
 
   JobSummary toAdminSummary(JobSummaryRow row) {
-    return toSummary(row, null, null, row.hiddenReason());
+    return toSummary(row, row.posterName(), null, null, row.hiddenReason());
   }
 
   JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
     boolean editable = row.status().isEditable();
     return toSummary(
-        row, editable, editable && !jobIdsWithApplication.contains(row.id()), row.hiddenReason());
+        row,
+        row.posterName(),
+        editable,
+        editable && !jobIdsWithApplication.contains(row.id()),
+        row.hiddenReason());
+  }
+
+  private static String visibleName(String name, boolean anonymous) {
+    return anonymous ? PersonalDataMasker.maskName(name) : name;
   }
 
   private static double kilometers(double meters) {
@@ -122,7 +135,11 @@ public class JobDetailConverter {
   }
 
   private JobSummary toSummary(
-      JobSummaryRow row, Boolean editable, Boolean deletable, String hiddenReason) {
+      JobSummaryRow row,
+      String posterName,
+      Boolean editable,
+      Boolean deletable,
+      String hiddenReason) {
     return new JobSummary(
         row.id(),
         row.title(),
@@ -141,7 +158,7 @@ public class JobDetailConverter {
         row.remainingHeadcount(),
         row.status(),
         row.posterId(),
-        row.posterName(),
+        posterName,
         row.posterGradeCode(),
         RatingAverage.of(row.posterRatingSum(), row.posterReviewCount()),
         row.thumbnailFileId(),

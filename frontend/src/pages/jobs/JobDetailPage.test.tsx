@@ -243,6 +243,23 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(loadKakaoMaps).not.toHaveBeenCalled();
   });
 
+  it('[PRV-02] Given 비로그인과 좌표를 뺀 응답, When 열기, Then 시군구 주소와 로그인 안내가 보인다', async () => {
+    const masked = { ...DETAIL, address: '경북 영주시', latitude: null, longitude: null };
+    enter(detailApi({ detail: ok(200, masked) }), 'guest');
+    await loaded();
+
+    expect(screen.getByText('경북 영주시')).toBeVisible();
+    expect(screen.getByText('로그인하면 자세한 주소와 지도를 볼 수 있어요.')).toBeVisible();
+  });
+
+  it('[PRV-02] Given 로그인한 회원, When 열기, Then 주소에 로그인 안내가 없다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    expect(screen.getByText(DETAIL.address)).toBeVisible();
+    expect(screen.queryByText('로그인하면 자세한 주소와 지도를 볼 수 있어요.')).toBeNull();
+  });
+
   it('[JOB-08] Given 공고 상세의 SDK 로드 실패, When 열기, Then 카드 안에만 오류와 [다시 시도]가 보이고 나머지 정보와 지원 버튼은 그대로다', async () => {
     vi.mocked(loadKakaoMaps).mockRejectedValue(new Error('load failed'));
     enter(detailApi());

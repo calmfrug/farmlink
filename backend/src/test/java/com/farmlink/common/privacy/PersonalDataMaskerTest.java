@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class PersonalDataMaskerTest {
 
@@ -46,5 +48,21 @@ class PersonalDataMaskerTest {
     assertThat(PersonalDataMasker.maskPhone("010-1234-5678")).isEqualTo("***-****-5678");
     assertThat(PersonalDataMasker.maskPhone("01012345678")).isEqualTo("*******5678");
     assertThat(PersonalDataMasker.maskPhone(null)).isNull();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "경북, 경북 안동시 임동면 사과로 12, 경북 안동시",
+    "경북, 경상북도 안동시 임동면 사과로 12, 경북 안동시",
+    "경기, 경기 성남시 분당구 판교로 1, 경기 성남시 분당구",
+    "서울, 서울특별시 강남구 테헤란로 1, 서울 강남구",
+    "세종, 세종특별자치시 한누리대로 1, 세종",
+    "경북, 임동면 사과로 12, 경북",
+    "경북, 김민구 농장 옆 12-3, 경북",
+    "경북, 삭제된 주소, 경북"
+  })
+  @DisplayName("[PRV-02] 주소는 지역 이름과 시군구만 남기고, 시도로 시작하지 않으면 지역 이름만 남긴다")
+  void masksAddress(String regionName, String address, String expected) {
+    assertThat(PersonalDataMasker.maskAddress(regionName, address)).isEqualTo(expected);
   }
 }

@@ -176,10 +176,8 @@ public class JobService {
     if (row == null || dateSlots.isEmpty()) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    boolean ownerOrAdmin = admin || viewer.isMember(view.posterId());
     Long applicantId = viewerId != null && !admin ? viewerId : null;
-    return converter.toDetail(
-        row, dateSlots, mapper.findFiles(view.id()), ownerOrAdmin, applicantId);
+    return converter.toDetail(row, dateSlots, mapper.findFiles(view.id()), viewer, applicantId);
   }
 
   @Transactional(readOnly = true)
@@ -269,7 +267,8 @@ public class JobService {
       JobCursor scanEnd,
       JobSearchRequest request,
       Long viewerId) {
-    List<JobSummary> content = rows.stream().map(converter::toSearchSummary).toList();
+    List<JobSummary> content =
+        rows.stream().map(row -> converter.toSearchSummary(row, viewerId == null)).toList();
     if (!first) {
       return CountedCursorPage.next(content, nextCursor);
     }

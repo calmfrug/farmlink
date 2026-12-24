@@ -101,11 +101,13 @@ export function JobPhotos({ job }: { job: JobDetail }) {
 export function JobInfo({
   job,
   aside,
+  addressNote,
   isWorkFirst = false,
   children,
 }: {
   job: JobDetail;
   aside?: ReactNode;
+  addressNote?: string;
   isWorkFirst?: boolean;
   children?: ReactNode;
 }) {
@@ -119,7 +121,13 @@ export function JobInfo({
             ['품목', job.cropName ?? '-'],
             ['작업 종류', job.workTypeName ?? '-'],
             ...(job.workDetail == null ? [] : [['세부 작업', job.workDetail] as const]),
-            ['주소', job.address ?? '-'],
+            [
+              '주소',
+              <VStack key="address" gap={1}>
+                <Text>{job.address ?? '-'}</Text>
+                {addressNote !== undefined && <Text color="secondary">{addressNote}</Text>}
+              </VStack>,
+            ],
             ['설명', <Lines key="description" text={job.description ?? '-'} />],
           ]}
         />

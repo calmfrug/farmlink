@@ -366,7 +366,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     String id = com.jayway.jsonpath.JsonPath.read(response, "$.id").toString();
 
     mockMvc
-        .perform(get("/api/jobs/" + id))
+        .perform(get("/api/jobs/" + id).session(user))
         .andExpect(jsonPath("$.latitude").value(36.56789))
         .andExpect(jsonPath("$.longitude").value(128.725678));
   }

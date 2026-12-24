@@ -65,6 +65,17 @@ public final class PersonalDataMasker {
     return masked.toString();
   }
 
+  public static String maskAddress(String regionName, String address) {
+    String[] words = address.strip().split("\\s+");
+    boolean startsWithProvince = words[0].startsWith(regionName) || words[0].endsWith("도");
+    if (!startsWithProvince || words.length < 2 || !words[1].matches("[가-힣]+[시군구]")) {
+      return regionName;
+    }
+    String city = regionName + " " + words[1];
+    boolean hasDistrict = words[1].endsWith("시") && words.length > 2 && words[2].matches("[가-힣]+구");
+    return hasDistrict ? city + " " + words[2] : city;
+  }
+
   private static String maskLocalPart(String local) {
     int[] codePoints = local.codePoints().toArray();
     int keep = codePoints.length <= 2 ? Math.min(1, codePoints.length) : 2;

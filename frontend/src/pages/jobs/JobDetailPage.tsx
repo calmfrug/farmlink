@@ -31,6 +31,7 @@ import { ReportModal } from '../../components/ReportModal';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
 
+const GUEST_ADDRESS_NOTE = '로그인하면 자세한 주소와 지도를 볼 수 있어요.';
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['OPEN'];
 
 function CancelModal({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
@@ -285,6 +286,7 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       <JobPhotos key={job.id} job={job} />
       <JobInfo
         job={job}
+        addressNote={viewer === 'guest' ? GUEST_ADDRESS_NOTE : undefined}
         isWorkFirst
         aside={
           <PosterRow
