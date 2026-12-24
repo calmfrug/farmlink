@@ -43,7 +43,7 @@ nginx는 다섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크�
 | 파일 형식(확장자, 매직 바이트), 개수 | 서비스 | 400 FILE_INVALID | `FileStorage` |
 | 데이터 소유자 확인, 상태 규칙 | 서비스 | 403 FORBIDDEN, 404 NOT_FOUND, 409 | 각 Service |
 | DB 커넥션을 제한 시간 안에 얻지 못함 | MVC | 503 SERVICE_UNAVAILABLE. ERROR 로그를 남긴다. 필터에서 났으면 ERROR 디스패치가 같은 응답을 만든다 | `GlobalExceptionHandler`, `ErrorPageController`(원인 사슬의 `SQLTransientConnectionException`) |
-| 처리하지 못한 예외 | MVC | 500 INTERNAL_ERROR(고정 문구, 내부 정보 없음). 클라이언트 연결 끊김(`AsyncRequestNotUsableException`, `ClientAbortException`)은 응답을 쓰지 않고 ERROR 로그도 남기지 않는다 | `@RestControllerAdvice` |
+| 처리하지 못한 예외 | MVC | 500 INTERNAL_ERROR(고정 문구, 내부 정보 없음). ERROR 로그에는 원인 예외까지 종류와 코드 위치를 남기고 메시지는 남기지 않는다. DB 오류의 메시지에는 입력값이 들어갈 수 있다. DB 커넥션을 얻지 못한 예외는 503이고 종류만 한 줄로 남긴다. 클라이언트 연결 끊김(`AsyncRequestNotUsableException`, `ClientAbortException`)은 응답을 쓰지 않고 ERROR 로그도 남기지 않는다 | `@RestControllerAdvice` |
 | 필터·컨테이너 단계 오류의 ERROR 디스패치(`/error`) | MVC | `{code, message, fieldErrors}`. 400 INVALID_INPUT, 413 PAYLOAD_TOO_LARGE, 원인이 DB 커넥션 대기 초과면 503 SERVICE_UNAVAILABLE, 그 외 500 INTERNAL_ERROR | Boot `ErrorController`를 대체한 구현. ERROR 디스패치(`dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()`)만 공개다. 요청으로 직접 부른 `/error`(REQUEST 디스패치)는 "접근 규칙"의 거부(denyAll) 행을 따른다 |
 
 ## 코드 구조

@@ -207,12 +207,12 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(Exception.class)
   ResponseEntity<ErrorResponse> unhandled(Exception e) {
-    log.error("처리하지 못한 예외 type={}", e.getClass().getName());
-    ErrorCode code =
-        TransientConnectionFailure.matches(e)
-            ? ErrorCode.SERVICE_UNAVAILABLE
-            : ErrorCode.INTERNAL_ERROR;
-    return of(code, List.of());
+    if (TransientConnectionFailure.matches(e)) {
+      log.error("DB 커넥션을 얻지 못했습니다. type={}", e.getClass().getName());
+      return of(ErrorCode.SERVICE_UNAVAILABLE, List.of());
+    }
+    log.error("처리하지 못한 예외 {}", StackTraceText.withoutMessages(e));
+    return of(ErrorCode.INTERNAL_ERROR, List.of());
   }
 
   private static ResponseEntity<ErrorResponse> of(ErrorCode code, List<FieldError> fields) {

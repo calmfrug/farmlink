@@ -186,7 +186,7 @@ dc up -d --no-build --wait
 | 증상 | 확인할 것 |
 |---|---|
 | Compose가 `APP_DOMAIN is required`로 멈춘다 | `--env-file deploy/prod.env`를 썼는지, 값이 비지 않았는지 |
-| 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지. 머지가 잇달으면 앞 커밋의 CI가 취소되어 이미지가 없을 수 있다 |
+| 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지. 그 커밋의 CI가 실패했으면 이미지가 없다 |
 | nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
