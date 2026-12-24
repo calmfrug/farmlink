@@ -30,23 +30,7 @@ jobs:
         id: guard
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: |
-          run=true
-          if [ ! -f backend/gradlew ]; then
-            echo "backend/gradlew 없음: backend 검사를 건너뜀"
-            run=false
-          elif [ -n "$BASE_REF" ]; then
-            git fetch --depth=1 origin "$BASE_REF"
-            changed=$(git diff --name-only --no-renames FETCH_HEAD HEAD)
-            echo "$changed"
-            if [ -n "$changed" ] \
-              && ! grep -qvE '^(frontend/|e2e/)' <<<"$changed" \
-              && ! grep -qx 'frontend/src/api/openapi.json' <<<"$changed"; then
-              echo "frontend·e2e만 바뀐 PR: backend는 대상 브랜치와 같아 backend 검사를 건너뜀"
-              run=false
-            fi
-          fi
-          echo "run=$run" >> "$GITHUB_OUTPUT"
+        run: scripts/ci_needed.sh '^(public-docs/|README\.md$|frontend/|e2e/)' '^frontend/src/api/openapi\.json$' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-java@v4
         if: steps.guard.outputs.run == 'true'
         with:
@@ -186,15 +170,11 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - name: frontend 존재 확인
+      - name: frontend 검사 필요 여부
         id: guard
-        run: |
-          if [ -f frontend/package.json ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "frontend/package.json 없음: frontend 검사를 건너뜀"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.guard.outputs.run == 'true'
         with:
@@ -215,15 +195,11 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: frontend 존재 확인
+      - name: frontend 검사 필요 여부
         id: guard
-        run: |
-          if [ -f frontend/package.json ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "frontend/package.json 없음: frontend 검사를 건너뜀"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.guard.outputs.run == 'true'
         with:
@@ -345,15 +321,11 @@ jobs:
       ADMIN_PASSWORD: E2eAdmin1234
     steps:
       - uses: actions/checkout@v4
-      - name: e2e 존재 확인
+      - name: e2e 검사 필요 여부
         id: guard
-        run: |
-          if [ -f e2e/package.json ] && [ -f docker-compose.yml ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e/package.json 또는 docker-compose.yml 없음: e2e를 건너뜀"
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci_needed.sh '^(public-docs/|README\.md$)' >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.guard.outputs.run == 'true'
         with:
