@@ -6,6 +6,8 @@ COPY . .
 ARG VITE_KAKAO_MAP_KEY
 ENV VITE_KAKAO_MAP_KEY=$VITE_KAKAO_MAP_KEY
 RUN npm run build
+# nginx가 요청마다 압축하면 응답이 끝날 때까지 메모리를 쥔다. 원본은 gzip을 받지 않는 클라이언트에 준다.
+RUN find dist/assets -type f \( -name '*.js' -o -name '*.css' \) -exec gzip -9 -k {} +
 
 FROM nginxinc/nginx-unprivileged:alpine
 USER root
