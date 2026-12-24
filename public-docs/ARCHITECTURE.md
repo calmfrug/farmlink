@@ -30,7 +30,7 @@ nginx는 다섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크�
 |---|---|---|---|
 | 평문 HTTP 접근 (prod만) | 엣지(nginx) | 301 → `https://$host$request_uri` (ACME·`/healthz` 제외) | `deploy/nginx.prod.conf` |
 | 요청 전체 크기 초과 | 엣지(nginx) | 413 PAYLOAD_TOO_LARGE | `client_max_body_size` |
-| backend 무응답, backend로 가는 연결 1,000개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
+| backend 무응답, backend로 가는 연결 100개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
 | 경로 정규화, 이상 경로(`;`, 인코딩된 `\`·`.`·`%`, `..`, `//`, 비출력 문자), 허용하지 않는 HTTP 메서드 이름 | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall` + `RequestRejectedHandler` |
 | 허용하지 않는 Host | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall#setAllowedHostnames`(설정값 `farmlink.allowed-hosts`) |
 | CSRF 토큰 없음·불일치 | 서블릿 필터 | 403 CSRF_INVALID | `CsrfFilter` + `AccessDeniedHandler` |
@@ -237,7 +237,8 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 트랜잭션 격리 수준 | READ COMMITTED. `spring.datasource.hikari.transaction-isolation=TRANSACTION_READ_COMMITTED`. 테스트(Testcontainers)도 같은 설정을 쓴다. 드라이버는 세션 상태를 기억해 쓴다(`data-source-properties.useLocalSessionState=true`). autocommit, 격리 수준, 읽기 전용 여부를 SQL로 바꾸지 않는다 | Spring |
 | 잠금 대기 시간 | `innodb_lock_wait_timeout` 3초. 모든 DB 커넥션에 같다(`spring.datasource.hikari.connection-init-sql`) | Spring |
 | DB 커넥션 풀 | 10개, 커넥션 대기 5초(`spring.datasource.hikari.maximum-pool-size`, `connection-timeout`). 잠금 대기 3초보다 길게 둔다 | Spring |
-| nginx 연결 | 작업 프로세스 2개가 2,048개씩(`worker_connections`), 여는 파일 4,096개(`ulimits.nofile`), backend로 가는 연결 1,000개(`max_conns`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `deploy/nginx.prod.conf`도 `max_conns`와 `error_page`가 같다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `deploy/nginx.prod.conf`도 `max_conns`와 `error_page`가 같다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
+| IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 800 MB, backend 896 MB, nginx 128 MB(2 GiB 인스턴스). backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
 | 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10) | Spring `@Scheduled` |
