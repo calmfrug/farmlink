@@ -107,4 +107,4 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 | 관리자 로그인 | 성공 |
 | 구인·구직 흐름 | 가입, 공고 등록, 지원, 수락까지 성공 |
 | 쿠키의 Secure 속성 | 세션과 `XSRF-TOKEN` 쿠키에 있음 |
-| 인증서 갱신 시험 | `certbot renew --dry-run` 성공 |
+| 인증서 갱신 시험 | `certbot renew --dry-run --webroot`가 성공. 명령은 [배포](public-docs/DEPLOY.md) 문서의 "인증서 갱신"에 있다 |
