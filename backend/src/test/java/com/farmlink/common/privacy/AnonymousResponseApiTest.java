@@ -21,7 +21,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -153,23 +152,37 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
   }
 
   @ParameterizedTest
-  @CsvSource({"all, 사과로 1", "all, 사과로 12", "content, 사과로 12", "all, 김농부", "title, 김농부", "all, 일손"})
-  @DisplayName("[PRV-02] 글에 구인자 이름이나 번지가 있는 공고는 비로그인 검색어 결과와 건수에 없고 회원에게는 있다")
-  void keywordCannotConfirmHiddenText(String searchType, String keyword) throws Exception {
-    jdbc.update(
-        "UPDATE job_post SET title = '김농부네 일손', description = '사과로 12로 오세요' WHERE id = ?", jobId);
+  @ValueSource(
+      strings = {"사과로 12", "테헤란로 12길 5", "임동면 123번지", "마을회관 123-4번지", "사과로  12~14", "사과로 12번 집"})
+  @DisplayName("[PRV-02] 설명에 번지만 있는 공고는 비로그인 검색어 결과에 없고 회원에게는 있다")
+  void keywordCannotConfirmLotNumber(String place) throws Exception {
+    jdbc.update("UPDATE job_post SET description = ? WHERE id = ?", place + " 앞이에요", jobId);
+
+    expectKeywordTotals(place);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"title", "work_detail", "description"})
+  @DisplayName("[PRV-02] 글에 구인자 이름만 있는 공고는 비로그인 검색어 결과에 없고 회원에게는 있다")
+  void keywordCannotConfirmPosterName(String column) throws Exception {
+    jdbc.update("UPDATE job_post SET " + column + " = '김농부네 사과밭' WHERE id = ?", jobId);
+
+    expectKeywordTotals("사과밭");
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 비로그인 검색어의 건수 쿼리도 번지가 있는 공고를 세지 않는다")
+  void keywordCountSkipsHiddenJobs() throws Exception {
+    long posterId =
+        jdbc.queryForObject("SELECT poster_id FROM job_post WHERE id = ?", Long.class, jobId);
+    JobFixture.insert(jdbc, posterId, "OPEN");
+    JobFixture.insert(jdbc, posterId, "OPEN");
+    jdbc.update("UPDATE job_post SET description = '사과로 12' WHERE id = ?", jobId);
 
     mockMvc
-        .perform(get("/api/jobs").param("keyword", keyword).param("searchType", searchType))
+        .perform(get("/api/jobs").param("keyword", "일손").param("size", "1"))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.totalElements").value(0));
-    mockMvc
-        .perform(
-            get("/api/jobs")
-                .param("keyword", keyword)
-                .param("searchType", searchType)
-                .session(login("anon-asker@farm.com")))
-        .andExpect(jsonPath("$.totalElements").value(1));
+        .andExpect(jsonPath("$.totalElements").value(2));
   }
 
   @ParameterizedTest
@@ -317,6 +330,17 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
             "createdAt",
             "deletable");
     assertThat(anonymousJson(url, "$.content[0].asker")).containsOnlyKeys("id", "name");
+  }
+
+  private void expectKeywordTotals(String keyword) throws Exception {
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", keyword))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", keyword).session(login("anon-asker@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1));
   }
 
   private void expectFullValues(MockHttpSession session) throws Exception {
