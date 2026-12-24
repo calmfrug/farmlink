@@ -26,6 +26,23 @@ flowchart LR
 
 backend 8080은 서버의 `127.0.0.1`에만 열리고 MySQL은 호스트에 열지 않는다. 두 포트는 보안 그룹에도 넣지 않는다.
 
+### IP마다 연결 100개
+nginx는 TLS 연결마다 메모리를 쓴다. 요청이 없어도 쓴다. 한 IP가 연결을 많이 열면 다른 사람이 접속하지 못하므로 서버 방화벽에서 IP마다 100개로 묶는다. 80과 443을 함께 센다. 넘는 연결은 버리고, 앞의 연결이 끝나면 브라우저의 재시도가 들어온다. 고른 이유와 측정값은 [엣지 프록시](perf/edge-proxy.md)에 있다.
+
+```bash
+sudo install -m 0644 deploy/farmlink-connlimit.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable farmlink-connlimit
+sudo systemctl restart farmlink-connlimit
+sudo iptables -nvL FARMLINK-CONNLIMIT
+```
+
+마지막 명령에 `#conn src/32 > 100`이 보이면 들어간 것이다. 규칙은 Docker보다 먼저 들어가서 재부팅하거나 Docker를 다시 시작해도 남는다. 서비스 파일이 바뀐 버전을 배포할 때는 위 명령을 다시 실행한다.
+
+- Docker가 공개한 포트는 `ufw`나 `INPUT` 규칙을 지나지 않는다. 그래서 Docker가 사용자 규칙용으로 두는 `DOCKER-USER`에서 전용 체인 `FARMLINK-CONNLIMIT`을 부른다.
+- IPv4만 센다. 서버에 IPv6 주소를 붙이면 `ip6tables` 규칙도 넣어야 한다.
+- 한 공인 IP를 함께 쓰는 회사나 통신사의 이용자는 100개를 나눠 쓴다. 브라우저 하나가 보통 6개까지 연다.
+
 ## 환경 변수
 `deploy/prod.env.example`을 `deploy/prod.env`로 복사해 채운다. `prod.env`는 git에 올라가지 않는다.
 
@@ -67,7 +84,8 @@ backend 8080은 서버의 `127.0.0.1`에만 열리고 MySQL은 호스트에 열�
      --deploy-hook "$PWD/deploy/certbot-deploy-hook.sh"
    ```
 4. 인증서 확인 파일을 둘 폴더를 만든다: `mkdir -p deploy/acme`
-5. 이미지를 받고 띄운다.
+5. "IP마다 연결 100개"의 명령으로 방화벽 규칙을 넣는다.
+6. 이미지를 받고 띄운다.
    ```bash
    dc() { docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml "$@"; }
    dc pull
@@ -139,7 +157,7 @@ dc up -d --no-build --wait
 괄호는 `umask`가 지금 셸에 남지 않게 한다. 괄호를 빼면 뒤에 만드는 폴더를 nginx가 읽지 못할 수 있다. 두 파일을 서버 밖으로 옮긴다. 다음 백업은 같은 이름의 파일을 덮어쓴다.
 
 ### 복구
-빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~4단계를 먼저 끝낸다.
+빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~5단계를 먼저 끝낸다.
 
 ```bash
 set -o pipefail
@@ -173,5 +191,6 @@ dc up -d --no-build --wait
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
+| 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |
 | 인증서 발급이 실패한다 | DuckDNS가 서버 IP를 가리키는지, 80 포트가 열렸는지 |
 | MySQL 비밀번호를 바꿨는데 접속이 안 된다 | 비밀번호는 볼륨을 처음 만들 때만 적용된다. DB 안에서 바꾼다 |
