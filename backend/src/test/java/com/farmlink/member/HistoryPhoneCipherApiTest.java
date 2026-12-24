@@ -12,7 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.common.privacy.PhoneCipher;
 import com.farmlink.member.dto.WithdrawRequest;
-import com.farmlink.member.service.MemberService;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import org.junit.jupiter.api.DisplayName;
@@ -40,7 +40,7 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired PhoneCipher phoneCipher;
-  @Autowired MemberService memberService;
+  @Autowired MemberAccountService accountService;
 
   private final JsonMapper json = JsonMapper.builder().build();
 
@@ -153,7 +153,7 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
     createTarget(admin, "010-1111-2222").andExpect(status().isCreated());
     long targetId = memberId(TARGET_EMAIL);
 
-    memberService.withdraw(targetId, new WithdrawRequest("farm5678"));
+    accountService.withdraw(targetId, new WithdrawRequest("farm5678"));
 
     JsonNode changes = json.readTree(latestHistoryChanges(targetId, "CREATE"));
     assertThat(changes.propertyNames())

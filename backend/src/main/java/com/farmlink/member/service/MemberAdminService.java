@@ -144,8 +144,7 @@ public class MemberAdminService {
             request.name(),
             request.phone(),
             request.regionCode(),
-            now,
-            null);
+            now);
     MemberHistoryChanges changes =
         new MemberHistoryChanges()
             .created("email", member.getEmail())

@@ -63,6 +63,10 @@
     UPDATE member SET login_fail_count = 0, login_locked_until = #{lockedUntil} WHERE id = #{id}
   </update>
 
+  <select id="findPasswordById" resultMap="memberMap">
+    SELECT id, password, status FROM member WHERE id = #{id}
+  </select>
+
   <select id="findByIdForUpdate" resultMap="memberMap">
     SELECT m.password, <include refid="memberRowColumns"/>
     FROM member m

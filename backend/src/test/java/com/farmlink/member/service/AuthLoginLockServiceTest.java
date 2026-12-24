@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.member.LoginLockProperties;
+import com.farmlink.member.PasswordHashProperties;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginRequest;
@@ -36,18 +37,20 @@ class AuthLoginLockServiceTest {
   private final MemberMapper mapper = mock(MemberMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final PasswordEncoder encoder = mock(PasswordEncoder.class);
+  private final LoginAttemptService loginAttemptService =
+      new LoginAttemptService(
+          mapper, memberService, new LoginLockProperties(5, Duration.ofMinutes(10)), FIXED);
   private final AuthService service =
       new AuthService(
           mapper,
-          memberService,
-          encoder,
-          new LoginLockProperties(5, Duration.ofMinutes(10)),
+          loginAttemptService,
+          new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
           FIXED);
 
   @Test
   @DisplayName("[MEM-09] 잠금 시간이 지난 회원이 올바른 비밀번호로 로그인하면 성공하고 login_fail_count를 0으로 한다")
   void expiredLockThenCorrectPassword() {
-    Member member = member(0, NOW.minusSeconds(1));
+    Member member = member(1, NOW.minusSeconds(1));
     stubFound(member, true);
 
     MemberMe me = mock(MemberMe.class);
@@ -57,6 +60,19 @@ class AuthLoginLockServiceTest {
 
     assertThat(result).isEqualTo(new LoginResult.LoggedIn(me));
     verify(mapper).updateLoginFailCount(ID, 0);
+  }
+
+  @Test
+  @DisplayName("[MEM-09] login_fail_count가 0인 회원이 로그인에 성공하면 회원 행을 갱신하지 않는다")
+  void successWithoutFailuresDoesNotUpdate() {
+    stubFound(member(0, null), true);
+    MemberMe me = mock(MemberMe.class);
+    when(memberService.toMemberMe(any())).thenReturn(me);
+
+    assertThat(service.login(new LoginRequest("a@farm.com", "farm1234")))
+        .isEqualTo(new LoginResult.LoggedIn(me));
+
+    verify(mapper, never()).updateLoginFailCount(any(), anyInt());
   }
 
   @Test
@@ -121,9 +137,21 @@ class AuthLoginLockServiceTest {
     verify(mapper).startLoginLock(ID, NOW.plusMinutes(10));
   }
 
+  @Test
+  @DisplayName("[MEM-09] settle은 처음 읽은 횟수가 아니라 잠근 뒤 읽은 횟수로 세어 잠근다")
+  void settleCountsFromLockedRow() {
+    when(mapper.findByIdForUpdate(ID)).thenReturn(member(4, null));
+
+    assertThat(loginAttemptService.settle(member(0, null), false))
+        .isEqualTo(new LoginResult.BadCredentials());
+
+    verify(mapper).startLoginLock(ID, NOW.plusMinutes(10));
+  }
+
   private void stubFound(Member member, boolean passwordMatches) {
     when(mapper.findByEmail("a@farm.com")).thenReturn(member);
     when(mapper.findByIdForUpdate(ID)).thenReturn(member);
+    when(mapper.findById(ID)).thenReturn(member);
     when(encoder.matches(anyString(), any())).thenReturn(passwordMatches);
   }
 

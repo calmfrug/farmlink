@@ -6,7 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.WithdrawRequest;
-import com.farmlink.member.service.MemberService;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
@@ -30,7 +30,7 @@ class MemberWithdrawRollbackTest extends IntegrationTestBase {
   private static final String EMAIL = "withdraw-rollback@farm.com";
   private static final String POSTER_EMAIL = "withdraw-rollback-poster@farm.com";
 
-  @Autowired MemberService memberService;
+  @Autowired MemberAccountService accountService;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
   @Autowired FailingListener failingListener;
@@ -63,7 +63,7 @@ class MemberWithdrawRollbackTest extends IntegrationTestBase {
         ApplicationFixture.insert(
             jdbc, JobFixture.insert(jdbc, posterId, "OPEN"), memberId, "APPLIED");
 
-    assertThatThrownBy(() -> memberService.withdraw(memberId, new WithdrawRequest(PASSWORD)))
+    assertThatThrownBy(() -> accountService.withdraw(memberId, new WithdrawRequest(PASSWORD)))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("listener failure");
 
