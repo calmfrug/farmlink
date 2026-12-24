@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 function schedule(overrides: Record<string, unknown>) {
   return {
@@ -296,5 +297,21 @@ describe('관리자 출근 이의 상세 표시', () => {
       'href',
       '/admin/disputes',
     );
+  });
+});
+
+describe('관리자 출근 이의 상세 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-04] Given 받은 이의, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByRole('heading', { name: /출근 이의 #12/ });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('heading', { name: /출근 이의 #12/ })).toBeVisible();
   });
 });

@@ -10,7 +10,7 @@ import {
   type MySeekerPostsParams,
   type SeekerPostSummary,
 } from '../../api/hooks/useSeekerPosts';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -21,7 +21,6 @@ import { Pagination } from '../../components/Pagination';
 import { RowMenu } from '../../components/RowMenu';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
@@ -149,44 +148,44 @@ function SeekerPostList({
   const posts = useMySeekerPosts(params);
   const narrow = useMediaQuery('(max-width: 820px)');
   const [closing, setClosing] = useState<number | null>(null);
-  if (posts.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (posts.isError) {
-    return <AreaError error={posts.error} onRetry={() => void posts.refetch()} />;
-  }
-  if (posts.data.totalElements === 0) {
-    return (
-      <EmptyState
-        message="올린 구직 글이 없어요."
-        link={{ to: '/seekers/new', label: '구직 글 쓰기' }}
-      />
-    );
-  }
   return (
-    <ListBusy busy={posts.isPlaceholderData}>
-      <VStack gap={4}>
-        {narrow ? (
-          <MobileList label="내 구직 글">
-            {posts.data.content.map((post) => (
-              <SeekerPostItem key={post.id} post={post} onClose={setClosing} />
-            ))}
-          </MobileList>
-        ) : (
-          <Table columns={COLUMNS}>
-            {posts.data.content.map((post) => (
-              <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={posts.data.totalPages} onChange={onPage} />
-        </HStack>
-        {closing !== null && (
-          <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
-        )}
-      </VStack>
-    </ListBusy>
+    <QueryArea query={posts} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return (
+            <EmptyState
+              message="올린 구직 글이 없어요."
+              link={{ to: '/seekers/new', label: '구직 글 쓰기' }}
+            />
+          );
+        }
+        return (
+          <ListBusy busy={posts.isPlaceholderData}>
+            <VStack gap={4}>
+              {narrow ? (
+                <MobileList label="내 구직 글">
+                  {data.content.map((post) => (
+                    <SeekerPostItem key={post.id} post={post} onClose={setClosing} />
+                  ))}
+                </MobileList>
+              ) : (
+                <Table columns={COLUMNS}>
+                  {data.content.map((post) => (
+                    <SeekerPostRow key={post.id} post={post} onClose={setClosing} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+              {closing !== null && (
+                <CloseSeekerPostModal postId={closing} onClose={() => setClosing(null)} />
+              )}
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

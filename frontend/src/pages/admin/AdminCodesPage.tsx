@@ -12,7 +12,7 @@ import {
   type UseYn,
 } from '../../api/hooks/useAdminCodes';
 import type { CodeGroup } from '../../api/hooks/useCodes';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
@@ -22,7 +22,6 @@ import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Segmented } from '../../components/Segmented';
 import { Select } from '../../components/Select';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { showsInForm } from '../../lib/errors';
 import { parseListQuery, type ListSchema } from '../../lib/listParams';
@@ -301,25 +300,23 @@ function CodeRow({
 function CodeList({ group }: { group: CodeGroup }) {
   const codes = useAdminCodes(group);
   const editable = isEditableGroup(group);
-  if (codes.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (codes.isError && codes.data === undefined) {
-    return <AreaError error={codes.error} onRetry={() => void codes.refetch()} />;
-  }
   return (
-    <VStack gap={4}>
-      {codes.data.length === 0 ? (
-        <EmptyState message="등록된 코드가 없어요." />
-      ) : (
-        <Table columns={editable ? EDITABLE_COLUMNS : READ_ONLY_COLUMNS}>
-          {codes.data.map((item) => (
-            <CodeRow key={item.code} group={group} item={item} editable={editable} />
-          ))}
-        </Table>
+    <QueryArea query={codes} rows={5}>
+      {(data) => (
+        <VStack gap={4}>
+          {data.length === 0 ? (
+            <EmptyState message="등록된 코드가 없어요." />
+          ) : (
+            <Table columns={editable ? EDITABLE_COLUMNS : READ_ONLY_COLUMNS}>
+              {data.map((item) => (
+                <CodeRow key={item.code} group={group} item={item} editable={editable} />
+              ))}
+            </Table>
+          )}
+          {editable && <CreateRow key={group} group={group} />}
+        </VStack>
       )}
-      {editable && <CreateRow key={group} group={group} />}
-    </VStack>
+    </QueryArea>
   );
 }
 

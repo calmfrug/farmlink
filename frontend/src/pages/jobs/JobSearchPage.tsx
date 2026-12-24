@@ -9,12 +9,13 @@ import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useLocation, useSearchParams } from 'react-router-dom';
-import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
+import { useCodeFilter } from '../../api/hooks/useCodes';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import { useJobSearch, type JobSearchPage as JobSearchPageData } from '../../api/hooks/useJobs';
 import { useAuth } from '../../auth/useAuth';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
+import { CodeFilterError } from '../../components/CodeFilter';
 import { FieldAction } from '../../components/Field';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -31,6 +32,7 @@ import { GeolocationError, getCurrentPosition } from '../../lib/geolocation';
 import {
   changeFilters,
   codesOf,
+  codeValuesOf,
   parseListQuery,
   serverDateErrors,
   toApiRequest,
@@ -57,7 +59,7 @@ import {
   type CodeKey,
   type Chip,
   type FilterValues,
-  type LoadedCodes,
+  type CodeFilters,
   withBasePoint,
 } from './jobSearchFilters';
 import { JobRow } from './JobRow';
@@ -76,22 +78,24 @@ const OUTSIDE_MESSAGE = '대한민국 밖의 위치로는 찾을 수 없어요. 
 
 const DEFAULT_SORT = 'latest';
 
+const CODE_KEYS: readonly CodeKey[] = ['cropCode', 'workTypeCode', 'regionCode'];
+
 const CONDITIONS_ID = 'job-search-conditions';
 const FILTERS_ID = 'job-search-filters';
 const RADIUS_REASON_ID = 'job-search-radius-reason';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
 
-function listSchema(codes: LoadedCodes, isGuest: boolean): ListSchema {
-  const anyOf = (options: CodeOption[]) =>
-    ({ kind: 'anyOf', values: options.map((option) => option.code) }) as const;
+function listSchema(codes: CodeFilters, isGuest: boolean): ListSchema {
+  const codesIn = (key: CodeKey) =>
+    ({ kind: 'anyOf', values: codeValuesOf(codes[key].options) }) as const;
   return {
     fields: {
       keyword: { kind: 'text', max: LIMITS.KEYWORD_MAX },
       searchType: { kind: 'oneOf', values: isGuest ? GUEST_SCOPED_TYPES : SCOPED_TYPES },
-      regionCode: anyOf(codes.regionCode),
-      cropCode: anyOf(codes.cropCode),
-      workTypeCode: anyOf(codes.workTypeCode),
+      regionCode: codesIn('regionCode'),
+      cropCode: codesIn('cropCode'),
+      workTypeCode: codesIn('workTypeCode'),
       dateFrom: { kind: 'date' },
       dateTo: { kind: 'date' },
       minWage: { kind: 'nonNegativeInt' },
@@ -116,24 +120,12 @@ function filterValuesOf(query: ListQuery): FilterValues {
   };
 }
 
-function useLoadedCodes() {
-  const region = useCodes('REGION');
-  const crop = useCodes('CROP');
-  const workType = useCodes('WORK_TYPE');
-  const queries = [region, crop, workType];
-  const failed = queries.find((query) => query.isError);
-  if (failed !== undefined) {
-    return { status: 'error', error: failed.error, retry: () => void failed.refetch() } as const;
-  }
-  if (region.data === undefined || crop.data === undefined || workType.data === undefined) {
-    return { status: 'loading' } as const;
-  }
-  const codes: LoadedCodes = {
-    regionCode: region.data,
-    cropCode: crop.data,
-    workTypeCode: workType.data,
+function useCodeFilters(): CodeFilters {
+  return {
+    regionCode: useCodeFilter('REGION'),
+    cropCode: useCodeFilter('CROP'),
+    workTypeCode: useCodeFilter('WORK_TYPE'),
   };
-  return { status: 'ready', codes } as const;
 }
 
 type BasePointControls = {
@@ -147,7 +139,7 @@ type BasePointControls = {
 
 type FilterBarProps = {
   isGuest: boolean;
-  codes: LoadedCodes;
+  codes: CodeFilters;
   basePoint: BasePointControls;
   initial: FilterValues;
   selected: Readonly<Record<CodeKey, string[]>>;
@@ -326,36 +318,46 @@ function FilterBar({
     </Select>
   );
   const codeAndPointControls = (
-    <HStack gap={2} wrap="wrap" align="end">
-      <MultiChips
-        label={CODE_LABELS.cropCode}
-        options={codes.cropCode}
-        selected={selected.cropCode}
-        onChange={(next) => onCodes('cropCode', next)}
+    <VStack gap={2}>
+      <HStack gap={2} wrap="wrap" align="end">
+        <MultiChips
+          label={CODE_LABELS.cropCode}
+          options={codes.cropCode.options}
+          selected={selected.cropCode}
+          onChange={(next) => onCodes('cropCode', next)}
+        />
+        <MultiChips
+          label={CODE_LABELS.workTypeCode}
+          options={codes.workTypeCode.options}
+          selected={selected.workTypeCode}
+          onChange={(next) => onCodes('workTypeCode', next)}
+        />
+        <MultiChips
+          label={CODE_LABELS.regionCode}
+          options={codes.regionCode.options}
+          selected={selected.regionCode}
+          onChange={(next) => onCodes('regionCode', next)}
+        />
+        <Button
+          variant="secondary"
+          size="sm"
+          aria-expanded={expanded}
+          aria-controls={CONDITIONS_ID}
+          onClick={onToggle}
+        >
+          {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
+        </Button>
+        {isGuest ? <BasePointLogin /> : <BasePointFields basePoint={basePoint} />}
+      </HStack>
+      <CodeFilterError
+        filters={CODE_KEYS.map((key) => ({
+          label: CODE_LABELS[key],
+          filter: codes[key],
+          appliedCount: selected[key].length,
+          onClear: () => onCodes(key, []),
+        }))}
       />
-      <MultiChips
-        label={CODE_LABELS.workTypeCode}
-        options={codes.workTypeCode}
-        selected={selected.workTypeCode}
-        onChange={(next) => onCodes('workTypeCode', next)}
-      />
-      <MultiChips
-        label={CODE_LABELS.regionCode}
-        options={codes.regionCode}
-        selected={selected.regionCode}
-        onChange={(next) => onCodes('regionCode', next)}
-      />
-      <Button
-        variant="secondary"
-        size="sm"
-        aria-expanded={expanded}
-        aria-controls={CONDITIONS_ID}
-        onClick={onToggle}
-      >
-        {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
-      </Button>
-      {isGuest ? <BasePointLogin /> : <BasePointFields basePoint={basePoint} />}
-    </HStack>
+    </VStack>
   );
   const conditionsFieldset = (
     <fieldset id={CONDITIONS_ID} hidden={!expanded}>
@@ -489,52 +491,54 @@ function JobResults({
   widenTo: string | null;
   onReset: () => void;
 }) {
-  if (jobs.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (jobs.isError && !jobs.isFetchNextPageError) {
-    if (Object.keys(serverDateErrors(jobs.error)).length > 0) {
-      return null;
-    }
-    return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
-  }
-  const rows = uniqueById(jobs.data.pages.flatMap((page) => page.content));
-  if (rows.length === 0 && !jobs.hasNextPage) {
-    return (
-      <EmptyState
-        message="조건에 맞는 공고가 없어요."
-        link={{ to: '/jobs', label: '초기화', onClick: onReset }}
-        secondaryLink={widenTo === null ? undefined : { to: widenTo, label: '전체 범위에서 찾기' }}
-      />
-    );
+  if (Object.keys(serverDateErrors(jobs.error)).length > 0) {
+    return null;
   }
   return (
-    <ListBusy busy={jobs.isPlaceholderData}>
-      <VStack gap={4}>
-        {rows.length > 0 && (
-          <List hasDividers>
-            {rows.map((job) => (
-              <JobRow key={job.id} job={job} />
-            ))}
-          </List>
-        )}
-        {jobs.hasNextPage && jobs.data.pages.at(-1)?.content.length === 0 && (
-          <Text role="status" color="secondary">
-            여기까지는 맞는 공고가 없어요. [더 보기]를 누르면 이어서 찾아요.
-          </Text>
-        )}
-        <LoadMore query={jobs} loaded={`공고 ${rows.length}건을 불러왔어요.`} />
-        {isDistanceSort && !jobs.hasNextPage && jobs.data.pages[0]?.totalCapped && (
-          <Text color="secondary">
-            가까운순은 1,000건까지만 보여요. 반경이나 조건을 좁히면 더 찾기 쉬워요.
-          </Text>
-        )}
-      </VStack>
-    </ListBusy>
+    <QueryArea query={jobs} rows={4}>
+      {(data) => {
+        const rows = uniqueById(data.pages.flatMap((page) => page.content));
+        if (rows.length === 0 && !jobs.hasNextPage) {
+          return (
+            <EmptyState
+              message="조건에 맞는 공고가 없어요."
+              link={{ to: '/jobs', label: '초기화', onClick: onReset }}
+              secondaryLink={
+                widenTo === null ? undefined : { to: widenTo, label: '전체 범위에서 찾기' }
+              }
+            />
+          );
+        }
+        return (
+          <ListBusy busy={jobs.isPlaceholderData}>
+            <VStack gap={4}>
+              {rows.length > 0 && (
+                <List hasDividers>
+                  {rows.map((job) => (
+                    <JobRow key={job.id} job={job} />
+                  ))}
+                </List>
+              )}
+              {jobs.hasNextPage && data.pages.at(-1)?.content.length === 0 && (
+                <Text role="status" color="secondary">
+                  여기까지는 맞는 공고가 없어요. [더 보기]를 누르면 이어서 찾아요.
+                </Text>
+              )}
+              <LoadMore query={jobs} loaded={`공고 ${rows.length}건을 불러왔어요.`} />
+              {isDistanceSort && !jobs.hasNextPage && data.pages[0]?.totalCapped && (
+                <Text color="secondary">
+                  가까운순은 1,000건까지만 보여요. 반경이나 조건을 좁히면 더 찾기 쉬워요.
+                </Text>
+              )}
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
-function JobSearch({ codes, isGuest }: { codes: LoadedCodes; isGuest: boolean }) {
+function JobSearch({ codes, isGuest }: { codes: CodeFilters; isGuest: boolean }) {
   const [search, setSearch] = useSearchParams();
   const schema = listSchema(codes, isGuest);
   const query = withBasePoint(parseListQuery(search, schema), isGuest);
@@ -682,18 +686,17 @@ function JobSearch({ codes, isGuest }: { codes: LoadedCodes; isGuest: boolean })
 }
 
 export function JobSearchPage() {
-  const codes = useLoadedCodes();
+  const codes = useCodeFilters();
   const auth = useAuth();
-  const isAuthLoading = auth.status === 'loading';
+  const isLoading =
+    auth.status === 'loading' || Object.values(codes).some((filter) => filter.isLoading);
   return (
     <Page>
       <PageHeader title="공고 목록" />
-      {(codes.status === 'loading' || (codes.status === 'ready' && isAuthLoading)) && (
+      {isLoading ? (
         <SkeletonRows />
-      )}
-      {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
-      {codes.status === 'ready' && !isAuthLoading && (
-        <JobSearch codes={codes.codes} isGuest={auth.status !== 'member'} />
+      ) : (
+        <JobSearch codes={codes} isGuest={auth.status !== 'member'} />
       )}
     </Page>
   );

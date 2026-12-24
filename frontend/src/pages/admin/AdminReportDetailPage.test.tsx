@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const REPORTER = { id: 5, name: '이영희', status: 'ACTIVE', gradeCode: 'GOOD' };
 const TARGET = { id: 9, name: '최민수', status: 'ACTIVE', gradeCode: 'NORMAL' };
@@ -663,4 +664,20 @@ describe('관리자 신고 상세 다시 보이기', () => {
       await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
     },
   );
+});
+
+describe('관리자 신고 상세 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-04] Given 받은 신고, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByRole('heading', { name: /신고 #31/ });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('heading', { name: /신고 #31/ })).toBeVisible();
+  });
 });

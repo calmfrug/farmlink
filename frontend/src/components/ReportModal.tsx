@@ -96,7 +96,7 @@ export function ReportModal({
           type="submit"
           form={formId}
           variant="danger"
-          disabled={create.isPending || reasons.isError}
+          disabled={create.isPending || reasons.isLoadingError}
         >
           신고하기
         </Button>
@@ -105,7 +105,7 @@ export function ReportModal({
       <form id={formId} noValidate onSubmit={submit}>
         <VStack gap={4}>
           {form.formError !== null && <FormErrorBox message={form.formError} />}
-          {reasons.isError ? (
+          {reasons.isLoadingError ? (
             <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />
           ) : (
             <Select

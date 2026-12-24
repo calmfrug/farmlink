@@ -1,7 +1,8 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useCursorQuery } from './cursorQuery';
 import { useListQuery } from './listQuery';
 
 function setup() {
@@ -55,5 +56,74 @@ describe('useListQuery', () => {
     expect(result.current.data).toBeUndefined();
     expect(result.current.isPlaceholderData).toBe(false);
     await waitFor(() => expect(result.current.data).toBe('2-0'));
+  });
+});
+
+type RowsProps = { fetchRows: () => Promise<string> };
+
+function useRowList({ fetchRows }: RowsProps) {
+  return useListQuery({ queryKey: ['things', {}], queryFn: fetchRows });
+}
+
+function useRowPages({ fetchRows }: RowsProps) {
+  return useCursorQuery({
+    queryKey: ['things', {}],
+    fetchPage: async () => ({ rows: await fetchRows(), nextCursor: null }),
+    enabled: true,
+  });
+}
+
+function returnToTab() {
+  act(() => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+}
+
+describe.each([
+  ['목록', useRowList],
+  ['이어 보는 목록', useRowPages],
+])('탭으로 돌아왔을 때 %s', (_name, useRows) => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-12T03:00:00Z') });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    focusManager.setFocused(undefined);
+  });
+
+  it.each([
+    ['1분이 되기 전', 59_999, 1],
+    ['1분이 지난 뒤', 60_000, 2],
+  ])(
+    '(ID 없음) Given 받은 행, When %s(%i ms) 돌아옴, Then 요청은 모두 %i번이다',
+    async (_when, elapsed, requests) => {
+      const fetchRows = vi.fn(() => Promise.resolve('행'));
+      const { result } = renderHook(() => useRows({ fetchRows }), {
+        wrapper: setup(),
+      });
+      await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+      vi.setSystemTime(Date.now() + elapsed);
+      returnToTab();
+      await waitFor(() => expect(result.current.isFetching).toBe(false));
+
+      expect(fetchRows).toHaveBeenCalledTimes(requests);
+    },
+  );
+
+  it('(ID 없음) Given 받기에 실패한 목록, When 바로 돌아옴, Then 1분을 기다리지 않고 다시 받는다', async () => {
+    const fetchRows = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('실패'))
+      .mockResolvedValue('행');
+    const { result } = renderHook(() => useRows({ fetchRows }), { wrapper: setup() });
+    await waitFor(() => expect(result.current.isError).toBe(true));
+
+    returnToTab();
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(fetchRows).toHaveBeenCalledTimes(2);
   });
 });

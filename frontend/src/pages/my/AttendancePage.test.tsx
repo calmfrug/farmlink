@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const JOB = {
   id: 101,
@@ -657,5 +658,21 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(received.getByText('관리자 확인 중')).toBeVisible();
     expect(received.queryByText('접수')).not.toBeInTheDocument();
     expect(within(await row('2026-12-10')).getByText('기각')).toBeVisible();
+  });
+});
+
+describe('출근 체크 /my/applications/:id/attendance 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-04] Given 받은 근무 날짜, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(attendanceApi());
+    await row('2026-12-12');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(await row('2026-12-12')).toBeVisible();
   });
 });

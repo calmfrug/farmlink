@@ -9,6 +9,7 @@ import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button, LinkButton } from '../../components/Button';
 import { DateSlotPicker } from '../../components/DateSlotPicker';
 import { ImpactTarget } from '../../components/ImpactTarget';
@@ -319,23 +320,23 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
 function JobDetailContent({ id }: { id: number }) {
   const detail = useJobDetail(id);
   const auth = useAuth();
-  if (detail.isPending || auth.status === 'loading') {
+  if (auth.status === 'loading') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <JobNotFound />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
-  switch (auth.status) {
-    case 'error':
-      return <AreaError error={auth.error} onRetry={auth.retry} />;
-    case 'guest':
-      return <JobDetailView key={detail.data.id} job={detail.data} me={null} />;
-    case 'member':
-      return <JobDetailView key={detail.data.id} job={detail.data} me={auth.me} />;
-  }
+  return (
+    <QueryArea query={detail} rows={5} notFound={<JobNotFound />}>
+      {(data) => {
+        switch (auth.status) {
+          case 'error':
+            return <AreaError error={auth.error} onRetry={auth.retry} />;
+          case 'guest':
+            return <JobDetailView key={data.id} job={data} me={null} />;
+          case 'member':
+            return <JobDetailView key={data.id} job={data} me={auth.me} />;
+        }
+      }}
+    </QueryArea>
+  );
 }
 
 export function JobDetailPage() {

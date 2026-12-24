@@ -4,7 +4,7 @@ import {
   type QueryKey,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
-import { isSameList } from './listQuery';
+import { isSameList, refetchesOnFocus } from './listQuery';
 
 type CursorPage = { nextCursor?: string | null };
 
@@ -34,6 +34,7 @@ export function useCursorQuery<TPage extends CursorPage>({
     getNextPageParam: (last) => last.nextCursor ?? null,
     enabled,
     gcTime: LOADED_PAGES_KEPT_MS,
+    refetchOnWindowFocus: refetchesOnFocus,
     placeholderData: (previous, previousQuery) =>
       previousQuery !== undefined && isSameList(previousQuery.queryKey, queryKey)
         ? previous

@@ -6,6 +6,7 @@ import { addDays, todayKst } from '../../lib/date';
 import { choose } from './selector';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const ACTIVITY = {
   postedCount: 3,
@@ -388,12 +389,13 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     expect(notice.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('[PRV-03] Given 회원 상세가 열려 있음, When 창 포커스가 나갔다가 돌아옴, Then GET /api/admin/members/{id}를 다시 부르지 않는다', async () => {
+  it('[PRV-03] Given 회원 상세가 열려 있음, When 1분 뒤 창 포커스가 돌아옴, Then GET /api/admin/members/{id}를 다시 부르지 않는다', async () => {
     const { fetchMock } = enter(detailApi());
     await loaded();
     await waitFor(() => expect(historyRequests(fetchMock)).toBe(1));
 
     try {
+      vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 60_000 });
       act(() => {
         focusManager.setFocused(false);
         focusManager.setFocused(true);
@@ -401,6 +403,7 @@ describe('회원 상세 /admin/members/:id 표시', () => {
       await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
       expect(detailRequests(fetchMock)).toBe(1);
     } finally {
+      vi.useRealTimers();
       focusManager.setFocused(undefined);
     }
   });
@@ -1041,5 +1044,21 @@ describe('회원 상세 /admin/members/:id 재설정 요청', () => {
     await loaded();
 
     expect(fieldValue('재설정 요청')).toBe('2026-12-06 15:30');
+  });
+});
+
+describe('회원 상세 /admin/members/:id 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-06] Given 받은 회원 정보, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(detailApi());
+    await loaded();
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByRole('heading', { name: '김농부' })).toBeVisible();
   });
 });

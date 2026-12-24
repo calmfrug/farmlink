@@ -21,6 +21,7 @@ import {
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../../testing/reports';
 import { stubScreen } from '../../testing/media';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
@@ -1108,5 +1109,21 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
 
     expect(screen.getByRole('table')).toBeVisible();
     expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
+  });
+});
+
+describe('지원자 관리 /my/jobs/:id/applicants 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[APP-02] Given 받은 지원자 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(applicantsApi());
+    await row('이영희');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(await row('이영희')).toBeVisible();
   });
 });

@@ -6,14 +6,15 @@ import { List, ListItem } from '@astryxdesign/core/List';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useAuth } from '../../auth/useAuth';
-import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
+import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import {
   useSeekerPostSearch,
   type SeekerPostSummary,
   type SeekerSearchPage as SeekerSearchPageData,
 } from '../../api/hooks/useSeekerPosts';
-import { AreaError } from '../../components/AreaError';
+import { CodeFilterError } from '../../components/CodeFilter';
+import { QueryArea } from '../../components/QueryArea';
 import { Button, LinkButton } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { Input } from '../../components/Input';
@@ -30,6 +31,7 @@ import { LIMITS } from '../../lib/limits';
 import {
   changeFilters,
   codesOf,
+  codeValuesOf,
   parseListQuery,
   serverDateErrors,
   toApiRequest,
@@ -49,18 +51,24 @@ const SEARCH_SCOPES = [
 
 const SCOPED_TYPES = ['title', 'content', 'seeker'] as const;
 
-type LoadedCodes = { regionCode: CodeOption[]; workTypeCode: CodeOption[] };
-type CodeKey = keyof LoadedCodes;
+type CodeKey = 'workTypeCode' | 'regionCode';
+type CodeFilters = Record<CodeKey, CodeFilter>;
 
-function listSchema(codes: LoadedCodes): ListSchema {
-  const anyOf = (options: CodeOption[]) =>
-    ({ kind: 'anyOf', values: options.map((option) => option.code) }) as const;
+const CODE_LABELS: Readonly<Record<CodeKey, string>> = {
+  workTypeCode: '작업 종류',
+  regionCode: '지역',
+};
+const CODE_KEYS: readonly CodeKey[] = ['workTypeCode', 'regionCode'];
+
+function listSchema(codes: CodeFilters): ListSchema {
+  const codesIn = (key: CodeKey) =>
+    ({ kind: 'anyOf', values: codeValuesOf(codes[key].options) }) as const;
   return {
     fields: {
       keyword: { kind: 'text', max: LIMITS.KEYWORD_MAX },
       searchType: { kind: 'oneOf', values: SCOPED_TYPES },
-      regionCode: anyOf(codes.regionCode),
-      workTypeCode: anyOf(codes.workTypeCode),
+      regionCode: codesIn('regionCode'),
+      workTypeCode: codesIn('workTypeCode'),
       dateFrom: { kind: 'date' },
       dateTo: { kind: 'date' },
       maxWage: { kind: 'nonNegativeInt' },
@@ -86,18 +94,8 @@ function queryChangesOf(values: FilterValues): Record<string, string> {
   return { ...values, keyword, searchType: scoped ? values.searchType : '' };
 }
 
-function useLoadedCodes() {
-  const region = useCodes('REGION');
-  const workType = useCodes('WORK_TYPE');
-  const failed = [region, workType].find((query) => query.isError);
-  if (failed !== undefined) {
-    return { status: 'error', error: failed.error, retry: () => void failed.refetch() } as const;
-  }
-  if (region.data === undefined || workType.data === undefined) {
-    return { status: 'loading' } as const;
-  }
-  const codes: LoadedCodes = { regionCode: region.data, workTypeCode: workType.data };
-  return { status: 'ready', codes } as const;
+function useCodeFilters(): CodeFilters {
+  return { regionCode: useCodeFilter('REGION'), workTypeCode: useCodeFilter('WORK_TYPE') };
 }
 
 function FilterBar({
@@ -109,7 +107,7 @@ function FilterBar({
   onSearch,
   onCodes,
 }: {
-  codes: LoadedCodes;
+  codes: CodeFilters;
   initial: FilterValues;
   selected: Readonly<Record<CodeKey, string[]>>;
   urlRangeError: string | null;
@@ -178,19 +176,24 @@ function FilterBar({
             </HStack>
           </Grid>
           <HStack gap={2} wrap="wrap" align="center">
-            <MultiChips
-              label="작업 종류"
-              options={codes.workTypeCode}
-              selected={selected.workTypeCode}
-              onChange={(next) => onCodes('workTypeCode', next)}
-            />
-            <MultiChips
-              label="지역"
-              options={codes.regionCode}
-              selected={selected.regionCode}
-              onChange={(next) => onCodes('regionCode', next)}
-            />
+            {CODE_KEYS.map((key) => (
+              <MultiChips
+                key={key}
+                label={CODE_LABELS[key]}
+                options={codes[key].options}
+                selected={selected[key]}
+                onChange={(next) => onCodes(key, next)}
+              />
+            ))}
           </HStack>
+          <CodeFilterError
+            filters={CODE_KEYS.map((key) => ({
+              label: CODE_LABELS[key],
+              filter: codes[key],
+              appliedCount: selected[key].length,
+              onClear: () => onCodes(key, []),
+            }))}
+          />
           <Grid columns={{ minWidth: 192 }} gap={3} align="start">
             <Input
               label="날짜 시작"
@@ -264,38 +267,38 @@ function SeekerResults({
   posts: CursorListQuery<SeekerSearchPageData>;
   filtered: boolean;
 }) {
-  if (posts.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (posts.isError && !posts.isFetchNextPageError) {
-    if (Object.keys(serverDateErrors(posts.error)).length > 0) {
-      return null;
-    }
-    return <AreaError error={posts.error} onRetry={() => void posts.refetch()} />;
-  }
-  const rows = uniqueById(posts.data.pages.flatMap((page) => page.content));
-  if (rows.length === 0) {
-    return (
-      <EmptyState
-        message={filtered ? '조건에 맞는 구직 글이 없어요.' : '아직 올라온 구직 글이 없어요.'}
-      />
-    );
+  if (Object.keys(serverDateErrors(posts.error)).length > 0) {
+    return null;
   }
   return (
-    <ListBusy busy={posts.isPlaceholderData}>
-      <VStack gap={4}>
-        <List hasDividers>
-          {rows.map((post) => (
-            <SeekerPostRow key={post.id} post={post} />
-          ))}
-        </List>
-        <LoadMore query={posts} loaded={`구직 글 ${rows.length}건을 불러왔어요.`} />
-      </VStack>
-    </ListBusy>
+    <QueryArea query={posts} rows={4}>
+      {(data) => {
+        const rows = uniqueById(data.pages.flatMap((page) => page.content));
+        if (rows.length === 0) {
+          return (
+            <EmptyState
+              message={filtered ? '조건에 맞는 구직 글이 없어요.' : '아직 올라온 구직 글이 없어요.'}
+            />
+          );
+        }
+        return (
+          <ListBusy busy={posts.isPlaceholderData}>
+            <VStack gap={4}>
+              <List hasDividers>
+                {rows.map((post) => (
+                  <SeekerPostRow key={post.id} post={post} />
+                ))}
+              </List>
+              <LoadMore query={posts} loaded={`구직 글 ${rows.length}건을 불러왔어요.`} />
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
-function SeekerSearch({ codes }: { codes: LoadedCodes }) {
+function SeekerSearch({ codes }: { codes: CodeFilters }) {
   const [search, setSearch] = useSearchParams();
   const schema = listSchema(codes);
   const query = parseListQuery(search, schema);
@@ -337,7 +340,8 @@ function SeekerSearch({ codes }: { codes: LoadedCodes }) {
 
 export function SeekerSearchPage() {
   const auth = useAuth();
-  const codes = useLoadedCodes();
+  const codes = useCodeFilters();
+  const isLoading = Object.values(codes).some((filter) => filter.isLoading);
   return (
     <Page>
       <PageHeader
@@ -348,9 +352,7 @@ export function SeekerSearchPage() {
           ) : undefined
         }
       />
-      {codes.status === 'loading' && <SkeletonRows />}
-      {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
-      {codes.status === 'ready' && <SeekerSearch codes={codes.codes} />}
+      {isLoading ? <SkeletonRows /> : <SeekerSearch codes={codes} />}
     </Page>
   );
 }

@@ -78,7 +78,7 @@ export function LandingJobs() {
   const isMobile = useMediaQuery('(max-width: 820px)');
   const query = useFirstJobs({ dateFrom: todayKst(), sort: 'workDateAsc', size: '10' });
 
-  if (query.isError) {
+  if (query.isLoadingError) {
     return null;
   }
 

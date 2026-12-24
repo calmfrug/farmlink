@@ -13,7 +13,7 @@ import {
 import { useMemberProfile, useMemberReviews } from '../../api/hooks/useReviews';
 import type { MemberProfileView } from '../../api/hooks/useReviews';
 import { useAuth } from '../../auth/useAuth';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
@@ -25,7 +25,6 @@ import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { formatDateTime } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { formatRating } from '../../lib/format';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { isEntityId } from '../../lib/ids';
@@ -53,7 +52,7 @@ function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boo
   const state = useFavoriteState(workerId, enabled);
   const add = useAddFavoriteWorker();
   const remove = useRemoveFavoriteWorker();
-  if (!enabled || state.isPending || state.isError) {
+  if (!enabled || state.data === undefined) {
     return null;
   }
   if (state.data.favorited) {
@@ -128,80 +127,78 @@ function Reviews({ id }: { id: number }) {
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
   const reviews = useMemberReviews(id, params);
-  if (reviews.isPending) {
-    return <SkeletonRows rows={3} />;
-  }
-  if (reviews.isError) {
-    return <AreaError error={reviews.error} onRetry={() => void reviews.refetch()} />;
-  }
-  if (reviews.data.totalElements === 0) {
-    return <EmptyState message="받은 평가가 없어요." />;
-  }
   return (
-    <ListBusy busy={reviews.isPlaceholderData}>
-      <VStack gap={4}>
-        <List aria-label="받은 평가">
-          {reviews.data.content.map((review) => (
-            <ListItem
-              key={review.id}
-              label={
-                <VStack gap={1}>
-                  <HStack justify="between" align="start" gap={3}>
-                    <HStack gap={2} align="center" wrap="wrap">
-                      <Text weight="bold">{review.reviewerName}</Text>
-                      <Text color="secondary" type="supporting" hasTabularNumbers>
-                        {formatDateTime(review.createdAt)}
-                      </Text>
-                    </HStack>
-                    <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
-                  </HStack>
-                  {review.comment !== null && <Text>{review.comment}</Text>}
-                </VStack>
-              }
-            />
-          ))}
-        </List>
-        <Center axis="horizontal">
-          <Pagination
-            page={query.page}
-            totalPages={reviews.data.totalPages}
-            onChange={(next) =>
-              setSearch((current) => {
-                const nextSearch = new URLSearchParams(current);
-                nextSearch.set('page', String(next));
-                return nextSearch;
-              })
-            }
-          />
-        </Center>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={reviews} rows={3}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="받은 평가가 없어요." />;
+        }
+        return (
+          <ListBusy busy={reviews.isPlaceholderData}>
+            <VStack gap={4}>
+              <List aria-label="받은 평가">
+                {data.content.map((review) => (
+                  <ListItem
+                    key={review.id}
+                    label={
+                      <VStack gap={1}>
+                        <HStack justify="between" align="start" gap={3}>
+                          <HStack gap={2} align="center" wrap="wrap">
+                            <Text weight="bold">{review.reviewerName}</Text>
+                            <Text color="secondary" type="supporting" hasTabularNumbers>
+                              {formatDateTime(review.createdAt)}
+                            </Text>
+                          </HStack>
+                          <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
+                        </HStack>
+                        {review.comment !== null && <Text>{review.comment}</Text>}
+                      </VStack>
+                    }
+                  />
+                ))}
+              </List>
+              <Center axis="horizontal">
+                <Pagination
+                  page={query.page}
+                  totalPages={data.totalPages}
+                  onChange={(next) =>
+                    setSearch((current) => {
+                      const nextSearch = new URLSearchParams(current);
+                      nextSearch.set('page', String(next));
+                      return nextSearch;
+                    })
+                  }
+                />
+              </Center>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 
 function MemberContent({ id }: { id: number }) {
   const profile = useMemberProfile(id);
   const auth = useAuth();
-  if (profile.isPending || auth.status !== 'member') {
+  if (auth.status !== 'member') {
     return <SkeletonRows rows={4} />;
   }
-  if (profile.isError) {
-    if (errorView(profile.error, 'query').display === 'notFound') {
-      return <MemberNotFound />;
-    }
-    return <AreaError error={profile.error} onRetry={() => void profile.refetch()} />;
-  }
   return (
-    <VStack gap={6}>
-      <Summary
-        profile={profile.data}
-        mine={profile.data.id === auth.me.id}
-        favoriteEnabled={auth.me.memberType === 'USER'}
-      />
-      <PagePanel title="받은 평가">
-        <Reviews id={id} />
-      </PagePanel>
-    </VStack>
+    <QueryArea query={profile} rows={4} notFound={<MemberNotFound />}>
+      {(data) => (
+        <VStack gap={6}>
+          <Summary
+            profile={data}
+            mine={data.id === auth.me.id}
+            favoriteEnabled={auth.me.memberType === 'USER'}
+          />
+          <PagePanel title="받은 평가">
+            <Reviews id={id} />
+          </PagePanel>
+        </VStack>
+      )}
+    </QueryArea>
   );
 }
 

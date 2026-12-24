@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
 import { json, renderAt, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const MY_ID = 1;
 
@@ -256,5 +257,21 @@ describe('지원자 관리 보낸 제안 탭 좁은 화면', () => {
 
     expect(screen.getByRole('table')).toBeVisible();
     expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
+  });
+});
+
+describe('지원자 관리 보낸 제안 탭 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-03] Given 받은 보낸 제안 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(offersApi());
+    await row('이영희');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(await row('이영희')).toBeVisible();
   });
 });

@@ -13,6 +13,7 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const PASSWORD_MESSAGE =
   '비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.';
@@ -1031,5 +1032,24 @@ describe('마이페이지 탈퇴', () => {
         .getAllByRole('link')
         .map((link) => link.getAttribute('href')),
     ).toEqual(['/my/jobs', '/my/applications', '/my/settlements']);
+  });
+});
+
+describe('마이페이지 등급 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[GRD-04] Given 받은 등급 진행도와 이력, When 다시 받기가 503, Then 둘 다 남고 자리마다 안내가 보인다', async () => {
+    const rendered = enter(myPageApi({ history: ok(200, historyPage(HISTORY)) }).handle);
+    const grade = within(await region('등급'));
+    await grade.findByText('다음 등급 우수까지');
+    await grade.findByText('우수 활동 인정');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(grade.getByText('다음 등급 우수까지')).toBeVisible();
+    expect(grade.getByText('우수 활동 인정')).toBeVisible();
   });
 });

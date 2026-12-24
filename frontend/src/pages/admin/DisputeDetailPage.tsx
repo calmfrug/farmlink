@@ -11,19 +11,18 @@ import {
   useResolveDispute,
   type DisputeDetail,
 } from '../../api/hooks/useAdminDisputes';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
-import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
 import { Modal } from '../../components/Modal';
 import { formatDate, formatDateTime, formatTime } from '../../lib/date';
-import { errorView, showsInForm } from '../../lib/errors';
+import { showsInForm } from '../../lib/errors';
 import { ATTENDANCE, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
 import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
@@ -215,16 +214,11 @@ function DisputeNotFound() {
 
 function DisputeContent({ id }: { id: number }) {
   const dispute = useAdminDispute(id);
-  if (dispute.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (dispute.isError && errorView(dispute.error, 'query').display === 'notFound') {
-    return <DisputeNotFound />;
-  }
-  if (dispute.isError && dispute.data === undefined) {
-    return <AreaError error={dispute.error} onRetry={() => void dispute.refetch()} />;
-  }
-  return <DisputeView dispute={dispute.data} />;
+  return (
+    <QueryArea query={dispute} rows={5} notFound={<DisputeNotFound />}>
+      {(data) => <DisputeView dispute={data} />}
+    </QueryArea>
+  );
 }
 
 export function DisputeDetailPage() {

@@ -23,6 +23,30 @@ async function fetchCodes(group: CodeGroup): Promise<CodeOption[]> {
   return body.map(({ code, codeName }) => ({ code, codeName }));
 }
 
+const CODES_KEPT_MS = 10 * 60 * 1000;
+
 export function useCodes(group: CodeGroup) {
-  return useQuery({ queryKey: ['codes', group], queryFn: () => fetchCodes(group) });
+  return useQuery({
+    queryKey: ['codes', group],
+    queryFn: () => fetchCodes(group),
+    staleTime: CODES_KEPT_MS,
+    gcTime: CODES_KEPT_MS,
+  });
+}
+
+export type CodeFilter = {
+  options: CodeOption[] | null;
+  isLoading: boolean;
+  retrying: boolean;
+  retry: () => void;
+};
+
+export function useCodeFilter(group: CodeGroup): CodeFilter {
+  const codes = useCodes(group);
+  return {
+    options: codes.data ?? null,
+    isLoading: !codes.isFetched,
+    retrying: codes.isFetching,
+    retry: () => void codes.refetch(),
+  };
 }

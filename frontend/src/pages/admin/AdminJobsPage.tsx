@@ -8,7 +8,7 @@ import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useAdminJobs } from '../../api/hooks/useAdminJobs';
 import type { JobCard } from '../../api/hooks/useJobs';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
@@ -16,7 +16,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { JOB_STATUS } from '../../lib/labels';
@@ -123,28 +122,28 @@ function JobList({
   onPage: (page: number) => void;
 }) {
   const jobs = useAdminJobs(params);
-  if (jobs.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (jobs.isError) {
-    return <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />;
-  }
-  if (jobs.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 공고가 없어요." />;
-  }
   return (
-    <ListBusy busy={jobs.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {jobs.data.content.map((job) => (
-            <JobRow key={job.id} job={job} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={jobs.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={jobs} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 공고가 없어요." />;
+        }
+        return (
+          <ListBusy busy={jobs.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((job) => (
+                  <JobRow key={job.id} job={job} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

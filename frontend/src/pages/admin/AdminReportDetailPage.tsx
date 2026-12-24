@@ -16,20 +16,19 @@ import {
   type ReportDetail,
   type ReportParty,
 } from '../../api/hooks/useAdminReports';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { FormErrorBox } from '../../components/FormErrorBox';
-import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { Textarea } from '../../components/Textarea';
 import { Modal } from '../../components/Modal';
 import { formatDate, formatDateTime, todayKst } from '../../lib/date';
-import { errorView, showsInForm } from '../../lib/errors';
+import { showsInForm } from '../../lib/errors';
 import {
   APPLICATION_STATUS,
   JOB_STATUS,
@@ -348,16 +347,11 @@ function ReportNotFound() {
 
 function ReportContent({ id }: { id: number }) {
   const report = useAdminReport(id);
-  if (report.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (report.isError && errorView(report.error, 'query').display === 'notFound') {
-    return <ReportNotFound />;
-  }
-  if (report.isError && report.data === undefined) {
-    return <AreaError error={report.error} onRetry={() => void report.refetch()} />;
-  }
-  return <ReportView report={report.data} />;
+  return (
+    <QueryArea query={report} rows={5} notFound={<ReportNotFound />}>
+      {(data) => <ReportView report={data} />}
+    </QueryArea>
+  );
 }
 
 export function AdminReportDetailPage() {

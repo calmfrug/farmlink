@@ -57,7 +57,9 @@ export function CodeSelectField({
         ))}
         {inactive !== null && <option value={inactive.code}>{inactive.codeName}</option>}
       </Select>
-      {codes.isError && <AreaError error={codes.error} onRetry={() => void codes.refetch()} />}
+      {codes.isLoadingError && (
+        <AreaError error={codes.error} onRetry={() => void codes.refetch()} />
+      )}
     </VStack>
   );
 }

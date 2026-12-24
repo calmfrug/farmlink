@@ -12,7 +12,7 @@ import {
   type JobUpdateRequest,
 } from '../../api/hooks/useJobMutations';
 import { useAuth } from '../../auth/useAuth';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
 import { Forbidden } from '../../components/Forbidden';
@@ -264,7 +264,7 @@ function JobEditForm({
       key: `file-${id}`,
       name,
       error: null,
-      src: `/api/files/${id}`,
+      src: `/api/files/${id}/thumbnail`,
     })),
     ...failed,
   ];
@@ -329,32 +329,33 @@ function JobEditContent({ id }: { id: number }) {
   const detail = useJobDetail(id);
   const auth = useAuth();
   const [reloads, setReloads] = useState(0);
-  if (detail.isPending || auth.status !== 'member') {
+  if (auth.status !== 'member') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <JobNotFound />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
-  const job = detail.data;
-  if (viewerOf(job, auth.me) !== 'owner') {
-    return <Forbidden home="user" />;
-  }
-  if (LOCKED_STATUSES.includes(job.status)) {
-    return <StatusPage title="수정할 수 없는 상태예요." link={{ to: MY_JOBS, label: '내 공고' }} />;
-  }
   return (
-    <>
-      <PageHeader title="공고 수정" />
-      <JobEditForm
-        key={`${job.id}-${reloads}`}
-        job={job}
-        refreshing={detail.isFetching}
-        onStale={() => setReloads((count) => count + 1)}
-      />
-    </>
+    <QueryArea query={detail} rows={5} notFound={<JobNotFound />}>
+      {(job) => {
+        if (viewerOf(job, auth.me) !== 'owner') {
+          return <Forbidden home="user" />;
+        }
+        if (LOCKED_STATUSES.includes(job.status)) {
+          return (
+            <StatusPage title="수정할 수 없는 상태예요." link={{ to: MY_JOBS, label: '내 공고' }} />
+          );
+        }
+        return (
+          <>
+            <PageHeader title="공고 수정" />
+            <JobEditForm
+              key={`${job.id}-${reloads}`}
+              job={job}
+              refreshing={detail.isFetching}
+              onStale={() => setReloads((count) => count + 1)}
+            />
+          </>
+        );
+      }}
+    </QueryArea>
   );
 }
 

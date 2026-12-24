@@ -12,22 +12,22 @@ import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
 import { useBatchExecutions } from '../../api/hooks/useAdminBatch';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
-import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
+import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { ApiError } from '../../api/client';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
+import { CodeFilterError, CodeFilterSelect } from '../../components/CodeFilter';
 import { FieldAction } from '../../components/Field';
 import { DownloadButton } from '../../components/DownloadButton';
 import { EmptyState } from '../../components/EmptyState';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
-import { Select } from '../../components/Select';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { todayKst } from '../../lib/date';
 import { isTooManyRows, showsInForm } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
-import { changeFilters, parseListQuery, type ListSchema } from '../../lib/listParams';
+import { changeFilters, codeValuesOf, parseListQuery, type ListSchema } from '../../lib/listParams';
 import { dateRangeRule, periodRule } from '../../lib/validation';
 
 const COLUMNS = [
@@ -58,17 +58,17 @@ function periodErrorsOf(error: unknown): PeriodErrors {
   return errors;
 }
 
-function listSchema(regions: readonly CodeOption[]): ListSchema {
+function listSchema(regions: CodeFilter): ListSchema {
   return {
     fields: {
       from: { kind: 'date' },
       to: { kind: 'date' },
-      regionCode: { kind: 'oneOf', values: regions.map((region) => region.code) },
+      regionCode: { kind: 'oneOf', values: codeValuesOf(regions.options) },
     },
   };
 }
 
-function periodOf(search: URLSearchParams, regions: readonly CodeOption[]): Period {
+function periodOf(search: URLSearchParams, regions: CodeFilter): Period {
   const { values } = parseListQuery(search, listSchema(regions));
   const today = todayKst();
   return {
@@ -84,14 +84,22 @@ function withRegion(period: Period): Record<string, string> {
 }
 
 type FilterBarProps = {
-  regions: readonly CodeOption[];
+  regions: CodeFilter;
   initial: Period;
   highlighted: boolean;
   serverErrors: PeriodErrors;
+  onClearRegion: () => void;
   onSearch: (values: Period) => void;
 };
 
-function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: FilterBarProps) {
+function FilterBar({
+  regions,
+  initial,
+  highlighted,
+  serverErrors,
+  onClearRegion,
+  onSearch,
+}: FilterBarProps) {
   const [values, setValues] = useState(initial);
   const [rangeError, setRangeError] = useState(periodRule(initial.from, initial.to));
 
@@ -134,24 +142,27 @@ function FilterBar({ regions, initial, highlighted, serverErrors, onSearch }: Fi
               onChange={(event) => change('to', event.target.value)}
               error={rangeError ?? serverErrors.to}
             />
-            <Select
+            <CodeFilterSelect
               label="지역"
               name="regionCode"
-              size="medium"
+              filter={regions}
               value={values.regionCode}
-              onChange={(event) => change('regionCode', event.target.value)}
-            >
-              <option value="">전체</option>
-              {regions.map((region) => (
-                <option key={region.code} value={region.code}>
-                  {region.codeName}
-                </option>
-              ))}
-            </Select>
+              onChange={(value) => change('regionCode', value)}
+            />
             <FieldAction>
               <Button type="submit">검색</Button>
             </FieldAction>
           </HStack>
+          <CodeFilterError
+            filters={[
+              {
+                label: '지역',
+                filter: regions,
+                appliedCount: initial.regionCode === '' ? 0 : 1,
+                onClear: onClearRegion,
+              },
+            ]}
+          />
         </PagePanel>
       </Section>
     </form>
@@ -233,36 +244,36 @@ function PeriodTotalCard({ rows }: { rows: readonly StatsRow[] }) {
 }
 
 function StatsTable({ stats }: { stats: ReturnType<typeof useStats> }) {
-  if (stats.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (stats.isError) {
+  if (stats.isLoadingError) {
     const { from, to } = periodErrorsOf(stats.error);
     if (from !== null || to !== null) {
       return null;
     }
-    return showsInForm(stats.error) ? (
-      <FormErrorBox message="입력값을 확인해 주세요." />
-    ) : (
-      <AreaError error={stats.error} onRetry={() => void stats.refetch()} />
-    );
-  }
-  if (stats.data.length === 0) {
-    return <EmptyState message="기간에 맞는 통계가 없어요." />;
+    if (showsInForm(stats.error)) {
+      return <FormErrorBox message="입력값을 확인해 주세요." />;
+    }
   }
   return (
-    <>
-      {stats.data.length > 1 && <PeriodTotalCard rows={stats.data} />}
-      <Table columns={COLUMNS}>
-        {stats.data.map((row) => (
-          <StatsRowView key={`${row.month}/${row.regionCode}`} row={row} />
-        ))}
-      </Table>
-    </>
+    <QueryArea query={stats} rows={5}>
+      {(rows) =>
+        rows.length === 0 ? (
+          <EmptyState message="기간에 맞는 통계가 없어요." />
+        ) : (
+          <>
+            {rows.length > 1 && <PeriodTotalCard rows={rows} />}
+            <Table columns={COLUMNS}>
+              {rows.map((row) => (
+                <StatsRowView key={`${row.month}/${row.regionCode}`} row={row} />
+              ))}
+            </Table>
+          </>
+        )
+      }
+    </QueryArea>
   );
 }
 
-function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
+function Dashboard({ regions }: { regions: CodeFilter }) {
   const [search, setSearch] = useSearchParams();
   const [highlightedFor, setHighlightedFor] = useState<string | null>(null);
   const period = periodOf(search, regions);
@@ -271,7 +282,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
   const settlementInvalid = dateRangeRule(period.from, period.to) !== null;
   const stats = useStats(statsParams, !statsInvalid);
   const batchExecutions = useBatchExecutions({ page: '0', size: '1' });
-  const latestBatch = batchExecutions.isSuccess ? batchExecutions.data.content[0] : undefined;
+  const latestBatch = batchExecutions.data?.content[0];
   const failedBatch = latestBatch?.status === 'FAILED' ? latestBatch : undefined;
 
   return (
@@ -317,6 +328,7 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
         initial={period}
         highlighted={highlightedFor === search.toString()}
         serverErrors={periodErrorsOf(stats.error)}
+        onClearRegion={() => setSearch(changeFilters(search, { regionCode: null }))}
         onSearch={(values) => {
           setHighlightedFor(null);
           setSearch(changeFilters(search, values));
@@ -328,15 +340,17 @@ function Dashboard({ regions }: { regions: readonly CodeOption[] }) {
 }
 
 export function AdminDashboardPage() {
-  const regions = useCodes('REGION');
+  const regions = useCodeFilter('REGION');
   return (
     <Page>
-      {!regions.isSuccess && <PageHeader title="대시보드" />}
-      {regions.isPending && <SkeletonRows />}
-      {regions.isError && (
-        <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
+      {regions.isLoading ? (
+        <>
+          <PageHeader title="대시보드" />
+          <SkeletonRows />
+        </>
+      ) : (
+        <Dashboard regions={regions} />
       )}
-      {regions.isSuccess && <Dashboard regions={regions.data} />}
     </Page>
   );
 }

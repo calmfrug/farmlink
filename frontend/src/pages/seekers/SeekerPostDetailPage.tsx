@@ -6,7 +6,7 @@ import { Link } from '@astryxdesign/core/Link';
 import { Heading, Text } from '@astryxdesign/core/Text';
 import { useParams } from 'react-router-dom';
 import { useSeekerPostDetail, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge, BlindedBadge } from '../../components/Badge';
 import { Button, LinkButton } from '../../components/Button';
 import { Page } from '../../components/Page';
@@ -18,9 +18,7 @@ import { ReportModal } from '../../components/ReportModal';
 import { CloseSeekerPostModal } from '../../components/seeker/CloseSeekerPostModal';
 import { OfferModal } from '../../components/seeker/OfferModal';
 import { SeekerStats } from '../../components/seeker/SeekerStats';
-import { SkeletonRows } from '../../components/Skeleton';
 import { todayKst } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { formatWon } from '../../lib/format';
 import { isEntityId } from '../../lib/ids';
 import { BLINDED_NOTICE_TITLE, SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
@@ -148,21 +146,16 @@ function SeekerPostView({
 function SeekerPostContent({ id }: { id: number }) {
   const detail = useSeekerPostDetail(id);
   const auth = useAuth();
-  if (detail.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <NotFound />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
   return (
-    <SeekerPostView
-      post={detail.data}
-      reportable={auth.status === 'member' && auth.me.memberType === 'USER' && !detail.data.mine}
-      admin={auth.status === 'member' && auth.me.memberType === 'ADMIN'}
-    />
+    <QueryArea query={detail} rows={5} notFound={<NotFound />}>
+      {(data) => (
+        <SeekerPostView
+          post={data}
+          reportable={auth.status === 'member' && auth.me.memberType === 'USER' && !data.mine}
+          admin={auth.status === 'member' && auth.me.memberType === 'ADMIN'}
+        />
+      )}
+    </QueryArea>
   );
 }
 

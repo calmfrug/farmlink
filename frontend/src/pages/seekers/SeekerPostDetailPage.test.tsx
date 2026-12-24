@@ -10,6 +10,7 @@ import {
   type Session,
   queryAnyDialog,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const POST = {
   id: 5,
@@ -566,5 +567,21 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     expect(await dialog.findByText('남길 말은 200자 이하로 입력해 주세요.')).toBeVisible();
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe('구직 글 상세 /seekers/:id 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-02] Given 받은 구직 글, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(detailApi());
+    await screen.findByRole('heading', { name: POST.title });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('heading', { name: POST.title })).toBeVisible();
   });
 });

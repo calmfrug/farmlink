@@ -5,7 +5,7 @@ type CodeOption = { code: string; codeName: string };
 
 type MultiChipsProps = {
   label: string;
-  options: readonly CodeOption[];
+  options: readonly CodeOption[] | null;
   selected: readonly string[];
   onChange: (next: string[]) => void;
 };
@@ -15,6 +15,7 @@ function ordered(options: readonly CodeOption[], selected: readonly string[]) {
 }
 
 export function MultiChips({ label, options, selected, onChange }: MultiChipsProps) {
+  const shown = options ?? selected.map((code) => ({ code, codeName: code }));
   return (
     <MultiSelector
       label={label}
@@ -22,9 +23,10 @@ export function MultiChips({ label, options, selected, onChange }: MultiChipsPro
       placeholder={label}
       variant="secondary"
       size="sm"
-      options={options.map((option) => ({ value: option.code, label: option.codeName }))}
-      value={ordered(options, selected)}
-      onChange={(next) => onChange(ordered(options, next))}
+      isDisabled={options === null}
+      options={shown.map((option) => ({ value: option.code, label: option.codeName }))}
+      value={ordered(shown, selected)}
+      onChange={(next) => onChange(ordered(shown, next))}
       formatValue={(items) => `${label} ${items.length}`}
     />
   );
