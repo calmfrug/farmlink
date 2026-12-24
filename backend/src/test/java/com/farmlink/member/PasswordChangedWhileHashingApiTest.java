@@ -138,17 +138,22 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM member WHERE id = ?", memberId);
     recordTransactionWhileHashing();
 
-    send(
-            post("/api/auth/signup"),
-            """
-            {"email":"%s","password":"farm1234","name":"김농부","phone":"010-1234-5678",
-             "agreeTerms":true,"agreePrivacy":true}
-            """
-                .formatted(EMAIL),
-            new MockHttpSession())
+    send(post("/api/auth/signup"), signupBody(), new MockHttpSession())
         .andExpect(status().isCreated());
 
     assertThat(hashedInTransaction).containsExactly(false);
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 이미 있는 이메일로 가입하면 409 DUPLICATE이고 비밀번호 해시를 만들지 않는다")
+  void duplicateSignupDoesNotHash() throws Exception {
+    recordTransactionWhileHashing();
+
+    send(post("/api/auth/signup"), signupBody(), new MockHttpSession())
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("DUPLICATE"));
+
+    assertThat(hashedInTransaction).isEmpty();
   }
 
   @Test
@@ -224,6 +229,14 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
       throws Exception {
     return mockMvc.perform(
         withToken(request).session(session).contentType(MediaType.APPLICATION_JSON).content(body));
+  }
+
+  private static String signupBody() {
+    return """
+    {"email":"%s","password":"farm1234","name":"김농부","phone":"010-1234-5678",
+     "agreeTerms":true,"agreePrivacy":true}
+    """
+        .formatted(EMAIL);
   }
 
   private static String loginBody(String password) {
