@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { withFailingCodes } from '../../testing/codes';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const REPORT = {
   id: 31,
@@ -163,5 +165,49 @@ describe('관리자 신고 목록', () => {
     enter('/admin/reports', []);
 
     expect(await screen.findByText('조건에 맞는 신고가 없어요.')).toBeVisible();
+  });
+});
+
+describe('관리자 신고 목록 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-04] Given 받은 신고 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByRole('link', { name: '31' });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('link', { name: '31' })).toBeVisible();
+  });
+});
+
+describe('관리자 신고 목록 코드 조회 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-04] Given 사유 코드 조회가 실패하고 URL에 사유 조건이 있음, When 신고 목록 진입, Then 목록은 보이고 사유 필터만 끄며 조건을 지울 수 있다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = renderAt({
+      path: '/admin/reports?reasonType=R1',
+      session: 'ADMIN',
+      routes: <AppRoutes />,
+      handle: withFailingCodes(new Set(['REPORT_REASON']), reportsApi()),
+    });
+
+    expect(await screen.findByRole('link', { name: '31' })).toBeVisible();
+    expect(screen.getByText('사유 유형 목록을 불러오지 못해 지금은 고를 수 없어요.')).toBeVisible();
+    const reason = screen.getByRole('combobox', { name: '사유 유형' });
+    expect(reason).toHaveAttribute('aria-disabled', 'true');
+    expect(reason).toHaveTextContent('적용된 조건');
+    expect(paramsOf(listRequests(fetchMock)[0]).get('reasonType')).toBe('R1');
+
+    await user.click(screen.getByRole('button', { name: '사유 유형 조건 1개 지우기' }));
+
+    await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
+    expect(paramsOf(listRequests(fetchMock)[1]).has('reasonType')).toBe(false);
   });
 });

@@ -11,6 +11,8 @@ import {
   type ApiHandler,
   type Session,
 } from '../../testing/session';
+import { withFailingCodes } from '../../testing/codes';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
   REGION: [
@@ -424,5 +426,48 @@ describe('작업자 찾기 /seekers', () => {
     expect(screen.getByRole('link', { name: FIRST.title })).toBeVisible();
     expect(screen.getByRole('link', { name: SECOND.title })).toBeVisible();
     expect(screen.getByRole('main').scrollTop).toBe(640);
+  });
+});
+
+describe('작업자 찾기 /seekers 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-02] Given 받은 구직 글 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter('/seekers');
+    await card(FIRST.title);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await card(FIRST.title)).toBeVisible();
+  });
+});
+
+describe('작업자 찾기 /seekers 코드 조회 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[SEK-02] Given 지역 코드 조회가 실패하고 URL에 지역 조건이 있음, When /seekers 진입, Then 목록은 보이고 지역 필터만 끄며 URL 값으로 조회한다', async () => {
+    const { fetchMock } = enter(
+      '/seekers?regionCode=47',
+      'USER',
+      withFailingCodes(new Set(['REGION']), searchApi()),
+    );
+
+    expect(await card(FIRST.title)).toBeVisible();
+    expect(screen.getByText('지역 목록을 불러오지 못해 지금은 고를 수 없어요.')).toBeVisible();
+    expect(screen.getByRole('combobox', { name: /^지역/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(screen.getByRole('combobox', { name: /^작업 종류/ })).not.toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(searchRequests(fetchMock)[0]?.get('regionCode')).toBe('47');
+    expect(screen.getByRole('button', { name: '지역 조건 1개 지우기' })).toBeVisible();
   });
 });

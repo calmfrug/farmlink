@@ -30,6 +30,7 @@ import {
   type Session,
   queryAnyDialog,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
@@ -198,7 +199,7 @@ describe('공고 상세 /jobs/:id 표시', () => {
     expect(screen.getByText('모집중')).toBeVisible();
     expect(
       Array.from(document.querySelectorAll('img')).map((img) => img.getAttribute('src')),
-    ).toEqual(['/api/files/55', '/api/files/55', '/api/files/56']);
+    ).toEqual(['/api/files/55', '/api/files/55/thumbnail', '/api/files/56/thumbnail']);
     expect(screen.getByText('경북')).toBeVisible();
     expect(screen.getByText('과수')).toBeVisible();
     expect(screen.getByText('수확')).toBeVisible();
@@ -1348,5 +1349,21 @@ describe('공고 상세 /jobs/:id 지원 강조', () => {
     expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     expect(clock.pending('hold')).toBe(0);
     expect(pulses).toEqual([]);
+  });
+});
+
+describe('공고 상세 /jobs/:id 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-03] Given 받은 공고, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(detailApi());
+    await loaded();
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByText(DETAIL.description)).toBeVisible();
   });
 });

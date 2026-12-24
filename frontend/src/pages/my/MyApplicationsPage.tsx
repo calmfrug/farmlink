@@ -14,7 +14,7 @@ import {
   type ApplicationView,
   type ScheduleView,
 } from '../../api/hooks/useMyApplications';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
@@ -23,7 +23,6 @@ import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Table, Td } from '../../components/Table';
@@ -187,50 +186,48 @@ function Schedules({
   onPick: (pending: Pending) => void;
 }) {
   const schedules = useSchedules(applicationId, true);
-  if (schedules.isPending) {
-    return <SkeletonRows rows={2} />;
-  }
-  if (schedules.isError) {
-    return <AreaError error={schedules.error} onRetry={() => void schedules.refetch()} />;
-  }
   return (
-    <VStack gap={3}>
-      <List aria-label="근무일">
-        {schedules.data.map((schedule) => (
-          <ListItem
-            key={schedule.id}
-            label={
-              <HStack gap={3} wrap="wrap" align="center">
-                <Text>{schedule.workDate}</Text>
-                <Badge {...ATTENDANCE[schedule.attendance]} />
-                <ScheduleNotes schedule={schedule} />
-                {schedule.checkinAvailable && (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => onPick({ kind: 'checkIn', schedule })}
-                  >
-                    출근 신고
-                  </Button>
-                )}
-                {schedule.disputable && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onPick({ kind: 'dispute', schedule })}
-                  >
-                    이의 제기
-                  </Button>
-                )}
-              </HStack>
-            }
-          />
-        ))}
-      </List>
-      <Text as="p" type="body" size="sm" color="secondary">
-        {SCHEDULE_NOTICE}
-      </Text>
-    </VStack>
+    <QueryArea query={schedules} rows={2}>
+      {(data) => (
+        <VStack gap={3}>
+          <List aria-label="근무일">
+            {data.map((schedule) => (
+              <ListItem
+                key={schedule.id}
+                label={
+                  <HStack gap={3} wrap="wrap" align="center">
+                    <Text>{schedule.workDate}</Text>
+                    <Badge {...ATTENDANCE[schedule.attendance]} />
+                    <ScheduleNotes schedule={schedule} />
+                    {schedule.checkinAvailable && (
+                      <Button
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onPick({ kind: 'checkIn', schedule })}
+                      >
+                        출근 신고
+                      </Button>
+                    )}
+                    {schedule.disputable && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onPick({ kind: 'dispute', schedule })}
+                      >
+                        이의 제기
+                      </Button>
+                    )}
+                  </HStack>
+                }
+              />
+            ))}
+          </List>
+          <Text as="p" type="body" size="sm" color="secondary">
+            {SCHEDULE_NOTICE}
+          </Text>
+        </VStack>
+      )}
+    </QueryArea>
   );
 }
 
@@ -441,56 +438,59 @@ function ApplicationListView({
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
   const narrow = useMediaQuery('(max-width: 820px)');
-  if (applications.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (applications.isError) {
-    return <AreaError error={applications.error} onRetry={() => void applications.refetch()} />;
-  }
-  if (applications.data.totalElements === 0) {
-    return filtered ? (
-      <EmptyState message="조건에 맞는 지원이 없어요." />
-    ) : (
-      <EmptyState message="지원한 공고가 없어요." link={{ to: '/jobs', label: '공고 찾기' }} />
-    );
-  }
-  const pastLastPage = applications.data.content.length === 0;
   return (
-    <ListBusy busy={applications.isPlaceholderData}>
-      <VStack gap={4}>
-        {!pastLastPage &&
-          (narrow ? (
-            <MobileList label="내 지원">
-              {applications.data.content.map((item) => (
-                <ApplicationItem
-                  key={item.id}
-                  item={item}
-                  open={expandedIds.has(item.id)}
-                  onToggle={() => onToggle(item.id)}
-                  onCancel={onCancel}
-                  onPick={onPick}
-                />
-              ))}
-            </MobileList>
+    <QueryArea query={applications} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return filtered ? (
+            <EmptyState message="조건에 맞는 지원이 없어요." />
           ) : (
-            <Table columns={COLUMNS}>
-              {applications.data.content.map((item) => (
-                <ApplicationRow
-                  key={item.id}
-                  item={item}
-                  open={expandedIds.has(item.id)}
-                  onToggle={() => onToggle(item.id)}
-                  onCancel={onCancel}
-                  onPick={onPick}
-                />
-              ))}
-            </Table>
-          ))}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={applications.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+            <EmptyState
+              message="지원한 공고가 없어요."
+              link={{ to: '/jobs', label: '공고 찾기' }}
+            />
+          );
+        }
+        const pastLastPage = data.content.length === 0;
+        return (
+          <ListBusy busy={applications.isPlaceholderData}>
+            <VStack gap={4}>
+              {!pastLastPage &&
+                (narrow ? (
+                  <MobileList label="내 지원">
+                    {data.content.map((item) => (
+                      <ApplicationItem
+                        key={item.id}
+                        item={item}
+                        open={expandedIds.has(item.id)}
+                        onToggle={() => onToggle(item.id)}
+                        onCancel={onCancel}
+                        onPick={onPick}
+                      />
+                    ))}
+                  </MobileList>
+                ) : (
+                  <Table columns={COLUMNS}>
+                    {data.content.map((item) => (
+                      <ApplicationRow
+                        key={item.id}
+                        item={item}
+                        open={expandedIds.has(item.id)}
+                        onToggle={() => onToggle(item.id)}
+                        onCancel={onCancel}
+                        onPick={onPick}
+                      />
+                    ))}
+                  </Table>
+                ))}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

@@ -10,6 +10,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const UNREAD_ITEM = {
   id: 1,
@@ -353,5 +354,21 @@ describe('알림 /my/notifications', () => {
 
     const list = sent.find((request) => request.url.startsWith('/api/notifications?'));
     expect(new URLSearchParams(list?.url.split('?')[1]).get('page')).toBe('1');
+  });
+});
+
+describe('알림 /my/notifications 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[NOT-01] Given 받은 알림 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(notificationsApi());
+    await screen.findByText(UNREAD_ITEM.message);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByText(UNREAD_ITEM.message)).toBeVisible();
   });
 });

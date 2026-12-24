@@ -1,7 +1,8 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { json, renderAt, type ApiHandler } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const RECEIVED = {
   id: 1,
@@ -131,5 +132,21 @@ describe('내 신고 /my/reports', () => {
     await screen.findByText('최농부');
 
     expect(new URLSearchParams(sent[0]?.url.split('?')[1]).get('page')).toBe('1');
+  });
+});
+
+describe('내 신고 /my/reports 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[RPT-03] Given 받은 신고 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(reportsApi([RECEIVED]));
+    await row('최농부');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await row('최농부')).toBeVisible();
   });
 });

@@ -10,6 +10,7 @@ import {
   requestsOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const OPEN = {
   id: 101,
@@ -136,5 +137,21 @@ describe('관리자 공고 목록', () => {
 
     expect(blinded.getByText('모집중')).toBeVisible();
     expect(blinded.getByText('검토 중')).toBeVisible();
+  });
+});
+
+describe('관리자 공고 목록 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-04] Given 받은 공고 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter('/admin/jobs');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByText('사과 수확 일손 구합니다')).toBeVisible();
   });
 });

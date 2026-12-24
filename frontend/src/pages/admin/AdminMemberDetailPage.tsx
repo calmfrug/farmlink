@@ -11,7 +11,7 @@ import {
   type AdminMember,
   type MemberHistory,
 } from '../../api/hooks/useAdminMembers';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
@@ -21,11 +21,9 @@ import { RowMenu, type RowMenuItem } from '../../components/RowMenu';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { formatRating, formatWon } from '../../lib/format';
 import { ADMIN_ACTION, MEMBER_STATUS, MEMBER_TYPE } from '../../lib/labels';
 import { parseListQuery } from '../../lib/listParams';
@@ -152,28 +150,28 @@ function HistorySection({ id }: { id: number }) {
   }
 
   function body() {
-    if (history.isPending) {
-      return <SkeletonRows rows={3} />;
-    }
-    if (history.isError) {
-      return <AreaError error={history.error} onRetry={() => void history.refetch()} />;
-    }
-    if (history.data.totalElements === 0) {
-      return <EmptyState message="변경 이력이 없어요." />;
-    }
     return (
-      <ListBusy busy={history.isPlaceholderData}>
-        <>
-          <Table columns={HISTORY_COLUMNS}>
-            {history.data.content.map((item) => (
-              <HistoryRow key={item.id} item={item} />
-            ))}
-          </Table>
-          <HStack justify="center">
-            <Pagination page={page} totalPages={history.data.totalPages} onChange={changePage} />
-          </HStack>
-        </>
-      </ListBusy>
+      <QueryArea query={history} rows={3}>
+        {(data) => {
+          if (data.totalElements === 0) {
+            return <EmptyState message="변경 이력이 없어요." />;
+          }
+          return (
+            <ListBusy busy={history.isPlaceholderData}>
+              <>
+                <Table columns={HISTORY_COLUMNS}>
+                  {data.content.map((item) => (
+                    <HistoryRow key={item.id} item={item} />
+                  ))}
+                </Table>
+                <HStack justify="center">
+                  <Pagination page={page} totalPages={data.totalPages} onChange={changePage} />
+                </HStack>
+              </>
+            </ListBusy>
+          );
+        }}
+      </QueryArea>
     );
   }
 
@@ -288,16 +286,11 @@ function MemberNotFound() {
 
 function MemberContent({ id }: { id: number }) {
   const member = useAdminMember(id);
-  if (member.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (member.isError && errorView(member.error, 'query').display === 'notFound') {
-    return <MemberNotFound />;
-  }
-  if (member.isError && member.data === undefined) {
-    return <AreaError error={member.error} onRetry={() => void member.refetch()} />;
-  }
-  return <MemberDetail member={member.data} />;
+  return (
+    <QueryArea query={member} rows={5} notFound={<MemberNotFound />}>
+      {(data) => <MemberDetail member={data} />}
+    </QueryArea>
+  );
 }
 
 export function AdminMemberDetailPage() {

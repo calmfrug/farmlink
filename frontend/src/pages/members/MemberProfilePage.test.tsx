@@ -11,6 +11,7 @@ import {
   urlOf,
   type ApiHandler,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const PROFILE = {
   id: 7,
@@ -370,5 +371,21 @@ describe('회원 프로필 /members/:id 다시 부르기', () => {
     expect(screen.queryByRole('button', { name: '다시 부르기에 담기' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '담은 작업자 빼기' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: '신고하기' })).toBeVisible();
+  });
+});
+
+describe('회원 프로필 /members/:id 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[REV-01] Given 받은 회원 요약과 받은 평가, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(memberApi());
+    await screen.findByText('이일꾼');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByText('이일꾼')).toBeVisible();
   });
 });

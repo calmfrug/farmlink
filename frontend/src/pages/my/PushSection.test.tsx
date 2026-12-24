@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
 import { json, renderAt, requestsOf, type ApiHandler, type Session } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const USER_ME = {
   id: 1,
@@ -289,35 +290,70 @@ describe('마이페이지 알림 설정 카드', () => {
     expect(within(section).queryByText(DENIED)).not.toBeInTheDocument();
   });
 
-  it('[NOT-03] Given 켜진 스위치, When 끔, Then PATCH false와 이 기기 해지 요청 뒤 브라우저 구독을 해지하고 토스트가 보인다', async () => {
+  it('[NOT-03] Given 기기 2대가 켜진 계정, When 스위치를 끔, Then PATCH 없이 이 기기만 해지하고 토스트가 보이며 다른 기기는 켜진 채다', async () => {
     const fake = installPushFake({ subscribed: true });
     const sent: Sent[] = [];
-    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 1 }));
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 2 }));
     const user = userEvent.setup();
     const section = await card();
     const push = await within(section).findByRole('switch', { name: '푸시 알림' });
     await waitFor(() => expect(push).toBeChecked());
+    expect(within(section).getByText('스위치를 끄면 이 기기에서만 꺼져요.')).toBeVisible();
 
     await user.click(push);
 
-    expect(await screen.findByText('푸시 알림을 껐어요')).toBeVisible();
-    const patch = sent.find(
-      (request) =>
-        request.method === 'PATCH' && request.url === '/api/members/me/notification-setting',
-    );
-    expect(patch?.body).toEqual({ pushEnabled: false });
+    expect(await screen.findByText('이 기기의 푸시 알림을 껐어요')).toBeVisible();
+    expect(sent.filter((request) => request.method === 'PATCH')).toEqual([]);
     const unsubscribe = sent.find(
       (request) =>
         request.method === 'POST' && request.url === '/api/push/subscriptions/unsubscribe',
     );
     expect(unsubscribe?.body).toEqual({ endpoint: fake.endpoint });
-    const requests = sent.map((request) => `${request.method} ${request.url}`);
-    expect(requests.indexOf('PATCH /api/members/me/notification-setting')).toBeLessThan(
-      requests.indexOf('POST /api/push/subscriptions/unsubscribe'),
-    );
     expect(fake.subscription).toBeNull();
     expect(fake.calls.unsubscribe).toBe(1);
     expect(localStorage.getItem('push.memberId')).toBeNull();
+    await waitFor(() => expect(push).not.toBeChecked());
+    expect(await within(section).findByText('이 계정으로 켠 기기 1대')).toBeVisible();
+    expect(within(section).getByRole('button', { name: '모든 기기에서 끄기' })).toBeVisible();
+  });
+
+  it('[NOT-03] Given 기기 2대가 켜진 계정, When [모든 기기에서 끄기], Then PATCH false만 보내고 구독은 남으며 다시 켜는 방법이 보인다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    const sent: Sent[] = [];
+    enter(pushApi({ sent, pushEnabled: true, subscriptionCount: 2 }));
+    const user = userEvent.setup();
+    const section = await card();
+    const push = await within(section).findByRole('switch', { name: '푸시 알림' });
+    await waitFor(() => expect(push).toBeChecked());
+
+    await user.click(within(section).getByRole('button', { name: '모든 기기에서 끄기' }));
+
+    expect(await screen.findByText('모든 기기의 푸시 알림을 껐어요')).toBeVisible();
+    expect(
+      sent
+        .filter((request) => request.method !== 'GET')
+        .map(({ method, url, body }) => [method, url, body]),
+    ).toEqual([['PATCH', '/api/members/me/notification-setting', { pushEnabled: false }]]);
+    expect(fake.subscription).not.toBeNull();
+    await waitFor(() => expect(push).not.toBeChecked());
+    expect(
+      within(section).getByText(
+        '모든 기기에서 꺼져 있어요. 스위치를 켜면 전에 켠 기기에도 다시 보내요.',
+      ),
+    ).toBeVisible();
+    expect(
+      within(section).queryByRole('button', { name: '모든 기기에서 끄기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('[NOT-03] Given 다른 기기만 켜진 계정, When 렌더, Then 스위치는 꺼짐이고 [모든 기기에서 끄기]를 쓸 수 있다', async () => {
+    installPushFake();
+    enter(pushApi({ pushEnabled: true, subscriptionCount: 1 }));
+    const section = await card();
+
+    expect(await within(section).findByRole('switch', { name: '푸시 알림' })).not.toBeChecked();
+    expect(within(section).getByRole('button', { name: '모든 기기에서 끄기' })).toBeEnabled();
+    expect(within(section).queryByText('스위치를 끄면 이 기기에서만 꺼져요.')).toBeNull();
   });
 
   it('[NOT-03] Given 구독 저장이 500, When 켬, Then 오류 토스트가 보이고 브라우저 구독을 해지하며 스위치는 서버 값으로 돌아간다', async () => {
@@ -346,7 +382,7 @@ describe('마이페이지 알림 설정 카드', () => {
     ).toBe(false);
   });
 
-  it('[NOT-03] Given 해지 요청이 500, When 끔, Then 오류 토스트가 보이고 브라우저 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
+  it('[NOT-03] Given 해지 요청이 500, When 끔, Then 오류 토스트가 보이고 브라우저 구독은 남으며 스위치는 켜진 채다', async () => {
     const fake = installPushFake({ subscribed: true });
     enter(pushApi({ pushEnabled: true, subscriptionCount: 1, unsubscribeStatus: 500 }));
     const user = userEvent.setup();
@@ -357,10 +393,11 @@ describe('마이페이지 알림 설정 카드', () => {
     await user.click(push);
 
     expect(await screen.findByText(GENERIC_ERROR)).toBeVisible();
-    await waitFor(() => expect(push).not.toBeChecked());
+    await waitFor(() => expect(push).not.toHaveAttribute('aria-disabled', 'true'));
+    expect(push).toBeChecked();
     expect(fake.calls.unsubscribe).toBe(0);
     expect(fake.subscription).not.toBeNull();
-    expect(screen.queryByText('푸시 알림을 껐어요')).not.toBeInTheDocument();
+    expect(screen.queryByText('이 기기의 푸시 알림을 껐어요')).not.toBeInTheDocument();
   });
 
   it('[NOT-03] Given 구독 저장은 성공하고 설정 변경이 500, When 켬, Then 오류 토스트가 보이고 구독은 남으며 스위치는 서버 값(꺼짐)이다', async () => {
@@ -621,5 +658,22 @@ describe('다른 회원의 푸시 구독 정리', () => {
     expect(fake.calls.unsubscribe).toBe(0);
     expect(fake.subscription).not.toBeNull();
     expect(localStorage.getItem('push.memberId')).toBe('2');
+  });
+});
+
+describe('마이페이지 알림 설정 다시 받기 실패', () => {
+  afterEach(() => {
+    cleanupPushFake();
+  });
+
+  it('[NOT-07] Given 받은 알림 설정, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    installPushFake();
+    const rendered = enter(pushApi());
+    await within(await card()).findByRole('switch', { name: '푸시 알림' });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(3));
+    expect(within(await card()).getByRole('switch', { name: '푸시 알림' })).toBeVisible();
   });
 });

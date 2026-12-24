@@ -2,12 +2,11 @@ import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { TableRow } from '@astryxdesign/core/Table';
 import { useSearchParams } from 'react-router-dom';
 import { useMyReports, type MyReportsParams, type MyReportView } from '../../api/hooks/useReports';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { EmptyState } from '../../components/EmptyState';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Table, Td } from '../../components/Table';
@@ -53,30 +52,30 @@ function ReportList({
   onPage: (page: number) => void;
 }) {
   const reports = useMyReports(params);
-  if (reports.isPending) {
-    return <SkeletonRows rows={4} />;
-  }
-  if (reports.isError) {
-    return <AreaError error={reports.error} onRetry={() => void reports.refetch()} />;
-  }
-  if (reports.data.totalElements === 0) {
-    return <EmptyState message="접수한 신고가 없어요." />;
-  }
   return (
-    <ListBusy busy={reports.isPlaceholderData}>
-      <VStack gap={4}>
-        {reports.data.content.length > 0 && (
-          <Table columns={COLUMNS}>
-            {reports.data.content.map((item) => (
-              <ReportRow key={item.id} item={item} />
-            ))}
-          </Table>
-        )}
-        <HStack justify="center">
-          <Pagination page={page} totalPages={reports.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={reports} rows={4}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="접수한 신고가 없어요." />;
+        }
+        return (
+          <ListBusy busy={reports.isPlaceholderData}>
+            <VStack gap={4}>
+              {data.content.length > 0 && (
+                <Table columns={COLUMNS}>
+                  {data.content.map((item) => (
+                    <ReportRow key={item.id} item={item} />
+                  ))}
+                </Table>
+              )}
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

@@ -16,6 +16,7 @@ import { AreaError } from '../AreaError';
 import type { components } from '../../api/schema';
 import { Button } from '../Button';
 import { DateSlotPicker } from '../DateSlotPicker';
+import { RefetchNotice } from '../QueryArea';
 import { FormErrorBox } from '../FormErrorBox';
 import { SkeletonRows } from '../Skeleton';
 import { Textarea } from '../Textarea';
@@ -87,7 +88,7 @@ function JobOption({
           <Text color="secondary">
             {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
           </Text>
-          {overlap !== null && detail.isSuccess && (
+          {overlap !== null && detail.data !== undefined && (
             <Text color="secondary">{`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}</Text>
           )}
           {selected && slots !== undefined && workDates !== null && (
@@ -99,9 +100,10 @@ function JobOption({
               highlighted={availableDates ?? []}
             />
           )}
-          {detail.isError && (
+          {detail.isLoadingError && (
             <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
           )}
+          <RefetchNotice query={detail} />
         </VStack>
       }
     />
@@ -163,7 +165,7 @@ function OfferForm({
   const form = useForm<OfferValues>({ message: '' }, RULES);
   const [jobPostId, setJobPostId] = useState<number | null>(null);
   const [workDates, setWorkDates] = useState<string[] | null>(null);
-  const empty = jobs.isSuccess && jobs.data.content.length === 0;
+  const empty = jobs.data !== undefined && jobs.data.content.length === 0;
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -210,13 +212,16 @@ function OfferForm({
         <VStack gap={4}>
           {form.formError !== null && <FormErrorBox message={form.formError} />}
           {jobs.isPending && <SkeletonRows rows={2} />}
-          {jobs.isError && <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />}
+          {jobs.isLoadingError && (
+            <AreaError error={jobs.error} onRetry={() => void jobs.refetch()} />
+          )}
+          <RefetchNotice query={jobs} />
           {empty && (
             <Text>
               제안하려면 모집중인 공고가 있어야 해요. <Link href="/jobs/new">공고 등록</Link>
             </Text>
           )}
-          {jobs.isSuccess && !empty && (
+          {jobs.data !== undefined && !empty && (
             <RadioList
               label="제안할 공고"
               htmlName="jobPostId"

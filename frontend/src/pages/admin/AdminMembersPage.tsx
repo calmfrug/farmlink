@@ -12,7 +12,7 @@ import {
   type AdminListParams,
   type AdminMember,
 } from '../../api/hooks/useAdminMembers';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
@@ -22,7 +22,6 @@ import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { Select } from '../../components/Select';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { isTooManyRows } from '../../lib/errors';
@@ -189,28 +188,28 @@ function MemberList({
   onPage: (page: number) => void;
 }) {
   const members = useAdminMembers(params);
-  if (members.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (members.isError) {
-    return <AreaError error={members.error} onRetry={() => void members.refetch()} />;
-  }
-  if (members.data.totalElements === 0) {
-    return <EmptyState message="조건에 맞는 회원이 없어요." />;
-  }
   return (
-    <ListBusy busy={members.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {members.data.content.map((member) => (
-            <MemberRow key={member.id} member={member} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={members.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={members} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="조건에 맞는 회원이 없어요." />;
+        }
+        return (
+          <ListBusy busy={members.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((member) => (
+                  <MemberRow key={member.id} member={member} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

@@ -20,6 +20,7 @@ import {
   type ApiHandler,
   queryAnyDialog,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 vi.mock('@astryxdesign/core/hooks', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@astryxdesign/core/hooks')>();
@@ -554,5 +555,21 @@ describe('정산 /my/settlements 좁은 화면', () => {
 
     expect(screen.getByRole('table')).toBeVisible();
     expect(screen.queryByRole('list', { name: '정산' })).not.toBeInTheDocument();
+  });
+});
+
+describe('정산 /my/settlements 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[PAY-02] Given 받은 정산 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(settlementApi());
+    await row(UNPAID.jobTitle);
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await row(UNPAID.jobTitle)).toBeVisible();
   });
 });

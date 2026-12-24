@@ -10,7 +10,7 @@ import {
   useRunBatch,
   type BatchExecution,
 } from '../../api/hooks/useAdminBatch';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
@@ -19,7 +19,6 @@ import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
-import { SkeletonRows } from '../../components/Skeleton';
 import { Table, Td } from '../../components/Table';
 import { Modal } from '../../components/Modal';
 import { addDays, formatDateTime, todayKst } from '../../lib/date';
@@ -76,28 +75,28 @@ function ExecutionList({
   onPage: (page: number) => void;
 }) {
   const executions = useBatchExecutions(params);
-  if (executions.isPending) {
-    return <SkeletonRows rows={5} />;
-  }
-  if (executions.isError) {
-    return <AreaError error={executions.error} onRetry={() => void executions.refetch()} />;
-  }
-  if (executions.data.totalElements === 0) {
-    return <EmptyState message="실행 이력이 없어요." />;
-  }
   return (
-    <ListBusy busy={executions.isPlaceholderData}>
-      <VStack gap={4}>
-        <Table columns={COLUMNS}>
-          {executions.data.content.map((execution) => (
-            <ExecutionRow key={execution.id} execution={execution} />
-          ))}
-        </Table>
-        <HStack justify="center">
-          <Pagination page={page} totalPages={executions.data.totalPages} onChange={onPage} />
-        </HStack>
-      </VStack>
-    </ListBusy>
+    <QueryArea query={executions} rows={5}>
+      {(data) => {
+        if (data.totalElements === 0) {
+          return <EmptyState message="실행 이력이 없어요." />;
+        }
+        return (
+          <ListBusy busy={executions.isPlaceholderData}>
+            <VStack gap={4}>
+              <Table columns={COLUMNS}>
+                {data.content.map((execution) => (
+                  <ExecutionRow key={execution.id} execution={execution} />
+                ))}
+              </Table>
+              <HStack justify="center">
+                <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
+              </HStack>
+            </VStack>
+          </ListBusy>
+        );
+      }}
+    </QueryArea>
   );
 }
 

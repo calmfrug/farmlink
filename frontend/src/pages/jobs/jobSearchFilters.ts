@@ -1,4 +1,4 @@
-import type { CodeOption } from '../../api/hooks/useCodes';
+import type { CodeFilter } from '../../api/hooks/useCodes';
 import { formatWon } from '../../lib/format';
 import { codesOf, type ListQuery } from '../../lib/listParams';
 
@@ -13,7 +13,7 @@ export const SCOPED_TYPES = ['title', 'content', 'poster'] as const;
 export const GUEST_SCOPED_TYPES = ['title', 'content'] as const;
 
 export type CodeKey = 'regionCode' | 'cropCode' | 'workTypeCode';
-export type LoadedCodes = Record<CodeKey, CodeOption[]>;
+export type CodeFilters = Record<CodeKey, CodeFilter>;
 
 export const CODE_LABELS: Readonly<Record<CodeKey, string>> = {
   regionCode: '지역',
@@ -53,10 +53,11 @@ function periodText(from: string, to: string): string {
   return from !== '' ? `작업일: ${from}부터` : `작업일: ${to}까지`;
 }
 
-export function chipsOf(applied: Readonly<Record<string, string>>, codes: LoadedCodes): Chip[] {
-  const regions = codesOf(applied.regionCode);
+export function chipsOf(applied: Readonly<Record<string, string>>, codes: CodeFilters): Chip[] {
+  const regionOptions = codes.regionCode.options;
+  const regions = regionOptions === null ? [] : codesOf(applied.regionCode);
   const chips: Chip[] = regions.map((code) => ({
-    text: `${CODE_LABELS.regionCode}: ${codes.regionCode.find((option) => option.code === code)?.codeName ?? code}`,
+    text: `${CODE_LABELS.regionCode}: ${regionOptions?.find((option) => option.code === code)?.codeName ?? code}`,
     changes: { regionCode: regions.filter((other) => other !== code).join(',') || null },
   }));
   const from = applied.dateFrom ?? '';

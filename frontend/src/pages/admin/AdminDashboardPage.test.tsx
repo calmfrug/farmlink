@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { GoBackButton, json, renderAt, requestsOf, type ApiHandler } from '../../testing/session';
+import { withFailingCodes } from '../../testing/codes';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const ROW = {
   month: '2026-11',
@@ -517,5 +519,35 @@ describe('관리자 대시보드', () => {
 
     expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(saved).toEqual([]);
+  });
+});
+
+describe('관리자 대시보드 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[ADM-02] Given 받은 통계, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter();
+    await screen.findByRole('cell', { name: '경상북도' });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(screen.getByRole('cell', { name: '경상북도' })).toBeVisible();
+  });
+});
+
+describe('관리자 대시보드 코드 조회 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[ADM-02] Given 지역 코드 조회 실패, When 대시보드 진입, Then 통계는 보이고 지역 필터만 끈다', async () => {
+    enter(withFailingCodes(new Set(['REGION']), dashboardApi()));
+
+    expect(await screen.findByRole('cell', { name: '경상북도' })).toBeVisible();
+    expect(screen.getByText('지역 목록을 불러오지 못해 지금은 고를 수 없어요.')).toBeVisible();
+    expect(screen.getByRole('combobox', { name: '지역' })).toHaveAttribute('aria-disabled', 'true');
   });
 });

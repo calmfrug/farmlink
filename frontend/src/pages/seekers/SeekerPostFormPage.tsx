@@ -16,7 +16,7 @@ import {
 } from '../../api/hooks/useSeekerPosts';
 import { ApiError } from '../../api/client';
 import { useAuth } from '../../auth/useAuth';
-import { AreaError } from '../../components/AreaError';
+import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { CodeSelectField } from '../../components/CodeSelectField';
 import { Forbidden } from '../../components/Forbidden';
@@ -30,7 +30,6 @@ import { StatusPage } from '../../components/StatusPage';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { todayKst } from '../../lib/date';
-import { errorView } from '../../lib/errors';
 import { isEntityId } from '../../lib/ids';
 import { LIMITS } from '../../lib/limits';
 import { useForm } from '../../lib/useForm';
@@ -356,24 +355,23 @@ function SeekerPostNotFound() {
 function EditContent({ id }: { id: number }) {
   const detail = useSeekerPostDetail(id);
   const auth = useAuth();
-  if (detail.isPending || auth.status !== 'member') {
+  if (auth.status !== 'member') {
     return <SkeletonRows rows={5} />;
   }
-  if (detail.isError && errorView(detail.error, 'query').display === 'notFound') {
-    return <SeekerPostNotFound />;
-  }
-  if (detail.isError && detail.data === undefined) {
-    return <AreaError error={detail.error} onRetry={() => void detail.refetch()} />;
-  }
-  const post = detail.data;
-  if (!post.mine || post.status !== 'OPEN') {
-    return <Forbidden home="user" />;
-  }
   return (
-    <>
-      <PageHeader title="구직 글 수정" />
-      <EditSeekerPost post={post} />
-    </>
+    <QueryArea query={detail} rows={5} notFound={<SeekerPostNotFound />}>
+      {(post) => {
+        if (!post.mine || post.status !== 'OPEN') {
+          return <Forbidden home="user" />;
+        }
+        return (
+          <>
+            <PageHeader title="구직 글 수정" />
+            <EditSeekerPost post={post} />
+          </>
+        );
+      }}
+    </QueryArea>
   );
 }
 

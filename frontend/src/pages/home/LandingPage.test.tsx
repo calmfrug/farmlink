@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ApiHandler } from '../../testing/session';
 import { currentLocation, json, renderAt, requestsOf } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { pickOption } from '../jobs/testHelpers';
 
@@ -486,5 +487,21 @@ describe('LandingPage', () => {
 
     expect(heading).toHaveTextContent(HERO_TITLE);
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
+  });
+});
+
+describe('랜딩 / 최근 공고 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given 받은 최근 공고, When 다시 받기가 503, Then 안내 없이 그대로 남는다', async () => {
+    const rendered = await renderLanding();
+    await screen.findByRole('link', { name: '사과 수확 일손 구합니다' });
+
+    await failRefetch(rendered);
+
+    expect(refetchNotices()).toHaveLength(0);
+    expect(screen.getByRole('link', { name: '사과 수확 일손 구합니다' })).toBeVisible();
   });
 });

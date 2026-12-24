@@ -238,7 +238,7 @@ export function EditMemberModal({ member, onClose }: ModalProps) {
                 <option value={inactiveRegion.code}>{inactiveRegion.label}</option>
               )}
             </Select>
-            {regions.isError && (
+            {regions.isLoadingError && (
               <AreaError error={regions.error} onRetry={() => void regions.refetch()} />
             )}
           </VStack>

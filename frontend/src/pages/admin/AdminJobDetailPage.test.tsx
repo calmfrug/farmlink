@@ -11,6 +11,7 @@ import {
   type ApiHandler,
 } from '../../testing/session';
 import { stubScreen } from '../../testing/media';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const FIRST_WORK_DATE = addDays(todayKst(), 5);
 
@@ -483,5 +484,21 @@ describe('관리자 공고 상세 다시 보이기', () => {
     expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await waitFor(() => expect(detailRequests(fetchMock)).toHaveLength(2));
+  });
+});
+
+describe('관리자 공고 상세 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[JOB-04] Given 받은 공고, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(detailApi());
+    await screen.findByRole('heading', { name: DETAIL.title });
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(2));
+    expect(screen.getByRole('heading', { name: DETAIL.title })).toBeVisible();
   });
 });

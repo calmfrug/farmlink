@@ -14,6 +14,7 @@ import {
   type Session,
   queryAnyDialog,
 } from '../../testing/session';
+import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const KIM = {
   id: 12,
@@ -579,5 +580,21 @@ describe('관리자 회원 엑셀', () => {
     expect(await screen.findByRole('link', { name: OPERATOR.name })).toBeVisible();
     expect(screen.queryByRole('link', { name: KIM.name })).not.toBeInTheDocument();
     expect(screen.queryByText('불러오는 중이에요.')).not.toBeInTheDocument();
+  });
+});
+
+describe('회원 목록 /admin/members 다시 받기 실패', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('[MEM-06] Given 받은 회원 목록, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
+    const rendered = enter(membersApi());
+    await row('김농부');
+
+    await failRefetch(rendered);
+
+    await waitFor(() => expect(refetchNotices()).toHaveLength(1));
+    expect(await row('김농부')).toBeVisible();
   });
 });
