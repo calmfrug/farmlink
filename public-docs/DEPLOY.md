@@ -88,10 +88,14 @@ backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 �
 이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않으므로 배포 전에 백업한다.
 
 ## 인증서 갱신
-갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다. root의 crontab에 넣는다.
+갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다.
+
+certbot을 패키지로 설치하면 자동 갱신 타이머가 함께 켜질 수 있다. 첫 발급이 standalone이라 이 타이머는 80 포트를 열려다 실패한다. `sudo systemctl disable --now certbot.timer`로 끈다.
+
+root의 crontab에 넣는다(`sudo crontab -e`). cron은 경로가 짧으므로 certbot은 `command -v certbot`이 준 절대경로로 적는다.
 
 ```cron
-17 4 * * * certbot renew --quiet --webroot -w <저장소 절대경로>/deploy/acme
+17 4 * * * /usr/bin/certbot renew --quiet --webroot -w <저장소 절대경로>/deploy/acme
 ```
 
 등록한 뒤 `sudo certbot renew --dry-run --webroot -w "$PWD/deploy/acme"`로 확인한다.
@@ -118,6 +122,7 @@ DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으�
 DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다.
 
 ```bash
+(
 set -o pipefail
 umask 077
 mkdir -p ~/farmlink-backup
@@ -126,15 +131,17 @@ dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot -
   | gzip > ~/farmlink-backup/db.sql.gz
 dc run --rm --no-deps -T --entrypoint tar backend czf - -C /data/uploads . > ~/farmlink-backup/uploads.tar.gz
 dc up -d --no-build --wait
+)
 ```
 
-두 파일을 서버 밖으로 옮긴다. 다음 백업은 같은 이름의 파일을 덮어쓴다.
+괄호는 `umask`가 지금 셸에 남지 않게 한다. 괄호를 빼면 뒤에 만드는 폴더를 nginx가 읽지 못할 수 있다. 두 파일을 서버 밖으로 옮긴다. 다음 백업은 같은 이름의 파일을 덮어쓴다.
 
 ### 복구
-빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다.
+빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~4단계를 먼저 끝낸다.
 
 ```bash
 set -o pipefail
+dc pull
 dc up -d --no-build --wait mysql
 gunzip -c ~/farmlink-backup/db.sql.gz \
   | dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'
