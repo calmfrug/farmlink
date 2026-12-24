@@ -40,6 +40,10 @@ public record JobSearchRequest(
     return lat != null && lng != null;
   }
 
+  public boolean needsLogin() {
+    return hasBasePoint() || (keyword != null && searchType == JobSearchType.poster);
+  }
+
   public static List<String> codes(List<String> values) {
     if (values == null) return null;
     List<String> kept = values.stream().filter(v -> v != null && !v.isBlank()).distinct().toList();

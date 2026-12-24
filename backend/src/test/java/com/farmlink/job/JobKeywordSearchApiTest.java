@@ -67,7 +67,7 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     Seed seed = seedShineJobs();
 
     mockMvc
-        .perform(get("/api/jobs").param("keyword", "샤인"))
+        .perform(get("/api/jobs").param("keyword", "샤인").session(login("kw-plain@farm.com")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(3))
         .andExpect(
@@ -84,6 +84,34 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     onlyHit("title", seed.title);
     onlyHit("content", seed.content);
     onlyHit("poster", seed.poster);
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 비로그인 전체 검색은 작성자 이름만 맞는 공고를 돌려주지 않고 건수에도 넣지 않는다")
+  void anonymousKeywordIgnoresPosterName() throws Exception {
+    Seed seed = seedShineJobs();
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "샤인"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(
+            jsonPath("$.content[*].id")
+                .value(containsInAnyOrder((int) seed.title, (int) seed.content)));
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "샤인").param("size", "1"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2));
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 비로그인이 searchType=poster로 검색하면 401 UNAUTHORIZED다. 검색어가 없으면 200이다")
+  void anonymousPosterSearchNeedsLogin() throws Exception {
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "샤인").param("searchType", "poster"))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+    mockMvc.perform(get("/api/jobs").param("searchType", "poster")).andExpect(status().isOk());
   }
 
   @Test
@@ -190,14 +218,18 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
     long both = job(kimPoster, "김농장 수확");
 
     mockMvc
-        .perform(get("/api/jobs").param("keyword", "김농장"))
+        .perform(get("/api/jobs").param("keyword", "김농장").session(login("kw-plain@farm.com")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(3))
         .andExpect(
             jsonPath("$.content[*].id")
                 .value(containsInAnyOrder((int) titleOnly, (int) posterOnly, (int) both)));
     mockMvc
-        .perform(get("/api/jobs").param("keyword", "김농장").param("searchType", "poster"))
+        .perform(
+            get("/api/jobs")
+                .param("keyword", "김농장")
+                .param("searchType", "poster")
+                .session(login("kw-plain@farm.com")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(2))
         .andExpect(
@@ -300,7 +332,7 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(4));
     mockMvc
-        .perform(get("/api/jobs").param("keyword", " 샤인 "))
+        .perform(get("/api/jobs").param("keyword", " 샤인 ").session(login("kw-plain@farm.com")))
         .andExpect(jsonPath("$.totalElements").value(3));
   }
 
@@ -508,7 +540,11 @@ class JobKeywordSearchApiTest extends SpyBeansIntegrationTestBase {
 
   private void onlyHit(String searchType, long expectedId) throws Exception {
     mockMvc
-        .perform(get("/api/jobs").param("keyword", "샤인").param("searchType", searchType))
+        .perform(
+            get("/api/jobs")
+                .param("keyword", "샤인")
+                .param("searchType", searchType)
+                .session(login("kw-plain@farm.com")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[*].id").value(contains((int) expectedId)));

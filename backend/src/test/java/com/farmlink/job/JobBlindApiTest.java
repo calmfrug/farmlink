@@ -96,7 +96,11 @@ class JobBlindApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].id").value(shown));
     mockMvc
         .perform(
-            get("/api/jobs").param("lat", "36.5").param("lng", "128.0").param("radiusKm", "10"))
+            get("/api/jobs")
+                .param("lat", "36.5")
+                .param("lng", "128.0")
+                .param("radiusKm", "10")
+                .session(stranger))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1))
         .andExpect(jsonPath("$.content[0].id").value(shown));

@@ -57,14 +57,14 @@ public class JobDetailConverter {
     Double posterAvgRating = RatingAverage.of(row.posterRatingSum(), row.posterReviewCount());
     return new JobDetail(
         row.id(),
-        row.title(),
+        visibleText(row.title(), row.posterName(), anonymous),
         row.regionCode(),
         row.regionName(),
         row.cropCode(),
         row.cropName(),
         row.workTypeCode(),
         row.workTypeName(),
-        row.workDetail(),
+        visibleText(row.workDetail(), row.posterName(), anonymous),
         row.firstWorkDate(),
         row.lastWorkDate(),
         dateSlots.size(),
@@ -84,10 +84,10 @@ public class JobDetailConverter {
         anonymous ? null : row.latitude(),
         anonymous ? null : row.longitude(),
         row.startTime(),
-        row.description(),
+        visibleText(row.description(), row.posterName(), anonymous),
         dateSlots.stream().map(DateSlot::workDate).toList(),
         dateSlots,
-        files,
+        anonymous ? files.stream().map(JobFileItem::withoutOriginalName).toList() : files,
         new JobPosterSummary(
             row.posterId(),
             posterName,
@@ -106,18 +106,18 @@ public class JobDetailConverter {
   }
 
   JobSummary toSearchSummary(JobSummaryRow row, boolean anonymous) {
-    return toSummary(row, visibleName(row.posterName(), anonymous), null, null, null);
+    return toSummary(row, anonymous, null, null, null);
   }
 
   JobSummary toAdminSummary(JobSummaryRow row) {
-    return toSummary(row, row.posterName(), null, null, row.hiddenReason());
+    return toSummary(row, false, null, null, row.hiddenReason());
   }
 
   JobSummary toMineSummary(JobSummaryRow row, Set<Long> jobIdsWithApplication) {
     boolean editable = row.status().isEditable();
     return toSummary(
         row,
-        row.posterName(),
+        false,
         editable,
         editable && !jobIdsWithApplication.contains(row.id()),
         row.hiddenReason());
@@ -125,6 +125,10 @@ public class JobDetailConverter {
 
   private static String visibleName(String name, boolean anonymous) {
     return anonymous ? PersonalDataMasker.maskName(name) : name;
+  }
+
+  private static String visibleText(String text, String posterName, boolean anonymous) {
+    return anonymous ? PersonalDataMasker.maskText(text, posterName) : text;
   }
 
   private static double kilometers(double meters) {
@@ -136,20 +140,20 @@ public class JobDetailConverter {
 
   private JobSummary toSummary(
       JobSummaryRow row,
-      String posterName,
+      boolean anonymous,
       Boolean editable,
       Boolean deletable,
       String hiddenReason) {
     return new JobSummary(
         row.id(),
-        row.title(),
+        visibleText(row.title(), row.posterName(), anonymous),
         row.regionCode(),
         row.regionName(),
         row.cropCode(),
         row.cropName(),
         row.workTypeCode(),
         row.workTypeName(),
-        row.workDetail(),
+        visibleText(row.workDetail(), row.posterName(), anonymous),
         row.firstWorkDate(),
         row.lastWorkDate(),
         row.workDayCount(),
@@ -158,7 +162,7 @@ public class JobDetailConverter {
         row.remainingHeadcount(),
         row.status(),
         row.posterId(),
-        posterName,
+        visibleName(row.posterName(), anonymous),
         row.posterGradeCode(),
         RatingAverage.of(row.posterRatingSum(), row.posterReviewCount()),
         row.thumbnailFileId(),

@@ -4,6 +4,7 @@
 
   <sql id="rowColumns">
     q.id, q.job_post_id, q.asker_id, m.name AS asker_name, m.status AS asker_status,
+    p.name AS poster_name,
     q.content, q.answer, q.answered_at, q.created_at
   </sql>
 
@@ -11,6 +12,8 @@
     SELECT <include refid="rowColumns"/>
     FROM job_question q
     JOIN member m ON m.id = q.asker_id
+    JOIN job_post j ON j.id = q.job_post_id
+    JOIN member p ON p.id = j.poster_id
     WHERE q.job_post_id = #{jobPostId}
     ORDER BY q.created_at DESC, q.id DESC
     LIMIT #{limit} OFFSET #{offset}
@@ -28,6 +31,8 @@
     SELECT <include refid="rowColumns"/>
     FROM job_question q
     JOIN member m ON m.id = q.asker_id
+    JOIN job_post j ON j.id = q.job_post_id
+    JOIN member p ON p.id = j.poster_id
     WHERE q.id = #{id}
   </select>
 

@@ -243,6 +243,7 @@ class JobQuestionServiceTest {
         ASKER_ID,
         "김농부",
         MemberStatus.ACTIVE,
+        "박구인",
         "주차할 곳이 있나요?",
         answer,
         answer == null ? null : NOW,

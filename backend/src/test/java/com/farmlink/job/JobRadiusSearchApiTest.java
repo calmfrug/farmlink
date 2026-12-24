@@ -55,14 +55,16 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   @Autowired PasswordEncoder encoder;
 
   private long posterId;
+  private MockHttpSession member;
   private LocalDate D;
   private int hour;
 
   @BeforeEach
-  void setUp() {
+  void setUp() throws Exception {
     doReturn(NOW).when(clock).instant();
     D = LocalDate.now(clock);
     posterId = MemberFixture.insert(jdbc, encoder, "poster@farm.com", "USER", "ACTIVE");
+    member = login("poster@farm.com");
     hour = 0;
   }
 
@@ -153,6 +155,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(
             get("/api/jobs")
+                .session(member)
                 .param("lat", "37.5")
                 .param("lng", "127.0")
                 .param("radiusKm", "10")
@@ -211,7 +214,11 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     for (int page = 0; page < 3; page++) {
       String body =
           mockMvc
-              .perform(withBase(get("/api/jobs"), 10).param("size", "2").param("cursor", cursor))
+              .perform(
+                  withBase(get("/api/jobs"), 10)
+                      .session(member)
+                      .param("size", "2")
+                      .param("cursor", cursor))
               .andExpect(jsonPath("$.totalElements").value(page == 0 ? 5 : null))
               .andReturn()
               .getResponse()
@@ -234,7 +241,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     long near = at(posterId, "OPEN", offset(1.0, 0));
 
     mockMvc
-        .perform(withBase(get("/api/jobs"), 10).param("sort", "distanceAsc"))
+        .perform(withBase(get("/api/jobs"), 10).session(member).param("sort", "distanceAsc"))
         .andExpect(status().isOk())
         .andExpect(
             jsonPath("$.content[*].id")
@@ -316,15 +323,18 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
     at(posterId, "OPEN", offset(11.0, 0));
 
     mockMvc
-        .perform(get("/api/jobs").param("lat", "37.5").param("lng", "127.0"))
+        .perform(get("/api/jobs").session(member).param("lat", "37.5").param("lng", "127.0"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[*].id").value(contains((int) inside)));
   }
 
   @Test
-  @DisplayName("[JOB-08] 비로그인으로 반경 검색하면 200이다")
-  void radiusSearchIsPublic() throws Exception {
-    radius(10).andExpect(status().isOk());
+  @DisplayName("[PRV-02] 비로그인으로 반경 검색하면 401 UNAUTHORIZED다")
+  void radiusSearchNeedsLogin() throws Exception {
+    mockMvc
+        .perform(withBase(get("/api/jobs"), 10))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
   @Test
@@ -345,7 +355,7 @@ class JobRadiusSearchApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions radius(int radiusKm) throws Exception {
-    return mockMvc.perform(withBase(get("/api/jobs"), radiusKm));
+    return mockMvc.perform(withBase(get("/api/jobs"), radiusKm).session(member));
   }
 
   private static MockHttpServletRequestBuilder withBase(

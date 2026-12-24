@@ -12,6 +12,7 @@ import {
   renderAt,
   requestsOf,
   type ApiHandler,
+  type Session,
 } from '../../testing/session';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
@@ -86,8 +87,8 @@ function searchApi(search: () => Response = () => json(200, page([JOB]))): ApiHa
   };
 }
 
-function enter(path: string, handle: ApiHandler = searchApi()) {
-  return renderAt({ path, session: 'guest', routes: <AppRoutes />, handle });
+function enter(path: string, handle: ApiHandler = searchApi(), session: Session = 'guest') {
+  return renderAt({ path, session, routes: <AppRoutes />, handle });
 }
 
 function searchRequests(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchParams[] {
@@ -138,7 +139,7 @@ describe('일자리 찾기 /jobs', () => {
 
   it('[JOB-03] Given 기준 위치가 없음, When 렌더, Then 반경 선택 옆에 이유가 보인다', async () => {
     const reason = '기준 위치를 정하면 반경을 고를 수 있어요.';
-    enter('/jobs');
+    enter('/jobs', searchApi(), 'USER');
     await card(JOB.title);
 
     expect(screen.getByRole('combobox', { name: '반경' })).toHaveAccessibleDescription(reason);
@@ -684,6 +685,7 @@ describe('일자리 찾기 /jobs', () => {
     enter(
       '/jobs?lat=37.5&lng=127&sort=distanceAsc',
       searchApi(() => json(200, { ...page([JOB]), totalElements: 1000, totalCapped: true })),
+      'USER',
     );
 
     expect(await screen.findByText(notice)).toBeVisible();
@@ -739,7 +741,7 @@ describe('일자리 찾기 /jobs', () => {
 
   it('[JOB-03] Given 검색 화면, When 범위 "작성자"를 고르고 검색어 입력 후 Enter, Then URL에 keyword, searchType=poster, page 1이 쓰이고 요청에 같은 값이 간다', async () => {
     const user = userEvent.setup();
-    const { fetchMock } = enter('/jobs?sort=wageDesc&page=3');
+    const { fetchMock } = enter('/jobs?sort=wageDesc&page=3', searchApi(), 'USER');
     await card(JOB.title);
 
     await pickOption(user, '검색 범위', '작성자');
@@ -759,6 +761,19 @@ describe('일자리 찾기 /jobs', () => {
         searchType: 'poster',
       }),
     );
+  });
+
+  it('[PRV-02] Given 비로그인과 URL의 searchType=poster, When 열기, Then 범위에 작성자가 없고 요청에 searchType을 넣지 않는다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/jobs?keyword=김농부&searchType=poster');
+    await card(JOB.title);
+
+    expect(searchRequests(fetchMock).map((params) => Object.fromEntries(params))).toEqual([
+      { keyword: '김농부' },
+    ]);
+    await user.click(screen.getByRole('combobox', { name: '검색 범위' }));
+    expect(screen.getByRole('option', { name: '제목' })).toBeVisible();
+    expect(screen.queryByRole('option', { name: '작성자' })).toBeNull();
   });
 
   it('[JOB-03] Given 처음 연 화면, When 렌더, Then 조건 검색 영역은 접혀 있고 [조건 검색]의 aria-expanded가 false다', async () => {
@@ -1122,7 +1137,7 @@ describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
   it('[JOB-03] Given 좁은 화면, When [필터]를 누름, Then 필터 항목이 보이고 다시 누르면 접히며 aria-expanded가 바뀐다', async () => {
     stubScreen(true);
     const user = userEvent.setup();
-    enter('/jobs');
+    enter('/jobs', searchApi(), 'USER');
     await card(JOB.title);
 
     const toggle = await openFilters(user);
@@ -1250,7 +1265,7 @@ describe('일자리 찾기 /jobs 좁은 화면 필터', () => {
 
   it('[JOB-03] Given 넓은 화면, When 공고 목록을 엶, Then [필터] 버튼이 없고 검색 범위와 필터가 처음부터 보인다', async () => {
     stubScreen(false);
-    enter('/jobs');
+    enter('/jobs', searchApi(), 'USER');
     await card(JOB.title);
 
     expect(screen.queryByRole('button', { name: /^필터/ })).toBeNull();
