@@ -1,16 +1,18 @@
 import { Grid, GridSpan } from '@astryxdesign/core/Grid';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { Link } from '@astryxdesign/core/Link';
 import { List } from '@astryxdesign/core/List';
 import { Section } from '@astryxdesign/core/Section';
 import { Text } from '@astryxdesign/core/Text';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { useCodes, type CodeOption } from '../../api/hooks/useCodes';
 import { uniqueById, type CursorListQuery } from '../../api/cursorQuery';
 import { useJobSearch, type JobSearchPage as JobSearchPageData } from '../../api/hooks/useJobs';
+import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { Button } from '../../components/Button';
 import { FieldAction } from '../../components/Field';
@@ -46,6 +48,7 @@ import {
   LATITUDE_RANGE,
   LONGITUDE_RANGE,
   RADIUS_OPTIONS,
+  GUEST_SCOPED_TYPES,
   SCOPED_TYPES,
   SEARCH_SCOPES,
   chipsOf,
@@ -79,13 +82,13 @@ const RADIUS_REASON_ID = 'job-search-radius-reason';
 
 const FILTER_RULES: Rules<FilterValues> = { minWage: [minWageRule] };
 
-function listSchema(codes: LoadedCodes): ListSchema {
+function listSchema(codes: LoadedCodes, isGuest: boolean): ListSchema {
   const anyOf = (options: CodeOption[]) =>
     ({ kind: 'anyOf', values: options.map((option) => option.code) }) as const;
   return {
     fields: {
       keyword: { kind: 'text', max: LIMITS.KEYWORD_MAX },
-      searchType: { kind: 'oneOf', values: SCOPED_TYPES },
+      searchType: { kind: 'oneOf', values: isGuest ? GUEST_SCOPED_TYPES : SCOPED_TYPES },
       regionCode: anyOf(codes.regionCode),
       cropCode: anyOf(codes.cropCode),
       workTypeCode: anyOf(codes.workTypeCode),
@@ -143,6 +146,7 @@ type BasePointControls = {
 };
 
 type FilterBarProps = {
+  isGuest: boolean;
   codes: LoadedCodes;
   basePoint: BasePointControls;
   initial: FilterValues;
@@ -169,7 +173,55 @@ function isBasePointChip(chip: Chip): boolean {
   return 'lat' in chip.changes;
 }
 
+function BasePointLogin() {
+  const location = useLocation();
+  return (
+    <Link href={`/login?next=${encodeURIComponent(location.pathname + location.search)}`}>
+      로그인하고 가까운 공고 찾기
+    </Link>
+  );
+}
+
+function BasePointFields({ basePoint }: { basePoint: BasePointControls }) {
+  return (
+    <>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={basePoint.locating}
+        onClick={basePoint.onLocate}
+      >
+        {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
+      </Button>
+      <Button variant="secondary" size="sm" onClick={basePoint.onPickOnMap}>
+        지도에서 위치 고르기
+      </Button>
+      <Select
+        label="반경"
+        name="radiusKm"
+        size="medium"
+        disabled={!basePoint.hasPoint}
+        aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
+        value={basePoint.radius}
+        onChange={(event) => basePoint.onRadius(event.target.value)}
+      >
+        {RADIUS_OPTIONS.map((radius) => (
+          <option key={radius} value={radius}>
+            {radius}km
+          </option>
+        ))}
+      </Select>
+      {!basePoint.hasPoint && (
+        <Text id={RADIUS_REASON_ID} color="secondary">
+          기준 위치를 정하면 반경을 고를 수 있어요.
+        </Text>
+      )}
+    </>
+  );
+}
+
 function FilterBar({
+  isGuest,
   codes,
   basePoint,
   initial,
@@ -266,7 +318,7 @@ function FilterBar({
       value={form.values.searchType}
       onChange={(event) => form.change('searchType', event.target.value)}
     >
-      {SEARCH_SCOPES.map((scope) => (
+      {SEARCH_SCOPES.filter((scope) => !isGuest || scope.value !== 'poster').map((scope) => (
         <option key={scope.value} value={scope.value}>
           {scope.label}
         </option>
@@ -302,37 +354,7 @@ function FilterBar({
       >
         {conditionCount > 0 ? `조건 검색 ${conditionCount}` : '조건 검색'}
       </Button>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={basePoint.locating}
-        onClick={basePoint.onLocate}
-      >
-        {basePoint.locating ? '위치 확인 중' : '내 위치에서 찾기'}
-      </Button>
-      <Button variant="secondary" size="sm" onClick={basePoint.onPickOnMap}>
-        지도에서 위치 고르기
-      </Button>
-      <Select
-        label="반경"
-        name="radiusKm"
-        size="medium"
-        disabled={!basePoint.hasPoint}
-        aria-describedby={basePoint.hasPoint ? undefined : RADIUS_REASON_ID}
-        value={basePoint.radius}
-        onChange={(event) => basePoint.onRadius(event.target.value)}
-      >
-        {RADIUS_OPTIONS.map((radius) => (
-          <option key={radius} value={radius}>
-            {radius}km
-          </option>
-        ))}
-      </Select>
-      {!basePoint.hasPoint && (
-        <Text id={RADIUS_REASON_ID} color="secondary">
-          기준 위치를 정하면 반경을 고를 수 있어요.
-        </Text>
-      )}
+      {isGuest ? <BasePointLogin /> : <BasePointFields basePoint={basePoint} />}
     </HStack>
   );
   const conditionsFieldset = (
@@ -512,10 +534,10 @@ function JobResults({
   );
 }
 
-function JobSearch({ codes }: { codes: LoadedCodes }) {
+function JobSearch({ codes, isGuest }: { codes: LoadedCodes; isGuest: boolean }) {
   const [search, setSearch] = useSearchParams();
-  const schema = listSchema(codes);
-  const query = withBasePoint(parseListQuery(search, schema));
+  const schema = listSchema(codes, isGuest);
+  const query = withBasePoint(parseListQuery(search, schema), isGuest);
   const hasPoint = query.values.lat !== undefined;
   const toast = useToast();
   const [locating, setLocating] = useState(false);
@@ -577,6 +599,7 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
     <VStack gap={6}>
       <FilterBar
         key={resetCount}
+        isGuest={isGuest}
         codes={codes}
         basePoint={{
           radius: query.values.radiusKm ?? DEFAULT_RADIUS,
@@ -660,12 +683,18 @@ function JobSearch({ codes }: { codes: LoadedCodes }) {
 
 export function JobSearchPage() {
   const codes = useLoadedCodes();
+  const auth = useAuth();
+  const isAuthLoading = auth.status === 'loading';
   return (
     <Page>
       <PageHeader title="공고 목록" />
-      {codes.status === 'loading' && <SkeletonRows />}
+      {(codes.status === 'loading' || (codes.status === 'ready' && isAuthLoading)) && (
+        <SkeletonRows />
+      )}
       {codes.status === 'error' && <AreaError error={codes.error} onRetry={codes.retry} />}
-      {codes.status === 'ready' && <JobSearch codes={codes.codes} />}
+      {codes.status === 'ready' && !isAuthLoading && (
+        <JobSearch codes={codes.codes} isGuest={auth.status !== 'member'} />
+      )}
     </Page>
   );
 }

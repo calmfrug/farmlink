@@ -12,6 +12,7 @@ import {
   renderAt,
   requestsOf,
   type ApiHandler,
+  type Session,
 } from '../../testing/session';
 
 vi.mock('../../lib/kakao', () => ({ loadKakaoMaps: vi.fn() }));
@@ -80,8 +81,8 @@ function searchApi(content: unknown[] = [job(NEAR)]): ApiHandler {
   };
 }
 
-function enter(path: string, content?: unknown[]) {
-  return renderAt({ path, session: 'guest', routes: <AppRoutes />, handle: searchApi(content) });
+function enter(path: string, content?: unknown[], session: Session = 'USER') {
+  return renderAt({ path, session, routes: <AppRoutes />, handle: searchApi(content) });
 }
 
 async function card(title: string): Promise<HTMLElement> {
@@ -143,6 +144,23 @@ describe('JobSearchPage 기준 위치', () => {
     await waitFor(() =>
       expect(searchRequests(fetchMock).at(-1)).toEqual({ lat: '37.5', lng: '127.1' }),
     );
+  });
+
+  it('[PRV-02] Given 비로그인과 URL의 기준 위치, When 열기, Then 위치 버튼 대신 로그인 링크가 보이고 요청에 lat·lng와 가까운순이 없다', async () => {
+    const { fetchMock } = enter(
+      '/jobs?lat=36.5&lng=127.8&radiusKm=5&sort=distanceAsc',
+      undefined,
+      'guest',
+    );
+    await screen.findByRole('link', { name: NEAR.title });
+
+    expect(screen.getByRole('link', { name: '로그인하고 가까운 공고 찾기' })).toHaveAttribute(
+      'href',
+      '/login?next=%2Fjobs%3Flat%3D36.5%26lng%3D127.8%26radiusKm%3D5%26sort%3DdistanceAsc',
+    );
+    expect(screen.queryByRole('button', { name: '내 위치에서 찾기' })).toBeNull();
+    expect(screen.queryByRole('button', { name: '지도에서 위치 고르기' })).toBeNull();
+    expect(searchRequests(fetchMock)).toEqual([{}]);
   });
 
   it('[JOB-08] Given 위치를 받는 중, When 화면을 그림, Then [내 위치에서 찾기]는 비활성이고 이름이 "위치 확인 중"이다', async () => {

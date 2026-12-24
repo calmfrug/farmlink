@@ -10,6 +10,7 @@ export const SEARCH_SCOPES = [
 ] as const;
 
 export const SCOPED_TYPES = ['title', 'content', 'poster'] as const;
+export const GUEST_SCOPED_TYPES = ['title', 'content'] as const;
 
 export type CodeKey = 'regionCode' | 'cropCode' | 'workTypeCode';
 export type LoadedCodes = Record<CodeKey, CodeOption[]>;
@@ -32,8 +33,8 @@ export const LONGITUDE_RANGE = { min: 124.5, max: 132.0 } as const;
 
 const BASE_POINT_KEYS = ['lat', 'lng', 'radiusKm'];
 
-export function withBasePoint(query: ListQuery): ListQuery {
-  if (query.values.lat !== undefined && query.values.lng !== undefined) {
+export function withBasePoint(query: ListQuery, isGuest: boolean): ListQuery {
+  if (!isGuest && query.values.lat !== undefined && query.values.lng !== undefined) {
     return query;
   }
   const kept = Object.entries(query.values).filter(

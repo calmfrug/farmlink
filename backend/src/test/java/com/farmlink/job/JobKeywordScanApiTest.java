@@ -1,8 +1,11 @@
 package com.farmlink.job;
 
+import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.JobFixture;
@@ -19,7 +22,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
@@ -156,7 +161,12 @@ class JobKeywordScanApiTest extends SpyBeansIntegrationTestBase {
     jdbc.update("UPDATE job_post SET latitude = 37.5, longitude = 127.0 WHERE id = ?", last);
     fillers();
 
-    String firstPage = body(search("latest", 20).param("lat", "37.5").param("lng", "127.0"));
+    String firstPage =
+        body(
+            search("latest", 20)
+                .session(login("poster@farm.com"))
+                .param("lat", "37.5")
+                .param("lng", "127.0"));
 
     assertThat(ids(firstPage)).containsExactly((int) last);
     assertThat(nextCursor(firstPage)).isNull();
@@ -214,5 +224,18 @@ class JobKeywordScanApiTest extends SpyBeansIntegrationTestBase {
 
   private static String nextCursor(String body) {
     return JsonPath.read(body, "$.nextCursor");
+  }
+
+  private MockHttpSession login(String email) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getRequest()
+            .getSession(false);
   }
 }

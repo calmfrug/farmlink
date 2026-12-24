@@ -163,11 +163,17 @@ public class JobQuestionService {
         row.id(),
         row.jobPostId(),
         new JobQuestionAsker(row.askerId(), visibleName),
-        row.content(),
-        row.answer(),
+        visibleText(row.content(), row, viewer),
+        visibleText(row.answer(), row, viewer),
         toOffset(row.answeredAt()),
         toOffset(row.createdAt()),
         deletable);
+  }
+
+  private static String visibleText(String text, JobQuestionRow row, Viewer viewer) {
+    return viewer.isAnonymous()
+        ? PersonalDataMasker.maskText(text, row.askerName(), row.posterName())
+        : text;
   }
 
   private static OffsetDateTime toOffset(LocalDateTime time) {

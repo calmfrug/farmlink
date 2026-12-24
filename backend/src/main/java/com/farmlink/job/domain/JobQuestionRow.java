@@ -9,6 +9,7 @@ public record JobQuestionRow(
     Long askerId,
     String askerName,
     MemberStatus askerStatus,
+    String posterName,
     String content,
     String answer,
     LocalDateTime answeredAt,

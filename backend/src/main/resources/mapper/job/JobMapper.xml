@@ -173,7 +173,7 @@
           AND (j.title LIKE CONCAT('%', #{keyword}, '%')
             OR j.description LIKE CONCAT('%', #{keyword}, '%')
             OR j.work_detail LIKE CONCAT('%', #{keyword}, '%')
-            OR m.name LIKE CONCAT('%', #{keyword}, '%'))
+            <if test="viewerId != null">OR m.name LIKE CONCAT('%', #{keyword}, '%')</if>)
         </otherwise>
       </choose>
     </if>

@@ -77,17 +77,58 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[PRV-02] 비로그인 거리순 공고 목록도 구인자 이름을 가린다")
-  void distanceSearchIsMasked() throws Exception {
+  @DisplayName("[PRV-02] 비로그인 공고 상세와 목록의 글에서 구인자 이름과 번지를 가리고 사진의 원래 이름을 뺀다")
+  void jobTextIsMasked() throws Exception {
+    jdbc.update(
+        "UPDATE job_post SET title = '김농부네 사과 수확', work_detail = '사과로 12 수확',"
+            + " description = '김농부입니다. 임동면 사과로 12로 오세요. 3명 구해요.' WHERE id = ?",
+        jobId);
+    JobFixture.insertFile(jdbc, jobId, "anon.jpg");
+
     mockMvc
-        .perform(
-            get("/api/jobs")
-                .param("lat", "36.5")
-                .param("lng", "128.9")
-                .param("radiusKm", "50")
-                .param("sort", "distanceAsc"))
+        .perform(get("/api/jobs/{id}", jobId))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].posterName").value("김*부"));
+        .andExpect(jsonPath("$.title").value("김*부네 사과 수확"))
+        .andExpect(jsonPath("$.workDetail").value("*** 수확"))
+        .andExpect(jsonPath("$.description").value("김*부입니다. 임동면 ***로 오세요. 3명 구해요."))
+        .andExpect(jsonPath("$.files[0].originalName").value("사진"));
+    mockMvc
+        .perform(get("/api/jobs"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].title").value("김*부네 사과 수확"))
+        .andExpect(jsonPath("$.content[0].workDetail").value("*** 수확"));
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 비로그인 문의 목록의 문의와 답변에서 질문자와 구인자의 이름과 번지를 가린다")
+  void questionTextIsMasked() throws Exception {
+    jdbc.update(
+        "UPDATE job_question SET content = '박문의입니다. 김농부님, 사과로 12 맞나요?',"
+            + " answer = '박문의님, 사과로 12 맞아요. 김농부 드림', answered_at = created_at"
+            + " WHERE job_post_id = ?",
+        jobId);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}/questions", jobId))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].content").value("박*의입니다. 김*부님, *** 맞나요?"))
+        .andExpect(jsonPath("$.content[0].answer").value("박*의님, *** 맞아요. 김*부 드림"));
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 로그인한 회원은 공고의 글과 사진 이름을 그대로 받는다")
+  void memberSeesOriginalText() throws Exception {
+    jdbc.update("UPDATE job_post SET description = '김농부, 사과로 12' WHERE id = ?", jobId);
+    JobFixture.insertFile(jdbc, jobId, "anon.jpg");
+    String original =
+        jdbc.queryForObject(
+            "SELECT original_name FROM job_post_file WHERE job_post_id = ?", String.class, jobId);
+
+    mockMvc
+        .perform(get("/api/jobs/{id}", jobId).session(login("anon-asker@farm.com")))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.description").value("김농부, 사과로 12"))
+        .andExpect(jsonPath("$.files[0].originalName").value(original));
   }
 
   @Test

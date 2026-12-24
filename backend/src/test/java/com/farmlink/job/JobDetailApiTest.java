@@ -222,7 +222,7 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
     long second = JobFixture.insertFile(jdbc, id, "stored-b");
 
     mockMvc
-        .perform(get("/api/jobs/{id}", id))
+        .perform(get("/api/jobs/{id}", id).session(other))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.thumbnailFileId").value(first))
         .andExpect(jsonPath("$.files.length()").value(2))

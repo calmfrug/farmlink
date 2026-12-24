@@ -1,10 +1,17 @@
 package com.farmlink.common.privacy;
 
 import java.util.Arrays;
+import java.util.regex.Pattern;
 
 public final class PersonalDataMasker {
 
   public static final String WITHDRAWN_NAME = "탈퇴회원";
+
+  private static final String STREET = "[가-힣0-9]{1,20}(?:로|길|리|동)\\s?(?:산\\s?)?\\d+(?:-\\d+)?";
+  private static final String STREET_TAIL = "(?:번길\\s?\\d+(?:-\\d+)?)?(?:번지)?";
+  private static final String NOT_QUANTITY =
+      "(?![0-9]|[-,.~]\\d|번(?!길|지)|[명일시분개원만천회년월주평]|그루|박스|상자|kg|km|m|%)";
+  private static final Pattern STREET_NUMBER = Pattern.compile(STREET + STREET_TAIL + NOT_QUANTITY);
 
   private PersonalDataMasker() {}
 
@@ -77,6 +84,17 @@ public final class PersonalDataMasker {
         .findFirst()
         .map(district -> regionName + " " + district)
         .orElse(regionName);
+  }
+
+  public static String maskText(String text, String... names) {
+    if (text == null) {
+      return null;
+    }
+    String masked = STREET_NUMBER.matcher(text).replaceAll("***");
+    for (String name : names) {
+      masked = masked.replace(name, maskName(name));
+    }
+    return masked;
   }
 
   private static String maskLocalPart(String local) {

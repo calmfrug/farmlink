@@ -57,6 +57,7 @@ class PersonalDataMaskerTest {
     "경기, 경기 성남시 분당구 판교로 1, 경기 성남시",
     "서울, 서울특별시 강남구 테헤란로 1, 서울 강남구",
     "세종, 세종특별자치시 한누리대로 1, 세종",
+    "인천, 인천 서해구 가정로 1, 인천 서해구",
     "경북, 안동시 임동면 사과로 12, 경북 안동시",
     "경북, 임동면 사과로 12, 경북",
     "경북, 경북 김민구 농장 옆 12-3, 경북",
@@ -70,5 +71,29 @@ class PersonalDataMaskerTest {
   @DisplayName("[PRV-02] 주소는 지역 이름과 그 지역의 시군구만 남기고, 시군구가 없으면 지역 이름만 남긴다")
   void masksAddress(String regionName, String address, String expected) {
     assertThat(PersonalDataMasker.maskAddress(regionName, address)).isEqualTo(expected);
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "임동면 사과로 12로 오세요 | 임동면 ***로 오세요",
+        "중앙로12번길 5-3 앞 | *** 앞",
+        "임동리 산 12-3번지입니다 | ***입니다",
+        "임동리 123 | ***",
+        "앞으로 3명, 활동 5일, 자리 10개 | 앞으로 3명, 활동 5일, 자리 10개",
+        "일당으로 120,000원 드려요 | 일당으로 120,000원 드려요",
+        "작업으로 3~5일 걸려요 | 작업으로 3~5일 걸려요",
+        "김농부에게 물어보세요 | 김*부에게 물어보세요"
+      })
+  @DisplayName("[PRV-02] 글에서 이름과 번지를 가리고 인원, 기간, 금액은 그대로 둔다")
+  void masksText(String text, String expected) {
+    assertThat(PersonalDataMasker.maskText(text, "김농부")).isEqualTo(expected);
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 글이 null이면 null이다")
+  void masksNullText() {
+    assertThat(PersonalDataMasker.maskText(null, "김농부")).isNull();
   }
 }

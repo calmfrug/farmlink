@@ -282,8 +282,11 @@ class JobSearchCursorApiTest extends SpyBeansIntegrationTestBase {
     return cursor == null ? request : request.param("cursor", cursor);
   }
 
-  private static MockHttpServletRequestBuilder near(String cursor, int size) {
-    return request("distanceAsc", cursor, size).param("lat", "37.5").param("lng", "127.0");
+  private MockHttpServletRequestBuilder near(String cursor, int size) throws Exception {
+    return request("distanceAsc", cursor, size)
+        .session(login("poster@farm.com"))
+        .param("lat", "37.5")
+        .param("lng", "127.0");
   }
 
   private MockHttpSession login(String email) throws Exception {

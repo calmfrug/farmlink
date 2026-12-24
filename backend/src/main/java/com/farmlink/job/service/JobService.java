@@ -197,6 +197,9 @@ public class JobService {
   @Transactional(readOnly = true)
   public CountedCursorPage<JobSummary> search(
       JobSearchRequest request, Long viewerId, CursorRequest page) {
+    if (viewerId == null && request.needsLogin()) {
+      throw new BusinessException(ErrorCode.UNAUTHORIZED);
+    }
     if (request.sort() == JobSort.distanceAsc) {
       return searchByDistance(request, viewerId, page);
     }
