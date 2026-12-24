@@ -133,6 +133,10 @@ public class Member {
     return loginLockedUntil;
   }
 
+  public boolean isLoginLocked(LocalDateTime now) {
+    return loginLockedUntil != null && loginLockedUntil.isAfter(now);
+  }
+
   public LocalDateTime getWithdrawnAt() {
     return withdrawnAt;
   }

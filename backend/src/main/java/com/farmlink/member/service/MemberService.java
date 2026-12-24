@@ -15,14 +15,11 @@ import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.domain.MemberWithdrawnEvent;
-import com.farmlink.member.dto.ChangePasswordRequest;
-import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.PasswordResetRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
-import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
@@ -74,20 +71,26 @@ public class MemberService {
     this.events = events;
   }
 
+  @Transactional(readOnly = true)
+  public void precheckSignup(SignupRequest request) {
+    requireRegistrable(request.email(), request.regionCode());
+  }
+
   @Transactional
-  public MemberMe signup(SignupRequest request) {
+  public MemberMe signup(SignupRequest request, String passwordHash) {
+    requireRegistrable(request.email(), request.regionCode());
     LocalDateTime now = now();
     Member member =
-        register(
+        Member.create(
             MemberType.USER,
             request.email(),
-            request.password(),
+            passwordHash,
             request.name(),
             request.phone(),
             request.regionCode(),
-            now,
             now);
-    return toMemberMe(member);
+    member.agreeToTermsAndPrivacy(now);
+    return toMemberMe(insert(member));
   }
 
   @Transactional
@@ -98,20 +101,23 @@ public class MemberService {
       String name,
       String phone,
       String regionCode,
-      LocalDateTime now,
-      LocalDateTime agreedAt) {
+      LocalDateTime now) {
+    requireRegistrable(email, regionCode);
+    return insert(
+        Member.create(
+            memberType, email, passwordEncoder.encode(rawPassword), name, phone, regionCode, now));
+  }
+
+  private void requireRegistrable(String email, String regionCode) {
     if (regionCode != null) {
       commonCodeService.requireActive(REGION, regionCode, "regionCode");
     }
     if (mapper.existsByEmail(email)) {
       throw duplicateEmail();
     }
-    Member member =
-        Member.create(
-            memberType, email, passwordEncoder.encode(rawPassword), name, phone, regionCode, now);
-    if (agreedAt != null) {
-      member.agreeToTermsAndPrivacy(agreedAt);
-    }
+  }
+
+  private Member insert(Member member) {
     try {
       mapper.insert(member);
     } catch (DuplicateKeyException e) {
@@ -168,27 +174,28 @@ public class MemberService {
     return toMemberMe(mapper.findById(memberId));
   }
 
-  @Transactional
-  public void changePassword(Long memberId, ChangePasswordRequest request) {
-    Member member = lockActive(memberId);
-    if (!passwordEncoder.matches(request.currentPassword(), member.getPassword())) {
-      String message = "현재 비밀번호가 맞지 않습니다.";
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT, message, List.of(new FieldError("currentPassword", message)));
-    }
-    mapper.updatePassword(memberId, passwordEncoder.encode(request.newPassword()), now());
+  @Transactional(readOnly = true)
+  public String getActivePasswordHash(Long memberId) {
+    return requireActive(mapper.findPasswordById(memberId)).getPassword();
   }
 
   @Transactional
-  public void withdraw(Long memberId, WithdrawRequest request) {
-    Member member = lockActive(memberId);
-    if (!passwordEncoder.matches(request.password(), member.getPassword())) {
-      String message = MemberInputRules.PASSWORD_MISMATCH_MESSAGE;
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT, message, List.of(new FieldError("password", message)));
-    }
+  public void changePassword(Long memberId, String checkedHash, String newHash) {
+    requireSamePassword(lockActive(memberId), checkedHash);
+    mapper.updatePassword(memberId, newHash, now());
+  }
+
+  @Transactional
+  public void withdraw(Long memberId, String checkedHash) {
+    requireSamePassword(lockActive(memberId), checkedHash);
     deidentify(memberId);
     events.publishEvent(new MemberWithdrawnEvent(memberId));
+  }
+
+  private static void requireSamePassword(Member locked, String checkedHash) {
+    if (!locked.getPassword().equals(checkedHash)) {
+      throw new BusinessException(ErrorCode.CONFLICT_RETRY);
+    }
   }
 
   @Transactional
@@ -293,7 +300,10 @@ public class MemberService {
   }
 
   private Member lockActive(Long memberId) {
-    Member member = mapper.findByIdForUpdate(memberId);
+    return requireActive(mapper.findByIdForUpdate(memberId));
+  }
+
+  private static Member requireActive(Member member) {
     if (member == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }

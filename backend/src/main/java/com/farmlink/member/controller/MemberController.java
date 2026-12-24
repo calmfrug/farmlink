@@ -8,6 +8,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.MemberProfile;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.dto.WithdrawRequest;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -27,14 +28,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class MemberController {
 
   private final MemberService memberService;
+  private final MemberAccountService accountService;
   private final MemberSessionExpirer sessionExpirer;
   private final CurrentSessionLogout currentSessionLogout;
 
   public MemberController(
       MemberService memberService,
+      MemberAccountService accountService,
       MemberSessionExpirer sessionExpirer,
       CurrentSessionLogout currentSessionLogout) {
     this.memberService = memberService;
+    this.accountService = accountService;
     this.sessionExpirer = sessionExpirer;
     this.currentSessionLogout = currentSessionLogout;
   }
@@ -61,7 +65,7 @@ public class MemberController {
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody ChangePasswordRequest request,
       HttpSession session) {
-    memberService.changePassword(login.id(), request);
+    accountService.changePassword(login.id(), request);
     sessionExpirer.expireOtherSessions(login.id(), session.getId());
   }
 
@@ -72,7 +76,7 @@ public class MemberController {
       @Valid @RequestBody WithdrawRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    memberService.withdraw(login.id(), request);
+    accountService.withdraw(login.id(), request);
     currentSessionLogout.logout(httpRequest, httpResponse);
   }
 }

@@ -38,7 +38,7 @@
 | 404 | NOT_FOUND | 대상 없음 (조회할 수 없는 상태의 공고 포함), 없는 `/api/` 경로 | 서비스, MVC | 대상을 찾을 수 없습니다. |
 | 405 | METHOD_NOT_ALLOWED | 경로는 있으나 허용하지 않는 메서드 | MVC | 허용하지 않는 요청 방식입니다. |
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
-| 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 서버는 재시도하지 않는다 | MVC | 잠시 후 다시 시도하세요. |
+| 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 서버는 재시도하지 않는다. 로그인·비밀번호 변경·탈퇴에서 비밀번호를 확인하는 사이 비밀번호가 바뀜 | MVC, 서비스 | 잠시 후 다시 시도하세요. |
 | 409 | HEADCOUNT_FULL | 모집 인원 마감 | 서비스 | 모집 인원이 마감되었습니다. |
 | 409 | SCHEDULE_CONFLICT | 작업자의 날짜 중복 | 서비스 | 작업자가 같은 날짜에 이미 수락된 근무가 있습니다. |
 | 409 | DUPLICATE | 이메일 중복, 진행 중인 지원 중복, 중복 평가, 처리 전 중복 신고, 공통코드 중복, 진행 중 구직 글 중복, 같은 공고·구직자의 OFFERED 제안 중복(message는 "구직 글"·"일 제안" 판정 순서) | 서비스 | 이미 처리된 요청입니다. |
@@ -50,8 +50,9 @@
 | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 Content-Type | MVC | 지원하지 않는 요청 형식입니다. |
 | 423 | LOGIN_LOCKED | 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
+| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인과 가입을 정한 속도(ARCHITECTURE "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
 | 500 | INTERNAL_ERROR | 처리하지 못한 서버 오류. 내부 정보를 넣지 않는다 | MVC | 일시적인 오류입니다. 잠시 후 다시 시도하세요. (고정 문구) |
-| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함 | 엣지, 사진 업로드, MVC | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
+| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴. ARCHITECTURE "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
 
 ## 공통 DTO
 `?`는 값이 없을 수 있음(null). 코드 필드는 `xxxCode`, 코드 이름은 `xxxName`.
@@ -316,14 +317,14 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
 | GET | /api/auth/csrf | 공개 | | 200 `{ token, headerName }` | | MEM-02 |
-| POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC) | MEM-01, MEM-10 |
-| POST | /api/auth/login | 공개 | `email`, `password` | 200 `MemberMe` | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), LOGIN_LOCKED(423, P2) | MEM-02, 09 |
+| POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
+| POST | /api/auth/login | 공개 | `email`, `password` | 200 `MemberMe` | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), LOGIN_LOCKED(423, P2), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09 |
 | POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC) | MEM-12 |
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
 | GET | /api/members/me | 회원, 관리자 | | 200 `MemberMe` | | MEM-03 |
 | PATCH | /api/members/me | 회원, 관리자 | `name?`, `phone?`, `regionCode?` (검증은 REQUIREMENTS 6절) | 200 `MemberMe` | INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-03 |
-| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. 커밋 뒤 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-03 |
-| DELETE | /api/members/me | 회원 | `password` | 204. 커밋 뒤 이 요청의 세션을 무효화하고 `JSESSIONID`·`XSRF-TOKEN` 쿠키를 지운다(로그아웃과 같다). 다른 세션은 `SessionRegistry`로 만료한다 | WITHDRAW_BLOCKED(MEM-05), 비밀번호 불일치 400 INVALID_INPUT(field password), INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-04, 05 |
+| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. 커밋 뒤 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), SERVICE_UNAVAILABLE(503) | MEM-03 |
+| DELETE | /api/members/me | 회원 | `password` | 204. 커밋 뒤 이 요청의 세션을 무효화하고 `JSESSIONID`·`XSRF-TOKEN` 쿠키를 지운다(로그아웃과 같다). 다른 세션은 `SessionRegistry`로 만료한다 | WITHDRAW_BLOCKED(MEM-05), 비밀번호 불일치 400 INVALID_INPUT(field password), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), SERVICE_UNAVAILABLE(503) | MEM-04, 05 |
 | GET | /api/members/me/grade-history | 회원 | `page, size` | 200 `PageResponse<GradeHistoryItem>` | | GRD-04 |
 | GET | /api/members/me/grade-progress | 회원 | | 200 `GradeProgress` (기준일은 오늘. 잠금 없는 읽기) | | GRD-09 |
 | GET | /api/members/{id}/profile | 회원 | | 200 `MemberProfile` | NOT_FOUND(없는 회원, ADMIN 회원) | GRD-07 |
@@ -337,9 +338,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   5) 성공 → 실패 횟수를 0으로 한다.
 - 잠금 시간이 지나면 실패 횟수 0에서 다시 센다(잠글 때 0으로 했으므로).
 - P2(MEM-09)를 구현하기 전에는 2)를 건너뛰고 3)의 횟수·잠금 갱신을 하지 않는다. 비밀번호 불일치는 401만 준다.
-- 3)~5)의 실패 횟수·잠금 갱신 방법(같은 로그인 트랜잭션의 잠금 읽기, 결과 값을 돌려주고 커밋 뒤 오류로 바꿈)은 [ARCHITECTURE](ARCHITECTURE.md) "인증"이다. 첫 판정(잠금 없는 읽기)이 3)~5)이면 같은 트랜잭션에서 `member`를 FOR UPDATE로 다시 읽고, 다시 읽은 값에 1)~5)를 같은 순서로 다시 적용해 그 결과로 갱신하고 응답한다. 비밀번호 일치 여부는 첫 판정의 결과를 그대로 쓴다. 그래서 다시 읽은 상태가 WITHDRAWN이면 갱신 없이 401 UNAUTHORIZED, 다시 읽은 `login_locked_until` > 지금이면 첫 판정이 성공이어도 갱신 없이 423 LOGIN_LOCKED다. 그 밖에는 다시 읽은 횟수로 3)~5)를 적용한다. 비밀번호가 틀렸으면 첫 판정과 같은 3)의 401이고, 맞았으면 다시 읽은 상태로 4)(SUSPENDED, 403 ACCOUNT_SUSPENDED)와 5)(ACTIVE, 성공)를 가린다. 첫 판정이 1)·2)면 다시 읽지 않는다.
-- 탈퇴 판정 순서: 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호 불일치 400 INVALID_INPUT(field password) → MEM-05 위반 409 WITHDRAW_BLOCKED.
-- 비밀번호 변경 판정 순서: 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword).
+- 3)~5)의 실패 횟수·잠금 갱신 방법(비밀번호 확인 뒤 트랜잭션의 잠금 읽기, 결과 값을 돌려주고 커밋 뒤 오류로 바꿈)은 [ARCHITECTURE](ARCHITECTURE.md) "인증"이다. 비밀번호는 트랜잭션 밖에서 확인한다. 첫 판정(잠금 없는 읽기)이 3)~5)이면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽고, 다시 읽은 값에 1)~5)를 같은 순서로 다시 적용해 그 결과로 갱신하고 응답한다. 비밀번호 일치 여부는 첫 판정의 결과를 그대로 쓴다. 그래서 다시 읽은 상태가 WITHDRAWN이면 갱신 없이 401 UNAUTHORIZED, 다시 읽은 `login_locked_until` > 지금이면 첫 판정이 성공이어도 갱신 없이 423 LOGIN_LOCKED다. 그다음 다시 읽은 비밀번호가 처음 읽은 것과 다르면 갱신 없이 409 CONFLICT_RETRY다. 그 밖에는 다시 읽은 횟수로 3)~5)를 적용한다. 비밀번호가 틀렸으면 첫 판정과 같은 3)의 401이고, 맞았으면 다시 읽은 상태로 4)(SUSPENDED, 403 ACCOUNT_SUSPENDED)와 5)(ACTIVE, 성공)를 가린다. 첫 판정이 1)·2)면 다시 읽지 않는다.
+- 탈퇴 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 비밀번호 불일치 400 INVALID_INPUT(field password) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY → MEM-05 위반 409 WITHDRAW_BLOCKED.
+- 비밀번호 변경 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY.
 - 탈퇴(`DELETE /api/members/me`)의 처리와 그 뒤 지원 취소는 REQUIREMENTS MEM-04, E-15다.
 - 프로필·평가 조회 대상이 WITHDRAWN이면 200으로 주고 `name`은 `탈퇴회원`이다. 평가 목록의 `reviewerName`도 쓴 회원이 탈퇴했으면 `탈퇴회원`이다.
 - 프로필의 평균 평점, 완료 건수, 최근 90일 노쇼의 계산 기준은 REQUIREMENTS 3절 산정 기준이다(기준일은 오늘).

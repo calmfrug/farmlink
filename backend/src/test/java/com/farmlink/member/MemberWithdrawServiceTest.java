@@ -20,9 +20,12 @@ import com.farmlink.member.domain.MemberWithdrawnEvent;
 import com.farmlink.member.dto.WithdrawRequest;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.member.service.PasswordHasher;
 import com.farmlink.member.service.WithdrawalGuard;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -47,7 +50,7 @@ class MemberWithdrawServiceTest {
   private final PasswordEncoder encoder = mock(PasswordEncoder.class);
   private final WithdrawalGuard guard = mock(WithdrawalGuard.class);
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-  private final MemberService service =
+  private final MemberService memberService =
       new MemberService(
           mapper,
           mock(MemberHistoryMapper.class),
@@ -56,15 +59,19 @@ class MemberWithdrawServiceTest {
           FIXED,
           List.of(guard),
           events);
+  private final MemberAccountService service =
+      new MemberAccountService(
+          memberService,
+          new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)));
 
   @ParameterizedTest
   @EnumSource(
       value = MemberStatus.class,
       names = {"SUSPENDED", "WITHDRAWN"})
   @DisplayName(
-      "[MEM-04] 잠근 뒤 읽은 본인 상태가 SUSPENDED·WITHDRAWN이면 withdraw는 비밀번호를 확인하기 전에 409 INVALID_STATE다")
+      "[MEM-04] 잠그기 전에 읽은 본인 상태가 SUSPENDED·WITHDRAWN이면 withdraw는 비밀번호를 확인하기 전에 409 INVALID_STATE다")
   void notActiveBeforePasswordCheck(MemberStatus status) {
-    Member member = locked(status);
+    Member member = found(status);
     when(encoder.matches(anyString(), anyString())).thenReturn(true);
 
     assertThatThrownBy(() -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234")))
@@ -72,7 +79,7 @@ class MemberWithdrawServiceTest {
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
-    verify(mapper).findByIdForUpdate(MEMBER_ID);
+    verify(mapper).findPasswordById(MEMBER_ID);
     verify(member).getStatus();
     verify(encoder, never()).matches(any(), any());
     verify(guard, never()).check(any());
@@ -81,16 +88,17 @@ class MemberWithdrawServiceTest {
 
   @Test
   @DisplayName(
-      "[MEM-04] withdraw는 잠금 → 비밀번호 → 탈퇴 검사 → 비식별(주입된 Clock 시각) → MemberWithdrawnEvent 순서로 처리한다")
+      "[MEM-04] withdraw는 비밀번호 → 잠금 → 탈퇴 검사 → 비식별(주입된 Clock 시각) → MemberWithdrawnEvent 순서로 처리한다")
   void withdrawsInOrderWithClockTime() {
-    Member member = locked(MemberStatus.ACTIVE);
+    Member member = found(MemberStatus.ACTIVE);
     when(encoder.matches("farm1234", HASH)).thenReturn(true);
 
     service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"));
 
     InOrder order = inOrder(mapper, member, encoder, guard, events);
-    order.verify(mapper).findByIdForUpdate(MEMBER_ID);
+    order.verify(mapper).findPasswordById(MEMBER_ID);
     order.verify(encoder).matches("farm1234", HASH);
+    order.verify(mapper).findByIdForUpdate(MEMBER_ID);
     order.verify(guard).check(MEMBER_ID);
     order.verify(mapper).withdraw(MEMBER_ID, "withdrawn_7@deleted.local", "탈퇴회원", WITHDRAWN_AT);
     order.verify(events).publishEvent(new MemberWithdrawnEvent(MEMBER_ID));
@@ -99,7 +107,7 @@ class MemberWithdrawServiceTest {
   @Test
   @DisplayName("[MEM-05] 탈퇴 검사가 WITHDRAW_BLOCKED를 던지면 비식별과 이벤트 발행을 하지 않는다")
   void guardBlocksBeforeAnonymize() {
-    locked(MemberStatus.ACTIVE);
+    found(MemberStatus.ACTIVE);
     when(encoder.matches("farm1234", HASH)).thenReturn(true);
     doThrow(new BusinessException(ErrorCode.WITHDRAW_BLOCKED)).when(guard).check(MEMBER_ID);
 
@@ -112,11 +120,37 @@ class MemberWithdrawServiceTest {
     verify(events, never()).publishEvent(any(Object.class));
   }
 
-  private Member locked(MemberStatus status) {
+  @Test
+  @DisplayName("[MEM-04] 잠근 비밀번호가 확인한 것과 같으면 withdraw는 주입된 Clock 시각으로 비식별한다")
+  void withdrawsWhenPasswordIsUnchanged() {
+    found(MemberStatus.ACTIVE);
+
+    memberService.withdraw(MEMBER_ID, HASH);
+
+    verify(mapper).withdraw(MEMBER_ID, "withdrawn_7@deleted.local", "탈퇴회원", WITHDRAWN_AT);
+  }
+
+  @Test
+  @DisplayName("[MEM-04] 비밀번호를 확인하는 사이 상태가 SUSPENDED로 바뀌었으면 잠근 뒤 409 INVALID_STATE이고 비식별하지 않는다")
+  void suspendedWhileHashing() {
+    Member member = found(MemberStatus.ACTIVE);
+    when(member.getStatus()).thenReturn(MemberStatus.ACTIVE, MemberStatus.SUSPENDED);
+    when(encoder.matches("farm1234", HASH)).thenReturn(true);
+
+    assertThatThrownBy(() -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234")))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    verify(mapper, never()).withdraw(any(), any(), any(), any());
+  }
+
+  private Member found(MemberStatus status) {
     Member member = mock(Member.class);
     when(member.getId()).thenReturn(MEMBER_ID);
     when(member.getStatus()).thenReturn(status);
     when(member.getPassword()).thenReturn(HASH);
+    when(mapper.findPasswordById(MEMBER_ID)).thenReturn(member);
     when(mapper.findByIdForUpdate(MEMBER_ID)).thenReturn(member);
     return member;
   }

@@ -13,6 +13,7 @@ import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.UpdateMemberRequest;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
@@ -32,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 class MyInfoServiceTest extends IntegrationTestBase {
 
   @Autowired MemberService memberService;
+  @Autowired MemberAccountService accountService;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired MemberMapper mapper;
@@ -67,14 +69,14 @@ class MyInfoServiceTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-03] 잠근 뒤 읽은 회원 상태가 WITHDRAWN이면 changePassword는 409 INVALID_STATE다")
+  @DisplayName("[MEM-03] 회원 상태가 WITHDRAWN이면 changePassword는 409 INVALID_STATE다")
   void changePasswordWithdrawn() {
     long id = MemberFixture.insert(jdbc, passwordEncoder, "w@farm.com", "USER", "WITHDRAWN");
     String before =
         jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id);
 
     assertThatThrownBy(() ->
-            memberService.changePassword(
+            accountService.changePassword(
                 id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678")))
         .isInstanceOfSatisfying(
             BusinessException.class,
@@ -82,6 +84,36 @@ class MyInfoServiceTest extends IntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id))
         .isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 잠근 뒤 읽은 회원 상태가 SUSPENDED이면 changePassword는 409 INVALID_STATE이고 비밀번호가 그대로다")
+  void changePasswordSuspendedAfterLock() {
+    long id = MemberFixture.insert(jdbc, passwordEncoder, "s@farm.com", "USER", "SUSPENDED");
+    String before =
+        jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id);
+
+    assertThatThrownBy(() -> memberService.changePassword(id, before, "new-hash"))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
+
+    assertThat(jdbc.queryForObject("SELECT password FROM member WHERE id = ?", String.class, id))
+        .isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 비활성 지역 코드면 signup은 해시를 받은 뒤에도 400 INVALID_INPUT이다")
+  void signupChecksRegionAgain() {
+    jdbc.update("UPDATE common_code SET use_yn = 'N' WHERE group_code = 'REGION' AND code = '46'");
+    SignupRequest request =
+        new SignupRequest(
+            "region@farm.com", "farmpass1234", "김농부", "010-1234-5678", "46", true, true);
+
+    assertThatThrownBy(() -> memberService.signup(request, "hash"))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_INPUT));
   }
 
   @Test
@@ -124,7 +156,7 @@ class MyInfoServiceTest extends IntegrationTestBase {
             List.of(),
             event -> {});
 
-    service.changePassword(id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"));
+    service.changePassword(id, service.getActivePasswordHash(id), "new-hash");
 
     assertThat(
             jdbc.queryForObject(
@@ -150,7 +182,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
         service
             .signup(
                 new SignupRequest(
-                    "clock@farm.com", "farmpass1234", "김농부", "010-1234-5678", null, true, true))
+                    "clock@farm.com", "farmpass1234", "김농부", "010-1234-5678", null, true, true),
+                "hash")
             .id();
 
     assertThat(

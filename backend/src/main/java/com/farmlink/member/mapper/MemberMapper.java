@@ -30,6 +30,8 @@ public interface MemberMapper {
 
   Member findById(@Param("id") Long id);
 
+  Member findPasswordById(@Param("id") Long id);
+
   Member findByIdForUpdate(@Param("id") Long id);
 
   void updateLoginFailCount(@Param("id") Long id, @Param("failCount") int failCount);

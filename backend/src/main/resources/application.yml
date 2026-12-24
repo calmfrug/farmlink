@@ -80,6 +80,10 @@ farmlink:
   login-lock:
     max-failures: 5
     duration: 10m
+  password-hash:
+    max-concurrent: 2
+    max-waiting: 20
+    max-wait: 2s
   allowed-hosts: ${ALLOWED_HOSTS:localhost,127.0.0.1}
   push:
     allowed-hosts: fcm.googleapis.com,web.push.apple.com,updates.push.services.mozilla.com,push.services.mozilla.com,notify.windows.com

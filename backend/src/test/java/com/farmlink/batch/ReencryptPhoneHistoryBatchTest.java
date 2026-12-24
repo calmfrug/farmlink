@@ -12,7 +12,7 @@ import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.common.privacy.PhoneCipher;
 import com.farmlink.member.dto.WithdrawRequest;
-import com.farmlink.member.service.MemberService;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -58,7 +58,7 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired JdbcTemplate jdbc;
-  @Autowired MemberService memberService;
+  @Autowired MemberAccountService accountService;
   @Autowired PlatformTransactionManager transactionManager;
 
   private long memberId;
@@ -168,7 +168,7 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
               TransactionTemplate tx = new TransactionTemplate(transactionManager);
               tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
               tx.executeWithoutResult(
-                  status -> memberService.withdraw(memberId, new WithdrawRequest(PASSWORD)));
+                  status -> accountService.withdraw(memberId, new WithdrawRequest(PASSWORD)));
               return realCall(invocation);
             })
         .when(memberHistoryMapper)

@@ -10,6 +10,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.PasswordResetRequest;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.service.AuthService;
+import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -26,14 +27,17 @@ public class AuthController {
   private static final String BAD_CREDENTIALS = "이메일 또는 비밀번호가 올바르지 않습니다.";
 
   private final MemberService memberService;
+  private final MemberAccountService accountService;
   private final AuthService authService;
   private final LoginSessionHandler loginSessionHandler;
 
   public AuthController(
       MemberService memberService,
+      MemberAccountService accountService,
       AuthService authService,
       LoginSessionHandler loginSessionHandler) {
     this.memberService = memberService;
+    this.accountService = accountService;
     this.authService = authService;
     this.loginSessionHandler = loginSessionHandler;
   }
@@ -41,7 +45,7 @@ public class AuthController {
   @PostMapping("/api/auth/signup")
   @ResponseStatus(HttpStatus.CREATED)
   MemberMe signup(@Valid @RequestBody SignupRequest request) {
-    return memberService.signup(request);
+    return accountService.signup(request);
   }
 
   @PostMapping("/api/auth/password-reset-request")
