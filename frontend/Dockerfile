@@ -11,7 +11,7 @@ FROM nginxinc/nginx-unprivileged:alpine
 USER root
 # 기본 이미지가 다시 나오기 전에 배포판이 먼저 낸 보안 수정을 받는다.
 RUN apk upgrade --no-cache
-USER 101
+USER 101:101
 COPY nginx-main.conf /etc/nginx/nginx.conf
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
