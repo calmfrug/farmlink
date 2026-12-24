@@ -62,6 +62,7 @@ class AdminMemberCreateServiceTest extends IntegrationTestBase {
                 null,
                 MemberType.USER,
                 "오프라인 신청"),
+            "hashed",
             adminId);
 
     LocalDateTime expected = LocalDateTime.of(2030, 1, 2, 12, 4, 5);

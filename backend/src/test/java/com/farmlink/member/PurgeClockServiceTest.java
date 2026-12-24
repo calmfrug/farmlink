@@ -26,7 +26,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.crypto.password.PasswordEncoder;
 
 class PurgeClockServiceTest {
 
@@ -43,7 +42,6 @@ class PurgeClockServiceTest {
             mapper,
             mock(MemberHistoryMapper.class),
             mock(CommonCodeService.class),
-            mock(PasswordEncoder.class),
             CLOCK,
             List.of(),
             mock(ApplicationEventPublisher.class));

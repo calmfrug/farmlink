@@ -22,7 +22,6 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberSuspendedEvent;
 import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.domain.MemberWithdrawnEvent;
-import com.farmlink.member.domain.TemporaryPasswordGenerator;
 import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.member.dto.AdminMemberUpdateRequest;
@@ -30,7 +29,6 @@ import com.farmlink.member.dto.MemberActivity;
 import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberHistoryItem;
 import com.farmlink.member.dto.MemberMe;
-import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import java.time.Clock;
@@ -134,13 +132,14 @@ public class MemberAdminService {
   }
 
   @Transactional
-  public MemberAdminDetail create(AdminMemberCreateRequest request, Long adminId) {
+  public MemberAdminDetail create(
+      AdminMemberCreateRequest request, String passwordHash, Long adminId) {
     LocalDateTime now = now();
     Member member =
         memberService.register(
             request.memberType(),
             request.email(),
-            request.password(),
+            passwordHash,
             request.name(),
             request.phone(),
             request.regionCode(),
@@ -225,18 +224,17 @@ public class MemberAdminService {
   }
 
   @Transactional
-  public TemporaryPassword resetPassword(Long memberId, ReasonRequest request, Long adminId) {
+  public void resetPassword(
+      Long memberId, String passwordHash, ReasonRequest request, Long adminId) {
     MemberLock target = lockTarget(memberId, adminId);
     if (target.memberType() == MemberType.ADMIN || target.status() == MemberStatus.WITHDRAWN) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    String temporaryPassword = TemporaryPasswordGenerator.generate();
     LocalDateTime now = now();
-    memberService.resetPassword(memberId, temporaryPassword, now);
+    mapper.resetPassword(memberId, passwordHash, now);
     historyMapper.insert(
         memberId, adminId, MemberHistoryAction.PASSWORD_RESET, null, request.reason(), now);
     events.publishEvent(new MemberPasswordResetEvent(memberId));
-    return new TemporaryPassword(temporaryPassword);
   }
 
   @Transactional

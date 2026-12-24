@@ -36,7 +36,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import tools.jackson.databind.json.JsonMapper;
 
 class AdminMemberWithdrawServiceTest {
@@ -54,14 +53,7 @@ class AdminMemberWithdrawServiceTest {
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final CommonCodeService commonCodeService = mock(CommonCodeService.class);
   private final MemberService memberService =
-      new MemberService(
-          mapper,
-          historyMapper,
-          commonCodeService,
-          mock(PasswordEncoder.class),
-          FIXED,
-          List.of(guard),
-          events);
+      new MemberService(mapper, historyMapper, commonCodeService, FIXED, List.of(guard), events);
   private final MemberAdminService service =
       new MemberAdminService(
           mapper,

@@ -1,12 +1,17 @@
 package com.farmlink.member.service;
 
+import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.member.domain.TemporaryPasswordGenerator;
+import com.farmlink.member.dto.AdminMemberCreateRequest;
 import com.farmlink.member.dto.ChangePasswordRequest;
+import com.farmlink.member.dto.MemberAdminDetail;
 import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
+import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.dto.WithdrawRequest;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -15,15 +20,20 @@ import org.springframework.stereotype.Service;
 public class MemberAccountService {
 
   private final MemberService memberService;
+  private final MemberAdminService memberAdminService;
   private final PasswordHasher passwordHasher;
 
-  public MemberAccountService(MemberService memberService, PasswordHasher passwordHasher) {
+  public MemberAccountService(
+      MemberService memberService,
+      MemberAdminService memberAdminService,
+      PasswordHasher passwordHasher) {
     this.memberService = memberService;
+    this.memberAdminService = memberAdminService;
     this.passwordHasher = passwordHasher;
   }
 
   public MemberMe signup(SignupRequest request) {
-    memberService.precheckSignup(request);
+    memberService.precheckRegistration(request.email(), request.regionCode());
     return memberService.signup(request, passwordHasher.encode(request.password()));
   }
 
@@ -39,6 +49,19 @@ public class MemberAccountService {
     requireMatch(
         request.password(), currentHash, "password", MemberInputRules.PASSWORD_MISMATCH_MESSAGE);
     memberService.withdraw(memberId, currentHash);
+  }
+
+  public MemberAdminDetail createByAdmin(AdminMemberCreateRequest request, Long adminId) {
+    memberService.precheckRegistration(request.email(), request.regionCode());
+    return memberAdminService.create(request, passwordHasher.encode(request.password()), adminId);
+  }
+
+  public TemporaryPassword issueTemporaryPassword(
+      Long memberId, ReasonRequest request, Long adminId) {
+    String temporaryPassword = TemporaryPasswordGenerator.generate();
+    memberAdminService.resetPassword(
+        memberId, passwordHasher.encode(temporaryPassword), request, adminId);
+    return new TemporaryPassword(temporaryPassword);
   }
 
   private void requireMatch(String rawPassword, String hash, String field, String message) {

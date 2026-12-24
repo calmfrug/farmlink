@@ -54,7 +54,6 @@ class MemberProfileServiceTest extends IntegrationTestBase {
             mapper,
             mock(MemberHistoryMapper.class),
             commonCodeService,
-            encoder,
             FIXED,
             List.of(),
             event -> {});

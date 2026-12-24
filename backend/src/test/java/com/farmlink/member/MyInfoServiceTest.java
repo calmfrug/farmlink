@@ -126,7 +126,6 @@ class MyInfoServiceTest extends IntegrationTestBase {
             mapper,
             mock(MemberHistoryMapper.class),
             commonCodeService,
-            passwordEncoder,
             fixed,
             List.of(),
             event -> {});
@@ -151,7 +150,6 @@ class MyInfoServiceTest extends IntegrationTestBase {
             mapper,
             mock(MemberHistoryMapper.class),
             commonCodeService,
-            passwordEncoder,
             fixed,
             List.of(),
             event -> {});
@@ -173,7 +171,6 @@ class MyInfoServiceTest extends IntegrationTestBase {
             mapper,
             mock(MemberHistoryMapper.class),
             commonCodeService,
-            passwordEncoder,
             fixed,
             List.of(),
             event -> {});

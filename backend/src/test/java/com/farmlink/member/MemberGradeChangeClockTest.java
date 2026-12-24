@@ -48,14 +48,7 @@ class MemberGradeChangeClockTest extends IntegrationTestBase {
   void changeGradeUsesClock() {
     long userId = MemberFixture.insert(jdbc, passwordEncoder, "u@farm.com", "USER", "ACTIVE");
     MemberService service =
-        new MemberService(
-            mapper,
-            historyMapper,
-            commonCodeService,
-            passwordEncoder,
-            FIXED,
-            List.of(),
-            event -> {});
+        new MemberService(mapper, historyMapper, commonCodeService, FIXED, List.of(), event -> {});
 
     service.changeGrade(userId, "GOOD", LOCKED_UNTIL);
 
@@ -78,14 +71,7 @@ class MemberGradeChangeClockTest extends IntegrationTestBase {
         LOCKED_UNTIL,
         first);
     MemberService service =
-        new MemberService(
-            mapper,
-            historyMapper,
-            commonCodeService,
-            passwordEncoder,
-            FIXED,
-            List.of(),
-            event -> {});
+        new MemberService(mapper, historyMapper, commonCodeService, FIXED, List.of(), event -> {});
 
     service.changeGrades(List.of(first, second), "GOOD");
 
