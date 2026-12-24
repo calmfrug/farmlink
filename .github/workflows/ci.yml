@@ -413,3 +413,47 @@ jobs:
       - name: 정리
         if: always() && steps.guard.outputs.run == 'true'
         run: docker compose down -v
+
+  # main에 머지된 커밋의 이미지를 올린다. 서버는 이 이미지를 받기만 하고 빌드하지 않는다(public-docs/DEPLOY.md).
+  images:
+    needs: [backend, frontend, secrets, traceability, e2e]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      BACKEND_IMAGE: ghcr.io/${{ github.repository_owner }}/farmlink-backend:${{ github.sha }}
+      FRONTEND_IMAGE: ghcr.io/${{ github.repository_owner }}/farmlink-frontend:${{ github.sha }}
+      SOURCE_LABEL: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Gradle 캐시 복원
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('backend/*.gradle*', 'backend/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: gradle-${{ runner.os }}-
+      - name: backend 이미지 빌드
+        run: |
+          (cd backend && ./gradlew bootJar)
+          docker build --label "$SOURCE_LABEL" -t "$BACKEND_IMAGE" backend
+      # 카카오 키는 브라우저가 받는 번들에 들어가는 값이라 비밀값이 아니다.
+      - name: frontend 이미지 빌드
+        env:
+          VITE_KAKAO_MAP_KEY: ${{ vars.KAKAO_MAP_KEY }}
+        run: docker build --label "$SOURCE_LABEL" --build-arg VITE_KAKAO_MAP_KEY -t "$FRONTEND_IMAGE" frontend
+      - name: GHCR에 올리기
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$BACKEND_IMAGE"
+          docker push "$FRONTEND_IMAGE"
