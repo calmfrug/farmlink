@@ -50,9 +50,9 @@
 | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 Content-Type | MVC | 지원하지 않는 요청 형식입니다. |
 | 423 | LOGIN_LOCKED | 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
-| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인과 가입을 정한 속도(ARCHITECTURE "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
+| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인, 가입, 비밀번호 변경, 탈퇴를 정한 속도(ARCHITECTURE "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
 | 500 | INTERNAL_ERROR | 처리하지 못한 서버 오류. 내부 정보를 넣지 않는다 | MVC | 일시적인 오류입니다. 잠시 후 다시 시도하세요. (고정 문구) |
-| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴. ARCHITECTURE "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
+| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴, 관리자의 회원 등록과 임시 비밀번호 발급. ARCHITECTURE "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
 
 ## 공통 DTO
 `?`는 값이 없을 수 있음(null). 코드 필드는 `xxxCode`, 코드 이름은 `xxxName`.
@@ -323,8 +323,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
 | GET | /api/members/me | 회원, 관리자 | | 200 `MemberMe` | | MEM-03 |
 | PATCH | /api/members/me | 회원, 관리자 | `name?`, `phone?`, `regionCode?` (검증은 REQUIREMENTS 6절) | 200 `MemberMe` | INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-03 |
-| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. 커밋 뒤 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), SERVICE_UNAVAILABLE(503) | MEM-03 |
-| DELETE | /api/members/me | 회원 | `password` | 204. 커밋 뒤 이 요청의 세션을 무효화하고 `JSESSIONID`·`XSRF-TOKEN` 쿠키를 지운다(로그아웃과 같다). 다른 세션은 `SessionRegistry`로 만료한다 | WITHDRAW_BLOCKED(MEM-05), 비밀번호 불일치 400 INVALID_INPUT(field password), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), SERVICE_UNAVAILABLE(503) | MEM-04, 05 |
+| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. 커밋 뒤 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-03 |
+| DELETE | /api/members/me | 회원 | `password` | 204. 커밋 뒤 이 요청의 세션을 무효화하고 `JSESSIONID`·`XSRF-TOKEN` 쿠키를 지운다(로그아웃과 같다). 다른 세션은 `SessionRegistry`로 만료한다 | WITHDRAW_BLOCKED(MEM-05), 비밀번호 불일치 400 INVALID_INPUT(field password), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-04, 05 |
 | GET | /api/members/me/grade-history | 회원 | `page, size` | 200 `PageResponse<GradeHistoryItem>` | | GRD-04 |
 | GET | /api/members/me/grade-progress | 회원 | | 200 `GradeProgress` (기준일은 오늘. 잠금 없는 읽기) | | GRD-09 |
 | GET | /api/members/{id}/profile | 회원 | | 200 `MemberProfile` | NOT_FOUND(없는 회원, ADMIN 회원) | GRD-07 |
@@ -703,12 +703,12 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|
 | GET | /api/admin/members | `keyword?(이름·이메일, 부분 일치, 대소문자 무시: 이름은 컬럼 collation, 이메일은 keyword 소문자화), status?, gradeCode?, memberType?, resetRequested?: boolean(true는 재설정 요청이 있는 회원, false는 없는 회원), page, size` | 200 `PageResponse<MemberAdminDetail>` (목록에서는 `activity`가 null, id 내림차순) | | MEM-06 |
 | GET | /api/admin/members/{id} | | 200 `MemberAdminDetail` (activity 포함) | | MEM-06 |
-| POST | /api/admin/members | `email, password, name, phone, regionCode?` (가입과 같은 검증), `memberType: USER\|ADMIN`, `reason` (검증은 REQUIREMENTS 6절) | 201 `MemberAdminDetail` (USER는 SPROUT, ADMIN은 gradeCode null) | DUPLICATE(field email) | MEM-07, 08 |
+| POST | /api/admin/members | `email, password, name, phone, regionCode?` (가입과 같은 검증), `memberType: USER\|ADMIN`, `reason` (검증은 REQUIREMENTS 6절) | 201 `MemberAdminDetail` (USER는 SPROUT, ADMIN은 gradeCode null) | DUPLICATE(field email), SERVICE_UNAVAILABLE(503) | MEM-07, 08 |
 | PATCH | /api/admin/members/{id} | `name?, phone?, regionCode?, reason` | 200 `MemberAdminDetail` | INVALID_STATE(탈퇴 회원) | MEM-06, 08 |
 | POST | /api/admin/members/{id}/suspend | `reason` | 200 `MemberAdminDetail` (SUSPENDED) | INVALID_STATE(ADMIN 회원, ACTIVE 아님) | MEM-06, 08 |
 | POST | /api/admin/members/{id}/resume | `reason` | 200 `MemberAdminDetail` (ACTIVE) | INVALID_STATE(SUSPENDED 아님) | MEM-06, 08 |
 | POST | /api/admin/members/{id}/withdraw | `reason` | 200 `MemberAdminDetail` (WITHDRAWN) | INVALID_STATE(ADMIN 회원, 이미 탈퇴), WITHDRAW_BLOCKED(MEM-05) | MEM-06, 08 |
-| POST | /api/admin/members/{id}/reset-password | `reason` | 200 `TemporaryPassword` | INVALID_STATE(ADMIN 회원, 탈퇴 회원) | MEM-11, 08 |
+| POST | /api/admin/members/{id}/reset-password | `reason` | 200 `TemporaryPassword` | INVALID_STATE(ADMIN 회원, 탈퇴 회원), SERVICE_UNAVAILABLE(503) | MEM-11, 08 |
 | DELETE | /api/admin/members/{id}/password-reset-request | `reason` | 204 | INVALID_STATE(재설정 요청이 없음. ADMIN·탈퇴 회원·이미 처리된 요청 포함) | MEM-12, 08 |
 | GET | /api/admin/members/{id}/history | `page, size` | 200 `PageResponse<MemberHistoryItem>` (최신순) | | MEM-08 |
 | PUT | /api/admin/members/{id}/grade | `gradeCode`, `reason`, `lockedUntil: date` | 200 `MemberAdminDetail` | INVALID_INPUT(field lockedUntil: 오늘 이하 또는 9999-12-31 뒤, REQUIREMENTS 6절 날짜 규칙 / field gradeCode: `grade_policy`에 없는 코드), INVALID_STATE(ADMIN 회원, 탈퇴 회원) | GRD-03, MEM-08 |
