@@ -72,7 +72,7 @@ MemberMe {
 }
 
 MemberProfile {                       // 다른 회원에게 보이는 요약. 전화번호·이메일 없음. 연락처는 ApplicationItem에서만 E-17 조건으로 보인다
-  id; name;                           // 탈퇴 회원은 '탈퇴회원'
+  id; name;                           // 늘 가린 이름(REQUIREMENTS E-44, 6절 "가리기"). 탈퇴 회원은 '탈퇴회원'
   gradeCode; gradeName;
   avgRating?: number; reviewCount: int;
   completedCount: int;                // 작업자 COMPLETED + 구인자 COMPLETED(완료 지원 1건 이상)
@@ -108,7 +108,7 @@ JobSummary {                          // 목록 항목
   firstWorkDate: date; lastWorkDate: date; workDayCount: int;
   dailyWage: int; headcount: int; remainingHeadcount: int;   // headcount는 작업일마다 필요한 인원. remainingHeadcount는 날짜별 남은 인원(headcount - 그날 수락 인원) 중 가장 큰 값이다. 0이면 모든 날짜가 찼다 
   status: 'OPEN'|'CLOSED'|'COMPLETED'|'CANCELED'|'HIDDEN';
-  posterId; posterName; posterGradeCode; posterAvgRating?: number;   // review 읽기 조인, 평가 없으면 null
+  posterId; posterName; posterGradeCode; posterAvgRating?: number;   // review 읽기 조인, 평가 없으면 null. 비로그인에게 posterName은 가린 이름이다(REQUIREMENTS E-44)
   thumbnailFileId?: long; createdAt: datetime;
   distanceKm?: number;                // GET /api/jobs에서 기준 위치(lat·lng)를 줬을 때만 채운다(그 외 null). 기준 위치와의 구면 거리(km, 소수 첫째 자리). E-30
   editable?: boolean;                 // GET /api/jobs/mine에서만 채운다(그 외 null). 서버 계산: status가 OPEN이면 true (E-04)
@@ -120,12 +120,12 @@ JobSummary {                          // 목록 항목
 JobFileItem { id; originalName; contentType; sizeBytes: long }
 
 JobDetail extends JobSummary {
-  address; latitude?: number; longitude?: number;   // 좌표는 이 기능 전에 올린 공고만 null (E-30). 둘은 함께 있거나 함께 없다
+  address; latitude?: number; longitude?: number;   // 좌표는 이 기능 전에 올린 공고와 비로그인 응답에서 null (E-30, E-44). 둘은 함께 있거나 함께 없다. 비로그인에게 address는 시군구까지만 준다
   startTime: 'HH:mm'; description?;   // 종료 시간은 없다 
   workDates: date[];                  // 오름차순
   dateSlots: [{ workDate: date; acceptedCount: int; remaining: int }];   // 작업일마다 한 항목, workDates와 같은 순서. remaining = headcount - acceptedCount (REQUIREMENTS E-27). 비로그인도 받는다
   files: JobFileItem[];
-  poster: { id; name; gradeCode; avgRating?; completedCount: int };   // 비로그인도 보이는 요약. 별도 프로필 호출 없이 이 값으로 화면을 그린다
+  poster: { id; name; gradeCode; avgRating?; completedCount: int };   // 비로그인도 보이는 요약. 비로그인에게 name은 가린 이름이다(E-44). 별도 프로필 호출 없이 이 값으로 화면을 그린다
   cancelReason?;                      // 구인자·관리자에게만. hiddenReason은 JobSummary
   myApplication?: { id; status; workDates: date[] };   // 로그인한 USER 본인의 가장 최근 지원. 없거나 비로그인·관리자면 null. workDates는 그 지원이 고른 날짜(오름차순)
   hasActiveApplications?: boolean     // 구인자·관리자에게만. APPLIED/ACCEPTED 지원이 있는지 (수정 화면에서 제한 항목 비활성화에 쓴다). 그 외에는 null
@@ -142,7 +142,7 @@ WeatherDay {
 }
 
 JobQuestionItem {
-  id; jobPostId; asker: { id; name };  // 탈퇴한 질문자는 '탈퇴회원'
+  id; jobPostId; asker: { id; name };  // 탈퇴한 질문자는 '탈퇴회원'. 비로그인에게 asker.name은 가린 이름이다(E-44)
   content; answer?; answeredAt?: datetime; createdAt: datetime;
   deletable: boolean                  // 서버 계산(E-18). 조회자가 로그인한 USER이고 질문자 본인이며 answer가 없으면 true. 비로그인·관리자는 false
 }
@@ -369,7 +369,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 - 조회 가능 여부: HIDDEN 공고와 작성자가 ACTIVE가 아닌 공고는 작성자와 관리자만 조회할 수 있다. 나머지에게는 404다 (E-05, JOB-03). 임시로 가려진 공고(`blinded_at`이 있음, REQUIREMENTS E-33)는 작성자, 관리자, 그 공고에 진행 중 지원(APPLIED·ACCEPTED)이나 OFFERED 제안이 있는 회원만 조회할 수 있고 나머지에게는 404다. 두 조건에 함께 걸리면 앞 조건(작성자와 관리자만)을 따른다. 지원(`POST /api/jobs/{id}/applications`)과 문의 등록, 사진 조회(`GET /api/files/{fileId}`, `GET /api/files/{fileId}/thumbnail`)는 이 조회 가능 여부를 그대로 따른다. 가려진 공고로 보내는 일 제안은 "일 제안"의 제안 보내기 판정 7에서 409 INVALID_STATE다 (RPT-08).
 - 검색(`GET /api/jobs`)은 OPEN 공고만 대상이다. 임시로 가려진 공고는 뺀다(REQUIREMENTS E-33). 작성자가 ACTIVE가 아닌 공고는 빼고, 로그인한 경우 차단 관계 회원의 공고도 뺀다 (E-05, RPT-06).
 - 작업일 검증(E-08) 위반은 400 INVALID_INPUT, `fieldErrors[].field = "workDates"`.
-- 위치(E-30): 등록의 `latitude`·`longitude`는 필수이고 범위 검사는 MVC다(REQUIREMENTS 6절). 수정에서 `null`은 MVC 400이다(NULL을 허용하지 않는 필드). 좌표는 요청에 넣기만 해도(값이 같아도) 진행 중 지원이 있으면 제한 항목이다. 응답의 `JobDetail.latitude`·`longitude`는 조회할 수 있는 누구에게나 같다(`address`와 같다).
+- 위치(E-30): 등록의 `latitude`·`longitude`는 필수이고 범위 검사는 MVC다(REQUIREMENTS 6절). 수정에서 `null`은 MVC 400이다(NULL을 허용하지 않는 필드). 좌표는 요청에 넣기만 해도(값이 같아도) 진행 중 지원이 있으면 제한 항목이다. 응답의 `JobDetail.latitude`·`longitude`와 `address`는 공고를 조회할 수 있는 회원과 관리자에게 같다. 비로그인에게는 좌표가 null이고 `address`는 시군구까지만이다(E-44).
 - 반경 검색(`GET /api/jobs`, E-30): `lat`·`lng`는 함께 주고, `radiusKm`가 없으면 기본 반경이다(REQUIREMENTS 6절). 거리는 `ST_Distance_Sphere`의 구면 거리다. 좌표가 없는 공고는 결과에서 빠진다. `totalElements`는 반경 조건을 적용한 건수다. `sort=distanceAsc`의 동순위는 `id` 내림차순이다. 400의 `fieldErrors[].message`(확정): `lat`·`lng` 한쪽만 있으면 "필수 항목입니다. 값을 입력하거나 고르세요.", 범위 밖이면 위치 입력과 같은 "위도는 33.0~38.7 사이로 입력하세요."·"경도는 124.5~132.0 사이로 입력하세요.", 목록 밖 `radiusKm`는 "반경은 1, 3, 5, 10, 20, 50km 중에서 고르세요.", 기준 위치 없는 `distanceAsc`는 "가까운순은 기준 위치가 있을 때만 쓸 수 있습니다.", 숫자가 아닌 값은 형식 오류 문구다. 한 요청에서 이 순서로 처음 걸린 하나만 돌려준다(lat·lng 짝, lat 범위, lng 범위, radiusKm, sort). `GET /api/jobs/mine`, `GET /api/admin/jobs`는 기준 위치를 받지 않는다.
 - 파일 검증 위반은 FILE_INVALID, 파일당 크기 초과는 PAYLOAD_TOO_LARGE다 (REQUIREMENTS 6절).
 - 수정(PATCH, 사진 추가·삭제): 가능 상태와 수정 후 상태는 REQUIREMENTS 4.1절과 E-04다. 진행 중 지원이 있는 OPEN 공고에서 `description`과 사진 외 필드(`title`, `regionCode`, `cropCode`, `workTypeCode`, `address`, `latitude`, `longitude`, `startTime`, `headcount`, `dailyWage`, `workDetail`, `workDates`)를 요청에 넣으면 값이 같아도 409 INVALID_STATE다.

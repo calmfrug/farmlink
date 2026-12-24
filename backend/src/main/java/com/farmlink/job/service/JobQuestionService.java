@@ -7,6 +7,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobQuestion;
 import com.farmlink.job.domain.JobQuestionRow;
@@ -156,11 +157,12 @@ public class JobQuestionService {
   private static JobQuestionItem toItem(JobQuestionRow row, Viewer viewer) {
     String askerName =
         row.askerStatus() == MemberStatus.WITHDRAWN ? Member.WITHDRAWN_NAME : row.askerName();
+    String visibleName = viewer.isAnonymous() ? PersonalDataMasker.maskName(askerName) : askerName;
     boolean deletable = !viewer.admin() && viewer.isMember(row.askerId()) && row.answer() == null;
     return new JobQuestionItem(
         row.id(),
         row.jobPostId(),
-        new JobQuestionAsker(row.askerId(), askerName),
+        new JobQuestionAsker(row.askerId(), visibleName),
         row.content(),
         row.answer(),
         toOffset(row.answeredAt()),

@@ -5,6 +5,7 @@ import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.sql.LockedRows;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberGrade;
@@ -137,7 +138,7 @@ public class MemberService {
     MemberStats stats = mapper.findStats(targetId, LocalDate.now(clock));
     return new MemberProfile(
         member.getId(),
-        member.getName(),
+        PersonalDataMasker.maskName(member.getName()),
         member.getGradeCode(),
         member.getGradeName(),
         stats.avgRating(),

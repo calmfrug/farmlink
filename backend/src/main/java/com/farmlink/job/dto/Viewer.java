@@ -6,6 +6,10 @@ public record Viewer(Long memberId, boolean admin) {
     return new Viewer(null, false);
   }
 
+  public boolean isAnonymous() {
+    return memberId == null && !admin;
+  }
+
   public boolean isMember(Long id) {
     return memberId != null && memberId.equals(id);
   }

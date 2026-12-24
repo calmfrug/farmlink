@@ -61,7 +61,7 @@ class MemberProfileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-07] 프로필은 이름, 등급, 평균 평점, 평가 수를 돌려준다")
+  @DisplayName("[GRD-07] [PRV-02] 프로필은 가린 이름과 등급, 평균 평점, 평가 수를 돌려준다")
   void returnsSummary() throws Exception {
     StatsFixture.reviewOfWorker(jdbc, viewerId, targetId, 4, LocalDateTime.of(2031, 3, 30, 9, 0));
     StatsFixture.reviewOfWorker(jdbc, viewerId, targetId, 5, LocalDateTime.of(2031, 3, 30, 9, 0));
@@ -69,7 +69,7 @@ class MemberProfileApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/members/{id}/profile", targetId).session(viewer))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("김농부"))
+        .andExpect(jsonPath("$.name").value("김*부"))
         .andExpect(jsonPath("$.gradeCode").value("SPROUT"))
         .andExpect(jsonPath("$.gradeName").isNotEmpty())
         .andExpect(jsonPath("$.avgRating").value(4.5))
