@@ -246,8 +246,11 @@ class FavoriteWorkerApiTest extends FavoriteWorkerApiBase {
               .getContentAsString();
       assertThat(JsonPath.parse(listBody).read("$.content[%d].worker.id".formatted(i), Long.class))
           .isEqualTo(id);
-      for (String field :
-          List.of("name", "gradeCode", "avgRating", "completedCount", "noShowCount90d")) {
+      String listedName =
+          JsonPath.parse(listBody).read("$.content[%d].worker.name".formatted(i), String.class);
+      assertThat(listedName).isEqualTo("김농부");
+      assertThat(JsonPath.parse(profileBody).read("$.name", String.class)).isEqualTo("김*부");
+      for (String field : List.of("gradeCode", "avgRating", "completedCount", "noShowCount90d")) {
         Object listed =
             JsonPath.parse(listBody).read("$.content[%d].worker.%s".formatted(i, field));
         Object profiled = JsonPath.parse(profileBody).read("$." + field);

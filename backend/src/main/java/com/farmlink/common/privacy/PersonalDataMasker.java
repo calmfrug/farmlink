@@ -1,5 +1,7 @@
 package com.farmlink.common.privacy;
 
+import java.util.Arrays;
+
 public final class PersonalDataMasker {
 
   public static final String WITHDRAWN_NAME = "탈퇴회원";
@@ -66,14 +68,15 @@ public final class PersonalDataMasker {
   }
 
   public static String maskAddress(String regionName, String address) {
-    String[] words = address.strip().split("\\s+");
-    boolean startsWithProvince = words[0].startsWith(regionName) || words[0].endsWith("도");
-    if (!startsWithProvince || words.length < 2 || !words[1].matches("[가-힣]+[시군구]")) {
-      return regionName;
+    if (address == null) {
+      return null;
     }
-    String city = regionName + " " + words[1];
-    boolean hasDistrict = words[1].endsWith("시") && words.length > 2 && words[2].matches("[가-힣]+구");
-    return hasDistrict ? city + " " + words[2] : city;
+    return Arrays.stream(address.strip().split("\\s+"))
+        .limit(2)
+        .filter(word -> DistrictNames.contains(regionName, word))
+        .findFirst()
+        .map(district -> regionName + " " + district)
+        .orElse(regionName);
   }
 
   private static String maskLocalPart(String local) {
