@@ -5,7 +5,7 @@ import { List } from '@astryxdesign/core/List';
 import { Text } from '@astryxdesign/core/Text';
 import { VStack } from '@astryxdesign/core/VStack';
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { Button } from '../Button';
 import { FieldAction } from '../Field';
@@ -97,6 +97,7 @@ export function LocationPicker({
   const marker = latitude === null || longitude === null ? null : { lat: latitude, lng: longitude };
   const [query, setQuery] = useState('');
   const [outcome, setOutcome] = useState<SearchOutcome | null>(null);
+  const lastSearch = useRef(0);
   const [view, setView] = useState(
     marker === null
       ? { center: DEFAULT_CENTER, level: COUNTRY_LEVEL }
@@ -126,7 +127,12 @@ export function LocationPicker({
   function runSearch(): void {
     const trimmed = query.trim();
     if (trimmed !== '') {
-      search(trimmed, setOutcome);
+      const current = ++lastSearch.current;
+      search(trimmed, (found) => {
+        if (current === lastSearch.current) {
+          setOutcome(found);
+        }
+      });
     }
   }
 
