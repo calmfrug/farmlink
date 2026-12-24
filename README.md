@@ -76,7 +76,7 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 - [성능 측정 기록](public-docs/perf/)
 
 ## 화면 기록
-운영 서버에서 시험용 회원으로 찍었다(2026-12-24).
+2026-12-24에 찍었다. 이름과 공고는 모두 시험용이다. 출근 확인, 정산, 관리자 통계는 시연 데이터를 넣은 로컬 환경에서, 나머지는 운영 서버에서 찍었다.
 
 ### 공고 검색
 ![공고 검색](public-docs/screens/job-list.png)
@@ -90,10 +90,17 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 ### 구직 글과 일 제안
 ![구직 글과 일 제안](public-docs/screens/seeker.png)
 
+### 출근 확인
+![출근 확인](public-docs/screens/schedule.png)
+
+### 정산
+![정산](public-docs/screens/settlement.png)
+
 ### 관리자 신고 처리
 ![관리자 신고 처리](public-docs/screens/admin-report.png)
 
-출근 확인, 정산, 관리자 통계 화면은 아직 없다.
+### 관리자 통계
+![관리자 통계](public-docs/screens/admin-stats.png)
 
 ## 배포 확인 기록
 `https://farmlink.duckdns.org`에 배포했다. 상시 가동하지 않으므로 접속되지 않을 수 있다.
@@ -101,7 +108,8 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 | 항목 | 결과 |
 |---|---|
 | 배포일 | 2026-12-24 |
-| 배포한 커밋 | `4f1ed940c0af96704792c0bf026eea99219232ba` |
+| 처음 배포한 커밋 | `4f1ed940c0af96704792c0bf026eea99219232ba`. 아래 항목을 이 커밋에서 확인했다 |
+| 갱신한 커밋 | `4f7020ecc266298c662f242ff7c298a926c5871f`. 같은 날 올리고 HTTPS 이동, 관리자 로그인, 카카오 지도를 다시 확인했다 |
 | 서버 | AWS EC2 `t3a.small`(2 GiB), 서울 리전 |
 | HTTPS 접속과 HTTP의 HTTPS 이동 | 성공. HTTP는 301 |
 | 관리자 로그인 | 성공 |
