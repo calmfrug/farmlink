@@ -1,4 +1,6 @@
 FROM eclipse-temurin:21-jre
+# 기본 이미지가 다시 나오기 전에 배포판이 먼저 낸 보안 수정을 받는다.
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 RUN groupadd --gid 10001 farmlink \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin farmlink \
     && mkdir -p /data/uploads \
