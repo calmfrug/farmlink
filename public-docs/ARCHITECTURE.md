@@ -261,6 +261,8 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 탈퇴 회원 파기 (PRV-04) | 보관 30일 = REQUIREMENTS 6절 "탈퇴 회원 보관 기간". 파기 대상 목록은 REQUIREMENTS E-39 | Spring(`PURGE_WITHDRAWN`) |
 | 시간대 | JVM `-Duser.timezone=Asia/Seoul`(컨테이너, 테스트, bootRun), MySQL `--default-time-zone=+09:00`, Jackson Asia/Seoul, JDBC `connectionTimeZone=Asia/Seoul`(환경 변수 `DB_URL`). 테스트 MySQL도 compose와 같은 문자셋(utf8mb4)·정렬(utf8mb4_0900_ai_ci)·시간대 | JVM, MySQL |
 | 카카오 지도 키 (JOB-08) | 프론트가 쓰는 카카오 JavaScript 키다. Vite 환경 변수 `VITE_KAKAO_MAP_KEY`로 빌드 때 번들에 들어간다(`import.meta.env.VITE_KAKAO_MAP_KEY`). 저장소에 올리지 않는다. 사람이 Kakao Developers에서 앱을 만들어 JavaScript 키를 발급하고 "앱 > 플랫폼 키 > JavaScript 키"의 "JavaScript SDK 도메인"에 `http://localhost`(compose), `http://localhost:5173`(Vite 개발 서버)과 배포 도메인(`https://${APP_DOMAIN}`)을 등록하고, "카카오맵 > 사용 설정"을 ON으로 한다(2024-12-01 뒤에 만든 앱은 이 설정이 없으면 지도 API를 거절한다). 도메인이 등록되지 않으면 SDK가 거절한다. SDK는 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&libraries=services&autoload=false`로 지도 화면에 처음 들어갈 때 불러온다. 키가 비어 있어도 앱은 뜨고 지도 화면만 SDK 오류 안내를 보인다 | 프론트 빌드(Dockerfile `ARG`), compose `build.args`, CI 이미지 빌드, Vite 개발 서버(`frontend/.env.local`) |
+| 보안 헤더 (prod) | 모든 HTTPS 응답에 `Strict-Transport-Security: max-age=86400`. nginx가 주는 HTML에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`을 더한다. API 응답의 헤더는 Spring이 보낸다 | `deploy/nginx.prod.conf` |
+| 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
 | CSP | 지금 응답 헤더에 Content-Security-Policy가 없다(nginx·backend 모두). 그래서 카카오 SDK 스크립트(`dapi.kakao.com`)와 타일·이미지 요청은 nginx 설정을 바꾸지 않아도 된다. CSP를 도입하면 그때 `script-src`·`img-src`·`connect-src`에 카카오 도메인을 넣는다 | nginx |
 
 ## 품질 검사

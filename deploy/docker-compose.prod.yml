@@ -1,9 +1,17 @@
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: 20m
+    max-file: "5"
+
 services:
   mysql:
+    logging: *logging
     mem_limit: ${MYSQL_MEMORY:-800m}
     memswap_limit: ${MYSQL_MEMORY:-800m}
 
   backend:
+    logging: *logging
     image: ghcr.io/calmfrug/farmlink-backend:${IMAGE_TAG:?IMAGE_TAG is required}
     stop_grace_period: 40s
     mem_limit: ${BACKEND_MEMORY:-896m}
@@ -17,6 +25,7 @@ services:
       MALLOC_MMAP_THRESHOLD_: 131072
 
   nginx:
+    logging: *logging
     image: ghcr.io/calmfrug/farmlink-frontend:${IMAGE_TAG:?IMAGE_TAG is required}
     mem_limit: 128m
     memswap_limit: 128m

@@ -360,6 +360,36 @@ describe('공고 등록 /jobs/new', () => {
     expect(fake.placeQueries).toEqual(['없는 곳']);
   });
 
+  it('[JOB-01] Given 먼저 누른 검색의 응답이 늦음, When 다른 주소로 다시 [검색]한 뒤 늦은 응답이 옴, Then 마지막 검색의 결과만 보인다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await waitFor(() => expect(fake.mapCount()).toBe(1));
+    let arrive = (): void => undefined;
+    vi.mocked(loadKakaoMaps).mockReturnValueOnce(
+      new Promise((resolve) => {
+        arrive = () => resolve(fake.kakao);
+      }),
+    );
+
+    await pasteInto(user, screen.getByLabelText('주소 검색'), '먼저 찾은 곳');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    await user.clear(screen.getByLabelText('주소 검색'));
+    await pasteInto(user, screen.getByLabelText('주소 검색'), '안동 사과로');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+    expect(await screen.findByRole('button', { name: FOUND.address_name })).toBeVisible();
+
+    fake.addressResults = [addressResult('강원 춘천시 늦은길 1', 127.7, 37.8)];
+    await act(async () => {
+      arrive();
+      await Promise.resolve();
+    });
+
+    expect(fake.addressQueries).toEqual(['안동 사과로', '먼저 찾은 곳']);
+    expect(screen.getByRole('button', { name: FOUND.address_name })).toBeVisible();
+    expect(screen.queryByRole('button', { name: '강원 춘천시 늦은길 1' })).not.toBeInTheDocument();
+  });
+
   it.each<[string, () => void, string[]]>([
     [
       'SDK 로드 실패',
