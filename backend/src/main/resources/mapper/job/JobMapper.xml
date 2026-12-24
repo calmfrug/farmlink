@@ -161,6 +161,8 @@
     </if>
   </sql>
 
+  <sql id="searchText">CONCAT_WS(' | ', j.title, j.work_detail, j.description)</sql>
+
   <sql id="searchWhere">
     WHERE <include refid="searchVisible"/>
     <if test="keyword != null">
@@ -176,6 +178,10 @@
             <if test="viewerId != null">OR m.name LIKE CONCAT('%', #{keyword}, '%')</if>)
         </otherwise>
       </choose>
+      <if test="hiddenNumber != null">
+        AND INSTR(<include refid="searchText"/>, m.name) = 0
+        AND NOT REGEXP_LIKE(<include refid="searchText"/>, #{hiddenNumber})
+      </if>
     </if>
     <if test="regionCodes != null">
       AND j.region_code IN

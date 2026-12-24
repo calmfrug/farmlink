@@ -14,6 +14,7 @@ import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.JobFilesDeletedEvent;
 import com.farmlink.common.file.StoredFile;
 import com.farmlink.common.file.ValidatedFile;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.search.LikeEscaper;
 import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.CloseRecruitingTarget;
@@ -253,6 +254,7 @@ public class JobService {
         request.dateTo(),
         request.minWage(),
         viewerId,
+        viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
         request.sort().orderBy(),
         after,
@@ -290,6 +292,7 @@ public class JobService {
         request.dateTo(),
         request.minWage(),
         viewerId,
+        viewerId == null ? PersonalDataMasker.HIDDEN_NUMBER_IN_SQL : null,
         locationOf(request),
         scanEnd,
         CountedCursorPage.TOTAL_MAX);

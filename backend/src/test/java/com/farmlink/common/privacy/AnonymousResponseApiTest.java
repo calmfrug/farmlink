@@ -15,10 +15,14 @@ import com.farmlink.support.MemberFixture;
 import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -129,6 +133,67 @@ class AnonymousResponseApiTest extends IntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.description").value("김농부, 사과로 12"))
         .andExpect(jsonPath("$.files[0].originalName").value(original));
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 로그인한 회원과 관리자는 공고 목록과 문의 목록의 글을 그대로 받는다")
+  void memberAndAdminSeeOriginalListText() throws Exception {
+    jdbc.update("UPDATE job_post SET title = '김농부네 사과로 12' WHERE id = ?", jobId);
+    jdbc.update("UPDATE job_question SET content = '박문의, 사과로 12' WHERE job_post_id = ?", jobId);
+
+    for (String email : List.of("anon-asker@farm.com", "anon-admin@farm.com")) {
+      MockHttpSession session = login(email);
+      mockMvc
+          .perform(get("/api/jobs").session(session))
+          .andExpect(jsonPath("$.content[0].title").value("김농부네 사과로 12"));
+      mockMvc
+          .perform(get("/api/jobs/{id}/questions", jobId).session(session))
+          .andExpect(jsonPath("$.content[0].content").value("박문의, 사과로 12"));
+    }
+  }
+
+  @ParameterizedTest
+  @CsvSource({"all, 사과로 1", "all, 사과로 12", "content, 사과로 12", "all, 김농부", "title, 김농부", "all, 일손"})
+  @DisplayName("[PRV-02] 글에 구인자 이름이나 번지가 있는 공고는 비로그인 검색어 결과와 건수에 없고 회원에게는 있다")
+  void keywordCannotConfirmHiddenText(String searchType, String keyword) throws Exception {
+    jdbc.update(
+        "UPDATE job_post SET title = '김농부네 일손', description = '사과로 12로 오세요' WHERE id = ?", jobId);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", keyword).param("searchType", searchType))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    mockMvc
+        .perform(
+            get("/api/jobs")
+                .param("keyword", keyword)
+                .param("searchType", searchType)
+                .session(login("anon-asker@farm.com")))
+        .andExpect(jsonPath("$.totalElements").value(1));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"1", "1-", "로1", "로 1-1~", "가길 1"})
+  @DisplayName("[PRV-02] 숫자를 2,000자까지 되풀이한 설명이 있어도 비로그인 검색어 검색은 200이다")
+  void keywordSurvivesRepeatedNumbers(String unit) throws Exception {
+    jdbc.update(
+        "UPDATE job_post SET description = ? WHERE id = ?",
+        unit.repeat(2000 / unit.length()),
+        jobId);
+
+    mockMvc.perform(get("/api/jobs").param("keyword", "일손")).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 비로그인은 이름과 번지가 없는 공고를 인원과 기간이 적혀 있어도 검색어로 찾는다")
+  void keywordFindsJobWithQuantities() throws Exception {
+    jdbc.update(
+        "UPDATE job_post SET description = ? WHERE id = ?", "앞으로 3명, 활동 5일. ".repeat(120), jobId);
+
+    mockMvc
+        .perform(get("/api/jobs").param("keyword", "활동 5일"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(1));
   }
 
   @Test

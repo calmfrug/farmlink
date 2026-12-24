@@ -84,11 +84,25 @@ class PersonalDataMaskerTest {
         "앞으로 3명, 활동 5일, 자리 10개 | 앞으로 3명, 활동 5일, 자리 10개",
         "일당으로 120,000원 드려요 | 일당으로 120,000원 드려요",
         "작업으로 3~5일 걸려요 | 작업으로 3~5일 걸려요",
+        "테헤란로 12길 5 앞 | *** 앞",
+        "사과로 12가길 5 | ***",
+        "임동면 123번지 | ***",
+        "마을회관 옆 123-4번지 | 마을회관 옆 ***",
+        "사과로  12~14 | ***",
+        "사과로 12번 집 | ***번 집",
+        "미리 08:30까지, 마무리 12/10까지 | 미리 08:30까지, 마무리 12/10까지",
+        "추가로 2인, 별도로 1박, 앞으로 2달, 수확으로 500KG | 추가로 2인, 별도로 1박, 앞으로 2달, 수확으로 500KG",
         "김농부에게 물어보세요 | 김*부에게 물어보세요"
       })
   @DisplayName("[PRV-02] 글에서 이름과 번지를 가리고 인원, 기간, 금액은 그대로 둔다")
   void masksText(String text, String expected) {
     assertThat(PersonalDataMasker.maskText(text, "김농부")).isEqualTo(expected);
+  }
+
+  @Test
+  @DisplayName("[PRV-02] 한 이름이 다른 이름에 들어 있으면 긴 이름부터 가린다")
+  void masksLongerNameFirst() {
+    assertThat(PersonalDataMasker.maskText("김철수와 철수", "철수", "김철수")).isEqualTo("김*수와 철*");
   }
 
   @Test
