@@ -76,27 +76,35 @@ SPRING_PROFILES_ACTIVE=e2e scripts/up.sh --wait
 - [성능 측정 기록](public-docs/perf/)
 
 ## 화면 기록
-아직 없다. 배포한 뒤 `public-docs/screens/`에 아래 파일을 넣고 이 표에서 연결한다.
+운영 서버에서 시험용 회원으로 찍었다(2026-12-24).
 
-| 파일 | 화면 |
-|---|---|
-| `job-list.png` | 공고 검색 |
-| `job-detail.png` | 공고 상세와 지도 |
-| `applicants.png` | 지원자 목록과 수락 |
-| `schedule.png` | 출근 확인 |
-| `settlement.png` | 정산 |
-| `seeker.png` | 구직 글과 일 제안 |
-| `admin-report.png` | 관리자 신고 처리 |
-| `admin-stats.png` | 관리자 통계 |
+### 공고 검색
+![공고 검색](public-docs/screens/job-list.png)
+
+### 공고 상세와 지도
+![공고 상세와 지도](public-docs/screens/job-detail.png)
+
+### 지원자 목록과 수락
+![지원자 목록과 수락](public-docs/screens/applicants.png)
+
+### 구직 글과 일 제안
+![구직 글과 일 제안](public-docs/screens/seeker.png)
+
+### 관리자 신고 처리
+![관리자 신고 처리](public-docs/screens/admin-report.png)
+
+출근 확인, 정산, 관리자 통계 화면은 아직 없다.
 
 ## 배포 확인 기록
-아직 배포하지 않았다.
+`https://farmlink.duckdns.org`에 배포했다. 상시 가동하지 않으므로 접속되지 않을 수 있다.
 
 | 항목 | 결과 |
 |---|---|
-| 배포일 | |
-| 배포한 커밋 | |
-| HTTPS 접속과 HTTP의 HTTPS 이동 | |
-| 관리자 로그인 | |
-| 구인·구직 흐름 | |
-| 쿠키의 Secure 속성 | |
+| 배포일 | 2026-12-24 |
+| 배포한 커밋 | `4f1ed940c0af96704792c0bf026eea99219232ba` |
+| 서버 | AWS EC2 `t3a.small`(2 GiB), 서울 리전 |
+| HTTPS 접속과 HTTP의 HTTPS 이동 | 성공. HTTP는 301 |
+| 관리자 로그인 | 성공 |
+| 구인·구직 흐름 | 가입, 공고 등록, 지원, 수락까지 성공 |
+| 쿠키의 Secure 속성 | 세션과 `XSRF-TOKEN` 쿠키에 있음 |
+| 인증서 갱신 시험 | `certbot renew --dry-run --webroot`가 성공. 명령은 [배포](public-docs/DEPLOY.md) 문서의 "인증서 갱신"에 있다 |
