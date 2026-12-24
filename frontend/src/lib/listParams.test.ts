@@ -152,7 +152,7 @@ describe('listParams', () => {
     ).toEqual({});
   });
 
-  it('(ID 없음) Given 코드 목록을 받지 못함, When URL의 코드 값을 해석, Then 검사하지 않고 그대로 쓰며 빈 값만 버린다', () => {
+  it('(ID 없음) Given 코드 목록을 받지 못함, When URL의 코드 값을 해석, Then 검사하지 않고 그대로 쓰며 빈 값과 겹친 값만 버린다', () => {
     const schema: ListSchema = {
       fields: {
         regionCode: { kind: 'anyOf', values: codeValuesOf(null) },
@@ -161,7 +161,7 @@ describe('listParams', () => {
         status: { kind: 'oneOf', values: codeValuesOf(null) },
       },
     };
-    const search = new URLSearchParams('regionCode=47,,46&cropCode=,&reasonType=R1&status=');
+    const search = new URLSearchParams('regionCode=47,,46,47&cropCode=,&reasonType=R1&status=');
 
     expect(parseListQuery(search, schema).values).toEqual({
       regionCode: '47,46',

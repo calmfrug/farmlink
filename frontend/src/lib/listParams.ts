@@ -43,7 +43,7 @@ function accepted(rule: FieldRule, value: string): string | null {
     case 'oneOf':
       return (rule.values?.includes(value) ?? value !== '') ? value : null;
     case 'anyOf': {
-      const given = codesOf(value).filter((code) => code !== '');
+      const given = [...new Set(codesOf(value))].filter((code) => code !== '');
       const picked = rule.values?.filter((code) => given.includes(code)) ?? given;
       return picked.length > 0 ? picked.join(',') : null;
     }
