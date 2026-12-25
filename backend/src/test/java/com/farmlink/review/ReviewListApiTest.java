@@ -63,14 +63,14 @@ class ReviewListApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.content[1].id").value(second))
         .andExpect(jsonPath("$.content[2].id").value(first))
         .andExpect(jsonPath("$.content[0].rating").value(5))
-        .andExpect(jsonPath("$.content[0].reviewerId").value(posterId))
+        .andExpect(jsonPath("$.content[0].reviewerId").doesNotExist())
         .andExpect(jsonPath("$.content[0].reviewerName").value("김*부"))
         .andExpect(jsonPath("$.content[0].comment").value("좋았습니다."))
         .andExpect(jsonPath("$.content[0].createdAt").value("2031-03-03T09:00:00+09:00"));
   }
 
   @Test
-  @DisplayName("[PRV-02] 받은 평가 목록 본문에 작성자의 가리지 않은 이름과 applicationId가 없다")
+  @DisplayName("[PRV-02] 받은 평가 목록 본문에 작성자의 가리지 않은 이름, 회원 id, applicationId가 없다")
   void listHidesReviewerNameAndApplicationId() throws Exception {
     reviewReceived(workerId, 5, LocalDateTime.of(2031, 3, 1, 9, 0));
 
@@ -83,7 +83,11 @@ class ReviewListApiTest extends IntegrationTestBase {
             .getResponse()
             .getContentAsString();
 
-    assertThat(body).contains("김*부").doesNotContain("김농부").doesNotContain("applicationId");
+    assertThat(body)
+        .contains("김*부")
+        .doesNotContain("김농부")
+        .doesNotContain("reviewerId")
+        .doesNotContain("applicationId");
   }
 
   @Test
@@ -141,7 +145,7 @@ class ReviewListApiTest extends IntegrationTestBase {
         .perform(get("/api/members/{id}/reviews", workerId).session(viewer))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].reviewerName").value("탈퇴회원"))
-        .andExpect(jsonPath("$.content[0].reviewerId").value(posterId));
+        .andExpect(jsonPath("$.content[0].reviewerId").doesNotExist());
   }
 
   @Test

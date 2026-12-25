@@ -63,7 +63,7 @@ public interface NotificationOutboxMapper {
 
   NotificationOutboxAdminRow findAdminRowById(@Param("id") Long id);
 
-  int retryFailed(@Param("id") Long id, @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
+  int retryFailed(@Param("id") Long id, @Param("sendAfter") LocalDateTime sendAfter);
 
   List<Long> findExpiredIds(
       @Param("finishedBefore") LocalDateTime finishedBefore,

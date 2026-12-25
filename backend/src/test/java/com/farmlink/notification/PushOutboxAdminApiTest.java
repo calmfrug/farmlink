@@ -230,7 +230,7 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[NOT-05] FAILED 행을 다시 보내면 200이고 PENDING, 시도 0, lastError null, nextAttemptAt은 초 단위의 지금이다")
+      "[NOT-05] FAILED 행을 다시 보내면 200이고 PENDING, 시도 0, lastError null, sendAfter와 nextAttemptAt은 초 단위의 지금이다")
   void retryResetsFailedRowToPending() throws Exception {
     long notificationId = insertNotification("다시 보내기 문구", "JOB_CANCELED");
     long id = insertOutbox(notificationId, "JOB_CANCELED", "FAILED");
@@ -253,7 +253,7 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.message").value("다시 보내기 문구"))
         .andExpect(jsonPath("$.status").value("PENDING"))
         .andExpect(jsonPath("$.attemptCount").value(0))
-        .andExpect(jsonPath("$.sendAfter").value("2031-03-31T09:00:00+09:00"))
+        .andExpect(jsonPath("$.sendAfter").value("2031-04-01T12:00:05+09:00"))
         .andExpect(jsonPath("$.nextAttemptAt").value("2031-04-01T12:00:05+09:00"))
         .andExpect(jsonPath("$.lastError").value(nullValue()))
         .andExpect(jsonPath("$.sentAt").value(nullValue()))
@@ -268,8 +268,28 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "PENDING")
         .containsEntry("attempt_count", 0)
         .containsEntry("last_error", null)
-        .containsEntry("send_after", OLD_SEND_AFTER)
+        .containsEntry("send_after", LocalDateTime.of(2031, 4, 1, 12, 0, 5))
         .containsEntry("next_attempt_at", LocalDateTime.of(2031, 4, 1, 12, 0, 5));
+  }
+
+  @Test
+  @DisplayName("[NOT-05] 보낼 차례가 7일보다 오래된 FAILED 행을 다시 보내면 최근 7일 요약의 대기 건수에 들어간다")
+  void retriedOldRowIsCountedInSummary() throws Exception {
+    long id =
+        insertOutbox(
+            insertNotification("오래된 실패", "JOB_CANCELED"),
+            "JOB_CANCELED",
+            "FAILED",
+            LocalDateTime.of(2031, 3, 10, 9, 0));
+
+    mockMvc
+        .perform(withToken(post("/api/admin/push-outbox/{id}/retry", id)).session(admin))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/admin/push-outbox/summary").session(admin))
+        .andExpect(jsonPath("$.pending").value(1))
+        .andExpect(jsonPath("$.failed").value(0));
   }
 
   @ParameterizedTest(name = "{0}")

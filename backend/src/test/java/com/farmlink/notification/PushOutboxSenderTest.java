@@ -7,6 +7,7 @@ import com.farmlink.notification.domain.PushMessage;
 import com.farmlink.notification.domain.PushResult;
 import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import com.farmlink.notification.service.PushChannel;
+import com.farmlink.notification.service.PushOutboxAdminService;
 import com.farmlink.notification.service.PushOutboxSender;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.notification.service.RecordingPushChannel;
@@ -49,6 +50,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   @Autowired PushProperties pushProperties;
   @Autowired RecordingPushChannel recordingChannel;
   @Autowired PushOutboxSender scheduledSender;
+  @Autowired PushOutboxAdminService outboxAdminService;
 
   @BeforeEach
   void setUp() {
@@ -1317,6 +1319,64 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             pushProperties.retryMinutes(),
             1);
     return new PushOutboxSender(outboxMapper, subscriptionService, channel, oneAtATime, clock);
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-04] 발송 가능 시각에서 24시간이 된 행은 보내고, 24시간을 넘긴 행은 처음 보내는 행도 재시도 행도 보내지 않고 FAILED로 끝낸다")
+  void doesNotSendRowsPastOneDay() {
+    long memberId = insertMember("stale", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/stale");
+    long onTime = insertOutbox(insertNotification(memberId, "24시간"), memberId, T0, T0);
+    LocalDateTime late = T0.minusSeconds(1);
+    long staleNew = insertOutbox(insertNotification(memberId, "때가 지남"), memberId, late, late);
+    long staleRetry = insertRetryOutbox(insertNotification(memberId, "때가 지난 재시도"), memberId);
+    jdbc.update("UPDATE notification_outbox SET send_after = ? WHERE id = ?", late, staleRetry);
+    setClock(T0.plusDays(1));
+
+    scheduledSender.sendPending();
+
+    assertThat(recordingChannel.messages()).extracting(PushMessage::body).containsExactly("24시간");
+    assertThat(status(onTime)).isEqualTo("SENT");
+    assertThat(status(staleNew)).isEqualTo("FAILED");
+    assertThat(lastError(staleNew)).isEqualTo("24시간이 지나 보내지 않음");
+    assertThat(attemptCount(staleNew)).isZero();
+    assertThat(status(staleRetry)).isEqualTo("FAILED");
+    assertThat(lastError(staleRetry)).isEqualTo("24시간이 지나 보내지 않음");
+    assertThat(attemptCount(staleRetry)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 24시간을 넘긴 행도 받을 구독이 없으면 FAILED가 아니라 SKIPPED다")
+  void staleRowWithoutSubscriptionIsSkipped() {
+    long memberId = insertMember("stale-no-sub", "ACTIVE");
+    long outboxId = insertOutbox(insertNotification(memberId, "구독 없음"), memberId, T0, T0);
+    setClock(T0.plusDays(30));
+
+    scheduledSender.sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("SKIPPED");
+    assertThat(lastError(outboxId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] [NOT-05] 24시간이 지나 FAILED가 된 행을 관리자가 다시 보내면 발송 가능 시각이 새로 잡혀 보낸다")
+  void sendsStaleRowAfterAdminRetry() {
+    long memberId = insertMember("stale-admin", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/stale-admin");
+    long outboxId = insertOutbox(insertNotification(memberId, "다시 보낸 문구"), memberId, T0, T0);
+    LocalDateTime later = T0.plusDays(20);
+    setClock(later);
+    scheduledSender.sendPending();
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+
+    outboxAdminService.retry(outboxId);
+    scheduledSender.sendPending();
+
+    assertThat(recordingChannel.messages())
+        .extracting(PushMessage::body)
+        .containsExactly("다시 보낸 문구");
+    assertThat(status(outboxId)).isEqualTo("SENT");
   }
 
   private void setClock(LocalDateTime kst) {

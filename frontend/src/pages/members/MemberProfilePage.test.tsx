@@ -27,7 +27,6 @@ const PROFILE = {
 const REVIEWS = [
   {
     id: 1,
-    reviewerId: 9,
     reviewerName: '이일꾼',
     rating: 5,
     comment: '시간을 잘 지킵니다.',
@@ -35,7 +34,6 @@ const REVIEWS = [
   },
   {
     id: 2,
-    reviewerId: 10,
     reviewerName: '박과수',
     rating: 3,
     createdAt: '2099-12-16T10:00:00+09:00',

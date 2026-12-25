@@ -2761,8 +2761,6 @@ export interface components {
             id?: number;
             /** Format: int32 */
             rating?: number;
-            /** Format: int64 */
-            reviewerId?: number;
             reviewerName?: string;
         };
         ReviewRequest: {
