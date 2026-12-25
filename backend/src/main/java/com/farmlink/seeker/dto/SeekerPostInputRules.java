@@ -16,6 +16,7 @@ public final class SeekerPostInputRules {
   public static final int INTRO_MAX = 1000;
   public static final int OFFER_MESSAGE_MAX = 200;
   public static final int OFFERS_PER_JOB_MAX = 20;
+  public static final int POSTS_PER_DAY_MAX = 3;
 
   private SeekerPostInputRules() {}
 }

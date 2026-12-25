@@ -629,6 +629,39 @@ class JobQuestionApiTest extends SpyBeansIntegrationTestBase {
     assertThat(countOf(jobId)).isZero();
   }
 
+  @Test
+  @DisplayName("[JOB-06] 오늘 0시 이후 여러 공고에 남긴 문의가 30건이면 다음 문의는 429 DAILY_LIMIT이고 문의가 늘지 않는다")
+  void dailyQuestionLimitRejects() throws Exception {
+    for (int i = 0; i < 6; i++) {
+      long other = job("OPEN");
+      for (int j = 0; j < 5; j++) {
+        question(other, askerId, today.atStartOfDay());
+      }
+    }
+    long jobId = job("OPEN");
+
+    ask(jobId, asker, CONTENT)
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"));
+
+    assertThat(countOf(jobId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-06] 오늘 남긴 문의 29건과 어제 23:59:59에 남긴 문의, 다른 회원의 오늘 문의가 있으면 문의는 201이다")
+  void dailyQuestionLimitCountsOnlyTodayOfAsker() throws Exception {
+    for (int i = 0; i < 6; i++) {
+      long other = job("OPEN");
+      for (int j = 0; j < 5; j++) {
+        question(other, j == 0 && i == 0 ? otherId : askerId, today.atStartOfDay());
+      }
+    }
+    question(job("OPEN"), askerId, today.atStartOfDay().minusSeconds(1));
+    long jobId = job("OPEN");
+
+    ask(jobId, asker, CONTENT).andExpect(status().isCreated());
+  }
+
   private long job(String status) {
     return JobFixture.insert(
         jdbc, posterId, status, LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today.plusDays(3)));

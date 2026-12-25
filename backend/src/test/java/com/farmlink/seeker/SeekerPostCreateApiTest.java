@@ -240,6 +240,38 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.workTypeName").value("농기계·드론 작업"));
   }
 
+  @Test
+  @DisplayName(
+      "[SEK-01] 오늘 0시 이후 등록한 구직 글이 3건이면 지금 진행 중인 글이 없어도 다음 등록은 429 DAILY_LIMIT이고 글이 늘지 않는다")
+  void dailySeekerPostLimitRejects() throws Exception {
+    for (int i = 0; i < 3; i++) {
+      SeekerPostFixture.insert(
+          jdbc, userId, "CLOSED", TODAY.atStartOfDay(), List.of(TODAY.plusDays(2)));
+    }
+
+    create(body())
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"));
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM seeker_post", Integer.class)).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[SEK-01] 오늘 등록한 구직 글 2건과 어제 23:59:59에 등록한 글, 다른 회원의 오늘 글이 있으면 등록은 201이다")
+  void dailySeekerPostLimitCountsOnlyTodayOfMember() throws Exception {
+    long other = MemberFixture.insert(jdbc, passwordEncoder, "other@farm.com", "USER", "ACTIVE");
+    for (int i = 0; i < 2; i++) {
+      SeekerPostFixture.insert(
+          jdbc, userId, "CLOSED", TODAY.atStartOfDay(), List.of(TODAY.plusDays(2)));
+    }
+    SeekerPostFixture.insert(
+        jdbc, userId, "CLOSED", TODAY.atStartOfDay().minusSeconds(1), List.of(TODAY.plusDays(2)));
+    SeekerPostFixture.insert(
+        jdbc, other, "CLOSED", TODAY.atStartOfDay(), List.of(TODAY.plusDays(2)));
+
+    create(body()).andExpect(status().isCreated());
+  }
+
   private ResultActions create(String body) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/seeker-posts"))
