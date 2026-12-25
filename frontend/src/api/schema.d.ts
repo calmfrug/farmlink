@@ -420,6 +420,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/otp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["begin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/otp/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["confirm"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/push-outbox": {
         parameters: {
             query?: never;
@@ -2168,6 +2200,7 @@ export interface components {
         };
         LoginRequest: {
             email: string;
+            otp?: string;
             password: string;
         };
         MemberActivity: {
@@ -2260,6 +2293,7 @@ export interface components {
             /** @enum {string} */
             memberType?: "USER" | "ADMIN";
             name?: string;
+            otpSetupRequired?: boolean;
             passwordChangeRequired?: boolean;
             phone?: string;
             regionCode?: string;
@@ -2315,6 +2349,13 @@ export interface components {
         };
         NotificationSettingUpdateRequest: {
             pushEnabled: boolean;
+        };
+        OtpConfirmRequest: {
+            code: string;
+        };
+        OtpSetup: {
+            otpauthUri?: string;
+            secret?: string;
         };
         OutboxItem: {
             /** Format: int32 */
@@ -3638,6 +3679,48 @@ export interface operations {
                 content: {
                     "*/*": components["schemas"]["MemberAdminDetail"];
                 };
+            };
+        };
+    };
+    begin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OtpSetup"];
+                };
+            };
+        };
+    };
+    confirm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OtpConfirmRequest"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

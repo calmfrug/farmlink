@@ -28,6 +28,7 @@ import org.testcontainers.mysql.MySQLContainer;
     properties = {
       "ADMIN_EMAIL=",
       "ADMIN_PASSWORD=",
+      "farmlink.admin.otp-required=false",
       "VAPID_PUBLIC_KEY=farmlink-test-vapid-public-key",
       "VAPID_PRIVATE_KEY=",
       "VAPID_SUBJECT="

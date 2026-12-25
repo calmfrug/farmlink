@@ -15,7 +15,8 @@ public class PasswordAttemptLimiter {
 
   public enum Kind {
     LOGIN,
-    PASSWORD_CHANGE
+    PASSWORD_CHANGE,
+    OTP
   }
 
   public record LockStatus(int failCount, LocalDateTime lockedUntil) {}
@@ -73,7 +74,7 @@ public class PasswordAttemptLimiter {
         .keySet()
         .removeIf(key ->
             (key.kind() == Kind.LOGIN && key.subject().equals(email))
-                || (key.kind() == Kind.PASSWORD_CHANGE && key.subject().equals(memberSubject)));
+                || (key.kind() != Kind.LOGIN && key.subject().equals(memberSubject)));
   }
 
   public LockStatus loginStatus(String email) {

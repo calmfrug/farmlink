@@ -16,11 +16,14 @@ class ErrorCodeTest {
     t.put("INVALID_INPUT", new Row(400, "입력값이 올바르지 않습니다."));
     t.put("FILE_INVALID", new Row(400, "올릴 수 없는 파일입니다. 형식과 장수를 확인하세요."));
     t.put("UNAUTHORIZED", new Row(401, "로그인이 필요합니다."));
+    t.put("OTP_REQUIRED", new Row(401, "인증 앱에 표시된 6자리 인증번호를 입력하세요."));
+    t.put("OTP_INVALID", new Row(401, "인증번호가 올바르지 않습니다. 인증 앱의 현재 번호를 입력하세요."));
     t.put("FORBIDDEN", new Row(403, "접근 권한이 없습니다."));
     t.put("CSRF_INVALID", new Row(403, "보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요."));
     t.put("ACCOUNT_SUSPENDED", new Row(403, "정지된 계정입니다. 관리자에게 문의하세요."));
     t.put("TEMPORARY_PASSWORD_EXPIRED", new Row(403, "임시 비밀번호가 만료되었습니다. 비밀번호 재설정을 다시 요청하세요."));
     t.put("PASSWORD_CHANGE_REQUIRED", new Row(403, "비밀번호를 바꾼 뒤 이용할 수 있습니다."));
+    t.put("OTP_SETUP_REQUIRED", new Row(403, "인증 앱을 등록한 뒤 이용할 수 있습니다."));
     t.put("NOT_FOUND", new Row(404, "대상을 찾을 수 없습니다."));
     t.put("METHOD_NOT_ALLOWED", new Row(405, "허용하지 않는 요청 방식입니다."));
     t.put("INVALID_STATE", new Row(409, "현재 상태에서는 처리할 수 없습니다."));

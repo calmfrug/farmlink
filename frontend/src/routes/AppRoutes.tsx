@@ -9,7 +9,7 @@ import { AppLayout } from './AppLayout';
 import {
   GuestOnly,
   Home,
-  PasswordChangeGate,
+  AccountSetupGate,
   RequireAdmin,
   RequireAuth,
   RequireUser,
@@ -42,6 +42,7 @@ const adminMembersPage = page(() => import('../pages/admin'), 'AdminMembersPage'
 const adminPushPage = page(() => import('../pages/admin'), 'AdminPushPage');
 const loginPage = page(() => import('../pages/auth'), 'LoginPage');
 const passwordChangePage = page(() => import('../pages/auth'), 'PasswordChangePage');
+const otpSetupPage = page(() => import('../pages/auth'), 'OtpSetupPage');
 const passwordResetPage = page(() => import('../pages/auth'), 'PasswordResetPage');
 const signupPage = page(() => import('../pages/auth'), 'SignupPage');
 const jobDetailPage = page(() => import('../pages/jobs'), 'JobDetailPage');
@@ -71,9 +72,9 @@ export function AppRoutes() {
   useNotificationOpen();
   return (
     <AstryxProviders>
-      <PasswordChangeGate>
+      <AccountSetupGate>
         <AppRouteTable />
-      </PasswordChangeGate>
+      </AccountSetupGate>
     </AstryxProviders>
   );
 }
@@ -135,6 +136,9 @@ function AppRouteTable() {
           <Route path="seekers/:id" element={seekerPostDetailPage} />
           <Route path="my" element={myPage} />
           <Route path="password-change" element={passwordChangePage} />
+        </Route>
+        <Route element={<RequireAdmin />}>
+          <Route path="otp-setup" element={otpSetupPage} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

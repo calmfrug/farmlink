@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { Link } from '@astryxdesign/core/Link';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
@@ -12,11 +12,12 @@ import { Input } from '../../components/Input';
 import { PagePanel, Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { PageNotice } from '../../components/PageNotice';
-import { SESSION_EXPIRED_MESSAGE } from '../../lib/errors';
+import { OTP_HINT, SESSION_EXPIRED_MESSAGE } from '../../lib/errors';
 import { useForm } from '../../lib/useForm';
-import { required, type Rules } from '../../lib/validation';
+import { otpRule, required, type Rules } from '../../lib/validation';
 
 const RULES: Rules<LoginRequest> = { email: [required], password: [required] };
+const RULES_WITH_OTP: Rules<LoginRequest> = { ...RULES, otp: [otpRule] };
 const WRONG_CREDENTIALS = '이메일 또는 비밀번호가 올바르지 않아요.';
 const LOCKED_SUBMIT_MS = 10_000;
 
@@ -24,8 +25,20 @@ export function LoginPage() {
   const titleId = useId();
   const [params] = useSearchParams();
   const { login } = useAuth();
-  const form = useForm<LoginRequest>({ email: '', password: '' }, RULES);
+  const [otpShown, setOtpShown] = useState(false);
+  const form = useForm<LoginRequest>(
+    { email: '', password: '', otp: '' },
+    otpShown ? RULES_WITH_OTP : RULES,
+  );
   const [locked, setLocked] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const otp = formRef.current?.elements.namedItem('otp');
+    if (otpShown && otp instanceof HTMLInputElement) {
+      otp.focus();
+    }
+  }, [otpShown]);
 
   useEffect(() => {
     if (!locked) {
@@ -35,7 +48,24 @@ export function LoginPage() {
     return () => clearTimeout(timer);
   }, [locked]);
 
+  function changeEmail(email: string): void {
+    form.change('email', email);
+    if (otpShown) {
+      setOtpShown(false);
+      form.change('otp', '');
+    }
+  }
+
   function showError(error: unknown, element: HTMLFormElement): void {
+    if (error instanceof ApiError && error.code === 'OTP_REQUIRED') {
+      setOtpShown(true);
+      return;
+    }
+    if (error instanceof ApiError && error.code === 'OTP_INVALID') {
+      form.change('otp', '');
+      form.showError(error, element);
+      return;
+    }
     if (error instanceof ApiError && error.status === 401) {
       form.showFormError(WRONG_CREDENTIALS);
       return;
@@ -50,7 +80,10 @@ export function LoginPage() {
     if (!form.validateForSubmit(element)) {
       return;
     }
-    login.mutate(form.values, { onError: (error) => showError(error, element) });
+    const { email, password, otp } = form.values;
+    login.mutate(otpShown ? { email, password, otp } : { email, password }, {
+      onError: (error) => showError(error, element),
+    });
   }
 
   return (
@@ -64,7 +97,7 @@ export function LoginPage() {
           <PageNotice tone="neutral" message={SESSION_EXPIRED_MESSAGE} />
         )}
         <PagePanel>
-          <form aria-labelledby={titleId} noValidate onSubmit={submit}>
+          <form ref={formRef} aria-labelledby={titleId} noValidate onSubmit={submit}>
             <VStack gap={4}>
               {form.formError !== null && <FormErrorBox message={form.formError} />}
               <Input
@@ -73,7 +106,7 @@ export function LoginPage() {
                 type="email"
                 autoComplete="username"
                 value={form.values.email}
-                onChange={(event) => form.change('email', event.target.value)}
+                onChange={(event) => changeEmail(event.target.value)}
                 onBlur={() => form.blur('email')}
                 error={form.errors.email}
               />
@@ -87,6 +120,20 @@ export function LoginPage() {
                 onBlur={() => form.blur('password')}
                 error={form.errors.password}
               />
+              {otpShown && (
+                <Input
+                  label="인증번호"
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={6}
+                  hint={OTP_HINT}
+                  value={form.values.otp}
+                  onChange={(event) => form.change('otp', event.target.value)}
+                  onBlur={() => form.blur('otp')}
+                  error={form.errors.otp}
+                />
+              )}
               <Button
                 pending={login.isPending}
                 type="submit"

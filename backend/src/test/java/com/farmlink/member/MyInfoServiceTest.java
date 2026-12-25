@@ -117,6 +117,36 @@ class MyInfoServiceTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-13] otp-required가 참이면 인증 앱을 등록하지 않은 관리자만 otpSetupRequired가 true이고, 등록한 관리자와 일반회원은 false다")
+  void otpSetupRequiredForUnregisteredAdmin() {
+    long admin =
+        MemberFixture.insert(jdbc, passwordEncoder, "otp-admin@farm.com", "ADMIN", "ACTIVE");
+    long registered =
+        MemberFixture.insert(jdbc, passwordEncoder, "otp-registered@farm.com", "ADMIN", "ACTIVE");
+    jdbc.update("UPDATE member SET otp_secret = X'00' WHERE id = ?", registered);
+    long user = MemberFixture.insert(jdbc, passwordEncoder, "otp-user@farm.com", "USER", "ACTIVE");
+    MemberService required = serviceWith(new AdminOtpProperties(true));
+    MemberService notRequired = serviceWith(new AdminOtpProperties(false));
+
+    assertThat(required.getMe(admin).otpSetupRequired()).isTrue();
+    assertThat(notRequired.getMe(admin).otpSetupRequired()).isFalse();
+    assertThat(required.getMe(user).otpSetupRequired()).isFalse();
+    assertThat(required.getMe(registered).otpSetupRequired()).isFalse();
+  }
+
+  private MemberService serviceWith(AdminOtpProperties otpProperties) {
+    return new MemberService(
+        mapper,
+        mock(MemberHistoryMapper.class),
+        commonCodeService,
+        Clock.systemDefaultZone(),
+        List.of(),
+        event -> {},
+        otpProperties);
+  }
+
+  @Test
   @DisplayName("[MEM-03] updateMe는 주입된 Clock 시각을 updated_at에 기록한다")
   void updateMeWritesClockTime() {
     long id = MemberFixture.insert(jdbc, passwordEncoder, "c@farm.com", "USER", "ACTIVE");
@@ -128,7 +158,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
             commonCodeService,
             fixed,
             List.of(),
-            event -> {});
+            event -> {},
+            new AdminOtpProperties(false));
 
     service.updateMe(
         id,
@@ -152,7 +183,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
             commonCodeService,
             fixed,
             List.of(),
-            event -> {});
+            event -> {},
+            new AdminOtpProperties(false));
 
     service.changePassword(id, service.getActivePasswordHash(id), "new-hash");
 
@@ -173,7 +205,8 @@ class MyInfoServiceTest extends IntegrationTestBase {
             commonCodeService,
             fixed,
             List.of(),
-            event -> {});
+            event -> {},
+            new AdminOtpProperties(false));
 
     long id =
         service

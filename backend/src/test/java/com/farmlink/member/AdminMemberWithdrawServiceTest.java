@@ -54,7 +54,14 @@ class AdminMemberWithdrawServiceTest {
   private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
   private final CommonCodeService commonCodeService = mock(CommonCodeService.class);
   private final MemberService memberService =
-      new MemberService(mapper, historyMapper, commonCodeService, FIXED, List.of(guard), events);
+      new MemberService(
+          mapper,
+          historyMapper,
+          commonCodeService,
+          FIXED,
+          List.of(guard),
+          events,
+          new AdminOtpProperties(false));
   private final MemberAdminService service =
       new MemberAdminService(
           mapper,

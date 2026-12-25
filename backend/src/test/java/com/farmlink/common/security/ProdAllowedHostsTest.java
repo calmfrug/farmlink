@@ -7,6 +7,7 @@ import static org.springframework.core.env.StandardEnvironment.SYSTEM_ENVIRONMEN
 import static org.springframework.core.env.StandardEnvironment.SYSTEM_PROPERTIES_PROPERTY_SOURCE_NAME;
 
 import com.farmlink.FarmlinkApplication;
+import com.farmlink.member.AdminOtpProperties;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.support.IntegrationTestBase;
 import java.util.ArrayList;
@@ -117,7 +118,8 @@ class ProdAllowedHostsTest {
   }
 
   @Test
-  @DisplayName("prod 프로필이 만든 관리자는 비밀번호 변경이 필요하고, ADMIN이 있으면 ADMIN_EMAIL·ADMIN_PASSWORD 없이도 기동한다")
+  @DisplayName(
+      "prod 프로필이 만든 관리자는 비밀번호 변경이 필요하고 인증 앱 등록을 강제하며, ADMIN이 있으면 ADMIN_EMAIL·ADMIN_PASSWORD 없이도 기동한다")
   void prodStartsWithoutAdminVariablesWhenAdminExists() {
     String url = IntegrationTestBase.recreateDatabase("farmlink_prod_admin");
     try (ConfigurableApplicationContext context =
@@ -133,6 +135,7 @@ class ProdAllowedHostsTest {
                       "SELECT password_change_required FROM member WHERE member_type = 'ADMIN'",
                       Boolean.class))
           .isTrue();
+      assertThat(context.getBean(AdminOtpProperties.class).otpRequired()).isTrue();
     }
 
     try (ConfigurableApplicationContext context =

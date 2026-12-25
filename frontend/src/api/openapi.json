@@ -1584,6 +1584,10 @@
             "minLength" : 1,
             "type" : "string"
           },
+          "otp" : {
+            "pattern" : "\\d{6}",
+            "type" : "string"
+          },
           "password" : {
             "minLength" : 1,
             "type" : "string"
@@ -1787,6 +1791,9 @@
           "name" : {
             "type" : "string"
           },
+          "otpSetupRequired" : {
+            "type" : "boolean"
+          },
           "passwordChangeRequired" : {
             "type" : "boolean"
           },
@@ -1925,6 +1932,28 @@
           }
         },
         "required" : [ "pushEnabled" ],
+        "type" : "object"
+      },
+      "OtpConfirmRequest" : {
+        "properties" : {
+          "code" : {
+            "minLength" : 1,
+            "pattern" : "\\d{6}",
+            "type" : "string"
+          }
+        },
+        "required" : [ "code" ],
+        "type" : "object"
+      },
+      "OtpSetup" : {
+        "properties" : {
+          "otpauthUri" : {
+            "type" : "string"
+          },
+          "secret" : {
+            "type" : "string"
+          }
+        },
         "type" : "object"
       },
       "OutboxItem" : {
@@ -4583,6 +4612,45 @@
           }
         },
         "tags" : [ "member-admin-controller" ]
+      }
+    },
+    "/api/admin/otp" : {
+      "post" : {
+        "operationId" : "begin",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OtpSetup"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "member-otp-controller" ]
+      }
+    },
+    "/api/admin/otp/confirm" : {
+      "post" : {
+        "operationId" : "confirm",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OtpConfirmRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          }
+        },
+        "tags" : [ "member-otp-controller" ]
       }
     },
     "/api/admin/push-outbox" : {

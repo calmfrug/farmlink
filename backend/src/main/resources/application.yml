@@ -101,6 +101,7 @@ farmlink:
     password: ${ADMIN_PASSWORD:}
     required: false
     force-password-change: true
+    otp-required: true
   weather:
     base-url: https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0
     service-key: ${KMA_SERVICE_KEY:}

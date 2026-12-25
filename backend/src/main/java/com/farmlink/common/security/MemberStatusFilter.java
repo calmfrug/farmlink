@@ -23,13 +23,17 @@ public class MemberStatusFilter extends OncePerRequestFilter {
 
   private final MemberStatusReader memberStatusReader;
   private final RequestMatcher passwordChangeAllowed;
+  private final RequestMatcher otpSetupAllowed;
   private final SecurityContextHolderStrategy contextHolder =
       SecurityContextHolder.getContextHolderStrategy();
 
   public MemberStatusFilter(
-      MemberStatusReader memberStatusReader, RequestMatcher passwordChangeAllowed) {
+      MemberStatusReader memberStatusReader,
+      RequestMatcher passwordChangeAllowed,
+      RequestMatcher otpSetupAllowed) {
     this.memberStatusReader = memberStatusReader;
     this.passwordChangeAllowed = passwordChangeAllowed;
+    this.otpSetupAllowed = otpSetupAllowed;
   }
 
   @Override
@@ -51,8 +55,13 @@ public class MemberStatusFilter extends OncePerRequestFilter {
         ApiSecurityHandlers.write(response, ErrorCode.UNAUTHORIZED);
         return;
       }
-    } else if (member.passwordChangeRequired() && !passwordChangeAllowed.matches(request)) {
-      ApiSecurityHandlers.write(response, ErrorCode.PASSWORD_CHANGE_REQUIRED);
+    } else if (member.passwordChangeRequired()) {
+      if (!passwordChangeAllowed.matches(request)) {
+        ApiSecurityHandlers.write(response, ErrorCode.PASSWORD_CHANGE_REQUIRED);
+        return;
+      }
+    } else if (member.otpSetupRequired() && !otpSetupAllowed.matches(request)) {
+      ApiSecurityHandlers.write(response, ErrorCode.OTP_SETUP_REQUIRED);
       return;
     }
     chain.doFilter(request, response);

@@ -68,6 +68,9 @@ export const PASSWORD_HINT = fill(
   '{PASSWORD_MIN}~{PASSWORD_MAX}자, 영문과 숫자를 모두 넣어 주세요. 공백과 한글은 쓸 수 없어요.',
 );
 
+export const otpRule: Rule<string | undefined> = (value) =>
+  value !== undefined && /^\d{6}$/.test(value) ? null : '인증번호는 숫자 6자리입니다.';
+
 export const nameRule: Rule<string> = (value) => {
   if (value.trim() === '') {
     return REQUIRED_MESSAGE;

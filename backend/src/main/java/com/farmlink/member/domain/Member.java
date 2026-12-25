@@ -15,6 +15,7 @@ public class Member {
   private int credentialVersion;
   private boolean passwordChangeRequired;
   private LocalDateTime temporaryPasswordExpiresAt;
+  private boolean otpEnabled;
   private String name;
   private String phone;
   private String regionCode;
@@ -136,6 +137,14 @@ public class Member {
 
   public LocalDateTime getTemporaryPasswordExpiresAt() {
     return temporaryPasswordExpiresAt;
+  }
+
+  public boolean isOtpEnabled() {
+    return otpEnabled;
+  }
+
+  public boolean isOtpSetupRequired(boolean otpRequired) {
+    return otpRequired && memberType == MemberType.ADMIN && !otpEnabled;
   }
 
   public int getCredentialVersion() {

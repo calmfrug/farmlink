@@ -46,6 +46,8 @@ public class SecurityConfig {
   };
   private static final String ME = "/api/members/me";
   private static final String MY_PASSWORD = "/api/members/me/password";
+  private static final String ADMIN_OTP = "/api/admin/otp";
+  private static final String ADMIN_OTP_CONFIRM = "/api/admin/otp/confirm";
 
   @Bean
   SecurityFilterChain securityFilterChain(
@@ -77,7 +79,7 @@ public class SecurityConfig {
         .addFilterBefore(
             new ExpiredSessionLoginFilter(sessionRegistry), ConcurrentSessionFilter.class)
         .addFilterAfter(
-            new MemberStatusFilter(memberStatusReader, passwordChangeAllowed()),
+            new MemberStatusFilter(memberStatusReader, passwordChangeAllowed(), otpSetupAllowed()),
             ConcurrentSessionFilter.class)
         .exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
         .requestCache(RequestCacheConfigurer::disable)
@@ -123,6 +125,17 @@ public class SecurityConfig {
         path.matcher(HttpMethod.POST, "/api/auth/login"),
         path.matcher(HttpMethod.GET, ME),
         path.matcher(HttpMethod.PATCH, MY_PASSWORD));
+  }
+
+  private static RequestMatcher otpSetupAllowed() {
+    PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
+    return new OrRequestMatcher(
+        path.matcher(HttpMethod.GET, "/api/auth/csrf"),
+        path.matcher(HttpMethod.GET, "/actuator/health"),
+        path.matcher(HttpMethod.POST, "/api/auth/login"),
+        path.matcher(HttpMethod.GET, ME),
+        path.matcher(HttpMethod.POST, ADMIN_OTP),
+        path.matcher(HttpMethod.POST, ADMIN_OTP_CONFIRM));
   }
 
   /** 이 빈 하나가 RequestRejectedHandler이기도 하다. 같은 타입의 빈이 둘이면 Security가 기본 핸들러로 돌아간다. */
