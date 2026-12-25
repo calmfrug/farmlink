@@ -448,7 +448,7 @@ public class JobService {
   public boolean blind(Long jobId, LocalDateTime now) {
     JobPost post = lockForUpdate(jobId);
     boolean blindable = post.getStatus() == JobStatus.OPEN || post.getStatus() == JobStatus.CLOSED;
-    if (!blindable || post.getBlindedAt() != null || post.getBlindClearedAt() != null) {
+    if (!blindable || post.getBlindedAt() != null) {
       return false;
     }
     mapper.blindPost(jobId, now);

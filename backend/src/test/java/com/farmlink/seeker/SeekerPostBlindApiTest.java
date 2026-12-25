@@ -72,7 +72,57 @@ class SeekerPostBlindApiTest extends JobOfferApiBase {
   }
 
   @Test
-  @DisplayName("[RPT-08] blind_cleared_at이 있는 구직 글에 글 신고가 기준에 이르러도 가려지지 않는다")
+  @DisplayName("[RPT-08] 가입한 지 7일이 안 되고 완료한 근무가 없는 신고자 3명의 구직 글 신고로는 가려지지 않는다")
+  void newReportersDoNotBlind() throws Exception {
+    reporterIds.forEach(id ->
+        jdbc.update("UPDATE member SET created_at = ? WHERE id = ?", NOW_KST.minusDays(6), id));
+    ReportFixture.insertForSeekerPost(jdbc, reporterIds.get(0), workerId, postId, CREATED_AT);
+    ReportFixture.insertForSeekerPost(jdbc, reporterIds.get(1), workerId, postId, CREATED_AT);
+
+    report(reporters.get(2), postId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(postId)).isNull();
+    assertThat(notificationCount(workerId, "SEEKER_POST_BLINDED")).isZero();
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 한 구직 글은 그 뒤에 처음 신고한 신고자 3명의 글 신고로 다시 가려진다")
+  void clearedPostIsBlindedByNewReporters() throws Exception {
+    LocalDateTime cleared = NOW_KST.minusDays(2);
+    jdbc.update("UPDATE seeker_post SET blind_cleared_at = ? WHERE id = ?", cleared, postId);
+    ReportFixture.insertForSeekerPost(
+        jdbc, reporterIds.get(0), workerId, postId, cleared.plusSeconds(1));
+    ReportFixture.insertForSeekerPost(
+        jdbc, reporterIds.get(1), workerId, postId, cleared.plusSeconds(1));
+
+    report(reporters.get(2), postId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(postId)).isEqualTo(NOW_KST);
+    assertThat(notificationCount(workerId, "SEEKER_POST_BLINDED")).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 하기 전에 구직 글을 신고했던 신고자는 기각된 뒤 다시 신고해도 새 신고자로 세지 않는다")
+  void earlierReporterIsNotCountedAfterClear() throws Exception {
+    long admin = MemberFixture.insert(jdbc, passwordEncoder, "judge@farm.com", "ADMIN", "ACTIVE");
+    LocalDateTime cleared = NOW_KST.minusDays(2);
+    jdbc.update("UPDATE seeker_post SET blind_cleared_at = ? WHERE id = ?", cleared, postId);
+    long dismissed =
+        ReportFixture.insertProcessed(
+            jdbc, reporterIds.get(0), workerId, "DISMISSED", admin, CREATED_AT, CREATED_AT);
+    jdbc.update("UPDATE report SET seeker_post_id = ? WHERE id = ?", postId, dismissed);
+    ReportFixture.insertForSeekerPost(
+        jdbc, reporterIds.get(0), workerId, postId, cleared.plusSeconds(1));
+    ReportFixture.insertForSeekerPost(
+        jdbc, reporterIds.get(1), workerId, postId, cleared.plusSeconds(1));
+
+    report(reporters.get(2), postId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(postId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 한 구직 글에서 그 전에 낸 글 신고 2건은 세지 않아 세 번째 글 신고로 가려지지 않는다")
   void clearedPostIsNotBlindedAgain() throws Exception {
     jdbc.update("UPDATE seeker_post SET blind_cleared_at = ? WHERE id = ?", CREATED_AT, postId);
     ReportFixture.insertForSeekerPost(jdbc, reporterIds.get(0), workerId, postId, CREATED_AT);

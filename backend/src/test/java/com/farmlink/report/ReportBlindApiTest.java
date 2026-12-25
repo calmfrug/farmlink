@@ -145,7 +145,113 @@ class ReportBlindApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[RPT-08] blind_cleared_at이 있는 공고에 글 신고 2건이 있을 때 세 번째 글 신고는 가리지 않는다")
+  @DisplayName("[RPT-08] 가입한 지 7일이 안 되고 완료한 근무가 없는 신고자 3명의 글 신고로는 가려지지 않는다")
+  void newReportersDoNotBlind() throws Exception {
+    long jobId = job("OPEN");
+    reporterIds.forEach(id -> joinedAt(id, NOW_KST.minusDays(7).plusSeconds(1)));
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, CREATED);
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isNull();
+    assertThat(notificationCount(posterId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[RPT-08] 접수 시각에서 꼭 7일 전에 가입한 신고자 3명의 글 신고로는 가려진다")
+  void reportersJoinedSevenDaysAgoBlind() throws Exception {
+    long jobId = job("OPEN");
+    reporterIds.forEach(id -> joinedAt(id, NOW_KST.minusDays(7)));
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, CREATED);
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isEqualTo(NOW_KST);
+  }
+
+  @Test
+  @DisplayName("[RPT-08] 가입한 지 7일이 안 됐어도 작업자나 구인자로 완료한 근무가 있는 신고자 3명의 글 신고로는 가려진다")
+  void newReportersWithCompletedWorkBlind() throws Exception {
+    long jobId = job("OPEN");
+    reporterIds.forEach(id -> joinedAt(id, NOW_KST.minusDays(1)));
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long otherJob = JobFixture.insert(jdbc, other, "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(0), "COMPLETED");
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(1), "COMPLETED");
+    long ownJob =
+        JobFixture.insert(jdbc, reporterIds.get(2), "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, ownJob, other, "COMPLETED");
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, CREATED);
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isEqualTo(NOW_KST);
+  }
+
+  @Test
+  @DisplayName("[RPT-08] 가입한 지 7일이 안 된 신고자의 COMPLETED 공고에 COMPLETED 지원이 없으면 완료한 근무로 보지 않아 가려지지 않는다")
+  void completedPostWithoutCompletedApplicationIsNotCompletedWork() throws Exception {
+    long jobId = job("OPEN");
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long otherJob = JobFixture.insert(jdbc, other, "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(0), "COMPLETED");
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(1), "COMPLETED");
+    long ownJob =
+        JobFixture.insert(jdbc, reporterIds.get(2), "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, ownJob, other, "NO_SHOW");
+    reporterIds.forEach(id -> joinedAt(id, NOW_KST.minusDays(1)));
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, CREATED);
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 한 공고는 그 뒤에 처음 신고한 신고자 3명의 글 신고로 다시 가려진다")
+  void clearedJobIsBlindedByNewReporters() throws Exception {
+    long jobId = job("OPEN");
+    LocalDateTime cleared = LocalDateTime.of(2031, 3, 20, 9, 0);
+    jdbc.update("UPDATE job_post SET blind_cleared_at = ? WHERE id = ?", cleared, jobId);
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(
+        jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, cleared.plusSeconds(1));
+    ReportFixture.insert(
+        jdbc, reporterIds.get(2), posterId, "FAKE_POST", jobId, null, cleared.plusDays(1));
+    MockHttpSession third = newReporter("reporter3@farm.com");
+
+    report(third, jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isEqualTo(NOW_KST);
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 하기 전에 글 신고했던 신고자는 기각된 뒤 다시 신고해도 새 신고자로 세지 않는다")
+  void earlierReporterIsNotCountedAfterClear() throws Exception {
+    long jobId = job("OPEN");
+    long admin = MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    LocalDateTime cleared = LocalDateTime.of(2031, 3, 20, 9, 0);
+    jdbc.update("UPDATE job_post SET blind_cleared_at = ? WHERE id = ?", cleared, jobId);
+    ReportFixture.insertProcessed(
+        jdbc, reporterIds.get(0), posterId, "DISMISSED", admin, CREATED, CREATED);
+    jdbc.update(
+        "UPDATE report SET job_post_id = ? WHERE reporter_id = ?", jobId, reporterIds.get(0));
+    ReportFixture.insert(
+        jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, cleared.plusDays(1));
+    ReportFixture.insert(
+        jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, cleared.plusDays(1));
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isNull();
+  }
+
+  @Test
+  @DisplayName("[RPT-09] 다시 보이게 한 공고에서 그 전에 낸 글 신고 2건은 세지 않아 세 번째 글 신고로 가려지지 않는다")
   void clearedJobIsNotBlindedAgain() throws Exception {
     long jobId = job("OPEN");
     jdbc.update("UPDATE job_post SET blind_cleared_at = ? WHERE id = ?", CREATED, jobId);
@@ -219,6 +325,15 @@ class ReportBlindApiTest extends SpyBeansIntegrationTestBase {
 
   private long job(String status) {
     return JobFixture.insert(jdbc, posterId, status, CREATED, List.of(WORK_DATE));
+  }
+
+  private void joinedAt(long memberId, LocalDateTime joinedAt) {
+    jdbc.update("UPDATE member SET created_at = ? WHERE id = ?", joinedAt, memberId);
+  }
+
+  private MockHttpSession newReporter(String email) throws Exception {
+    MemberFixture.insert(jdbc, encoder, email, "USER", "ACTIVE");
+    return login(email);
   }
 
   private LocalDateTime blindedAt(long jobId) {

@@ -6,15 +6,43 @@
     SELECT member_type FROM member WHERE id = #{memberId}
   </select>
 
-  <select id="countReceivedPostReports" resultType="int">
-    SELECT COUNT(*) FROM report
-    WHERE job_post_id = #{jobPostId} AND application_id IS NULL
-      AND target_id = #{targetId} AND status = 'RECEIVED'
+  <sql id="trustedReporter">
+    (m.created_at &lt;= #{joinedBefore}
+     OR EXISTS (SELECT 1 FROM job_application ja
+                WHERE ja.applicant_id = m.id AND ja.status = 'COMPLETED')
+     OR EXISTS (SELECT 1 FROM job_post jp
+                WHERE jp.poster_id = m.id AND jp.status = 'COMPLETED'
+                  AND EXISTS (SELECT 1 FROM job_application pa
+                              WHERE pa.job_post_id = jp.id AND pa.status = 'COMPLETED')))
+  </sql>
+
+  <select id="countBlindingPostReports" resultType="int">
+    SELECT COUNT(*) FROM report r
+    JOIN member m ON m.id = r.reporter_id
+    WHERE r.job_post_id = #{jobPostId} AND r.application_id IS NULL
+      AND r.target_id = #{targetId} AND r.status = 'RECEIVED'
+      AND <include refid="trustedReporter"/>
+      <if test="clearedAt != null">
+        AND r.created_at &gt; #{clearedAt}
+        AND NOT EXISTS (SELECT 1 FROM report old
+                        WHERE old.job_post_id = r.job_post_id AND old.application_id IS NULL
+                          AND old.target_id = r.target_id AND old.reporter_id = r.reporter_id
+                          AND old.created_at &lt;= #{clearedAt})
+      </if>
   </select>
 
-  <select id="countReceivedSeekerPostReports" resultType="int">
-    SELECT COUNT(*) FROM report
-    WHERE seeker_post_id = #{seekerPostId} AND status = 'RECEIVED'
+  <select id="countBlindingSeekerPostReports" resultType="int">
+    SELECT COUNT(*) FROM report r
+    JOIN member m ON m.id = r.reporter_id
+    WHERE r.seeker_post_id = #{seekerPostId} AND r.status = 'RECEIVED'
+      AND <include refid="trustedReporter"/>
+      <if test="clearedAt != null">
+        AND r.created_at &gt; #{clearedAt}
+        AND NOT EXISTS (SELECT 1 FROM report old
+                        WHERE old.seeker_post_id = r.seeker_post_id
+                          AND old.reporter_id = r.reporter_id
+                          AND old.created_at &lt;= #{clearedAt})
+      </if>
   </select>
 
   <select id="findJobPosterId" resultType="long">
