@@ -36,7 +36,7 @@
     m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status, m.grade_code,
     m.grade_locked_until, m.withdrawn_at, m.password_reset_requested_at, m.terms_agreed_at,
     m.privacy_agreed_at, m.created_at, m.updated_at, m.password_change_required,
-    m.temporary_password_expires_at
+    m.temporary_password_expires_at, m.otp_secret IS NOT NULL AS otp_enabled
   </sql>
 
   <sql id="memberColumns">
@@ -65,6 +65,25 @@
     WHERE m.id = #{id}
     FOR UPDATE
   </select>
+
+  <select id="findOtp" resultType="com.farmlink.member.domain.MemberOtp">
+    SELECT id, email, otp_secret, otp_pending_secret, otp_last_step FROM member WHERE id = #{id}
+  </select>
+
+  <update id="updateOtpPendingSecret">
+    UPDATE member SET otp_pending_secret = #{secret}, updated_at = #{updatedAt} WHERE id = #{id}
+  </update>
+
+  <update id="confirmOtp">
+    UPDATE member
+    SET otp_secret = otp_pending_secret, otp_pending_secret = NULL, otp_last_step = #{step},
+        updated_at = #{updatedAt}
+    WHERE id = #{id}
+  </update>
+
+  <update id="updateOtpLastStep">
+    UPDATE member SET otp_last_step = #{step} WHERE id = #{id}
+  </update>
 
   <select id="lockRowForUpdate" resultType="com.farmlink.member.domain.MemberLock">
     SELECT id, member_type, status FROM member WHERE id = #{id} FOR UPDATE

@@ -44,7 +44,8 @@ class PurgeClockServiceTest {
             mock(CommonCodeService.class),
             CLOCK,
             List.of(),
-            mock(ApplicationEventPublisher.class));
+            mock(ApplicationEventPublisher.class),
+            new AdminOtpProperties(false));
 
     service.markPurged(7L);
 

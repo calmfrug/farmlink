@@ -131,9 +131,26 @@ root의 crontab에 넣는다(`sudo crontab -e`). cron은 경로가 짧으므로 
 | `curl -I http://<APP_DOMAIN>/jobs` | 301, `Location: https://<APP_DOMAIN>/jobs` |
 | `curl https://<APP_DOMAIN>/healthz` | 200 |
 | `curl -i https://<APP_DOMAIN>/api/auth/csrf` | 200, `XSRF-TOKEN` 쿠키에 `Secure` |
-| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly`. 첫 로그인은 비밀번호 변경 화면으로 간다. 바꾼 뒤 `ADMIN_PASSWORD`를 지우고 `dc up -d --no-build --wait`로 다시 띄워도 뜬다 |
+| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly`. 첫 로그인은 비밀번호 변경 화면으로 간다. 바꾼 뒤 인증 앱 등록 화면으로 간다. 등록한 뒤에는 로그인할 때 인증번호도 넣는다. `ADMIN_PASSWORD`를 지우고 `dc up -d --no-build --wait`로 다시 띄워도 뜬다 |
 | 공고 등록 → 지원 → 수락 | 일반회원 두 명으로 끝까지 된다 |
 | `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
+
+## 관리자 인증 앱 분실
+관리자는 로그인할 때 인증 앱(TOTP)의 6자리 번호도 넣는다. 인증 앱을 잃어버리면 서버에서 그 관리자의 등록을 지운다. 웹 화면에는 등록을 지우는 기능이 없다. 이메일 자리에 그 관리자의 이메일을 넣는다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
+UPDATE member
+SET otp_secret = NULL, otp_pending_secret = NULL, otp_last_step = NULL,
+    credential_version = credential_version + 1, updated_at = NOW()
+WHERE email = 'admin@example.com' AND member_type = 'ADMIN';
+SELECT ROW_COUNT();
+SQL
+```
+
+마지막 줄이 1이면 지운 것이다. 0이면 이메일이 틀렸거나 관리자가 아니다. 그 관리자의 기존 로그인은 모두 끝난다. 다음 로그인은 인증번호 없이 되고, 바로 새 인증 앱을 등록하는 화면으로 간다.
+
+등록하지 않은 관리자는 비밀번호만으로 로그인해 등록할 수 있다. 비밀번호가 샜을 수 있으면 위 SQL을 돌린 직후 그 관리자가 바로 로그인해 등록을 마치고, 이어서 비밀번호를 바꾼다. 등록 화면에서는 비밀번호를 바꿀 수 없다. 등록이 계속 실패하거나 모르는 등록이 생겼으면 누군가 먼저 등록하고 있는 것이다. 그때는 서버를 바깥에서 막은 뒤(방화벽 등) 같은 순서를 밟는다.
 
 ## 백업과 복구
 DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으면 백업으로만 되살릴 수 있다. 백업에는 이름과 이메일이 들어 있으므로 저장소에 올리지 않고 접근을 제한한다. 암호화 키는 백업에 넣지 않는다.

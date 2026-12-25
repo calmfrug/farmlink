@@ -373,7 +373,8 @@ public class MemberAdminService {
               me.gradeName(),
               me.gradeLockedUntil(),
               me.createdAt(),
-              me.passwordChangeRequired());
+              me.passwordChangeRequired(),
+              me.otpSetupRequired());
     }
     return MemberAdminDetail.of(
         me,

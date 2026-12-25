@@ -38,7 +38,11 @@ public class AuthService {
       return new LoginResult.Locked();
     }
     LoginResult result = check(request);
-    boolean success = !(result instanceof LoginResult.BadCredentials);
+    if (result instanceof LoginResult.OtpRequired || result instanceof LoginResult.Locked) {
+      return result;
+    }
+    boolean success =
+        !(result instanceof LoginResult.BadCredentials || result instanceof LoginResult.OtpInvalid);
     if (!limiter.record(Kind.LOGIN, request.email(), clientIp, success)) {
       return new LoginResult.Locked();
     }
@@ -53,7 +57,7 @@ public class AuthService {
       return mismatch(request);
     }
     boolean passwordMatches = passwordHasher.matches(request.password(), member.getPassword());
-    return loginAttemptService.settle(member, passwordMatches);
+    return loginAttemptService.settle(member, passwordMatches, request.otp());
   }
 
   private LoginResult mismatch(LoginRequest request) {

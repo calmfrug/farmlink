@@ -60,7 +60,8 @@ class MemberWithdrawServiceTest {
           mock(CommonCodeService.class),
           FIXED,
           List.of(guard),
-          events);
+          events,
+          new AdminOtpProperties(false));
   private final MemberAccountService service =
       new MemberAccountService(
           memberService,

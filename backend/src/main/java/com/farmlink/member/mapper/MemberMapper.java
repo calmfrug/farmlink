@@ -5,6 +5,7 @@ import com.farmlink.member.domain.MemberActivityRow;
 import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
+import com.farmlink.member.domain.MemberOtp;
 import com.farmlink.member.domain.MemberStats;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.domain.MemberType;
@@ -35,6 +36,18 @@ public interface MemberMapper {
   Member findByIdForUpdate(@Param("id") Long id);
 
   MemberLock lockRowForUpdate(@Param("id") Long id);
+
+  MemberOtp findOtp(@Param("id") Long id);
+
+  void updateOtpPendingSecret(
+      @Param("id") Long id,
+      @Param("secret") byte[] secret,
+      @Param("updatedAt") LocalDateTime updatedAt);
+
+  void confirmOtp(
+      @Param("id") Long id, @Param("step") long step, @Param("updatedAt") LocalDateTime updatedAt);
+
+  void updateOtpLastStep(@Param("id") Long id, @Param("step") long step);
 
   MemberLock lockRowForShare(@Param("id") Long id);
 

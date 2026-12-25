@@ -34,7 +34,8 @@ class MemberLockForShareTest {
           mock(CommonCodeService.class),
           Clock.systemUTC(),
           List.of(),
-          event -> {});
+          event -> {},
+          new AdminOtpProperties(false));
 
   @Test
   @DisplayName("lockForShare(ids, activeId)는 activeId가 ACTIVE면 잠근 회원을 id 오름차순으로 돌려준다")

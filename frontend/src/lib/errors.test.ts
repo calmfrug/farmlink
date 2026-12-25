@@ -12,7 +12,9 @@ function apiError(status: number, code: ErrorCode | null, fieldErrors = [] as co
 const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   [400, 'INVALID_INPUT', '입력값을 확인해 주세요.', 'toast'],
   [401, 'UNAUTHORIZED', '로그인이 필요하거나 시간이 지나 로그아웃됐어요.', 'redirect'],
+  [401, 'OTP_REQUIRED', '인증 앱에 표시된 6자리 번호를 입력해 주세요.', 'form'],
   [403, 'FORBIDDEN', '접근 권한이 없어요', 'toast'],
+  [403, 'OTP_SETUP_REQUIRED', '인증 앱을 등록한 뒤 이용할 수 있어요.', 'toast'],
   [403, 'CSRF_INVALID', GENERIC, 'toast'],
   [403, 'ACCOUNT_SUSPENDED', '정지된 계정이에요. 관리자에게 문의해 주세요.', 'form'],
   [
@@ -126,6 +128,23 @@ describe('errorView', () => {
       expect(errorView(apiError(status, code), 'query').display).toBe(display);
     },
   );
+
+  it('[MEM-13] Given 로그인이 401 OTP_INVALID, When 조회하면, Then 인증번호 필드 표시이고 3절 문구를 그 필드에 준다', () => {
+    const message = '인증번호가 맞지 않아요. 인증 앱의 현재 번호를 입력해 주세요.';
+
+    expect(errorView(apiError(401, 'OTP_INVALID'), 'form')).toEqual({
+      message,
+      display: 'field',
+      fieldErrors: [{ field: 'otp', message }],
+    });
+  });
+
+  it('[MEM-13] Given 조회 중 403 OTP_SETUP_REQUIRED, When 화면 동작을 조회하면, Then 영역 표시다', () => {
+    expect(errorView(apiError(403, 'OTP_SETUP_REQUIRED'), 'query')).toMatchObject({
+      message: '인증 앱을 등록한 뒤 이용할 수 있어요.',
+      display: 'area',
+    });
+  });
 
   it('(ID 없음) Given 폼 제출이 INVALID_INPUT이고 fieldErrors가 있음, When 조회하면, Then 필드 표시이고 fieldErrors[].message를 그대로 준다', () => {
     const fieldErrors = [{ field: 'title', message: '제목은 2~100자로 입력하세요.' }];

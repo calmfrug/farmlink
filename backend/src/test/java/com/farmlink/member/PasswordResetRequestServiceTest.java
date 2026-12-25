@@ -40,7 +40,8 @@ class PasswordResetRequestServiceTest {
           mock(CommonCodeService.class),
           FIXED,
           List.of(),
-          mock(ApplicationEventPublisher.class));
+          mock(ApplicationEventPublisher.class),
+          new AdminOtpProperties(false));
 
   @Test
   @DisplayName("[MEM-12] requestPasswordReset은 행을 FOR UPDATE로 잠근 뒤 Clock 시각을 id로 기록한다")
