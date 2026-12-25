@@ -248,6 +248,17 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-06] 관리자가 회원 이름을 관리자로 바꾸면 400 INVALID_INPUT(name, 금지 이름 문구)이다")
+  void reservedName() throws Exception {
+    patch(userId, "{\"name\":\"관리자\",\"reason\":\"" + REASON + "\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.")));
+  }
+
+  @Test
   @DisplayName("[MEM-06] 형식을 어긴 name과 phone이면 400 INVALID_INPUT이고 두 field가 모두 나온다")
   void invalidNameAndPhone() throws Exception {
     patch(userId, "{\"name\":\"가\",\"phone\":\"01012345678\",\"reason\":\"" + REASON + "\"}")

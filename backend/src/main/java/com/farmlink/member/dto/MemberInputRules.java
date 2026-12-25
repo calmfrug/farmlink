@@ -1,10 +1,15 @@
 package com.farmlink.member.dto;
 
+import java.text.Normalizer;
+import java.util.Set;
+
 public final class MemberInputRules {
 
   public static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
   public static final int NAME_MIN = 2;
   public static final int NAME_MAX = 20;
+  public static final String RESERVED_NAME_MESSAGE = "이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.";
+  private static final Set<String> RESERVED_NAMES = Set.of("관리자", "탈퇴회원");
 
   public static final String PHONE_REGEX = "010-\\d{4}-\\d{4}";
   public static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
@@ -27,6 +32,17 @@ public final class MemberInputRules {
   public static final String PRIVACY_MESSAGE = "개인정보 수집·이용에 동의해야 가입할 수 있습니다.";
 
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+
+  public static boolean isReservedName(String name) {
+    String compact =
+        Normalizer.normalize(name, Normalizer.Form.NFKC)
+            .codePoints()
+            .filter(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c))
+            .filter(c -> Character.getType(c) != Character.FORMAT)
+            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+            .toString();
+    return RESERVED_NAMES.contains(compact);
+  }
 
   private MemberInputRules() {}
 }
