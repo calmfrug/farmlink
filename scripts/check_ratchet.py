@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW = ROOT / "scripts" / "ratchet-allow.txt"
 
-CODE = re.compile(r"^(backend/src/.+\.java|frontend/src/.+\.(ts|tsx))$")
+CODE = re.compile(r"^(backend/src/.+\.java|frontend/src/.+\.(ts|tsx)|e2e/.+\.ts)$")
 GENERATED = {"frontend/src/api/schema.d.ts"}
 COMMENT = re.compile(r"^\s*(//|/\*|\{/\*|\*(?!\*)(\s|/|$))")
 TRAILING_COMMENT = re.compile(r"""^[^"'`]*;\s*//""")

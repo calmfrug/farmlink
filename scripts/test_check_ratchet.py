@@ -67,6 +67,12 @@ class RatchetTest(unittest.TestCase):
                 self.assertTrue(any("skip" in r for r in reasons("frontend/src/pages/JobList.test.tsx", text)))
         self.assertEqual([], reasons(MAIN, "    return ids.stream().skip(1).toList();"))
 
+    def test_e2e_specs_are_checked(self):
+        for text in ("test.only('흐름', async () => {});", "test.skip('흐름', async () => {});",
+                     "test.describe.only('흐름', () => {});"):
+            with self.subTest(text=text):
+                self.assertTrue(any("skip" in r for r in reasons("e2e/tests/core-flow.spec.ts", text)))
+
     def test_config_files_that_turn_off_checks_are_flagged(self):
         cases = [
             ("backend/build.gradle", "    ignoreFailures = true"),
