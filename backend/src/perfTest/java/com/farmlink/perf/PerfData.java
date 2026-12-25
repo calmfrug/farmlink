@@ -46,6 +46,28 @@ final class PerfData {
         c, new ByteArrayResource(jobPosts.getBytes(StandardCharsets.UTF_8)));
   }
 
+  static void seedSeekers(Connection c, int seekers) throws SQLException {
+    try (Statement s = c.createStatement()) {
+      s.execute("SET SESSION cte_max_recursion_depth = " + seekers);
+      s.execute(
+          "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
+              + " updated_at) WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq"
+              + " WHERE n < "
+              + seekers
+              + ") SELECT CONCAT('perf-seeker', n, '@perf.local'), 'x', CONCAT('구직자', n), 'USER',"
+              + " 'ACTIVE', 'SPROUT', NOW(), NOW() FROM seq");
+      s.execute(
+          "INSERT INTO seeker_post (member_id, title, region_code, work_type_code, desired_wage,"
+              + " intro, first_available_date, last_available_date, status, created_at, updated_at)"
+              + " SELECT id, CONCAT('성능 구직 글 ', id), ELT(id % 17 + 1, '11', '26', '27', '28', '29',"
+              + " '30', '31', '36', '41', '51', '43', '44', '52', '46', '47', '48', '50'), 'HARVEST',"
+              + " 120000, '수확 작업 가능합니다', CURDATE() + INTERVAL 1 DAY, CURDATE() + INTERVAL 10 DAY,"
+              + " 'OPEN', NOW() - INTERVAL id MINUTE, NOW() FROM member WHERE email LIKE"
+              + " 'perf-seeker%'");
+      s.execute("ANALYZE TABLE member, seeker_post");
+    }
+  }
+
   static void seed(Connection c, int posts, int disputes) throws SQLException, IOException {
     seedPosts(c, posts, DEFAULT_WORKERS);
     ScriptUtils.executeSqlScript(c, new ClassPathResource("db/perf/member_50k.sql"));

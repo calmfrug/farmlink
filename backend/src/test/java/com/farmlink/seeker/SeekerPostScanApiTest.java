@@ -113,6 +113,34 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-02] 날짜가 모두 지난 글도 20,000건에 세고, 살핀 끝이 지난 글이어도 커서로 이으면 그 뒤의 맞는 글이 온다")
+  void expiredPostsCountTowardScan() throws Exception {
+    long last = matching(seed("last", CREATED.minusDays(1)));
+    fillers();
+    expire(CREATED);
+
+    String firstPage = body(search());
+    String secondPage = body(search().param("cursor", nextCursor(firstPage)));
+
+    assertThat(ids(firstPage)).isEmpty();
+    assertThat(ids(secondPage)).containsExactly((int) last);
+    assertThat(nextCursor(secondPage)).isNull();
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 조건이 없으면 끝을 두지 않아 지난 글 20,000건 뒤의 글이 첫 쪽에 온다")
+  void listWithoutConditionIsNotBounded() throws Exception {
+    long last = seed("last", CREATED.minusDays(1));
+    fillers();
+    expire(CREATED);
+
+    String firstPage = body(get("/api/seeker-posts"));
+
+    assertThat(ids(firstPage)).containsExactly((int) last);
+    assertThat(nextCursor(firstPage)).isNull();
+  }
+
+  @Test
   @DisplayName("[SEK-02] 남은 구직 글이 정확히 20,000건이면 모두 살핀 것이라 nextCursor는 null이다")
   void exactScanMaxHasNoNextPage() throws Exception {
     fillers();
@@ -147,6 +175,15 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
         TODAY.minusDays(1),
         TODAY.minusDays(1));
     assertThat(rowsRead(bounded)).isLessThan(100);
+  }
+
+  private void expire(LocalDateTime createdAt) {
+    jdbc.update(
+        "UPDATE seeker_post SET first_available_date = ?, last_available_date = ?"
+            + " WHERE created_at = ?",
+        TODAY.minusDays(1),
+        TODAY.minusDays(1),
+        createdAt);
   }
 
   private SeekerPostCursor nthCursor(int n) {

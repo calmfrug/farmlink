@@ -2,6 +2,7 @@ package com.farmlink.perf;
 
 import com.farmlink.grade.domain.GradeChangePeriod;
 import com.farmlink.job.domain.JobSort;
+import com.farmlink.seeker.domain.SeekerPostCursor;
 import com.farmlink.support.MapperQuery;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -17,6 +18,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.UnaryOperator;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -43,6 +45,7 @@ class HintPerfTest {
 
   private static final int TIMING_RUNS = 5;
   private static final List<String> MODES = List.of("default", "histogram", "pages", "both");
+  private static final int SEEKERS = 100_000;
   private static final int SMALL_ROWS = 60;
   private static final int LOCKED_ROWS = 50;
   private static final Map<String, List<String>> HISTOGRAM_COLUMNS = histogramColumns();
@@ -65,16 +68,23 @@ class HintPerfTest {
         Integer.parseInt(
             System.getenv().getOrDefault("PERF_WORKERS", String.valueOf(PerfData.DEFAULT_WORKERS)));
     String seed = System.getenv().getOrDefault("PERF_SEED", "full");
+    String only = System.getenv().getOrDefault("PERF_CASES", ".*");
     try (Connection c = dataSource.getConnection()) {
       switch (seed) {
         case "full" -> PerfData.seed(c, posts, PerfData.DEFAULT_DISPUTES);
         case "posts" -> PerfData.seedPosts(c, posts, workers);
+        case "seekers" -> {
+          PerfData.seedPosts(c, posts, workers);
+          PerfData.seedSeekers(c, SEEKERS);
+        }
         default -> throw new IllegalArgumentException("PERF_SEED " + seed);
       }
       for (String mode : MODES) {
         for (int sample = 0; sample < samples; sample++) {
           refreshStatistics(c, mode);
-          List<Case> cases = readCases(c);
+          List<Case> cases =
+              (seed.equals("seekers") ? seekerCases(c) : readCases(c))
+                  .stream().filter(item -> item.name().matches(only)).toList();
           if (sample % 2 == 1) {
             PerfData.emptyBufferPool(c);
           }
@@ -200,6 +210,9 @@ class HintPerfTest {
     columns.put("review", List.of("reviewee_id", "created_at"));
     columns.put("attendance_dispute", List.of("status", "created_at", "processed_at"));
     columns.put("job_offer", List.of("status", "worker_id"));
+    columns.put(
+        "seeker_post",
+        List.of("status", "region_code", "blinded_at", "created_at", "last_available_date"));
     return columns;
   }
 
@@ -212,6 +225,16 @@ class HintPerfTest {
     variants.put("-force", force);
     variants.put("-join_order", order);
     variants.put("-straight", straight);
+    variants.put(
+        "wide",
+        sql ->
+            sql.replace(
+                "FORCE INDEX (idx_job_post_status_location)",
+                "FORCE INDEX (idx_job_post_status_location,"
+                    + " idx_job_post_region_status_first_work_date"
+                    + (sql.contains("j.daily_wage >=")
+                        ? ", idx_job_post_status_daily_wage)"
+                        : ")")));
     variants.put("none", sql -> straight.apply(order.apply(force.apply(sql))));
     return variants;
   }
@@ -275,6 +298,16 @@ class HintPerfTest {
       Map<String, Object> location = Map.of("location", location(36.5, 128.0, radius));
       for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
         cases.add(list(sort + " " + radius + "km", sort, location));
+        for (Map<String, Object> filter :
+            List.<Map<String, Object>>of(
+                Map.of("regionCodes", List.of("47")),
+                Map.of("minWage", 145000),
+                Map.of("minWage", 149900),
+                Map.of("dateFrom", today, "dateTo", today.plusDays(7)))) {
+          Map<String, Object> narrow = new HashMap<>(location);
+          narrow.putAll(filter);
+          cases.add(list(sort + " " + radius + "km " + new TreeMap<>(filter), sort, narrow));
+        }
       }
     }
     Map<String, Object> poster = new HashMap<>();
@@ -295,6 +328,47 @@ class HintPerfTest {
               mapper(
                   "grade.mapper.GradeMapper.findChangedTargetIds",
                   GradeChangePeriod.between(target.minusDays(days), target, 365, 90))));
+    }
+    return cases;
+  }
+
+  private List<Case> seekerCases(Connection c) throws SQLException {
+    today = PerfData.today(c);
+    SeekerPostCursor scanEnd;
+    try (Statement s = c.createStatement();
+        ResultSet rs =
+            s.executeQuery(
+                "SELECT created_at, id FROM seeker_post WHERE status = 'OPEN'"
+                    + " ORDER BY created_at DESC, id DESC LIMIT 1 OFFSET 19999")) {
+      rs.next();
+      scanEnd = new SeekerPostCursor(rs.getTimestamp(1).toLocalDateTime(), rs.getLong(2));
+    }
+    Map<String, Map<String, Object>> filters = new LinkedHashMap<>();
+    filters.put("common word", Map.of("keyword", "수확", "searchType", "all"));
+    filters.put("no match word", Map.of("keyword", "없는낱말", "searchType", "all"));
+    filters.put("region", Map.of("regionCodes", List.of("47")));
+    filters.put("no match wage", Map.of("maxWage", 50000));
+    filters.put(
+        "region, no match word",
+        Map.of("regionCodes", List.of("47"), "keyword", "없는낱말", "searchType", "all"));
+    filters.put(
+        "5 regions, no match word",
+        Map.of(
+            "regionCodes",
+            List.of("47", "48", "46", "52", "44"),
+            "keyword",
+            "없는낱말",
+            "searchType",
+            "all"));
+    List<Case> cases = new ArrayList<>();
+    for (Map.Entry<String, Map<String, Object>> filter : filters.entrySet()) {
+      Map<String, Object> params = searchParams(filter.getValue());
+      params.put("limit", 21);
+      params.put("scanEnd", scanEnd);
+      cases.add(
+          new Case(
+              "seeker " + filter.getKey(),
+              mapper("seeker.mapper.SeekerPostMapper.search", params)));
     }
     return cases;
   }

@@ -68,7 +68,7 @@ class ScanLimitPerfTest {
           measureJob(c, filter.getKey(), sort, filter.getValue());
         }
       }
-      seedSeekers(c);
+      PerfData.seedSeekers(c, SEEKERS);
       measureSeekers(c, "expired 0%");
       execute(
           c,
@@ -177,28 +177,6 @@ class ScanLimitPerfTest {
     params.put("today", today);
     params.put("limit", PAGE_ROWS);
     return params;
-  }
-
-  private static void seedSeekers(Connection c) throws SQLException {
-    execute(c, "SET SESSION cte_max_recursion_depth = " + SEEKERS);
-    execute(
-        c,
-        "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
-            + " updated_at) WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq"
-            + " WHERE n < "
-            + SEEKERS
-            + ") SELECT CONCAT('perf-seeker', n, '@perf.local'), 'x', CONCAT('구직자', n), 'USER',"
-            + " 'ACTIVE', 'SPROUT', NOW(), NOW() FROM seq");
-    execute(
-        c,
-        "INSERT INTO seeker_post (member_id, title, region_code, work_type_code, desired_wage,"
-            + " intro, first_available_date, last_available_date, status, created_at, updated_at)"
-            + " SELECT id, CONCAT('성능 구직 글 ', id), ELT(id % 17 + 1, '11', '26', '27', '28', '29',"
-            + " '30', '31', '36', '41', '51', '43', '44', '52', '46', '47', '48', '50'), 'HARVEST',"
-            + " 120000, '수확 작업 가능합니다', CURDATE() + INTERVAL 1 DAY, CURDATE() + INTERVAL 10 DAY,"
-            + " 'OPEN', NOW() - INTERVAL id MINUTE, NOW() FROM member WHERE email LIKE"
-            + " 'perf-seeker%'");
-    execute(c, "ANALYZE TABLE member, seeker_post");
   }
 
   private MapperQuery query(String statement, Object params) {

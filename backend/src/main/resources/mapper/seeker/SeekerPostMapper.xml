@@ -181,7 +181,9 @@
     SELECT <include refid="rowColumns"/>
     FROM (
       SELECT p.id FROM seeker_post p
-      <if test="scanEnd != null">FORCE INDEX (idx_seeker_post_status_created_id_available)</if>
+      <if test="scanEnd != null">
+        FORCE INDEX (idx_seeker_post_status_created_id_available, idx_seeker_post_region_status_created)
+      </if>
       JOIN member m ON m.id = p.member_id
       <include refid="searchWhere"/>
       <include refid="afterCursor"/>
