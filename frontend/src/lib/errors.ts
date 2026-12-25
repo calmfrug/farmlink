@@ -92,6 +92,8 @@ function byCode(
         fill('로그인 실패가 많아 잠겼어요. {LOGIN_LOCK_MINUTES}분 뒤 다시 시도해 주세요.'),
         'form',
       );
+    case 'DAILY_LIMIT':
+      return view('오늘 올릴 수 있는 수를 다 채웠어요. 내일 다시 올려 주세요.', 'toast');
     case 'SIGNUP_LIMIT':
       return view(
         '이 인터넷 연결에서 오늘 가입할 수 있는 수를 다 채웠어요. 내일 다시 가입해 주세요.',

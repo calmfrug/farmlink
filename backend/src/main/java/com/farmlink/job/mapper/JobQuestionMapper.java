@@ -17,6 +17,8 @@ public interface JobQuestionMapper {
 
   int countByAsker(@Param("jobPostId") Long jobPostId, @Param("askerId") Long askerId);
 
+  int countByAskerSince(@Param("askerId") Long askerId, @Param("since") LocalDateTime since);
+
   JobQuestionRow findRowById(@Param("id") Long id);
 
   void insert(JobQuestion question);

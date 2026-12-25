@@ -2,6 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.farmlink.job.mapper.JobMapper">
 
+  <select id="countByPosterSince" resultType="int">
+    SELECT COUNT(*) FROM job_post WHERE poster_id = #{posterId} AND created_at &gt;= #{since}
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO job_post
       (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,

@@ -92,6 +92,10 @@ public class JobQuestionService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
+    if (mapper.countByAskerSince(askerId, now.toLocalDate().atStartOfDay())
+        >= JobInputRules.QUESTIONS_PER_DAY_MAX) {
+      throw new BusinessException(ErrorCode.DAILY_LIMIT);
+    }
     JobQuestion question = JobQuestion.ask(jobId, askerId, request.content(), now);
     mapper.insert(question);
     notificationService.notify(

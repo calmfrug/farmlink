@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.common.limits.LocationLimits;
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.time.Clock;
@@ -513,6 +514,35 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         today.plusDays(2),
         today.plusDays(2),
         status);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 오늘 0시 이후 등록한 공고가 10건이면 다음 등록은 429 DAILY_LIMIT이고 공고가 늘지 않는다")
+  void dailyJobLimitRejects() throws Exception {
+    for (int i = 0; i < 10; i++) {
+      JobFixture.insert(jdbc, userId, "OPEN", today.atStartOfDay(), List.of(today.plusDays(3)));
+    }
+
+    create(body())
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("DAILY_LIMIT"));
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM job_post", Integer.class)).isEqualTo(10);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 오늘 등록한 공고 9건과 어제 23:59:59에 등록한 공고, 다른 회원의 오늘 공고가 있으면 등록은 201이다")
+  void dailyJobLimitCountsOnlyTodayOfPoster() throws Exception {
+    long other = MemberFixture.insert(jdbc, passwordEncoder, "other@farm.com", "USER", "ACTIVE");
+    for (int i = 0; i < 9; i++) {
+      JobFixture.insert(jdbc, userId, "OPEN", today.atStartOfDay(), List.of(today.plusDays(3)));
+      JobFixture.insert(jdbc, other, "OPEN", today.atStartOfDay(), List.of(today.plusDays(3)));
+    }
+    JobFixture.insert(
+        jdbc, userId, "OPEN", today.atStartOfDay().minusSeconds(1), List.of(today.plusDays(3)));
+    JobFixture.insert(jdbc, other, "OPEN", today.atStartOfDay(), List.of(today.plusDays(3)));
+
+    create(body()).andExpect(status().isCreated());
   }
 
   private ResultActions create(String body) throws Exception {

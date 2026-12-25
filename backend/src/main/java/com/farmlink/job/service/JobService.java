@@ -134,6 +134,10 @@ public class JobService {
     commonCodeService.requireActive("CROP", request.cropCode(), "cropCode");
     commonCodeService.requireActive("WORK_TYPE", request.workTypeCode(), "workTypeCode");
     requireActivePoster(posterId);
+    if (mapper.countByPosterSince(posterId, now.toLocalDate().atStartOfDay())
+        >= JobInputRules.JOBS_PER_DAY_MAX) {
+      throw new BusinessException(ErrorCode.DAILY_LIMIT);
+    }
     JobPost post =
         JobPost.create(
             posterId,

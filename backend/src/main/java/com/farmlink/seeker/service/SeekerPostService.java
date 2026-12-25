@@ -77,6 +77,10 @@ public class SeekerPostService {
       commonCodeService.requireActive("WORK_TYPE", request.workTypeCode(), "workTypeCode");
     }
     List<LocalDate> dates = validDates(request.availableDates(), today);
+    if (mapper.countByMemberSince(memberId, today.atStartOfDay())
+        >= SeekerPostInputRules.POSTS_PER_DAY_MAX) {
+      throw new BusinessException(ErrorCode.DAILY_LIMIT);
+    }
     SeekerPost open = mapper.findOpenByMemberForUpdate(memberId);
     if (open != null) {
       if (open.isInProgress(today)) {

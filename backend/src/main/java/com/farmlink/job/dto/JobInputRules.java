@@ -41,6 +41,8 @@ public final class JobInputRules {
   public static final int QUESTION_MIN = 2;
   public static final int QUESTION_MAX = 500;
   public static final int QUESTIONS_PER_ASKER_MAX = 5;
+  public static final int JOBS_PER_DAY_MAX = 10;
+  public static final int QUESTIONS_PER_DAY_MAX = 30;
 
   private JobInputRules() {}
 }
