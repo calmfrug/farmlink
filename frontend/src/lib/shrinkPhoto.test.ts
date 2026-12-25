@@ -27,7 +27,11 @@ afterEach(() => {
 test('[JOB-02] 긴 변이 1,600px을 넘는 사진은 비율을 지켜 1,600px로 줄이고 이름과 형식을 유지한다', async () => {
   const { close, drawImage } = browserDraws(3000, 4000, jpeg(300));
 
-  const result = await shrinkPhoto(photo());
+  const file = photo();
+
+  const result = await shrinkPhoto(file);
+
+  expect(createImageBitmap).toHaveBeenCalledWith(file, { imageOrientation: 'from-image' });
 
   expect(drawImage).toHaveBeenCalledWith(expect.anything(), 0, 0, 1200, 1600);
   expect(result.size).toBe(300);

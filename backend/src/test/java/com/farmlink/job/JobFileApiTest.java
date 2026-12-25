@@ -604,6 +604,18 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-02] X-Photo-Accel이 on이 아니면 backend가 사진을 직접 보낸다")
+  void otherAccelValueSendsBody() throws Exception {
+    long fileId = storedPng(job("OPEN"));
+
+    mockMvc
+        .perform(get("/api/files/{id}", fileId).header("X-Photo-Accel", "off"))
+        .andExpect(status().isOk())
+        .andExpect(header().doesNotExist("X-Accel-Redirect"))
+        .andExpect(content().bytes(ImageBytes.PNG));
+  }
+
+  @Test
   @DisplayName("[JOB-02] (E-05) 작성자가 SUSPENDED인 공고의 사진은 비로그인이 조회하면 404이고 관리자는 200이다")
   void suspendedPostersFileIsOnlyForAdmin() throws Exception {
     long fileId = storedPng(job("OPEN"));
