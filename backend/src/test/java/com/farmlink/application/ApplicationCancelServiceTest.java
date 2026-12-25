@@ -164,7 +164,7 @@ class ApplicationCancelServiceTest {
 
   @Test
   @DisplayName(
-      "[APP-05] ACCEPTED 취소는 job_post FOR UPDATE, 승계 후보 SELECT, member FOR SHARE, 지원 FOR UPDATE(id 오름차순), 근무 처리 순서로 호출한다")
+      "[APP-05] ACCEPTED 취소는 job_post FOR UPDATE, 승계 후보 SELECT, member(승계 후보는 FOR UPDATE, 당사자는 FOR SHARE), 지원 FOR UPDATE(id 오름차순), 근무 처리 순서로 호출한다")
   void acceptedCancelWithWaitingLocksInOrder() {
     JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
     when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 10));
@@ -179,7 +179,7 @@ class ApplicationCancelServiceTest {
     InOrder order = inOrder(jobService, backfillService, memberService, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
     order.verify(backfillService).findWaiting(JOB_ID, DATES);
-    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID, 11L, 12L));
+    order.verify(memberService).lockMixed(List.of(11L, 12L), List.of(WORKER_ID, POSTER_ID));
     order.verify(mapper).findByIdForUpdate(2L);
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
     order.verify(mapper).findByIdForUpdate(8L);

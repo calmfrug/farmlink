@@ -218,9 +218,13 @@ public class ApplicationService {
     canceledBy(found, job, actorId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     List<WaitingApplication> waiting = findWaiting(applicationId, job, now.toLocalDate());
-    List<Long> memberIds = new ArrayList<>(List.of(found.getApplicantId(), job.getPosterId()));
-    waiting.forEach(candidate -> memberIds.add(candidate.applicantId()));
-    memberService.lockForShare(memberIds);
+    List<Long> partyIds = List.of(found.getApplicantId(), job.getPosterId());
+    if (waiting.isEmpty()) {
+      memberService.lockForShare(partyIds);
+    } else {
+      memberService.lockMixed(
+          waiting.stream().map(WaitingApplication::applicantId).toList(), partyIds);
+    }
     JobApplication application = lockApplications(applicationId, waiting);
     CanceledBy canceledBy = canceledBy(application, job, actorId);
     if (application.getStatus() == ApplicationStatus.ACCEPTED) {

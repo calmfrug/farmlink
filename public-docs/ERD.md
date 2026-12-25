@@ -211,7 +211,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | `(status, daily_wage, id)` | 일당 높은순(`wageDesc`) 검색 목록. 인덱스를 거꾸로 읽어 `daily_wage DESC, id DESC` 순서를 정렬 없이 준다. 최소 일당 조건의 범위로도 쓴다 (V44) |
 | `(status, first_work_date)` | 작업일 조건·`workDateAsc` 정렬(끝에 붙는 기본키와 함께 `first_work_date, id` 순서를 정렬 없이 준다. 열을 더하지 않는다), 상태별 건수, 모집 마감 배치 대상 (`OPEN`, `first_work_date <= targetDate`) |
 | `(status, blinded_at, poster_id)` | 기본 검색 건수(`countSearch`, 1,000건까지)와 작성자 검색 건수. `job_post`를 이 인덱스만으로 읽고 작성자를 기본키로 붙인다. 조인 순서는 `STRAIGHT_JOIN`으로 고정하고, 검색 조건이 없을 때만 `FORCE INDEX`로 이 인덱스를 고정한다 (V42). V11의 `(status, poster_id)`를 바꾼 것이다 |
-| UNIQUE `(poster_id, request_key)` | 같은 회원이 같은 키로 다시 등록하면 처음 공고를 찾는다. 동시에 들어온 두 번째 INSERT는 이 인덱스에서 실패한다(NULL은 여러 행 허용) |
+| UNIQUE `(poster_id, request_key)` | 같은 회원이 같은 키로 다시 등록하면 처음 공고를 찾는다. 동시에 들어온 두 번째 INSERT는 이 인덱스에서 실패한다(NULL은 여러 행 허용). FK `poster_id`도 이 인덱스에 붙는다. `(poster_id, status)`는 이 인덱스보다 뒤에 만든다 |
 | `(region_code, status, first_work_date)` | 지역 + 기간 조건 검색과 건수 |
 | `(status, last_work_date)` | 공고 완료 배치 대상 (`CLOSED`, `last_work_date <= targetDate`) |
 | `(poster_id, status)` | 내 공고 목록(상태 조건), 탈퇴 조건(MEM-05)의 진행 중 공고 확인, 관리자 회원 상세 `activity`의 공고 수. 탈퇴 조건의 구인 쪽 ACCEPTED 지원 확인(`existsAcceptedOfPoster`)과 `acceptedAsPosterCount`는 그 회원의 공고를 이 인덱스만으로 읽고 지원을 `job_application`의 `(job_post_id, status, …)` 인덱스로 붙인다 |
@@ -393,6 +393,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(application_id)` | 지원 건당 1건, 생성 멱등성 |
+| `(poster_id)`, `(worker_id)` | FK 전용. 상태를 바꾸는 UPDATE가 `member`를 잠그지 않게 한다. 상태를 담은 인덱스는 이 인덱스들 뒤에 만든다 |
 | `(poster_id, status)` | 구인자로 본 정산 목록, 탈퇴 조건의 UNPAID 확인 |
 | `(worker_id, status)` | 작업자로 본 정산 목록, 탈퇴 조건의 UNPAID 확인 |
 | `(created_at)` | 정산 엑셀 기간 조회, 통계 배치의 일별 정산액 |
