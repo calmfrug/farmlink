@@ -656,6 +656,18 @@ describe('마이페이지 등급 진행도', () => {
     ).toBeVisible();
   });
 
+  it('[GRD-09] Given 등급 진행도 응답, When 마이페이지 렌더, Then 완료를 함께 일한 회원 수로 세고 가입 7일이 안 된 회원과 한 일과 평가를 뺀다는 안내가 보인다', async () => {
+    enter(myPageApi().handle);
+
+    const grade = await region('등급');
+
+    expect(
+      await within(grade).findByText(
+        '완료는 함께 일한 회원 수로 세요. 가입한 지 7일이 안 된 회원과 한 일과 그 회원이 남긴 평가는 빼요.',
+      ),
+    ).toBeVisible();
+  });
+
   it('[GRD-09] Given next가 null인 응답, When 렌더, Then "가장 높은 등급이에요."가 보이고 기준 줄이 없다', async () => {
     enter(myPageApi({ progress: ok(200, { ...PROGRESS, next: null, nextMet: null }) }).handle);
 

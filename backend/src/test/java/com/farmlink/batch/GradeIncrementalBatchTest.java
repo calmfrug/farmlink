@@ -518,6 +518,10 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
     return jdbc.queryForObject("SELECT grade_code FROM member WHERE id = ?", String.class, member);
   }
 
+  private long counterpart() {
+    return MemberFixture.insertCounterpart(jdbc, "grb-c" + ++seq + "@farm.com");
+  }
+
   private long member(String gradeCode) {
     String email = "grb-i" + ++seq + "@farm.com";
     jdbc.update(
@@ -532,7 +536,8 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
 
   private void completed(long member, int count, LocalDateTime finishedAt) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", finishedAt);
+      long job = JobFixture.insert(jdbc, counterpart(), "CLOSED", OLD, List.of(FAR_WORK_DATE));
+      ApplicationFixture.insertFinished(jdbc, job, member, "COMPLETED", finishedAt);
     }
   }
 
@@ -541,7 +546,7 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
         JobFixture.insert(
             jdbc, poster, "COMPLETED", OLD, List.of(completedAt.toLocalDate().minusDays(4)));
     jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", completedAt, job);
-    ApplicationFixture.insertFinished(jdbc, job, other, "COMPLETED", completedAt);
+    ApplicationFixture.insertFinished(jdbc, job, counterpart(), "COMPLETED", completedAt);
   }
 
   private void review(long member, int rating, LocalDateTime createdAt) {

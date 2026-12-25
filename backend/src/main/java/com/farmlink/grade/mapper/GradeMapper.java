@@ -32,7 +32,8 @@ public interface GradeMapper {
   List<GradeMemberStats> findStatsByIds(
       @Param("memberIds") Collection<Long> memberIds,
       @Param("targetDate") LocalDate targetDate,
-      @Param("since") LocalDate since);
+      @Param("since") LocalDate since,
+      @Param("settledDays") int settledDays);
 
   void insertHistory(
       @Param("memberId") Long memberId,

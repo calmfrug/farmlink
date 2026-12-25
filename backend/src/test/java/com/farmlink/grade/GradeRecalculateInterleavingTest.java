@@ -51,6 +51,7 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
   private long adminId;
   private long jobId;
   private LocalDate targetDate;
+  private int deals;
 
   @BeforeEach
   void setUp() {
@@ -219,8 +220,11 @@ class GradeRecalculateInterleavingTest extends SpyBeansIntegrationTestBase {
 
   private void completed(long memberId, int count) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(
-          jdbc, jobId, memberId, "COMPLETED", targetDate.atTime(10, 0));
+      long poster = MemberFixture.insertCounterpart(jdbc, "gri-deal" + (++deals) + "@farm.com");
+      long job =
+          JobFixture.insert(
+              jdbc, poster, "CLOSED", targetDate.atStartOfDay(), List.of(targetDate.minusDays(5)));
+      ApplicationFixture.insertFinished(jdbc, job, memberId, "COMPLETED", targetDate.atTime(10, 0));
     }
   }
 
