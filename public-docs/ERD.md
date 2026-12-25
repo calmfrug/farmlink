@@ -339,7 +339,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(worker_id, work_date)` | 같은 날 두 곳에서 일할 수 없음(APP-03). 작업자별 최근 90일 노쇼 날수 |
-| `(application_id, work_date)` | 지원의 근무 목록, 완료 판정, 취소 시 남은 근무 처리 |
+| `(application_id, work_date)` | 지원의 근무 목록, 완료 판정, 취소 시 남은 근무 처리, 작업일 수정 가드의 근무 유무(E-04) |
 | `(attendance, work_date)` | 자동 출근 배치 대상 (E-01) |
 
 자동 출근(E-01)과 취소 시 SYSTEM 출근(E-16), 이의 인정(ADMIN, E-21)으로 ATTENDED가 된 날은 정산과 완료 판정에서 구인자가 체크한 것과 똑같이 출근으로 센다.

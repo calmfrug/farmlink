@@ -381,6 +381,9 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
     LocalDate oldDay = today.plusDays(10);
     long id = job("OPEN");
     long applicationId = ApplicationFixture.insert(jdbc, id, workerId, "CANCELED");
+    long otherJob = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
+    long otherApplication = ApplicationFixture.insert(jdbc, otherJob, workerId, "CANCELED");
+    WorkScheduleFixture.attended(jdbc, otherApplication, workerId, today, "POSTER");
     LocalDate newDay = today.plusDays(12);
 
     update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(newDay)).andExpect(status().isOk());
