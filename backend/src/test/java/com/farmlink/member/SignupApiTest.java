@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.member.service.SignupLimiter;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.LinkedHashMap;
@@ -72,6 +73,8 @@ class SignupApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired SignupLimiter signupLimiter;
+  @Autowired SignupLimitProperties signupLimit;
 
   @Test
   @DisplayName("[MEM-01] 유효한 입력으로 가입하면 201이고 USER·ACTIVE·SPROUT 회원이다")
@@ -375,6 +378,69 @@ class SignupApiTest extends IntegrationTestBase {
         .andExpect(
             jsonPath("$.fieldErrors[*].message")
                 .value(containsInAnyOrder(TERMS_MESSAGE, PRIVACY_MESSAGE)));
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 한 IP가 오늘 한도만큼 가입했으면 그 IP의 다음 가입은 429 SIGNUP_LIMIT이고 회원이 생기지 않는다")
+  void signupOverIpDailyLimitIsRejected() throws Exception {
+    fillSignupLimit("203.0.113.10", signupLimit.dailyPerIp());
+
+    signupFrom("203.0.113.10", body())
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("SIGNUP_LIMIT"));
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class)).isZero();
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 한도에 한 자리 남은 IP가 이메일 중복으로 가입에 실패하면 자리를 쓰지 않아 다음 가입이 201이다")
+  void failedSignupDoesNotUseIpLimit() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, "taken@farm.com", "USER", "ACTIVE");
+    fillSignupLimit("203.0.113.11", signupLimit.dailyPerIp() - 1);
+
+    signupFrom("203.0.113.11", body("email", "taken@farm.com")).andExpect(status().isConflict());
+
+    signupFrom("203.0.113.11", body()).andExpect(status().isCreated());
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 한 IP가 한도를 채워도 다른 IP의 가입은 201이다")
+  void otherIpIsNotLimited() throws Exception {
+    fillSignupLimit("203.0.113.12", signupLimit.dailyPerIp());
+
+    signupFrom("203.0.113.13", body()).andExpect(status().isCreated());
+  }
+
+  @Test
+  @DisplayName("[MEM-01] X-Forwarded-For가 없으면 연결 주소로 세어, 한도를 채운 주소의 가입은 429 SIGNUP_LIMIT이다")
+  void signupWithoutForwardedHeaderUsesRemoteAddress() throws Exception {
+    fillSignupLimit("198.51.100.20", signupLimit.dailyPerIp());
+
+    mockMvc
+        .perform(
+            withToken(post("/api/auth/signup"))
+                .with(request -> {
+                  request.setRemoteAddr("198.51.100.20");
+                  return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JsonMapper.shared().writeValueAsString(body())))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("SIGNUP_LIMIT"));
+  }
+
+  private void fillSignupLimit(String ip, int count) {
+    for (int i = 0; i < count; i++) {
+      signupLimiter.acquire(ip);
+    }
+  }
+
+  private ResultActions signupFrom(String ip, Map<String, Object> body) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/auth/signup"))
+            .header("X-Forwarded-For", ip)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(JsonMapper.shared().writeValueAsString(body)));
   }
 
   private static Map<String, Object> body() {

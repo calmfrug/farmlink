@@ -9,6 +9,8 @@ springdoc:
     enabled: true
 
 farmlink:
+  signup:
+    daily-per-ip: 100000
   upload-dir: build/uploads
   weather:
     service-key: fake

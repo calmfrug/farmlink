@@ -13,6 +13,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.dto.WithdrawRequest;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -22,19 +23,32 @@ public class MemberAccountService {
   private final MemberService memberService;
   private final MemberAdminService memberAdminService;
   private final PasswordHasher passwordHasher;
+  private final SignupLimiter signupLimiter;
 
   public MemberAccountService(
       MemberService memberService,
       MemberAdminService memberAdminService,
-      PasswordHasher passwordHasher) {
+      PasswordHasher passwordHasher,
+      SignupLimiter signupLimiter) {
     this.memberService = memberService;
     this.memberAdminService = memberAdminService;
     this.passwordHasher = passwordHasher;
+    this.signupLimiter = signupLimiter;
   }
 
-  public MemberMe signup(SignupRequest request) {
-    memberService.precheckRegistration(request.email(), request.regionCode());
-    return memberService.signup(request, passwordHasher.encode(request.password()));
+  public MemberMe signup(SignupRequest request, String clientIp) {
+    LocalDate acquiredDay = signupLimiter.acquire(clientIp);
+    boolean signedUp = false;
+    try {
+      memberService.precheckRegistration(request.email(), request.regionCode());
+      MemberMe me = memberService.signup(request, passwordHasher.encode(request.password()));
+      signedUp = true;
+      return me;
+    } finally {
+      if (!signedUp) {
+        signupLimiter.release(clientIp, acquiredDay);
+      }
+    }
   }
 
   public int changePassword(Long memberId, ChangePasswordRequest request) {
