@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MapperQuery;
-import com.farmlink.support.MemberFixture;
 import java.sql.Connection;
 import java.time.LocalDateTime;
 import java.util.Map;
@@ -28,19 +27,16 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
   @Autowired SqlSessionFactory sqlSessionFactory;
   @Autowired DataSource dataSource;
 
-  private long memberId;
+  private static final long MEMBER_BASE = 900_000_000L;
+  private static final int MEMBERS = 100;
 
   @BeforeEach
   void setUp() {
     tearDown();
-    MemberFixture.insertMany(jdbc, "retention-read-", 1, "ACTIVE");
-    memberId =
-        jdbc.queryForObject(
-            "SELECT id FROM member WHERE email LIKE 'retention-read-%'", Long.class);
-    insertNotifications(1_200, KEPT_FROM.minusDays(1));
+    insertNotifications(5_000, KEPT_FROM.minusDays(1));
     insertNotifications(10_000, KEPT_FROM.plusDays(1));
     insertOutbox(50, "PENDING", KEPT_FROM.minusDays(1));
-    insertOutbox(1_200, "SENT", KEPT_FROM.minusDays(1));
+    insertOutbox(5_000, "SENT", KEPT_FROM.minusDays(1));
     insertOutbox(10_000, "SENT", KEPT_FROM.plusDays(1));
     jdbc.queryForList("ANALYZE TABLE notification, notification_outbox");
   }
@@ -49,13 +45,14 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
   void tearDown() {
     jdbc.update("DELETE FROM notification_outbox");
     jdbc.update(
-        "DELETE FROM notification WHERE member_id IN"
-            + " (SELECT id FROM member WHERE email LIKE 'retention-read-%')");
-    jdbc.update("DELETE FROM member WHERE email LIKE 'retention-read-%'");
+        "DELETE FROM notification WHERE member_id BETWEEN ? AND ?",
+        MEMBER_BASE,
+        MEMBER_BASE + MEMBERS);
   }
 
   @Test
-  @DisplayName("[BAT-01] 보관 기간이 지난 알림 1,200건과 남길 알림 1만 건에서 지울 알림 조회는 1,000건을 돌려주고 상한까지만 읽는다")
+  @DisplayName(
+      "[BAT-01] 보관 기간이 지난 알림 5,000건과 남길 알림 1만 건(회원 100명)에서 지울 알림 조회는 1,000건을 돌려주고 상한까지만 읽는다")
   void expiredNotificationsReadWithinBound() throws Exception {
     MapperQuery query =
         query("com.farmlink.notification.mapper.NotificationMapper.findIdsCreatedBefore");
@@ -69,7 +66,7 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 보관 기간이 지난 발송 기록 1,200건과 PENDING 50건, 남길 기록 1만 건에서 지울 발송 기록 조회는 PENDING 없이 1,000건을 돌려주고 상한까지만 읽는다")
+      "[BAT-01] 보관 기간이 지난 발송 기록 5,000건과 PENDING 50건, 남길 기록 1만 건에서 지울 발송 기록 조회는 PENDING 없이 1,000건을 돌려주고 상한까지만 읽는다")
   void expiredOutboxReadsWithinBound() throws Exception {
     MapperQuery query =
         query(
@@ -101,10 +98,8 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
         "INSERT /*+ SET_VAR(cte_max_recursion_depth = 10000) */ INTO notification"
             + " (member_id, type, message, created_at)"
             + " WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < ?)"
-            + " SELECT ?, 'GRADE_UP', '등급이 올랐습니다', ? FROM seq",
-        count,
-        memberId,
-        createdAt);
+            + " SELECT ? + seq.n % ?, 'GRADE_UP', '등급이 올랐습니다', ? FROM seq",
+        count, MEMBER_BASE, MEMBERS, createdAt);
   }
 
   private void insertOutbox(int count, String status, LocalDateTime createdAt) {
@@ -113,14 +108,9 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
             + " (notification_id, member_id, type, status, attempt_count, send_after,"
             + " next_attempt_at, created_at)"
             + " WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < ?)"
-            + " SELECT base.next_id + seq.n, ?, 'GRADE_UP', ?, 1, ?, ?, ? FROM seq"
+            + " SELECT base.next_id + seq.n, ? + seq.n % ?, 'GRADE_UP', ?, 1, ?, ?, ? FROM seq"
             + " CROSS JOIN (SELECT COALESCE(MAX(notification_id), 1000000) AS next_id"
             + " FROM notification_outbox) base",
-        count,
-        memberId,
-        status,
-        createdAt,
-        createdAt,
-        createdAt);
+        count, MEMBER_BASE, MEMBERS, status, createdAt, createdAt, createdAt);
   }
 }
