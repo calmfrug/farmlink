@@ -536,7 +536,11 @@
         EXISTS (SELECT 1 FROM work_schedule s
                 WHERE s.application_id = a.id AND s.attendance = 'PENDING')
         OR NOT EXISTS (SELECT 1 FROM work_schedule s
-                       WHERE s.application_id = a.id AND s.attendance = 'DISPUTED'))
+                       WHERE s.application_id = a.id
+                         AND (s.attendance = 'DISPUTED'
+                           OR (s.attendance = 'NO_SHOW' AND s.checked_by = 'POSTER'
+                             AND s.checkin_at IS NOT NULL
+                             AND s.checked_at &gt;= #{disputableCheckedFrom}))))
     ORDER BY a.id
   </select>
 

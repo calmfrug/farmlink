@@ -74,12 +74,13 @@ class AutoAttendanceDisputeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] (E-01) 1일 ATTENDED, 1일 이의 가능 NO_SHOW인 지원은 마지막 작업일 + 3일 = targetDate에 배치가 NO_SHOW를 확정하고 COMPLETED, 정산 work_days 1, finished_at은 Clock 시각이다")
+      "[APP-04] (E-01) 1일 ATTENDED, 1일 출근을 신고한 NO_SHOW인 지원은 마지막 작업일 + 3일과 노쇼 처리한 날 + 3일이 모두 targetDate면 배치가 NO_SHOW를 확정하고 COMPLETED, 정산 work_days 1, finished_at은 Clock 시각이다")
   void reportedNoShowIsConfirmedByBatch() {
     long worker = worker();
     long application = acceptedWithoutSchedules(worker, List.of(DUE_LAST.minusDays(1), DUE_LAST));
     WorkScheduleFixture.attended(jdbc, application, worker, DUE_LAST.minusDays(1), "POSTER");
-    WorkScheduleFixture.reportedNoShow(jdbc, application, worker, DUE_LAST, "SELF");
+    WorkScheduleFixture.reportedNoShow(
+        jdbc, application, worker, DUE_LAST, "SELF", DUE_LAST.atTime(23, 59, 59));
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -97,11 +98,12 @@ class AutoAttendanceDisputeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] (E-01) 근무가 모두 이의 가능 NO_SHOW인 지원은 같은 targetDate에 배치 실행 뒤 NO_SHOW로 끝나고 정산이 없다")
+      "[APP-04] (E-01) 근무가 모두 이의 기한이 지난 NO_SHOW인 지원은 같은 targetDate에 배치 실행 뒤 NO_SHOW로 끝나고 정산이 없다")
   void allReportedNoShowEndsAsNoShow() {
     long worker = worker();
     long application = acceptedWithoutSchedules(worker, List.of(DUE_LAST));
-    WorkScheduleFixture.reportedNoShow(jdbc, application, worker, DUE_LAST, "SELF");
+    WorkScheduleFixture.reportedNoShow(
+        jdbc, application, worker, DUE_LAST, "SELF", DUE_LAST.atTime(10, 0));
 
     JobExecution execution = runAndWait(TARGET);
 
@@ -110,6 +112,59 @@ class AutoAttendanceDisputeBatchTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "NO_SHOW")
         .containsEntry("finished_at", NOW);
     assertThat(settlements(application)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-04] (E-01) 마지막 작업일 다음 날 노쇼로 처리한 이의 가능 근무가 있으면 마지막 작업일 + 3일 배치는 PENDING만 ATTENDED(SYSTEM)로 바꾸고 지원을 끝내지 않으며, 이의 기한이 지난 다음 날 배치가 COMPLETED로 끝내고 정산을 만든다")
+  void disputableKeepsApplicationOpenUntilItsDeadline() {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, List.of(DUE_LAST.minusDays(1), DUE_LAST));
+    WorkScheduleFixture.reportedNoShow(
+        jdbc,
+        application,
+        worker,
+        DUE_LAST.minusDays(1),
+        "SELF",
+        DUE_LAST.plusDays(1).atStartOfDay());
+    WorkScheduleFixture.pending(jdbc, application, worker, DUE_LAST);
+
+    JobExecution first = runAndWait(TARGET);
+
+    assertThat(first.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(first.getId())).containsEntry("WRITE_SKIP_COUNT", 0L);
+    assertThat(schedules(application))
+        .extracting(s -> s.get("attendance") + "/" + s.get("checked_by"))
+        .containsExactly("NO_SHOW/POSTER", "ATTENDED/SYSTEM");
+    assertThat(application(application))
+        .containsEntry("status", "ACCEPTED")
+        .containsEntry("finished_at", null);
+    assertThat(settlements(application)).isEmpty();
+
+    doReturn(NEXT_DAY.instant()).when(clock).instant();
+    JobExecution second = runAndWait(TARGET.plusDays(1));
+
+    assertThat(second.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(application(application)).containsEntry("status", "COMPLETED");
+    assertThat(settlements(application))
+        .singleElement()
+        .satisfies(s -> assertThat(s).containsEntry("work_days", 1));
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-01) 이의 가능 근무만 남은 지원은 이의 기한이 지나기 전에는 대상이 아니라 AUTO_ATTENDANCE readCount가 0이다")
+  void disputableOnlyApplicationIsNotATarget() {
+    long worker = worker();
+    long application = acceptedWithoutSchedules(worker, List.of(DUE_LAST));
+    WorkScheduleFixture.reportedNoShow(
+        jdbc, application, worker, DUE_LAST, "SELF", DUE_LAST.plusDays(1).atStartOfDay());
+
+    JobExecution execution = runAndWait(TARGET);
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(step(execution.getId())).containsEntry("READ_COUNT", 0L);
+    assertThat(application(application)).containsEntry("status", "ACCEPTED");
   }
 
   @Test

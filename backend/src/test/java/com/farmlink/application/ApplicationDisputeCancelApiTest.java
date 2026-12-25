@@ -240,6 +240,23 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     cancelJob(jobId).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(code));
   }
 
+  @ParameterizedTest
+  @CsvSource({"3,409", "4,200"})
+  @DisplayName(
+      "[APP-04] (E-21) 작업일이 남은 지원에 신고된 근무의 노쇼 처리가 있으면 구인자의 취소는 처리한 날 + 3일까지 409이고, 그 하루 뒤부터 200이다")
+  void disputableBlocksPosterUntilThreeDaysAfterCheck(int daysAgo, int expected) throws Exception {
+    long worker = worker();
+    LocalDate checkedOn = TODAY.minusDays(daysAgo);
+    long applicationId = accepted(List.of(checkedOn, TODAY.plusDays(5)), worker);
+    WorkScheduleFixture.reportedNoShow(
+        jdbc, applicationId, worker, checkedOn, "SELF", checkedOn.atTime(23, 59, 59));
+    WorkScheduleFixture.pending(jdbc, applicationId, worker, TODAY.plusDays(5));
+
+    cancel(applicationId, poster).andExpect(status().is(expected));
+
+    assertThat(statusOf(applicationId)).isEqualTo(expected == 200 ? "CANCELED" : "ACCEPTED");
+  }
+
   @Test
   @DisplayName("[APP-04] (E-21) DISPUTED 근무가 있는 지원을 작업자와 구인자가 각각 취소하면 둘 다 409 INVALID_STATE다")
   void disputedBlocksBothParties() throws Exception {

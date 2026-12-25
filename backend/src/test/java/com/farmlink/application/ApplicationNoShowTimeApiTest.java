@@ -39,7 +39,7 @@ class ApplicationNoShowTimeApiTest extends SpyBeansIntegrationTestBase {
   private static final Instant AT_0800_00 = Instant.parse("2031-03-31T23:00:00Z");
   private static final Instant AT_0700_00 = Instant.parse("2031-03-31T22:00:00Z");
   private static final String BEFORE_START = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
-  private static final String PAST_DEADLINE = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
+  private static final String PAST_DEADLINE = "마지막 작업일 3일 뒤까지만 노쇼로 처리할 수 있습니다.";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;

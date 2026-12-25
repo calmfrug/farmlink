@@ -154,12 +154,15 @@ class ApplicationDisputeServiceTest {
   }
 
   @Test
-  @DisplayName("[APP-04] 이의 가능 근무를 작업자가 조회하면 disputable true이고, 구인자 조회와 기한이 지난 날은 false다")
+  @DisplayName(
+      "[APP-04] 노쇼로 처리한 날 + 3일이 오늘인 근무를 작업자가 조회하면 disputable true이고, 구인자 조회와 하루 더 지난 근무는 false다")
   void disputableIsTrueOnlyForWorkerWithinDeadline() {
-    when(mapper.findRowById(APPLICATION_ID, TODAY))
-        .thenReturn(row(TODAY.minusDays(3)), row(TODAY.minusDays(3)), row(TODAY.minusDays(4)));
+    when(mapper.findRowById(APPLICATION_ID, TODAY)).thenReturn(row(TODAY.minusDays(6)));
+    List<WorkSchedule> onDeadline = List.of(reportedNoShow(TODAY.minusDays(3).atTime(23, 59, 59)));
+    List<WorkSchedule> pastDeadline =
+        List.of(reportedNoShow(TODAY.minusDays(4).atTime(23, 59, 59)));
     when(mapper.findSchedulesByApplication(APPLICATION_ID))
-        .thenReturn(List.of(schedule(Attendance.NO_SHOW, CheckedBy.POSTER, checkinAt())));
+        .thenReturn(onDeadline, onDeadline, pastDeadline);
 
     List<ScheduleItem> workerView = service.getSchedules(APPLICATION_ID, WORKER_ID);
     List<ScheduleItem> posterView = service.getSchedules(APPLICATION_ID, POSTER_ID);
@@ -204,6 +207,11 @@ class ApplicationDisputeServiceTest {
         checkinAt == null ? null : CheckinType.SELF,
         "123456",
         0);
+  }
+
+  private static WorkSchedule reportedNoShow(LocalDateTime checkedAt) {
+    return schedule(Attendance.NO_SHOW, CheckedBy.POSTER, checkinAt())
+        .withAttendance(Attendance.NO_SHOW, checkedAt, CheckedBy.POSTER);
   }
 
   private static ApplicationRow row(LocalDate lastWorkDate) {

@@ -815,7 +815,9 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     await expand();
 
     expect(
-      screen.getByText('근무 당일에 출근을 신고하면 노쇼 처리에 이의를 제기할 수 있어요.'),
+      screen.getByText(
+        '근무 당일에 출근을 신고하면 노쇼로 처리된 날부터 3일 뒤까지 이의를 제기할 수 있어요.',
+      ),
     ).toBeVisible();
   });
 
