@@ -1,6 +1,7 @@
 package com.farmlink.notification.service;
 
 import com.farmlink.notification.PushProperties;
+import com.farmlink.notification.domain.DueOutboxRow;
 import com.farmlink.notification.domain.NotificationOutboxSendRow;
 import com.farmlink.notification.domain.PushMessage;
 import com.farmlink.notification.domain.PushResult;
@@ -29,9 +30,11 @@ public class PushOutboxSender {
   private static final int BATCH_SIZE = 50;
   private static final int MAX_CONSECUTIVE_FAILURES = 5;
   private static final int MAX_ERROR_LENGTH = 100;
+  private static final int MAX_DEFER_HOURS = 24;
   private static final String TITLE = "farmlink";
   private static final String URL = "/my/notifications";
   private static final String UNKNOWN_RESULT = "결과 미확인";
+  private static final String DEFERRED_TOO_LONG = MAX_DEFER_HOURS + "시간 넘게 미뤄짐";
 
   private final NotificationOutboxMapper outboxMapper;
   private final PushSubscriptionService subscriptionService;
@@ -88,29 +91,29 @@ public class PushOutboxSender {
 
   private void dispatchDueRows(
       LocalDateTime startedAt, ExecutorService workers, Semaphore slots, boolean retries) {
-    long afterId = 0;
+    DueOutboxRow after = null;
     while (acquire(slots, 1, retries)) {
       slots.release();
-      List<Long> ids = outboxMapper.findDuePendingIds(startedAt, afterId, BATCH_SIZE, retries);
-      for (Long id : ids) {
+      List<DueOutboxRow> rows = outboxMapper.findDuePending(startedAt, after, BATCH_SIZE, retries);
+      for (DueOutboxRow row : rows) {
         int needed = retries && isProbing() ? properties.concurrency() : 1;
         if (!acquire(slots, needed, retries)) {
           return;
         }
         workers.execute(() -> {
           try {
-            process(id, startedAt);
+            process(row.id(), startedAt);
           } catch (RuntimeException e) {
-            log.warn("outbox 행 처리 실패 id={} error={}", id, e.getClass().getSimpleName());
+            log.warn("outbox 행 처리 실패 id={} error={}", row.id(), e.getClass().getSimpleName());
           } finally {
             slots.release(needed);
           }
         });
       }
-      if (ids.size() < BATCH_SIZE) {
+      if (rows.size() < BATCH_SIZE) {
         return;
       }
-      afterId = ids.get(ids.size() - 1);
+      after = rows.getLast();
     }
   }
 
@@ -157,7 +160,11 @@ public class PushOutboxSender {
     }
     LocalDateTime pausedAt = pausedUntil(targets);
     if (pausedAt.isAfter(now())) {
-      outboxMapper.defer(id, row.attemptCount(), pausedAt);
+      if (pausedAt.isAfter(row.sendAfter().plusHours(MAX_DEFER_HOURS))) {
+        outboxMapper.markFailed(id, row.attemptCount(), DEFERRED_TOO_LONG);
+      } else {
+        outboxMapper.defer(id, row.attemptCount(), pausedAt);
+      }
       return;
     }
     int attempt = row.attemptCount() + 1;

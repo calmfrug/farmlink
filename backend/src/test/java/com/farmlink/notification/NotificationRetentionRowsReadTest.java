@@ -70,9 +70,7 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
       "[BAT-01] 보관 기간이 지난 발송 기록 5,000건과 PENDING 50건, 남길 기록 1만 건에서 지울 발송 기록 조회는 PENDING 없이 1,000건을 돌려주고 상한까지만 읽는다")
   void expiredOutboxReadsWithinBound() throws Exception {
     MapperQuery query =
-        query(
-            "com.farmlink.notification.mapper.NotificationOutboxMapper"
-                + ".findFinishedIdsCreatedBefore");
+        query("com.farmlink.notification.mapper.NotificationOutboxMapper" + ".findExpiredIds");
     try (Connection connection = dataSource.getConnection()) {
       assertThat(query.rows(connection))
           .hasSize(LIMIT)
@@ -122,7 +120,13 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
 
   private MapperQuery query(String statement) {
     return MapperQuery.of(
-        sqlSessionFactory, statement, Map.of("before", KEPT_FROM, "limit", LIMIT));
+        sqlSessionFactory,
+        statement,
+        Map.of(
+            "before", KEPT_FROM,
+            "finishedBefore", KEPT_FROM,
+            "pendingBefore", KEPT_FROM.minusDays(60),
+            "limit", LIMIT));
   }
 
   private void insertNotifications(int count, LocalDateTime createdAt) {

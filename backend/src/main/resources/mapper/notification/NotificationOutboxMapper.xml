@@ -11,18 +11,18 @@
     </foreach>
   </insert>
 
-  <select id="findDuePendingIds" resultType="long">
-    SELECT id
+  <select id="findDuePending" resultType="com.farmlink.notification.domain.DueOutboxRow">
+    SELECT id, next_attempt_at
     FROM notification_outbox
     WHERE status = 'PENDING'
+      AND retrying = #{retries}
       AND send_after &lt;= #{now}
       AND next_attempt_at &lt;= #{now}
-      AND id &gt; #{afterId}
-      <choose>
-        <when test="retries">AND attempt_count &gt; 0</when>
-        <otherwise>AND attempt_count = 0</otherwise>
-      </choose>
-    ORDER BY id ASC
+      <if test="after != null">
+        AND (next_attempt_at &gt; #{after.nextAttemptAt}
+          OR (next_attempt_at = #{after.nextAttemptAt} AND id &gt; #{after.id}))
+      </if>
+    ORDER BY next_attempt_at ASC, id ASC
     LIMIT #{limit}
   </select>
 
@@ -32,6 +32,7 @@
            o.member_id,
            o.status,
            o.attempt_count,
+           o.send_after,
            n.message AS message,
            m.status AS member_status
     FROM notification_outbox o
@@ -133,19 +134,19 @@
     WHERE id = #{id} AND status = 'FAILED'
   </update>
 
-  <select id="findFinishedIdsCreatedBefore" resultType="long">
+  <select id="findExpiredIds" resultType="long">
     SELECT id
     FROM notification_outbox
-    WHERE created_at &lt; #{before}
-      AND status IN ('SENT', 'SKIPPED', 'FAILED')
+    WHERE created_at &lt; #{finishedBefore}
+      AND (status IN ('SENT', 'SKIPPED', 'FAILED') OR created_at &lt; #{pendingBefore})
     ORDER BY created_at, id
     LIMIT #{limit}
   </select>
 
-  <delete id="deleteFinishedByIds">
+  <delete id="deleteExpiredByIds">
     DELETE o
     FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
     STRAIGHT_JOIN notification_outbox o ON o.id = t.id
-    WHERE o.status IN ('SENT', 'SKIPPED', 'FAILED')
+    WHERE o.status IN ('SENT', 'SKIPPED', 'FAILED') OR o.created_at &lt; #{pendingBefore}
   </delete>
 </mapper>

@@ -10,7 +10,7 @@ import { TableRow } from '@astryxdesign/core/Table';
 import { MetadataList, MetadataListItem } from '@astryxdesign/core/MetadataList';
 import { Text } from '@astryxdesign/core/Text';
 import { useSearchParams } from 'react-router-dom';
-import { useBatchExecutions } from '../../api/hooks/useAdminBatch';
+import { useBatchFailedDates } from '../../api/hooks/useAdminBatch';
 import { useStats, type StatsRow } from '../../api/hooks/useAdminStats';
 import { useCodeFilter, type CodeFilter } from '../../api/hooks/useCodes';
 import { ApiError } from '../../api/client';
@@ -281,9 +281,7 @@ function Dashboard({ regions }: { regions: CodeFilter }) {
   const statsInvalid = periodRule(period.from, period.to) !== null;
   const settlementInvalid = dateRangeRule(period.from, period.to) !== null;
   const stats = useStats(statsParams, !statsInvalid);
-  const batchExecutions = useBatchExecutions({ page: '0', size: '1' });
-  const latestBatch = batchExecutions.data?.content[0];
-  const failedBatch = latestBatch?.status === 'FAILED' ? latestBatch : undefined;
+  const failedDates = useBatchFailedDates().data?.targetDates ?? [];
 
   return (
     <>
@@ -315,10 +313,10 @@ function Dashboard({ regions }: { regions: CodeFilter }) {
           </HStack>
         }
       />
-      {failedBatch !== undefined && (
+      {failedDates.length > 0 && (
         <Banner
           status="warning"
-          title={`${failedBatch.targetDate} 일 배치가 실패했어요. 배치 화면에서 실패한 단계를 확인해 주세요.`}
+          title={`${failedDates.join(', ')} 일 배치가 실패했어요. 배치 화면에서 실패한 단계를 확인해 주세요.`}
           endContent={<Link href="/admin/batch">배치 보기</Link>}
         />
       )}

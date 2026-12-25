@@ -11,6 +11,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.notification.domain.DueOutboxRow;
 import com.farmlink.notification.domain.NotificationOutboxSendRow;
 import com.farmlink.notification.domain.PushResult;
 import com.farmlink.notification.domain.PushTarget;
@@ -57,8 +58,8 @@ class PushOutboxSenderShutdownTest {
   void stopsAfterCurrentRowWhenContextClosedDuringSend() throws InterruptedException {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean())).thenReturn(batch);
+    List<DueOutboxRow> batch = dueRows(50);
+    when(mapper.findDuePending(any(), any(), anyInt(), anyBoolean())).thenReturn(batch);
     stubRow(mapper, subscriptionService, List.of(TARGET));
     CountDownLatch firstSendStarted = new CountDownLatch(1);
     CountDownLatch resumeSend = new CountDownLatch(1);
@@ -104,8 +105,8 @@ class PushOutboxSenderShutdownTest {
   void finishesAllSubscriptionsOfCurrentRowWhenContextClosed() throws InterruptedException {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean())).thenReturn(batch);
+    List<DueOutboxRow> batch = dueRows(50);
+    when(mapper.findDuePending(any(), any(), anyInt(), anyBoolean())).thenReturn(batch);
     PushTarget first = new PushTarget("https://fcm.googleapis.com/fcm/send/two-a", "p", "a");
     PushTarget second = new PushTarget("https://fcm.googleapis.com/fcm/send/two-b", "p", "a");
     stubRow(mapper, subscriptionService, List.of(first, second));
@@ -144,11 +145,11 @@ class PushOutboxSenderShutdownTest {
   void doesNotQueryNextBatchWhenContextClosedOnLastRowOfBatch() throws InterruptedException {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean()))
+    List<DueOutboxRow> batch = dueRows(50);
+    when(mapper.findDuePending(any(), any(), anyInt(), anyBoolean()))
         .thenAnswer(invocation -> {
-          long afterId = invocation.getArgument(1);
-          return afterId == 0 ? batch : List.of();
+          Object after = invocation.getArgument(1);
+          return after == null ? batch : List.of();
         });
     stubRow(mapper, subscriptionService, List.of(TARGET));
     CountDownLatch lastSendStarted = new CountDownLatch(1);
@@ -170,7 +171,7 @@ class PushOutboxSenderShutdownTest {
       context.close();
 
       assertThat(channelCalls).hasValue(50);
-      verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean());
+      verify(mapper, times(1)).findDuePending(any(), any(), anyInt(), anyBoolean());
     } finally {
       context.close();
     }
@@ -182,8 +183,8 @@ class PushOutboxSenderShutdownTest {
   void doesNotQueryNextBatchWhenInterruptedOnLastRowOfBatch() {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    List<Long> ids = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(NOW, 0L, 50, false)).thenReturn(ids);
+    List<DueOutboxRow> ids = dueRows(50);
+    when(mapper.findDuePending(NOW, null, 50, false)).thenReturn(ids);
     stubRow(mapper, subscriptionService, List.of(TARGET));
     AtomicInteger calls = new AtomicInteger();
     PushChannel channel =
@@ -203,8 +204,8 @@ class PushOutboxSenderShutdownTest {
     }
 
     assertThat(calls).hasValue(50);
-    verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean());
-    verify(mapper).findDuePendingIds(NOW, 0L, 50, false);
+    verify(mapper, times(1)).findDuePending(any(), any(), anyInt(), anyBoolean());
+    verify(mapper).findDuePending(NOW, null, 50, false);
   }
 
   @Test
@@ -212,7 +213,7 @@ class PushOutboxSenderShutdownTest {
   void doesNotSendWhenAttemptRecordAffectsNoRows() {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    when(mapper.findDuePendingIds(NOW, 0L, 50, false)).thenReturn(List.of(1L));
+    when(mapper.findDuePending(NOW, null, 50, false)).thenReturn(dueRows(1));
     stubRow(mapper, subscriptionService, List.of(TARGET));
     when(mapper.recordAttempt(anyLong(), anyInt(), any())).thenReturn(0);
     AtomicInteger channelCalls = new AtomicInteger();
@@ -233,6 +234,10 @@ class PushOutboxSenderShutdownTest {
     verify(mapper, never()).markFailed(anyLong(), anyInt(), any());
   }
 
+  private static List<DueOutboxRow> dueRows(int count) {
+    return LongStream.rangeClosed(1, count).mapToObj(id -> new DueOutboxRow(id, NOW)).toList();
+  }
+
   private static void stubRow(
       NotificationOutboxMapper mapper,
       PushSubscriptionService subscriptionService,
@@ -240,7 +245,7 @@ class PushOutboxSenderShutdownTest {
     when(mapper.findSendRow(anyLong(), any()))
         .thenAnswer(invocation ->
             new NotificationOutboxSendRow(
-                invocation.getArgument(0), 1L, 1L, "PENDING", 0, "문구", "ACTIVE"));
+                invocation.getArgument(0), 1L, 1L, "PENDING", 0, NOW, "문구", "ACTIVE"));
     when(mapper.recordAttempt(anyLong(), anyInt(), any())).thenReturn(1);
     when(subscriptionService.isPushEnabled(1L)).thenReturn(true);
     when(subscriptionService.subscriptions(1L)).thenReturn(targets);

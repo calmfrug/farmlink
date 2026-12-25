@@ -82,7 +82,7 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 만든 날짜 + 90일이 targetDate인 알림과 만든 날짜 + 30일이 targetDate인 SENT·SKIPPED·FAILED 발송 기록은 PURGE_NOTIFICATIONS가 지우고, 하루 늦게 만든 행과 오래된 PENDING 발송 기록은 남는다")
+      "[BAT-01] 만든 날짜 + 90일이 targetDate인 알림과 만든 날짜 + 30일이 targetDate인 SENT·SKIPPED·FAILED 발송 기록, 만든 날짜 + 90일이 targetDate인 PENDING 발송 기록은 PURGE_NOTIFICATIONS가 지우고, 하루 늦게 만든 행은 남는다")
   void purgesRowsPastRetention() {
     long expired = notification(NOTIFICATION_EXPIRED);
     long kept = notification(NOTIFICATION_KEPT);
@@ -90,19 +90,20 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
     long skipped = outbox(notification(OUTBOX_KEPT), "SKIPPED", OUTBOX_EXPIRED);
     long failed = outbox(notification(OUTBOX_KEPT), "FAILED", OUTBOX_EXPIRED);
     long recentSent = outbox(notification(OUTBOX_KEPT), "SENT", OUTBOX_KEPT);
-    long pending = outbox(notification(OUTBOX_KEPT), "PENDING", NOTIFICATION_EXPIRED.minusDays(10));
+    long expiredPending = outbox(notification(OUTBOX_KEPT), "PENDING", NOTIFICATION_EXPIRED);
+    long pending = outbox(notification(OUTBOX_KEPT), "PENDING", NOTIFICATION_KEPT);
 
     JobExecution execution = runAndWait();
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
-    assertThat(ids("notification")).contains(kept).doesNotContain(expired).hasSize(6);
+    assertThat(ids("notification")).contains(kept).doesNotContain(expired).hasSize(7);
     assertThat(ids("notification_outbox"))
         .containsExactlyInAnyOrder(recentSent, pending)
-        .doesNotContain(sent, skipped, failed);
+        .doesNotContain(sent, skipped, failed, expiredPending);
     assertThat(step(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
-        .containsEntry("READ_COUNT", 4L)
-        .containsEntry("WRITE_COUNT", 4L);
+        .containsEntry("READ_COUNT", 5L)
+        .containsEntry("WRITE_COUNT", 5L);
   }
 
   @Test

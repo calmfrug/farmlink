@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { api } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
@@ -8,6 +8,7 @@ import { useListQuery } from '../listQuery';
 
 type ExecutionResponse = components['schemas']['BatchExecutionItem'];
 type ExecutionPageResponse = components['schemas']['PageResponseBatchExecutionItem'];
+type FailedDatesResponse = components['schemas']['BatchFailedDates'];
 type BatchRunRequest = components['schemas']['BatchRunRequest'];
 
 export type BatchExecution = ExecutionResponse;
@@ -23,6 +24,13 @@ export function useBatchExecutions(params: AdminListParams) {
       );
       return pageOf(body, (item) => item);
     },
+  });
+}
+
+export function useBatchFailedDates() {
+  return useQuery({
+    queryKey: [...BATCH_KEY, 'failed-dates'],
+    queryFn: () => api<FailedDatesResponse>('/api/admin/batch/failed-dates'),
   });
 }
 

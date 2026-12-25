@@ -99,8 +99,8 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-02] (E-19) 이틀을 건너뛴 뒤 빠진 날짜를 채우면 앞 날짜의 대상은 자동 출근보다 먼저 예고를 받는다")
-  void missingDatesNoticeBeforeAutoAttendance() {
+  @DisplayName("[NOT-02] (E-19) 이틀을 건너뛴 뒤 빠진 날짜를 채우면 앞 날짜의 대상은 하루 뒤라는 예고 대신 자동 출근 결과 알림을 한 건 받는다")
+  void missingDatesNotifyResultInsteadOfLateNotice() {
     long application = accepted(List.of(TARGET.minusDays(3)));
     assertThat(launcher.run(TARGET.minusDays(2))).isNotNull();
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
@@ -108,14 +108,69 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(launcher.runMissing(TARGET)).containsExactly(TARGET.minusDays(1), TARGET);
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
 
-    assertThat(soonNotifications())
+    assertThat(soonNotifications()).isEmpty();
+    assertThat(resultNotifications())
         .singleElement()
-        .satisfies(n -> assertThat(n).containsEntry("application_id", application));
+        .satisfies(n ->
+            assertThat(n)
+                .containsEntry("member_id", poster)
+                .containsEntry("application_id", application)
+                .containsEntry(
+                    "message", "\"사과 수확 일손\" 공고에 처리하지 않은 근무가 있어 자동으로 출근 처리했습니다. 지원자 관리에서 확인하세요."));
     assertThat(pendingScheduleCount(application)).isZero();
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, application))
         .isEqualTo("COMPLETED");
+  }
+
+  @Test
+  @DisplayName("[NOT-02] (E-19) 앞 날짜의 사슬이 예고 전에 실패하면 다음 날짜의 자동 출근이 구인자에게 결과 알림을 한 건 만든다")
+  void autoAttendanceWithoutNoticeNotifiesResult() {
+    long application = accepted(List.of(TARGET.minusDays(3)));
+    doThrow(new IllegalStateException("COMPLETE_POSTS 앞 사슬 실패"))
+        .when(spiedApplicationService())
+        .findAutoAttendTargets(TARGET.minusDays(1));
+    launcher.run(TARGET.minusDays(1));
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+    assertThat(soonNotifications()).isEmpty();
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(pendingScheduleCount(application)).isZero();
+    assertThat(resultNotifications())
+        .singleElement()
+        .satisfies(n -> assertThat(n).containsEntry("application_id", application));
+  }
+
+  @Test
+  @DisplayName("[NOT-02] (E-19) 예고를 받은 지원과 처리하지 않은 근무가 없는 지원은 자동 출근 뒤 결과 알림이 없다")
+  void noticedOrFullyCheckedApplicationsGetNoResult() {
+    long noticed = accepted(List.of(TARGET.minusDays(3)));
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, application_id, dedupe_key,"
+            + " created_at) VALUES (?, 'AUTO_ATTENDANCE_SOON', '예고', ?, ?, ?)",
+        poster,
+        noticed,
+        "AUTO_ATTENDANCE_SOON:" + noticed,
+        TARGET.atTime(9, 0));
+    long worker = worker();
+    long job = job(List.of(TARGET.minusDays(3)));
+    long checked = ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
+    WorkScheduleFixture.attended(jdbc, checked, worker, TARGET.minusDays(3), "POSTER");
+
+    JobExecution execution = runAndWait();
+
+    assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT status FROM job_application WHERE id IN (?, ?)",
+                String.class,
+                noticed,
+                checked))
+        .containsOnly("COMPLETED");
+    assertThat(resultNotifications()).isEmpty();
   }
 
   @Test
@@ -332,6 +387,12 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     return jdbc.queryForList(
         "SELECT member_id, application_id, job_post_id, message, dedupe_key FROM notification"
             + " WHERE type = 'AUTO_ATTENDANCE_SOON'");
+  }
+
+  private List<Map<String, Object>> resultNotifications() {
+    return jdbc.queryForList(
+        "SELECT member_id, application_id, message FROM notification"
+            + " WHERE type = 'AUTO_ATTENDED'");
   }
 
   private int pendingScheduleCount(long applicationId) {

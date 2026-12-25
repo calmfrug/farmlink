@@ -166,6 +166,48 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[BAT-01] 지난 7일 중 그저께가 실패하고 어제가 성공하면 GET /api/admin/batch/failed-dates는 그저께만 주고, 다시 돌려 성공하면 빈 목록이다")
+  void failedDatesShowEarlierFailureUntilRerunCompletes() throws Exception {
+    doThrow(new IllegalStateException("STATS 실패"))
+        .doThrow(new IllegalStateException("STATS 실패"))
+        .doCallRealMethod()
+        .when(dailyBatchTasks)
+        .stats(any());
+    runAndWait(today.minusDays(8));
+    runAndWait(today.minusDays(2));
+    runAndWait(today.minusDays(1));
+
+    failedDates(admin)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.targetDates").value(contains(today.minusDays(2).toString())));
+
+    runAndWait(today.minusDays(2));
+
+    failedDates(admin).andExpect(jsonPath("$.targetDates").isEmpty());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 지난 7일의 첫날이 실패하면 실패한 날짜에 들어가고, 실행한 적이 없으면 빈 목록이다")
+  void failedDatesCoverSevenDays() throws Exception {
+    failedDates(admin).andExpect(status().isOk()).andExpect(jsonPath("$.targetDates").isEmpty());
+    doThrow(new IllegalStateException("STATS 실패")).when(dailyBatchTasks).stats(any());
+
+    runAndWait(today.minusDays(7));
+
+    failedDates(admin)
+        .andExpect(jsonPath("$.targetDates").value(contains(today.minusDays(7).toString())));
+  }
+
+  @Test
+  @DisplayName("[BAT-01] USER로 로그인해 실패한 날짜를 조회하면 403 FORBIDDEN이다")
+  void userCannotReadFailedDates() throws Exception {
+    failedDates(login("batch-user@farm.com"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+  }
+
+  @Test
+  @DisplayName(
       "[BAT-01] 실행이 끝난 뒤 GET /api/admin/batch/executions는 최신순이고 status COMPLETED, endedAt이 있고 steps 이름이 실행 순서다")
   void listsFinishedExecutionsNewestFirst() throws Exception {
     long older = runAndWait(today.minusDays(2));
@@ -295,6 +337,10 @@ class BatchAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.content[0].steps[6].readCount").value(3))
         .andExpect(jsonPath("$.content[0].steps[6].writeCount").value(3))
         .andExpect(jsonPath("$.content[0].steps[0].readCount").value(0));
+  }
+
+  private ResultActions failedDates(MockHttpSession session) throws Exception {
+    return mockMvc.perform(get("/api/admin/batch/failed-dates").session(session));
   }
 
   private long runAndWait(LocalDate targetDate) throws Exception {
