@@ -8,6 +8,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.common.exception.BusinessException;
@@ -16,6 +17,7 @@ import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.file.StoredFile;
 import com.farmlink.common.file.ValidatedFile;
 import com.farmlink.job.domain.JobFileRow;
+import com.farmlink.job.domain.JobFileViewRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
@@ -50,6 +52,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -234,6 +237,37 @@ class JobFileServiceTest {
     order.verify(mapper).deleteFile(FILE_ID);
     verify(memberService, never()).lockForShare(any(), any());
     verify(mapper, never()).findWorkDates(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 공개된 공고의 썸네일은 조회 한 번으로 권한을 확인하고, 가려진 공고일 때만 참여 여부를 더 묻는다")
+  void thumbnailReadsOnce() {
+    when(fileStorage.loadThumbnail("s")).thenReturn(new ByteArrayResource(new byte[] {1}));
+    when(mapper.findFileViewRow(FILE_ID)).thenReturn(fileView(null));
+
+    service.openThumbnail(FILE_ID, 99L, false);
+
+    verify(mapper).findFileViewRow(FILE_ID);
+    verifyNoMoreInteractions(mapper);
+
+    when(mapper.findFileViewRow(FILE_ID)).thenReturn(fileView(NOW));
+    when(mapper.existsBlindedAccess(JOB_ID, 99L)).thenReturn(true);
+
+    service.openThumbnail(FILE_ID, 99L, false);
+
+    verify(mapper).existsBlindedAccess(JOB_ID, 99L);
+  }
+
+  private static JobFileViewRow fileView(LocalDateTime blindedAt) {
+    return new JobFileViewRow(
+        FILE_ID,
+        "s",
+        "image/png",
+        JOB_ID,
+        POSTER_ID,
+        JobStatus.OPEN,
+        MemberStatus.ACTIVE,
+        blindedAt);
   }
 
   @Test

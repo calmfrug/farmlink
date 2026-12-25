@@ -4,6 +4,7 @@ import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
+import com.farmlink.job.domain.JobFileViewRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobScanEndRow;
@@ -164,7 +165,7 @@ public interface JobMapper {
 
   JobFileRow findFileOfJob(@Param("jobPostId") Long jobPostId, @Param("fileId") Long fileId);
 
-  JobFileRow findFileRow(@Param("fileId") Long fileId);
+  JobFileViewRow findFileViewRow(@Param("fileId") Long fileId);
 
   int deleteFile(@Param("fileId") Long fileId);
 

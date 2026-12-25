@@ -18,7 +18,11 @@ import org.springframework.web.context.request.WebRequest;
 @RestController
 public class JobFileController {
 
-  private static final String CACHE_CONTROL = "private, no-cache";
+  private static final String FILE_CACHE = "private, no-cache";
+  private static final String THUMBNAIL_CACHE = "private, max-age=300";
+  private static final String PROXY_DELIVERY = "X-Photo-Accel";
+  private static final String ACCEL_REDIRECT = "X-Accel-Redirect";
+  private static final String PROXY_PHOTO_PATH = "/internal/photos/";
 
   private final JobService jobService;
 
@@ -29,13 +33,17 @@ public class JobFileController {
   @GetMapping("/api/files/{fileId:\\d+}")
   ResponseEntity<Resource> get(
       @PathVariable Long fileId, @AuthenticationPrincipal LoginMember login, WebRequest request) {
-    return response(jobService.openFile(fileId, viewerId(login), isAdmin(login)), request);
+    return response(
+        jobService.openFile(fileId, viewerId(login), isAdmin(login)), FILE_CACHE, request);
   }
 
   @GetMapping("/api/files/{fileId:\\d+}/thumbnail")
   ResponseEntity<Resource> getThumbnail(
       @PathVariable Long fileId, @AuthenticationPrincipal LoginMember login, WebRequest request) {
-    return response(jobService.openThumbnail(fileId, viewerId(login), isAdmin(login)), request);
+    return response(
+        jobService.openThumbnail(fileId, viewerId(login), isAdmin(login)),
+        THUMBNAIL_CACHE,
+        request);
   }
 
   private static Long viewerId(LoginMember login) {
@@ -46,17 +54,23 @@ public class JobFileController {
     return login != null && "ADMIN".equals(login.memberType());
   }
 
-  private static ResponseEntity<Resource> response(JobFileContent file, WebRequest request) {
+  private static ResponseEntity<Resource> response(
+      JobFileContent file, String cacheControl, WebRequest request) {
     if (request.checkNotModified(file.etag())) {
       close(file.resource());
       return ResponseEntity.status(HttpStatus.NOT_MODIFIED)
-          .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
+          .header(HttpHeaders.CACHE_CONTROL, cacheControl)
           .build();
     }
-    return ResponseEntity.ok()
-        .header(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL)
-        .contentType(MediaType.parseMediaType(file.contentType()))
-        .body(file.resource());
+    ResponseEntity.BodyBuilder ok =
+        ResponseEntity.ok()
+            .header(HttpHeaders.CACHE_CONTROL, cacheControl)
+            .contentType(MediaType.parseMediaType(file.contentType()));
+    if (request.getHeader(PROXY_DELIVERY) != null) {
+      close(file.resource());
+      return ok.header(ACCEL_REDIRECT, PROXY_PHOTO_PATH + file.storedFileName()).build();
+    }
+    return ok.body(file.resource());
   }
 
   private static void close(Resource resource) {

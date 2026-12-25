@@ -23,6 +23,7 @@ import com.farmlink.job.domain.JobCursor;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobDistanceCursor;
 import com.farmlink.job.domain.JobFileRow;
+import com.farmlink.job.domain.JobFileViewRow;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobScanEndRow;
@@ -810,33 +811,31 @@ public class JobService {
     eventPublisher.publishEvent(new JobFilesDeletedEvent(storedNames));
   }
 
-  @Transactional(readOnly = true)
   public JobFileContent openFile(Long fileId, Long viewerId, boolean admin) {
-    JobFileRow file = viewableFile(fileId, viewerId, admin);
+    JobFileViewRow file = viewableFile(fileId, new Viewer(viewerId, admin));
     return openContent(file, fileStorage.load(file.storedName()));
   }
 
-  @Transactional(readOnly = true)
   public JobFileContent openThumbnail(Long fileId, Long viewerId, boolean admin) {
-    JobFileRow file = viewableFile(fileId, viewerId, admin);
+    JobFileViewRow file = viewableFile(fileId, new Viewer(viewerId, admin));
     return openContent(file, fileStorage.loadThumbnail(file.storedName()));
   }
 
-  private JobFileRow viewableFile(Long fileId, Long viewerId, boolean admin) {
-    JobFileRow file = mapper.findFileRow(fileId);
-    if (file == null) {
+  private JobFileViewRow viewableFile(Long fileId, Viewer viewer) {
+    JobFileViewRow file = mapper.findFileViewRow(fileId);
+    if (file == null || !viewable(file, viewer)) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
-    requireViewable(file.jobPostId(), new Viewer(viewerId, admin));
     return file;
   }
 
-  private JobFileContent openContent(JobFileRow file, Resource resource) {
+  private JobFileContent openContent(JobFileViewRow file, Resource resource) {
     try {
       long length = resource.contentLength();
       InputStream stream = resource.getInputStream();
       String etag = "\"" + file.id() + "-" + length + "\"";
-      return new JobFileContent(new InputStreamResource(stream), file.contentType(), etag);
+      return new JobFileContent(
+          new InputStreamResource(stream), resource.getFilename(), file.contentType(), etag);
     } catch (NoSuchFileException | FileNotFoundException e) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     } catch (IOException e) {
@@ -879,15 +878,35 @@ public class JobService {
   }
 
   private boolean viewable(JobViewRow row, Viewer viewer) {
-    if (viewer.admin() || viewer.isMember(row.posterId())) {
+    return viewable(
+        row.id(), row.posterId(), row.status(), row.posterStatus(), row.blindedAt(), viewer);
+  }
+
+  private boolean viewable(JobFileViewRow row, Viewer viewer) {
+    return viewable(
+        row.jobPostId(),
+        row.posterId(),
+        row.jobStatus(),
+        row.posterStatus(),
+        row.blindedAt(),
+        viewer);
+  }
+
+  private boolean viewable(
+      Long jobId,
+      Long posterId,
+      JobStatus status,
+      MemberStatus posterStatus,
+      LocalDateTime blindedAt,
+      Viewer viewer) {
+    if (viewer.admin() || viewer.isMember(posterId)) {
       return true;
     }
-    boolean publicStatus = row.status() != JobStatus.HIDDEN;
-    if (!publicStatus || row.posterStatus() != MemberStatus.ACTIVE) {
+    if (status == JobStatus.HIDDEN || posterStatus != MemberStatus.ACTIVE) {
       return false;
     }
-    return row.blindedAt() == null
-        || (viewer.memberId() != null && mapper.existsBlindedAccess(row.id(), viewer.memberId()));
+    return blindedAt == null
+        || (viewer.memberId() != null && mapper.existsBlindedAccess(jobId, viewer.memberId()));
   }
 
   private void requireActivePoster(Long posterId) {

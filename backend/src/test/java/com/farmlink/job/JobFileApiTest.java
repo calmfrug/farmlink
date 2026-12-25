@@ -18,6 +18,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.job.dto.JobInputRules;
+import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -334,7 +335,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-02] 썸네일 200 응답은 private, no-cache와 썸네일 바이트 수 ETag를 보낸다")
+  @DisplayName("[JOB-02] 썸네일 200 응답은 private, max-age=300과 썸네일 바이트 수 ETag를 보낸다")
   void thumbnailResponseHasCacheHeadersAndEtag() throws Exception {
     long id = job("OPEN");
     long fileId = storedPngWithThumbnail(id);
@@ -343,7 +344,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/files/{id}/thumbnail", fileId))
         .andExpect(status().isOk())
-        .andExpect(header().string("Cache-Control", "private, no-cache"))
+        .andExpect(header().string("Cache-Control", "private, max-age=300"))
         .andExpect(header().string("ETag", etag))
         .andExpect(header().doesNotExist("Expires"))
         .andExpect(header().doesNotExist("Pragma"));
@@ -380,7 +381,7 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/files/{id}/thumbnail", fileId).header("If-None-Match", etag))
         .andExpect(status().isNotModified())
-        .andExpect(header().string("Cache-Control", "private, no-cache"))
+        .andExpect(header().string("Cache-Control", "private, max-age=300"))
         .andExpect(header().string("ETag", etag))
         .andExpect(content().string(""));
   }
@@ -536,6 +537,89 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
 
     assertThat(closed.get()).isTrue();
     assertSingleCacheHeaders(result, etag);
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-02] nginx가 X-Photo-Accel을 보낸 사진 요청은 본문 없이 X-Accel-Redirect로 저장 이름을 주고 연 스트림을 닫는다")
+  void proxiedFileIsHandedToNginx() throws Exception {
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    String etag = "\"" + fileId + "-" + ImageBytes.PNG.length + "\"";
+    AtomicBoolean closed = new AtomicBoolean(false);
+    wrapLoadedResourceInClosable(id, closed);
+
+    MvcResult result =
+        mockMvc
+            .perform(get("/api/files/{id}", fileId).header("X-Photo-Accel", "on"))
+            .andExpect(status().isOk())
+            .andExpect(header().string("X-Accel-Redirect", "/internal/photos/" + storedNameOf(id)))
+            .andExpect(header().string("Content-Type", "image/png"))
+            .andExpect(content().string(""))
+            .andReturn();
+
+    assertSingleCacheHeaders(result, etag);
+    assertThat(closed.get()).isTrue();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] nginx를 거친 썸네일 요청은 썸네일 이름을, 썸네일이 없으면 원본 이름을 X-Accel-Redirect로 준다")
+  void proxiedThumbnailIsHandedToNginx() throws Exception {
+    long id = job("OPEN");
+    long withThumbnail = storedPngWithThumbnail(id);
+    String thumbnailName = storedNameOf(id) + "-thumb";
+    long otherId = job("OPEN");
+    long withoutThumbnail = storedPng(otherId);
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", withThumbnail).header("X-Photo-Accel", "on"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("X-Accel-Redirect", "/internal/photos/" + thumbnailName))
+        .andExpect(header().string("Cache-Control", "private, max-age=300"));
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", withoutThumbnail).header("X-Photo-Accel", "on"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header().string("X-Accel-Redirect", "/internal/photos/" + storedNameOf(otherId)));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] nginx를 거쳐도 볼 수 없는 공고의 사진은 404이고 ETag가 맞으면 304이며 둘 다 X-Accel-Redirect가 없다")
+  void proxiedRequestKeepsPermissionAndEtag() throws Exception {
+    long hidden = storedPng(job("HIDDEN"));
+    long open = storedPng(job("OPEN"));
+    String etag = "\"" + open + "-" + ImageBytes.PNG.length + "\"";
+
+    mockMvc
+        .perform(get("/api/files/{id}", hidden).header("X-Photo-Accel", "on"))
+        .andExpect(status().isNotFound())
+        .andExpect(header().doesNotExist("X-Accel-Redirect"));
+    mockMvc
+        .perform(
+            get("/api/files/{id}", open)
+                .header("X-Photo-Accel", "on")
+                .header("If-None-Match", etag))
+        .andExpect(status().isNotModified())
+        .andExpect(header().doesNotExist("X-Accel-Redirect"));
+  }
+
+  @Test
+  @DisplayName("[JOB-02] (E-33) 가려진 공고의 사진은 그 공고에 진행 중 지원이 있는 회원만 200이고 다른 회원과 비로그인은 404다")
+  void blindedFileIsOnlyForParticipants() throws Exception {
+    job("OPEN");
+    long id = job("OPEN");
+    long fileId = storedPng(id);
+    jdbc.update("UPDATE job_post SET blinded_at = ? WHERE id = ?", created(), id);
+    long applicantId = MemberFixture.insert(jdbc, encoder, "applicant@farm.com", "USER", "ACTIVE");
+    ApplicationFixture.insert(jdbc, id, applicantId, "APPLIED");
+
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).session(login("applicant@farm.com")))
+        .andExpect(status().isOk());
+    mockMvc
+        .perform(get("/api/files/{id}/thumbnail", fileId).session(other))
+        .andExpect(status().isNotFound());
+    mockMvc.perform(get("/api/files/{id}/thumbnail", fileId)).andExpect(status().isNotFound());
   }
 
   @Test
