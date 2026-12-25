@@ -1,0 +1,288 @@
+package com.farmlink.deploy;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.GZIPOutputStream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class BackupScriptTest {
+
+  private static final Path DEPLOY = Path.of("..", "deploy").toAbsolutePath().normalize();
+  private static final String FAKE_DOCKER =
+      """
+      #!/usr/bin/env bash
+      args="$*"
+      echo "${args#*docker-compose.prod.yml }" >> "$FAKE_LOG"
+      case "$args" in
+        *information_schema*) echo "${FAKE_TABLES:-0}" ;;
+        *mysqldump*)
+          echo "dump"
+          while [ -n "${FAKE_HOLD:-}" ] && [ ! -e "$FAKE_HOLD" ]; do sleep 0.05; done ;;
+        *"--wait backend"*) [ ! -e "$BACKUP_DIR/.partial" ] || echo "partial left" >> "$FAKE_LOG" ;;
+        *"czf -"*) [ -n "${FAKE_BROKEN:-}" ] && echo "photos" || echo "photos" | gzip ;;
+        *"exec mysql "* | *"xzf -"*) cat > /dev/null ;;
+      esac
+      [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]]
+      """;
+
+  @TempDir private Path temp;
+  private Path bin;
+  private Path log;
+  private Path backups;
+
+  @BeforeEach
+  void setUp() throws IOException {
+    bin = Files.createDirectory(temp.resolve("bin"));
+    log = Files.createFile(temp.resolve("docker.log"));
+    backups = Files.createDirectory(temp.resolve("backups"));
+    fakeCommand("docker", FAKE_DOCKER);
+    fakeCommand("flock", "#!/usr/bin/env bash\nexit \"${FAKE_LOCKED:-0}\"\n");
+  }
+
+  @Test
+  @DisplayName("백업하면 날짜가 붙은 폴더에 DB와 사진이 남고 멈춘 backend를 다시 띄운다")
+  void backupKeepsBothFilesAndStartsBackend() throws Exception {
+    assertThat(backup(Map.of())).isZero();
+
+    List<Path> saved = savedBackups();
+    assertThat(saved).hasSize(1);
+    assertThat(saved.getFirst().getFileName().toString()).matches("\\d{8}-\\d{6}");
+    assertThat(unzip(saved.getFirst().resolve("db.sql.gz"))).isEqualTo("dump\n");
+    assertThat(unzip(saved.getFirst().resolve("uploads.tar.gz"))).isEqualTo("photos\n");
+    List<String> calls = Files.readAllLines(log);
+    assertThat(calls.getFirst()).isEqualTo("stop backend");
+    assertThat(calls.getLast())
+        .isEqualTo("up -d --no-build --no-deps --no-recreate --wait backend");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"stop backend", "mysqldump", "czf -"})
+  @DisplayName("백업이 도중에 실패하면 0이 아닌 값으로 끝나고 지난 백업이 남으며 backend를 다시 띄운다")
+  void failedBackupKeepsPreviousBackup(String failing) throws Exception {
+    Path previous = previousBackup("20261224-041700");
+
+    assertThat(backup(Map.of("FAKE_FAIL", failing, "BACKUP_KEEP", "1"))).isNotZero();
+
+    assertThat(savedBackups()).containsExactly(previous);
+    assertThat(previous.resolve("db.sql.gz")).hasContent("previous");
+    assertThat(backups.resolve(".partial")).doesNotExist();
+    assertThat(Files.readAllLines(log).getLast()).startsWith("up -d").endsWith("backend");
+  }
+
+  @Test
+  @DisplayName("사진 백업이 깨졌으면 0으로 끝난 명령의 결과라도 이름을 붙이지 않고 지난 백업을 남긴다")
+  void brokenArchiveIsNotKept() throws Exception {
+    Path previous = previousBackup("20261224-041700");
+
+    assertThat(backup(Map.of("FAKE_BROKEN", "1", "BACKUP_KEEP", "1"))).isNotZero();
+
+    assertThat(savedBackups()).containsExactly(previous);
+  }
+
+  @Test
+  @DisplayName("백업 도중 종료 신호를 받으면 143으로 끝나고 지난 백업이 남으며 backend를 다시 띄운다")
+  void terminatedBackupStartsBackend() throws Exception {
+    Path previous = previousBackup("20261224-041700");
+    Path release = temp.resolve("release");
+    Process process =
+        start(Map.of("FAKE_HOLD", release.toString()), DEPLOY.resolve("backup.sh").toString());
+    while (process.isAlive() && !Files.readString(log).contains("mysqldump")) {
+      Thread.sleep(20);
+    }
+
+    process.destroy();
+    Files.createFile(release);
+
+    assertThat(process.waitFor()).isEqualTo(143);
+    assertThat(savedBackups()).containsExactly(previous);
+    assertThat(Files.readAllLines(log).reversed())
+        .startsWith("up -d --no-build --no-deps --no-recreate --wait backend", "stop backend");
+  }
+
+  @Test
+  @DisplayName("서버 시계가 뒤로 가서 새 백업이 가장 오래된 이름이 돼도 새 백업은 지우지 않는다")
+  void newBackupSurvivesClockChange() throws Exception {
+    Path later = previousBackup("20991231-000000");
+
+    assertThat(backup(Map.of("BACKUP_KEEP", "1"))).isZero();
+
+    assertThat(savedBackups()).hasSize(2).contains(later);
+  }
+
+  @Test
+  @DisplayName("백업 위치가 상대경로면 backend를 건드리지 않고 실패한다")
+  void relativeDirectoryIsRejected() throws Exception {
+    assertThat(backup(Map.of("BACKUP_DIR", "relative-backup"))).isNotZero();
+
+    assertThat(log).isEmptyFile();
+    assertThat(DEPLOY.resolveSibling("relative-backup")).doesNotExist();
+  }
+
+  @Test
+  @DisplayName("backend가 다시 뜨지 않으면 새 백업은 남기고 0이 아닌 값으로 끝난다")
+  void backendStartFailureIsReported() throws Exception {
+    assertThat(backup(Map.of("FAKE_FAIL", "--wait backend"))).isNotZero();
+
+    assertThat(savedBackups()).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("성공하면 최근 백업만 정한 개수만큼 남기고 다른 이름의 파일은 지우지 않는다")
+  void oldBackupsAreRemovedAfterSuccess() throws Exception {
+    previousBackup("20261221-041700");
+    previousBackup("20261222-041700");
+    Path kept = previousBackup("20261223-041700");
+    Path renamed = previousBackup("20261220-041700-keep");
+    Path other = Files.writeString(backups.resolve("db.sql.gz"), "other");
+
+    assertThat(backup(Map.of("BACKUP_KEEP", "2"))).isZero();
+
+    assertThat(savedBackups()).hasSize(3).contains(kept, renamed);
+    assertThat(other).exists();
+  }
+
+  @Test
+  @DisplayName("다른 백업이 돌고 있으면 backend를 건드리지 않고 실패한다")
+  void concurrentBackupIsRejected() throws Exception {
+    assertThat(backup(Map.of("FAKE_LOCKED", "1"))).isNotZero();
+
+    assertThat(log).isEmptyFile();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0", "-1", "all"})
+  @DisplayName("남길 개수가 1 이상의 정수가 아니면 backend를 건드리지 않고 실패한다")
+  void invalidKeepIsRejected(String keep) throws Exception {
+    assertThat(backup(Map.of("BACKUP_KEEP", keep))).isNotZero();
+
+    assertThat(log).isEmptyFile();
+  }
+
+  @Test
+  @DisplayName("복구는 backend를 멈추고 DB와 사진을 차례로 되살린 뒤 backend와 nginx를 띄운다")
+  void restoreRunsInOrder() throws Exception {
+    assertThat(restore(validBackup(), Map.of())).isZero();
+
+    List<String> calls = Files.readAllLines(log);
+    assertThat(calls).hasSize(6);
+    assertThat(calls.get(0)).isEqualTo("up -d --no-build --no-recreate --wait mysql");
+    assertThat(calls.get(1)).contains("information_schema");
+    assertThat(calls.get(2)).isEqualTo("stop backend");
+    assertThat(calls.get(3)).contains("exec mysql -uroot");
+    assertThat(calls.get(4)).contains("xzf -");
+    assertThat(calls.get(5)).isEqualTo("up -d --no-build --no-deps --wait backend nginx");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"exec mysql -uroot \"$MYSQL_DATABASE\"", "xzf -"})
+  @DisplayName("복구가 도중에 실패하면 0이 아닌 값으로 끝나고 backend를 띄우지 않는다")
+  void failedRestoreDoesNotStartBackend(String failing) throws Exception {
+    assertThat(restore(validBackup(), Map.of("FAKE_FAIL", failing))).isNotZero();
+
+    assertThat(Files.readAllLines(log).getLast()).contains(failing);
+  }
+
+  @Test
+  @DisplayName("DB에 테이블이 있으면 backend를 멈추지 않고 복구를 거절한다")
+  void restoreRejectsNonEmptyDatabase() throws Exception {
+    assertThat(restore(validBackup(), Map.of("FAKE_TABLES", "31"))).isNotZero();
+
+    assertThat(Files.readAllLines(log).getLast()).contains("information_schema");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"db.sql.gz", "uploads.tar.gz"})
+  @DisplayName("백업 파일이 깨졌으면 아무 컨테이너도 건드리지 않고 복구를 거절한다")
+  void restoreRejectsBrokenBackup(String broken) throws Exception {
+    Path backup = validBackup();
+    Files.writeString(backup.resolve(broken), "broken");
+
+    assertThat(restore(backup, Map.of())).isNotZero();
+
+    assertThat(log).isEmptyFile();
+  }
+
+  @Test
+  @DisplayName("백업 폴더가 없으면 아무 컨테이너도 건드리지 않고 이유를 알린다")
+  void restoreRejectsMissingBackup() throws Exception {
+    assertThat(restore(backups.resolve("none/missing"), Map.of())).isNotZero();
+
+    assertThat(log).isEmptyFile();
+    assertThat(temp.resolve("output.txt")).content().contains("백업 폴더가 없다");
+  }
+
+  private int backup(Map<String, String> env) throws Exception {
+    return run(env, DEPLOY.resolve("backup.sh").toString());
+  }
+
+  private int restore(Path backup, Map<String, String> env) throws Exception {
+    return run(env, DEPLOY.resolve("restore.sh").toString(), backup.toString());
+  }
+
+  private int run(Map<String, String> env, String... command) throws Exception {
+    return start(env, command).waitFor();
+  }
+
+  private Process start(Map<String, String> env, String... command) throws IOException {
+    ProcessBuilder builder =
+        new ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .redirectOutput(temp.resolve("output.txt").toFile());
+    builder.environment().put("PATH", bin + ":" + System.getenv("PATH"));
+    builder.environment().put("FAKE_LOG", log.toString());
+    builder.environment().put("BACKUP_DIR", backups.toString());
+    builder.environment().putAll(env);
+    return builder.start();
+  }
+
+  private void fakeCommand(String name, String script) throws IOException {
+    assertThat(Files.writeString(bin.resolve(name), script).toFile().setExecutable(true)).isTrue();
+  }
+
+  private Path previousBackup(String name) throws IOException {
+    Path directory = Files.createDirectory(backups.resolve(name));
+    Files.writeString(directory.resolve("db.sql.gz"), "previous");
+    return directory;
+  }
+
+  private Path validBackup() throws IOException {
+    Path directory = Files.createDirectory(backups.resolve("20261224-041700"));
+    for (String name : List.of("db.sql.gz", "uploads.tar.gz")) {
+      try (GZIPOutputStream out =
+          new GZIPOutputStream(Files.newOutputStream(directory.resolve(name)))) {
+        out.write("data".getBytes());
+      }
+    }
+    return directory;
+  }
+
+  private List<Path> savedBackups() throws IOException {
+    try (Stream<Path> paths = Files.list(backups)) {
+      return paths
+          .filter(Files::isDirectory)
+          .filter(path -> !path.getFileName().toString().startsWith("."))
+          .sorted()
+          .toList();
+    }
+  }
+
+  private static String unzip(Path file) throws IOException {
+    try (GZIPInputStream in =
+        new GZIPInputStream(new ByteArrayInputStream(Files.readAllBytes(file)))) {
+      return new String(in.readAllBytes());
+    }
+  }
+}

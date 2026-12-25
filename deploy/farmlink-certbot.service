@@ -1,0 +1,9 @@
+# 인증서 갱신. farmlink-certbot.timer가 부른다. @REPO@는 설치할 때 저장소 절대경로로 바꾼다(public-docs/DEPLOY.md).
+[Unit]
+Description=farmlink certificate renewal
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/certbot renew --quiet --webroot -w @REPO@/deploy/acme

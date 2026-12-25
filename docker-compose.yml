@@ -1,8 +1,10 @@
 services:
   mysql:
-    image: mysql:8.4
+    image: mysql:8.4.13
     restart: unless-stopped
     command:
+      # 기본값은 30일 보관이다. 복제가 없고 백업은 mysqldump라 읽는 곳이 없다.
+      - --skip-log-bin
       - --default-time-zone=+09:00
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
