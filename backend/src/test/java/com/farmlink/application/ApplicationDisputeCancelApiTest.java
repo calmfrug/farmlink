@@ -23,6 +23,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -213,6 +215,29 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     assertThat(schedules(reported))
         .singleElement()
         .satisfies(s -> assertThat(s).containsEntry("attendance", "PENDING"));
+  }
+
+  @ParameterizedTest
+  @CsvSource({"true, ATTENDANCE_UNCHECKED", "false, INVALID_STATE"})
+  @DisplayName(
+      "[JOB-05] (E-16, E-21) 미처리 신고가 있는 지원과 이의 가능 근무가 있는 지원이 함께 있는 공고를 취소하면 id가 작은 지원의 오류로 409다")
+  void jobCancelReturnsErrorOfSmallestApplication(boolean reportedFirst, String code)
+      throws Exception {
+    long firstWorker = worker();
+    long first = accepted(List.of(TODAY), firstWorker);
+    long jobId = jobIdOf(first);
+    long secondWorker = worker();
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", jobId);
+    long second = ApplicationFixture.insert(jdbc, jobId, secondWorker, "ACCEPTED");
+    if (reportedFirst) {
+      WorkScheduleFixture.reportedPending(jdbc, first, firstWorker, TODAY, "SELF");
+      WorkScheduleFixture.reportedNoShow(jdbc, second, secondWorker, TODAY, "SELF");
+    } else {
+      WorkScheduleFixture.reportedNoShow(jdbc, first, firstWorker, TODAY, "SELF");
+      WorkScheduleFixture.reportedPending(jdbc, second, secondWorker, TODAY, "SELF");
+    }
+
+    cancelJob(jobId).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value(code));
   }
 
   @Test

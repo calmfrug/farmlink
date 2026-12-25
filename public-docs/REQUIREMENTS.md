@@ -210,7 +210,7 @@ COMPLETED, CANCELED, HIDDEN에서 나가는 전이는 없다. HIDDEN은 끝 상�
 
 REJECTED, CANCELED, COMPLETED, NO_SHOW는 끝 상태다. COMPLETED·NO_SHOW가 되는 시각을 `finished_at`에 남긴다.
 
-HIDDEN 공고에는 진행 중(APPLIED·ACCEPTED) 지원이 없다. 내릴 때 진행 중 지원을 모두 취소하고(E-16), 지원은 OPEN 공고에만 들어오기 때문이다.
+HIDDEN 공고에는 APPLIED 지원이 없다. ACCEPTED 지원은 내릴 때 노쇼 이의가 걸렸거나 오늘 코드 없이 출근을 신고한 근무가 있어 남긴 지원뿐이다. 내릴 때 나머지 진행 중 지원을 모두 취소하고(E-16), 지원은 OPEN 공고에만 들어오기 때문이다.
 
 ### 4.3 근무 (`work_schedule.attendance`)
 | 값 | 이름 |

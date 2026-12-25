@@ -90,7 +90,7 @@ function byCode(
       );
     case 'ATTENDANCE_UNCHECKED':
       return view(
-        '출근을 처리하지 않은 근무가 있어 취소할 수 없어요. 출근이나 노쇼 처리가 끝난 뒤 다시 취소해 주세요.',
+        '출근을 처리하지 않은 근무가 있어 취소할 수 없어요. 출근으로 처리한 뒤 취소해 주세요. 노쇼로 처리하면 이의 기한까지 취소할 수 없어요.',
         'toast',
       );
     case 'PHOTO_QUOTA':
