@@ -67,7 +67,7 @@ nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크�
 - 변경 요청은 `XSRF-TOKEN` 쿠키의 값을 `X-XSRF-TOKEN` 헤더로 보내야 한다.
 - 로그인한 요청마다 회원 상태를 DB에서 확인한다. 정지된 회원의 요청은 다음 요청부터 막힌다.
 - 비밀번호는 BCrypt로 해시한다. 연속으로 실패하면 로그인을 잠근다.
-- 전화번호는 AES-256-GCM으로 암호화해 저장한다. 값에 키 버전을 적어 키를 바꿀 수 있다.
+- 전화번호와 관리자 인증 앱의 비밀값은 AES-256-GCM으로 암호화해 저장한다. 값에 키 버전을 적어 키를 바꿀 수 있다.
 - 로그인 실패는 정규화한 이메일과 IP의 짝마다 backend 메모리에서 센다. 회원 행을 잠그지 않아 없는 이메일이나 다른 IP의 대입이 회원의 로그인을 막지 못한다. backend를 다시 띄우면 센 횟수와 잠금이 사라진다.
 - 비밀번호가 바뀌면 `member.credential_version`을 1 올린다. 세션에 담은 값과 다르면 그 세션의 요청은 401이라, 다른 기기에 남은 세션이 끊긴다.
 - 비밀번호 해시는 트랜잭션 밖에서 동시에 두 개까지만 계산한다. 계산하는 동안 DB 커넥션과 행 잠금을 쥐지 않는다. 계산하는 사이 비밀번호가 바뀌었으면 409 CONFLICT_RETRY다. 잰 결과는 [로그인이 몰릴 때](perf/login-storm.md)에 있다.
@@ -269,7 +269,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 날씨 한 실행 격자 상한 | `farmlink.weather.max-grids` = 1000 | `WeatherService#collect` (REQUIREMENTS E-37) |
 | 날씨 연속 실패 상한 | 5번. 넘으면 그 실행에서 더 부르지 않는다 | `WeatherService#collect` |
 | 날씨 예보 클라이언트 | prod만 `KmaForecastClient`, local·demo·e2e·test는 `FakeForecastClient`이고 `farmlink.weather.service-key`는 `fake`다 | 프로필별 빈 |
-| 전화번호 암호화 (PRV-01) | AES-256-GCM, IV 12바이트(값마다 `SecureRandom`), 태그 128비트. 저장 형식 `v{버전}:{base64(IV + 암호문 + 태그)}`. 키 목록 `farmlink.privacy.keys` ← 환경 변수 `PRIVACY_ENCRYPTION_KEYS`(`버전=base64(32바이트)`를 쉼표로 이은 목록, 예 `1=...,2=...`), 활성 버전 `farmlink.privacy.active-key-version` ← `PRIVACY_ACTIVE_KEY_VERSION`. 활성 버전의 키가 목록에 없거나 키 길이가 32바이트가 아니면 기동이 실패한다. 재암호화 한 번의 건수 1,000 | Spring(`PhoneCipher`, `common/privacy`) |
+| 전화번호와 관리자 인증 비밀값 암호화 (PRV-01, MEM-13) | AES-256-GCM, IV 12바이트(값마다 `SecureRandom`), 태그 128비트. 저장 형식 `v{버전}:{base64(IV + 암호문 + 태그)}`. 키 목록 `farmlink.privacy.keys` ← 환경 변수 `PRIVACY_ENCRYPTION_KEYS`(`버전=base64(32바이트)`를 쉼표로 이은 목록, 예 `1=...,2=...`), 활성 버전 `farmlink.privacy.active-key-version` ← `PRIVACY_ACTIVE_KEY_VERSION`. 활성 버전의 키가 목록에 없거나 키 길이가 32바이트가 아니면 기동이 실패한다. 전화번호는 일 배치가 한 번에 1,000건씩, 인증 비밀값은 그 관리자의 로그인이 활성 버전으로 옮긴다 | Spring(`PhoneCipher`, `OtpSecretCipher`, `common/privacy`) |
 | 탈퇴 회원 파기 (PRV-04) | 보관 30일 = REQUIREMENTS 6절 "탈퇴 회원 보관 기간". 파기 대상 목록은 REQUIREMENTS E-39 | Spring(`PURGE_WITHDRAWN`) |
 | 알림·발송 기록 보관 (BAT-01) | 알림 90일 = REQUIREMENTS 6절 "알림 보관 기간"(`NotificationService.NOTIFICATION_RETENTION_DAYS`), SENT·SKIPPED·FAILED 발송 기록 30일 = "발송 기록 보관 기간"(`OUTBOX_RETENTION_DAYS`). 한 트랜잭션에 1,000행(`DailyJobConfig.PURGE_NOTIFICATIONS_CHUNK_ROWS`) | Spring(`PURGE_NOTIFICATIONS`) |
 | 시간대 | JVM `-Duser.timezone=Asia/Seoul`(컨테이너, 테스트, bootRun), MySQL `--default-time-zone=+09:00`, Jackson Asia/Seoul, JDBC `connectionTimeZone=Asia/Seoul`(환경 변수 `DB_URL`). 테스트 MySQL도 compose와 같은 문자셋(utf8mb4)·정렬(utf8mb4_0900_ai_ci)·시간대 | JVM, MySQL |

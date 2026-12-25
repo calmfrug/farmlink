@@ -103,6 +103,22 @@ class PasswordAttemptLimiterTest {
   }
 
   @Test
+  @DisplayName("[MEM-13] 인증번호 상태는 그 회원 id의 실패 횟수만 주고, 잠기면 0과 해제 시각이며 잠금 시간이 지나면 0과 null이다")
+  void otpStatusOfMember() {
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES - 1; i++) {
+      limiter.record(Kind.OTP, "7", null, false);
+    }
+    assertThat(limiter.otpStatus(7L)).isEqualTo(new LockStatus(4, null));
+    assertThat(limiter.otpStatus(8L)).isEqualTo(new LockStatus(0, null));
+
+    limiter.record(Kind.OTP, "7", null, false);
+
+    assertThat(limiter.otpStatus(7L)).isEqualTo(new LockStatus(0, START_KST.plusMinutes(10)));
+    advance(Duration.ofMinutes(10));
+    assertThat(limiter.otpStatus(7L)).isEqualTo(new LockStatus(0, null));
+  }
+
+  @Test
   @DisplayName("[MEM-11] clear는 그 회원의 로그인 실패와 비밀번호 변경 실패를 지우고 다른 회원의 실패는 남긴다")
   void clearRemovesOnlyThatMember() {
     fail(PasswordAttempts.MAX_FAILURES);

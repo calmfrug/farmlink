@@ -10,6 +10,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.support.OtpSecrets;
 import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
@@ -29,7 +30,8 @@ class LoginTemporaryPasswordServiceTest {
   private final MemberMapper mapper = mock(MemberMapper.class);
   private final MemberService memberService = mock(MemberService.class);
   private final LoginAttemptService service =
-      new LoginAttemptService(mapper, memberService, PasswordAttempts.limiter(FIXED), FIXED);
+      new LoginAttemptService(
+          mapper, memberService, PasswordAttempts.limiter(FIXED), OtpSecrets.cipher(), FIXED);
 
   @Test
   @DisplayName("[MEM-11] 임시 비밀번호 만료 시각이 고정 시계의 지금과 같으면 만료 결과다")

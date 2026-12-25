@@ -22,16 +22,19 @@ public class LoginAttemptService {
   private final MemberMapper mapper;
   private final MemberService memberService;
   private final PasswordAttemptLimiter limiter;
+  private final OtpSecretCipher secretCipher;
   private final Clock clock;
 
   public LoginAttemptService(
       MemberMapper mapper,
       MemberService memberService,
       PasswordAttemptLimiter limiter,
+      OtpSecretCipher secretCipher,
       Clock clock) {
     this.mapper = mapper;
     this.memberService = memberService;
     this.limiter = limiter;
+    this.secretCipher = secretCipher;
     this.clock = clock;
   }
 
@@ -73,9 +76,9 @@ public class LoginAttemptService {
       return new LoginResult.Locked();
     }
     MemberOtp stored = mapper.findOtp(memberId);
+    byte[] secret = secretCipher.decrypt(stored.secret());
     OptionalLong step =
-        Totp.matchingStep(
-            stored.secret(), otp, clock.instant().getEpochSecond(), stored.lastStep());
+        Totp.matchingStep(secret, otp, clock.instant().getEpochSecond(), stored.lastStep());
     if (!limiter.record(Kind.OTP, subject, null, step.isPresent())) {
       return new LoginResult.Locked();
     }
@@ -83,6 +86,9 @@ public class LoginAttemptService {
       return new LoginResult.OtpInvalid();
     }
     mapper.updateOtpLastStep(memberId, step.getAsLong());
+    if (secretCipher.needsReencrypt(stored.secret())) {
+      mapper.updateOtpSecret(memberId, secretCipher.encrypt(secret));
+    }
     return null;
   }
 }

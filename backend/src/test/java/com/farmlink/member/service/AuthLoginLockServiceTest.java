@@ -20,6 +20,7 @@ import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
+import com.farmlink.support.OtpSecrets;
 import com.farmlink.support.PasswordAttempts;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -49,7 +50,7 @@ class AuthLoginLockServiceTest {
   private final AuthService service =
       new AuthService(
           mapper,
-          new LoginAttemptService(mapper, memberService, limiter, FIXED),
+          new LoginAttemptService(mapper, memberService, limiter, OtpSecrets.cipher(), FIXED),
           new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
           limiter);
 

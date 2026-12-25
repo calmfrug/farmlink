@@ -1,6 +1,7 @@
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
+import { renderSVG } from 'uqr';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccountSetupGate, RequireAdmin, RequireAuth } from '../../routes/guards';
 import { currentLocation, json, memberOf, renderAt, requestsOf } from '../../testing/session';
@@ -74,6 +75,17 @@ describe('인증 앱 등록', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByText('회원 목록 화면')).not.toBeInTheDocument();
+  });
+
+  it('[MEM-13] Given 등록 화면, When 설정 키를 받음, Then 인증 앱 링크와 같은 주소를 담은 QR 코드가 보인다', async () => {
+    enter('/otp-setup', { otpSetupRequired: true });
+
+    const image = await screen.findByRole('img', { name: '인증 앱 등록 QR 코드' });
+    expect(image).toHaveAttribute(
+      'src',
+      `data:image/svg+xml,${encodeURIComponent(renderSVG(URI, { border: 4 }))}`,
+    );
+    expect(screen.getByText('인증 앱으로 찍으면 설정 키를 입력하지 않아도 돼요.')).toBeVisible();
   });
 
   it('[MEM-13] Given 등록 화면, When 인증번호를 넣고 [등록하기], Then 그 번호를 보내고 "인증 앱을 등록했어요" 토스트 뒤 /admin으로 이동한다', async () => {

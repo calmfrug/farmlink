@@ -1,0 +1,3 @@
+ALTER TABLE member
+    MODIFY COLUMN otp_secret VARBINARY(100) NULL,
+    MODIFY COLUMN otp_pending_secret VARBINARY(100) NULL;

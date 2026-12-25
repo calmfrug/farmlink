@@ -81,6 +81,12 @@ public class PasswordAttemptLimiter {
     return loginStatuses(Collections.singletonList(email)).get(email);
   }
 
+  public synchronized LockStatus otpStatus(Long memberId) {
+    Attempts value = current(new Key(Kind.OTP, String.valueOf(memberId), null), now());
+    LockStatus none = new LockStatus(0, null);
+    return value == null ? none : merge(none, value);
+  }
+
   public synchronized Map<String, LockStatus> loginStatuses(Collection<String> emails) {
     LocalDateTime now = now();
     Map<String, LockStatus> statuses = new HashMap<>();

@@ -65,8 +65,8 @@ erDiagram
 | privacy_agreed_at | DATETIME | Y | NULL | 개인정보 수집·이용 동의 시각. 규칙은 `terms_agreed_at`과 같다 |
 | password_change_required | BOOLEAN | N | FALSE | 참이면 로그인한 세션이 비밀번호를 바꾸기 전까지 허용 목록 밖 API를 쓸 수 없다. 임시 비밀번호 발급(MEM-11)과 부트스트랩 관리자 생성이 TRUE로, 본인 비밀번호 변경(MEM-03)이 FALSE로 쓴다 (V49) |
 | temporary_password_expires_at | DATETIME | Y | NULL | 임시 비밀번호의 만료 시각. 발급 시각 + 24시간. 지나면 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다. 본인 비밀번호 변경이 NULL로 지운다. 부트스트랩 관리자는 NULL이다 (V49) |
-| otp_secret | VARBINARY(20) | Y | NULL | 관리자 인증 앱의 TOTP 비밀값. NULL이면 등록하지 않았다. 등록 확인(MEM-13)이 `otp_pending_secret`에서 옮겨 쓰고, 분실 복구 SQL이 NULL로 지운다. `Member`로 읽지 않는다 (V50) |
-| otp_pending_secret | VARBINARY(20) | Y | NULL | 등록 중인 TOTP 비밀값. 등록 시작이 쓰고 등록 확인이 NULL로 지운다 (V50) |
+| otp_secret | VARBINARY(100) | Y | NULL | 관리자 인증 앱의 TOTP 비밀값을 전화번호와 같은 키로 암호화한 값(`v{키 버전}:{base64}`). 20바이트면 V52 전의 평문이고 다음 로그인이 암호문으로 바꾼다. NULL이면 등록하지 않았다. 등록 확인(MEM-13)이 `otp_pending_secret`에서 옮겨 쓰고, 분실 복구 SQL이 NULL로 지운다. `Member`로 읽지 않는다 (V50, V52) |
+| otp_pending_secret | VARBINARY(100) | Y | NULL | 등록 중인 TOTP 비밀값. 형식은 `otp_secret`과 같다. 등록 시작이 쓰고 등록 확인이 NULL로 지운다 (V50, V52) |
 | otp_last_step | BIGINT | Y | NULL | 마지막으로 받은 인증번호의 30초 간격 번호(유닉스 초 / 30). 이 값 이하의 간격은 다시 받지 않는다 (V50) |
 | password_reset_requested_at | DATETIME | Y | NULL | 비밀번호 재설정을 요청한 시각. 비로그인 요청이 ACTIVE·SUSPENDED인 USER에게 쓰고 다시 요청하면 덮어쓴다. 임시 비밀번호 발급, 요청 무시, 탈퇴 처리가 NULL로 지운다. 요청이 쌓이는 테이블을 두지 않으려고 컬럼 하나로 둔다 (MEM-12) |
 | created_at | DATETIME | N | - | |

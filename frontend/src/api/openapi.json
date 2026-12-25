@@ -1706,6 +1706,14 @@
           "name" : {
             "type" : "string"
           },
+          "otpFailCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "otpLockedUntil" : {
+            "format" : "date-time",
+            "type" : "string"
+          },
           "passwordResetRequestedAt" : {
             "format" : "date-time",
             "type" : "string"

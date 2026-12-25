@@ -81,6 +81,14 @@ function basicFields(member: AdminMember): FieldItem[] {
     ['개인정보 동의', dateTimeOrDash(member.privacyAgreedAt)],
     ['로그인 실패 횟수', textOrDash(member.loginFailCount)],
     ['로그인 잠금 만료', dateTimeOrDash(member.loginLockedUntil)],
+    ...(member.memberType === 'ADMIN' ? otpFields(member) : []),
+  ];
+}
+
+function otpFields(member: AdminMember): FieldItem[] {
+  return [
+    ['인증번호 실패 횟수', textOrDash(member.otpFailCount)],
+    ['인증번호 잠금 만료', dateTimeOrDash(member.otpLockedUntil)],
   ];
 }
 

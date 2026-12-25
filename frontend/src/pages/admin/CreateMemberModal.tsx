@@ -120,6 +120,7 @@ export function CreateMemberModal({
             name="password"
             type="password"
             autoComplete="new-password"
+            hint="회원이 처음 로그인하면 새 비밀번호로 바꿔야 해요."
             value={form.values.password}
             disabled={create.isPending}
             onChange={(event) => form.change('password', event.target.value)}

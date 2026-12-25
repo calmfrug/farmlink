@@ -103,7 +103,9 @@ public class MemberService {
       String regionCode,
       LocalDateTime now) {
     requireRegistrable(email, regionCode);
-    return insert(Member.create(memberType, email, passwordHash, name, phone, regionCode, now));
+    Member member = Member.create(memberType, email, passwordHash, name, phone, regionCode, now);
+    member.requirePasswordChange();
+    return insert(member);
   }
 
   private void requireRegistrable(String email, String regionCode) {

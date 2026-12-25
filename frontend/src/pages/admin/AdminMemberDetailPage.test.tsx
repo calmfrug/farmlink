@@ -45,6 +45,8 @@ const KIM = {
   privacyAgreedAt: '2026-11-03T09:06:00+09:00',
   loginFailCount: 2,
   loginLockedUntil: null,
+  otpFailCount: 0,
+  otpLockedUntil: null,
   activity: ACTIVITY,
 };
 
@@ -305,6 +307,27 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     expect(fieldValue('평균 평점')).toBe('4.5');
     expect(fieldValue('낸 신고')).toBe('7');
     expect(screen.queryByText(/비밀번호/, { selector: 'dt' })).not.toBeInTheDocument();
+  });
+
+  it('[MEM-13] Given 인증번호가 잠긴 관리자, When 상세 렌더, Then 인증번호 실패 횟수와 잠금 만료가 보인다', async () => {
+    const locked = {
+      ...KIM,
+      memberType: 'ADMIN',
+      otpFailCount: 0,
+      otpLockedUntil: '2026-12-07T09:10:00+09:00',
+    };
+    enter(detailApi({ detail: () => json(200, locked) }));
+    await loaded();
+
+    expect(fieldValue('인증번호 실패 횟수')).toBe('0');
+    expect(fieldValue('인증번호 잠금 만료')).toBe('2026-12-07 09:10');
+  });
+
+  it('[MEM-13] Given 일반회원, When 상세 렌더, Then 인증번호 칸이 없다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    expect(screen.queryByText(/^인증번호/, { selector: 'dt' })).not.toBeInTheDocument();
   });
 
   it('[MEM-05] Given 마감 공고와 구인 쪽 ACCEPTED 지원이 있는 회원, When 상세 렌더, Then 활동의 모집 중 공고 다음에 "모집 마감 공고"와 "구인 진행 중 지원" 수가 보인다', async () => {

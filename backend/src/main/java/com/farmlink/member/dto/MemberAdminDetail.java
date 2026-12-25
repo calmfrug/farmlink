@@ -24,6 +24,8 @@ public record MemberAdminDetail(
     OffsetDateTime privacyAgreedAt,
     int loginFailCount,
     OffsetDateTime loginLockedUntil,
+    int otpFailCount,
+    OffsetDateTime otpLockedUntil,
     MemberActivity activity) {
 
   public static MemberAdminDetail of(
@@ -34,6 +36,8 @@ public record MemberAdminDetail(
       OffsetDateTime privacyAgreedAt,
       int loginFailCount,
       OffsetDateTime loginLockedUntil,
+      int otpFailCount,
+      OffsetDateTime otpLockedUntil,
       MemberActivity activity) {
     return new MemberAdminDetail(
         me.id(),
@@ -54,6 +58,8 @@ public record MemberAdminDetail(
         privacyAgreedAt,
         loginFailCount,
         loginLockedUntil,
+        otpFailCount,
+        otpLockedUntil,
         activity);
   }
 }

@@ -25,10 +25,12 @@ public class MemberOtpService {
   private static final String WRONG_CODE = "인증번호가 맞지 않습니다. 인증 앱의 현재 번호를 입력하세요.";
 
   private final MemberMapper mapper;
+  private final OtpSecretCipher secretCipher;
   private final Clock clock;
 
-  public MemberOtpService(MemberMapper mapper, Clock clock) {
+  public MemberOtpService(MemberMapper mapper, OtpSecretCipher secretCipher, Clock clock) {
     this.mapper = mapper;
+    this.secretCipher = secretCipher;
     this.clock = clock;
   }
 
@@ -36,7 +38,7 @@ public class MemberOtpService {
   public OtpSetup begin(Long memberId) {
     MemberOtp otp = lockedOtp(memberId);
     byte[] secret = Totp.newSecret();
-    mapper.updateOtpPendingSecret(memberId, secret, now());
+    mapper.updateOtpPendingSecret(memberId, secretCipher.encrypt(secret), now());
     return new OtpSetup(Totp.base32(secret), Totp.otpauthUri(otp.email(), secret));
   }
 
@@ -47,7 +49,11 @@ public class MemberOtpService {
       throw new BusinessException(ErrorCode.INVALID_STATE, NOT_STARTED);
     }
     OptionalLong step =
-        Totp.matchingStep(otp.pendingSecret(), code, clock.instant().getEpochSecond(), null);
+        Totp.matchingStep(
+            secretCipher.decrypt(otp.pendingSecret()),
+            code,
+            clock.instant().getEpochSecond(),
+            null);
     if (step.isEmpty()) {
       throw new BusinessException(
           ErrorCode.INVALID_INPUT, WRONG_CODE, List.of(new FieldError("code", WRONG_CODE)));

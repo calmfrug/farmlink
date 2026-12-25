@@ -3,8 +3,10 @@ package com.farmlink.member.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +19,7 @@ import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
+import com.farmlink.support.OtpSecrets;
 import com.farmlink.support.PasswordAttempts;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -24,6 +27,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
 
 class LoginOtpServiceTest {
@@ -39,7 +43,7 @@ class LoginOtpServiceTest {
   private final MemberService memberService = mock(MemberService.class);
   private final PasswordAttemptLimiter limiter = PasswordAttempts.limiter(FIXED);
   private final LoginAttemptService service =
-      new LoginAttemptService(mapper, memberService, limiter, FIXED);
+      new LoginAttemptService(mapper, memberService, limiter, OtpSecrets.cipher(2), FIXED);
   private Member member;
 
   @Test
@@ -63,6 +67,30 @@ class LoginOtpServiceTest {
     assertThat(service.settle(stubbed(), true, TotpCodes.at(SECRET, NOW)))
         .isEqualTo(new LoginResult.LoggedIn(me, 0));
     verify(mapper).updateOtpLastStep(ID, STEP);
+  }
+
+  @Test
+  @DisplayName("[MEM-13] 옛 키로 암호화한 비밀값은 맞는 인증번호로 로그인할 때만 지금 키로 다시 쓰고, 지금 키의 비밀값은 쓰지 않는다")
+  void reencryptsSecretOfOldKey() {
+    MemberMe me = mock(MemberMe.class);
+    when(memberService.toMemberMe(any())).thenReturn(me);
+    OtpSecretCipher current = OtpSecrets.cipher(2);
+    stub(MemberType.ADMIN, true, null);
+    when(mapper.findOtp(ID)).thenReturn(stored(OtpSecrets.cipher(1).encrypt(SECRET)));
+
+    service.settle(stubbed(), true, TotpCodes.wrong(SECRET, NOW));
+    verify(mapper, never()).updateOtpSecret(any(), any());
+    assertThat(service.settle(stubbed(), true, TotpCodes.at(SECRET, NOW)))
+        .isEqualTo(new LoginResult.LoggedIn(me, 0));
+
+    ArgumentCaptor<byte[]> written = ArgumentCaptor.forClass(byte[].class);
+    verify(mapper).updateOtpSecret(eq(ID), written.capture());
+    assertThat(current.needsReencrypt(written.getValue())).isFalse();
+    assertThat(current.decrypt(written.getValue())).isEqualTo(SECRET);
+
+    when(mapper.findOtp(ID)).thenReturn(stored(written.getValue()));
+    service.settle(stubbed(), true, TotpCodes.at(SECRET, NOW));
+    verify(mapper, times(1)).updateOtpSecret(any(), any());
   }
 
   @Test
@@ -126,6 +154,10 @@ class LoginOtpServiceTest {
     assertThat(service.settle(stubbed(), false, TotpCodes.at(SECRET, NOW)))
         .isEqualTo(new LoginResult.BadCredentials());
     verify(mapper, never()).findOtp(any());
+  }
+
+  private static MemberOtp stored(byte[] secret) {
+    return new MemberOtp(ID, "admin@farm.com", secret, null, null);
   }
 
   private boolean otpLocked() {

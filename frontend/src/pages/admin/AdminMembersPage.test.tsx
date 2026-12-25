@@ -34,6 +34,8 @@ const KIM = {
   privacyAgreedAt: '2026-11-03T09:00:00+09:00',
   loginFailCount: 0,
   loginLockedUntil: null,
+  otpFailCount: 0,
+  otpLockedUntil: null,
   activity: null,
 };
 
@@ -334,6 +336,15 @@ describe('회원 등록 모달 /admin/members', () => {
     );
     expect(dialog.getByLabelText('등록 사유')).toHaveAccessibleDescription(REQUIRED);
     expect(sent.some((request) => request.method === 'POST')).toBe(false);
+  });
+
+  it('[MEM-07] Given 회원 등록 모달, When 열림, Then 비밀번호 입력에 처음 로그인할 때 바꿔야 한다는 안내가 있다', async () => {
+    enter(membersApi());
+    const { dialog } = await openCreate();
+
+    expect(dialog.getByLabelText('비밀번호')).toHaveAccessibleDescription(
+      '회원이 처음 로그인하면 새 비밀번호로 바꿔야 해요.',
+    );
   });
 
   it('[MEM-07] Given email 형식 위반, When blur, Then 5절 email 문구다', async () => {
