@@ -121,7 +121,6 @@ public class SecurityConfig {
         path.matcher(HttpMethod.GET, "/api/auth/csrf"),
         path.matcher(HttpMethod.GET, "/actuator/health"),
         path.matcher(HttpMethod.POST, "/api/auth/login"),
-        path.matcher(HttpMethod.POST, "/api/auth/logout"),
         path.matcher(HttpMethod.GET, ME),
         path.matcher(HttpMethod.PATCH, MY_PASSWORD));
   }

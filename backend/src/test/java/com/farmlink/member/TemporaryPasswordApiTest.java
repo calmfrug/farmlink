@@ -96,6 +96,26 @@ class TemporaryPasswordApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-11] 비밀번호를 바꿔야 하는 세션도 로그아웃은 204이고 다른 계정 로그인은 200이다")
+  void restrictedSessionCanLogoutAndLogin() throws Exception {
+    String temporary = issue();
+    MockHttpSession first = sessionOf(login(USER_EMAIL, temporary).andExpect(status().isOk()));
+    MockHttpSession second = sessionOf(login(USER_EMAIL, temporary).andExpect(status().isOk()));
+
+    mockMvc
+        .perform(withToken(post("/api/auth/logout")).session(first))
+        .andExpect(status().isNoContent());
+    mockMvc
+        .perform(
+            withToken(post("/api/auth/login"))
+                .session(second)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"admin@farm.com\",\"password\":\"%s\"}".formatted(PASSWORD)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.memberType").value("ADMIN"));
+  }
+
+  @Test
   @DisplayName("[MEM-11] 임시 비밀번호를 바꾸면 같은 세션으로 회원 API를 쓸 수 있고 변경 필요 표시와 만료 시각이 지워진다")
   void changingPasswordLiftsRestriction() throws Exception {
     String temporary = issue();

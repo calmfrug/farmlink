@@ -135,7 +135,8 @@ class ProdAllowedHostsTest {
           .isTrue();
     }
 
-    try (ConfigurableApplicationContext context = runOn(url, "--ALLOWED_HOSTS=example.com")) {
+    try (ConfigurableApplicationContext context =
+        runOn(url, "--ALLOWED_HOSTS=example.com", "--ADMIN_EMAIL=", "--ADMIN_PASSWORD=")) {
       assertThat(context.isActive()).isTrue();
     }
   }

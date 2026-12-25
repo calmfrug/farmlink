@@ -61,17 +61,19 @@ export function useEndSession(): () => Promise<void> {
   };
 }
 
-async function unsubscribeDeviceBeforeLogout(): Promise<void> {
+async function unsubscribeDeviceBeforeLogout(serverAllowed: boolean): Promise<void> {
   const subscription = await getDevicePushSubscription();
   if (subscription === null) {
     return;
   }
-  const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
-  await api<null>('/api/push/subscriptions/unsubscribe', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  }).catch(() => undefined);
+  if (serverAllowed) {
+    const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
+    await api<null>('/api/push/subscriptions/unsubscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    }).catch(() => undefined);
+  }
   await unsubscribePush(subscription).catch(() => undefined);
 }
 
@@ -81,7 +83,8 @@ export function useLogout() {
   return useMutation({
     mutationFn: async () => {
       beginSessionEnd();
-      await unsubscribeDeviceBeforeLogout();
+      const me = client.getQueryData<unknown>(meQueryKey);
+      await unsubscribeDeviceBeforeLogout(!isMe(me) || me.passwordChangeRequired !== true);
       return api<null>('/api/auth/logout', { method: 'POST' });
     },
     onSuccess: endSession,

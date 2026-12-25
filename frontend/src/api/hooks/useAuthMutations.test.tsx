@@ -85,6 +85,26 @@ describe('useLogout 푸시 해지', () => {
     expect(client.getQueryData(meQueryKey)).toBeNull();
   });
 
+  it('[MEM-11] Given 비밀번호를 바꿔야 하는 USER의 구독, When 로그아웃, Then 막힌 해지 요청은 보내지 않고 브라우저 구독만 해지한 뒤 로그아웃한다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    const fetchMock = stubSession('USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(new Response(null, { status: 204 }))
+        : undefined,
+    );
+    const client = createQueryClient();
+    client.setQueryData(meQueryKey, { ...memberOf('USER'), passwordChangeRequired: true });
+    const { result } = renderHook(() => useLogout(), { wrapper: wrapperFor(client) });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    const requests = requestsOf(fetchMock);
+    expect(requests).not.toContain('POST /api/push/subscriptions/unsubscribe');
+    expect(requests).toContain('POST /api/auth/logout');
+    expect(fake.calls.unsubscribe).toBe(1);
+  });
+
   it('[NOT-03] Given 로그아웃 POST가 500, When 로그아웃, Then 수신 설정과 기기 상태 쿼리를 무효화한다', async () => {
     installPushFake({ subscribed: true });
     stubSession('USER', ({ method, url }) => {
