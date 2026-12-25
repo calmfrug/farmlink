@@ -123,6 +123,27 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[JOB-04] (E-16) 오늘 코드 없이 출근을 신고한 근무가 있는 ACCEPTED 지원은 공고를 내려도 근무와 함께 그대로 남고, 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다")
+  void hideKeepsUncheckedReport() throws Exception {
+    long jobId = job(List.of(TODAY, TODAY.plusDays(1)));
+    long workerId = worker();
+    long applicationId = accepted(jobId, workerId);
+    WorkScheduleFixture.reportedPending(jdbc, applicationId, workerId, TODAY, "SELF");
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, TODAY.plusDays(1));
+    JobFixture.setAcceptedCount(jdbc, jobId, 1);
+
+    hide(jobId).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("HIDDEN"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(attendances(applicationId)).containsExactly("PENDING", "PENDING");
+    assertThat(
+            jdbc.queryForList(
+                "SELECT type FROM notification WHERE member_id = ?", String.class, workerId))
+        .containsExactly("JOB_HIDDEN_TO_WORKER");
+  }
+
+  @Test
+  @DisplayName(
       "[JOB-04] (E-21) 이의가 걸려 남은 지원의 작업자마다 JOB_HIDDEN_TO_WORKER 한 건이 공고 제목과 남은 근무일 안내를 담아 생기고, 취소된 지원의 작업자는 받지 않는다")
   void keptWorkersAreNotified() throws Exception {
     long jobId = job(List.of(TODAY, TODAY.plusDays(1)));
@@ -153,7 +174,7 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
         .allSatisfy(row -> {
           assertThat(row.get("message"))
               .isEqualTo(
-                  "\"%s\" 공고를 관리자가 내렸습니다. 이의가 끝나지 않은 지원과 남은 근무일은 그대로이니 일하러 가기 전에 구인자에게 확인하세요."
+                  "\"%s\" 공고를 관리자가 내렸습니다. 끝나지 않은 지원과 남은 근무일은 그대로이니 일하러 가기 전에 구인자에게 확인하세요."
                       .formatted(title));
           assertThat(((Number) row.get("job_post_id")).longValue()).isEqualTo(jobId);
         });

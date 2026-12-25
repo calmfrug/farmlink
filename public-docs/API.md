@@ -45,6 +45,7 @@
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
 | 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 서버는 재시도하지 않는다. 로그인·비밀번호 변경·탈퇴에서 비밀번호를 확인하는 사이 비밀번호가 바뀜 | MVC, 서비스 | 잠시 후 다시 시도하세요. |
 | 409 | ACCEPT_CANCEL_LIMIT | 구인자의 수락 취소가 한 공고의 한도에 이름(REQUIREMENTS 6절 "구인자 수락 취소 한도") | 서비스 | 이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요. |
+| 409 | ATTENDANCE_UNCHECKED | 출근을 처리하지 않은 근무가 있어 수락된 지원이나 공고를 취소할 수 없음(REQUIREMENTS E-16) | 서비스 | 출근을 처리하지 않은 근무가 있어 취소할 수 없습니다. 출근으로 처리한 뒤 취소하세요. 노쇼로 처리하면 이의 기한까지 취소할 수 없습니다. |
 | 409 | HEADCOUNT_FULL | 모집 인원 마감 | 서비스 | 모집 인원이 마감되었습니다. |
 | 409 | SCHEDULE_CONFLICT | 작업자의 날짜 중복 | 서비스 | 작업자가 같은 날짜에 이미 수락된 근무가 있습니다. |
 | 409 | DUPLICATE | 이메일 중복, 진행 중인 지원 중복, 중복 평가, 처리 전 중복 신고, 공통코드 중복, 진행 중 구직 글 중복, 같은 공고·구직자의 OFFERED 제안 중복(message는 "구직 글"·"일 제안" 판정 순서) | 서비스 | 이미 처리된 요청입니다. |
@@ -388,7 +389,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/jobs/mine | 회원 | `status?, page, size` | 200 `PageResponse<JobSummary>` (본인 공고, 모든 상태, 최신순) | | JOB-01 |
 | PATCH | /api/jobs/{id} | 구인자 | POST와 같은 필드, 모두 선택 | 200 `JobDetail` | INVALID_STATE(OPEN이 아님, 진행 중 지원이나 OFFERED 제안이 있는데 제한 항목 수정), INVALID_INPUT(빈 본문, E-04) | JOB-01, JOB-08 |
 | DELETE | /api/jobs/{id} | 구인자 | | 204 | INVALID_STATE(E-13 조건 아님. 그 공고를 가리키는 신고가 있어도 이 오류다) | JOB-01 |
-| POST | /api/jobs/{id}/cancel | 구인자 | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (CANCELED) | INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)) | JOB-05 |
+| POST | /api/jobs/{id}/cancel | 구인자 | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (CANCELED) | INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)), ATTENDANCE_UNCHECKED(ACCEPTED 지원 중 오늘 코드 없이 출근을 신고한 PENDING 근무가 있는 지원이 있음(REQUIREMENTS E-16). 두 오류에 모두 걸리면 지원 id가 가장 작은 지원의 오류다) | JOB-05 |
 | POST | /api/jobs/{id}/files | 구인자 | multipart `file` (형식·크기·장수는 REQUIREMENTS 6절) | 201 `JobFileItem` | 아래 "사진 업로드 판정 순서"의 INVALID_STATE, INVALID_INPUT, FILE_INVALID, PHOTO_QUOTA, TOO_MANY_UPLOADS, SERVICE_UNAVAILABLE. 파일당 크기 초과는 MVC의 413 PAYLOAD_TOO_LARGE로 서비스에 오기 전에 끝난다 | JOB-02 |
 | DELETE | /api/jobs/{id}/files/{fileId} | 구인자 | | 204 | INVALID_STATE(수정할 수 없는 상태) | JOB-02 |
 | GET | /api/files/{fileId} | 공개 | | 200 이미지 바이너리. `If-None-Match`가 맞으면 304. `Cache-Control: private, no-cache` | NOT_FOUND(없는 파일, 파일의 공고를 조회할 수 없음) | JOB-02 |
@@ -456,7 +457,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/jobs/{id}/applications | 구인자 | `status?, sort?: 'appliedAt'\|'reliability'(기본 appliedAt, REQUIREMENTS 6절 지원자 목록 sort), page, size` | 200 `PageResponse<ApplicationItem>` (applicant 포함. `appliedAt`은 지원 시각 오름차순 → `id` 오름차순, `reliability`는 REQUIREMENTS E-32의 순서) | MVC의 INVALID_INPUT(field sort), 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | GRD-07, APP-08, APP-07 |
 | GET | /api/applications/mine | 회원 | `status?, page, size` | 200 `PageResponse<ApplicationItem>` (poster 포함, 지원 시각 내림차순) | | APP-01, APP-07 |
 | GET | /api/applications/{id} | 지원자, 구인자 | | 200 `ApplicationItem` (공고 요약 `job` 포함. 작업자 본인에게는 `poster`를 채우고 `applicant`는 null, 구인자에게는 `applicant`를 채우고 `poster`는 null) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-01, APP-07 |
-| POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)), ACCEPT_CANCEL_LIMIT(구인자의 ACCEPTED 취소가 REQUIREMENTS 6절 "구인자 수락 취소 한도"에 이름. 오늘 > 마지막 작업일의 INVALID_STATE 다음, 근무 이의의 INVALID_STATE 앞에 본다) | APP-01, JOB-05 |
+| POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)), ACCEPT_CANCEL_LIMIT(구인자의 ACCEPTED 취소가 REQUIREMENTS 6절 "구인자 수락 취소 한도"에 이름. 오늘 > 마지막 작업일의 INVALID_STATE 다음, 근무 이의의 INVALID_STATE 앞에 본다), ATTENDANCE_UNCHECKED(구인자의 ACCEPTED 취소인데 오늘 코드 없이 출근을 신고한 PENDING 근무가 있음(REQUIREMENTS E-16). 마지막에 본다) | APP-01, JOB-05 |
 | POST | /api/applications/{id}/accept | 구인자 | 본문 없음 | 200 `ApplicationItem` (ACCEPTED) | 아래 "수락 검사 순서"의 NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, SCHEDULE_CONFLICT | APP-02, 03, RPT-06, APP-07 |
 | POST | /api/applications/{id}/reject | 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `reject_reason`에 저장) | 200 `ApplicationItem` (REJECTED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(지원이 APPLIED 아님) | APP-02, APP-07 |
 | GET | /api/applications/{id}/schedules | 지원자, 구인자 | | 200 `ScheduleItem[]` (작업일 오름차순) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-04 |
@@ -697,7 +698,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | APPLICATION_CANCELED_BY_POSTER | 구인자의 지원 취소 (APPLIED·ACCEPTED). 공고 취소로 함께 취소된 지원은 아니다 | 작업자 | 채움 |
 | JOB_CANCELED | 공고 취소 (`POST /api/jobs/{id}/cancel`) | 그때 APPLIED·ACCEPTED였던 지원의 작업자 전원. 그런 지원이 없으면 만들지 않는다 | null |
 | JOB_HIDDEN | 관리자 공고 내리기 (`POST /api/admin/jobs/{id}/hide`) | 구인자 | null |
-| JOB_HIDDEN_TO_WORKER | 관리자 공고 내리기에서 이의가 걸려 취소하지 않은 지원이 있을 때 | 그 지원의 작업자마다 | null |
+| JOB_HIDDEN_TO_WORKER | 관리자 공고 내리기에서 이의나 처리하지 않은 출근 신고가 있어 취소하지 않은 지원이 있을 때 | 그 지원의 작업자마다 | null |
 | QUESTION_RECEIVED | 문의 등록 | 구인자 | null |
 | QUESTION_ANSWERED | 문의의 첫 답변(답변이 없던 문의에 답변). 답변 수정은 만들지 않는다 | 질문자 | null |
 | SETTLEMENT_PAID | 지급 완료 (`POST /api/settlements/{id}/paid`) | 작업자 | 채움 |
@@ -727,7 +728,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 - 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 21개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
 - 푸시 구독과 수신 설정은 USER만 호출한다. 푸시 메시지의 본문은 `NotificationItem.message`와 같고 누르면 `/my/notifications`가 열린다. 구독 endpoint와 키는 응답에 돌려주지 않는다.
 - 받는 회원의 상태(정지·탈퇴)는 보지 않고 만든다.
-- 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의가 걸려 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 구직 글을 내리면 작성자가 SEEKER_POST_HIDDEN을 받는다.
+- 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의나 처리하지 않은 출근 신고가 있어 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 구직 글을 내리면 작성자가 SEEKER_POST_HIDDEN을 받는다.
 
 ## 관리자
 권한은 모두 관리자. 일반회원이 호출하면 403 FORBIDDEN.
@@ -774,7 +775,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/admin/codes/{groupCode} | `code`, `codeName`, `sortOrder` (검증은 REQUIREMENTS 6절) | 201 `CodeItem` | DUPLICATE(field code), INVALID_STATE(REPORT_REASON 그룹) | ADM-01 |
 | PATCH | /api/admin/codes/{groupCode}/{code} | `codeName?, sortOrder?, useYn?: Y\|N` | 200 `CodeItem` | INVALID_STATE(REPORT_REASON 그룹) | ADM-01 |
 
-공고 내리기는 `job_post` FOR UPDATE → 처리 관리자 `member` FOR SHARE 순서로 잠그고 이어서 공고 취소와 같은 순서를 따른다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). `hidden_reason`, `hidden_by`, `hidden_at`을 채우고 공고 취소와 같은 `JobCanceledEvent`(사유는 내린 사유)를 발행한다. 그래서 APPLIED·ACCEPTED 지원 취소와 근무·정산 처리(E-16), OFFERED 제안의 SYSTEM 취소(E-26), 지원 작업자의 JOB_CANCELED 알림이 공고 취소와 같다. 구인자에게는 JOB_HIDDEN을 보낸다. 지원에 복사되는 취소 사유는 내린 사유다. 공고 취소와 달리 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있어도 409가 아니다. 그 ACCEPTED 지원은 취소하지 않고 근무도 그대로 두며 JOB_CANCELED도 보내지 않는다. 출근 처리, 이의 판정, 자동 출근이 원래대로 끝낸다(REQUIREMENTS E-21).
+공고 내리기는 `job_post` FOR UPDATE → 처리 관리자 `member` FOR SHARE 순서로 잠그고 이어서 공고 취소와 같은 순서를 따른다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). `hidden_reason`, `hidden_by`, `hidden_at`을 채우고 공고 취소와 같은 `JobCanceledEvent`(사유는 내린 사유)를 발행한다. 그래서 APPLIED·ACCEPTED 지원 취소와 근무·정산 처리(E-16), OFFERED 제안의 SYSTEM 취소(E-26), 지원 작업자의 JOB_CANCELED 알림이 공고 취소와 같다. 구인자에게는 JOB_HIDDEN을 보낸다. 지원에 복사되는 취소 사유는 내린 사유다. 공고 취소와 달리 DISPUTED 근무나 이의 가능 근무, 오늘 코드 없이 출근을 신고한 PENDING 근무가 있는 지원이 있어도 409가 아니다. 그 ACCEPTED 지원은 취소하지 않고 근무도 그대로 두며 JOB_CANCELED도 보내지 않는다. 출근 처리, 이의 판정, 자동 출근이 원래대로 끝낸다(REQUIREMENTS E-21).
 
 구직 글 내리기는 처리 관리자 `member` FOR SHARE → 구직 글 FOR UPDATE 순서로 잠근다(`hidden_by` FK, [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). 그 글로 보낸 제안은 그대로 둔다(REQUIREMENTS E-26). 작성자에게 SEEKER_POST_HIDDEN을 보낸다. 관리자의 구직 글 상세는 `GET /api/seeker-posts/{id}`로 본다.
 
