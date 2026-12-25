@@ -12,6 +12,7 @@ import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -50,7 +51,8 @@ class AdminMemberCreateServiceTest extends IntegrationTestBase {
             JsonMapper.builder().build(),
             fixed,
             Mockito.mock(ApplicationEventPublisher.class),
-            Mockito.mock(AdminAccessLogService.class));
+            Mockito.mock(AdminAccessLogService.class),
+            PasswordAttempts.limiter());
 
     var created =
         service.create(

@@ -11,11 +11,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.member.service.PasswordAttemptLimiter;
+import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import java.time.LocalDateTime;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired PasswordAttemptLimiter attemptLimiter;
 
   private MockHttpSession admin;
   private long adminId;
@@ -47,6 +52,11 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   void loginAdmin() throws Exception {
     adminId = MemberFixture.insert(jdbc, passwordEncoder, ADMIN_EMAIL, "ADMIN", "ACTIVE");
     admin = login(ADMIN_EMAIL);
+  }
+
+  @AfterEach
+  void clearAttempts() {
+    attemptLimiter.clear("kim@farm.com", null);
   }
 
   @Test
@@ -327,10 +337,30 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-06] 한 IP에서 로그인이 잠긴 회원을 상세 조회하면 loginLockedUntil이 있고 loginFailCount는 다른 IP의 실패 수다")
+  void detailOfLoginLockedUser() throws Exception {
+    long id = member("kim@farm.com", "김농부", "USER", "ACTIVE", "SPROUT");
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.1", false);
+    }
+    attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.2", false);
+
+    mockMvc
+        .perform(get(LIST + "/" + id).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.loginFailCount").value(1))
+        .andExpect(jsonPath("$.loginLockedUntil").isNotEmpty());
+  }
+
+  @Test
   @DisplayName("[MEM-06] USER 회원을 상세 조회하면 MemberMe 필드와 관리자 필드, 모두 0인 activity가 온다")
   void detailOfUser() throws Exception {
     long id = member("kim@farm.com", "김농부", "USER", "ACTIVE", "SPROUT");
-    jdbc.update("UPDATE member SET region_code = '46', login_fail_count = 2 WHERE id = ?", id);
+    jdbc.update("UPDATE member SET region_code = '46' WHERE id = ?", id);
+    attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.1", false);
+    attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.1", false);
+    attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.2", false);
 
     mockMvc
         .perform(get(LIST + "/" + id).session(admin))

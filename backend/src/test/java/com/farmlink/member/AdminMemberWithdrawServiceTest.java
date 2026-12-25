@@ -27,6 +27,7 @@ import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.WithdrawalGuard;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -63,7 +64,8 @@ class AdminMemberWithdrawServiceTest {
           JsonMapper.builder().build(),
           FIXED,
           events,
-          mock(AdminAccessLogService.class));
+          mock(AdminAccessLogService.class),
+          PasswordAttempts.limiter());
 
   @Test
   @DisplayName(

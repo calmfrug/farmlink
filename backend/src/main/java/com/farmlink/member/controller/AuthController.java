@@ -45,12 +45,7 @@ public class AuthController {
   @PostMapping("/api/auth/signup")
   @ResponseStatus(HttpStatus.CREATED)
   MemberMe signup(@Valid @RequestBody SignupRequest request, HttpServletRequest httpRequest) {
-    return accountService.signup(request, clientIp(httpRequest));
-  }
-
-  private static String clientIp(HttpServletRequest request) {
-    String forwarded = request.getHeader("X-Forwarded-For");
-    return forwarded == null || forwarded.isBlank() ? request.getRemoteAddr() : forwarded.strip();
+    return accountService.signup(request, ClientIp.of(httpRequest));
   }
 
   @PostMapping("/api/auth/password-reset-request")
@@ -65,7 +60,7 @@ public class AuthController {
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
     LoginResult.LoggedIn loggedIn =
-        switch (authService.login(request)) {
+        switch (authService.login(request, ClientIp.of(httpRequest))) {
           case LoginResult.LoggedIn success -> success;
           case LoginResult.BadCredentials bad ->
               throw new BusinessException(ErrorCode.UNAUTHORIZED, BAD_CREDENTIALS);

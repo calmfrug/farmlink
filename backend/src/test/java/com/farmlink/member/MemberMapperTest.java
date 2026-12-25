@@ -19,7 +19,6 @@ import org.springframework.transaction.annotation.Transactional;
 class MemberMapperTest extends IntegrationTestBase {
 
   private static final String EMAIL = "mapper@farm.com";
-  private static final LocalDateTime LOCKED_UNTIL = LocalDateTime.of(2026, 12, 3, 11, 0);
   private static final LocalDateTime WITHDRAWN_AT = LocalDateTime.of(2026, 12, 2, 10, 0);
 
   @Autowired MemberMapper mapper;
@@ -32,19 +31,13 @@ class MemberMapperTest extends IntegrationTestBase {
   void insertMember() {
     id = MemberFixture.insert(jdbc, passwordEncoder, EMAIL, "USER", "ACTIVE");
     jdbc.update(
-        "UPDATE member SET region_code = '46', login_fail_count = 3, login_locked_until = ?,"
-            + " withdrawn_at = ? WHERE id = ?",
-        LOCKED_UNTIL,
-        WITHDRAWN_AT,
-        id);
+        "UPDATE member SET region_code = '46', withdrawn_at = ? WHERE id = ?", WITHDRAWN_AT, id);
   }
 
   @Test
-  @DisplayName("[MEM-06] findById와 findByEmail은 로그인 실패 횟수, 잠금 시각, 탈퇴 시각을 읽는다")
-  void readsLoginAndWithdrawalColumns() {
+  @DisplayName("[MEM-06] findById와 findByEmail은 탈퇴 시각을 읽는다")
+  void readsWithdrawalColumn() {
     for (Member member : new Member[] {mapper.findById(id), mapper.findByEmail(EMAIL)}) {
-      assertThat(member.getLoginFailCount()).isEqualTo(3);
-      assertThat(member.getLoginLockedUntil()).isEqualTo(LOCKED_UNTIL);
       assertThat(member.getWithdrawnAt()).isEqualTo(WITHDRAWN_AT);
     }
   }

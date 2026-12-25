@@ -11,6 +11,7 @@ import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import com.farmlink.support.StatsFixture;
 import java.time.Clock;
 import java.time.Instant;
@@ -57,7 +58,8 @@ class MemberAdminActivityServiceTest extends IntegrationTestBase {
             JsonMapper.builder().build(),
             FIXED,
             Mockito.mock(ApplicationEventPublisher.class),
-            Mockito.mock(AdminAccessLogService.class));
+            Mockito.mock(AdminAccessLogService.class),
+            PasswordAttempts.limiter());
     target = MemberFixture.insert(jdbc, encoder, "target@farm.com", "USER", "ACTIVE");
     other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
   }
