@@ -20,6 +20,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
@@ -167,6 +168,37 @@ class JobFileServiceTest {
     order.verify(mapper).insertFile(any(JobPostFile.class));
     verify(memberService, never()).lockForShare(any(), any());
     verify(mapper, never()).findWorkDates(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 잠그기 전에는 용량이 남았어도 잠근 뒤 회원의 사진 합계와 이 사진이 한도를 넘으면 409 PHOTO_QUOTA이고 저장하지 않는다")
+  void lockedRecheckRejectsOverQuota() {
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
+    when(validated.sizeBytes()).thenReturn(100L);
+    when(mapper.sumFileBytesByPoster(POSTER_ID))
+        .thenReturn(JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - 99);
+
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PHOTO_QUOTA));
+    verify(fileStorage, never()).store(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 업로드 디렉터리의 남은 공간이 적으면 503 SERVICE_UNAVAILABLE이고 사진을 검사하거나 저장하지 않는다")
+  void lowDiskRejectsUpload() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(fileStorage.lowOnSpace()).thenReturn(true);
+    MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[10]);
+
+    assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, file))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+    verify(fileStorage, never()).validate(any());
+    verify(fileStorage, never()).store(any());
   }
 
   @Test

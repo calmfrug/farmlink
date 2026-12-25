@@ -26,6 +26,8 @@ public interface JobMapper {
 
   void insert(JobPost post);
 
+  long sumFileBytesByPoster(@Param("posterId") Long posterId);
+
   void insertWorkDates(
       @Param("jobPostId") Long jobPostId, @Param("workDates") List<LocalDate> workDates);
 

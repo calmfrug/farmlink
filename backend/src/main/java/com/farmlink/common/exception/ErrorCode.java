@@ -19,6 +19,7 @@ public enum ErrorCode {
   BLOCKED(HttpStatus.CONFLICT, "차단 관계인 회원의 공고에는 지원할 수 없습니다."),
   WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다."),
   REVIEW_WINDOW_CLOSED(HttpStatus.CONFLICT, "평가 기간이 지났습니다."),
+  PHOTO_QUOTA(HttpStatus.CONFLICT, "회원당 사진 용량을 넘었습니다. 모집 중인 공고의 사진을 지운 뒤 다시 올리세요."),
   TOO_MANY_ROWS(HttpStatus.CONFLICT, "엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요."),
   ACCEPT_CANCEL_LIMIT(
       HttpStatus.CONFLICT, "이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요."),
