@@ -15,13 +15,13 @@ import com.farmlink.weather.domain.Grid;
 import com.farmlink.weather.domain.GridConverter;
 import com.farmlink.weather.domain.WeatherAlertTarget;
 import com.farmlink.weather.domain.WeatherForecastRow;
-import com.farmlink.weather.domain.WeatherJobProfile;
 import com.farmlink.weather.domain.WeatherSummary;
 import com.farmlink.weather.mapper.WeatherMapper;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -150,22 +150,18 @@ public class WeatherService implements JobWeatherProvider {
   }
 
   @Override
-  public List<WeatherDay> daysOf(Long jobPostId) {
-    WeatherJobProfile job = mapper.findJobProfile(jobPostId);
-    if (job == null || job.latitude() == null || job.longitude() == null) {
+  public List<WeatherDay> daysOf(
+      BigDecimal latitude, BigDecimal longitude, LocalTime startTime, List<LocalDate> workDates) {
+    if (latitude == null || longitude == null || workDates.isEmpty()) {
       return List.of();
     }
-    List<LocalDate> workDates = mapper.findWorkDates(jobPostId);
-    if (workDates.isEmpty()) {
-      return List.of();
-    }
-    Grid grid = gridOf(job.latitude(), job.longitude());
-    LocalDateTime from = WeatherSummary.windowStart(workDates.getFirst(), job.startTime());
-    LocalDateTime to = WeatherSummary.windowEnd(workDates.getLast(), job.startTime());
+    Grid grid = gridOf(latitude, longitude);
+    LocalDateTime from = WeatherSummary.windowStart(workDates.getFirst(), startTime);
+    LocalDateTime to = WeatherSummary.windowEnd(workDates.getLast(), startTime);
     List<WeatherForecastRow> rows = mapper.findForecast(grid.nx(), grid.ny(), from, to);
     List<WeatherDay> result = new ArrayList<>();
     for (LocalDate workDate : workDates) {
-      WeatherSummary.summarize(workDate, job.startTime(), rows).ifPresent(result::add);
+      WeatherSummary.summarize(workDate, startTime, rows).ifPresent(result::add);
     }
     return result;
   }

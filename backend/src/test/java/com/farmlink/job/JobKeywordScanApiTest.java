@@ -20,6 +20,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -150,6 +151,71 @@ class JobKeywordScanApiTest extends SpyBeansIntegrationTestBase {
     String firstPage = body(search("latest", 20));
 
     assertThat(ids(firstPage)).isEmpty();
+    assertThat(nextCursor(firstPage)).isNull();
+    assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isFalse();
+  }
+
+  @ParameterizedTest
+  @CsvSource({
+    "regionCode, 11",
+    "cropCode, RICE",
+    "workTypeCode, WEEDING",
+    "dateFrom, 2031-04-20",
+    "dateTo, 2031-04-05",
+    "minWage, 200000"
+  })
+  @DisplayName("[JOB-03] 검색어 없이 필터만 있어도 한 번에 공고 20,000건까지만 살피고, 커서로 이으면 그 뒤의 맞는 공고가 온다")
+  void filterScanStopsAndContinues(String filter, String value) throws Exception {
+    long last = job(CREATED.minusDays(1), 200000, WORK_DATE);
+    LocalDate workDate =
+        "dateTo".equals(filter) ? LocalDate.of(2031, 4, 5) : LocalDate.of(2031, 4, 20);
+    jdbc.update(
+        "UPDATE job_post SET region_code = '11', crop_code = 'RICE', work_type_code = 'WEEDING',"
+            + " first_work_date = ?, last_work_date = ? WHERE id = ?",
+        workDate,
+        workDate,
+        last);
+    fillers();
+
+    String firstPage = body(get("/api/jobs").param(filter, value));
+    String secondPage =
+        body(get("/api/jobs").param(filter, value).param("cursor", nextCursor(firstPage)));
+
+    assertThat(ids(firstPage)).isEmpty();
+    assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isTrue();
+    assertThat(ids(secondPage)).containsExactly((int) last);
+    assertThat(nextCursor(secondPage)).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-03] 조건이 없는 목록은 살필 끝을 두지 않아 공고가 20,000건을 넘어도 건수가 1,000건까지 센 값이다")
+  void listWithoutConditionIsNotBounded() throws Exception {
+    job(CREATED.minusDays(1), 90000, WORK_DATE);
+    fillers();
+    jdbc.update("UPDATE job_post SET blinded_at = ? WHERE created_at = ?", CREATED, CREATED);
+
+    String firstPage = body(get("/api/jobs"));
+
+    assertThat(ids(firstPage)).hasSize(1);
+    assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isFalse();
+  }
+
+  @Test
+  @DisplayName("[JOB-08] 기준 위치와 필터만 있는 검색도 살필 끝을 두지 않고 반경 안을 한 번에 모두 찾는다")
+  void radiusFilterIsNotBounded() throws Exception {
+    long last = job(CREATED.minusDays(1), 200000, WORK_DATE);
+    jdbc.update("UPDATE job_post SET latitude = 37.5, longitude = 127.0 WHERE id = ?", last);
+    fillers();
+
+    String firstPage =
+        body(
+            get("/api/jobs")
+                .session(login("poster@farm.com"))
+                .param("minWage", "200000")
+                .param("lat", "37.5")
+                .param("lng", "127.0"));
+
+    assertThat(ids(firstPage)).containsExactly((int) last);
     assertThat(nextCursor(firstPage)).isNull();
     assertThat((Boolean) JsonPath.read(firstPage, "$.totalCapped")).isFalse();
   }

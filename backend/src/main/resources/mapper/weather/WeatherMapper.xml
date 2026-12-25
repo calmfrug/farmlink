@@ -96,17 +96,4 @@
       AND fcst_at &gt;= #{from} AND fcst_at &lt; #{to}
     ORDER BY fcst_at
   </select>
-
-  <select id="findJobProfile" resultType="com.farmlink.weather.domain.WeatherJobProfile">
-    SELECT latitude, longitude, start_time
-    FROM job_post
-    WHERE id = #{jobPostId}
-  </select>
-
-  <select id="findWorkDates" resultType="java.time.LocalDate">
-    SELECT work_date
-    FROM job_post_date
-    WHERE job_post_id = #{jobPostId}
-    ORDER BY work_date
-  </select>
 </mapper>

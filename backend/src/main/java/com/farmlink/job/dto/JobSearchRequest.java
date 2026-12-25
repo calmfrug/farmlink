@@ -8,6 +8,8 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 @JobSearchPeriod
 @JobSearchBasePoint
@@ -38,6 +40,11 @@ public record JobSearchRequest(
 
   public boolean hasBasePoint() {
     return lat != null && lng != null;
+  }
+
+  public boolean hasCondition() {
+    return Stream.of(keyword, regionCode, cropCode, workTypeCode, dateFrom, dateTo, minWage)
+        .anyMatch(Objects::nonNull);
   }
 
   public boolean needsLogin() {

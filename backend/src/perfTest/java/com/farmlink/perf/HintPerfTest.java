@@ -260,6 +260,23 @@ class HintPerfTest {
       cases.add(list("list" + name + filter.size(), JobSort.latest, scan));
       cases.add(count("count" + name + filter.size(), scan));
     }
+    for (Map<String, Object> filter :
+        List.<Map<String, Object>>of(
+            Map.of("regionCodes", List.of("47")),
+            Map.of("cropCodes", List.of("FRUIT")),
+            Map.of("dateFrom", today, "dateTo", today.plusDays(7)))) {
+      Map<String, Object> scan = new HashMap<>(filter);
+      scan.put("scanEnd", PerfData.scanEnd(c, JobSort.latest));
+      String name = " filter " + filter.keySet().stream().sorted().findFirst().orElseThrow();
+      cases.add(list("list" + name, JobSort.latest, scan));
+      cases.add(count("count" + name, scan));
+    }
+    for (int radius : List.of(10, 50)) {
+      Map<String, Object> location = Map.of("location", location(36.5, 128.0, radius));
+      for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
+        cases.add(list(sort + " " + radius + "km", sort, location));
+      }
+    }
     Map<String, Object> poster = new HashMap<>();
     poster.put("keyword", "성능구인자12");
     poster.put("searchType", "poster");

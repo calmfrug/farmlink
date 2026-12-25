@@ -83,7 +83,7 @@ public class JobService {
 
   private static final Logger log = LoggerFactory.getLogger(JobService.class);
   private static final int BLIND_REVIEW_DAYS = 7;
-  private static final int KEYWORD_SCAN_MAX = 20_000;
+  private static final int SCAN_MAX = 20_000;
   private static final String OFFERED_EDIT_MESSAGE = "응답을 기다리는 제안이 있어서 설명과 사진만 고칠 수 있어요.";
   private static final String OFFERED_DELETE_MESSAGE = "응답을 기다리는 제안이 있어서 삭제할 수 없어요. 제안을 철회해 주세요.";
 
@@ -244,7 +244,7 @@ public class JobService {
       return searchByDistance(request, viewerId, page);
     }
     JobCursor after = page.cursor() == null ? null : JobCursor.parse(page.cursor(), request.sort());
-    boolean bounded = request.keyword() != null && !request.hasBasePoint();
+    boolean bounded = request.hasCondition() && !request.hasBasePoint();
     JobCursor scanEnd = bounded ? findScanEnd(request.sort(), after) : null;
     List<JobSummaryRow> found = findPage(request, viewerId, after, scanEnd, page.size() + 1, 0);
     boolean full = found.size() > page.size();
@@ -255,8 +255,7 @@ public class JobService {
   }
 
   private JobCursor findScanEnd(JobSort sort, JobCursor after) {
-    List<JobScanEndRow> endAndNext =
-        mapper.findScanEndAndNext(sort.orderBy(), after, KEYWORD_SCAN_MAX - 1);
+    List<JobScanEndRow> endAndNext = mapper.findScanEndAndNext(sort.orderBy(), after, SCAN_MAX - 1);
     return endAndNext.size() < 2 ? null : JobCursor.at(endAndNext.getFirst(), sort);
   }
 
