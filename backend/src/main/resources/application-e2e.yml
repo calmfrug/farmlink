@@ -5,6 +5,9 @@ springdoc:
     enabled: true
 
 farmlink:
+  batch:
+    cron: "-"
+    retry-cron: "-"
   signup:
     daily-per-ip: 100000
   admin:

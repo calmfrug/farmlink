@@ -206,7 +206,9 @@ public interface ApplicationMapper {
 
   List<Long> findAppliedIdsOfApplicant(@Param("applicantId") Long applicantId);
 
-  List<Long> findAutoAttendTargetIds(@Param("lastWorkDate") LocalDate lastWorkDate);
+  List<Long> findAutoAttendTargetIds(
+      @Param("lastWorkDate") LocalDate lastWorkDate,
+      @Param("noticedFrom") LocalDateTime noticedFrom);
 
   List<AttendanceNoticeTarget> findAttendanceNoticeTargets(
       @Param("lastWorkDate") LocalDate lastWorkDate);

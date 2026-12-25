@@ -405,20 +405,40 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[GRD-02] 지난 실행과 같거나 앞선 기준일이면 전체를 산정하고, 그다음 실행은 그 기준일부터 이어 센다")
-  void sameOrEarlierTargetDateIsFull() {
+  @DisplayName("[GRD-02] 지난 실행과 같은 기준일이면 전체를 산정한다")
+  void sameTargetDateIsFull() {
     long member = member("SPROUT");
     completed(member, 3, SECOND.atTime(9, 0));
     noonAfter(SECOND);
     run(SECOND);
     assertThat(grade(member)).isEqualTo("NORMAL");
+
     assertThat(readCount(run(SECOND))).isEqualTo(targetCount(SECOND));
-
-    assertThat(readCount(run(FIRST))).isEqualTo(targetCount(FIRST));
-    assertThat(grade(member)).isEqualTo("SPROUT");
-
-    assertThat(readCount(run(SECOND))).isEqualTo(1);
     assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 더 늦은 기준일로 산정한 뒤 앞선 기준일들을 채우면 등급 산정을 건너뛰어 등급과 등급 변경 알림이 그대로이고, 다음 날 실행은 가장 늦은 기준일부터 이어 센다")
+  void earlierTargetDateSkipsGrade() {
+    LocalDate later = SECOND.plusDays(1);
+    long member = member("SPROUT");
+    completed(member, 3, SECOND.atTime(9, 0));
+    noonAfter(later);
+    run(later);
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    int notifications = gradeNotifications(member);
+    int histories = history();
+
+    assertThat(readCount(run(FIRST))).isZero();
+    assertThat(readCount(run(SECOND))).isZero();
+
+    assertThat(grade(member)).isEqualTo("NORMAL");
+    assertThat(gradeNotifications(member)).isEqualTo(notifications);
+    assertThat(history()).isEqualTo(histories);
+    completed(member, 1, later.plusDays(1).atTime(9, 0));
+    noonAfter(later.plusDays(1));
+    assertThat(readCount(run(later.plusDays(1)))).isEqualTo(1);
   }
 
   @Test
@@ -508,6 +528,13 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
             + " AND (grade_locked_until IS NULL OR grade_locked_until < ?)",
         Long.class,
         targetDate);
+  }
+
+  private int gradeNotifications(long member) {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification WHERE member_id = ? AND type IN ('GRADE_UP', 'GRADE_DOWN')",
+        Integer.class,
+        member);
   }
 
   private int history() {

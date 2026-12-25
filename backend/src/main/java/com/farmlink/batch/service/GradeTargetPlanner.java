@@ -27,12 +27,16 @@ public class GradeTargetPlanner {
   }
 
   public GradeTargetPlan plan(LocalDate targetDate, long stepExecutionId) {
-    LastGradeExecution last = mapper.findLastGradeBefore(stepExecutionId);
+    LastGradeExecution last = mapper.findLatestGradeBefore(stepExecutionId);
+    if (last != null && targetDate.isBefore(last.targetDate())) {
+      log.info("등급 산정을 건너뜁니다. 이유=더 늦은 기준일 {}로 산정한 실행이 있음", last.targetDate());
+      return GradeTargetPlan.none();
+    }
     if (last == null || !last.processedAll()) {
       return full("믿을 수 있는 지난 실행이 없음");
     }
-    if (!targetDate.isAfter(last.targetDate())) {
-      return full("지난 실행과 같거나 앞선 기준일");
+    if (targetDate.equals(last.targetDate())) {
+      return full("지난 실행과 같은 기준일");
     }
     if (gradeService.isPolicyChangedAfter(last.targetDate())) {
       return full("등급 정책 변경");
