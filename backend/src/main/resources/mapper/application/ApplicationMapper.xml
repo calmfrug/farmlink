@@ -205,7 +205,7 @@
   </select>
 
   <select id="findActiveByJobForUpdate" resultType="com.farmlink.application.domain.JobApplication">
-    SELECT <include refid="applicationColumns"/> FROM job_application
+    SELECT <include refid="applicationColumns"/> FROM job_application FORCE INDEX (idx_job_application_job_post)
     WHERE job_post_id = #{jobId} AND status IN ('APPLIED', 'ACCEPTED')
     ORDER BY id
     FOR UPDATE
