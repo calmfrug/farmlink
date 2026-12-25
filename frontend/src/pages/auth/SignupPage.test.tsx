@@ -329,6 +329,21 @@ describe('가입 화면', () => {
     expect(phone).not.toHaveAttribute('aria-invalid');
   });
 
+  it('[MEM-01] Given 가입 API가 429 SIGNUP_LIMIT, When 제출, Then 폼 위 오류 박스에 오늘 가입 한도 안내가 보이고 가입 화면에 남는다', async () => {
+    enter(signupAnswering(failure(429, 'SIGNUP_LIMIT')).handle);
+    const user = userEvent.setup();
+    await fillValid(user);
+
+    await user.click(submitButton());
+
+    expect(
+      await screen.findByText(
+        '이 인터넷 연결에서 오늘 가입할 수 있는 수를 다 채웠어요. 내일 다시 가입해 주세요.',
+      ),
+    ).toBeVisible();
+    expect(currentLocation()).toBe('/signup');
+  });
+
   it('[MEM-01] Given 가입 API가 409 DUPLICATE이고 fieldErrors에 email, When 제출, Then email 아래 서버 fieldErrors[].message가 보이고 입력값이 유지된다', async () => {
     enter(
       signupAnswering(

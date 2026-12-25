@@ -92,6 +92,11 @@ function byCode(
         fill('로그인 실패가 많아 잠겼어요. {LOGIN_LOCK_MINUTES}분 뒤 다시 시도해 주세요.'),
         'form',
       );
+    case 'SIGNUP_LIMIT':
+      return view(
+        '이 인터넷 연결에서 오늘 가입할 수 있는 수를 다 채웠어요. 내일 다시 가입해 주세요.',
+        'form',
+      );
     case 'TOO_MANY_UPLOADS':
       return view('이미 올리고 있는 사진이 있어요. 다 올라간 뒤 다시 올려 주세요.', 'toast');
     case 'TOO_MANY_REQUESTS':

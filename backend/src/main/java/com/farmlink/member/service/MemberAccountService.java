@@ -22,19 +22,28 @@ public class MemberAccountService {
   private final MemberService memberService;
   private final MemberAdminService memberAdminService;
   private final PasswordHasher passwordHasher;
+  private final SignupLimiter signupLimiter;
 
   public MemberAccountService(
       MemberService memberService,
       MemberAdminService memberAdminService,
-      PasswordHasher passwordHasher) {
+      PasswordHasher passwordHasher,
+      SignupLimiter signupLimiter) {
     this.memberService = memberService;
     this.memberAdminService = memberAdminService;
     this.passwordHasher = passwordHasher;
+    this.signupLimiter = signupLimiter;
   }
 
-  public MemberMe signup(SignupRequest request) {
-    memberService.precheckRegistration(request.email(), request.regionCode());
-    return memberService.signup(request, passwordHasher.encode(request.password()));
+  public MemberMe signup(SignupRequest request, String clientIp) {
+    signupLimiter.acquire(clientIp);
+    try {
+      memberService.precheckRegistration(request.email(), request.regionCode());
+      return memberService.signup(request, passwordHasher.encode(request.password()));
+    } catch (RuntimeException e) {
+      signupLimiter.release(clientIp);
+      throw e;
+    }
   }
 
   public int changePassword(Long memberId, ChangePasswordRequest request) {
