@@ -35,6 +35,12 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
     '이 공고에서 수락을 여러 번 취소해 지금은 더 취소할 수 없어요. 출근하지 않은 작업자는 노쇼로 처리해 주세요.',
     'toast',
   ],
+  [
+    409,
+    'PHOTO_QUOTA',
+    '사진 용량을 다 썼어요. 모집 중인 공고의 사진을 지운 뒤 다시 올려 주세요.',
+    'toast',
+  ],
   [409, 'TOO_MANY_ROWS', '엑셀로 받을 수 있는 행 수를 넘었어요. 조건을 좁혀 주세요.', 'toast'],
   [
     409,

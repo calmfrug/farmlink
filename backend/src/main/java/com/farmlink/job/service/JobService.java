@@ -691,8 +691,15 @@ public class JobService {
     return field.isAbsent() ? current : field.value();
   }
 
+  private void requirePhotoQuota(Long posterId, long incomingBytes) {
+    if (mapper.sumFileBytesByPoster(posterId) + incomingBytes
+        > JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX) {
+      throw new BusinessException(ErrorCode.PHOTO_QUOTA);
+    }
+  }
+
   @Transactional(readOnly = true)
-  public void precheckAddFile(Long jobId, Long posterId) {
+  public void precheckAddFile(Long jobId, Long posterId, long incomingBytes) {
     JobViewRow row = mapper.findViewRow(jobId);
     if (row == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
@@ -704,6 +711,7 @@ public class JobService {
     if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
+    requirePhotoQuota(posterId, incomingBytes);
   }
 
   @Transactional
@@ -714,6 +722,7 @@ public class JobService {
     if (mapper.countFiles(jobId) >= JobInputRules.PHOTOS_MAX) {
       throw new BusinessException(ErrorCode.FILE_INVALID);
     }
+    requirePhotoQuota(posterId, file.sizeBytes());
     StoredFile stored = fileStorage.store(file);
     deleteStoredFileUnlessCommitted(stored.storedName());
     JobPostFile row = JobPostFile.of(jobId, stored, now);

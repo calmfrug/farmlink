@@ -12,6 +12,8 @@ public interface FileStorage {
 
   StoredFile store(ValidatedFile file);
 
+  boolean lowOnSpace();
+
   default StoredFile save(MultipartFile file) {
     return store(validate(file));
   }

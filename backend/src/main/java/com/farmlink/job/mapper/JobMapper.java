@@ -28,6 +28,8 @@ public interface JobMapper {
 
   int countByPosterSince(@Param("posterId") Long posterId, @Param("since") LocalDateTime since);
 
+  long sumFileBytesByPoster(@Param("posterId") Long posterId);
+
   void insertWorkDates(
       @Param("jobPostId") Long jobPostId, @Param("workDates") List<LocalDate> workDates);
 

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
@@ -92,7 +93,7 @@ class JobFileServiceConcurrencyTest {
     AtomicInteger validates = holdValidate(entered, release);
     doThrow(new BusinessException(ErrorCode.FORBIDDEN))
         .when(jobService)
-        .precheckAddFile(JOB_ID, STRANGER_ID);
+        .precheckAddFile(eq(JOB_ID), eq(STRANGER_ID), anyLong());
     ExecutorService pool = Executors.newFixedThreadPool(MAX_CONCURRENT_UPLOADS + 1);
     try {
       List<Future<?>> held = new ArrayList<>();
@@ -450,7 +451,7 @@ class JobFileServiceConcurrencyTest {
                 return null;
               })
           .when(jobService)
-          .precheckAddFile(JOB_ID, memberId);
+          .precheckAddFile(eq(JOB_ID), eq(memberId), anyLong());
       ExecutorService pool = Executors.newFixedThreadPool(10);
       try {
         List<Future<ErrorCode>> futures = new ArrayList<>();

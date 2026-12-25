@@ -20,6 +20,7 @@ import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.domain.JobPostFile;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
@@ -170,6 +171,56 @@ class JobFileServiceTest {
   }
 
   @Test
+  @DisplayName("[JOB-02] 잠그기 전에는 용량이 남았어도 잠근 뒤 회원의 사진 합계와 이 사진이 한도를 넘으면 409 PHOTO_QUOTA이고 저장하지 않는다")
+  void lockedRecheckRejectsOverQuota() {
+    locked(JobStatus.OPEN, TODAY.plusDays(10));
+    when(validated.sizeBytes()).thenReturn(100L);
+    when(mapper.sumFileBytesByPoster(POSTER_ID))
+        .thenReturn(JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - 99);
+
+    assertThatThrownBy(() -> service.addFile(JOB_ID, POSTER_ID, validated))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PHOTO_QUOTA));
+    verify(fileStorage, never()).store(any());
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-02] 잠금 없는 사전 확인에서 회원의 사진 합계와 요청 파일 크기가 한도를 넘으면 409 PHOTO_QUOTA이고 디스크를 보거나 사진을 검사하지 않는다")
+  void precheckRejectsOverQuotaBeforeValidate() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(mapper.sumFileBytesByPoster(POSTER_ID))
+        .thenReturn(JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - 9);
+    MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[10]);
+
+    assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, file))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PHOTO_QUOTA));
+    verify(fileStorage, never()).lowOnSpace();
+    verify(fileStorage, never()).validate(any());
+    verify(mapper, never()).findPostForUpdate(any());
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 업로드 디렉터리의 남은 공간이 적으면 503 SERVICE_UNAVAILABLE이고 사진을 검사하거나 저장하지 않는다")
+  void lowDiskRejectsUpload() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(fileStorage.lowOnSpace()).thenReturn(true);
+    MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[10]);
+
+    assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, file))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SERVICE_UNAVAILABLE));
+    verify(fileStorage, never()).validate(any());
+    verify(fileStorage, never()).store(any());
+  }
+
+  @Test
   @DisplayName("[JOB-02] 사진을 지워도 구인자 member 잠금이나 작업일 재검사 없이 job_post FOR UPDATE만 잡는다")
   void deleteFileLocksOnlyJobPost() {
     locked(JobStatus.OPEN, TODAY);
@@ -274,7 +325,7 @@ class JobFileServiceTest {
   void precheckOfMissingJobIsNotFound() {
     when(mapper.findViewRow(JOB_ID)).thenReturn(null);
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
 
@@ -288,7 +339,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID + 1, JobStatus.OPEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
@@ -302,7 +353,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID + 1, JobStatus.HIDDEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
   }
@@ -313,7 +364,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID, JobStatus.HIDDEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -326,23 +377,24 @@ class JobFileServiceTest {
         .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
     when(mapper.countFiles(JOB_ID)).thenReturn(5);
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FILE_INVALID));
   }
 
   @Test
-  @DisplayName("[JOB-02] 사전 확인은 findViewRow와 countFiles만 읽고 잠금 읽기를 하지 않는다")
+  @DisplayName("[JOB-02] 사전 확인은 findViewRow, countFiles, 회원 사진 합계만 읽고 잠금 읽기를 하지 않는다")
   void precheckUsesNoLockReads() {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
     when(mapper.countFiles(JOB_ID)).thenReturn(0);
 
-    service.precheckAddFile(JOB_ID, POSTER_ID);
+    service.precheckAddFile(JOB_ID, POSTER_ID, 0L);
 
     verify(mapper).findViewRow(JOB_ID);
     verify(mapper).countFiles(JOB_ID);
+    verify(mapper).sumFileBytesByPoster(POSTER_ID);
     verify(mapper, never()).findPostForUpdate(any());
     verify(mapper, never()).findPostForShare(any());
     verify(checker, never()).hasActiveApplication(anyLong());
