@@ -1,6 +1,7 @@
 package com.farmlink.admin;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -173,12 +174,12 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
     MockHttpSession user = login("user@farm.com");
 
     mockMvc
-        .perform(get(EXCEL).session(user))
+        .perform(sameOrigin(get(EXCEL)).session(user))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     mockMvc
         .perform(
-            get("/api/admin/settlements/excel")
+            sameOrigin(get("/api/admin/settlements/excel"))
                 .param("from", "2031-04-01")
                 .param("to", "2031-04-01")
                 .session(user))
@@ -205,7 +206,7 @@ class AdminMemberExcelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions excel(String... params) throws Exception {
-    var request = get(EXCEL).session(admin);
+    var request = sameOrigin(get(EXCEL)).session(admin);
     for (String param : params) {
       int eq = param.indexOf('=');
       request.param(param.substring(0, eq), param.substring(eq + 1));

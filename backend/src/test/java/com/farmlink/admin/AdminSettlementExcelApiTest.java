@@ -1,6 +1,7 @@
 package com.farmlink.admin;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -164,13 +165,19 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[ADM-03] from 또는 to가 없으면 400 INVALID_INPUT(field는 빠진 쪽)이다")
   void fromAndToAreRequired() throws Exception {
     mockMvc
-        .perform(get("/api/admin/settlements/excel").param("to", "2031-04-01").session(admin))
+        .perform(
+            sameOrigin(get("/api/admin/settlements/excel"))
+                .param("to", "2031-04-01")
+                .session(admin))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("from")))
         .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(REQUIRED)));
     mockMvc
-        .perform(get("/api/admin/settlements/excel").param("from", "2031-04-01").session(admin))
+        .perform(
+            sameOrigin(get("/api/admin/settlements/excel"))
+                .param("from", "2031-04-01")
+                .session(admin))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("to")))
@@ -229,7 +236,10 @@ class AdminSettlementExcelApiTest extends SpyBeansIntegrationTestBase {
 
   private ResultActions excel(String from, String to) throws Exception {
     return mockMvc.perform(
-        get("/api/admin/settlements/excel").param("from", from).param("to", to).session(admin));
+        sameOrigin(get("/api/admin/settlements/excel"))
+            .param("from", from)
+            .param("to", to)
+            .session(admin));
   }
 
   private MockHttpSession login(String email) throws Exception {

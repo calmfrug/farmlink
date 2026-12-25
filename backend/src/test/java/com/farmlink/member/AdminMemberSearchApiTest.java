@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
@@ -347,7 +348,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.2", false);
 
     mockMvc
-        .perform(get(LIST + "/" + id).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.loginFailCount").value(1))
         .andExpect(jsonPath("$.loginLockedUntil").isNotEmpty());
@@ -364,7 +365,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     }
 
     mockMvc
-        .perform(get(LIST + "/" + id).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.otpFailCount").value(PasswordAttempts.MAX_FAILURES - 1))
         .andExpect(jsonPath("$.otpLockedUntil").value(nullValue()));
@@ -372,7 +373,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     attemptLimiter.record(Kind.OTP, subject, null, false);
 
     mockMvc
-        .perform(get(LIST + "/" + id).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.otpFailCount").value(0))
         .andExpect(jsonPath("$.otpLockedUntil").isNotEmpty())
@@ -391,7 +392,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     attemptLimiter.record(Kind.LOGIN, "kim@farm.com", "10.0.0.2", false);
 
     mockMvc
-        .perform(get(LIST + "/" + id).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(id))
         .andExpect(jsonPath("$.email").value("kim@farm.com"))
@@ -434,7 +435,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
         id);
 
     mockMvc
-        .perform(get(LIST + "/" + id).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("WITHDRAWN"))
         .andExpect(jsonPath("$.withdrawnAt").value("2026-12-02T10:00:00+09:00"));
@@ -444,7 +445,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   @DisplayName("[MEM-06] 없는 id를 상세 조회하면 404 NOT_FOUND다")
   void detailNotFound() throws Exception {
     mockMvc
-        .perform(get(LIST + "/999999").session(admin))
+        .perform(sameOrigin(get(LIST + "/999999")).session(admin))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.code").value("NOT_FOUND"));
   }
@@ -460,7 +461,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     mockMvc
-        .perform(get(LIST + "/" + id).session(user))
+        .perform(sameOrigin(get(LIST + "/" + id)).session(user))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("FORBIDDEN"));
   }
@@ -495,7 +496,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     }
 
     mockMvc
-        .perform(get(LIST + "/" + worker).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + worker)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.appliedCount").value(4))
         .andExpect(jsonPath("$.activity.acceptedWorkCount").value(0));
@@ -510,7 +511,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
     ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED");
 
     mockMvc
-        .perform(get(LIST + "/" + worker).session(admin))
+        .perform(sameOrigin(get(LIST + "/" + worker)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.appliedCount").value(1))
         .andExpect(jsonPath("$.activity.acceptedWorkCount").value(1));

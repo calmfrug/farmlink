@@ -1,5 +1,6 @@
 package com.farmlink.admin;
 
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -70,7 +71,7 @@ class AdminExcelControllerTest {
   @DisplayName("[PRV-03] 기록 저장이 예외로 실패하면 회원 엑셀 응답은 500 오류 JSON이고 xlsx 본문과 Content-Disposition이 없다")
   void membersRecordFailureReturnsErrorJsonWithoutFile() throws Exception {
     mockMvc
-        .perform(get("/api/admin/members/excel"))
+        .perform(sameOrigin(get("/api/admin/members/excel")))
         .andExpect(status().isInternalServerError())
         .andExpect(content().contentType(MediaType.APPLICATION_JSON))
         .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
@@ -86,7 +87,7 @@ class AdminExcelControllerTest {
   void settlementsRecordFailureReturnsErrorJsonWithoutFile() throws Exception {
     mockMvc
         .perform(
-            get("/api/admin/settlements/excel")
+            sameOrigin(get("/api/admin/settlements/excel"))
                 .param("from", "2031-04-01")
                 .param("to", "2031-04-02"))
         .andExpect(status().isInternalServerError())

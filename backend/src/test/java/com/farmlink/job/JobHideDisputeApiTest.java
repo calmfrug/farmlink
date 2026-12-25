@@ -1,6 +1,7 @@
 package com.farmlink.job;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
@@ -267,7 +268,7 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
     hide(jobId).andExpect(status().isOk());
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", posterId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", posterId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.openPostCount").value(0))
         .andExpect(jsonPath("$.activity.closedPostCount").value(0))

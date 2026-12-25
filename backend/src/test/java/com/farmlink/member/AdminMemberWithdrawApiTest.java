@@ -67,7 +67,7 @@ class AdminMemberWithdrawApiTest extends IntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value((int) userId))
         .andExpect(jsonPath("$.status").value("WITHDRAWN"))
-        .andExpect(jsonPath("$.email").value("withdrawn_" + userId + "@deleted.local"))
+        .andExpect(jsonPath("$.email").value("wi***@deleted.local"))
         .andExpect(jsonPath("$.name").value("탈퇴회원"))
         .andExpect(jsonPath("$.withdrawnAt").isNotEmpty());
 

@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -90,7 +91,7 @@ class AdminMemberPasswordResetApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[MEM-12] 관리자가 회원 상세를 조회하면 passwordResetRequestedAt이 요청 시각이다")
   void detailShowsRequestedAt() throws Exception {
     mockMvc
-        .perform(get("/api/admin/members/" + requested).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + requested)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.passwordResetRequestedAt").value(NOW_JSON));
   }
@@ -100,7 +101,7 @@ class AdminMemberPasswordResetApiTest extends SpyBeansIntegrationTestBase {
   void excelFollowsResetRequested() throws Exception {
     byte[] xlsx =
         mockMvc
-            .perform(get("/api/admin/members/excel?resetRequested=true").session(admin))
+            .perform(sameOrigin(get("/api/admin/members/excel?resetRequested=true")).session(admin))
             .andExpect(status().isOk())
             .andReturn()
             .getResponse()

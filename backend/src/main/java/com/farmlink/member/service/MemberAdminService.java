@@ -36,8 +36,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.UnaryOperator;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -87,7 +89,8 @@ public class MemberAdminService {
     Keywords keywords = Keywords.of(request);
     List<MemberAdminDetail> content =
         toDetails(
-            mapper.search(request, keywords.name(), keywords.email(), page.size(), page.offset()));
+            mapper.search(request, keywords.name(), keywords.email(), page.size(), page.offset()),
+            true);
     return PageResponse.of(
         content, page, () -> mapper.countSearch(request, keywords.name(), keywords.email()));
   }
@@ -95,14 +98,14 @@ public class MemberAdminService {
   @Transactional(readOnly = true)
   public List<MemberAdminDetail> searchAll(AdminMemberSearchRequest request, int limit) {
     Keywords keywords = Keywords.of(request);
-    return toDetails(mapper.search(request, keywords.name(), keywords.email(), limit, 0));
+    return toDetails(mapper.search(request, keywords.name(), keywords.email(), limit, 0), false);
   }
 
-  private List<MemberAdminDetail> toDetails(List<Member> members) {
+  private List<MemberAdminDetail> toDetails(List<Member> members, boolean masked) {
     Map<String, PasswordAttemptLimiter.LockStatus> loginLocks =
         attemptLimiter.loginStatuses(members.stream().map(Member::getEmail).toList());
     return members.stream()
-        .map(member -> toDetail(member, null, true, loginLocks.get(member.getEmail())))
+        .map(member -> toDetail(member, null, masked, loginLocks.get(member.getEmail())))
         .toList();
   }
 
@@ -330,6 +333,11 @@ public class MemberAdminService {
         row.changes() == null
             ? null
             : jsonMapper.readValue(row.changes(), new TypeReference<Map<String, Object>>() {});
+    if (changes != null) {
+      maskChange(changes, "name", PersonalDataMasker::maskName);
+      maskChange(changes, "email", PersonalDataMasker::maskEmail);
+      maskChange(changes, "phone", PersonalDataMasker::maskPhone);
+    }
     return new MemberHistoryItem(
         row.id(),
         row.adminId(),
@@ -340,6 +348,15 @@ public class MemberAdminService {
         toOffset(row.createdAt()));
   }
 
+  private static void maskChange(
+      Map<String, Object> changes, String field, UnaryOperator<String> mask) {
+    if (changes.get(field) instanceof Map<?, ?> change) {
+      Map<String, Object> masked = new LinkedHashMap<>();
+      change.forEach((key, value) -> masked.put((String) key, mask.apply((String) value)));
+      changes.put(field, masked);
+    }
+  }
+
   private MemberActivity activityOf(Long memberId) {
     return mapper.findActivity(memberId, LocalDate.now(clock)).toActivity();
   }
@@ -348,22 +365,22 @@ public class MemberAdminService {
     return LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
   }
 
-  private MemberAdminDetail toDetail(Member member, MemberActivity activity, boolean maskPhone) {
-    return toDetail(member, activity, maskPhone, attemptLimiter.loginStatus(member.getEmail()));
+  private MemberAdminDetail toDetail(Member member, MemberActivity activity, boolean masked) {
+    return toDetail(member, activity, masked, attemptLimiter.loginStatus(member.getEmail()));
   }
 
   private MemberAdminDetail toDetail(
       Member member,
       MemberActivity activity,
-      boolean maskPhone,
+      boolean masked,
       PasswordAttemptLimiter.LockStatus loginLock) {
     MemberMe me = memberService.toMemberMe(member);
-    if (maskPhone) {
+    if (masked) {
       me =
           new MemberMe(
               me.id(),
-              me.email(),
-              me.name(),
+              PersonalDataMasker.maskEmail(me.email()),
+              PersonalDataMasker.maskName(me.name()),
               PersonalDataMasker.maskPhone(me.phone()),
               me.regionCode(),
               me.regionName(),

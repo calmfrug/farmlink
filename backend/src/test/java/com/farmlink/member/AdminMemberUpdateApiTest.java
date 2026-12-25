@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -71,10 +72,10 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
                 + REASON
                 + "\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("새이름"));
+        .andExpect(jsonPath("$.name").value("새*름"));
 
     mockMvc
-        .perform(get("/api/admin/members/" + userId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + userId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.name").value("새이름"))
         .andExpect(jsonPath("$.phone").value("010-9999-8888"))
@@ -95,7 +96,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
         .andExpect(status().isOk());
 
     mockMvc
-        .perform(get("/api/admin/members/" + otherAdmin).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + otherAdmin)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.memberType").value("ADMIN"))
         .andExpect(jsonPath("$.name").value("관리자둘"))
@@ -108,7 +109,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   void keepsAbsentFields() throws Exception {
     patch(userId, "{\"name\":\"새이름\",\"reason\":\"" + REASON + "\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("새이름"))
+        .andExpect(jsonPath("$.name").value("새*름"))
         .andExpect(jsonPath("$.phone").value("***-****-5678"))
         .andExpect(jsonPath("$.regionCode").value("46"));
   }
@@ -188,7 +189,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
   void reasonOnlyChangesNothing() throws Exception {
     patch(userId, "{\"reason\":\"" + REASON + "\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("김농부"))
+        .andExpect(jsonPath("$.name").value("김*부"))
         .andExpect(jsonPath("$.phone").value("***-****-5678"))
         .andExpect(jsonPath("$.regionCode").value("46"));
 
@@ -204,7 +205,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
 
     patch(userId, "{\"name\":\"김농부\",\"reason\":\"" + REASON + "\"}")
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.name").value("김농부"));
+        .andExpect(jsonPath("$.name").value("김*부"));
 
     assertThat(historyCount()).isZero();
     assertThat(
@@ -349,8 +350,8 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
           .andExpect(jsonPath(item + ".adminId").value((int) adminId))
           .andExpect(jsonPath(item + ".adminName").value("김농부"))
           .andExpect(jsonPath(item + ".action").value("UPDATE"))
-          .andExpect(jsonPath(item + ".changes.name.before").value("이전"))
-          .andExpect(jsonPath(item + ".changes.name.after").value("이후"))
+          .andExpect(jsonPath(item + ".changes.name.before").value("이*"))
+          .andExpect(jsonPath(item + ".changes.name.after").value("이*"))
           .andExpect(jsonPath(item + ".createdAt").exists());
     }
   }

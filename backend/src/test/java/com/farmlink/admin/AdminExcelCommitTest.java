@@ -1,6 +1,7 @@
 package com.farmlink.admin;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -50,7 +51,9 @@ class AdminExcelCommitTest extends SpyBeansIntegrationTestBase {
   @Test
   @DisplayName("[PRV-03] 회원 엑셀을 호출하면 200이고 커밋된 MEMBER_EXCEL 접근 기록이 정확히 한 행이다")
   void memberExcelCommitsAccessLog() throws Exception {
-    mockMvc.perform(get("/api/admin/members/excel").session(admin)).andExpect(status().isOk());
+    mockMvc
+        .perform(sameOrigin(get("/api/admin/members/excel")).session(admin))
+        .andExpect(status().isOk());
 
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
         .isEqualTo(1);
@@ -75,7 +78,7 @@ class AdminExcelCommitTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            get("/api/admin/settlements/excel")
+            sameOrigin(get("/api/admin/settlements/excel"))
                 .param("from", "2031-04-01")
                 .param("to", "2031-04-02")
                 .session(admin))

@@ -68,9 +68,9 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
 
     review(applicationId, poster, "{\"rating\":5,\"comment\":\"성실합니다.\"}")
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.applicationId").value(applicationId))
+        .andExpect(jsonPath("$.applicationId").doesNotExist())
         .andExpect(jsonPath("$.reviewerId").value(posterId))
-        .andExpect(jsonPath("$.reviewerName").value("김농부"))
+        .andExpect(jsonPath("$.reviewerName").value("김*부"))
         .andExpect(jsonPath("$.rating").value(5))
         .andExpect(jsonPath("$.comment").value("성실합니다."))
         .andExpect(jsonPath("$.createdAt").value("2031-04-01T12:00:00+09:00"));

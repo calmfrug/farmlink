@@ -1,6 +1,7 @@
 package com.farmlink.report;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -415,13 +416,13 @@ class ReportAdminApiTest extends IntegrationTestBase {
     BlockFixture.released(jdbc, aId, cId, adminId);
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", aId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", aId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(aId))
         .andExpect(jsonPath("$.activity.activeBlockCount").value(1));
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", bId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", bId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(bId))
         .andExpect(jsonPath("$.activity.activeBlockCount").value(1));
@@ -436,7 +437,7 @@ class ReportAdminApiTest extends IntegrationTestBase {
     BlockFixture.released(jdbc, bId, dId, adminId);
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", bId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", bId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.activeBlockCount").value(2));
   }
