@@ -19,6 +19,7 @@ class NotificationTypeTest {
           "APPLICATION_CANCELED_BY_POSTER",
           "JOB_CANCELED",
           "JOB_HIDDEN",
+          "SEEKER_POST_HIDDEN",
           "SETTLEMENT_PAID",
           "ATTENDANCE_NO_SHOW",
           "ATTENDANCE_DISPUTED",
@@ -33,7 +34,7 @@ class NotificationTypeTest {
           "WEATHER_ALERT");
 
   @Test
-  @DisplayName("[NOT-04] enum 전체에서 외부로 보내는 종류는 API의 외부 알림 목록 중 현재 있는 19개와 정확히 같다")
+  @DisplayName("[NOT-04] enum 전체에서 외부로 보내는 종류는 API의 외부 알림 목록 중 현재 있는 20개와 정확히 같다")
   void externalTypesMatchApiList() {
     List<String> external =
         Arrays.stream(NotificationType.values())

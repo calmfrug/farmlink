@@ -41,7 +41,7 @@ export function HideModal({
   return (
     <ReasonModal
       title="공고를 내릴까요?"
-      description="내리면 작성자 말고는 볼 수 없어요. 진행 중인 지원과 제안은 모두 취소돼요. 되돌릴 수 없어요."
+      description="내리면 작성자 말고는 볼 수 없어요. 진행 중인 지원과 제안은 취소돼요. 노쇼 이의가 걸린 지원은 판정이 끝날 때까지 남아요. 되돌릴 수 없어요."
       label="내린 사유"
       mode="required"
       confirmLabel="내리기"

@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doThrow;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.support.ApplicationFixture;
@@ -82,35 +81,6 @@ class JobHideRollbackTest extends SpyBeansIntegrationTestBase {
     assertThat(statusOf("job_application", applied)).isEqualTo("APPLIED");
     assertThat(statusOf("job_application", accepted)).isEqualTo("ACCEPTED");
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notification", Integer.class)).isZero();
-  }
-
-  @Test
-  @DisplayName(
-      "[JOB-04] (E-21) ACCEPTED 지원에 DISPUTED 근무가 있으면 내리기는 409 INVALID_STATE이고 공고와 지원이 바뀌지 않는다")
-  void disputedScheduleBlocksHide() throws Exception {
-    long posterId = MemberFixture.insert(jdbc, encoder, "hide-poster@farm.com", "USER", "ACTIVE");
-    long workerId = MemberFixture.insert(jdbc, encoder, "hide-worker@farm.com", "USER", "ACTIVE");
-    MemberFixture.insert(jdbc, encoder, "hide-admin@farm.com", "ADMIN", "ACTIVE");
-    LocalDate today = LocalDate.now(clock);
-    long jobId =
-        JobFixture.insert(
-            jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(today));
-    jdbc.update("UPDATE job_post_date SET accepted_count = 1 WHERE job_post_id = ?", jobId);
-    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
-    WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, today);
-
-    hide(jobId)
-        .andExpect(status().isConflict())
-        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
-
-    assertThat(statusOf("job_post", jobId)).isEqualTo("OPEN");
-    assertThat(statusOf("job_application", applicationId)).isEqualTo("ACCEPTED");
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM work_schedule WHERE application_id = ?",
-                Integer.class,
-                applicationId))
-        .isEqualTo(1);
   }
 
   private ResultActions hide(long jobId) throws Exception {
