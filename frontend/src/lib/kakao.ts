@@ -4,6 +4,11 @@ export const KAKAO_TIMEOUT_MS = 15000;
 
 let loading: Promise<typeof kakao> | null = null;
 
+function removeStuckSdk(): void {
+  Reflect.deleteProperty(window, 'kakao');
+  Reflect.deleteProperty(window, 'daum');
+}
+
 export function loadKakaoMaps(): Promise<typeof kakao> {
   if (loading !== null) {
     return loading;
@@ -30,9 +35,7 @@ export function loadKakaoMaps(): Promise<typeof kakao> {
       loading = null;
       script.onload = null;
       script.onerror = null;
-      // SDK는 본체를 받다 실패한 상태를 두 전역에 남기고, 남아 있으면 다시 넣어도 본체를 받지 않는다.
-      Reflect.deleteProperty(window, 'kakao');
-      Reflect.deleteProperty(window, 'daum');
+      removeStuckSdk();
       throw error;
     })
     .finally(() => clearTimeout(timer));
