@@ -138,9 +138,9 @@ public class JobService {
                 new FieldError(
                     JobInputRules.REQUEST_KEY_HEADER, JobInputRules.REQUEST_KEY_MESSAGE)));
       }
-      Long existing = mapper.findIdByRequestKey(posterId, requestKey);
-      if (existing != null) {
-        return posterView(existing);
+      JobDetail first = firstJobOf(posterId, requestKey);
+      if (first != null) {
+        return first;
       }
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
@@ -175,19 +175,29 @@ public class JobService {
     try {
       mapper.insert(post);
     } catch (DuplicateKeyException e) {
-      Long first = requestKey == null ? null : mapper.findIdByRequestKey(posterId, requestKey);
+      JobDetail first = requestKey == null ? null : firstJobOf(posterId, requestKey);
       if (first == null) {
         throw e;
       }
-      return posterView(first);
+      return first;
     }
     mapper.insertWorkDates(post.getId(), workDates);
-    return posterView(post.getId());
+    return converter.toPosterView(
+        mapper.findDetailRow(post.getId(), today()), mapper.findDateSlots(post.getId()));
   }
 
-  private JobDetail posterView(Long jobId) {
-    return converter.toPosterView(
-        mapper.findDetailRow(jobId, today()), mapper.findDateSlots(jobId));
+  private JobDetail firstJobOf(Long posterId, String requestKey) {
+    Long jobId = mapper.findIdByRequestKey(posterId, requestKey);
+    JobDetailRow row = jobId == null ? null : mapper.findDetailRow(jobId, today());
+    if (row == null) {
+      return null;
+    }
+    return converter.toDetail(
+        row,
+        mapper.findDateSlots(jobId),
+        mapper.findFiles(jobId),
+        new Viewer(posterId, false),
+        null);
   }
 
   @Transactional(readOnly = true)

@@ -5,6 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -561,15 +562,56 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-01] 다른 Idempotency-Key나 키 없는 등록은 새 공고를 만든다")
+  @DisplayName("[JOB-01] 다른 Idempotency-Key, 대소문자만 다른 키, 키 없는 등록은 새 공고를 만든다")
   void otherRequestKeyCreatesNewJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-a").andExpect(status().isCreated()));
+
+    long second = createdId(createWithKey(body(), "key-b").andExpect(status().isCreated()));
+    long upper = createdId(createWithKey(body(), "KEY-A").andExpect(status().isCreated()));
+    long none = createdId(create(body()).andExpect(status().isCreated()));
+
+    assertThat(List.of(first, second, upper, none)).doesNotHaveDuplicates();
+    assertThat(jobCount()).isEqualTo(4);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 처음 공고에 사진이 있으면 같은 Idempotency-Key의 재등록 응답에 그 사진과 대표 사진이 담긴다")
+  void sameRequestKeyReturnsFirstJobWithFiles() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    long fileId = JobFixture.insertFile(jdbc, first, "stored-key-1");
+
+    createWithKey(body(), "key-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(first))
+        .andExpect(jsonPath("$.files.length()").value(1))
+        .andExpect(jsonPath("$.files[0].id").value(fileId))
+        .andExpect(jsonPath("$.thumbnailFileId").value(fileId));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 같은 Idempotency-Key로 다시 보낸 본문의 작업일이 지금은 범위 밖이어도 400이 아니라 처음 공고를 201로 돌려준다")
+  void sameRequestKeySkipsServiceValidation() throws Exception {
     long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
 
-    long second = createdId(createWithKey(body(), "key-2").andExpect(status().isCreated()));
-    long third = createdId(create(body()).andExpect(status().isCreated()));
+    createWithKey(body("workDates", List.of(today.toString())), "key-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(first));
 
-    assertThat(List.of(first, second, third)).doesNotHaveDuplicates();
-    assertThat(jobCount()).isEqualTo(3);
+    assertThat(jobCount()).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 처음 공고를 지운 뒤 같은 Idempotency-Key로 등록하면 새 공고가 생긴다")
+  void sameRequestKeyAfterDeleteCreatesNewJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    mockMvc
+        .perform(withToken(delete("/api/jobs/" + first)).session(user))
+        .andExpect(status().isNoContent());
+
+    long second = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+
+    assertThat(second).isNotEqualTo(first);
+    assertThat(jobCount()).isEqualTo(1);
   }
 
   @Test
@@ -629,6 +671,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   @ParameterizedTest
   @ValueSource(
       strings = {
+        "",
         "key 1",
         "key_1",
         "키",
@@ -639,6 +682,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     createWithKey(body(), key)
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("Idempotency-Key"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUEST_KEY_MESSAGE));
 

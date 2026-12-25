@@ -53,14 +53,16 @@ class JobCreateConcurrencyTest extends SpyBeansIntegrationTestBase {
     CountDownLatch bothLookedUp = new CountDownLatch(REQUESTS);
     doAnswer(
             invocation -> {
+              Object found =
+                  Mockito.mockingDetails(invocation.getMock())
+                      .getMockCreationSettings()
+                      .getDefaultAnswer()
+                      .answer(invocation);
               bothLookedUp.countDown();
               assertThat(bothLookedUp.await(TIMEOUT_SECONDS, TimeUnit.SECONDS))
                   .as("두 요청이 모두 키 조회를 지나야 INSERT끼리 경쟁한다")
                   .isTrue();
-              return Mockito.mockingDetails(invocation.getMock())
-                  .getMockCreationSettings()
-                  .getDefaultAnswer()
-                  .answer(invocation);
+              return found;
             })
         .when(jobMapper)
         .findIdByRequestKey(any(), any());
@@ -93,16 +95,16 @@ class JobCreateConcurrencyTest extends SpyBeansIntegrationTestBase {
       }
     }
 
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_post WHERE poster_id = ?", Integer.class, posterId))
+        .isEqualTo(1);
     long jobId =
         jdbc.queryForObject(
             "SELECT id FROM job_post WHERE poster_id = ? AND request_key = 'race-key'",
             Long.class,
             posterId);
     assertThat(results).containsOnly("201:" + jobId);
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT COUNT(*) FROM job_post WHERE poster_id = ?", Integer.class, posterId))
-        .isEqualTo(1);
   }
 
   private static String body(LocalDate workDate) {

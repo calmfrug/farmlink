@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadKakaoMaps } from '../../lib/kakao';
@@ -627,6 +627,29 @@ describe('공고 등록 /jobs/new', () => {
     expect(keys).toHaveLength(2);
     expect(keys[0]).toMatch(/^[A-Za-z0-9-]{1,64}$/);
     expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('[JOB-01] Given 등록을 마친 뒤 등록 화면을 다시 엶, When [등록], Then 새 화면은 앞 화면과 다른 Idempotency-Key를 보낸다', async () => {
+    const user = setupUser();
+    const first = enter();
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+    cleanup();
+
+    const second = enter();
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+
+    const firstKeys = createKeys(first.fetchMock);
+    const secondKeys = createKeys(second.fetchMock);
+    expect(firstKeys).toHaveLength(1);
+    expect(secondKeys).toHaveLength(1);
+    expect(secondKeys[0]).toMatch(/^[A-Za-z0-9-]{1,64}$/);
+    expect(secondKeys[0]).not.toBe(firstKeys[0]);
   });
 
   it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 화면에 없는 field, When [등록], Then 폼 상단 오류 박스 "입력값을 확인해 주세요."다', async () => {
