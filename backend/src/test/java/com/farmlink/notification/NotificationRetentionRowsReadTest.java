@@ -31,6 +31,8 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
   private static final long MEMBER_BASE = 900_000_000L;
   private static final int MEMBERS = 100;
 
+  private long lastNotificationId = 1_000_000L;
+
   @BeforeEach
   void setUp() {
     tearDown();
@@ -144,9 +146,8 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
             + " (notification_id, member_id, type, status, attempt_count, send_after,"
             + " next_attempt_at, created_at)"
             + " WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < ?)"
-            + " SELECT base.next_id + seq.n, ? + seq.n % ?, 'GRADE_UP', ?, 1, ?, ?, ? FROM seq"
-            + " CROSS JOIN (SELECT COALESCE(MAX(notification_id), 1000000) AS next_id"
-            + " FROM notification_outbox) base",
-        count, MEMBER_BASE, MEMBERS, status, createdAt, createdAt, createdAt);
+            + " SELECT ? + seq.n, ? + seq.n % ?, 'GRADE_UP', ?, 1, ?, ?, ? FROM seq",
+        count, lastNotificationId, MEMBER_BASE, MEMBERS, status, createdAt, createdAt, createdAt);
+    lastNotificationId += count;
   }
 }
