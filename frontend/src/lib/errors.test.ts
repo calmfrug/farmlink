@@ -52,6 +52,12 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   ],
   [
     409,
+    'ATTENDANCE_AWAITING_POSTER',
+    '구인자가 지난 근무의 출근을 아직 처리하지 않아 취소할 수 없어요. 처리된 뒤에 취소해 주세요.',
+    'toast',
+  ],
+  [
+    409,
     'PHOTO_QUOTA',
     '사진 용량을 다 썼어요. 모집 중인 공고의 사진을 지운 뒤 다시 올려 주세요.',
     'toast',

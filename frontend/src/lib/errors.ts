@@ -93,6 +93,11 @@ function byCode(
         '출근을 처리하지 않은 근무가 있어 취소할 수 없어요. 출근으로 처리한 뒤 취소해 주세요. 노쇼로 처리하면 이의 기한까지 취소할 수 없어요.',
         'toast',
       );
+    case 'ATTENDANCE_AWAITING_POSTER':
+      return view(
+        '구인자가 지난 근무의 출근을 아직 처리하지 않아 취소할 수 없어요. 처리된 뒤에 취소해 주세요.',
+        'toast',
+      );
     case 'PHOTO_QUOTA':
       return view(
         '사진 용량을 다 썼어요. 모집 중인 공고의 사진을 지운 뒤 다시 올려 주세요.',

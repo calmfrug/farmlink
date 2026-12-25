@@ -328,6 +328,9 @@ public class ApplicationService {
     if (byPoster && schedules.stream().anyMatch(s -> s.reportedUnchecked(today))) {
       return Optional.of(ErrorCode.ATTENDANCE_UNCHECKED);
     }
+    if (!byPoster && schedules.stream().anyMatch(s -> s.awaitingPoster(today))) {
+      return Optional.of(ErrorCode.ATTENDANCE_AWAITING_POSTER);
+    }
     return Optional.empty();
   }
 

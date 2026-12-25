@@ -22,6 +22,9 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -93,12 +96,12 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-02] (E-16) 작업일 D-1, D, D+1의 PENDING 근무를 오늘 D에 ACCEPTED 취소하면 D-1은 ATTENDED(SYSTEM)이고 D와 D+1 행은 삭제된다")
+      "[APP-02] (E-16) 작업일 D-1, D, D+1의 PENDING 근무를 구인자가 오늘 D에 ACCEPTED 취소하면 D-1은 ATTENDED(SYSTEM)이고 D와 D+1 행은 삭제된다")
   void splitsSchedulesAtToday() throws Exception {
     long jobId = openJob(today.minusDays(1), today, today.plusDays(1));
     long applicationId = accepted(jobId, workerId, today.minusDays(1), today, today.plusDays(1));
 
-    cancel(applicationId, worker, null).andExpect(status().isOk());
+    cancel(applicationId, poster, null).andExpect(status().isOk());
 
     List<Map<String, Object>> rows = schedules(applicationId);
     assertThat(rows).hasSize(1);
@@ -108,6 +111,52 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
         .containsEntry("checked_by", "SYSTEM");
     assertThat(rows.get(0).get("checked_at")).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0, 0));
     assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = "SELF")
+  @DisplayName(
+      "[APP-02] (E-16) 구인자가 처리하지 않은 D-1 근무가 있으면(신고 없음, 코드 없이 신고) 작업자의 취소는 409 ATTENDANCE_AWAITING_POSTER이고 근무, 지원, 정산이 그대로다")
+  void workerCancelIsBlockedByUncheckedPastSchedule(String checkinType) throws Exception {
+    long jobId = openJob(today.minusDays(1), today.plusDays(1));
+    long applicationId = acceptedApplication(jobId, workerId);
+    pending(applicationId, today.minusDays(1), checkinType);
+    pending(applicationId, today.plusDays(1), null);
+
+    cancel(applicationId, worker, null)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ATTENDANCE_AWAITING_POSTER"));
+
+    assertThat(schedules(applicationId))
+        .hasSize(2)
+        .allSatisfy(row -> assertThat(row).containsEntry("attendance", "PENDING"));
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM settlement WHERE application_id = ?",
+                Integer.class,
+                applicationId))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-02] (E-16) 현장 확인 코드로 신고한 D-1 근무만 PENDING이면 작업자가 취소할 수 있고 D-1은 ATTENDED(SYSTEM)다")
+  void workerMayCancelAfterCodeCheckIn() throws Exception {
+    long jobId = openJob(today.minusDays(1), today.plusDays(1));
+    long applicationId = acceptedApplication(jobId, workerId);
+    pending(applicationId, today.minusDays(1), "CODE");
+    pending(applicationId, today.plusDays(1), null);
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    assertThat(schedules(applicationId))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("attendance", "ATTENDED")
+                .containsEntry("checked_by", "SYSTEM"));
   }
 
   @Test
@@ -400,6 +449,14 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
             + " '2031-03-25 10:00:00' WHERE id = ?",
         applicationId);
     return applicationId;
+  }
+
+  private void pending(long applicationId, LocalDate workDate, String checkinType) {
+    if (checkinType == null) {
+      WorkScheduleFixture.pending(jdbc, applicationId, workerId, workDate);
+    } else {
+      WorkScheduleFixture.reportedPending(jdbc, applicationId, workerId, workDate, checkinType);
+    }
   }
 
   private Map<String, Object> jobRow(long jobId) {
