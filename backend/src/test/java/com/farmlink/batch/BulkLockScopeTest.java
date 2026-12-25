@@ -312,6 +312,30 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-01] 알림 대부분을 id로 읽음 처리할 때 대상이 아닌 알림이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void notificationMarkReadIgnoresUnrelatedRows() throws SQLException {
+    for (int i = 0; i < ROWS; i++) {
+      jdbc.update(
+          "INSERT INTO notification (member_id, type, message, created_at)"
+              + " VALUES (900000001, 'GRADE_UP', '안 읽음', ?)",
+          NOW);
+    }
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM notification WHERE member_id = 900000001 ORDER BY id", Long.class);
+
+    assertUpdateIgnoresUnrelatedRows(
+        "notification",
+        ids,
+        targets -> assertThat(notificationMapper.markReadByIds(targets, NOW)).isEqualTo(ROWS - 1));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM notification WHERE member_id = 900000001 AND read_at IS NULL",
+                Long.class))
+        .containsExactly(ids.get(UNRELATED));
+  }
+
+  @Test
   @DisplayName(
       "[BAT-01] 끝난 발송 기록 대부분을 id로 지울 때 대상이 아닌 기록이 잠겨 있어도 기다리지 않고, 넘긴 id 가운데 PENDING은 지우지 않는다")
   void outboxDeleteIgnoresUnrelatedRowsAndKeepsPending() throws SQLException {

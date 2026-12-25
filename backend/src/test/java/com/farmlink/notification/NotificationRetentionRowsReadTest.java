@@ -22,6 +22,7 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
   private static final int LIMIT = 1_000;
   private static final long NOTIFICATION_READ_LIMIT = 2_000L;
   private static final long OUTBOX_READ_LIMIT = 2_000L;
+  private static final long UNREAD_READ_LIMIT = 300L;
 
   @Autowired JdbcTemplate jdbc;
   @Autowired SqlSessionFactory sqlSessionFactory;
@@ -86,6 +87,37 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
           .as(() -> query.explain(connection).toString())
           .isBetween(1L, OUTBOX_READ_LIMIT);
     }
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 회원 100명의 알림 1만 5,000건에서 한 회원의 안 읽은 수는 보관 기간 안의 100건만 세고 상한까지만 읽는다")
+  void unreadCountReadsWithinBound() throws Exception {
+    MapperQuery query = memberQuery("countUnread");
+    try (Connection connection = dataSource.getConnection()) {
+      assertThat(query.rows(connection).get(0).values()).containsExactly(100L);
+      assertThat(query.rowsRead(connection))
+          .as(() -> query.explain(connection).toString())
+          .isBetween(1L, UNREAD_READ_LIMIT);
+    }
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 회원 100명의 알림 1만 5,000건에서 모두 읽음이 고르는 한 회원의 알림은 보관 기간 안의 100건이고 상한까지만 읽는다")
+  void unreadIdsReadWithinBound() throws Exception {
+    MapperQuery query = memberQuery("findUnreadIds");
+    try (Connection connection = dataSource.getConnection()) {
+      assertThat(query.rows(connection)).hasSize(100);
+      assertThat(query.rowsRead(connection))
+          .as(() -> query.explain(connection).toString())
+          .isBetween(1L, UNREAD_READ_LIMIT);
+    }
+  }
+
+  private MapperQuery memberQuery(String statement) {
+    return MapperQuery.of(
+        sqlSessionFactory,
+        "com.farmlink.notification.mapper.NotificationMapper." + statement,
+        Map.of("memberId", MEMBER_BASE + 1, "visibleFrom", KEPT_FROM));
   }
 
   private MapperQuery query(String statement) {

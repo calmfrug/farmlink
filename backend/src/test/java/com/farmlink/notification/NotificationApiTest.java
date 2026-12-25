@@ -37,6 +37,8 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final long JOB_ID = 77L;
   private static final String TITLE = "사과 수확 일손 구합니다";
+  private static final Instant VISIBLE_FROM = Instant.parse("2030-12-31T15:00:00Z");
+  private static final Instant EXPIRED = VISIBLE_FROM.minusSeconds(1);
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -200,6 +202,62 @@ class NotificationApiTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/notifications/unread-count").session(member))
         .andExpect(jsonPath("$.count").value(1));
     markRead(id, member).andExpect(status().isOk()).andExpect(jsonPath("$.read").value(true));
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-01] 만든 지 90일을 넘긴 내 알림 1건과 경계 안의 알림 2건이 있을 때 size=1로 조회하면 건수는 2이고 지난 알림은 오지 않는다")
+  void listHidesExpired() throws Exception {
+    notifyAt(memberId, NotificationType.JOB_CANCELED, EXPIRED);
+    long boundary = notifyAt(memberId, NotificationType.JOB_HIDDEN, VISIBLE_FROM);
+    long newest = notifyAt(memberId, NotificationType.QUESTION_RECEIVED, NOW.minusSeconds(10));
+
+    mockMvc
+        .perform(get("/api/notifications").param("size", "1").session(member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(2))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) newest)));
+    mockMvc
+        .perform(get("/api/notifications").session(member))
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) newest, (int) boundary)));
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 만든 지 90일을 넘긴 안 읽은 알림은 안 읽은 개수에 들어가지 않는다")
+  void unreadCountSkipsExpired() throws Exception {
+    notifyAt(memberId, NotificationType.JOB_CANCELED, EXPIRED);
+    notifyAt(memberId, NotificationType.JOB_HIDDEN, VISIBLE_FROM);
+
+    mockMvc
+        .perform(get("/api/notifications/unread-count").session(member))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.count").value(1));
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 만든 지 90일을 넘긴 내 알림을 읽음 처리하면 404 NOT_FOUND이고 안 읽음 그대로다")
+  void markReadOfExpiredIsNotFound() throws Exception {
+    long id = notifyAt(memberId, NotificationType.JOB_CANCELED, EXPIRED);
+
+    markRead(id, member)
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.code").value("NOT_FOUND"));
+
+    assertThat(readAt(id)).isNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 모두 읽음 처리하면 경계 안의 알림만 읽음이 되고 만든 지 90일을 넘긴 알림은 안 읽음 그대로다")
+  void markAllReadSkipsExpired() throws Exception {
+    long expired = notifyAt(memberId, NotificationType.JOB_CANCELED, EXPIRED);
+    long boundary = notifyAt(memberId, NotificationType.JOB_HIDDEN, VISIBLE_FROM);
+
+    mockMvc
+        .perform(withToken(post("/api/notifications/read-all")).session(member))
+        .andExpect(status().isNoContent());
+
+    assertThat(readAt(boundary)).isEqualTo(NOW_KST);
+    assertThat(readAt(expired)).isNull();
   }
 
   @Test

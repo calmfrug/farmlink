@@ -667,7 +667,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|---|
 | GET | /api/notifications | 회원 | `page, size` | 200 `PageResponse<NotificationItem>` (본인 알림, 최신순. 만든 날짜 + 90일 <= 어제인 알림은 빼고 센다) | | NOT-01 |
 | GET | /api/notifications/unread-count | 회원 | | 200 `UnreadCount` (목록과 같은 알림만 센다) | | NOT-01 |
-| POST | /api/notifications/{id}/read | 회원 | 본문 없음 | 200 `NotificationItem` (read true). 이미 읽은 알림도 200이고 읽은 시각은 바꾸지 않는다 | NOT_FOUND(없거나 만든 날짜 + 90일 <= 어제인 알림), FORBIDDEN(다른 회원의 알림) | NOT-01 |
+| POST | /api/notifications/{id}/read | 회원 | 본문 없음 | 200 `NotificationItem` (read true). 이미 읽은 알림도 200이고 읽은 시각은 바꾸지 않는다 | NOT_FOUND(없거나 만든 날짜 + 90일 <= 어제인 알림. 이 판정이 먼저라 다른 회원의 지난 알림도 404), FORBIDDEN(다른 회원의 알림) | NOT-01 |
 | POST | /api/notifications/read-all | 회원 | 본문 없음 | 204. 목록에 보이는 본인의 안 읽은 알림을 모두 읽음으로 바꾼다 | | NOT-01 |
 | GET | /api/push/public-key | 회원 | | 200 `PushPublicKey` | | NOT-03 |
 | POST | /api/push/subscriptions | 회원 | `PushSubscriptionRequest` | 200 `NotificationSetting`. 같은 endpoint를 다시 보내면 키를 바꾸고 200이다. 6번째 구독이면 가장 먼저 만든 구독을 지운다 | INVALID_INPUT(field endpoint, p256dh, auth) | NOT-03 |

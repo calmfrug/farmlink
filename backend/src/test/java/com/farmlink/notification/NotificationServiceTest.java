@@ -433,8 +433,8 @@ class NotificationServiceTest {
   }
 
   @Test
-  @DisplayName("[NOT-01] 목록, 목록 건수, 안 읽은 수는 오늘 기준 90일 안에 만든 알림만 센다")
-  void listAndCountSeeOnlyVisibleRows() {
+  @DisplayName("[NOT-01] 목록과 안 읽은 수는 오늘 기준 90일 안에 만든 알림만 조회한다")
+  void listAndUnreadCountSeeOnlyVisibleRows() {
     when(mapper.findByMember(7L, VISIBLE_FROM, 20, 0L)).thenReturn(List.of());
     when(mapper.countUnread(7L, VISIBLE_FROM)).thenReturn(4L);
 
