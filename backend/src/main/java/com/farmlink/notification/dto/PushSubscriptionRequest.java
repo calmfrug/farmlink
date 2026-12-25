@@ -9,15 +9,13 @@ public record PushSubscriptionRequest(
         @Size(max = 500, message = NotificationInputRules.ENDPOINT_MESSAGE)
         String endpoint,
     @NotBlank(message = NotificationInputRules.REQUIRED)
-        @Size(max = 100, message = NotificationInputRules.KEY_MESSAGE)
         @Pattern(
-            regexp = NotificationInputRules.KEY_REGEX,
+            regexp = NotificationInputRules.P256DH_REGEX,
             message = NotificationInputRules.KEY_MESSAGE)
         String p256dh,
     @NotBlank(message = NotificationInputRules.REQUIRED)
-        @Size(max = 50, message = NotificationInputRules.KEY_MESSAGE)
         @Pattern(
-            regexp = NotificationInputRules.KEY_REGEX,
+            regexp = NotificationInputRules.AUTH_REGEX,
             message = NotificationInputRules.KEY_MESSAGE)
         String auth) {
 

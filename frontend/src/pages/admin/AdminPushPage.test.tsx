@@ -100,7 +100,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[NOT-05] Given 관리자가 /admin/push를 열음, When 렌더, Then 요약 네 숫자와 FAILED 목록이 보이고 상태 선택을 바꾸면 status 쿼리로 다시 조회한다', async () => {
+  it('[NOT-05] Given 관리자가 /admin/push를 열음, When 렌더, Then 최근 7일 안내와 요약 네 숫자와 FAILED 목록이 보이고 상태 선택을 바꾸면 status 쿼리로 다시 조회한다', async () => {
     const user = userEvent.setup();
     const { fetchMock } = enter();
     await screen.findByText('등급이 올랐어요.');
@@ -112,6 +112,7 @@ describe('관리자 외부 알림 발송 현황', () => {
     expect(within(screen.getByRole('region', { name: '완료' })).getByText('10')).toBeVisible();
     expect(within(screen.getByRole('region', { name: '건너뜀' })).getByText('1')).toBeVisible();
     expect(within(screen.getByRole('region', { name: '실패' })).getByText('2')).toBeVisible();
+    expect(screen.getByText('최근 7일 동안 보낼 차례가 된 알림이에요.')).toBeVisible();
 
     const row = within(screen.getByRole('row', { name: /등급이 올랐어요/ }));
     expect(row.getByText('21')).toBeVisible();

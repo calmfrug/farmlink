@@ -18,6 +18,10 @@
       AND send_after &lt;= #{now}
       AND next_attempt_at &lt;= #{now}
       AND id &gt; #{afterId}
+      <choose>
+        <when test="retries">AND attempt_count &gt; 0</when>
+        <otherwise>AND attempt_count = 0</otherwise>
+      </choose>
     ORDER BY id ASC
     LIMIT #{limit}
   </select>
@@ -55,6 +59,12 @@
     WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount} - 1
   </update>
 
+  <update id="defer">
+    UPDATE notification_outbox
+    SET next_attempt_at = GREATEST(next_attempt_at, #{nextAttemptAt})
+    WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount}
+  </update>
+
   <update id="markRetry">
     UPDATE notification_outbox
     SET next_attempt_at = #{nextAttemptAt},
@@ -75,6 +85,8 @@
            COUNT(CASE WHEN status = 'SKIPPED' THEN 1 END) AS skipped,
            COUNT(CASE WHEN status = 'FAILED' THEN 1 END) AS failed
     FROM notification_outbox
+    WHERE status IN ('PENDING', 'SENT', 'SKIPPED', 'FAILED')
+      AND send_after &gt;= #{since}
   </select>
 
   <sql id="adminRowColumns">

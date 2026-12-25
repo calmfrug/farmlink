@@ -27,7 +27,7 @@ class PushOutboxSenderClockTest {
   @DisplayName("[NOT-04] 발송기는 주입한 시계의 시각을 초 단위로 잘라 대기 행 조회에 넘긴다")
   void sendPendingUsesFixedClockTime() {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
-    when(mapper.findDuePendingIds(NOW, 0L, 50)).thenReturn(List.of());
+    when(mapper.findDuePendingIds(NOW, 0L, 50, false)).thenReturn(List.of());
     PushOutboxSender sender =
         new PushOutboxSender(
             mapper,
@@ -39,7 +39,7 @@ class PushOutboxSenderClockTest {
 
     sender.sendPending();
 
-    verify(mapper).findDuePendingIds(NOW, 0L, 50);
+    verify(mapper).findDuePendingIds(NOW, 0L, 50, false);
   }
 
   @Test

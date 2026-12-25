@@ -25,6 +25,8 @@ import nl.martijndwars.webpush.Notification;
 import nl.martijndwars.webpush.Utils;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.jose4j.lang.JoseException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import tools.jackson.databind.json.JsonMapper;
 
 public class WebPushChannel implements PushChannel {
@@ -32,6 +34,9 @@ public class WebPushChannel implements PushChannel {
   private static final int TTL_SECONDS = 86400;
   private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(3);
   private static final Duration REQUEST_TIMEOUT = Duration.ofSeconds(5);
+  private static final Logger log = LoggerFactory.getLogger(WebPushChannel.class);
+  private static final int BAD_REQUEST = 400;
+  private static final int FORBIDDEN = 403;
   private static final int TOO_MANY_REQUESTS = 429;
   private static final Duration DEFAULT_RETRY_AFTER = Duration.ofSeconds(60);
   private static final Duration MAX_RETRY_AFTER = Duration.ofHours(1);
@@ -91,6 +96,12 @@ public class WebPushChannel implements PushChannel {
       }
       if (status == 404 || status == 410) {
         return PushResult.gone();
+      }
+      if (status == BAD_REQUEST) {
+        return PushResult.rejected("HTTP " + status);
+      }
+      if (status == FORBIDDEN) {
+        log.error("푸시 서비스가 403을 돌려줬습니다. VAPID 키를 확인하세요. host={}", target.host());
       }
       Duration retryAfter =
           response.headers().firstValue("Retry-After").map(this::parseRetryAfter).orElse(null);

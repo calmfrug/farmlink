@@ -9,6 +9,7 @@ import com.farmlink.notification.domain.NotificationOutboxAdminRow;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.domain.OutboxStatus;
 import com.farmlink.notification.dto.OutboxItem;
+import com.farmlink.notification.dto.OutboxSummary;
 import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import com.farmlink.notification.service.PushOutboxAdminService;
 import java.time.Clock;
@@ -30,6 +31,18 @@ class PushOutboxAdminServiceTest {
 
   private final NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
   private final PushOutboxAdminService service = new PushOutboxAdminService(mapper, CLOCK);
+
+  @Test
+  @DisplayName("[NOT-05] summary는 고정 시각을 초 단위로 자른 뒤 7일 전 시각부터 센다")
+  void summaryCountsFromSevenDaysBeforeFixedClockTime() {
+    OutboxSummary expected = new OutboxSummary(1, 2, 3, 4);
+    when(mapper.summary(NOW.minusDays(7))).thenReturn(expected);
+
+    OutboxSummary summary = service.summary();
+
+    verify(mapper).summary(NOW.minusDays(7));
+    assertThat(summary).isEqualTo(expected);
+  }
 
   @Test
   @DisplayName("[NOT-05] retry는 고정 시각을 초 단위로 잘라 되돌리고 결과의 nextAttemptAt이 그 시각이다")

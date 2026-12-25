@@ -77,11 +77,14 @@ function PushSummary() {
   return (
     <QueryArea query={summary} rows={1}>
       {(data) => (
-        <Grid columns={{ minWidth: 140 }} gap={4}>
-          {SUMMARY_FIELDS.map(([status, field]) => (
-            <SummaryCard key={status} label={PUSH_STATUS[status].label} value={data[field]} />
-          ))}
-        </Grid>
+        <VStack gap={2}>
+          <Text color="secondary">최근 7일 동안 보낼 차례가 된 알림이에요.</Text>
+          <Grid columns={{ minWidth: 140 }} gap={4}>
+            {SUMMARY_FIELDS.map(([status, field]) => (
+              <SummaryCard key={status} label={PUSH_STATUS[status].label} value={data[field]} />
+            ))}
+          </Grid>
+        </VStack>
       )}
     </QueryArea>
   );
