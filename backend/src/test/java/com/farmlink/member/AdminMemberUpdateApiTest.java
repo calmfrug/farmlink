@@ -350,8 +350,8 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
           .andExpect(jsonPath(item + ".adminId").value((int) adminId))
           .andExpect(jsonPath(item + ".adminName").value("김농부"))
           .andExpect(jsonPath(item + ".action").value("UPDATE"))
-          .andExpect(jsonPath(item + ".changes.name.before").value("이*"))
-          .andExpect(jsonPath(item + ".changes.name.after").value("이*"))
+          .andExpect(jsonPath(item + ".changes.name.before").value("김*전"))
+          .andExpect(jsonPath(item + ".changes.name.after").value("박*후"))
           .andExpect(jsonPath(item + ".createdAt").exists());
     }
   }
@@ -453,7 +453,7 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
             + " VALUES (?, ?, 'UPDATE', ?, ?, ?)",
         memberId,
         adminId,
-        "{\"name\":{\"before\":\"이전\",\"after\":\"이후\"}}",
+        "{\"name\":{\"before\":\"김이전\",\"after\":\"박이후\"}}",
         reason,
         createdAt);
   }
