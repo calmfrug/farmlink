@@ -1,6 +1,7 @@
 package com.farmlink.application;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -9,8 +10,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
+import com.farmlink.application.domain.CheckedBy;
+import com.farmlink.application.domain.CheckinType;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
@@ -80,7 +85,7 @@ class ApplicationCancelAllByJobServiceTest {
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(canceled);
     stubActive(List.of(application(11, 21, ApplicationStatus.ACCEPTED)));
 
-    service.cancelAllByJob(JOB_ID, NOW, REASON);
+    service.cancelAllByJob(JOB_ID, NOW, REASON, false);
 
     verify(jobService).decreaseAccepted(canceled, DATES, TODAY);
     verify(mapper).cancel(11L, CanceledBy.POSTER, NOW, REASON);
@@ -97,7 +102,7 @@ class ApplicationCancelAllByJobServiceTest {
             application(12, 21, ApplicationStatus.ACCEPTED));
     stubActive(active);
 
-    service.cancelAllByJob(JOB_ID, NOW, REASON);
+    service.cancelAllByJob(JOB_ID, NOW, REASON, false);
 
     InOrder order = inOrder(jobService, memberService, mapper);
     order.verify(jobService).lockForUpdate(JOB_ID);
@@ -140,7 +145,7 @@ class ApplicationCancelAllByJobServiceTest {
             application(12, 21, ApplicationStatus.ACCEPTED)));
 
     new JobCanceledListener(lateService)
-        .onJobCanceled(new JobCanceledEvent(JOB_ID, beforeMidnight, REASON));
+        .onJobCanceled(new JobCanceledEvent(JOB_ID, beforeMidnight, REASON, false));
 
     verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, beforeMidnight, REASON);
     verify(mapper).cancel(12L, CanceledBy.POSTER, beforeMidnight, REASON);
@@ -155,7 +160,7 @@ class ApplicationCancelAllByJobServiceTest {
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
     stubActive(List.of(application(11, 30, ApplicationStatus.APPLIED)));
 
-    service.cancelAllByJob(JOB_ID, NOW, REASON);
+    service.cancelAllByJob(JOB_ID, NOW, REASON, false);
 
     verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, NOW, REASON);
     verify(mapper, never()).cancel(any(), any(), any(), any());
@@ -176,7 +181,7 @@ class ApplicationCancelAllByJobServiceTest {
             application(13, 32, ApplicationStatus.APPLIED),
             application(14, 21, ApplicationStatus.ACCEPTED)));
 
-    service.cancelAllByJob(JOB_ID, NOW, REASON);
+    service.cancelAllByJob(JOB_ID, NOW, REASON, false);
 
     verify(mapper, times(1)).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
     verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
@@ -200,10 +205,42 @@ class ApplicationCancelAllByJobServiceTest {
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
     stubActive(List.of(application(12, 21, ApplicationStatus.ACCEPTED)));
 
-    service.cancelAllByJob(JOB_ID, NOW, REASON);
+    service.cancelAllByJob(JOB_ID, NOW, REASON, false);
 
     verify(mapper, never()).cancelLocked(any(), any(), any(), any());
     verify(mapper).cancel(12L, CanceledBy.POSTER, NOW, REASON);
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-04] (E-21) 내리기 이벤트면 DISPUTED 근무나 이의 가능 근무가 있는 ACCEPTED 지원은 근무를 잠그지 않고 그대로 두며, 나머지 지원만 취소하고 그 작업자에게만 지원 id 순서로 알린다")
+  void hideKeepsDisputedApplications() {
+    JobPost job = job(JobStatus.HIDDEN);
+    ReflectionTestUtils.setField(job, "lastWorkDate", TODAY);
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job);
+    stubActive(
+        List.of(
+            application(11, 31, ApplicationStatus.APPLIED),
+            application(12, 22, ApplicationStatus.ACCEPTED),
+            application(13, 23, ApplicationStatus.ACCEPTED),
+            application(14, 24, ApplicationStatus.ACCEPTED)));
+    when(mapper.findSchedulesByApplication(12L))
+        .thenReturn(List.of(schedule(12, Attendance.NO_SHOW, CheckedBy.POSTER)));
+    when(mapper.findSchedulesByApplication(13L))
+        .thenReturn(List.of(schedule(13, Attendance.DISPUTED, CheckedBy.POSTER)));
+    when(mapper.findSchedulesByApplication(14L))
+        .thenReturn(List.of(schedule(14, Attendance.ATTENDED, CheckedBy.POSTER)));
+
+    service.cancelAllByJob(JOB_ID, NOW, REASON, true);
+
+    verify(mapper).cancelLocked(List.of(11L), CanceledBy.POSTER, NOW, REASON);
+    verify(mapper).cancel(14L, CanceledBy.POSTER, NOW, REASON);
+    verify(mapper, never()).cancel(eq(12L), any(), any(), any());
+    verify(mapper, never()).cancel(eq(13L), any(), any(), any());
+    verify(mapper, never()).lockPendingScheduleIds(12L);
+    verify(mapper, never()).lockPendingScheduleIds(13L);
+    verify(notificationService)
+        .notifyAll(List.of(31L, 24L), NotificationType.JOB_CANCELED, JOB_ID, null);
   }
 
   private void stubActive(List<JobApplication> active) {
@@ -227,5 +264,21 @@ class ApplicationCancelAllByJobServiceTest {
     ReflectionTestUtils.setField(application, "applicantId", applicantId);
     ReflectionTestUtils.setField(application, "status", status);
     return application;
+  }
+
+  private static WorkSchedule schedule(long applicationId, Attendance attendance, CheckedBy by) {
+    return new WorkSchedule(
+        applicationId * 10,
+        applicationId,
+        null,
+        TODAY,
+        attendance,
+        NOW,
+        by,
+        null,
+        NOW.minusHours(3),
+        CheckinType.SELF,
+        null,
+        0);
   }
 }

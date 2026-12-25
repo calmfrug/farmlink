@@ -73,8 +73,8 @@ class JobAdminServiceTest {
 
   @Test
   @DisplayName(
-      "[JOB-04] 처리 관리자 member FOR SHARE가 job_post FOR UPDATE보다 먼저이고 이어서 상태 변경, 이벤트, 알림 순서다")
-  void locksAdminMemberBeforeJob() {
+      "[JOB-04] job_post FOR UPDATE가 처리 관리자 member FOR SHARE보다 먼저이고 이어서 상태 변경, hidden 이벤트, 알림 순서다")
+  void locksJobBeforeAdminMember() {
     when(mapper.findForUpdate(JOB_ID)).thenReturn(view(JobStatus.OPEN, LocalDate.of(2031, 4, 10)));
     when(mapper.findTitle(JOB_ID)).thenReturn("사과 수확");
     stubDetail();
@@ -82,10 +82,10 @@ class JobAdminServiceTest {
     service.hide(JOB_ID, new ReasonRequest("사진 부족"), ADMIN_ID);
 
     InOrder order = inOrder(memberService, mapper, publisher, notificationService);
-    order.verify(memberService).lockForShare(List.of(ADMIN_ID), ADMIN_ID);
     order.verify(mapper).findForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(ADMIN_ID), ADMIN_ID);
     order.verify(mapper).hidePost(JOB_ID, "사진 부족", ADMIN_ID, NOW);
-    order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, NOW, "사진 부족"));
+    order.verify(publisher).publishEvent(new JobCanceledEvent(JOB_ID, NOW, "사진 부족", true));
     order
         .verify(notificationService)
         .notify(7L, NotificationType.JOB_HIDDEN, JOB_ID, null, "사과 수확");

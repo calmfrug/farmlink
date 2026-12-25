@@ -45,6 +45,28 @@ class SeekerPostAdminApiTest extends JobOfferApiBase {
   }
 
   @Test
+  @DisplayName(
+      "[SEK-05] 구직 글을 내리면 작성자에게 SEEKER_POST_HIDDEN 알림이 한 건 생기고 문구에 구직 글 제목이 들어가며 jobPostId는 null이다")
+  void hideNotifiesAuthor() throws Exception {
+    String title =
+        jdbc.queryForObject("SELECT title FROM seeker_post WHERE id = ?", String.class, postId);
+
+    hide(postId, admin, body(REASON)).andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT member_id, job_post_id, message FROM notification WHERE type = ?",
+                "SEEKER_POST_HIDDEN"))
+        .singleElement()
+        .satisfies(row -> {
+          assertThat(row.get("member_id")).isEqualTo(workerId);
+          assertThat(row.get("job_post_id")).isNull();
+          assertThat(row.get("message"))
+              .isEqualTo("\"" + title + "\" 구직 글을 관리자가 내렸어요. 내 구직 글에서 사유를 확인해 주세요.");
+        });
+  }
+
+  @Test
   @DisplayName("[SEK-05] 내린 글은 다른 회원의 검색에 없고 상세는 404 NOT_FOUND다")
   void hiddenPostIsGoneForOthers() throws Exception {
     hide(postId, admin, body(REASON)).andExpect(status().isOk());

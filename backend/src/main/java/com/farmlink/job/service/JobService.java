@@ -364,15 +364,15 @@ public class JobService {
 
   @Transactional
   public JobDetail hide(Long jobId, ReasonRequest request, Long adminId) {
-    memberService.lockForShare(List.of(adminId), adminId);
     JobView job = mapper.findForUpdate(jobId);
     if (job == null) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
+    memberService.lockForShare(List.of(adminId), adminId);
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireCancelable(job.status(), job.lastWorkDate(), now.toLocalDate());
     mapper.hidePost(jobId, request.reason(), adminId, now);
-    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
+    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason(), true));
     notificationService.notify(
         job.posterId(), NotificationType.JOB_HIDDEN, jobId, null, mapper.findTitle(jobId));
     return get(jobId, adminId, true);
@@ -613,7 +613,7 @@ public class JobService {
     LocalDate today = now.toLocalDate();
     requireCancelable(post.getStatus(), post.getLastWorkDate(), today);
     mapper.cancelPost(jobId, request.reason(), now);
-    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason()));
+    eventPublisher.publishEvent(new JobCanceledEvent(jobId, now, request.reason(), false));
     return get(jobId, posterId, false);
   }
 

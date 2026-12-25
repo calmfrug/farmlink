@@ -489,6 +489,14 @@
     )
   </select>
 
+  <select id="existsAcceptedOfPoster" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM job_post j
+      JOIN job_application a ON a.job_post_id = j.id
+      WHERE j.poster_id = #{posterId} AND a.status = 'ACCEPTED'
+    )
+  </select>
+
   <select id="findAppliedIdsOfApplicant" resultType="long">
     SELECT id FROM job_application WHERE applicant_id = #{applicantId} AND status = 'APPLIED'
   </select>

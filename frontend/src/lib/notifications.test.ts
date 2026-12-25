@@ -39,6 +39,7 @@ const BLIND_TABLE: readonly (readonly [string, string])[] = [
   ['JOB_UNBLINDED', `/jobs/${JOB}`],
   ['SEEKER_POST_BLINDED', '/my/seeker-posts'],
   ['SEEKER_POST_UNBLINDED', '/my/seeker-posts'],
+  ['SEEKER_POST_HIDDEN', '/my/seeker-posts'],
 ];
 
 describe('알림 이동 경로', () => {
@@ -46,7 +47,7 @@ describe('알림 이동 경로', () => {
     expect(notificationPath(type, JOB)).toBe(path);
   });
 
-  it.each(['SEEKER_POST_BLINDED', 'SEEKER_POST_UNBLINDED'])(
+  it.each(['SEEKER_POST_BLINDED', 'SEEKER_POST_UNBLINDED', 'SEEKER_POST_HIDDEN'])(
     '[NOT-02] Given jobPostId가 null인 %s, When 경로 함수 호출, Then /my/seeker-posts다',
     (type) => {
       expect(notificationPath(type, null)).toBe('/my/seeker-posts');

@@ -305,6 +305,8 @@ public class SeekerPostService {
     }
     LocalDateTime now = now();
     mapper.hide(postId, request.reason(), adminId, now);
+    notificationService.notify(
+        post.getMemberId(), NotificationType.SEEKER_POST_HIDDEN, null, null, post.getTitle());
     return toDetail(
         mapper.findDetailRow(postId, now.toLocalDate()), now.toLocalDate(), false, true, false);
   }
