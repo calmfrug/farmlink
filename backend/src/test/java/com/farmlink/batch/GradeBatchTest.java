@@ -81,6 +81,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime DAY_END = LocalDateTime.of(2031, 4, 1, 0, 0);
   private static final LocalDateTime YEAR_START = TARGET.minusDays(364).atStartOfDay();
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final LocalDateTime SETTLED_AT = LocalDateTime.of(2026, 12, 1, 9, 0);
   private static final LocalDate FAR_WORK_DATE = LocalDate.of(2031, 5, 1);
   private static final Duration WAIT = Duration.ofSeconds(20);
   private static final int MYSQL_DEADLOCK = 1213;
@@ -281,6 +282,106 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     runAndWait(TARGET);
 
     assertThat(grade(member)).isEqualTo("NORMAL");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 같은 구인자의 공고 3건을 완료한 작업자와 같은 작업자로 공고 3건을 완료한 구인자는 완료 1건으로 세어 배치 실행 뒤 SPROUT이다")
+  void repeatedCounterpartCountsOnce() {
+    long worker = member("SPROUT");
+    long samePoster = counterpart();
+    for (int i = 0; i < 3; i++) {
+      workedFor(worker, samePoster);
+    }
+    ratings(worker, 5);
+    long poster = member("SPROUT");
+    long sameWorker = counterpart();
+    for (int i = 0; i < 3; i++) {
+      postedFor(poster, sameWorker);
+    }
+    ratings(poster, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(worker)).isEqualTo("SPROUT");
+    assertThat(grade(poster)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 작업자로 완료한 공고의 구인자가 완료 시각 꼭 7일 전에 가입했으면 세어 NORMAL이고, 1초 늦게 가입했으면 세지 않아 완료 2건으로 SPROUT이다")
+  void newPosterCounterpartIsNotCounted() {
+    long settled = member("SPROUT");
+    long fresh = member("SPROUT");
+    for (int i = 0; i < 2; i++) {
+      workedFor(settled, counterpart());
+      workedFor(fresh, counterpart());
+    }
+    workedFor(settled, counterpart(IN_RANGE.minusDays(7)));
+    workedFor(fresh, counterpart(IN_RANGE.minusDays(7).plusSeconds(1)));
+    ratings(settled, 5);
+    ratings(fresh, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(settled)).isEqualTo("NORMAL");
+    assertThat(grade(fresh)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 구인자로 완료한 공고의 작업자가 그 지원의 완료 시각 꼭 7일 전에 가입했으면 세어 NORMAL이고, 1초 늦게 가입했으면 세지 않아 완료 2건으로 SPROUT이다")
+  void newWorkerCounterpartIsNotCounted() {
+    long settled = member("SPROUT");
+    long fresh = member("SPROUT");
+    for (int i = 0; i < 2; i++) {
+      postedFor(settled, counterpart());
+      postedFor(fresh, counterpart());
+    }
+    postedFor(settled, counterpart(IN_RANGE.minusDays(7)));
+    postedFor(fresh, counterpart(IN_RANGE.minusDays(7).plusSeconds(1)));
+    ratings(settled, 5);
+    ratings(fresh, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(settled)).isEqualTo("NORMAL");
+    assertThat(grade(fresh)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 평가 시각 7일 전보다 늦게 가입한 회원의 평점 1은 빼어 평균 3.0으로 NORMAL이고, 꼭 7일 전에 가입한 회원의 평점 1은 넣어 평균 2.0으로 SPROUT이다")
+  void newReviewerRatingIsExcluded() {
+    long excluded = member("SPROUT");
+    completed(excluded, 3);
+    ratings(excluded, 3);
+    reviewBy(counterpart(IN_RANGE.minusDays(7).plusSeconds(1)), excluded, 1);
+    long included = member("SPROUT");
+    completed(included, 3);
+    ratings(included, 3);
+    reviewBy(counterpart(IN_RANGE.minusDays(7)), included, 1);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(excluded)).isEqualTo("NORMAL");
+    assertThat(grade(included)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 방금 가입한 계정 3개와 서로 일하고 평점 5를 주고받기만 한 회원은 배치 실행 뒤 SPROUT이다")
+  void dealsAmongNewAccountsDoNotPromote() {
+    long member = member("SPROUT");
+    for (int i = 0; i < 3; i++) {
+      long partner = counterpart(IN_RANGE.minusDays(1));
+      workedFor(member, partner);
+      postedFor(member, partner);
+      reviewBy(partner, member, 5);
+    }
+
+    runAndWait(TARGET);
+
+    assertThat(grade(member)).isEqualTo("SPROUT");
   }
 
   @Test
@@ -1327,7 +1428,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       long job =
           JobFixture.insert(jdbc, member, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
       jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", YEAR_START, job);
-      ApplicationFixture.insertFinished(jdbc, job, other, "COMPLETED", YEAR_START.minusDays(10));
+      ApplicationFixture.insertFinished(
+          jdbc, job, counterpart(), "COMPLETED", YEAR_START.minusDays(10));
     }
 
     runAndWait(TARGET);
@@ -1496,16 +1598,35 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   private void completedAt(long member, int count, LocalDateTime finishedAt) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", finishedAt);
+      long job =
+          JobFixture.insert(jdbc, counterpart(), "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE));
+      ApplicationFixture.insertFinished(jdbc, job, member, "COMPLETED", finishedAt);
     }
+  }
+
+  private long counterpart() {
+    return counterpart(SETTLED_AT);
+  }
+
+  private long counterpart(LocalDateTime createdAt) {
+    seq++;
+    String email = "grb-c" + seq + "@farm.com";
+    jdbc.update(
+        "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
+            + " updated_at) VALUES (?, 'unused', '김농부', 'USER', 'ACTIVE', 'SPROUT', ?, ?)",
+        email,
+        createdAt,
+        createdAt);
+    return jdbc.queryForObject("SELECT id FROM member WHERE email = ?", Long.class, email);
   }
 
   private void completedPostAt(long poster, LocalDateTime completedAt, String... statuses) {
     long job =
         JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
     jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", completedAt, job);
+    long worker = counterpart();
     for (String status : statuses) {
-      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
+      ApplicationFixture.insertFinished(jdbc, job, worker, status, IN_RANGE);
     }
   }
 
@@ -1542,10 +1663,25 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     jdbc.update("UPDATE member SET grade_locked_until = ? WHERE id = ?", lockedUntil, member);
   }
 
+  private void workedFor(long worker, long poster) {
+    long job = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE));
+    ApplicationFixture.insertFinished(jdbc, job, worker, "COMPLETED", IN_RANGE);
+  }
+
+  private void postedFor(long poster, long worker) {
+    long job =
+        JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
+    jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", IN_RANGE, job);
+    ApplicationFixture.insertFinished(jdbc, job, worker, "COMPLETED", IN_RANGE);
+  }
+
+  private void reviewBy(long reviewer, long member, int rating) {
+    long application = ApplicationFixture.insert(jdbc, sharedJob, reviewer, "REJECTED");
+    ReviewFixture.insert(jdbc, application, reviewer, member, rating, IN_RANGE);
+  }
+
   private void completed(long member, int count) {
-    for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", IN_RANGE);
-    }
+    completedAt(member, count, IN_RANGE);
   }
 
   private void ratings(long member, int... ratings) {
@@ -1602,8 +1738,9 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     long job =
         JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
     jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", IN_RANGE, job);
+    long worker = counterpart();
     for (String status : applicationStatuses) {
-      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
+      ApplicationFixture.insertFinished(jdbc, job, worker, status, IN_RANGE);
     }
   }
 

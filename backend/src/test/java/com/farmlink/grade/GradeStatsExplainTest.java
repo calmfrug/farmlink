@@ -209,6 +209,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     params.put("memberIds", memberIds);
     params.put("targetDate", today);
     params.put("since", today.minusDays(364));
+    params.put("settledDays", 7);
     return explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", params);
   }
 
@@ -297,6 +298,8 @@ class GradeStatsExplainTest extends IntegrationTestBase {
           insertApplication(
               c, job, worker, "ACCEPTED".equals(status) ? "COMPLETED" : "NO_SHOW", null);
       insertDispute(c, application, worker, poster, status, today.minusDays(400 + k));
+      setCanceled(
+          c, insertApplication(c, job, others.get((k + 2) % others.size()), "CANCELED", "POSTER"));
     }
   }
 

@@ -41,6 +41,7 @@ class GradeProgressApiTest extends SpyBeansIntegrationTestBase {
   private long otherId;
   private long otherJobId;
   private long memberId;
+  private int deals;
 
   @BeforeEach
   void setUp() {
@@ -194,7 +195,9 @@ class GradeProgressApiTest extends SpyBeansIntegrationTestBase {
 
   private void completed(int count, LocalDateTime finishedAt) {
     for (int i = 0; i < count; i++) {
-      StatsFixture.completedApplication(jdbc, otherJobId, memberId, finishedAt);
+      long poster = MemberFixture.insertCounterpart(jdbc, "deal" + (++deals) + "@farm.com");
+      long job = JobFixture.insert(jdbc, poster, "CLOSED");
+      StatsFixture.completedApplication(jdbc, job, memberId, finishedAt);
     }
   }
 

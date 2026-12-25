@@ -39,6 +39,15 @@ public final class MemberFixture {
     return key.getKey().longValue();
   }
 
+  public static long insertCounterpart(JdbcTemplate jdbc, String email) {
+    jdbc.update(
+        "INSERT INTO member (email, password, name, phone, member_type, status, grade_code,"
+            + " created_at, updated_at) VALUES (?, 'x', '김농부', '010-0000-0000', 'USER', 'ACTIVE',"
+            + " 'SPROUT', '2026-12-01 09:00:00', '2026-12-01 09:00:00')",
+        email);
+    return jdbc.queryForObject("SELECT id FROM member WHERE email = ?", Long.class, email);
+  }
+
   public static void insertMany(JdbcTemplate jdbc, String emailPrefix, int count, String status) {
     int chunk = 1000;
     for (int start = 0; start < count; start += chunk) {

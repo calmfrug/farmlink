@@ -42,6 +42,7 @@ class GradeServiceIntegrationTest extends SpyBeansIntegrationTestBase {
 
   private long poster;
   private long job;
+  private int deals;
 
   @BeforeEach
   void setUp() {
@@ -152,7 +153,11 @@ class GradeServiceIntegrationTest extends SpyBeansIntegrationTestBase {
 
   private void completed(long member, int count) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, job, member, "COMPLETED", IN_RANGE);
+      long counterpart =
+          MemberFixture.insertCounterpart(jdbc, "gsi-deal" + (++deals) + "@farm.com");
+      long dealJob =
+          JobFixture.insert(jdbc, counterpart, "CLOSED", CREATED_AT, List.of(TARGET.minusDays(5)));
+      ApplicationFixture.insertFinished(jdbc, dealJob, member, "COMPLETED", IN_RANGE);
     }
   }
 
