@@ -215,7 +215,7 @@
     UPDATE job_application
     SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
         cancel_reason = #{reason}
-    WHERE id = #{id}
+    WHERE id = #{id} AND status = #{before}
   </update>
 
   <update id="cancelLocked">
@@ -239,13 +239,13 @@
   <update id="reject">
     UPDATE job_application
     SET status = 'REJECTED', decided_at = #{decidedAt}, reject_reason = #{reason}
-    WHERE id = #{id}
+    WHERE id = #{id} AND status = 'APPLIED'
   </update>
 
   <update id="accept">
     UPDATE job_application
     SET status = 'ACCEPTED', decided_at = #{acceptedAt}, accepted_at = #{acceptedAt}
-    WHERE id = #{id}
+    WHERE id = #{id} AND status = 'APPLIED'
   </update>
 
   <insert id="insertSchedules">
@@ -411,11 +411,12 @@
   <update id="markAttendance">
     UPDATE work_schedule
     SET attendance = #{attendance}, checked_at = #{checkedAt}, checked_by = #{checkedBy}
-    WHERE id = #{scheduleId}
+    WHERE id = #{scheduleId} AND attendance = #{before}
   </update>
 
   <update id="markDisputed">
-    UPDATE work_schedule SET attendance = 'DISPUTED' WHERE id = #{scheduleId}
+    UPDATE work_schedule SET attendance = 'DISPUTED'
+    WHERE id = #{scheduleId} AND attendance = 'NO_SHOW'
   </update>
 
   <insert id="insertDispute">
@@ -448,7 +449,7 @@
     UPDATE attendance_dispute
     SET status = #{status}, admin_id = #{adminId}, admin_comment = #{comment},
         processed_at = #{processedAt}
-    WHERE id = #{id}
+    WHERE id = #{id} AND status = 'RECEIVED'
   </update>
 
   <sql id="disputeSelect">
@@ -490,7 +491,7 @@
   <update id="markCheckin">
     UPDATE work_schedule
     SET checkin_at = #{checkinAt}, checkin_type = #{checkinType}
-    WHERE id = #{scheduleId}
+    WHERE id = #{scheduleId} AND attendance = 'PENDING' AND checkin_at IS NULL
   </update>
 
   <update id="increaseCheckinFailCount">
@@ -498,7 +499,8 @@
   </update>
 
   <update id="finish">
-    UPDATE job_application SET status = #{status}, finished_at = #{finishedAt} WHERE id = #{id}
+    UPDATE job_application SET status = #{status}, finished_at = #{finishedAt}
+    WHERE id = #{id} AND status = 'ACCEPTED'
   </update>
 
   <update id="finishLocked">

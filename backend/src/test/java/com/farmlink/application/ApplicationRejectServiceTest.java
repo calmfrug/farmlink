@@ -97,6 +97,16 @@ class ApplicationRejectServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-02] 거절이 바꾼 행이 없으면 예외를 던져 되돌린다")
+  void unchangedRowFails() {
+    givenApplication(ApplicationStatus.APPLIED);
+    when(mapper.reject(any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.reject(APPLICATION_ID, POSTER_ID, null))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
   @DisplayName("[APP-02] 구인자가 아닌 회원이 거절하면 403 FORBIDDEN이고 갱신하지 않는다")
   void notPosterIsForbidden() {
     long stranger = 99L;
@@ -121,6 +131,7 @@ class ApplicationRejectServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
+    when(mapper.reject(any(), any(), any())).thenReturn(1);
     when(mapper.findRowById(eq(APPLICATION_ID), any()))
         .thenReturn(
             new ApplicationRow(

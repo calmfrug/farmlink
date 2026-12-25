@@ -108,6 +108,17 @@ class ApplicationCheckInServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-04] (E-20) 출근 신고가 바꾼 근무가 없으면 예외를 던져 되돌린다")
+  void unchangedRowFails() {
+    givenApplication(ApplicationStatus.ACCEPTED);
+    givenSchedule(schedule(TODAY, Attendance.PENDING, null, null, 0));
+    when(mapper.markCheckin(any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.checkIn(SCHEDULE_ID, WORKER_ID, new CheckInRequest(null)))
+        .isInstanceOf(IllegalStateException.class);
+  }
+
+  @Test
   @DisplayName("[APP-04] (E-20) 틀린 code는 예외 없이 코드 불일치 결과를 돌려주고 실패 횟수만 올린다")
   void wrongCodeIsAResultNotAnException() {
     givenApplication(ApplicationStatus.ACCEPTED);
@@ -253,6 +264,7 @@ class ApplicationCheckInServiceTest {
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
     ReflectionTestUtils.setField(application, "status", status);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
+    when(mapper.markCheckin(any(), any(), any())).thenReturn(1);
   }
 
   private void givenSchedule(WorkSchedule schedule) {

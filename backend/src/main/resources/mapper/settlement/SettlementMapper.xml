@@ -73,7 +73,8 @@
   </select>
 
   <update id="markPaid">
-    UPDATE settlement SET status = 'PAID', paid_at = #{paidAt} WHERE id = #{id}
+    UPDATE settlement SET status = 'PAID', paid_at = #{paidAt}
+    WHERE id = #{id} AND status = 'UNPAID'
   </update>
 
   <select id="findRows" resultType="com.farmlink.settlement.domain.SettlementRow">

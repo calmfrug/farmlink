@@ -36,6 +36,8 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -75,7 +77,7 @@ class ApplicationCancelServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -85,7 +87,7 @@ class ApplicationCancelServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -96,7 +98,7 @@ class ApplicationCancelServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
     verify(mapper, never()).attendPendingBefore(any(), any(), any());
     verify(mapper, never()).deletePendingFrom(any(), any());
     verify(jobService, never()).decreaseAccepted(any(), any(), any());
@@ -115,7 +117,8 @@ class ApplicationCancelServiceTest {
     LocalDateTime now = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
     verify(mapper).attendPendingBefore(APPLICATION_ID, LocalDate.of(2031, 4, 1), now);
     verify(mapper).deletePendingFrom(APPLICATION_ID, LocalDate.of(2031, 4, 1));
-    verify(mapper).cancel(APPLICATION_ID, CanceledBy.APPLICANT, now, null);
+    verify(mapper)
+        .cancel(APPLICATION_ID, ApplicationStatus.ACCEPTED, CanceledBy.APPLICANT, now, null);
     verify(jobService).decreaseAccepted(post, DATES, LocalDate.of(2031, 4, 1));
   }
 
@@ -196,7 +199,7 @@ class ApplicationCancelServiceTest {
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -209,9 +212,25 @@ class ApplicationCancelServiceTest {
     verify(mapper)
         .cancel(
             APPLICATION_ID,
+            ApplicationStatus.APPLIED,
             CanceledBy.APPLICANT,
             LocalDateTime.of(2031, 4, 1, 12, 0, 0),
             "사정이 생겼습니다.");
+  }
+
+  @ParameterizedTest
+  @EnumSource(
+      value = ApplicationStatus.class,
+      names = {"APPLIED", "ACCEPTED"})
+  @DisplayName("[APP-01] 취소가 바꾼 행이 없으면 예외를 던지고 수락 인원을 줄이지 않는다")
+  void unchangedRowFails(ApplicationStatus status) {
+    JobPost post = givenApplication(status);
+    when(post.getLastWorkDate()).thenReturn(LocalDate.of(2031, 4, 1));
+    when(mapper.cancel(any(), any(), any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.cancel(APPLICATION_ID, WORKER_ID, null))
+        .isInstanceOf(IllegalStateException.class);
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
   private void assertInvalidState() {
@@ -234,6 +253,7 @@ class ApplicationCancelServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);
+    when(mapper.cancel(any(), any(), any(), any(), any())).thenReturn(1);
     when(mapper.findRowById(eq(APPLICATION_ID), any()))
         .thenReturn(
             new ApplicationRow(

@@ -2,6 +2,7 @@ package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
@@ -88,7 +89,8 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
                 mapper.findByIdForUpdate(aToStarted);
                 suspendLocked.countDown();
                 awaitDoneOrLockWait(batch);
-                mapper.cancel(aToStarted, CanceledBy.SYSTEM, CANCELED_AT, null);
+                mapper.cancel(
+                    aToStarted, ApplicationStatus.APPLIED, CanceledBy.SYSTEM, CANCELED_AT, null);
                 return null;
               }));
       batchOutcome = batch.get();

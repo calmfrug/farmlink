@@ -37,7 +37,7 @@ public interface SettlementMapper {
 
   SettlementRow findByIdForUpdate(@Param("id") Long id);
 
-  void markPaid(@Param("id") Long id, @Param("paidAt") LocalDateTime paidAt);
+  int markPaid(@Param("id") Long id, @Param("paidAt") LocalDateTime paidAt);
 
   List<SettlementRow> findRows(
       @Param("memberId") Long memberId,

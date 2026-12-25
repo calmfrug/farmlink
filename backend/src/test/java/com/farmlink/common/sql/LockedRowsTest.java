@@ -25,4 +25,13 @@ class LockedRowsTest {
         .hasMessageContaining("2")
         .hasMessageContaining("1");
   }
+
+  @Test
+  @DisplayName("[BAT-01] LockedRows.requireOne은 바뀐 행이 하나가 아니면 바뀐 수를 담은 IllegalStateException을 던진다")
+  void requireOneThrowsUnlessOneRow() {
+    assertThatCode(() -> LockedRows.requireOne(1)).doesNotThrowAnyException();
+    assertThatThrownBy(() -> LockedRows.requireOne(0))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("0개");
+  }
 }

@@ -5,6 +5,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.domain.SettlementInsert;
@@ -108,7 +109,8 @@ public class SettlementService {
     if (row.status() != SettlementStatus.UNPAID) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    mapper.markPaid(settlementId, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
+    LockedRows.requireOne(
+        mapper.markPaid(settlementId, LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS)));
     notificationService.notify(
         row.workerId(),
         NotificationType.SETTLEMENT_PAID,

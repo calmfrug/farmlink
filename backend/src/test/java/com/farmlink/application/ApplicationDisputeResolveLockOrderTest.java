@@ -86,7 +86,10 @@ class ApplicationDisputeResolveLockOrderTest {
     order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
     order.verify(mapper).findScheduleByIdForUpdate(SCHEDULE_ID);
     order.verify(mapper).findDisputeStatusForUpdate(DISPUTE_ID);
-    order.verify(mapper).markAttendance(SCHEDULE_ID, Attendance.ATTENDED, NOW, CheckedBy.ADMIN);
+    order
+        .verify(mapper)
+        .markAttendance(
+            SCHEDULE_ID, Attendance.DISPUTED, Attendance.ATTENDED, NOW, CheckedBy.ADMIN);
     order.verify(mapper).resolveDispute(DISPUTE_ID, DisputeStatus.ACCEPTED, ADMIN_ID, COMMENT, NOW);
     verify(notificationService)
         .notify(
@@ -108,8 +111,29 @@ class ApplicationDisputeResolveLockOrderTest {
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
 
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
     verify(mapper, never()).resolveDispute(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-04] 이의 판정이 바꾼 근무가 없으면 예외를 던지고 이의를 바꾸지 않는다")
+  void unchangedScheduleFails() {
+    givenReceived(DisputeStatus.RECEIVED);
+    when(mapper.markAttendance(any(), any(), any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.resolveDispute(DISPUTE_ID, ADMIN_ID, true, COMMENT))
+        .isInstanceOf(IllegalStateException.class);
+    verify(mapper, never()).resolveDispute(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-04] 이의 판정이 바꾼 이의가 없으면 예외를 던져 되돌린다")
+  void unchangedDisputeFails() {
+    givenReceived(DisputeStatus.RECEIVED);
+    when(mapper.resolveDispute(any(), any(), any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.resolveDispute(DISPUTE_ID, ADMIN_ID, true, COMMENT))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   private void givenReceived(DisputeStatus status) {
@@ -120,6 +144,8 @@ class ApplicationDisputeResolveLockOrderTest {
     when(post.getTitle()).thenReturn("사과 수확 일손");
     when(post.getLastWorkDate()).thenReturn(TODAY.minusDays(3));
     when(jobService.lockForUpdate(JOB_ID)).thenReturn(post);
+    when(mapper.markAttendance(any(), any(), any(), any(), any())).thenReturn(1);
+    when(mapper.resolveDispute(any(), any(), any(), any(), any())).thenReturn(1);
     when(mapper.findDisputeStatusForUpdate(DISPUTE_ID)).thenReturn(status);
     when(mapper.findSchedulesByApplication(APPLICATION_ID)).thenReturn(List.of(pendingSchedule()));
     when(mapper.findDisputeRow(DISPUTE_ID)).thenReturn(row());

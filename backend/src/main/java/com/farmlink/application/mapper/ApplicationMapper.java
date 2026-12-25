@@ -69,8 +69,9 @@ public interface ApplicationMapper {
 
   List<JobApplication> findActiveByJobForUpdate(@Param("jobId") Long jobId);
 
-  void cancel(
+  int cancel(
       @Param("id") Long id,
+      @Param("before") ApplicationStatus before,
       @Param("canceledBy") CanceledBy canceledBy,
       @Param("canceledAt") LocalDateTime canceledAt,
       @Param("reason") String reason);
@@ -87,12 +88,12 @@ public interface ApplicationMapper {
       @Param("canceledAt") LocalDateTime canceledAt,
       @Param("reason") String reason);
 
-  void reject(
+  int reject(
       @Param("id") Long id,
       @Param("decidedAt") LocalDateTime decidedAt,
       @Param("reason") String reason);
 
-  void accept(@Param("id") Long id, @Param("acceptedAt") LocalDateTime acceptedAt);
+  int accept(@Param("id") Long id, @Param("acceptedAt") LocalDateTime acceptedAt);
 
   void insertSchedules(
       @Param("applicationId") Long applicationId,
@@ -149,13 +150,14 @@ public interface ApplicationMapper {
   List<WorkSchedule> findSchedulesByApplications(
       @Param("applicationIds") Collection<Long> applicationIds);
 
-  void markAttendance(
+  int markAttendance(
       @Param("scheduleId") Long scheduleId,
+      @Param("before") Attendance before,
       @Param("attendance") Attendance attendance,
       @Param("checkedAt") LocalDateTime checkedAt,
       @Param("checkedBy") CheckedBy checkedBy);
 
-  void markDisputed(@Param("scheduleId") Long scheduleId);
+  int markDisputed(@Param("scheduleId") Long scheduleId);
 
   void insertDispute(NewDispute dispute);
 
@@ -163,7 +165,7 @@ public interface ApplicationMapper {
 
   DisputeStatus findDisputeStatusForUpdate(@Param("id") Long id);
 
-  void resolveDispute(
+  int resolveDispute(
       @Param("id") Long id,
       @Param("status") DisputeStatus status,
       @Param("adminId") Long adminId,
@@ -181,14 +183,14 @@ public interface ApplicationMapper {
 
   List<ScheduleDisputeRow> findDisputesByApplication(@Param("applicationId") Long applicationId);
 
-  void markCheckin(
+  int markCheckin(
       @Param("scheduleId") Long scheduleId,
       @Param("checkinAt") LocalDateTime checkinAt,
       @Param("checkinType") CheckinType checkinType);
 
   void increaseCheckinFailCount(@Param("scheduleId") Long scheduleId);
 
-  void finish(
+  int finish(
       @Param("id") Long id,
       @Param("status") ApplicationStatus status,
       @Param("finishedAt") LocalDateTime finishedAt);
