@@ -26,6 +26,8 @@ public interface JobMapper {
 
   void insert(JobPost post);
 
+  int countByPosterSince(@Param("posterId") Long posterId, @Param("since") LocalDateTime since);
+
   void insertWorkDates(
       @Param("jobPostId") Long jobPostId, @Param("workDates") List<LocalDate> workDates);
 

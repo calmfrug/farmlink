@@ -23,6 +23,10 @@
     SELECT COUNT(*) FROM job_question WHERE job_post_id = #{jobPostId}
   </select>
 
+  <select id="countByAskerSince" resultType="int">
+    SELECT COUNT(*) FROM job_question WHERE asker_id = #{askerId} AND created_at &gt;= #{since}
+  </select>
+
   <select id="countByAsker" resultType="int">
     SELECT COUNT(*) FROM job_question WHERE asker_id = #{askerId} AND job_post_id = #{jobPostId}
   </select>
