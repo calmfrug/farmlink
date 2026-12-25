@@ -3,7 +3,9 @@ package com.farmlink.application;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mockingDetails;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -20,6 +22,8 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -192,6 +196,39 @@ class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
       assertThat(List.of(statusOf(aWaiting), statusOf(bWaiting)))
           .containsExactlyInAnyOrder("ACCEPTED", "APPLIED");
     }
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-05] A의 취소가 지원을 읽은 뒤 공고 잠금을 얻기 전에 A가 수락되면, 취소는 A를 CANCELED로 바꾸고 A가 채운 날짜를 기다리던 B를 자동 수락한다")
+  void acceptedWhileCancelWaitsForJobLock() throws Exception {
+    LocalDate d1 = today.plusDays(2);
+    long jobId = job(1, d1);
+    long a = applied(jobId, aId, d1);
+    long b = applied(jobId, bId, d1);
+    AtomicBoolean canceling = new AtomicBoolean();
+    AtomicReference<String> acceptResult = new AtomicReference<>();
+    doAnswer(
+            invocation -> {
+              if (canceling.compareAndSet(false, true)) {
+                try (var executor = Executors.newSingleThreadExecutor()) {
+                  acceptResult.set(executor.submit(call("accept", a, poster)).get());
+                }
+              }
+              return mockingDetails(invocation.getMock())
+                  .getMockCreationSettings()
+                  .getDefaultAnswer()
+                  .answer(invocation);
+            })
+        .when(jobMapper)
+        .findPostForUpdate(jobId);
+
+    String cancelResult = call("cancel", a, workerA).call();
+
+    assertThat(acceptResult.get()).isEqualTo("200");
+    assertThat(cancelResult).isEqualTo("200");
+    assertThat(statusOf(a)).isEqualTo("CANCELED");
+    assertThat(statusOf(b)).isEqualTo("ACCEPTED");
   }
 
   private List<String> race(Callable<String> first, Callable<String> second) throws Exception {

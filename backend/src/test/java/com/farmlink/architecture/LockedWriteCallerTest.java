@@ -8,6 +8,7 @@ import com.tngtech.archunit.core.domain.JavaClasses;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -90,5 +91,66 @@ class LockedWriteCallerTest {
             "work_schedule")
         .containsEntry(
             new MapperSqlRule.StatementKey("ApplicationMapper", "attendLocked"), "work_schedule");
+  }
+
+  private static final String JOINED_WRITES =
+      """
+      <select id="findByIdsForUpdate" resultType="long">
+        SELECT id FROM %1$s FORCE INDEX (PRIMARY)
+        WHERE id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY id FOR UPDATE
+      </select>
+      <delete id="deleteByIds">
+        DELETE s
+        FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+        STRAIGHT_JOIN %2$s s ON s.id = t.id
+        WHERE s.attendance = 'PENDING'
+      </delete>
+      <update id="markByIds">
+        UPDATE (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+        STRAIGHT_JOIN %2$s s ON s.id = t.id
+        SET s.attendance = 'ATTENDED'
+        WHERE s.attendance = 'PENDING'
+      </update>
+      """;
+
+  @Test
+  @DisplayName(
+      "VALUES 표와 조인한 DELETE·UPDATE도 별칭으로 대상 테이블을 읽어, 잠그는 테이블인데 먼저 잠그지 않으면 위반이고 잠그지 않는 테이블이면 위반이 아니다")
+  void joinedWritesNeedEarlierLock() {
+    JavaClasses classes =
+        new ClassFileImporter().importClasses(LockedWriteMapper.class, LockedWriteCaller.class);
+    String caller = LockedWriteCaller.class.getName();
+
+    assertThat(joinedViolations(classes, "work_schedule", "work_schedule"))
+        .hasSize(2)
+        .anyMatch(violation -> violation.startsWith(caller + "#joinedDeleteWithoutLock"))
+        .anyMatch(violation -> violation.startsWith(caller + "#joinedUpdateWithoutLock"));
+    assertThat(joinedViolations(classes, "work_schedule", "notification")).isEmpty();
+  }
+
+  private static List<String> joinedViolations(
+      JavaClasses classes, String lockedTable, String writtenTable) {
+    return LockedWriteCallerRule.violations(
+            classes,
+            MapperSqlRule.lockedWriteTables(
+                MapperSqlRule.statements(
+                    "LockedWriteMapper.xml", JOINED_WRITES.formatted(lockedTable, writtenTable))))
+        .stream()
+        .filter(violation -> violation.contains("oined"))
+        .toList();
+  }
+
+  @Test
+  @DisplayName("운영 매퍼에서 VALUES 표와 조인해 쓰는 문 가운데 잠그는 테이블을 쓰는 것은 deletePendingByIds뿐이다")
+  void realJoinedWritesOnLockedTables() {
+    assertThat(MapperSqlRule.lockedWriteTables(MapperSqlRule.statements(MAPPERS)))
+        .containsEntry(
+            new MapperSqlRule.StatementKey("ApplicationMapper", "deletePendingByIds"),
+            "work_schedule")
+        .doesNotContainKeys(
+            new MapperSqlRule.StatementKey("NotificationMapper", "markReadByIds"),
+            new MapperSqlRule.StatementKey("NotificationMapper", "deleteByIds"),
+            new MapperSqlRule.StatementKey("NotificationOutboxMapper", "deleteExpiredByIds"));
   }
 }

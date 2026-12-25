@@ -101,7 +101,7 @@ describe('화면 이동', () => {
     expect(screen.getByRole('link', { name: '2쪽' })).toHaveFocus();
   });
 
-  it('(ID 없음) Given 다른 화면으로 옮긴 뒤, When 뒤로 감, Then 스크롤과 포커스를 옮기지 않는다', async () => {
+  it('(ID 없음) Given 다른 화면으로 옮긴 뒤, When 목록이 아닌 화면으로 뒤로 감, Then 스크롤은 맨 위이고 포커스는 옮기지 않는다', async () => {
     const { router, main, user } = setup();
     await user.click(screen.getByRole('link', { name: '다음 화면' }));
     main.scrollTop = 300;
@@ -109,7 +109,7 @@ describe('화면 이동', () => {
     await act(() => router.navigate(-1));
 
     expect(heading('목록')).not.toHaveFocus();
-    expect(main.scrollTop).toBe(300);
+    expect(main.scrollTop).toBe(0);
   });
 
   it('(ID 없음) Given 제목이 늦게 뜨는 화면, When 제목이 나타남, Then 새 화면에서 고른 포커스가 없을 때만 제목으로 옮긴다', async () => {

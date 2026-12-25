@@ -126,6 +126,27 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[MEM-06] 작업자로 받을 UNPAID 정산 2건(합 360,000원)과 PAID 1건이 있을 때 관리자가 회원 상세를 조회하면 activity.unpaidSettlementAsWorkerCount 2, unpaidSettlementAsWorkerAmount 360000이고 구인자 쪽 값은 0이다")
+  void adminDetailCountsUnpaidToReceive() throws Exception {
+    SettlementFixture.insert(jdbc, completedApplication(), posterId, workerId, 120000, 2, "UNPAID");
+    SettlementFixture.insert(jdbc, completedApplication(), posterId, workerId, 120000, 1, "UNPAID");
+    SettlementFixture.insert(jdbc, completedApplication(), posterId, workerId, 120000, 1, "PAID");
+    MockHttpSession admin = login("admin@farm.com");
+
+    mockMvc
+        .perform(withToken(sameOrigin(get("/api/admin/members/{id}", workerId))).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsWorkerCount").value(2))
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsWorkerAmount").value(360000))
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterCount").value(0));
+  }
+
+  private long completedApplication() {
+    return ApplicationFixture.insert(jdbc, job(today), workerId, "COMPLETED");
+  }
+
+  @Test
+  @DisplayName(
       "[PAY-01] UNPAID 정산 두 건의 amount 합이 2,147,483,647을 넘어도 관리자 회원 상세의 unpaidSettlementAsPosterAmount가 합계 그대로다")
   void adminDetailSumsBeyondIntRange() throws Exception {
     long jobId = job(today);

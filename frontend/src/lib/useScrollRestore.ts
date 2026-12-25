@@ -3,6 +3,10 @@ import { NavigationType, useLocation, useNavigationType } from 'react-router-dom
 
 const positions = new Map<string, number>();
 
+export function hasSavedScroll(key: string): boolean {
+  return positions.has(key);
+}
+
 export function useScrollRestore(ready: boolean): void {
   const { key } = useLocation();
   const navigationType = useNavigationType();

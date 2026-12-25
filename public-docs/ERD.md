@@ -366,6 +366,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 |---|---|
 | UNIQUE `(schedule_id)` | 근무 하나에 이의 한 번, 근무 응답의 `dispute` 조인 |
 | `(status, created_at)` | 관리자 이의 목록 (상태 필터, 최신순) |
+| `(worker_id)`, `(poster_id)` | FK 전용. 상태를 바꿀 때 부모 `member`를 잠그지 않게 한다. INVISIBLE이라 조회 계획에는 쓰이지 않는다 (V60) |
 | `(worker_id, status, processed_at)` | 등급 산정의 작업자 진 이의(DISMISSED) |
 | `(poster_id, status, processed_at)` | 등급 산정의 구인자 진 이의(ACCEPTED) |
 | `(processed_at)` | 등급 증분 산정의 진 이의가 들어오거나 빠진 회원 (V45) |

@@ -192,6 +192,17 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     expect(document.title).toBe('출근 체크 | farmlink');
   });
 
+  it('[APP-04] Given 지원자 관리, When 출근 체크로 이동, Then "출근 체크" 제목에 포커스가 있다', async () => {
+    const { router } = enter(attendanceApi());
+    await row('2026-12-12');
+    await act(() => router.navigate('/my/applications/abc/attendance'));
+    await screen.findByRole('heading', { name: '지원을 찾을 수 없어요.' });
+
+    await act(() => router.navigate('/my/applications/50/attendance'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: '출근 체크' })).toHaveFocus();
+  });
+
   it('[APP-04] Given ApplicationItem.applicant가 null(내가 작업자), When 렌더, Then 권한 없음 화면이다', async () => {
     const sent: Sent[] = [];
     enter(attendanceApi({ application: { ...APPLICATION, applicant: null }, sent }));

@@ -1,6 +1,7 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { meQueryKey } from '../../api/queryClient';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { addressResult, installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
@@ -214,6 +215,14 @@ function calendar(): HTMLElement {
 
 const RESTORED = '로그아웃되기 전에 쓰던 내용을 불러왔어요. 사진을 골랐다면 다시 골라 주세요.';
 
+function meApi(memberId: () => number, name = () => '김농부'): ApiHandler {
+  const base = newJobApi();
+  return (request) =>
+    request.url === '/api/members/me'
+      ? Promise.resolve(json(200, { ...memberOf('USER'), id: memberId(), name: name() }))
+      : base(request);
+}
+
 async function loginAs(user: UserEvent, memberId: number, handle: ApiHandler = newJobApi()) {
   const page = renderAt({
     path: '/login?next=%2Fjobs%2Fnew&expired=1',
@@ -282,6 +291,38 @@ describe('공고 등록 /jobs/new 세션 만료', () => {
     expect(screen.getByLabelText('주소')).toHaveValue('');
     expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
     expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('[JOB-01] Given 공고를 쓰는 중, When 다른 탭에서 다른 회원으로 로그인해 me가 바뀜, Then 앞 사람의 입력이 화면에 없다', async () => {
+    const user = setupUser();
+    let memberId = 1;
+    const { client } = enter(meApi(() => memberId));
+    await loaded();
+    await pasteInto(user, screen.getByLabelText('제목'), CREATED.title);
+
+    memberId = 2;
+    await act(() => client.invalidateQueries({ queryKey: meQueryKey }));
+
+    await waitFor(() => expect(screen.getByLabelText('제목')).toHaveValue(''));
+  });
+
+  it('[JOB-01] Given 공고를 쓰는 중, When 같은 회원의 me를 다시 받음, Then 쓰던 입력이 그대로다', async () => {
+    const user = setupUser();
+    let name = '김농부';
+    const { client } = enter(
+      meApi(
+        () => 1,
+        () => name,
+      ),
+    );
+    await loaded();
+    await pasteInto(user, screen.getByLabelText('제목'), CREATED.title);
+
+    name = '김농장';
+    await act(() => client.invalidateQueries({ queryKey: meQueryKey }));
+
+    expect(await screen.findByRole('button', { name: /김농장/ })).toBeInTheDocument();
+    expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
   });
 
   it.each([

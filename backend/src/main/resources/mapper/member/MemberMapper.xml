@@ -297,6 +297,8 @@
       <arg column="rating_sum" name="ratingSum" javaType="_long"/>
       <arg column="review_count" name="reviewCount" javaType="_int"/>
       <arg column="completed_as_worker" name="completedAsWorker" javaType="_int"/>
+      <arg column="unpaid_settlement_as_worker_count" name="unpaidSettlementAsWorkerCount" javaType="_int"/>
+      <arg column="unpaid_settlement_as_worker_amount" name="unpaidSettlementAsWorkerAmount" javaType="_long"/>
       <arg column="completed_as_poster" name="completedAsPoster" javaType="_int"/>
       <arg column="no_show_days90d" name="noShowDays90d" javaType="_int"/>
       <arg column="reports_received_count" name="reportsReceivedCount" javaType="_int"/>
@@ -321,6 +323,10 @@
            <include refid="ratingSumOf"><property name="memberId" value="m.id"/></include> AS rating_sum,
            <include refid="reviewCountOf"><property name="memberId" value="m.id"/></include> AS review_count,
            <include refid="completedAsWorkerOf"><property name="memberId" value="m.id"/></include> AS completed_as_worker,
+           (SELECT COUNT(*) FROM settlement st
+            WHERE st.worker_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_worker_count,
+           (SELECT COALESCE(SUM(st.amount), 0) FROM settlement st
+            WHERE st.worker_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_worker_amount,
            <include refid="completedAsPosterOf"><property name="memberId" value="m.id"/></include> AS completed_as_poster,
            <include refid="noShowCount90dOf"><property name="memberId" value="m.id"/></include> AS no_show_days90d,
            (SELECT COUNT(*) FROM report rp WHERE rp.target_id = m.id) AS reports_received_count,

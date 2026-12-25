@@ -25,6 +25,27 @@ public class LockedWriteCaller {
     LockedRows.requireAll(ids, second);
   }
 
+  public void allowedJoinedWrites() {
+    List<Long> ids = List.of(1L);
+    mapper.findByIdsForUpdate(ids);
+    int deleted = mapper.deleteByIds(ids);
+    LockedRows.requireAll(ids, deleted);
+    int marked = mapper.markByIds(ids);
+    LockedRows.requireAll(ids, marked);
+  }
+
+  public void joinedDeleteWithoutLock() {
+    List<Long> ids = List.of(1L);
+    int deleted = mapper.deleteByIds(ids);
+    LockedRows.requireAll(ids, deleted);
+  }
+
+  public void joinedUpdateWithoutLock() {
+    List<Long> ids = List.of(1L);
+    int marked = mapper.markByIds(ids);
+    LockedRows.requireAll(ids, marked);
+  }
+
   public void withoutLock() {
     List<Long> ids = List.of(1L);
     int updated = mapper.updateLocked(ids);

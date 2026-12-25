@@ -171,7 +171,7 @@ public class JobOfferService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = now();
-    mapper.cancelByPoster(offerId, now);
+    LockedRows.requireOne(mapper.cancelByPoster(offerId, now));
     notificationService.notify(
         offer.getWorkerId(), NotificationType.OFFER_CANCELED, job.getId(), null, job.getTitle());
     return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), false);
@@ -208,7 +208,7 @@ public class JobOfferService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = now();
-    mapper.declineByWorker(offerId, now);
+    LockedRows.requireOne(mapper.declineByWorker(offerId, now));
     notificationService.notify(
         found.getPosterId(), NotificationType.OFFER_DECLINED, job.getId(), null, job.getTitle());
     return toItem(mapper.findRowById(offerId, now.toLocalDate()), now.toLocalDate(), true);

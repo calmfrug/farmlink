@@ -12,9 +12,11 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicationRow;
 import com.farmlink.application.domain.ApplicationStatus;
+import com.farmlink.application.domain.Attendance;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.WaitingApplication;
+import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationBackfillService;
 import com.farmlink.application.service.ApplicationItemConverter;
@@ -231,6 +233,82 @@ class ApplicationCancelServiceTest {
     assertThatThrownBy(() -> service.cancel(APPLICATION_ID, WORKER_ID, null))
         .isInstanceOf(IllegalStateException.class);
     verify(jobService, never()).decreaseAccepted(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] 남은 날 취소는 job_post, member FOR SHARE, 지원, 근무 잠금 순서로 호출하고 고정 시계의 오늘부터 남은 날만 지운다")
+  void cancelRemainingLocksInOrder() {
+    JobPost post = givenApplication(ApplicationStatus.ACCEPTED);
+    givenSchedules(
+        pending(21L, LocalDate.of(2031, 3, 31)),
+        pending(22L, LocalDate.of(2031, 4, 1)),
+        pending(23L, LocalDate.of(2031, 4, 2)));
+    when(mapper.deletePendingByIds(List.of(22L, 23L))).thenReturn(2);
+    when(mapper.deleteDates(APPLICATION_ID, DATES)).thenReturn(2);
+
+    service.cancelRemaining(APPLICATION_ID, WORKER_ID);
+
+    InOrder order = inOrder(jobService, memberService, mapper);
+    order.verify(jobService).lockForUpdate(JOB_ID);
+    order.verify(memberService).lockForShare(List.of(WORKER_ID, POSTER_ID), WORKER_ID);
+    order.verify(mapper).findByIdForUpdate(APPLICATION_ID);
+    order.verify(mapper).findPendingSchedulesForUpdate(List.of(22L, 23L));
+    order.verify(mapper).deletePendingByIds(List.of(22L, 23L));
+    order.verify(mapper).deleteDates(APPLICATION_ID, DATES);
+    order.verify(jobService).decreaseAccepted(post, DATES, LocalDate.of(2031, 4, 1));
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-01] 지운 고른 날짜 수가 지운 근무 수와 다르면 예외를 던지고 수락 인원을 줄이지 않는다")
+  void cancelRemainingWithMissingDatesFails() {
+    givenApplication(ApplicationStatus.ACCEPTED);
+    givenSchedules(
+        pending(21L, LocalDate.of(2031, 3, 31)),
+        pending(22L, LocalDate.of(2031, 4, 1)),
+        pending(23L, LocalDate.of(2031, 4, 2)));
+    when(mapper.deletePendingByIds(List.of(22L, 23L))).thenReturn(2);
+    when(mapper.deleteDates(APPLICATION_ID, DATES)).thenReturn(1);
+
+    assertThatThrownBy(() -> service.cancelRemaining(APPLICATION_ID, WORKER_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-01] 작업자가 아닌 구인자와 제3자가 남은 날을 취소하면 403 FORBIDDEN이고 근무를 지우지 않는다")
+  void cancelRemainingByOthersIsForbidden() {
+    givenApplication(ApplicationStatus.ACCEPTED);
+
+    for (long memberId : List.of(POSTER_ID, 99L)) {
+      assertThatThrownBy(() -> service.cancelRemaining(APPLICATION_ID, memberId))
+          .isInstanceOfSatisfying(
+              BusinessException.class,
+              e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
+    }
+
+    verify(mapper, never()).deletePendingByIds(any());
+  }
+
+  private void givenSchedules(WorkSchedule... schedules) {
+    when(mapper.findSchedulesByApplication(APPLICATION_ID)).thenReturn(List.of(schedules));
+  }
+
+  private WorkSchedule pending(long id, LocalDate workDate) {
+    return new WorkSchedule(
+        id,
+        APPLICATION_ID,
+        WORKER_ID,
+        workDate,
+        Attendance.PENDING,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        0);
   }
 
   private void assertInvalidState() {

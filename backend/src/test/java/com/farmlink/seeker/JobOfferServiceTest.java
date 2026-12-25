@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.application.dto.ApplicantHistory;
@@ -75,6 +76,7 @@ class JobOfferServiceTest {
   private final MemberService memberService = mock(MemberService.class);
   private final ApplicationService applicationService = mock(ApplicationService.class);
   private final MemberBlockPolicy blockPolicy = mock(MemberBlockPolicy.class);
+  private final NotificationService notificationService = mock(NotificationService.class);
   private final JobOfferService service =
       new JobOfferService(
           mapper,
@@ -84,13 +86,15 @@ class JobOfferServiceTest {
           applicationService,
           new StaticListableBeanFactory(Map.of("blockPolicy", blockPolicy))
               .getBeanProvider(MemberBlockPolicy.class),
-          mock(NotificationService.class),
+          notificationService,
           CLOCK);
 
   @BeforeEach
   void stubLockedWrites() {
     when(mapper.cancelBySystemLocked(any(), any()))
         .thenAnswer(invocation -> ((List<?>) invocation.getArgument(0)).size());
+    when(mapper.cancelByPoster(any(), any())).thenReturn(1);
+    when(mapper.declineByWorker(any(), any())).thenReturn(1);
   }
 
   @Test
@@ -597,6 +601,30 @@ class JobOfferServiceTest {
     verify(jobService, never()).lockForUpdate(any(Long.class));
     verify(mapper, never()).acceptByWorker(any(), any(), any());
     verify(mapper, never()).declineByWorker(any(), any());
+  }
+
+  @Test
+  @DisplayName("[SEK-03] 잠근 제안의 철회가 한 행도 바꾸지 않으면 IllegalStateException이고 구직자에게 알리지 않는다")
+  void cancelFailsWhenNoRowChanged() {
+    givenCancelableOffer();
+    when(mapper.cancelByPoster(any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.cancel(OFFER_ID, POSTER_ID))
+        .isInstanceOf(IllegalStateException.class);
+
+    verifyNoInteractions(notificationService);
+  }
+
+  @Test
+  @DisplayName("[SEK-04] 잠근 제안의 거절이 한 행도 바꾸지 않으면 IllegalStateException이고 구인자에게 알리지 않는다")
+  void declineFailsWhenNoRowChanged() {
+    givenCancelableOffer();
+    when(mapper.declineByWorker(any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.decline(OFFER_ID, WORKER_ID))
+        .isInstanceOf(IllegalStateException.class);
+
+    verifyNoInteractions(notificationService);
   }
 
   private JobOfferItem firstReceived() {

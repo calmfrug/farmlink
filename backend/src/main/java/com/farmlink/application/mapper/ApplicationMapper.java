@@ -203,6 +203,9 @@ public interface ApplicationMapper {
   void insertDates(
       @Param("applicationId") Long applicationId, @Param("dates") Collection<LocalDate> dates);
 
+  int deleteDates(
+      @Param("applicationId") Long applicationId, @Param("dates") Collection<LocalDate> dates);
+
   List<LocalDate> findWorkDates(@Param("applicationId") Long applicationId);
 
   List<ApplicationDateRow> findDatesByApplications(

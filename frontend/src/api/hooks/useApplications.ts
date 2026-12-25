@@ -89,12 +89,33 @@ export function postReason(reason: string | undefined): RequestInit {
   };
 }
 
-export function useCancelApplication(trigger: ActionTrigger = 'action') {
+export function isAwaitingPoster(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'ATTENDANCE_AWAITING_POSTER';
+}
+
+export function useCancelApplication(
+  trigger: ActionTrigger = 'action',
+  showsInModal: (error: unknown) => boolean = () => false,
+) {
   const result = useActionResult('지원을 취소했어요', trigger);
   return useMutation({
     mutationFn: ({ applicationId, reason }: CancelApplication) =>
       api<unknown>(`/api/applications/${applicationId}/cancel`, postReason(reason)),
     onSuccess: (_data, { applicationId }) => result.succeeded(cancelKeys(applicationId)),
-    onError: (error, { applicationId }) => result.failed(error, cancelKeys(applicationId)),
+    onError: (error, { applicationId }) =>
+      showsInModal(error) ? undefined : result.failed(error, cancelKeys(applicationId)),
+  });
+}
+
+export function useCancelRemaining() {
+  const result = useActionResult('남은 날을 취소했어요', 'action', {
+    INVALID_STATE:
+      '취소할 남은 날이 없거나 구인자가 지난 근무를 이미 처리했어요. 화면을 새로 불러왔어요.',
+  });
+  return useMutation({
+    mutationFn: (applicationId: number) =>
+      api<unknown>(`/api/applications/${applicationId}/cancel-remaining`, { method: 'POST' }),
+    onSuccess: (_data, applicationId) => result.succeeded(cancelKeys(applicationId)),
+    onError: (error, applicationId) => result.failed(error, cancelKeys(applicationId)),
   });
 }

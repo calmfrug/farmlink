@@ -12,6 +12,7 @@ import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { Button } from '../../components/Button';
 import { Page } from '../../components/Page';
+import { PageHeader } from '../../components/PageHeader';
 import { Forbidden } from '../../components/Forbidden';
 import { StatusPage } from '../../components/StatusPage';
 import { Table, Td } from '../../components/Table';
@@ -22,7 +23,6 @@ import { APPLICATION_STATUS, ATTENDANCE } from '../../lib/labels';
 import { attendanceActions } from './attendanceActions';
 import { ScheduleNotes } from './ScheduleNotes';
 import { isEntityId } from '../../lib/ids';
-import { usePageTitle } from '../../lib/pageTitle';
 
 const COLUMNS = ['작업일', '결과', '처리'] as const;
 
@@ -104,7 +104,6 @@ function useNow(): Date {
 }
 
 function Attendance({ application }: { application: ApplicationView }) {
-  usePageTitle('출근 체크');
   const schedules = useSchedules(application.id, true);
   const mark = useMarkAttendance(application.id);
   const [confirming, setConfirming] = useState<ScheduleView | null>(null);
@@ -238,6 +237,7 @@ function AttendanceContent({ id }: { id: number }) {
         return (
           <>
             <Link href={`/my/jobs/${data.job.id}/applicants`}>&lt; 지원자 관리</Link>
+            <PageHeader title="출근 체크" />
             <Summary application={data} applicant={applicant} />
             <Attendance application={data} />
           </>

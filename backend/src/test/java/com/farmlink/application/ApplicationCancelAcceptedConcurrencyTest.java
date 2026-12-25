@@ -37,6 +37,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
 
   private static final int PER_SIDE = 50;
   private static final int WAITING = 99;
+  private static final int REMAINING_RACE = 20;
   private static final int LIMIT_RACE = 10;
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
 
@@ -219,6 +220,48 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
                 Integer.class,
                 jobId))
         .isEqualTo(LIMIT_RACE - 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] (E-16) 구인자가 처리하지 않은 지난 근무가 있는 지원에 남은 날 취소 20건을 동시에 보내면 1건만 200이고 나머지는 409 INVALID_STATE, 남은 날의 수락 인원은 한 번만 준다")
+  void cancelRemainingRace() throws Exception {
+    LocalDate today = LocalDate.now(clock);
+    long posterId = MemberFixture.insert(jdbc, encoder, "cax-poster@farm.com", "USER", "ACTIVE");
+    long workerId = MemberFixture.insert(jdbc, encoder, "cax-worker@farm.com", "USER", "ACTIVE");
+    long jobId = job(posterId, 3, today.minusDays(1), today.plusDays(1));
+    JobFixture.setAcceptedCount(jdbc, jobId, 2);
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.minusDays(1));
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, today.plusDays(1));
+    MockHttpSession worker = login("cax-worker@farm.com");
+
+    CountDownLatch start = new CountDownLatch(1);
+    List<String> results = new ArrayList<>();
+    try (var executor = Executors.newFixedThreadPool(REMAINING_RACE)) {
+      List<Future<String>> futures = new ArrayList<>();
+      for (int i = 0; i < REMAINING_RACE; i++) {
+        futures.add(executor.submit(call("cancel-remaining", applicationId, worker, start)));
+      }
+      start.countDown();
+      for (var f : futures) results.add(f.get());
+    }
+
+    assertThat(results.stream().filter(r -> r.equals("200")).count()).isEqualTo(1);
+    assertThat(results.stream().filter(r -> r.equals("409 INVALID_STATE")).count())
+        .isEqualTo(REMAINING_RACE - 1);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ? ORDER BY work_date",
+                Integer.class,
+                jobId))
+        .containsExactly(2, 1);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM work_schedule WHERE application_id = ?",
+                LocalDate.class,
+                applicationId))
+        .containsExactly(today.minusDays(1));
   }
 
   private long job(long posterId, int headcount, LocalDate... dates) {

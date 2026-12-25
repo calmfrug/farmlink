@@ -19,10 +19,10 @@ final class LockedWriteCallerRule {
     List<String> found = new ArrayList<>();
     for (JavaClass type : classes) {
       for (JavaMethod method : type.getMethods()) {
-        if (isLockedMapper(type, method.getName())
+        if (isLockedWrite(type, method.getName(), tables)
             && !method.getRawReturnType().getName().equals("int")) {
           found.add(
-              "%s#%s:%d 는 *Locked 매퍼 메서드인데 반환형이 %s다. 바뀐 행 수를 돌려주도록 int를 돌려준다."
+              "%s#%s:%d 는 잠그는 테이블에 쓰는 매퍼 메서드인데 반환형이 %s다. 바뀐 행 수를 돌려주도록 int를 돌려준다."
                   .formatted(
                       type.getName(),
                       method.getName(),
@@ -31,9 +31,9 @@ final class LockedWriteCallerRule {
         }
         for (JavaMethodReference reference : method.getMethodReferencesFromSelf()) {
           JavaClass owner = reference.getTargetOwner();
-          if (isLockedMapper(owner, reference.getName())) {
+          if (isLockedWrite(owner, reference.getName(), tables)) {
             found.add(
-                "%s#%s:%d 가 메서드 참조로 %s.%s를 부른다. *Locked 문은 메서드 참조로 부르지 말고 같은 메서드에서 같은 테이블을 *ForUpdate로 먼저 잠근 뒤 직접 호출한다."
+                "%s#%s:%d 가 메서드 참조로 %s.%s를 부른다. 잠그는 테이블에 쓰는 문은 메서드 참조로 부르지 말고 같은 메서드에서 같은 테이블을 *ForUpdate로 먼저 잠근 뒤 직접 호출한다."
                     .formatted(
                         type.getName(),
                         method.getName(),
@@ -45,7 +45,7 @@ final class LockedWriteCallerRule {
         List<JavaMethodCall> lockedCalls = new ArrayList<>();
         for (JavaMethodCall call : method.getMethodCallsFromSelf()) {
           JavaClass owner = call.getTargetOwner();
-          if (!isLockedMapper(owner, call.getName())) {
+          if (!isLockedWrite(owner, call.getName(), tables)) {
             continue;
           }
           lockedCalls.add(call);
@@ -53,7 +53,7 @@ final class LockedWriteCallerRule {
               tables.get(new MapperSqlRule.StatementKey(owner.getSimpleName(), call.getName()));
           if (!lockedEarlier(method, call, owner, table, tables)) {
             found.add(
-                "%s#%s:%d 가 %s 테이블을 먼저 잠그지 않고 %s.%s를 부른다. 같은 메서드의 앞선 줄에서 같은 매퍼의 *ForUpdate로 %s 테이블을 잠근 뒤 *Locked 문을 부른다."
+                "%s#%s:%d 가 %s 테이블을 먼저 잠그지 않고 %s.%s를 부른다. 같은 메서드의 앞선 줄에서 같은 매퍼의 *ForUpdate로 %s 테이블을 잠근 뒤 부른다."
                     .formatted(
                         type.getName(),
                         method.getName(),
@@ -89,7 +89,7 @@ final class LockedWriteCallerRule {
                             && confirmation.getLineNumber() < endLine);
             if (!paired) {
               found.add(
-                  "%s#%s:%d 가 *Locked 호출과 다음 *Locked 호출 사이에 LockedRows.requireAll로 바뀐 행 수를 확인하지 않는다. *Locked 호출마다 그 호출 줄 이상, 다음 *Locked 호출 줄 미만에서 LockedRows.requireAll(ids, updated)를 부른다."
+                  "%s#%s:%d 가 잠그는 테이블에 쓰는 호출과 다음 쓰기 호출 사이에 LockedRows.requireAll로 바뀐 행 수를 확인하지 않는다. 쓰기 호출마다 그 호출 줄 이상, 다음 쓰기 호출 줄 미만에서 LockedRows.requireAll(ids, updated)를 부른다."
                       .formatted(type.getName(), method.getName(), startLine));
             }
           }
@@ -119,9 +119,14 @@ final class LockedWriteCallerRule {
                     new MapperSqlRule.StatementKey(mapper.getSimpleName(), other.getName()))));
   }
 
-  private static boolean isLockedMapper(JavaClass owner, String methodName) {
+  private static boolean isLockedWrite(
+      JavaClass owner, String methodName, Map<MapperSqlRule.StatementKey, String> tables) {
+    boolean joinedWrite =
+        !methodName.endsWith("ForUpdate")
+            && tables.containsKey(
+                new MapperSqlRule.StatementKey(owner.getSimpleName(), methodName));
     for (String part : owner.getPackageName().split("\\.")) {
-      if (part.equals("mapper") && methodName.endsWith("Locked")) {
+      if (part.equals("mapper") && (methodName.endsWith("Locked") || joinedWrite)) {
         return true;
       }
     }

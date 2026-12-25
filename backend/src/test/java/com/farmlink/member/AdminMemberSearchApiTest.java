@@ -417,6 +417,8 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.activity.appliedCount").value(0))
         .andExpect(jsonPath("$.activity.acceptedWorkCount").value(0))
         .andExpect(jsonPath("$.activity.completedAsWorker").value(0))
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsWorkerCount").value(0))
+        .andExpect(jsonPath("$.activity.unpaidSettlementAsWorkerAmount").value(0))
         .andExpect(jsonPath("$.activity.noShowDays90d").value(0))
         .andExpect(jsonPath("$.activity.avgRating").value(nullValue()))
         .andExpect(jsonPath("$.activity.reviewCount").value(0))

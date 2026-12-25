@@ -2,6 +2,8 @@ package com.farmlink.common.schema;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.domain.DisputeStatus;
+import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.settlement.mapper.SettlementMapper;
@@ -10,6 +12,8 @@ import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SettlementFixture;
+import com.farmlink.support.WorkScheduleFixture;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -25,12 +29,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 class StatusUpdateParentLockTest extends IntegrationTestBase {
 
+  private static final LocalDate WORK_DATE = LocalDate.of(2031, 4, 1);
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 2, 9, 0);
 
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
   @Autowired JobMapper jobMapper;
   @Autowired SettlementMapper settlementMapper;
+  @Autowired ApplicationMapper applicationMapper;
   @Autowired PlatformTransactionManager transactionManager;
 
   private long posterId;
@@ -44,6 +50,8 @@ class StatusUpdateParentLockTest extends IntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM attendance_dispute");
+    jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
@@ -81,20 +89,52 @@ class StatusUpdateParentLockTest extends IntegrationTestBase {
         .doesNotContain("member");
   }
 
+  @Test
+  @DisplayName("[APP-04] (E-21) attendance_dispute의 status를 바꾸는 판정은 구인자와 작업자 member 행을 잠그지 않는다")
+  void disputeResolveDoesNotLockParties() {
+    long adminId = MemberFixture.insert(jdbc, encoder, "spl-admin@farm.com", "ADMIN", "ACTIVE");
+    long jobId = JobFixture.insert(jdbc, posterId, "COMPLETED");
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+    WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, WORK_DATE);
+    long disputeId =
+        jdbc.queryForObject(
+            "SELECT id FROM attendance_dispute WHERE application_id = ?",
+            Long.class,
+            applicationId);
+
+    assertThat(
+            lockedMemberIds(() ->
+                applicationMapper.resolveDispute(
+                    disputeId, DisputeStatus.ACCEPTED, adminId, "인정합니다.", NOW)))
+        .containsExactly(String.valueOf(adminId));
+  }
+
+  private List<String> lockedMemberIds(Runnable update) {
+    return queryLocks(
+        update,
+        "SELECT DISTINCT LOCK_DATA FROM performance_schema.data_locks"
+            + " WHERE OBJECT_SCHEMA = 'farmlink' AND OBJECT_NAME = 'member'"
+            + " AND LOCK_TYPE = 'RECORD'");
+  }
+
   private List<String> lockedTables(Runnable update) {
+    return queryLocks(
+        update,
+        "SELECT DISTINCT OBJECT_NAME FROM performance_schema.data_locks"
+            + " WHERE OBJECT_SCHEMA = 'farmlink' AND LOCK_TYPE = 'RECORD'");
+  }
+
+  private List<String> queryLocks(Runnable update, String sql) {
     return new TransactionTemplate(transactionManager)
         .execute(tx -> {
           update.run();
-          List<String> tables =
+          List<String> locks =
               new JdbcTemplate(
                       new DriverManagerDataSource(
                           IntegrationTestBase.jdbcUrl(), "root", IntegrationTestBase.dbPassword()))
-                  .queryForList(
-                      "SELECT DISTINCT OBJECT_NAME FROM performance_schema.data_locks"
-                          + " WHERE OBJECT_SCHEMA = 'farmlink' AND LOCK_TYPE = 'RECORD'",
-                      String.class);
+                  .queryForList(sql, String.class);
           tx.setRollbackOnly();
-          return tables;
+          return locks;
         });
   }
 }
