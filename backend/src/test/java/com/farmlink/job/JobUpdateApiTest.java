@@ -20,7 +20,9 @@ import com.farmlink.support.JobFixture;
 import com.farmlink.support.JobOfferFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SeekerPostFixture;
+import com.farmlink.support.SettlementFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import com.farmlink.support.WorkScheduleFixture;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -28,6 +30,8 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -418,6 +422,31 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
                 Integer.class,
                 id))
         .containsExactly(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"ATTENDED", "NO_SHOW"})
+  @DisplayName(
+      "[JOB-01] (E-04) 취소된 지원에 출근이나 노쇼로 처리한 근무가 남은 공고는 작업일을 바꾸는 수정이 409 INVALID_STATE이고 작업일이 그대로이며 제목만 바꾸면 200이다")
+  void canceledApplicationWithWorkBlocksWorkDateChange(String attendance) throws Exception {
+    long id = JobFixture.insert(jdbc, posterId, "OPEN", created(), List.of(today));
+    long applicationId = ApplicationFixture.insert(jdbc, id, workerId, "CANCELED");
+    if (attendance.equals("ATTENDED")) {
+      WorkScheduleFixture.attended(jdbc, applicationId, workerId, today, "POSTER");
+      SettlementFixture.insert(jdbc, applicationId, posterId, workerId, 120000, 1, "UNPAID");
+    } else {
+      WorkScheduleFixture.noShow(jdbc, applicationId, workerId, today);
+    }
+
+    update(id, poster, "{\"workDates\":[\"%s\"]}".formatted(today.plusDays(3)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    update(id, poster, "{\"title\":\"제목만 바꿉니다\"}").andExpect(status().isOk());
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT work_date FROM job_post_date WHERE job_post_id = ?", String.class, id))
+        .containsExactly(today.toString());
   }
 
   @Test

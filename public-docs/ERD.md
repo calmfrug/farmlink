@@ -235,7 +235,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 |---|---|
 | PK `(job_post_id, work_date)` | 공고 상세의 작업일 목록과 날짜별 수락 인원, 수락·제안의 날짜별 자리 확인, 모든 날짜가 찼는지 확인(공고의 작업일 수만큼의 행) |
 
-수정(E-04)으로 작업일을 바꿀 수 있는 공고는 수락 상태(ACCEPTED, COMPLETED, NO_SHOW) 지원이 없어 `accepted_count`가 모두 0이다(ACCEPTED와 OFFERED는 진행 중 지원 규칙이, COMPLETED·NO_SHOW는 작업일 수정 금지 규칙이 막는다). 서비스는 작업일 행을 지우고 다시 넣으며 0으로 시작한다.
+수정(E-04)으로 작업일을 바꿀 수 있는 공고는 수락 상태(ACCEPTED, COMPLETED, NO_SHOW) 지원이 없어 `accepted_count`가 모두 0이다(ACCEPTED와 OFFERED는 진행 중 지원 규칙이, COMPLETED·NO_SHOW는 작업일 수정 금지 규칙이 막는다). 취소된 지원의 근무(출근이나 노쇼로 처리한 날)가 남은 공고도 작업일을 바꾸지 못해, 근무와 정산이 공고에 없는 날짜를 가리키지 않는다. 서비스는 작업일 행을 지우고 다시 넣으며 0으로 시작한다.
 
 ## job_post_file — 첨부
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
