@@ -13,7 +13,7 @@ import { required, type Rules } from '../../lib/validation';
 
 const TITLE = '탈퇴할까요?';
 const NOTICE =
-  '탈퇴하면 이메일, 이름, 연락처를 지워요. 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요.';
+  '탈퇴하면 이메일, 이름, 연락처를 지워요. 되돌릴 수 없어요. 지원, 정산, 평가 이력은 남아요. 받지 못한 일당이 있으면 먼저 받아 두세요. 탈퇴하면 정산을 볼 수 없고 구인자가 연락할 수 없어요.';
 const RULES: Rules<WithdrawRequest> = { password: [required] };
 const CLEANUP_LINKS = [
   { to: '/my/jobs', label: '내 공고' },

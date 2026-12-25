@@ -17,7 +17,7 @@ class SettlementWithdrawalGuard implements WithdrawalGuard {
 
   @Override
   public void check(Long memberId) {
-    if (mapper.existsUnpaidOf(memberId)) {
+    if (mapper.existsUnpaidOfPoster(memberId)) {
       throw new BusinessException(ErrorCode.WITHDRAW_BLOCKED);
     }
   }

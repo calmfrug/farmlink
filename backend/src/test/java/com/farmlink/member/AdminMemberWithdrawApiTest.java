@@ -141,7 +141,7 @@ class AdminMemberWithdrawApiTest extends IntegrationTestBase {
   @ParameterizedTest
   @ValueSource(strings = {"OPEN", "ACCEPTED", "UNPAID"})
   @DisplayName(
-      "[MEM-06] 대상의 OPEN 공고, ACCEPTED 지원, UNPAID 정산이 있으면 409 WITHDRAW_BLOCKED이고 이력이 남지 않는다")
+      "[MEM-06] 대상의 OPEN 공고, ACCEPTED 지원, 구인자로 지급하지 않은 UNPAID 정산이 있으면 409 WITHDRAW_BLOCKED이고 이력이 남지 않는다")
   void blocked(String blocker) throws Exception {
     switch (blocker) {
       case "OPEN" -> JobFixture.insert(jdbc, userId, "OPEN");
@@ -149,10 +149,10 @@ class AdminMemberWithdrawApiTest extends IntegrationTestBase {
           ApplicationFixture.insert(
               jdbc, JobFixture.insert(jdbc, otherId, "COMPLETED"), userId, "ACCEPTED");
       default -> {
-        long jobId = JobFixture.insert(jdbc, otherId, "COMPLETED");
+        long jobId = JobFixture.insert(jdbc, userId, "COMPLETED");
         long applicationId =
-            ApplicationFixture.insertFinished(jdbc, jobId, userId, "COMPLETED", FINISHED_AT);
-        SettlementFixture.insert(jdbc, applicationId, otherId, userId, 120000, 1, "UNPAID");
+            ApplicationFixture.insertFinished(jdbc, jobId, otherId, "COMPLETED", FINISHED_AT);
+        SettlementFixture.insert(jdbc, applicationId, userId, otherId, 120000, 1, "UNPAID");
       }
     }
 
@@ -163,6 +163,25 @@ class AdminMemberWithdrawApiTest extends IntegrationTestBase {
     assertThat(column(userId, "status")).isEqualTo("ACTIVE");
     assertThat(column(userId, "email")).isEqualTo("user@farm.com");
     assertThat(historyCount(userId)).isZero();
+  }
+
+  @Test
+  @DisplayName("[MEM-06] 대상이 작업자로 받을 UNPAID 정산이 있어도 탈퇴 처리하면 200 WITHDRAWN이고 정산은 UNPAID로 남는다")
+  void unpaidAsWorkerDoesNotBlock() throws Exception {
+    long jobId = JobFixture.insert(jdbc, otherId, "COMPLETED");
+    long applicationId =
+        ApplicationFixture.insertFinished(jdbc, jobId, userId, "COMPLETED", FINISHED_AT);
+    long settlementId =
+        SettlementFixture.insert(jdbc, applicationId, otherId, userId, 120000, 1, "UNPAID");
+
+    act(userId, body(REASON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("WITHDRAWN"));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM settlement WHERE id = ?", String.class, settlementId))
+        .isEqualTo("UNPAID");
   }
 
   @Test

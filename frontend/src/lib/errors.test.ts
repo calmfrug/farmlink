@@ -34,7 +34,7 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   [
     409,
     'WITHDRAW_BLOCKED',
-    '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
+    '진행 중인 공고, 근무, 지급하지 않은 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
     'form',
   ],
   [409, 'REVIEW_WINDOW_CLOSED', '평가 가능 기간이 지났어요.', 'form'],

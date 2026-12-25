@@ -32,7 +32,7 @@ class ErrorCodeTest {
     t.put("SCHEDULE_CONFLICT", new Row(409, "작업자가 같은 날짜에 이미 수락된 근무가 있습니다."));
     t.put("DUPLICATE", new Row(409, "이미 처리된 요청입니다."));
     t.put("BLOCKED", new Row(409, "차단 관계인 회원의 공고에는 지원할 수 없습니다."));
-    t.put("WITHDRAW_BLOCKED", new Row(409, "진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다."));
+    t.put("WITHDRAW_BLOCKED", new Row(409, "진행 중인 공고, 근무, 지급하지 않은 정산이 있어 탈퇴할 수 없습니다."));
     t.put("REVIEW_WINDOW_CLOSED", new Row(409, "평가 기간이 지났습니다."));
     t.put("PHOTO_QUOTA", new Row(409, "회원당 사진 용량을 넘었습니다. 모집 중인 공고의 사진을 지운 뒤 다시 올리세요."));
     t.put("TOO_MANY_ROWS", new Row(409, "엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요."));
