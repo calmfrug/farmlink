@@ -135,6 +135,24 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
     }
   }
 
+  @Test
+  @DisplayName("[JOB-02] 파일이 아닌 multipart 필드가 64KB를 넘으면 메모리에 올리지 않고 413 PAYLOAD_TOO_LARGE다")
+  void largeFormFieldIsPayloadTooLarge() throws Exception {
+    String body =
+        "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n"
+            + "a".repeat(64 * 1024 + 1)
+            + "\r\n--b--\r\n";
+
+    HttpResponse<String> res =
+        send(
+            HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
+                .header("Content-Type", "multipart/form-data; boundary=b")
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
+
+    assertThat(res.statusCode()).isEqualTo(413);
+    assertThat(res.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
+  }
+
   private HttpResponse<String> upload(int size) throws Exception {
     return send(uploadRequest(size));
   }

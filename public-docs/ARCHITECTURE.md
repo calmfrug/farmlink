@@ -17,7 +17,7 @@ flowchart LR
 - backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
 
 ## 엣지의 역할
-nginx는 일곱 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한과 IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
+nginx는 일곱 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한, IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
 
 - 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
 - `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
@@ -233,6 +233,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | backend 포트 | 8080, 호스트에는 `127.0.0.1:8080` | compose, Spring |
 | 요청 전체 크기 | 64KB. 사진 업로드(`/api/jobs/{id}/files`)만 10MB | nginx `client_max_body_size`(server 수준 `64k`, 업로드 location `10m`), Spring multipart `max-request-size 10MB` |
 | 폼 본문 필터 | 끈다. Spring이 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는 필터다. 폼을 받는 API가 없다 | Spring(`spring.mvc.formcontent.filter.enabled: false`) |
+| multipart의 파일이 아닌 필드 | 요청마다 합쳐서 64KB. 메모리에 올라가는 값이다. 넘으면 413 PAYLOAD_TOO_LARGE이고 파일에는 적용되지 않는다 | Spring(`server.tomcat.max-http-form-post-size`) |
 | JSON 문자열 하나의 길이 | 16,384자. 넘으면 읽기를 멈추고 400 INVALID_INPUT(fieldErrors는 빈 배열)이다. 가장 긴 입력은 공고 설명 2,000자다 | Spring(`spring.jackson.factory.constraints.read.max-string-length`) |
 | IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_conn`) |
 | 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |

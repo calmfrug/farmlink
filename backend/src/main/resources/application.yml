@@ -68,6 +68,8 @@ server:
   forward-headers-strategy: none
   tomcat:
     max-swallow-size: 11MB
+    # multipart의 파일이 아닌 필드는 메모리에 올라간다. 파일에는 적용되지 않는다.
+    max-http-form-post-size: 64KB
     threads:
       max: 50
   servlet:
