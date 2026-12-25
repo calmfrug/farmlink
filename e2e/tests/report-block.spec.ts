@@ -17,6 +17,7 @@ test('[RPT-01][RPT-04][RPT-06] 신고 승인 뒤 상대 공고가 검색에서 �
     const dialog = worker.getByRole('dialog', { name: '신고하기' });
     const reason = dialog.getByRole('combobox', { name: '사유 유형' });
     await reason.press('Enter');
+    await expect(worker.getByRole('option', { name: '기타', exact: true })).toBeVisible();
     await reason.press('End');
     await reason.press('Enter');
     await expect(reason).toHaveText('기타');
