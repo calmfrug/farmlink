@@ -16,6 +16,11 @@ spring:
     multipart:
       max-file-size: 5MB
       max-request-size: 10MB
+  mvc:
+    formcontent:
+      filter:
+        # 이 필터는 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는다. 폼을 받는 API가 없어 끈다.
+        enabled: false
   jackson:
     time-zone: Asia/Seoul
     factory:

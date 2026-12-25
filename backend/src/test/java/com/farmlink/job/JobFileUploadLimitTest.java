@@ -2,13 +2,17 @@ package com.farmlink.job;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.net.CookieManager;
 import java.net.HttpCookie;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -109,6 +113,26 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
 
     assertThat(res.statusCode()).isEqualTo(403);
     assertThat(res.body()).contains("\"code\":\"CSRF_INVALID\"");
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 업로드 주소에 토큰 없이 폼 형식으로 보내면 본문을 읽지 않고 403이다")
+  void formBodyIsRejectedBeforeReading() throws Exception {
+    try (Socket socket = new Socket("localhost", port)) {
+      socket.setSoTimeout(5_000);
+      String headersOnly =
+          "PATCH /api/jobs/%d/files HTTP/1.1\r\n".formatted(jobId)
+              + "Host: localhost\r\n"
+              + "Content-Type: application/x-www-form-urlencoded\r\n"
+              + "Content-Length: 1000\r\n\r\n";
+      socket.getOutputStream().write(headersOnly.getBytes(StandardCharsets.US_ASCII));
+      BufferedReader response =
+          new BufferedReader(
+              new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+
+      assertThatCode(() -> assertThat(response.readLine()).startsWith("HTTP/1.1 403"))
+          .doesNotThrowAnyException();
+    }
   }
 
   private HttpResponse<String> upload(int size) throws Exception {

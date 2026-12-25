@@ -232,6 +232,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | TLS (prod) | Let's Encrypt 인증서. 컨테이너 `/etc/nginx/certs/fullchain.pem`, `/etc/nginx/certs/privkey.pem`(호스트 `deploy/certs/`). `ssl_protocols TLSv1.2 TLSv1.3` | `deploy/nginx.prod.conf` |
 | backend 포트 | 8080, 호스트에는 `127.0.0.1:8080` | compose, Spring |
 | 요청 전체 크기 | 64KB. 사진 업로드(`/api/jobs/{id}/files`)만 10MB | nginx `client_max_body_size`(server 수준 `64k`, 업로드 location `10m`), Spring multipart `max-request-size 10MB` |
+| 폼 본문 필터 | 끈다. Spring이 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는 필터다. 폼을 받는 API가 없다 | Spring(`spring.mvc.formcontent.filter.enabled: false`) |
 | JSON 문자열 하나의 길이 | 16,384자. 넘으면 읽기를 멈추고 400 INVALID_INPUT(fieldErrors는 빈 배열)이다. 가장 긴 입력은 공고 설명 2,000자다 | Spring(`spring.jackson.factory.constraints.read.max-string-length`) |
 | IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_conn`) |
 | 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |
