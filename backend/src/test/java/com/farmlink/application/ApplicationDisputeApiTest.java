@@ -95,14 +95,16 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] (E-21) 마지막 작업일 + 3일이 오늘이면 이의가 200이고, 오늘이 하루 뒤면 409 INVALID_STATE이며 message가 기한 문구다")
+      "[APP-04] (E-21) 마지막 작업일 3일 뒤에 노쇼로 처리했고 그날 + 3일이 오늘이면 이의가 200이고, 오늘이 하루 뒤면 409 INVALID_STATE이며 message가 기한 문구다")
   void deadlineBoundary() throws Exception {
-    long onDeadline = reportedNoShow(TODAY.minusDays(3));
+    long onDeadline = reportedNoShow(TODAY.minusDays(6));
+    checkedAt(onDeadline, TODAY.minusDays(3).atStartOfDay());
 
     dispute(onDeadline, worker, REASON).andExpect(status().isOk());
 
     doReturn(NOW.plusSeconds(24 * 3600)).when(clock).instant();
-    long pastDeadline = reportedNoShow(TODAY.minusDays(3), "late-worker@farm.com");
+    long pastDeadline = reportedNoShow(TODAY.minusDays(6), "late-worker@farm.com");
+    checkedAt(pastDeadline, TODAY.minusDays(3).atTime(23, 59, 59));
 
     dispute(pastDeadline, login("late-worker@farm.com"), REASON)
         .andExpect(status().isConflict())
@@ -225,6 +227,10 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
     long applicationId = ApplicationFixture.insert(jdbc, jobId, applicantId, "ACCEPTED");
     WorkScheduleFixture.reportedNoShow(jdbc, applicationId, applicantId, workDate, "SELF");
     return WorkScheduleFixture.idOf(jdbc, applicationId, workDate);
+  }
+
+  private void checkedAt(long scheduleId, LocalDateTime checkedAt) {
+    jdbc.update("UPDATE work_schedule SET checked_at = ? WHERE id = ?", checkedAt, scheduleId);
   }
 
   private long applicationOf(long scheduleId) {

@@ -25,6 +25,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,6 +79,29 @@ class ApplicationDisputeFinishTest extends SpyBeansIntegrationTestBase {
         .containsEntry("status", "ACCEPTED")
         .containsEntry("finished_at", null);
     assertThat(settlementCount(applicationId)).isZero();
+  }
+
+  @ParameterizedTest
+  @CsvSource({"3, ACCEPTED", "4, COMPLETED"})
+  @DisplayName(
+      "[APP-04] (E-10) 신고한 노쇼를 3일 전에 처리했으면 오늘 남은 근무를 출근 처리해도 ACCEPTED고, 4일 전에 처리했으면 COMPLETED다")
+  void finishesWhenDisputeDeadlinePassed(int checkedDaysAgo, String expected) throws Exception {
+    LocalDate noShowDate = TODAY.minusDays(5);
+    long applicationId = acceptedApplication(List.of(noShowDate, TODAY));
+    WorkScheduleFixture.reportedNoShow(
+        jdbc,
+        applicationId,
+        workerId,
+        noShowDate,
+        "SELF",
+        TODAY.minusDays(checkedDaysAgo).atTime(9, 0));
+    WorkScheduleFixture.pending(jdbc, applicationId, workerId, TODAY);
+
+    check(WorkScheduleFixture.idOf(jdbc, applicationId, TODAY), "ATTENDED")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.applicationStatus").value(expected));
+
+    assertThat(settlementCount(applicationId)).isEqualTo(expected.equals("COMPLETED") ? 1 : 0);
   }
 
   @Test

@@ -88,7 +88,7 @@ public class ApplicationService {
   private static final Logger log = LoggerFactory.getLogger(ApplicationService.class);
   static final String BEFORE_WORK_DATE_REASON = "작업일 당일부터 출근을 처리할 수 있습니다.";
   static final String BEFORE_START_TIME_REASON = "근무 시작 시각부터 노쇼로 처리할 수 있습니다.";
-  static final String PAST_DISPUTE_DEADLINE_REASON = "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다.";
+  static final String PAST_NO_SHOW_DEADLINE_REASON = "마지막 작업일 3일 뒤까지만 노쇼로 처리할 수 있습니다.";
   static final String NOT_WORK_DATE_REASON = "근무 당일에만 출근을 신고할 수 있습니다.";
   static final String CHECKIN_LIMIT_REASON = "코드 입력 횟수를 넘었습니다. 코드 없이 출근을 신고하세요.";
   static final String CODE_CHECKED_REASON = "작업자가 현장 확인 코드로 출근을 신고한 근무입니다.";
@@ -296,11 +296,7 @@ public class ApplicationService {
     LocalDate today = now.toLocalDate();
     Long applicationId = application.getId();
     Optional<ErrorCode> block =
-        findCancelBlock(
-            mapper.findSchedulesByApplication(applicationId),
-            job.getLastWorkDate(),
-            canceledBy,
-            today);
+        findCancelBlock(mapper.findSchedulesByApplication(applicationId), canceledBy, today);
     if (block.isPresent()) {
       throw new BusinessException(block.get());
     }
@@ -315,14 +311,10 @@ public class ApplicationService {
   }
 
   private static Optional<ErrorCode> findCancelBlock(
-      List<WorkSchedule> schedules,
-      LocalDate lastWorkDate,
-      CanceledBy canceledBy,
-      LocalDate today) {
+      List<WorkSchedule> schedules, CanceledBy canceledBy, LocalDate today) {
     boolean disputed = schedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED);
     boolean byPoster = canceledBy == CanceledBy.POSTER;
-    if (disputed
-        || (byPoster && schedules.stream().anyMatch(s -> s.disputable(lastWorkDate, today)))) {
+    if (disputed || (byPoster && schedules.stream().anyMatch(s -> s.disputable(today)))) {
       return Optional.of(ErrorCode.INVALID_STATE);
     }
     if (byPoster && schedules.stream().anyMatch(s -> s.reportedUnchecked(today))) {
@@ -362,8 +354,7 @@ public class ApplicationService {
     Set<Long> keptIds = new HashSet<>();
     if (!acceptedIds.isEmpty()) {
       LocalDate today = canceledAt.toLocalDate();
-      SortedMap<Long, ErrorCode> blocks =
-          findPosterCancelBlocks(acceptedIds, job.getLastWorkDate(), today);
+      SortedMap<Long, ErrorCode> blocks = findPosterCancelBlocks(acceptedIds, today);
       if (!keepBlocked && !blocks.isEmpty()) {
         throw new BusinessException(blocks.get(blocks.firstKey()));
       }
@@ -394,12 +385,12 @@ public class ApplicationService {
   }
 
   private SortedMap<Long, ErrorCode> findPosterCancelBlocks(
-      List<Long> applicationIds, LocalDate lastWorkDate, LocalDate today) {
+      List<Long> applicationIds, LocalDate today) {
     SortedMap<Long, ErrorCode> blocks = new TreeMap<>();
     mapper.findSchedulesByApplications(applicationIds).stream()
         .collect(Collectors.groupingBy(WorkSchedule::applicationId))
         .forEach((applicationId, schedules) ->
-            findCancelBlock(schedules, lastWorkDate, CanceledBy.POSTER, today)
+            findCancelBlock(schedules, CanceledBy.POSTER, today)
                 .ifPresent(code -> blocks.put(applicationId, code)));
     return blocks;
   }
@@ -540,7 +531,9 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<Long> findAutoAttendTargets(LocalDate targetDate) {
-    return mapper.findAutoAttendTargetIds(targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS));
+    return mapper.findAutoAttendTargetIds(
+        targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS),
+        WorkSchedule.disputableCheckedFrom(targetDate.plusDays(1)));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -628,7 +621,9 @@ public class ApplicationService {
     List<Long> noShowIds = new ArrayList<>();
     for (Long id : ids) {
       List<WorkSchedule> applicationSchedules = schedulesByApplication.getOrDefault(id, List.of());
-      if (applicationSchedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED)) {
+      if (applicationSchedules.stream()
+          .anyMatch(
+              s -> s.attendance() == Attendance.DISPUTED || s.disputable(targetDate.plusDays(1)))) {
         continue;
       }
       boolean attended =
@@ -868,7 +863,7 @@ public class ApplicationService {
                 schedule,
                 viewerIsPoster,
                 today,
-                !viewerIsPoster && accepted && schedule.disputable(row.lastWorkDate(), today),
+                !viewerIsPoster && accepted && schedule.disputable(today),
                 disputes.get(schedule.id())))
         .toList();
   }
@@ -898,15 +893,15 @@ public class ApplicationService {
       if (now.isBefore(schedule.workDate().atTime(job.getStartTime()))) {
         throw new BusinessException(ErrorCode.INVALID_STATE, BEFORE_START_TIME_REASON);
       }
-      if (now.toLocalDate().isAfter(WorkSchedule.disputeDeadline(job.getLastWorkDate()))) {
-        throw new BusinessException(ErrorCode.INVALID_STATE, PAST_DISPUTE_DEADLINE_REASON);
+      if (now.toLocalDate().isAfter(WorkSchedule.noShowDeadline(job.getLastWorkDate()))) {
+        throw new BusinessException(ErrorCode.INVALID_STATE, PAST_NO_SHOW_DEADLINE_REASON);
       }
       if (schedule.checkinType() == CheckinType.CODE) {
         throw new BusinessException(ErrorCode.INVALID_STATE, CODE_CHECKED_REASON);
       }
     }
     mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
-    FinishResult finish = finishIfAllChecked(application.getId(), job.getLastWorkDate(), now);
+    FinishResult finish = finishIfAllChecked(application.getId(), now);
     if (request.attendance() == AttendanceChoice.NO_SHOW) {
       notificationService.notify(
           owner.applicantId(),
@@ -996,7 +991,7 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    if (!schedule.disputable(job.getLastWorkDate(), now.toLocalDate())) {
+    if (!schedule.disputable(now.toLocalDate())) {
       throw new BusinessException(ErrorCode.INVALID_STATE, DISPUTE_DEADLINE_PASSED_REASON);
     }
     mapper.markDisputed(scheduleId);
@@ -1075,7 +1070,7 @@ public class ApplicationService {
         adminId,
         comment,
         now);
-    finishIfAllChecked(owner.applicationId(), job.getLastWorkDate(), now);
+    finishIfAllChecked(owner.applicationId(), now);
     Map<String, String> params =
         Map.of(
             "workDate",
@@ -1098,15 +1093,14 @@ public class ApplicationService {
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
-  public FinishResult finishIfAllChecked(
-      Long applicationId, LocalDate lastWorkDate, LocalDateTime now) {
+  public FinishResult finishIfAllChecked(Long applicationId, LocalDateTime now) {
     List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
     boolean open =
         schedules.stream()
             .anyMatch(s ->
                 s.attendance() == Attendance.PENDING
                     || s.attendance() == Attendance.DISPUTED
-                    || s.disputable(lastWorkDate, now.toLocalDate()));
+                    || s.disputable(now.toLocalDate()));
     if (open) {
       return new FinishResult(ApplicationStatus.ACCEPTED, null);
     }

@@ -29,7 +29,8 @@ const COLUMNS = ['작업일', '결과', '처리'] as const;
 const NOTICE = '처리하지 않은 근무는 마지막 작업일 3일 뒤 자동으로 출근 처리돼요.';
 const DISPUTE_NOTICE = '출근을 신고한 날을 노쇼로 처리하면 작업자가 이의를 제기할 수 있어요.';
 const CODE_NOTICE = '작업자가 출근을 신고할 때 입력하는 코드예요.';
-const AFTER_NO_SHOW_NOTICE = '이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.';
+const AFTER_NO_SHOW_NOTICE =
+  '이의 기한(노쇼로 처리한 날 3일 뒤)과 마지막 작업일 3일 뒤가 모두 지나면 정산이 만들어져요.';
 
 function noShowNotice(schedule: ScheduleView): string {
   return `${schedule.workDate} 근무를 노쇼로 처리해요. 처리한 노쇼는 되돌릴 수 없고 작업자의 노쇼 횟수에 들어가요.`;

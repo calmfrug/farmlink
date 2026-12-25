@@ -51,7 +51,8 @@ const COLUMNS = [
   '처리',
 ] as const;
 
-const SCHEDULE_NOTICE = '근무 당일에 출근을 신고하면 노쇼 처리에 이의를 제기할 수 있어요.';
+const SCHEDULE_NOTICE =
+  '근무 당일에 출근을 신고하면 노쇼로 처리된 날부터 3일 뒤까지 이의를 제기할 수 있어요.';
 
 const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.';
 

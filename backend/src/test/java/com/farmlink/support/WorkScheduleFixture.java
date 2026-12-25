@@ -1,6 +1,7 @@
 package com.farmlink.support;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 public final class WorkScheduleFixture {
@@ -57,13 +58,25 @@ public final class WorkScheduleFixture {
       long workerId,
       LocalDate workDate,
       String checkinType) {
+    reportedNoShow(
+        jdbc, applicationId, workerId, workDate, checkinType, LocalDateTime.of(2031, 4, 1, 10, 0));
+  }
+
+  public static void reportedNoShow(
+      JdbcTemplate jdbc,
+      long applicationId,
+      long workerId,
+      LocalDate workDate,
+      String checkinType,
+      LocalDateTime checkedAt) {
     jdbc.update(
         "INSERT INTO work_schedule (application_id, worker_id, work_date, attendance, checked_at,"
             + " checked_by, checkin_at, checkin_type, checkin_code) VALUES (?, ?, ?, 'NO_SHOW',"
-            + " '2031-04-01 10:00:00', 'POSTER', '2031-04-01 08:30:00', ?, ?)",
+            + " ?, 'POSTER', '2031-04-01 08:30:00', ?, ?)",
         applicationId,
         workerId,
         workDate,
+        checkedAt,
         checkinType,
         CODE);
   }

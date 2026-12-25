@@ -18,18 +18,23 @@ public record WorkSchedule(
     String checkinCode,
     int checkinFailCount) {
 
+  private static final int NO_SHOW_DEADLINE_DAYS = 3;
   private static final int DISPUTE_DEADLINE_DAYS = 3;
 
-  public static LocalDate disputeDeadline(LocalDate lastWorkDate) {
-    return lastWorkDate.plusDays(DISPUTE_DEADLINE_DAYS);
+  public static LocalDate noShowDeadline(LocalDate lastWorkDate) {
+    return lastWorkDate.plusDays(NO_SHOW_DEADLINE_DAYS);
+  }
+
+  public static LocalDateTime disputableCheckedFrom(LocalDate today) {
+    return today.minusDays(DISPUTE_DEADLINE_DAYS).atStartOfDay();
   }
 
   public boolean reportedNoShow() {
     return attendance == Attendance.NO_SHOW && checkedBy == CheckedBy.POSTER && checkinAt != null;
   }
 
-  public boolean disputable(LocalDate lastWorkDate, LocalDate today) {
-    return reportedNoShow() && !today.isAfter(disputeDeadline(lastWorkDate));
+  public boolean disputable(LocalDate today) {
+    return reportedNoShow() && !checkedAt.isBefore(disputableCheckedFrom(today));
   }
 
   public boolean reportedUnchecked(LocalDate today) {

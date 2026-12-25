@@ -587,7 +587,9 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     expect(
-      await screen.findByText('이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.'),
+      await screen.findByText(
+        '이의 기한(노쇼로 처리한 날 3일 뒤)과 마지막 작업일 3일 뒤가 모두 지나면 정산이 만들어져요.',
+      ),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
   });
@@ -600,7 +602,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     await user.click(within(await row('2026-12-14')).getByRole('button', { name: '출근' }));
 
     await screen.findByText('출근 처리했어요');
-    expect(screen.queryByText(/이의 기한\(마지막 작업일 3일 뒤\)/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/이의 기한\(노쇼로 처리한 날 3일 뒤\)/)).not.toBeInTheDocument();
   });
 
   it('[APP-04] (E-10) Given 12-13 PENDING(SELF 신고)과 12-14 ATTENDED, When 12-13 [노쇼] 후 응답 ACCEPTED, Then 이의 기한 안내가 보이고 "정산 보기"는 없다', async () => {
@@ -624,7 +626,9 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     );
 
     expect(
-      await screen.findByText('이의 기한(마지막 작업일 3일 뒤)이 지나면 정산이 만들어져요.'),
+      await screen.findByText(
+        '이의 기한(노쇼로 처리한 날 3일 뒤)과 마지막 작업일 3일 뒤가 모두 지나면 정산이 만들어져요.',
+      ),
     ).toBeVisible();
     expect(screen.queryByRole('link', { name: '정산 보기' })).not.toBeInTheDocument();
   });

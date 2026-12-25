@@ -501,7 +501,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   4. 잠근 뒤 다시 읽은 근무가 없으면(경쟁한 ACCEPTED 취소가 지운 경우) 409 INVALID_STATE. 이때 지원은 이미 CANCELED라 3에서 먼저 걸린다.
   5. 근무가 PENDING이 아니면 409 INVALID_STATE.
   6. 오늘 < 작업일이면 409 INVALID_STATE (E-10).
-  7. NO_SHOW 요청이고 지금 < `noShowFrom`(작업일 + 공고 `start_time`)이면 409 INVALID_STATE (E-10). message는 "근무 시작 시각부터 노쇼로 처리할 수 있습니다."다. NO_SHOW 요청이고 오늘 > 마지막 작업일 + 3일이면 409 INVALID_STATE이고 message는 "이의 제기 기한이 지나 노쇼로 처리할 수 없습니다."다.
+  7. NO_SHOW 요청이고 지금 < `noShowFrom`(작업일 + 공고 `start_time`)이면 409 INVALID_STATE (E-10). message는 "근무 시작 시각부터 노쇼로 처리할 수 있습니다."다. NO_SHOW 요청이고 오늘 > 마지막 작업일 + 3일이면 409 INVALID_STATE이고 message는 "마지막 작업일 3일 뒤까지만 노쇼로 처리할 수 있습니다."다.
   8. NO_SHOW 요청이고 근무의 `checkin_type`이 CODE면 409 INVALID_STATE (E-10, E-20). message는 "작업자가 현장 확인 코드로 출근을 신고한 근무입니다."다.
   9. 처리 뒤 E-10 종료 조건을 채우면 지원을 끝내고 정산을 만든다. NO_SHOW 처리면 같은 트랜잭션에서 작업자에게 ATTENDANCE_NO_SHOW 알림을 만든다(E-19).
 - 출근 신고 판정 순서(`POST /api/schedules/{id}/check-in`). 앞에서 걸린 오류 하나만 돌려준다. 잠금 절차는 [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"의 출근 신고 행이다.
@@ -521,7 +521,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   3. 당사자 권한 판정. 당사자는 그 근무의 작업자뿐이고 판정 방법은 출근 신고 판정 순서 3과 같다.
   4. 잠근 뒤 다시 읽은 지원이 ACCEPTED가 아니면 409 INVALID_STATE.
   5. 잠근 뒤 다시 읽은 근무가 이의 가능 근무(E-21: NO_SHOW, `checked_by=POSTER`, `checkin_at` 있음)가 아니면 409 INVALID_STATE. 이미 이의를 낸 근무(DISPUTED, NO_SHOW(ADMIN), ATTENDED(ADMIN))도 여기서 걸린다.
-  6. 오늘 > 마지막 작업일 + 3일이면 409 INVALID_STATE (E-21). message는 "이의 제기 기한이 지났습니다."다.
+  6. 오늘 > 노쇼로 처리한 날(`checked_at`의 날짜) + 3일이면 409 INVALID_STATE (E-21). message는 "이의 제기 기한이 지났습니다."다.
   7. 통과하면 근무를 DISPUTED로 바꾸고 `attendance_dispute`를 RECEIVED로 만든다(`no_show_at`은 근무의 `checked_at`). 같은 트랜잭션에서 구인자에게 ATTENDANCE_DISPUTED 알림을 만든다(E-19).
 
 ## 정산 · 평가
