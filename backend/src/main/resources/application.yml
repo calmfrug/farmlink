@@ -80,6 +80,8 @@ farmlink:
   login-lock:
     max-failures: 5
     duration: 10m
+  signup:
+    daily-per-ip: 20
   password-hash:
     max-concurrent: 2
     max-waiting: 20
