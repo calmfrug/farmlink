@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
 import type { MemberType } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
@@ -20,9 +21,6 @@ function MemberGate({ allow }: { allow: MemberType | 'any' }) {
       return <Navigate replace to={`/login?next=${next}`} />;
     }
     case 'member':
-      if (auth.me.passwordChangeRequired === true && location.pathname !== PASSWORD_CHANGE_PATH) {
-        return <Navigate replace to={PASSWORD_CHANGE_PATH} />;
-      }
       if (allow === 'any' || auth.me.memberType === allow) {
         return <Outlet />;
       }
@@ -55,6 +53,19 @@ export function GuestOnly() {
     case 'member':
       return <Navigate replace to={safeNext(params.get('next'), homePath(auth.me))} />;
   }
+}
+
+export function PasswordChangeGate({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  const { pathname } = useLocation();
+  if (
+    auth.status === 'member' &&
+    auth.me.passwordChangeRequired === true &&
+    pathname !== PASSWORD_CHANGE_PATH
+  ) {
+    return <Navigate replace to={PASSWORD_CHANGE_PATH} />;
+  }
+  return children;
 }
 
 export function Home() {

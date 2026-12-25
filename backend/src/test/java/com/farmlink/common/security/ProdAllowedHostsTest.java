@@ -9,7 +9,6 @@ import static org.springframework.core.env.StandardEnvironment.SYSTEM_PROPERTIES
 import com.farmlink.FarmlinkApplication;
 import com.farmlink.notification.service.PushSubscriptionService;
 import com.farmlink.support.IntegrationTestBase;
-import com.farmlink.support.MemberFixture;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,16 +21,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
-import org.springframework.boot.context.properties.bind.validation.BindValidationException;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 import org.springframework.core.env.MutablePropertySources;
 import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.security.web.firewall.StrictHttpFirewall;
 
@@ -107,36 +103,40 @@ class ProdAllowedHostsTest {
   }
 
   @Test
-  @DisplayName("prod 프로필이고 ADMIN_PASSWORD가 빈 문자열이면 설정 바인딩 검증 실패로 기동이 실패한다")
+  @DisplayName("prod 프로필이고 ADMIN이 없는 DB에서 ADMIN_PASSWORD가 빈 문자열이면 관리자 부트스트랩이 기동을 실패시킨다")
   void prodWithBlankAdminPasswordFailsToStart() {
-    assertThatThrownBy(() -> run("--ALLOWED_HOSTS=example.com", "--ADMIN_PASSWORD="))
-        .hasRootCauseInstanceOf(BindValidationException.class)
-        .rootCause()
-        .hasMessageContaining("farmlink.admin");
+    String url = IntegrationTestBase.recreateDatabase("farmlink_prod_admin");
+    assertThatThrownBy(() ->
+            runOn(
+                url,
+                "--ALLOWED_HOSTS=example.com",
+                "--ADMIN_EMAIL=fake-admin@farm.com",
+                "--ADMIN_PASSWORD="))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("관리자 계정이 없어 ADMIN_EMAIL과 ADMIN_PASSWORD가 필요합니다.");
   }
 
   @Test
-  @DisplayName("ADMIN이 이미 있어도 prod 프로필을 ADMIN_PASSWORD 미설정으로 기동하면 설정 바인딩 검증 실패로 실패한다")
-  void prodWithoutAdminPasswordFailsToStartEvenWithExistingAdmin() {
-    assumeTrue(notConfigured("ADMIN_PASSWORD"), "ADMIN_PASSWORD가 환경 변수나 시스템 속성으로 설정돼 있음");
-    JdbcTemplate jdbc =
-        new JdbcTemplate(
-            new DriverManagerDataSource(
-                IntegrationTestBase.jdbcUrl(),
-                IntegrationTestBase.dbUsername(),
-                IntegrationTestBase.dbPassword()));
-    run("--ALLOWED_HOSTS=example.com").close();
-    try {
-      jdbc.update("DELETE FROM member WHERE member_type = 'ADMIN'");
-      MemberFixture.insert(
-          jdbc, new BCryptPasswordEncoder(), "existing-admin@farm.com", "ADMIN", "ACTIVE");
+  @DisplayName("prod 프로필이 만든 관리자는 비밀번호 변경이 필요하고, ADMIN이 있으면 ADMIN_EMAIL·ADMIN_PASSWORD 없이도 기동한다")
+  void prodStartsWithoutAdminVariablesWhenAdminExists() {
+    String url = IntegrationTestBase.recreateDatabase("farmlink_prod_admin");
+    try (ConfigurableApplicationContext context =
+        runOn(
+            url,
+            "--ALLOWED_HOSTS=example.com",
+            "--ADMIN_EMAIL=fake-admin@farm.com",
+            "--ADMIN_PASSWORD=fakeadmin1234")) {
+      assertThat(
+              context
+                  .getBean(JdbcTemplate.class)
+                  .queryForObject(
+                      "SELECT password_change_required FROM member WHERE member_type = 'ADMIN'",
+                      Boolean.class))
+          .isTrue();
+    }
 
-      assertThatThrownBy(() -> runWithoutAdminPassword("--ALLOWED_HOSTS=example.com"))
-          .hasRootCauseInstanceOf(BindValidationException.class)
-          .rootCause()
-          .hasMessageContaining("farmlink.admin");
-    } finally {
-      jdbc.update("DELETE FROM member WHERE member_type = 'ADMIN'");
+    try (ConfigurableApplicationContext context = runOn(url, "--ALLOWED_HOSTS=example.com")) {
+      assertThat(context.isActive()).isTrue();
     }
   }
 
@@ -189,15 +189,14 @@ class ProdAllowedHostsTest {
     return app.run(args.toArray(String[]::new));
   }
 
-  private ConfigurableApplicationContext runWithoutAdminPassword(String... extraArgs) {
+  private ConfigurableApplicationContext runOn(String url, String... extraArgs) {
     List<String> args =
         new ArrayList<>(
             List.of(
                 "--server.port=0",
-                "--ADMIN_EMAIL=fake-admin@farm.com",
                 "--VAPID_PRIVATE_KEY=",
                 "--VAPID_SUBJECT=",
-                "--spring.datasource.url=" + IntegrationTestBase.jdbcUrl(),
+                "--spring.datasource.url=" + url,
                 "--spring.datasource.username=" + IntegrationTestBase.dbUsername(),
                 "--spring.datasource.password=" + IntegrationTestBase.dbPassword(),
                 "--PRIVACY_ENCRYPTION_KEYS=1=MDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDA=",

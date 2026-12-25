@@ -155,6 +155,30 @@ describe('로그인 화면', () => {
     );
   });
 
+  it('[MEM-11] Given 임시 비밀번호로 로그인하는 USER, When 제출, Then /jobs가 아니라 /password-change로 이동해 비밀번호 변경 폼이 보인다', async () => {
+    const member = {
+      ...memberOf('USER'),
+      email: 'farmer@example.com',
+      passwordChangeRequired: true,
+    };
+    let loggedIn = false;
+    enter('/login', ({ method, url }) => {
+      if (method === 'POST' && url === '/api/auth/login') {
+        loggedIn = true;
+        return Promise.resolve(json(200, member));
+      }
+      if (loggedIn && url === '/api/members/me') {
+        return Promise.resolve(json(200, member));
+      }
+      return undefined;
+    });
+
+    await submitLogin();
+
+    expect(await screen.findByRole('form', { name: '비밀번호 변경' })).toBeVisible();
+    expect(currentLocation()).toBe('/password-change');
+  });
+
   it('[MEM-11] Given 로그인 API가 403 TEMPORARY_PASSWORD_EXPIRED, When 제출, Then 폼 상단 오류 박스에 임시 비밀번호 만료 문구가 보이고 로그인 화면에 남는다', async () => {
     enter(
       '/login',

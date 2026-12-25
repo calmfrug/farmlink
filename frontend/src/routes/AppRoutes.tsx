@@ -6,7 +6,14 @@ import { useNotificationOpen } from '../lib/useNotificationOpen';
 import { usePushSubscriptionOwnerCleanup, useServiceWorker } from '../lib/useServiceWorker';
 import { AdminLayout, AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
-import { GuestOnly, Home, RequireAdmin, RequireAuth, RequireUser } from './guards';
+import {
+  GuestOnly,
+  Home,
+  PasswordChangeGate,
+  RequireAdmin,
+  RequireAuth,
+  RequireUser,
+} from './guards';
 import { AstryxProviders } from './AstryxProviders';
 
 function page<Name extends string>(load: () => Promise<Record<Name, ComponentType>>, name: Name) {
@@ -64,7 +71,9 @@ export function AppRoutes() {
   useNotificationOpen();
   return (
     <AstryxProviders>
-      <AppRouteTable />
+      <PasswordChangeGate>
+        <AppRouteTable />
+      </PasswordChangeGate>
     </AstryxProviders>
   );
 }

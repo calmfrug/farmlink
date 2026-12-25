@@ -1,9 +1,7 @@
 package com.farmlink.common.security;
 
 import jakarta.servlet.DispatcherType;
-import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -45,9 +43,6 @@ public class SecurityConfig {
     "/api/codes/**",
     "/api/auth/csrf",
     "/actuator/health"
-  };
-  private static final String[] PUBLIC_POST = {
-    "/api/auth/signup", "/api/auth/login", "/api/auth/password-reset-request", "/api/auth/logout"
   };
   private static final String ME = "/api/members/me";
   private static final String MY_PASSWORD = "/api/members/me/password";
@@ -93,7 +88,12 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.HEAD, PUBLIC_GET)
                 .permitAll()
-                .requestMatchers(HttpMethod.POST, PUBLIC_POST)
+                .requestMatchers(
+                    HttpMethod.POST,
+                    "/api/auth/signup",
+                    "/api/auth/login",
+                    "/api/auth/password-reset-request",
+                    "/api/auth/logout")
                 .permitAll()
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)
@@ -117,17 +117,13 @@ public class SecurityConfig {
 
   private static RequestMatcher passwordChangeAllowed() {
     PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
-    List<RequestMatcher> allowed = new ArrayList<>();
-    for (String pattern : PUBLIC_GET) {
-      allowed.add(path.matcher(HttpMethod.GET, pattern));
-      allowed.add(path.matcher(HttpMethod.HEAD, pattern));
-    }
-    for (String pattern : PUBLIC_POST) {
-      allowed.add(path.matcher(HttpMethod.POST, pattern));
-    }
-    allowed.add(path.matcher(HttpMethod.GET, ME));
-    allowed.add(path.matcher(HttpMethod.PATCH, MY_PASSWORD));
-    return new OrRequestMatcher(allowed);
+    return new OrRequestMatcher(
+        path.matcher(HttpMethod.GET, "/api/auth/csrf"),
+        path.matcher(HttpMethod.GET, "/actuator/health"),
+        path.matcher(HttpMethod.POST, "/api/auth/login"),
+        path.matcher(HttpMethod.POST, "/api/auth/logout"),
+        path.matcher(HttpMethod.GET, ME),
+        path.matcher(HttpMethod.PATCH, MY_PASSWORD));
   }
 
   /** 이 빈 하나가 RequestRejectedHandler이기도 하다. 같은 타입의 빈이 둘이면 Security가 기본 핸들러로 돌아간다. */

@@ -2,23 +2,26 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { RequireAdmin, RequireAuth, RequireUser } from '../../routes/guards';
+import { PasswordChangeGate, RequireAdmin, RequireAuth, RequireUser } from '../../routes/guards';
 import { currentLocation, json, memberOf, renderAt } from '../../testing/session';
 import { PasswordChangePage } from './PasswordChangePage';
 
 const routes = (
-  <Routes>
-    <Route element={<RequireUser />}>
-      <Route path="/my/jobs" element={<p>내 공고 화면</p>} />
-    </Route>
-    <Route element={<RequireAuth />}>
-      <Route path="/password-change" element={<PasswordChangePage />} />
-    </Route>
-    <Route element={<RequireAdmin />}>
-      <Route path="/admin/members" element={<p>회원 목록 화면</p>} />
-    </Route>
-    <Route path="*" element={<p>다른 화면</p>} />
-  </Routes>
+  <PasswordChangeGate>
+    <Routes>
+      <Route path="/jobs" element={<p>공고 목록 화면</p>} />
+      <Route element={<RequireUser />}>
+        <Route path="/my/jobs" element={<p>내 공고 화면</p>} />
+      </Route>
+      <Route element={<RequireAuth />}>
+        <Route path="/password-change" element={<PasswordChangePage />} />
+      </Route>
+      <Route element={<RequireAdmin />}>
+        <Route path="/admin/members" element={<p>회원 목록 화면</p>} />
+      </Route>
+      <Route path="*" element={<p>다른 화면</p>} />
+    </Routes>
+  </PasswordChangeGate>
 );
 
 function enter(path: string, memberType: 'USER' | 'ADMIN', required: { value: boolean }) {
@@ -57,6 +60,13 @@ describe('비밀번호 변경 강제', () => {
     ).toBeVisible();
     expect(screen.getByRole('form', { name: '비밀번호 변경' })).toBeVisible();
     expect(screen.queryByText('내 공고 화면')).not.toBeInTheDocument();
+  });
+
+  it('[MEM-11] Given passwordChangeRequired인 회원, When 가드 없는 공개 경로 진입, Then /password-change로 이동한다', async () => {
+    enter('/jobs', 'USER', { value: true });
+
+    await waitFor(() => expect(currentLocation()).toBe('/password-change'));
+    expect(screen.queryByText('공고 목록 화면')).not.toBeInTheDocument();
   });
 
   it('[MEM-11] Given passwordChangeRequired인 관리자, When 관리자 경로 진입, Then /password-change로 이동한다', async () => {

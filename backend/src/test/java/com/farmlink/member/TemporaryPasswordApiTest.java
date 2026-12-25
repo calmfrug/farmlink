@@ -3,7 +3,9 @@ package com.farmlink.member;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.head;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -27,6 +29,7 @@ import org.springframework.security.web.context.HttpSessionSecurityContextReposi
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -59,7 +62,7 @@ class TemporaryPasswordApiTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[MEM-11] 임시 비밀번호로 로그인하면 passwordChangeRequired가 true이고 회원 API는 403 PASSWORD_CHANGE_REQUIRED, 내 정보와 공개 API는 200이다")
+      "[MEM-11] 임시 비밀번호로 로그인하면 passwordChangeRequired가 true이고 내 정보 조회와 CSRF 토큰만 200, 공개 API를 포함한 나머지는 403 PASSWORD_CHANGE_REQUIRED다")
   void temporaryPasswordSessionIsRestricted() throws Exception {
     String temporary = issue();
 
@@ -70,14 +73,26 @@ class TemporaryPasswordApiTest extends IntegrationTestBase {
                 .andExpect(jsonPath("$.passwordChangeRequired").value(true)));
 
     mockMvc
-        .perform(get("/api/notifications/unread-count").session(user))
-        .andExpect(status().isForbidden())
-        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
-    mockMvc
         .perform(get("/api/members/me").session(user))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.passwordChangeRequired").value(true));
-    mockMvc.perform(get("/api/jobs").session(user)).andExpect(status().isOk());
+    mockMvc.perform(get("/api/auth/csrf").session(user)).andExpect(status().isOk());
+    expectChangeRequired(get("/api/notifications/unread-count").session(user));
+    expectChangeRequired(get("/api/jobs").session(user));
+    expectChangeRequired(head("/api/members/me").session(user));
+    expectChangeRequired(get("/api/members/me/grade-history").session(user));
+    expectChangeRequired(
+        withToken(patch("/api/members/me"))
+            .session(user)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"name\":\"바꾼이름\"}"));
+    expectChangeRequired(
+        withToken(delete("/api/members/me"))
+            .session(user)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"%s\"}".formatted(temporary)));
+    assertThat(jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, userId))
+        .isEqualTo("ACTIVE");
   }
 
   @Test
@@ -103,16 +118,18 @@ class TemporaryPasswordApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-11] 발급하면 변경 필요 표시가 TRUE이고 만료 시각이 채워진다")
+  @DisplayName("[MEM-11] 발급하면 변경 필요 표시가 TRUE이고 만료 시각이 같은 UPDATE의 updated_at + 24시간이다")
   void issuingMarksChangeRequired() throws Exception {
     issue();
 
     Map<String, Object> row =
         jdbc.queryForMap(
-            "SELECT password_change_required, temporary_password_expires_at FROM member WHERE id = ?",
+            "SELECT password_change_required,"
+                + " temporary_password_expires_at = updated_at + INTERVAL 24 HOUR AS expires_in_24h"
+                + " FROM member WHERE id = ?",
             userId);
     assertThat(row.get("password_change_required")).isEqualTo(true);
-    assertThat(row.get("temporary_password_expires_at")).isNotNull();
+    assertThat(((Number) row.get("expires_in_24h")).intValue()).isEqualTo(1);
   }
 
   @Test
@@ -140,6 +157,13 @@ class TemporaryPasswordApiTest extends IntegrationTestBase {
     login(USER_EMAIL, "wrong1234")
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+  }
+
+  private void expectChangeRequired(MockHttpServletRequestBuilder request) throws Exception {
+    mockMvc
+        .perform(request)
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
   }
 
   private String issue() throws Exception {

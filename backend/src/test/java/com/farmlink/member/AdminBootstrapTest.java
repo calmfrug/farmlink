@@ -183,6 +183,10 @@ class AdminBootstrapTest extends IntegrationTestBase {
         .perform(get("/api/admin/members").session(session))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    mockMvc
+        .perform(get("/v3/api-docs").session(session))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
 
     mockMvc
         .perform(
