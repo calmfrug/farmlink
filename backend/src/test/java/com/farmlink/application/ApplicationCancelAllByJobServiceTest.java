@@ -1,5 +1,6 @@
 package com.farmlink.application;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.eq;
@@ -215,6 +216,23 @@ class ApplicationCancelAllByJobServiceTest {
     order.verify(mapper).findActiveByJobForUpdate(JOB_ID);
     order.verify(mapper).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
     order.verify(mapper).cancelAcceptedLocked(List.of(12L, 14L), CanceledBy.POSTER, NOW, REASON);
+  }
+
+  @Test
+  @DisplayName("[JOB-05] 잠근 근무보다 적게 지워지면 예외를 던지고 지원을 취소하지 않는다")
+  void failsWhenFewerSchedulesAreDeleted() {
+    when(jobService.lockForUpdate(JOB_ID)).thenReturn(job(JobStatus.OPEN));
+    stubActive(List.of(application(12, 21, ApplicationStatus.ACCEPTED)));
+    stubPending(
+        List.of(12L),
+        new PendingSchedule(101L, TODAY.plusDays(1), CheckinType.SELF),
+        new PendingSchedule(102L, TODAY.plusDays(2), CheckinType.SELF));
+    when(mapper.deletePendingByIds(List.of(101L, 102L))).thenReturn(1);
+
+    assertThatThrownBy(() -> service.cancelAllByJob(JOB_ID, NOW, REASON, false))
+        .isInstanceOf(IllegalStateException.class);
+
+    verify(mapper, never()).cancelAcceptedLocked(any(), any(), any(), any());
   }
 
   @Test
