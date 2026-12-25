@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadKakaoMaps } from '../../lib/kakao';
@@ -179,6 +179,12 @@ function createBodies(fetchMock: ReturnType<typeof enter>['fetchMock']): unknown
     .map(([, init]): unknown =>
       typeof init?.body === 'string' ? JSON.parse(init.body) : undefined,
     );
+}
+
+function createKeys(fetchMock: ReturnType<typeof enter>['fetchMock']): (string | null)[] {
+  return fetchMock.mock.calls
+    .filter(([input, init]) => urlOf(input) === '/api/jobs' && init?.method === 'POST')
+    .map(([, init]) => new Headers(init?.headers).get('Idempotency-Key'));
 }
 
 function uploadedNames(fetchMock: ReturnType<typeof enter>['fetchMock']): string[] {
@@ -600,6 +606,55 @@ describe('공고 등록 /jobs/new', () => {
     expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
     expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeVisible();
     expect(currentLocation()).toBe('/jobs/new');
+  });
+
+  it('[JOB-01] Given 첫 등록이 503으로 끝남, When [등록]을 다시 누름, Then 두 POST /api/jobs가 같은 Idempotency-Key(영문자·숫자·- 1~64자)를 보낸다', async () => {
+    const user = setupUser();
+    const answers = [failure(503, 'SERVICE_UNAVAILABLE'), ok(201, CREATED)];
+    const { fetchMock } = enter(
+      newJobApi({ create: () => (answers.shift() ?? ok(201, CREATED))() }),
+    );
+    await loaded();
+
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createKeys(fetchMock)).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '등록' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+    const keys = createKeys(fetchMock);
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toMatch(/^[A-Za-z0-9-]{1,64}$/);
+    expect(keys[1]).toBe(keys[0]);
+  });
+
+  it('[JOB-01] Given 등록을 마친 뒤 등록 화면을 다시 엶, When [등록], Then 새 화면은 앞 화면과 다른 Idempotency-Key를 보낸다', async () => {
+    const user = setupUser();
+    const first = enter();
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+    cleanup();
+
+    const second = enter();
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));
+
+    const firstKeys = createKeys(first.fetchMock);
+    const secondKeys = createKeys(second.fetchMock);
+    expect(firstKeys).toHaveLength(1);
+    expect(secondKeys).toHaveLength(1);
+    expect(secondKeys[0]).toMatch(/^[A-Za-z0-9-]{1,64}$/);
+    expect(secondKeys[0]).not.toBe(firstKeys[0]);
   });
 
   it('[JOB-01] Given 등록이 400 INVALID_INPUT이고 화면에 없는 field, When [등록], Then 폼 상단 오류 박스 "입력값을 확인해 주세요."다', async () => {

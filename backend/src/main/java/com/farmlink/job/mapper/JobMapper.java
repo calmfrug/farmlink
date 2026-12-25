@@ -26,6 +26,8 @@ public interface JobMapper {
 
   void insert(JobPost post);
 
+  Long findIdByRequestKey(@Param("posterId") Long posterId, @Param("requestKey") String requestKey);
+
   int countByPosterSince(@Param("posterId") Long posterId, @Param("since") LocalDateTime since);
 
   long sumFileBytesByPoster(@Param("posterId") Long posterId);

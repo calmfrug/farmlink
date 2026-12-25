@@ -10,6 +10,7 @@ import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
 import com.farmlink.job.dto.JobDetail;
 import com.farmlink.job.dto.JobFileItem;
+import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -45,8 +47,10 @@ public class JobController {
   @PostMapping("/api/jobs")
   @ResponseStatus(HttpStatus.CREATED)
   JobDetail create(
-      @AuthenticationPrincipal LoginMember login, @Valid @RequestBody JobCreateRequest request) {
-    return jobService.create(login.id(), request);
+      @AuthenticationPrincipal LoginMember login,
+      @RequestHeader(value = JobInputRules.REQUEST_KEY_HEADER, required = false) String requestKey,
+      @Valid @RequestBody JobCreateRequest request) {
+    return jobService.create(login.id(), request, requestKey);
   }
 
   @PostMapping("/api/jobs/{id:\\d+}/cancel")
