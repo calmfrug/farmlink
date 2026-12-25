@@ -18,6 +18,12 @@ describe('Table', () => {
     expect(screen.getByRole('cell', { name: '120,000원' })).toBeInTheDocument();
   });
 
+  it('[UI-TABLE] Given 행이 없음, When 렌더, Then 머리글만 있는 표를 그리지 않는다', () => {
+    render(<Table columns={['이름']}>{[]}</Table>);
+
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('[UI-TABLE] Given columns에 align end 항목과 Td align end, When 렌더, Then 머리글과 값만 end 정렬이다', () => {
     render(
       <Table columns={['이름', { label: '일당', align: 'end' }]}>

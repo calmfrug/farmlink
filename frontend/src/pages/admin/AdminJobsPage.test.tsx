@@ -131,6 +131,19 @@ describe('관리자 공고 목록', () => {
     expect(listRequest(fetchMock).has('blinded')).toBe(false);
   });
 
+  it('[RPT-09] Given 검색어를 치고 [검색]을 누르지 않음, When 체크박스를 켬, Then 검색어도 함께 조건이 된다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/admin/jobs');
+    await screen.findByText('사과 수확 일손 구합니다');
+
+    await user.type(screen.getByRole('textbox', { name: '검색어' }), '사과');
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 공고만' }));
+
+    await waitFor(() => expect(listRequest(fetchMock).get('blinded')).toBe('true'));
+    expect(listRequest(fetchMock).get('keyword')).toBe('사과');
+    expect(screen.getByRole('textbox', { name: '검색어' })).toHaveValue('사과');
+  });
+
   it('[RPT-09] Given blindedAt이 있는 공고 행, When 렌더, Then status 배지 옆에 "검토 중" 배지가 보인다', async () => {
     enter('/admin/jobs', [{ ...OPEN, blindedAt: '2026-12-11T09:30:00+09:00' }, HIDDEN]);
     const blinded = within(await screen.findByRole('row', { name: /사과 수확 일손 구합니다/ }));

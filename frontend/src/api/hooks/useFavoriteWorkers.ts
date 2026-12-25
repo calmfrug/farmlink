@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useListQuery } from '../listQuery';
 import { useActionResult } from './useApplications';
@@ -54,11 +54,10 @@ export function useAddFavoriteWorker() {
   const keys: readonly QueryKey[] = [ROOT_KEY];
   return useMutation({
     mutationFn: (workerId: number) =>
-      api<FavoriteWorker>('/api/favorite-workers', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workerId } satisfies FavoriteWorkerAddRequest),
-      }),
+      api<FavoriteWorker>(
+        '/api/favorite-workers',
+        jsonRequest('POST', { workerId } satisfies FavoriteWorkerAddRequest),
+      ),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

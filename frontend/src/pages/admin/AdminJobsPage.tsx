@@ -20,6 +20,7 @@ import { Table, Td } from '../../components/Table';
 import { formatDate } from '../../lib/date';
 import { JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const ALL = 'ALL';
 const DEFAULT_STATUS = ALL;
@@ -45,7 +46,7 @@ function FilterForm({
   initial: FilterValues;
   blinded: boolean;
   onSearch: (values: FilterValues) => void;
-  onBlinded: (checked: boolean) => void;
+  onBlinded: (checked: boolean, values: FilterValues) => void;
 }) {
   const [values, setValues] = useState(initial);
 
@@ -84,7 +85,7 @@ function FilterForm({
             label="신고로 가려진 공고만"
             htmlName="blinded"
             value={blinded}
-            onChange={onBlinded}
+            onChange={(checked) => onBlinded(checked, values)}
           />
           <Button type="submit">검색</Button>
         </HStack>
@@ -159,13 +160,7 @@ export function AdminJobsPage() {
     params.set('status', status);
   }
 
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>
@@ -175,8 +170,14 @@ export function AdminJobsPage() {
         initial={{ keyword: query.values['keyword'] ?? '', status }}
         blinded={query.values['blinded'] === 'true'}
         onSearch={(values) => setSearch(changeFilters(search, values))}
-        onBlinded={(checked) =>
-          setSearch(changeFilters(search, { blinded: checked ? 'true' : null }))
+        onBlinded={(checked, values) =>
+          setSearch(
+            changeFilters(search, {
+              keyword: values.keyword,
+              status: values.status === DEFAULT_STATUS ? null : values.status,
+              blinded: checked ? 'true' : null,
+            }),
+          )
         }
       />
       <JobList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />

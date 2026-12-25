@@ -1,7 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useToast } from '../../components/Toast';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
-import { api, beginSessionEnd, finishSessionEnd, redirectIfUnauthorized } from '../client';
+import {
+  api,
+  beginSessionEnd,
+  finishSessionEnd,
+  redirectIfUnauthorized,
+  jsonRequest,
+} from '../client';
 import { gradeProgressQueryKey, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 import { useEndSession } from './useAuthMutations';
@@ -14,13 +20,6 @@ export type GradeHistoryPage = components['schemas']['PageResponseGradeHistoryIt
 export type GradeHistoryItem = components['schemas']['GradeHistoryItem'];
 export type GradeProgress = components['schemas']['GradeProgress'];
 export type GradeHistoryParams = { page: number };
-
-function jsonRequest(
-  method: 'PATCH' | 'DELETE',
-  body: UpdateMemberRequest | ChangePasswordRequest | WithdrawRequest,
-): RequestInit {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
 
 export function useUpdateMe() {
   const client = useQueryClient();

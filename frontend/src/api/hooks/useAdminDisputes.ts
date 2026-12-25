@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
@@ -42,11 +42,10 @@ function useResolve(id: number, action: 'accept' | 'dismiss') {
   const keys = [DISPUTES_KEY, disputeKey(id)] as const;
   return useMutation({
     mutationFn: (comment: string) =>
-      api<unknown>(`/api/admin/attendance-disputes/${id}/${action}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comment }),
-      }),
+      api<unknown>(
+        `/api/admin/attendance-disputes/${id}/${action}`,
+        jsonRequest('POST', { comment }),
+      ),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

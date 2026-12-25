@@ -198,6 +198,17 @@ describe('내 공고 /my/jobs 표시', () => {
     expect(cells.queryByRole('button', { name: '더보기' })).not.toBeInTheDocument();
   });
 
+  it('[JOB-03] Given 두 줄로 쓴 내린 사유, When 내 공고 목록, Then 줄마다 나뉘어 보인다', async () => {
+    enter(
+      myJobsApi({
+        jobs: [{ ...JOB, status: 'HIDDEN', hiddenReason: '허위예요.\n다시 올려 주세요.' }],
+      }),
+    );
+
+    expect(await screen.findByText('관리자가 내린 공고예요. 사유: 허위예요.')).toBeVisible();
+    expect(screen.getByText('다시 올려 주세요.')).toBeVisible();
+  });
+
   it('[JOB-03] Given 내 공고 목록의 HIDDEN 행, When 열기, Then 배지 "내림", [지원자 관리], "관리자가 내린 공고예요. 사유: …"가 보이고 [수정] [삭제] [취소] 메뉴가 없다', async () => {
     enter(
       myJobsApi({

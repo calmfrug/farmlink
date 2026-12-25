@@ -29,6 +29,29 @@ describe('PhoneField', () => {
     expect(input).toHaveValue('010-1234-5678');
   });
 
+  it.each(['+82 10-1234-5678', '821012345678', '+82 010-1234-5678'])(
+    '(ID 없음) Given 연락처 입력, When %s를 붙여넣음, Then 값이 010-1234-5678이고 커서가 끝에 있다',
+    async (pasted) => {
+      render(<Harness />);
+      const input = screen.getByLabelText<HTMLInputElement>('연락처');
+      await userEvent.click(input);
+      await userEvent.paste(pasted);
+
+      expect(input).toHaveValue('010-1234-5678');
+      expect(input.selectionStart).toBe(13);
+    },
+  );
+
+  it('(ID 없음) Given 다 채운 값 전체를 고름, When +82 번호를 붙여넣음, Then 새 번호로 바뀐다', async () => {
+    render(<Harness initial="010-1234-5678" />);
+    const input = screen.getByLabelText<HTMLInputElement>('연락처');
+    input.focus();
+    input.setSelectionRange(0, 13);
+    await userEvent.paste('+82 10-9876-5432');
+
+    expect(input).toHaveValue('010-9876-5432');
+  });
+
   it('(ID 없음) Given 값 010-1234-5678과 둘째 하이픈 바로 뒤 커서, When 지우기, Then 값이 010-1235-678이고 커서는 같은 숫자 뒤다', async () => {
     render(<Harness initial="010-1234-5678" />);
     const input = screen.getByLabelText<HTMLInputElement>('연락처');

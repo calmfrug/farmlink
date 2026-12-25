@@ -1,10 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { STATS_KEY } from './useAdminStats';
 import { useActionResult } from './useApplications';
-import { useListQuery } from '../listQuery';
+import { RUNNING_REFETCH_MS, useListQuery } from '../listQuery';
 
 type ExecutionResponse = components['schemas']['BatchExecutionItem'];
 type ExecutionPageResponse = components['schemas']['PageResponseBatchExecutionItem'];
@@ -24,6 +24,10 @@ export function useBatchExecutions(params: AdminListParams) {
       );
       return pageOf(body, (item) => item);
     },
+    refetchInterval: ({ state }) =>
+      state.data?.content.some((item) => item.status === 'STARTED') === true
+        ? RUNNING_REFETCH_MS
+        : false,
   });
 }
 
@@ -39,11 +43,7 @@ export function useRunBatch() {
   const keys = [BATCH_KEY, STATS_KEY];
   return useMutation({
     mutationFn: (body: BatchRunRequest) =>
-      api<BatchExecution>('/api/admin/batch/daily', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      api<BatchExecution>('/api/admin/batch/daily', jsonRequest('POST', body)),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

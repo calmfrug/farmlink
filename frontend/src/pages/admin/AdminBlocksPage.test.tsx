@@ -166,6 +166,19 @@ describe('관리자 차단 목록', () => {
     },
   );
 
+  it('[RPT-07] Given 마지막 쪽의 행이 모두 빠짐, When 렌더, Then 머리글만 있는 표 대신 쪽 이동만 보인다', async () => {
+    enter(
+      ({ method, url }) =>
+        method === 'GET' && url.startsWith('/api/admin/blocks?')
+          ? Promise.resolve(json(200, { ...page([]), totalElements: 20, totalPages: 1 }))
+          : undefined,
+      '/admin/blocks?page=2',
+    );
+
+    expect(await screen.findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('[RPT-07] Given 0건, When 렌더, Then "조건에 맞는 차단이 없어요."다', async () => {
     enter(blocksApi({ content: [] }));
 

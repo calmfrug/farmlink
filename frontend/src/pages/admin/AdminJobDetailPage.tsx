@@ -26,6 +26,7 @@ import { JobHeading, JobInfo, JobPhotos, PosterRow } from '../jobs/JobInfo';
 import { DeleteQuestionAction, QuestionPage, useQuestionPage } from '../jobs/QuestionPanel';
 import { canHideJob } from './jobActions';
 import { isEntityId } from '../../lib/ids';
+import { Lines } from '../../components/Lines';
 
 const LIST_PATH = '/admin/jobs';
 export function HideModal({
@@ -95,7 +96,11 @@ function Reasons({ job }: { job: JobDetail }) {
   return (
     <Panel label="처리 사유">
       {lines.map((line) => (
-        <Banner key={line.text} status={line.status} title={line.text} />
+        <Banner
+          key={line.text}
+          status={line.status}
+          title={<Lines text={line.text} type="label" weight="semibold" color="inherit" />}
+        />
       ))}
     </Panel>
   );

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Grid } from '@astryxdesign/core/Grid';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { HStack } from '@astryxdesign/core/Layout';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Link } from '@astryxdesign/core/Link';
 import { Heading, Text } from '@astryxdesign/core/Text';
@@ -23,6 +23,7 @@ import { formatWon } from '../../lib/format';
 import { isEntityId } from '../../lib/ids';
 import { BLINDED_NOTICE_TITLE, SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
 import { Facts, Panel } from '../jobs/JobInfo';
+import { Lines } from '../../components/Lines';
 
 type Modal = 'offer' | 'close' | 'report' | null;
 
@@ -107,14 +108,7 @@ function SeekerPostView({
                   ))}
                 </HStack>,
               ],
-              [
-                '소개',
-                <VStack key="intro" gap={1}>
-                  {(post.intro ?? '-').split('\n').map((line, index) => (
-                    <Text key={index}>{line}</Text>
-                  ))}
-                </VStack>,
-              ],
+              ['소개', <Lines key="intro" text={post.intro ?? '-'} />],
             ]}
           />
         </Panel>

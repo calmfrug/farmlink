@@ -249,6 +249,22 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     );
   });
 
+  it('[JOB-01] Given 일당에 쉼표를 넣음, When 저장, Then 값이 같으면 바꾼 내용이 없고 다르면 쉼표를 지운 숫자를 PATCH한다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    const wage = screen.getByLabelText('일당');
+
+    await user.clear(wage);
+    await user.type(wage, '120,000');
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+
+    await user.clear(wage);
+    await user.type(wage, '150,000');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() => expect(patchBodies(fetchMock)).toEqual([{ dailyWage: 150000 }]));
+  });
+
   it('[JOB-01] Given 제목과 설명을 고치다 401, When 그사이 지원이 들어온 공고를 다시 엶, Then 고칠 수 있는 설명만 되살린다', async () => {
     const user = userEvent.setup();
     const first = enter();

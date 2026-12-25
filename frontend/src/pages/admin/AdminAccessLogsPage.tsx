@@ -20,6 +20,7 @@ import { ACCESS_ACTION } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
 import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -151,14 +152,7 @@ export function AdminAccessLogsPage() {
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
   const filtered = query.values['action'] !== undefined || query.values['adminId'] !== undefined;
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

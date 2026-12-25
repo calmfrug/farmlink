@@ -39,6 +39,7 @@ import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import {
   availableDatesRule,
   desiredWageRule,
+  withoutSeparators,
   introRule,
   required,
   titleRule,
@@ -90,7 +91,7 @@ function createBody(values: SeekerPostFormValues): SeekerPostRequest {
   const body: SeekerPostRequest = {
     title: values.title,
     regionCode: values.regionCode,
-    desiredWage: Number(values.desiredWage),
+    desiredWage: Number(withoutSeparators(values.desiredWage)),
     availableDates: values.availableDates,
   };
   if (values.workTypeCode !== '') {
@@ -116,8 +117,9 @@ function changedFields(
   if (values.workTypeCode !== initial.workTypeCode) {
     body.workTypeCode = values.workTypeCode === '' ? null : values.workTypeCode;
   }
-  if (values.desiredWage !== initial.desiredWage) {
-    body.desiredWage = Number(values.desiredWage);
+  const desiredWage = withoutSeparators(values.desiredWage);
+  if (desiredWage !== initial.desiredWage) {
+    body.desiredWage = Number(desiredWage);
   }
   if (values.availableDates.join() !== initial.availableDates.join()) {
     body.availableDates = values.availableDates;

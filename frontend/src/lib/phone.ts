@@ -1,7 +1,11 @@
 export const MAX_DIGITS = 11;
 
+function domesticDigits(value: string): string {
+  return value.replace(/\D/g, '').replace(/^820?/, '0');
+}
+
 function digitsOf(value: string): string {
-  return value.replace(/\D/g, '').slice(0, MAX_DIGITS);
+  return domesticDigits(value).slice(0, MAX_DIGITS);
 }
 
 function hyphenate(digits: string): string {
@@ -45,7 +49,7 @@ export function eraseDigitAfter(value: string, caret: number): { value: string; 
 }
 
 export function digitCount(value: string): number {
-  return value.replace(/\D/g, '').length;
+  return domesticDigits(value).length;
 }
 
 export function eraseDigitBefore(value: string, caret: number): { value: string; digits: number } {

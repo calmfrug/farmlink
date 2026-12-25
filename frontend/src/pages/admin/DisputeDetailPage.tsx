@@ -28,6 +28,7 @@ import { useForm } from '../../lib/useForm';
 import { reasonRule } from '../../lib/validation';
 import { ScheduleNotes } from '../my/ScheduleNotes';
 import { isEntityId } from '../../lib/ids';
+import { Lines } from '../../components/Lines';
 
 const LIST_PATH = '/admin/disputes';
 const TIME_LENGTH = 5;
@@ -73,7 +74,7 @@ function Summary({ dispute }: { dispute: DisputeDetail }) {
           ],
           ['구인자 노쇼 처리', formatDateTime(dispute.noShowAt)],
           ['이의 제기', formatDateTime(dispute.createdAt)],
-          ['이의 사유', dispute.reason],
+          ['이의 사유', <Lines key="reason" text={dispute.reason} />],
         ]}
       />
     </Panel>
@@ -108,7 +109,7 @@ function Result({ dispute }: { dispute: DisputeDetail }) {
     <Panel label="처리 결과">
       <Fields
         items={[
-          ['처리 사유', dispute.adminComment ?? '-'],
+          ['처리 사유', <Lines key="comment" text={dispute.adminComment ?? '-'} />],
           ['처리자', dispute.admin?.name ?? '-'],
           ['처리일', dispute.processedAt == null ? '-' : formatDate(dispute.processedAt)],
         ]}

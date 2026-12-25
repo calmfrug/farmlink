@@ -30,6 +30,7 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { periodRule } from '../../lib/validation';
+import { usePageChange } from '../../lib/usePageChange';
 
 const COLUMNS = ['번호', '피신고자', '사유 유형', '공고·구직 글', '상태', '접수일'] as const;
 
@@ -203,14 +204,7 @@ function Reports({ reasons }: { reasons: CodeFilter }) {
   const query = parseListQuery(search, schema);
   const request = toApiRequest(query, schema);
   const filters = filterValuesOf(query);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <>

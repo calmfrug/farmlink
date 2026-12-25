@@ -34,6 +34,7 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { CreateMemberModal } from './CreateMemberModal';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -221,14 +222,7 @@ export function AdminMembersPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const filters = filterValuesOf(query);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

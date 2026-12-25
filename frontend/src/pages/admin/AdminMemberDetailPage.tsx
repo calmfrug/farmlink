@@ -40,6 +40,8 @@ import {
   WithdrawModal,
 } from './MemberModals';
 import { isEntityId } from '../../lib/ids';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const HISTORY_COLUMNS = ['일시', '처리자', '처리', '변경 내용', '사유'] as const;
 
@@ -143,23 +145,18 @@ function HistoryRow({ item }: { item: MemberHistory }) {
           </List>
         )}
       </Td>
-      <Td wrap>{textOrDash(item.reason)}</Td>
+      <Td wrap>
+        <Lines text={textOrDash(item.reason)} />
+      </Td>
     </TableRow>
   );
 }
 
 function HistorySection({ id }: { id: number }) {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const { page } = parseListQuery(search, { fields: {} });
   const history = useMemberHistory(id, { page: String(page - 1) });
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   function body() {
     return (

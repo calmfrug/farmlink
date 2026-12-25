@@ -11,7 +11,7 @@ import {
   type PushDeviceState,
 } from '../../lib/push';
 import { pushSupport } from '../../lib/pushSupport';
-import { ApiError, api } from '../client';
+import { ApiError, api, jsonRequest } from '../client';
 import type { components } from '../schema';
 
 export type NotificationSetting = components['schemas']['NotificationSetting'];
@@ -24,8 +24,6 @@ export type PushUnsubscribeRequest = components['schemas']['PushUnsubscribeReque
 export const pushSettingQueryKey = ['push', 'setting'] as const;
 export const pushPublicKeyQueryKey = ['push', 'publicKey'] as const;
 export const pushDeviceQueryKey = ['push', 'device'] as const;
-
-const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 export function useNotificationSetting() {
   return useQuery({
@@ -77,11 +75,10 @@ function invalidatePushState(client: ReturnType<typeof useQueryClient>): Promise
 
 async function updateSetting(pushEnabled: boolean): Promise<void> {
   const body: NotificationSettingUpdateRequest = { pushEnabled };
-  await api<NotificationSetting>('/api/members/me/notification-setting', {
-    method: 'PATCH',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(body),
-  });
+  await api<NotificationSetting>(
+    '/api/members/me/notification-setting',
+    jsonRequest('PATCH', body),
+  );
 }
 
 export type EnablePushVariables = {
@@ -105,11 +102,7 @@ export function useEnablePush() {
       const subscription = await subscribePush(publicKey, memberId);
       try {
         const body: PushSubscriptionRequest = subscriptionRequest(subscription);
-        await api<NotificationSetting>('/api/push/subscriptions', {
-          method: 'POST',
-          headers: JSON_HEADERS,
-          body: JSON.stringify(body),
-        });
+        await api<NotificationSetting>('/api/push/subscriptions', jsonRequest('POST', body));
       } catch (error) {
         await unsubscribePush(subscription).catch(() => undefined);
         throw error;
@@ -133,11 +126,7 @@ async function disableThisDevice(): Promise<void> {
     return;
   }
   const body: PushUnsubscribeRequest = { endpoint: subscription.endpoint };
-  await api<null>('/api/push/subscriptions/unsubscribe', {
-    method: 'POST',
-    headers: JSON_HEADERS,
-    body: JSON.stringify(body),
-  });
+  await api<null>('/api/push/subscriptions/unsubscribe', jsonRequest('POST', body));
   await unsubscribePush(subscription);
 }
 

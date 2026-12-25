@@ -928,6 +928,20 @@ describe('공고 등록 /jobs/new 사진', () => {
     expect(uploadedNames(fetchMock)).toEqual(['orchard.jpg']);
   });
 
+  it('[JOB-01] Given 일당에 150,000, When 등록, Then 쉼표를 지운 150000을 보낸다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    await user.clear(screen.getByLabelText('일당'));
+    await user.type(screen.getByLabelText('일당'), '150,000');
+
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toMatchObject({ dailyWage: 150000 });
+  });
+
   it('[JOB-02] Given 파일당 크기(PRD 6절)를 넘는 파일 선택, When 선택, Then 5절 크기 문구가 그 항목에 보인다', async () => {
     const user = setupUser();
     enter();

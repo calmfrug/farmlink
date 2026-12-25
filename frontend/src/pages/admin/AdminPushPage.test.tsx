@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -97,7 +97,48 @@ function paramsOf(line: string | undefined): URLSearchParams {
 
 describe('관리자 외부 알림 발송 현황', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.unstubAllGlobals();
+  });
+
+  it('[NOT-05] Given 실패 목록에서 다시 보낸 알림, When 10초가 지나 다시 실패로 끝남, Then 저절로 요약과 목록에 나오고 그 뒤에는 조회하지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    let finished = false;
+    const { fetchMock } = enter(
+      pushApi({
+        sent,
+        content: () => {
+          if (sent.length === 0) {
+            return [FAILED_ITEM];
+          }
+          return finished ? [{ ...FAILED_ITEM, lastError: '구독 만료' }] : [];
+        },
+        summary: () =>
+          json(200, { ...SUMMARY, pending: sent.length > 0 && !finished ? 1 : 0, failed: 2 }),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name: '다시 보내기' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '다시 보내기' }),
+    );
+    const waiting = within(screen.getByRole('region', { name: '대기' }));
+    expect(await waiting.findByText('1')).toBeVisible();
+    expect(await screen.findByText('해당하는 발송 기록이 없어요.')).toBeVisible();
+
+    finished = true;
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    expect(await screen.findByText('구독 만료')).toBeVisible();
+    expect(await waiting.findByText('0')).toBeVisible();
+    const before = requestsOf(fetchMock).length;
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(requestsOf(fetchMock)).toHaveLength(before);
   });
 
   it('[NOT-05] Given 관리자가 /admin/push를 열음, When 렌더, Then 최근 7일 안내와 요약 네 숫자와 FAILED 목록이 보이고 상태 선택을 바꾸면 status 쿼리로 다시 조회한다', async () => {

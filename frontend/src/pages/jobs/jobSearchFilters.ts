@@ -1,6 +1,7 @@
 import type { CodeFilter } from '../../api/hooks/useCodes';
 import { formatWon } from '../../lib/format';
 import { codesOf, type ListQuery } from '../../lib/listParams';
+import { withoutSeparators } from '../../lib/validation';
 
 export const SEARCH_SCOPES = [
   { value: 'all', label: '전체' },
@@ -107,6 +108,6 @@ export function queryChangesOf(values: FilterValues): Record<string, string> {
     searchType: scoped ? values.searchType : '',
     dateFrom: values.dateFrom,
     dateTo: values.dateTo,
-    minWage: values.minWage,
+    minWage: withoutSeparators(values.minWage),
   };
 }

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -66,13 +66,6 @@ export function pageOf<R, T>(
     totalElements: body.totalElements ?? 0,
     totalPages: body.totalPages ?? 0,
   };
-}
-
-function jsonRequest(
-  method: 'POST' | 'PATCH' | 'PUT',
-  body: CreateMemberRequest | UpdateMemberRequest | AssignGradeRequest,
-): RequestInit {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 export function useAdminMembers(params: AdminListParams) {
@@ -168,11 +161,10 @@ export function useWithdrawMember(id: number) {
 
 export function useDismissPasswordReset(id: number) {
   return useMemberChange(id, (reason: string) =>
-    api<unknown>(`/api/admin/members/${id}/password-reset-request`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason }),
-    }),
+    api<unknown>(
+      `/api/admin/members/${id}/password-reset-request`,
+      jsonRequest('DELETE', { reason }),
+    ),
   );
 }
 

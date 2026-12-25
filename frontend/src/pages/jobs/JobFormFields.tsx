@@ -15,6 +15,7 @@ import type { Form } from '../../lib/useForm';
 import {
   addressRule,
   dailyWageRule,
+  withoutSeparators,
   descriptionRule,
   headcountRule,
   locationRule,
@@ -98,7 +99,7 @@ export function createBody(values: JobFormValues): JobCreateRequest {
     workDates: values.workDates,
     startTime: values.startTime,
     headcount: Number(values.headcount),
-    dailyWage: Number(values.dailyWage),
+    dailyWage: Number(withoutSeparators(values.dailyWage)),
   };
   const workDetail = values.workDetail.trim();
   const withDetail = workDetail === '' ? body : { ...body, workDetail };
