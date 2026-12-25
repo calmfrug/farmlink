@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
+import { shrinkPhoto } from '../../lib/shrinkPhoto';
 import { api } from '../client';
 import type { components } from '../schema';
 import { jobDetailQueryKey, parseJobDetail } from './useJobs';
@@ -38,9 +39,9 @@ function useJobChange<V>(keys: readonly QueryKey[], send: (variables: V) => Prom
   });
 }
 
-export function uploadJobFile(jobId: number, file: File): Promise<unknown> {
+export async function uploadJobFile(jobId: number, file: File): Promise<unknown> {
   const body = new FormData();
-  body.append('file', file);
+  body.append('file', await shrinkPhoto(file));
   return api<unknown>(`/api/jobs/${jobId}/files`, { method: 'POST', body });
 }
 

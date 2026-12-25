@@ -391,8 +391,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/jobs/{id}/cancel | 구인자 | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (CANCELED) | INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)) | JOB-05 |
 | POST | /api/jobs/{id}/files | 구인자 | multipart `file` (형식·크기·장수는 REQUIREMENTS 6절) | 201 `JobFileItem` | 아래 "사진 업로드 판정 순서"의 INVALID_STATE, INVALID_INPUT, FILE_INVALID, PHOTO_QUOTA, TOO_MANY_UPLOADS, SERVICE_UNAVAILABLE. 파일당 크기 초과는 MVC의 413 PAYLOAD_TOO_LARGE로 서비스에 오기 전에 끝난다 | JOB-02 |
 | DELETE | /api/jobs/{id}/files/{fileId} | 구인자 | | 204 | INVALID_STATE(수정할 수 없는 상태) | JOB-02 |
-| GET | /api/files/{fileId} | 공개 | | 200 이미지 바이너리. `If-None-Match`가 맞으면 304 | NOT_FOUND(없는 파일, 파일의 공고를 조회할 수 없음) | JOB-02 |
-| GET | /api/files/{fileId}/thumbnail | 공개 | | 200 이미지 바이너리. 썸네일이 없는 사진은 원본이다. 형식은 원본과 같다. `If-None-Match`가 맞으면 304 | NOT_FOUND(위 행과 같다) | JOB-02 |
+| GET | /api/files/{fileId} | 공개 | | 200 이미지 바이너리. `If-None-Match`가 맞으면 304. `Cache-Control: private, no-cache` | NOT_FOUND(없는 파일, 파일의 공고를 조회할 수 없음) | JOB-02 |
+| GET | /api/files/{fileId}/thumbnail | 공개 | | 200 이미지 바이너리. 썸네일이 없는 사진은 원본이다. 형식은 원본과 같다. `If-None-Match`가 맞으면 304. `Cache-Control: private, max-age=300`이라 브라우저가 5분 동안 다시 묻지 않는다 | NOT_FOUND(위 행과 같다) | JOB-02 |
 
 규칙
 - 조회 가능 여부: HIDDEN 공고와 작성자가 ACTIVE가 아닌 공고는 작성자와 관리자만 조회할 수 있다. 나머지에게는 404다 (E-05, JOB-03). 임시로 가려진 공고(`blinded_at`이 있음, REQUIREMENTS E-33)는 작성자, 관리자, 그 공고에 진행 중 지원(APPLIED·ACCEPTED)이나 OFFERED 제안이 있는 회원만 조회할 수 있고 나머지에게는 404다. 두 조건에 함께 걸리면 앞 조건(작성자와 관리자만)을 따른다. 지원(`POST /api/jobs/{id}/applications`)과 문의 등록, 사진 조회(`GET /api/files/{fileId}`, `GET /api/files/{fileId}/thumbnail`)는 이 조회 가능 여부를 그대로 따른다. 가려진 공고로 보내는 일 제안은 "일 제안"의 제안 보내기 판정 7에서 409 INVALID_STATE다 (RPT-08).

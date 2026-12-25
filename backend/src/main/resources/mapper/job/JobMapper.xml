@@ -391,10 +391,13 @@
     WHERE id = #{fileId} AND job_post_id = #{jobPostId}
   </select>
 
-  <select id="findFileRow" resultType="com.farmlink.job.domain.JobFileRow">
-    SELECT id, job_post_id, stored_name, content_type
-    FROM job_post_file
-    WHERE id = #{fileId}
+  <select id="findFileViewRow" resultType="com.farmlink.job.domain.JobFileViewRow">
+    SELECT f.id, f.stored_name, f.content_type, f.job_post_id, j.poster_id,
+           j.status AS job_status, m.status AS poster_status, j.blinded_at
+    FROM job_post_file f
+    JOIN job_post j ON j.id = f.job_post_id
+    JOIN member m ON m.id = j.poster_id
+    WHERE f.id = #{fileId}
   </select>
 
   <delete id="deleteFile">

@@ -8,6 +8,7 @@ import { Badge } from '../../components/Badge';
 import { GradeToken } from '../../components/GradeToken';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
+import { useNearViewport } from '../../lib/useNearViewport';
 
 function workDaysOf(job: JobCard): string {
   const first = job.firstWorkDate ?? '-';
@@ -16,12 +17,17 @@ function workDaysOf(job: JobCard): string {
 }
 
 export function JobRow({ job }: { job: JobCard }) {
+  const [thumbnailRef, near] = useNearViewport();
   return (
     <ListItem
       label={
         <HStack gap={4} align="start">
           {typeof job.thumbnailFileId === 'number' ? (
-            <Thumbnail src={`/api/files/${job.thumbnailFileId}/thumbnail`} alt="" />
+            <Thumbnail
+              ref={thumbnailRef}
+              src={near ? `/api/files/${job.thumbnailFileId}/thumbnail` : undefined}
+              alt=""
+            />
           ) : (
             <Thumbnail />
           )}

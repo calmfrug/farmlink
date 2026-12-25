@@ -198,6 +198,27 @@ describe('일자리 찾기 /jobs', () => {
     expect(image).toHaveAttribute('alt', '');
   });
 
+  it('[JOB-03] Given 화면에서 먼 공고, When 행이 화면 가까이 오면, Then 그때 썸네일을 요청한다', async () => {
+    const reached: (() => void)[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(notify: (entries: { isIntersecting: boolean }[]) => void) {
+          reached.push(() => notify([{ isIntersecting: true }]));
+        }
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    enter('/jobs');
+
+    const row = await card(JOB.title);
+    expect(row.querySelector('img')).toBeNull();
+    act(() => reached.forEach((notify) => notify()));
+
+    expect(row.querySelector('img')).toHaveAttribute('src', '/api/files/55/thumbnail');
+  });
+
   it('[JOB-03] Given thumbnailFileId가 null인 공고, When 렌더, Then 그 행에 이미지 요소가 없고 사진 자리는 있다', async () => {
     enter(
       '/jobs',

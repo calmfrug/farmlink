@@ -17,7 +17,7 @@ flowchart LR
 - backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
 
 ## 엣지의 역할
-nginx는 일곱 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한, IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
+nginx는 여덟 가지만 한다. 정적 파일, `/api/` 프록시, backend가 권한을 확인한 사진 보내기, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한, IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
 
 - 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
 - `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
@@ -286,7 +286,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 알림·발송 기록 보관 (BAT-01) | 알림 90일 = REQUIREMENTS 6절 "알림 보관 기간"(`NotificationService.NOTIFICATION_RETENTION_DAYS`), SENT·SKIPPED·FAILED 발송 기록 30일 = "발송 기록 보관 기간"(`OUTBOX_RETENTION_DAYS`), PENDING 발송 기록은 알림과 같은 90일. 한 트랜잭션에 1,000행(`DailyJobConfig.PURGE_NOTIFICATIONS_CHUNK_ROWS`) | Spring(`PURGE_NOTIFICATIONS`) |
 | 시간대 | JVM `-Duser.timezone=Asia/Seoul`(컨테이너, 테스트, bootRun), MySQL `--default-time-zone=+09:00`, Jackson Asia/Seoul, JDBC `connectionTimeZone=Asia/Seoul`(환경 변수 `DB_URL`). 테스트 MySQL도 compose와 같은 문자셋(utf8mb4)·정렬(utf8mb4_0900_ai_ci)·시간대 | JVM, MySQL |
 | 카카오 지도 키 (JOB-08) | 프론트가 쓰는 카카오 JavaScript 키다. Vite 환경 변수 `VITE_KAKAO_MAP_KEY`로 빌드 때 번들에 들어간다(`import.meta.env.VITE_KAKAO_MAP_KEY`). 저장소에 올리지 않는다. 사람이 Kakao Developers에서 앱을 만들어 JavaScript 키를 발급하고 "앱 > 플랫폼 키 > JavaScript 키"의 "JavaScript SDK 도메인"에 `http://localhost`(compose), `http://localhost:5173`(Vite 개발 서버)과 배포 도메인(`https://${APP_DOMAIN}`)을 등록하고, "카카오맵 > 사용 설정"을 ON으로 한다(2024-12-01 뒤에 만든 앱은 이 설정이 없으면 지도 API를 거절한다). 도메인이 등록되지 않으면 SDK가 거절한다. SDK는 `https://dapi.kakao.com/v2/maps/sdk.js?appkey=…&libraries=services&autoload=false`로 지도 화면에 처음 들어갈 때 불러온다. 키가 비어 있어도 앱은 뜨고 지도 화면만 SDK 오류 안내를 보인다 | 프론트 빌드(Dockerfile `ARG`), compose `build.args`, CI 이미지 빌드, Vite 개발 서버(`frontend/.env.local`) |
-| 보안 헤더 (prod) | 모든 HTTPS 응답에 `Strict-Transport-Security: max-age=86400`. nginx가 주는 HTML에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`을 더한다. API 응답의 헤더는 Spring이 보낸다 | `deploy/nginx.prod.conf` |
+| 보안 헤더 (prod) | 모든 HTTPS 응답에 `Strict-Transport-Security: max-age=86400`. nginx가 주는 HTML에는 `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`을 더한다. API 응답의 헤더는 Spring이 보낸다. 사진은 nginx가 보내므로 같은 값을 nginx가 붙인다 | `deploy/nginx.prod.conf` |
 | 컨테이너 로그 (prod) | 컨테이너마다 20 MB 파일 5개 | `deploy/docker-compose.prod.yml` |
 | 백업 (prod) | `~/farmlink-backup/<날짜-시각>/`에 DB와 사진을 함께 둔다. 최근 3개를 남긴다(`BACKUP_DIR`, `BACKUP_KEEP`) | `deploy/backup.sh`, `deploy/restore.sh` |
 | MySQL 바이너리 로그 | 끔(`--skip-log-bin`) | `docker-compose.yml` |
