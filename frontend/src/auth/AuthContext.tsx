@@ -8,7 +8,7 @@ import {
   redirectToLogin,
   refreshCsrf,
 } from '../api/client';
-import { csrfQueryKey, meQueryKey } from '../api/queryClient';
+import { clearCacheExceptMe, csrfQueryKey, meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
 import { useDraftCleanup } from '../lib/useDraftCleanup';
 
@@ -53,6 +53,10 @@ async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
   }
   if (!isMe(body)) {
     throw new Error('GET /api/members/me 응답에 memberType이 없습니다.');
+  }
+  const previous = client.getQueryData(meQueryKey);
+  if (isMe(previous) && previous.id !== body.id) {
+    clearCacheExceptMe(client);
   }
   return body;
 }

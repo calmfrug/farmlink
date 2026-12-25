@@ -108,7 +108,10 @@ export function useCancelApplication(
 }
 
 export function useCancelRemaining() {
-  const result = useActionResult('남은 날을 취소했어요');
+  const result = useActionResult('남은 날을 취소했어요', 'action', {
+    INVALID_STATE:
+      '취소할 남은 날이 없거나 구인자가 지난 근무를 이미 처리했어요. 화면을 새로 불러왔어요.',
+  });
   return useMutation({
     mutationFn: (applicationId: number) =>
       api<unknown>(`/api/applications/${applicationId}/cancel-remaining`, { method: 'POST' }),

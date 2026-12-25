@@ -1,9 +1,24 @@
-import { screen, waitFor, within, type BoundFunctions, type queries } from '@testing-library/react';
+import {
+  act,
+  screen,
+  waitFor,
+  within,
+  type BoundFunctions,
+  type queries,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import { stubScreen } from '../../testing/media';
-import { json, renderAt, requestsOf, type ApiHandler, queryAnyDialog } from '../../testing/session';
+import {
+  json,
+  memberOf,
+  renderAt,
+  requestsOf,
+  type ApiHandler,
+  queryAnyDialog,
+} from '../../testing/session';
 import { failRefetch, refetchNotices } from '../../testing/refetch';
 
 const JOB = {
@@ -319,6 +334,34 @@ describe('내 지원 /my/applications 구인자 연락처', () => {
   });
 });
 
+describe('내 지원 /my/applications 회원 전환', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given 내 지원, When 다른 탭에서 다른 회원으로 로그인해 me가 바뀜, Then 새 목록을 받기 전에도 앞 사람의 지원이 보이지 않는다', async () => {
+    let memberId = 1;
+    const base = myApi();
+    const { client } = enter((request) => {
+      if (request.url === '/api/members/me') {
+        return Promise.resolve(json(200, { ...memberOf('USER'), id: memberId }));
+      }
+      if (memberId === 2 && request.url.startsWith('/api/applications/mine?')) {
+        return new Promise<Response>(() => undefined);
+      }
+      return base(request);
+    });
+    await row(JOB.title);
+
+    memberId = 2;
+    await act(() => client.invalidateQueries({ queryKey: meQueryKey }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('link', { name: JOB.title })).not.toBeInTheDocument(),
+    );
+  });
+});
+
 describe('내 지원 /my/applications 취소', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -424,6 +467,24 @@ describe('내 지원 /my/applications 취소', () => {
       '/api/applications/31/cancel',
       '/api/applications/31/cancel-remaining',
     ]);
+    await waitFor(() =>
+      expect(sent.filter(({ url }) => url.startsWith('/api/applications/mine?'))).toHaveLength(2),
+    );
+    expect(queryAnyDialog()).not.toBeInTheDocument();
+  });
+
+  it('[APP-01] Given 남은 날 취소가 409 INVALID_STATE, When 확인, Then 남은 날이 없다는 토스트 뒤 목록을 다시 불러온다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(
+      awaitingPosterApi(ACCEPTED, sent, () =>
+        json(409, { code: 'INVALID_STATE', message: '', fieldErrors: [] }),
+      ),
+    );
+    await cancelAccepted(user);
+    await user.click(await screen.findByRole('button', { name: '남은 날 취소' }));
+
+    expect(await screen.findByText(/취소할 남은 날이 없거나/)).toBeVisible();
     await waitFor(() =>
       expect(sent.filter(({ url }) => url.startsWith('/api/applications/mine?'))).toHaveLength(2),
     );

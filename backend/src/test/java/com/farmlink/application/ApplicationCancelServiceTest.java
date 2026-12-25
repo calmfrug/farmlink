@@ -245,6 +245,7 @@ class ApplicationCancelServiceTest {
         pending(22L, LocalDate.of(2031, 4, 1)),
         pending(23L, LocalDate.of(2031, 4, 2)));
     when(mapper.deletePendingByIds(List.of(22L, 23L))).thenReturn(2);
+    when(mapper.deleteDates(APPLICATION_ID, DATES)).thenReturn(2);
 
     service.cancelRemaining(APPLICATION_ID, WORKER_ID);
 
@@ -257,6 +258,22 @@ class ApplicationCancelServiceTest {
     order.verify(mapper).deleteDates(APPLICATION_ID, DATES);
     order.verify(jobService).decreaseAccepted(post, DATES, LocalDate.of(2031, 4, 1));
     verify(mapper, never()).cancel(any(), any(), any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-01] 지운 고른 날짜 수가 지운 근무 수와 다르면 예외를 던지고 수락 인원을 줄이지 않는다")
+  void cancelRemainingWithMissingDatesFails() {
+    givenApplication(ApplicationStatus.ACCEPTED);
+    givenSchedules(
+        pending(21L, LocalDate.of(2031, 3, 31)),
+        pending(22L, LocalDate.of(2031, 4, 1)),
+        pending(23L, LocalDate.of(2031, 4, 2)));
+    when(mapper.deletePendingByIds(List.of(22L, 23L))).thenReturn(2);
+    when(mapper.deleteDates(APPLICATION_ID, DATES)).thenReturn(1);
+
+    assertThatThrownBy(() -> service.cancelRemaining(APPLICATION_ID, WORKER_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verify(jobService, never()).decreaseAccepted(any(), any(), any());
   }
 
   @Test

@@ -282,7 +282,8 @@ public class ApplicationService {
     mapper.findPendingSchedulesForUpdate(scheduleIds);
     int deleted = mapper.deletePendingByIds(scheduleIds);
     LockedRows.requireAll(scheduleIds, deleted);
-    mapper.deleteDates(applicationId, dates);
+    int deletedDates = mapper.deleteDates(applicationId, dates);
+    LockedRows.requireAll(dates, deletedDates);
     jobService.decreaseAccepted(job, dates, today);
     notificationService.notify(
         job.getPosterId(),
