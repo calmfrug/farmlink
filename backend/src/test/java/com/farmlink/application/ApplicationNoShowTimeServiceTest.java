@@ -2,6 +2,7 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -102,6 +103,8 @@ class ApplicationNoShowTimeServiceTest {
             0);
     when(mapper.findScheduleByIdForUpdate(SCHEDULE_ID)).thenReturn(schedule);
     when(mapper.findSchedulesByApplication(APPLICATION_ID)).thenReturn(List.of(schedule));
+    when(mapper.markAttendance(any(), any(), any(), any(), any())).thenReturn(1);
+    when(mapper.finish(any(), any(), any())).thenReturn(1);
   }
 
   private AttendanceResult check(String instant, AttendanceChoice choice) {

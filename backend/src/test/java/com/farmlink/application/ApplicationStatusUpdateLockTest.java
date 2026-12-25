@@ -2,6 +2,7 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.support.ApplicationFixture;
@@ -50,7 +51,11 @@ class ApplicationStatusUpdateLockTest extends IntegrationTestBase {
         new TransactionTemplate(transactionManager)
             .execute(tx -> {
               mapper.cancel(
-                  applicationId, CanceledBy.SYSTEM, LocalDateTime.of(2031, 3, 21, 9, 0), null);
+                  applicationId,
+                  ApplicationStatus.APPLIED,
+                  CanceledBy.SYSTEM,
+                  LocalDateTime.of(2031, 3, 21, 9, 0),
+                  null);
               List<String> tables = recordLockedTables();
               tx.setRollbackOnly();
               return tables;

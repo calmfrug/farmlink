@@ -47,12 +47,23 @@ class SettlementMarkPaidServiceTest {
   @DisplayName("[PAY-02] 지급 완료 표시는 Clock의 지금을 초 단위로 버린 시각을 paid_at으로 기록한다")
   void paidAtComesFromClock() {
     when(mapper.findByIdForUpdate(5L)).thenReturn(row(SettlementStatus.UNPAID, null));
+    when(mapper.markPaid(5L, PAID_AT)).thenReturn(1);
     when(mapper.findById(5L)).thenReturn(row(SettlementStatus.PAID, PAID_AT));
 
     SettlementItem item = service.markPaid(5L, 7L);
 
     verify(mapper).markPaid(5L, PAID_AT);
     assertThat(item.status()).isEqualTo(SettlementStatus.PAID);
+  }
+
+  @Test
+  @DisplayName("[PAY-02] 지급 완료가 바꾼 행이 없으면 예외를 던져 되돌린다")
+  void unchangedRowFails() {
+    when(mapper.findByIdForUpdate(5L)).thenReturn(row(SettlementStatus.UNPAID, null));
+    when(mapper.findById(5L)).thenReturn(row(SettlementStatus.PAID, PAID_AT));
+    when(mapper.markPaid(5L, PAID_AT)).thenReturn(0);
+
+    assertThatThrownBy(() -> service.markPaid(5L, 7L)).isInstanceOf(IllegalStateException.class);
   }
 
   private static SettlementRow row(SettlementStatus status, LocalDateTime paidAt) {

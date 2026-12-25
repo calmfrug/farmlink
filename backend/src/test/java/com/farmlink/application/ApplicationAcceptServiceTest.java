@@ -181,6 +181,18 @@ class ApplicationAcceptServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-02] 수락이 바꾼 행이 없으면 예외를 던지고 수락 인원을 올리지 않는다")
+  void unchangedRowFails() {
+    given(JobStatus.OPEN, TODAY.plusDays(3), 3, 0, ApplicationStatus.APPLIED, MemberStatus.ACTIVE);
+    when(mapper.findRowById(eq(APPLICATION_ID), any())).thenReturn(row(ApplicationStatus.ACCEPTED));
+    when(mapper.accept(any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> service.accept(APPLICATION_ID, POSTER_ID))
+        .isInstanceOf(IllegalStateException.class);
+    verify(jobService, never()).increaseAccepted(any(), any());
+  }
+
+  @Test
   @DisplayName("[APP-02] 구인자가 아닌 회원이 수락하면 403 FORBIDDEN이고 근무와 정원을 바꾸지 않는다")
   void notPosterIsForbidden() {
     long stranger = 99L;
@@ -233,6 +245,7 @@ class ApplicationAcceptServiceTest {
     when(mapper.findById(APPLICATION_ID)).thenReturn(application);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
     when(jobService.lockOwnedForUpdate(JOB_ID, POSTER_ID)).thenReturn(post);
+    when(mapper.accept(any(), any())).thenReturn(1);
     when(memberService.lockForShare(eq(List.of(WORKER_ID, POSTER_ID)), any()))
         .thenAnswer(
             MemberLockAnswer.lockedAs(

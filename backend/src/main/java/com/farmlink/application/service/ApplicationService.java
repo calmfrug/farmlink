@@ -239,7 +239,8 @@ public class ApplicationService {
       cancelAccepted(application, job, canceledBy, reason, now);
       backfillService.acceptWaiting(job, waiting, now.toLocalDate(), now);
     } else if (application.getStatus() == ApplicationStatus.APPLIED) {
-      mapper.cancel(applicationId, canceledBy, now, reason);
+      LockedRows.requireOne(
+          mapper.cancel(applicationId, ApplicationStatus.APPLIED, canceledBy, now, reason));
     } else {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
@@ -303,7 +304,8 @@ public class ApplicationService {
     mapper.lockPendingScheduleIds(applicationId);
     mapper.attendPendingBefore(applicationId, today, now);
     mapper.deletePendingFrom(applicationId, today);
-    mapper.cancel(applicationId, canceledBy, now, reason);
+    LockedRows.requireOne(
+        mapper.cancel(applicationId, ApplicationStatus.ACCEPTED, canceledBy, now, reason));
     jobService.decreaseAccepted(job, mapper.findWorkDates(applicationId), today);
     if (mapper.countAttended(applicationId) >= 1) {
       settlementService.createFor(applicationId);
@@ -722,7 +724,7 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.reject(applicationId, now, reason);
+    LockedRows.requireOne(mapper.reject(applicationId, now, reason));
     notificationService.notify(
         application.getApplicantId(),
         NotificationType.APPLICATION_REJECTED,
@@ -783,7 +785,7 @@ public class ApplicationService {
       List<LocalDate> workDates,
       LocalDateTime now) {
     insertSchedules(applicationId, workerId, workDates);
-    mapper.accept(applicationId, now);
+    LockedRows.requireOne(mapper.accept(applicationId, now));
     jobService.increaseAccepted(job, workDates);
   }
 
@@ -900,7 +902,13 @@ public class ApplicationService {
         throw new BusinessException(ErrorCode.INVALID_STATE, CODE_CHECKED_REASON);
       }
     }
-    mapper.markAttendance(scheduleId, request.attendance().attendance(), now, CheckedBy.POSTER);
+    LockedRows.requireOne(
+        mapper.markAttendance(
+            scheduleId,
+            Attendance.PENDING,
+            request.attendance().attendance(),
+            now,
+            CheckedBy.POSTER));
     FinishResult finish = finishIfAllChecked(application.getId(), now);
     if (request.attendance() == AttendanceChoice.NO_SHOW) {
       notificationService.notify(
@@ -952,7 +960,7 @@ public class ApplicationService {
       return new CheckInResult.CodeMismatch();
     }
     CheckinType type = code == null ? CheckinType.SELF : CheckinType.CODE;
-    mapper.markCheckin(scheduleId, now, type);
+    LockedRows.requireOne(mapper.markCheckin(scheduleId, now, type));
     WorkSchedule checkedIn =
         new WorkSchedule(
             schedule.id(),
@@ -994,7 +1002,7 @@ public class ApplicationService {
     if (!schedule.disputable(now.toLocalDate())) {
       throw new BusinessException(ErrorCode.INVALID_STATE, DISPUTE_DEADLINE_PASSED_REASON);
     }
-    mapper.markDisputed(scheduleId);
+    LockedRows.requireOne(mapper.markDisputed(scheduleId));
     mapper.insertDispute(
         new NewDispute(
             scheduleId,
@@ -1059,17 +1067,20 @@ public class ApplicationService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    mapper.markAttendance(
-        owner.scheduleId(),
-        accept ? Attendance.ATTENDED : Attendance.NO_SHOW,
-        now,
-        CheckedBy.ADMIN);
-    mapper.resolveDispute(
-        disputeId,
-        accept ? DisputeStatus.ACCEPTED : DisputeStatus.DISMISSED,
-        adminId,
-        comment,
-        now);
+    LockedRows.requireOne(
+        mapper.markAttendance(
+            owner.scheduleId(),
+            Attendance.DISPUTED,
+            accept ? Attendance.ATTENDED : Attendance.NO_SHOW,
+            now,
+            CheckedBy.ADMIN));
+    LockedRows.requireOne(
+        mapper.resolveDispute(
+            disputeId,
+            accept ? DisputeStatus.ACCEPTED : DisputeStatus.DISMISSED,
+            adminId,
+            comment,
+            now));
     finishIfAllChecked(owner.applicationId(), now);
     Map<String, String> params =
         Map.of(
@@ -1111,7 +1122,7 @@ public class ApplicationService {
     boolean anyAttended = schedules.stream().anyMatch(s -> s.attendance() == Attendance.ATTENDED);
     ApplicationStatus finished =
         anyAttended ? ApplicationStatus.COMPLETED : ApplicationStatus.NO_SHOW;
-    mapper.finish(applicationId, finished, now);
+    LockedRows.requireOne(mapper.finish(applicationId, finished, now));
     Long settlementId =
         settlementService.createFor(applicationId).map(SettlementItem::id).orElse(null);
     return new FinishResult(finished, settlementId);

@@ -1,6 +1,7 @@
 package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -80,6 +81,7 @@ class ApplicationBackfillServiceTest {
         .thenReturn(List.of(new MemberLock(11L, MemberType.USER, MemberStatus.SUSPENDED)));
     when(memberService.lockMixed(List.of(), List.of(12L)))
         .thenReturn(List.of(new MemberLock(12L, MemberType.USER, MemberStatus.ACTIVE)));
+    when(mapper.accept(2L, NOW)).thenReturn(1);
 
     int accepted =
         service.acceptWaiting(
@@ -112,6 +114,7 @@ class ApplicationBackfillServiceTest {
     when(jobService.findFullDates(job, DATES)).thenReturn(List.of());
     when(memberService.lockMixed(List.of(), List.of(11L)))
         .thenReturn(List.of(new MemberLock(11L, MemberType.USER, MemberStatus.ACTIVE)));
+    when(mapper.accept(1L, NOW)).thenReturn(1);
 
     service.acceptWaiting(job, List.of(new WaitingApplication(1L, 11L)), TODAY, NOW);
 
@@ -119,6 +122,23 @@ class ApplicationBackfillServiceTest {
     order.verify(memberService).lockMixed(List.of(), List.of(11L));
     order.verify(mapper).findByIdForUpdate(1L);
     order.verify(mapper).insertSchedules(eq(1L), eq(11L), any());
+  }
+
+  @Test
+  @DisplayName("[APP-05] 후보의 수락이 바꾼 행이 없으면 예외를 던지고 수락 인원을 올리지 않는다")
+  void unchangedRowFails() {
+    when(job.getFirstWorkDate()).thenReturn(LocalDate.of(2031, 4, 3));
+    when(mapper.findWorkDates(any())).thenReturn(DATES);
+    when(mapper.findByIdForUpdate(any())).thenReturn(applied());
+    when(jobService.findFullDates(job, DATES)).thenReturn(List.of());
+    when(memberService.lockMixed(List.of(), List.of(11L)))
+        .thenReturn(List.of(new MemberLock(11L, MemberType.USER, MemberStatus.ACTIVE)));
+    when(mapper.accept(1L, NOW)).thenReturn(0);
+
+    assertThatThrownBy(
+            () -> service.acceptWaiting(job, List.of(new WaitingApplication(1L, 11L)), TODAY, NOW))
+        .isInstanceOf(IllegalStateException.class);
+    verify(jobService, never()).increaseAccepted(any(), any());
   }
 
   private static JobApplication applied() {

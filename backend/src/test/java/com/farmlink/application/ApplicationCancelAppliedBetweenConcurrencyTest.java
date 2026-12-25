@@ -2,6 +2,7 @@ package com.farmlink.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
@@ -85,7 +86,8 @@ class ApplicationCancelAppliedBetweenConcurrencyTest extends IntegrationTestBase
                 mapper.findByIdForUpdate(aToC);
                 suspendLocked.countDown();
                 awaitDoneOrLockWait(block);
-                mapper.cancel(aToC, CanceledBy.SYSTEM, CANCELED_AT, null);
+                mapper.cancel(
+                    aToC, ApplicationStatus.APPLIED, CanceledBy.SYSTEM, CANCELED_AT, null);
                 return null;
               }));
       blockOutcome = block.get();

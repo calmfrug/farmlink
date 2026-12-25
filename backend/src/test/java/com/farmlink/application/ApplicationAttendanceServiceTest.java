@@ -117,7 +117,7 @@ class ApplicationAttendanceServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -142,7 +142,7 @@ class ApplicationAttendanceServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -155,7 +155,7 @@ class ApplicationAttendanceServiceTest {
     assertInvalidState();
 
     verify(mapper, never()).findScheduleByIdForUpdate(any());
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -166,7 +166,7 @@ class ApplicationAttendanceServiceTest {
 
     assertInvalidState();
 
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
   }
 
   @Test
@@ -190,6 +190,7 @@ class ApplicationAttendanceServiceTest {
         .verify(mapper)
         .markAttendance(
             SCHEDULE_ID,
+            Attendance.PENDING,
             Attendance.ATTENDED,
             java.time.LocalDateTime.of(2031, 4, 1, 12, 0, 0),
             CheckedBy.POSTER);
@@ -197,6 +198,33 @@ class ApplicationAttendanceServiceTest {
     verify(memberService, times(1)).lockForShare(any());
     verify(mapper, times(1)).findByIdForUpdate(APPLICATION_ID);
     verify(mapper, times(1)).findScheduleByIdForUpdate(SCHEDULE_ID);
+  }
+
+  @Test
+  @DisplayName("[APP-04] 출근 체크가 바꾼 근무가 없으면 예외를 던지고 지원을 끝내지 않는다")
+  void unchangedScheduleFails() {
+    givenAcceptedApplication(ApplicationStatus.ACCEPTED);
+    givenPending(TODAY);
+    when(mapper.findSchedulesByApplication(APPLICATION_ID))
+        .thenReturn(List.of(schedule(SCHEDULE_ID, TODAY, Attendance.ATTENDED)));
+    when(mapper.markAttendance(any(), any(), any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> check(AttendanceChoice.ATTENDED))
+        .isInstanceOf(IllegalStateException.class);
+    verify(mapper, never()).finish(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName("[APP-04] 지원을 끝낼 때 바꾼 행이 없으면 예외를 던져 되돌린다")
+  void unchangedFinishFails() {
+    givenAcceptedApplication(ApplicationStatus.ACCEPTED);
+    givenPending(TODAY);
+    when(mapper.findSchedulesByApplication(APPLICATION_ID))
+        .thenReturn(List.of(schedule(SCHEDULE_ID, TODAY, Attendance.ATTENDED)));
+    when(mapper.finish(any(), any(), any())).thenReturn(0);
+
+    assertThatThrownBy(() -> check(AttendanceChoice.ATTENDED))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Test
@@ -213,7 +241,7 @@ class ApplicationAttendanceServiceTest {
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
-    verify(mapper, never()).markAttendance(any(), any(), any(), any());
+    verify(mapper, never()).markAttendance(any(), any(), any(), any(), any());
     verify(mapper, never()).finish(any(), any(), any());
   }
 
@@ -233,6 +261,8 @@ class ApplicationAttendanceServiceTest {
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
     ReflectionTestUtils.setField(application, "status", status);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
+    when(mapper.markAttendance(any(), any(), any(), any(), any())).thenReturn(1);
+    when(mapper.finish(any(), any(), any())).thenReturn(1);
   }
 
   private static WorkSchedule schedule(long id, LocalDate date, Attendance attendance) {

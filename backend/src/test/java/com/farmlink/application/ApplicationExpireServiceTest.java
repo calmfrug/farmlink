@@ -250,7 +250,7 @@ class ApplicationExpireServiceTest extends SpyBeansIntegrationTestBase {
 
     assertThat(expired).isEmpty();
     assertThat(status(application)).isEqualTo("ACCEPTED");
-    verify(spied, never()).cancel(any(), any(), any(), any());
+    verify(spied, never()).cancel(any(), any(), any(), any(), any());
     verify(notifications).notifyEach(NotificationType.APPLICATION_EXPIRED, List.of());
     verifyNoMoreInteractions(notifications);
   }

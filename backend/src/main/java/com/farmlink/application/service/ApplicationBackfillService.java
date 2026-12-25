@@ -4,6 +4,7 @@ import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.NewSchedule;
 import com.farmlink.application.domain.WaitingApplication;
 import com.farmlink.application.mapper.ApplicationMapper;
+import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
@@ -86,7 +87,7 @@ public class ApplicationBackfillService {
     } catch (DuplicateKeyException e) {
       return false;
     }
-    mapper.accept(candidate.id(), acceptedAt);
+    LockedRows.requireOne(mapper.accept(candidate.id(), acceptedAt));
     jobService.increaseAccepted(job, workDates);
     notificationService.notify(
         candidate.applicantId(),

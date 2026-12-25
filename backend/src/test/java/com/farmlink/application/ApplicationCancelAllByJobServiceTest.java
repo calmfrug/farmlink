@@ -207,7 +207,7 @@ class ApplicationCancelAllByJobServiceTest {
     verify(mapper, times(1)).cancelLocked(List.of(11L, 13L), CanceledBy.POSTER, NOW, REASON);
     verify(mapper, times(1))
         .cancelAcceptedLocked(List.of(12L, 14L), CanceledBy.POSTER, NOW, REASON);
-    verify(mapper, never()).cancel(any(), any(), any(), any());
+    verify(mapper, never()).cancel(any(), any(), any(), any(), any());
     verify(jobService, times(1)).decreaseAcceptedByDate(any(), eq(countsOf(2)), eq(TODAY));
     verify(settlementService, times(1)).createForAll(List.of(12L, 14L));
     verify(notificationService)

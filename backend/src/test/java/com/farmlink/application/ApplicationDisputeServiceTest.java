@@ -154,6 +154,19 @@ class ApplicationDisputeServiceTest {
   }
 
   @Test
+  @DisplayName("[APP-04] (E-21) 이의가 바꾼 근무가 없으면 예외를 던지고 이의를 만들지 않는다")
+  void unchangedRowFails() {
+    givenOwned(ApplicationStatus.ACCEPTED);
+    when(mapper.findScheduleByIdForUpdate(SCHEDULE_ID))
+        .thenReturn(schedule(Attendance.NO_SHOW, CheckedBy.POSTER, checkinAt()));
+    when(mapper.markDisputed(SCHEDULE_ID)).thenReturn(0);
+
+    assertThatThrownBy(() -> service.dispute(SCHEDULE_ID, WORKER_ID, REQUEST))
+        .isInstanceOf(IllegalStateException.class);
+    verify(mapper, never()).insertDispute(any());
+  }
+
+  @Test
   @DisplayName(
       "[APP-04] 노쇼로 처리한 날 + 3일이 오늘인 근무를 작업자가 조회하면 disputable true이고, 구인자 조회와 하루 더 지난 근무는 false다")
   void disputableIsTrueOnlyForWorkerWithinDeadline() {
@@ -186,6 +199,7 @@ class ApplicationDisputeServiceTest {
     ReflectionTestUtils.setField(application, "id", APPLICATION_ID);
     ReflectionTestUtils.setField(application, "status", status);
     when(mapper.findByIdForUpdate(APPLICATION_ID)).thenReturn(application);
+    when(mapper.markDisputed(SCHEDULE_ID)).thenReturn(1);
   }
 
   private static LocalDateTime checkinAt() {
