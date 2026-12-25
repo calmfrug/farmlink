@@ -442,6 +442,34 @@ describe('구직 글 상세 /seekers/:id', () => {
     },
   );
 
+  it('[SEK-03] Given 고른 날짜 하나가 그사이 마감됨, When 제안이 409 HEADCOUNT_FULL, Then 공고를 다시 받아 그 날짜를 선택에서 빼고 남은 날짜로 다시 보낼 수 있다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(
+      detailApi({
+        sent,
+        offer: () =>
+          sent.length === 1
+            ? failure(409, 'HEADCOUNT_FULL', '모집 인원이 가득 찼어요.')()
+            : json(201, { id: 1 }),
+        jobDetail: (id) => slotted(id, sent.length === 0 ? [1, 1, 1] : [0, 1, 1]),
+      }),
+    );
+    const dialog = within(await openModal(user));
+    await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
+    expect(await dialog.findByRole('checkbox', { name: /^12\/11/ })).toBeChecked();
+
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+
+    expect(await dialog.findByText('모집 인원이 가득 찼어요.')).toBeVisible();
+    expect(dialog.getByRole('checkbox', { name: /^12\/11 .*\(마감\)/ })).not.toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12\/12/ })).toBeChecked();
+
+    await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(sent[1]?.body).toEqual({ jobPostId: 101, workDates: ['2099-12-12'] });
+  });
+
   it('[SEK-03] Given 서버 409 INVALID_STATE이고 다시 조회한 상세가 offerable false, When 제안, Then 모달 안에 서버 message가 그대로 보인다', async () => {
     const user = userEvent.setup();
     const message = '제안할 수 없는 상태예요.';

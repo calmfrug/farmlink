@@ -39,6 +39,8 @@ import { contactOf } from './applicantActions';
 import { CheckInModal } from './CheckInModal';
 import { myApplicationActions } from './myApplicationActions';
 import { ScheduleNotes } from './ScheduleNotes';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(APPLICATION_STATUS) } },
@@ -166,11 +168,7 @@ function statusNoteOf(item: ApplicationView): string | null {
 function StatusNote({ item }: { item: ApplicationView }) {
   const reason = reasonNoteOf(item);
   if (reason !== null) {
-    return (
-      <Text as="p" color="secondary">
-        {reason}
-      </Text>
-    );
+    return <Lines text={reason} color="secondary" />;
   }
   const deadline = deadlineNoteOf(item);
   if (deadline !== null) {
@@ -378,6 +376,7 @@ function ApplicationItem({
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  const note = statusNoteOf(item);
   return (
     <MobileListItem
       title={
@@ -391,7 +390,7 @@ function ApplicationItem({
         formatMonthDays(item.workDates),
         item.poster?.name,
         <Contact item={item} isDetail />,
-        statusNoteOf(item),
+        note === null ? null : <Lines text={note} type="body" size="sm" color="secondary" />,
       ]}
       actions={
         hasApplicationActions(item) ? (
@@ -544,14 +543,7 @@ export function MyApplicationsPage() {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

@@ -13,6 +13,8 @@ import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { REPORT_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema = { fields: {} };
 
@@ -36,7 +38,9 @@ function ReportRow({ item }: { item: MyReportView }) {
         <Badge {...REPORT_STATUS[item.status]} />
       </Td>
       <Td numeric>{formatDateTime(item.createdAt)}</Td>
-      <Td wrap>{item.adminComment ?? '-'}</Td>
+      <Td wrap>
+        <Lines text={item.adminComment ?? '-'} />
+      </Td>
       <Td numeric>{item.processedAt === null ? '-' : formatDateTime(item.processedAt)}</Td>
     </TableRow>
   );
@@ -80,17 +84,10 @@ function ReportList({
 }
 
 export function MyReportsPage() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

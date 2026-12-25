@@ -10,6 +10,7 @@ import { ListBusy } from '../../components/ListBusy';
 import { Modal } from '../../components/Modal';
 import { errorView } from '../../lib/errors';
 import { JobQuestionList } from './JobQuestionList';
+import { usePageChange } from '../../lib/usePageChange';
 
 const PAGE_KEY = 'qpage';
 const PAGE = /^[1-9]\d*$/;
@@ -20,17 +21,10 @@ type DeleteQuestion = {
 };
 
 export function useQuestionPage(): [number, (next: number) => void] {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const value = search.get(PAGE_KEY) ?? '';
   const page = PAGE.test(value) ? Number(value) : 1;
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set(PAGE_KEY, String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange(PAGE_KEY);
 
   return [page, changePage];
 }

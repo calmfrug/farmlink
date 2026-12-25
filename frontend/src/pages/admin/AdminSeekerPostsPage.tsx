@@ -27,6 +27,7 @@ import { UnblindButton } from '../../components/UnblindButton';
 import { formatDate } from '../../lib/date';
 import { SEEKER_POST_STATUS, isBlinded } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const ALL = '';
 
@@ -51,7 +52,7 @@ function FilterForm({
   initial: FilterValues;
   blinded: boolean;
   onSearch: (values: FilterValues) => void;
-  onBlinded: (checked: boolean) => void;
+  onBlinded: (checked: boolean, values: FilterValues) => void;
 }) {
   const [values, setValues] = useState(initial);
 
@@ -90,7 +91,7 @@ function FilterForm({
             label="신고로 가려진 구직 글만"
             htmlName="blinded"
             value={blinded}
-            onChange={onBlinded}
+            onChange={(checked) => onBlinded(checked, values)}
           />
           <Button type="submit">검색</Button>
         </HStack>
@@ -224,14 +225,7 @@ export function AdminSeekerPostsPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? request.params : new URLSearchParams();
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>
@@ -241,8 +235,8 @@ export function AdminSeekerPostsPage() {
         initial={{ keyword: query.values['keyword'] ?? '', status: query.values['status'] ?? ALL }}
         blinded={query.values['blinded'] === 'true'}
         onSearch={(values) => setSearch(changeFilters(search, values))}
-        onBlinded={(checked) =>
-          setSearch(changeFilters(search, { blinded: checked ? 'true' : null }))
+        onBlinded={(checked, values) =>
+          setSearch(changeFilters(search, { ...values, blinded: checked ? 'true' : null }))
         }
       />
       <PostList params={Object.fromEntries(params)} page={query.page} onPage={changePage} />

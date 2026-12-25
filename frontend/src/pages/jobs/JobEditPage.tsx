@@ -26,7 +26,7 @@ import { errorView } from '../../lib/errors';
 import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
-import { photoErrors } from '../../lib/validation';
+import { photoErrors, withoutSeparators } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
   JOB_EDIT_FORM_RULES,
@@ -114,8 +114,9 @@ function changedFields(
   if (values.headcount !== initial.headcount) {
     body.headcount = Number(values.headcount);
   }
-  if (values.dailyWage !== initial.dailyWage) {
-    body.dailyWage = Number(values.dailyWage);
+  const dailyWage = withoutSeparators(values.dailyWage);
+  if (dailyWage !== initial.dailyWage) {
+    body.dailyWage = Number(dailyWage);
   }
   if (
     values.latitude !== null &&

@@ -8,7 +8,7 @@ import {
 } from '@astryxdesign/core/Table';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
-import type { ReactNode } from 'react';
+import { Children, type ReactNode } from 'react';
 
 const WRAP_MIN_WIDTH = 160;
 
@@ -21,6 +21,9 @@ function columnOf(column: TableColumn): { label: string; align: 'end' | undefine
 type TableProps = { columns: readonly TableColumn[]; children: ReactNode };
 
 export function Table({ columns, children }: TableProps) {
+  if (Children.count(children) === 0) {
+    return null;
+  }
   return (
     <Text as="div" textWrap="nowrap">
       <AstryxTable>

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -96,11 +96,7 @@ export function useCreateReview(applicationId: number) {
   const result = useActionResult('평가를 저장했어요', 'form');
   return useMutation({
     mutationFn: (body: ReviewRequest) =>
-      api<unknown>(`/api/applications/${applicationId}/reviews`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      api<unknown>(`/api/applications/${applicationId}/reviews`, jsonRequest('POST', body)),
     onSuccess: () => {
       void result.succeeded(REVIEW_KEYS);
     },

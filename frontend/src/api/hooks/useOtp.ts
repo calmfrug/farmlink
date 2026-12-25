@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ApiError, api } from '../client';
+import { ApiError, api, jsonRequest } from '../client';
 import { meQueryKey } from '../queryClient';
 import type { components } from '../schema';
 
@@ -22,11 +22,7 @@ export function useConfirmOtp() {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (body: OtpConfirmRequest) =>
-      api<null>('/api/admin/otp/confirm', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      api<null>('/api/admin/otp/confirm', jsonRequest('POST', body)),
     onSuccess: () => client.invalidateQueries({ queryKey: meQueryKey }),
     onError: (error) => {
       if (error instanceof ApiError && error.code === 'INVALID_STATE') {

@@ -6,7 +6,7 @@ import type { ReactNode } from 'react';
 import type { JobQuestion } from '../../api/hooks/useJobQuestions';
 import { EmptyState } from '../../components/EmptyState';
 import { formatDateTime } from '../../lib/date';
-import { Lines } from './JobInfo';
+import { Lines } from '../../components/Lines';
 
 type JobQuestionListProps = {
   items: readonly JobQuestion[];

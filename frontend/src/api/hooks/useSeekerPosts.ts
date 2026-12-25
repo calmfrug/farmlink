@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useCursorQuery, withCursor } from '../cursorQuery';
 import { useListQuery } from '../listQuery';
+import { jobDetailQueryKey } from './useJobs';
 
 export type SeekerPostDetail = components['schemas']['SeekerPostDetail'];
 export type SeekerPostSummary = components['schemas']['SeekerPostSummary'];
@@ -23,10 +24,6 @@ const MY_JOBS_KEY = ['jobs', 'mine'] as const;
 
 function detailKey(id: number) {
   return ['seekerPosts', 'detail', id] as const;
-}
-
-function jsonRequest(method: 'POST' | 'PATCH', body: SeekerPostRequest | SeekerPostUpdateRequest) {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 function useInvalidate() {
@@ -68,15 +65,11 @@ export function useOfferMutation(
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: components['schemas']['JobOfferRequest']) =>
-      api<unknown>(path, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      api<unknown>(path, jsonRequest('POST', body)),
     onSuccess: () => result.succeeded(successKeys),
-    onError: async (error) => {
+    onError: async (error, { jobPostId }) => {
       if (refreshesData(error)) {
-        await invalidate(staleKeys);
+        await invalidate([...staleKeys, jobDetailQueryKey(jobPostId)]);
       }
     },
   });

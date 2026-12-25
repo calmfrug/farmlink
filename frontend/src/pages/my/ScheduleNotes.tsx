@@ -3,6 +3,7 @@ import { Text } from '@astryxdesign/core/Text';
 import { Badge } from '../../components/Badge';
 import { formatTime } from '../../lib/date';
 import { CHECKED_BY, CHECKIN_TYPE, DISPUTE_STATUS } from '../../lib/labels';
+import { Lines } from '../../components/Lines';
 
 function checkinText(schedule: ScheduleView): string | null {
   if (schedule.checkinAt == null) {
@@ -31,7 +32,7 @@ export function ScheduleNotes({
       {dispute != null && !(hideReceived && dispute.status === 'RECEIVED') && (
         <Badge {...DISPUTE_STATUS[dispute.status]} />
       )}
-      {dispute?.adminComment != null && <Text color="secondary">{dispute.adminComment}</Text>}
+      {dispute?.adminComment != null && <Lines text={dispute.adminComment} color="secondary" />}
     </>
   );
 }

@@ -70,8 +70,18 @@ function JobOption({
   const detail = useJobDetail(job.id);
   const slots = detail.data?.dateSlots;
   useEffect(() => {
-    if (selected && slots !== undefined && workDates === null) {
+    if (!selected || slots === undefined) {
+      return;
+    }
+    if (workDates === null) {
       onDates(initialDates(slots, availableDates));
+      return;
+    }
+    const open = workDates.filter((date) =>
+      slots.some((slot) => slot.workDate === date && slot.remaining > 0),
+    );
+    if (open.length < workDates.length) {
+      onDates(open);
     }
   }, [selected, slots, workDates, availableDates, onDates]);
   const jobDates = detail.data?.workDates ?? [];

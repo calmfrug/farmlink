@@ -25,6 +25,7 @@ import { Table, Td } from '../../components/Table';
 import { formatDateTime } from '../../lib/date';
 import { PUSH_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const DEFAULT_STATUS = 'FAILED';
 const SCHEMA: ListSchema = {
@@ -72,8 +73,7 @@ function SummaryCard({ label, value }: { label: string; value: number }) {
   );
 }
 
-function PushSummary() {
-  const summary = usePushSummary();
+function PushSummary({ summary }: { summary: ReturnType<typeof usePushSummary> }) {
   return (
     <QueryArea query={summary} rows={1}>
       {(data) => (
@@ -134,14 +134,16 @@ function PushRow({ item, onRetry }: { item: OutboxItem; onRetry: () => void }) {
 
 function PushList({
   params,
+  sending,
   page,
   onPage,
 }: {
   params: Readonly<Record<string, string>>;
+  sending: boolean;
   page: number;
   onPage: (page: number) => void;
 }) {
-  const list = usePushList(params);
+  const list = usePushList(params, sending);
   const [retrying, setRetrying] = useState<OutboxItem | null>(null);
   return (
     <>
@@ -193,6 +195,7 @@ function PushListView({
 export function AdminPushPage() {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
+  const summary = usePushSummary();
   const status = statusOf(search, query.values.status);
   const request = toApiRequest(
     { page: query.page, values: status === '' ? {} : { status } },
@@ -208,22 +211,17 @@ export function AdminPushPage() {
     });
   }
 
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>
       <PageHeader title="외부 알림 발송 현황" />
-      <PushSummary />
+      <PushSummary summary={summary} />
       <FilterChips label="상태" options={STATUS_OPTIONS} value={status} onChange={changeStatus} />
       {request.kind === 'ready' && (
         <PushList
           params={Object.fromEntries(request.params)}
+          sending={(summary.data?.pending ?? 0) > 0}
           page={query.page}
           onPage={changePage}
         />

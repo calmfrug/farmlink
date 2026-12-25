@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import type { ApplicationStatus } from './useJobs';
@@ -91,11 +91,10 @@ export function useMarkAttendance(applicationId: number) {
   return useMutation({
     mutationFn: async ({ scheduleId, attendance }: MarkAttendance) =>
       parseOutcome(
-        await api<AttendanceResultResponse>(`/api/schedules/${scheduleId}/attendance`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ attendance }),
-        }),
+        await api<AttendanceResultResponse>(
+          `/api/schedules/${scheduleId}/attendance`,
+          jsonRequest('PATCH', { attendance }),
+        ),
       ),
     onSuccess: ({ schedule }, { attendance }) => {
       client.setQueryData<ScheduleView[]>(schedulesKey(applicationId), (rows) =>
@@ -111,13 +110,7 @@ export type CheckIn = { scheduleId: number; code?: string };
 export type Dispute = { scheduleId: number; reason: string };
 
 function postJson(body: object | undefined): RequestInit {
-  return body === undefined
-    ? { method: 'POST' }
-    : {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      };
+  return body === undefined ? { method: 'POST' } : jsonRequest('POST', body);
 }
 
 export function useCheckIn(applicationId: number) {

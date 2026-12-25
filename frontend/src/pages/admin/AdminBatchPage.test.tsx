@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -155,6 +155,33 @@ describe('관리자 배치', () => {
     expect(keys).toContainEqual(['admin', 'stats']);
     await waitFor(() => expect(listRequests(fetchMock)).toHaveLength(2));
     expect(queryAnyDialog()).toBeNull();
+  });
+
+  it('[BAT-01] Given 실행 중인 배치, When 10초마다 시간이 지남, Then 저절로 다시 조회해 완료로 바뀌고 그 뒤에는 조회하지 않는다', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    let calls = 0;
+    const { fetchMock } = enter(({ method, url }) => {
+      if (method !== 'GET' || !url.startsWith('/api/admin/batch/executions?')) {
+        return undefined;
+      }
+      calls += 1;
+      return Promise.resolve(
+        json(200, page([calls === 1 ? RUNNING : { ...DONE, id: RUNNING.id }])),
+      );
+    });
+    const row = within(await screen.findByRole('row', { name: /^42/ }));
+    expect(row.getAllByText('실행 중')).toHaveLength(2);
+
+    act(() => {
+      vi.advanceTimersByTime(10_000);
+    });
+
+    await waitFor(() => expect(screen.queryByText('실행 중')).toBeNull());
+    expect(screen.getAllByText('완료').length).toBeGreaterThan(0);
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(listRequests(fetchMock)).toHaveLength(2);
   });
 
   it('[BAT-01] Given 실행이 409 INVALID_STATE, When 확인, Then INVALID_STATE 토스트다 (실행 중인 배치)', async () => {

@@ -20,6 +20,8 @@ import { formatDateTime, todayKst } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { GRADE_CHANGE_TYPE, gradeLabel } from '../../lib/labels';
 import { parseListQuery, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const HISTORY_LIST: ListSchema = { fields: {} };
 const HISTORY_COLUMNS = ['변경 일시', '등급 변경', '구분', '사유'] as const;
@@ -32,7 +34,9 @@ function HistoryRow({ item }: { item: GradeHistoryItem }) {
         {gradeLabel(item.beforeGrade)} → {gradeLabel(item.afterGrade)}
       </Td>
       <Td>{item.changeType === undefined ? '-' : GRADE_CHANGE_TYPE[item.changeType]}</Td>
-      <Td wrap>{item.reason ?? '-'}</Td>
+      <Td wrap>
+        <Lines text={item.reason ?? '-'} />
+      </Td>
     </TableRow>
   );
 }
@@ -103,17 +107,10 @@ function GradeProgressArea() {
 }
 
 function GradeHistory() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const { page } = parseListQuery(search, HISTORY_LIST);
   const history = useGradeHistory({ page: page - 1 });
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <QueryArea query={history}>

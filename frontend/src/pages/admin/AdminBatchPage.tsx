@@ -27,6 +27,7 @@ import { BATCH_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
 import { required, targetDateRule, type Rules } from '../../lib/validation';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = { fields: {} };
 const COLUMNS = ['ID', '기준일', '상태', '시작', '종료', '단계'] as const;
@@ -184,17 +185,10 @@ function RunForm() {
 }
 
 export function AdminBatchPage() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

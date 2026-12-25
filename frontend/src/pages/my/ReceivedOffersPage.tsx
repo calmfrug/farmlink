@@ -28,6 +28,8 @@ import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating, formatWon, ratingDetail } from '../../lib/format';
 import { OFFER_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(OFFER_STATUS) } },
@@ -151,7 +153,9 @@ function OfferRow({ item, onAction }: { item: JobOffer; onAction: (pending: Pend
         </VStack>
       </Td>
       <Td align="end">{formatWon(job.dailyWage)}</Td>
-      <Td wrap>{item.message ?? '-'}</Td>
+      <Td wrap>
+        <Lines text={item.message ?? '-'} />
+      </Td>
       <Td>
         <Badge {...OFFER_STATUS[item.status]} />
       </Td>
@@ -190,7 +194,9 @@ function OfferItem({ item, onAction }: { item: JobOffer; onAction: (pending: Pen
           </HStack>
         ),
         ratingDetail(poster?.avgRating),
-        item.message,
+        item.message == null ? null : (
+          <Lines text={item.message} type="body" size="sm" color="secondary" />
+        ),
       ]}
       actions={
         item.status === 'OFFERED' || item.status === 'ACCEPTED' ? (
@@ -257,14 +263,7 @@ export function ReceivedOffersPage() {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

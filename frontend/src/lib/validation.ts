@@ -99,10 +99,17 @@ export function isNonNegativeInt(value: string): boolean {
 export const optionalNonNegativeIntRule: Rule<string> = (value) =>
   value === '' || isNonNegativeInt(value) ? null : '0 이상의 숫자만 입력하세요.';
 
-export const minWageRule: Rule<string> = optionalNonNegativeIntRule;
+export function withoutSeparators(amount: string): string {
+  return amount.replace(/[,\s]/g, '');
+}
+
+export const minWageRule: Rule<string> = (value) =>
+  optionalNonNegativeIntRule(withoutSeparators(value));
 
 export const maxWageRule: Rule<string> = (value) =>
-  value === '' || isNonNegativeInt(value) ? null : '희망 일당은 0 이상으로 입력해 주세요.';
+  optionalNonNegativeIntRule(withoutSeparators(value)) === null
+    ? null
+    : '희망 일당은 0 이상으로 입력해 주세요.';
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
@@ -162,8 +169,14 @@ export const headcountRule: Rule<string> = (value) =>
     ? null
     : fill('모집 인원은 {HEADCOUNT_MIN}~{HEADCOUNT_MAX}명으로 입력하세요.');
 
+function isWage(value: string): boolean {
+  return (
+    intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
+  );
+}
+
 export const dailyWageRule: Rule<string> = (value) =>
-  intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
+  isWage(withoutSeparators(value))
     ? null
     : fill('일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력하세요.');
 
@@ -182,7 +195,7 @@ export const locationRule: Rule<number | null> = (value) =>
   value === null ? LOCATION_REQUIRED_MESSAGE : null;
 
 export const desiredWageRule: Rule<string> = (value) =>
-  intInRange(value, LIMITS.WAGE_MIN, LIMITS.WAGE_MAX) && Number(value) % LIMITS.WAGE_UNIT === 0
+  isWage(withoutSeparators(value))
     ? null
     : fill('희망 일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력해 주세요.');
 

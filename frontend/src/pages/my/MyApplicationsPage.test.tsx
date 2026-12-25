@@ -1122,6 +1122,21 @@ describe('내 지원 /my/applications 좁은 화면', () => {
     );
   });
 
+  it.each([true, false])(
+    '[APP-01] Given 두 줄로 쓴 거절 사유, When 좁은 화면이 %s, Then 줄마다 나뉘어 보인다',
+    async (narrow) => {
+      stubScreen(narrow);
+      enter(
+        myApi({
+          items: [{ ...APPLIED, status: 'REJECTED', rejectReason: '인원이 찼어요.\n다음에 봬요.' }],
+        }),
+      );
+
+      expect(await screen.findByText('인원이 찼어요.')).toBeVisible();
+      expect(screen.getByText('다음에 봬요.')).toBeVisible();
+    },
+  );
+
   it('[APP-01] Given 좁은 화면 거절된 지원, When 항목을 그림, Then 처리할 수 없어 버튼이 없다', async () => {
     stubScreen(true);
     enter(

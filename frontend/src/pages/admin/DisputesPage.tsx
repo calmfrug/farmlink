@@ -17,6 +17,7 @@ import { Table, Td } from '../../components/Table';
 import { formatDate, formatDateTime } from '../../lib/date';
 import { DISPUTE_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const COLUMNS = ['번호', '공고', '작업일', '작업자', '구인자', '상태', '접수일시'] as const;
 const DEFAULT_STATUS = 'RECEIVED';
@@ -132,13 +133,7 @@ export function DisputesPage() {
     });
   }
 
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

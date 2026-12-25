@@ -246,6 +246,17 @@ describe('작업자 찾기 /seekers', () => {
     expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription('원 이하');
   });
 
+  it('[SEK-02] Given 희망 일당에 쉼표를 넣음, When 검색, Then 쉼표를 지운 값이 URL에 쓰인다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers');
+    await card(FIRST.title);
+
+    await user.type(screen.getByLabelText('희망 일당'), '100,000');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/seekers?maxWage=100000'));
+  });
+
   it('[SEK-02] Given 희망 일당이 음수, When 검색, Then 5절 maxWage 문구가 보이고 URL이 바뀌지 않는다', async () => {
     const user = userEvent.setup();
     enter('/seekers');

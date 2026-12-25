@@ -3,7 +3,7 @@ import { api } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
-import { useListQuery } from '../listQuery';
+import { RUNNING_REFETCH_MS, useListQuery } from '../listQuery';
 
 type OutboxItemResponse = components['schemas']['OutboxItem'];
 type OutboxPageResponse = components['schemas']['PageResponseOutboxItem'];
@@ -18,10 +18,11 @@ export function usePushSummary() {
   return useQuery({
     queryKey: [...PUSH_KEY, 'summary'],
     queryFn: () => api<OutboxSummaryResponse>('/api/admin/push-outbox/summary'),
+    refetchInterval: ({ state }) => ((state.data?.pending ?? 0) > 0 ? RUNNING_REFETCH_MS : false),
   });
 }
 
-export function usePushList(params: AdminListParams) {
+export function usePushList(params: AdminListParams, sending: boolean) {
   return useListQuery({
     queryKey: [...PUSH_KEY, 'list', params],
     queryFn: async () => {
@@ -30,6 +31,10 @@ export function usePushList(params: AdminListParams) {
       );
       return pageOf(body, (item) => item);
     },
+    refetchInterval: ({ state }) =>
+      sending || state.data?.content.some((item) => item.status === 'PENDING') === true
+        ? RUNNING_REFETCH_MS
+        : false,
   });
 }
 

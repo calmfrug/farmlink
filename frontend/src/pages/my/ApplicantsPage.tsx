@@ -47,6 +47,7 @@ import { JobNotFound } from '../jobs/JobNotFound';
 import { applicantActions, contactOf } from './applicantActions';
 import { SentOffersTab } from './SentOffersTab';
 import { isEntityId } from '../../lib/ids';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -484,14 +485,7 @@ function Applicants({ job }: { job: JobDetail }) {
   const offersTab = search.get('tab') === 'offers';
   const headcount = job.headcount ?? 0;
   const panelId = useId();
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <>

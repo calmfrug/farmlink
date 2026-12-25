@@ -39,7 +39,7 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
-import { dateRangeRule, maxWageRule, type Rules } from '../../lib/validation';
+import { dateRangeRule, maxWageRule, withoutSeparators, type Rules } from '../../lib/validation';
 import { useScrollRestore } from '../../lib/useScrollRestore';
 
 const SEARCH_SCOPES = [
@@ -91,7 +91,12 @@ const FILTER_RULES: Rules<FilterValues> = { maxWage: [maxWageRule] };
 function queryChangesOf(values: FilterValues): Record<string, string> {
   const keyword = values.keyword.trim();
   const scoped = keyword !== '' && values.searchType !== 'all';
-  return { ...values, keyword, searchType: scoped ? values.searchType : '' };
+  return {
+    ...values,
+    keyword,
+    searchType: scoped ? values.searchType : '',
+    maxWage: withoutSeparators(values.maxWage),
+  };
 }
 
 function useCodeFilters(): CodeFilters {
