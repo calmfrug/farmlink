@@ -286,11 +286,13 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[APP-01] 수락 전 APPLIED 취소, 작업자의 취소, 다른 공고의 수락 취소는 세지 않아 구인자의 수락 취소가 200이다")
+  @DisplayName(
+      "[APP-01] 구인자의 수락 취소 2건에 더해 수락 전 APPLIED 취소, 작업자의 취소, 다른 공고의 수락 취소가 있어도 세지 않아 구인자의 수락 취소가 200이다")
   void onlyPosterAcceptCancelsOfThisJobAreCounted() throws Exception {
     long jobId = openJob(today.plusDays(2));
     long otherJobId = openJob(today.plusDays(3));
     posterCanceledAccepted(otherJobId, 3, KST_NOW.minusDays(1));
+    posterCanceledAccepted(jobId, 2, KST_NOW.minusDays(1));
     long applied = canceledApplication(jobId, "POSTER", null, KST_NOW.minusDays(1));
     long byWorker =
         canceledApplication(jobId, "APPLICANT", KST_NOW.minusDays(2), KST_NOW.minusDays(1));
@@ -312,6 +314,37 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
     cancel(applicationId, worker, null).andExpect(status().isOk());
 
     assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-01] 최근 7일 안에 구인자가 수락을 3번 취소한 공고에서도 구인자는 APPLIED 지원을 취소할 수 있다")
+  void posterAppliedCancelIsNotLimited() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 3, KST_NOW.minusDays(1));
+    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "APPLIED");
+
+    cancel(applicationId, poster, null).andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-01] 최근 7일 안에 구인자가 수락을 3번 취소한 공고도 공고 취소는 되고 ACCEPTED 지원이 CANCELED가 된다")
+  void jobCancelIsNotLimited() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 3, KST_NOW.minusDays(1));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    mockMvc
+        .perform(
+            withToken(post("/api/jobs/{id}/cancel", jobId))
+                .session(poster)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"비가 와서 취소합니다.\"}"))
+        .andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+    assertThat(jobRow(jobId)).containsEntry("status", "CANCELED");
   }
 
   private void posterCanceledAccepted(long jobId, int count, LocalDateTime canceledAt) {
