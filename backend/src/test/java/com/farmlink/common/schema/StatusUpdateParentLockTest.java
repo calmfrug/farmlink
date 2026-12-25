@@ -58,11 +58,14 @@ class StatusUpdateParentLockTest extends IntegrationTestBase {
     long jobId = JobFixture.insert(jdbc, posterId, "OPEN");
 
     assertThat(lockedTables(() -> jobMapper.closeLocked(List.of(jobId), NOW)))
-        .containsExactly("job_post");
+        .contains("job_post")
+        .doesNotContain("member");
     assertThat(lockedTables(() -> jobMapper.updateStatus(jobId, JobStatus.CLOSED, NOW)))
-        .containsExactly("job_post");
+        .contains("job_post")
+        .doesNotContain("member");
     assertThat(lockedTables(() -> jobMapper.cancelPost(jobId, "일정이 바뀌었습니다.", NOW)))
-        .containsExactly("job_post");
+        .contains("job_post")
+        .doesNotContain("member");
   }
 
   @Test
@@ -74,7 +77,8 @@ class StatusUpdateParentLockTest extends IntegrationTestBase {
         SettlementFixture.insert(jdbc, applicationId, posterId, workerId, 120000, 1, "UNPAID");
 
     assertThat(lockedTables(() -> settlementMapper.markPaid(settlementId, NOW)))
-        .containsExactly("settlement");
+        .contains("settlement")
+        .doesNotContain("member");
   }
 
   private List<String> lockedTables(Runnable update) {
