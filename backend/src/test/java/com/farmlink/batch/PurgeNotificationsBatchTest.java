@@ -12,6 +12,7 @@ import com.farmlink.support.BatchFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.Instant;
@@ -36,6 +37,7 @@ import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -55,6 +57,9 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired DataSource dataSource;
+
+  private final JdbcTemplate root =
+      new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "root", dbPassword()));
 
   private long memberId;
 
@@ -248,6 +253,73 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
         .containsExactly("PURGE_NOTIFICATIONS");
     assertThat(step(restarted.getId())).containsEntry("WRITE_COUNT", 1_500L);
     assertThat(ids("notification")).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] [NOT-01] 회원의 모두 읽음이 보관 기간이 지난 안 읽은 알림과 남길 알림 사이에서 기다리는 동안 지우는 묶음이 돌아도 교착하지 않고 둘 다 끝난다")
+  void markAllReadAndPurgeDoNotDeadlock() throws Exception {
+    jdbc.update(
+        "INSERT /*+ SET_VAR(cte_max_recursion_depth = 300) */ INTO notification"
+            + " (member_id, type, message, read_at, created_at)"
+            + " WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 300)"
+            + " SELECT ?, 'GRADE_UP', '읽은 알림', ?, ? FROM seq",
+        memberId,
+        NOTIFICATION_KEPT.plusDays(1),
+        NOTIFICATION_KEPT);
+    long newerExpired = notification(NOTIFICATION_EXPIRED);
+    long kept = notification(NOTIFICATION_KEPT);
+    long olderExpired = notification(NOTIFICATION_EXPIRED.minusDays(30));
+    jdbc.queryForList("ANALYZE TABLE notification");
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try (Connection holder = DriverManager.getConnection(jdbcUrl(), dbUsername(), dbPassword())) {
+      holder.setAutoCommit(false);
+      try (Statement statement = holder.createStatement()) {
+        statement.executeQuery("SELECT id FROM notification WHERE id = " + kept + " FOR UPDATE");
+      }
+      Future<?> markAll = executor.submit(() -> notificationService.markAllRead(memberId));
+      awaitLockWaits(1);
+      Future<Integer> purge =
+          executor.submit(() ->
+              new TransactionTemplate(transactionManager)
+                  .execute(status -> notificationService.purgeExpired(TARGET, 1_000)));
+      awaitDoneOrLockWaits(purge, 2);
+      holder.rollback();
+
+      markAll.get(10, TimeUnit.SECONDS);
+      assertThat(purge.get(10, TimeUnit.SECONDS)).isEqualTo(2);
+    } finally {
+      executor.shutdownNow();
+    }
+    assertThat(ids("notification"))
+        .hasSize(301)
+        .contains(kept)
+        .doesNotContain(newerExpired, olderExpired);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT read_at IS NOT NULL FROM notification WHERE id = ?", Boolean.class, kept))
+        .isTrue();
+  }
+
+  private void awaitLockWaits(int count) throws InterruptedException {
+    long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (lockWaits() < count) {
+      assertThat(System.nanoTime()).isLessThan(until);
+      Thread.sleep(20);
+    }
+  }
+
+  private void awaitDoneOrLockWaits(Future<?> task, int count) throws InterruptedException {
+    long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+    while (!task.isDone() && lockWaits() < count) {
+      assertThat(System.nanoTime()).isLessThan(until);
+      Thread.sleep(20);
+    }
+  }
+
+  private int lockWaits() {
+    return root.queryForObject(
+        "SELECT COUNT(*) FROM performance_schema.data_lock_waits", Integer.class);
   }
 
   private static void await(CountDownLatch latch) {

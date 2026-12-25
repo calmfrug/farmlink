@@ -181,22 +181,23 @@ public class NotificationService {
 
   @Transactional(readOnly = true)
   public PageResponse<NotificationItem> list(Long memberId, PageRequest page) {
+    LocalDateTime visibleFrom = visibleFrom();
     List<NotificationItem> content =
-        mapper.findByMember(memberId, page.size(), page.offset()).stream()
+        mapper.findByMember(memberId, visibleFrom, page.size(), page.offset()).stream()
             .map(NotificationService::toItem)
             .toList();
-    return PageResponse.of(content, page, () -> mapper.countByMember(memberId));
+    return PageResponse.of(content, page, () -> mapper.countByMember(memberId, visibleFrom));
   }
 
   @Transactional(readOnly = true)
   public UnreadCount countUnread(Long memberId) {
-    return new UnreadCount(mapper.countUnread(memberId));
+    return new UnreadCount(mapper.countUnread(memberId, visibleFrom()));
   }
 
   @Transactional
   public NotificationItem markRead(Long notificationId, Long memberId) {
     NotificationRow row = mapper.findById(notificationId);
-    if (row == null) {
+    if (row == null || row.createdAt().isBefore(visibleFrom())) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (!row.memberId().equals(memberId)) {
@@ -211,7 +212,10 @@ public class NotificationService {
 
   @Transactional
   public void markAllRead(Long memberId) {
-    mapper.markAllRead(memberId, now());
+    List<Long> ids = mapper.findUnreadIds(memberId, visibleFrom());
+    if (!ids.isEmpty()) {
+      mapper.markReadByIds(ids, now());
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
@@ -232,6 +236,10 @@ public class NotificationService {
         mapper.findIdsCreatedBefore(
             keptFrom(targetDate, NOTIFICATION_RETENTION_DAYS), limit - outboxIds.size());
     return deleted + (ids.isEmpty() ? 0 : mapper.deleteByIds(ids));
+  }
+
+  private LocalDateTime visibleFrom() {
+    return keptFrom(LocalDate.now(clock).minusDays(1), NOTIFICATION_RETENTION_DAYS);
   }
 
   private static LocalDateTime keptFrom(LocalDate targetDate, int retentionDays) {
