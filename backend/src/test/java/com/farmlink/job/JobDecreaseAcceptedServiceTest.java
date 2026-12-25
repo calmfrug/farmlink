@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
@@ -85,6 +86,22 @@ class JobDecreaseAcceptedServiceTest {
 
     verify(mapper).addAccepted(JOB_ID, DATES, -1);
     verify(mapper, never()).updateStatus(any(), any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-05] 여러 지원의 수락 인원을 날짜별 건수로 받으면 건수가 같은 날짜를 한 문장으로 줄이고, 첫 작업일 전인 CLOSED 공고는 OPEN이 된다")
+  void decreasesByCountPerDate() {
+    LocalDate third = LocalDate.of(2031, 4, 4);
+
+    service.decreaseAcceptedByDate(
+        post(JobStatus.CLOSED, TODAY.plusDays(1)),
+        Map.of(DATES.get(0), 2L, DATES.get(1), 2L, third, 1L),
+        TODAY);
+
+    verify(mapper).addAccepted(JOB_ID, DATES, -2);
+    verify(mapper).addAccepted(JOB_ID, List.of(third), -1);
+    verify(mapper).updateStatus(JOB_ID, JobStatus.OPEN, NOW);
   }
 
   private static JobPost post(JobStatus status, LocalDate firstWorkDate) {

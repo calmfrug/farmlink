@@ -17,6 +17,7 @@ import com.farmlink.application.domain.ExpirableApplication;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
+import com.farmlink.application.domain.PendingSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WaitingApplication;
@@ -335,10 +336,10 @@ public class ApplicationService {
     memberService.lockForShare(memberIds);
     List<JobApplication> locked = mapper.findActiveByJobForUpdate(jobId);
     List<Long> appliedIds = new ArrayList<>();
-    List<JobApplication> accepted = new ArrayList<>();
+    List<Long> acceptedIds = new ArrayList<>();
     for (JobApplication application : locked) {
       if (application.getStatus() == ApplicationStatus.ACCEPTED) {
-        accepted.add(application);
+        acceptedIds.add(application.getId());
       } else {
         appliedIds.add(application.getId());
       }
@@ -348,18 +349,22 @@ public class ApplicationService {
       LockedRows.requireAll(appliedIds, updated);
     }
     Set<Long> keptIds = new HashSet<>();
-    for (JobApplication application : accepted) {
-      if (keepDisputed
-          && disputeBlocks(
-              mapper.findSchedulesByApplication(application.getId()),
-              job.getLastWorkDate(),
-              CanceledBy.POSTER,
-              canceledAt.toLocalDate())) {
-        keptIds.add(application.getId());
-        continue;
+    if (!acceptedIds.isEmpty()) {
+      LocalDate today = canceledAt.toLocalDate();
+      Set<Long> blockedIds = findDisputeBlocked(acceptedIds, job.getLastWorkDate(), today);
+      if (!keepDisputed && !blockedIds.isEmpty()) {
+        throw new BusinessException(ErrorCode.INVALID_STATE);
       }
-      cancelAccepted(
-          application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
+      keptIds.addAll(blockedIds);
+      List<Long> canceledIds = acceptedIds.stream().filter(id -> !keptIds.contains(id)).toList();
+      if (!canceledIds.isEmpty()) {
+        settlePendingSchedules(canceledIds, today, canceledAt);
+        int updated =
+            mapper.cancelAcceptedLocked(canceledIds, CanceledBy.POSTER, canceledAt, reason);
+        LockedRows.requireAll(canceledIds, updated);
+        jobService.decreaseAcceptedByDate(job, countByWorkDate(canceledIds), today);
+        settlementService.createForAll(canceledIds);
+      }
     }
     List<Long> workerIds =
         locked.stream()
@@ -374,6 +379,48 @@ public class ApplicationService {
             .toList();
     notificationService.notifyAll(
         keptWorkerIds, NotificationType.JOB_HIDDEN_TO_WORKER, jobId, job.getTitle());
+  }
+
+  private Set<Long> findDisputeBlocked(
+      List<Long> applicationIds, LocalDate lastWorkDate, LocalDate today) {
+    return mapper.findSchedulesByApplications(applicationIds).stream()
+        .collect(Collectors.groupingBy(WorkSchedule::applicationId))
+        .entrySet()
+        .stream()
+        .filter(entry -> disputeBlocks(entry.getValue(), lastWorkDate, CanceledBy.POSTER, today))
+        .map(Map.Entry::getKey)
+        .collect(Collectors.toSet());
+  }
+
+  private void settlePendingSchedules(
+      List<Long> applicationIds, LocalDate today, LocalDateTime now) {
+    List<Long> pendingIds = mapper.findPendingScheduleIdsByApplications(applicationIds);
+    if (pendingIds.isEmpty()) {
+      return;
+    }
+    Map<Boolean, List<Long>> idsByAttended =
+        mapper.findPendingSchedulesForUpdate(pendingIds).stream()
+            .collect(
+                Collectors.partitioningBy(
+                    schedule -> schedule.attendedBefore(today),
+                    Collectors.mapping(PendingSchedule::id, Collectors.toList())));
+    List<Long> attendedIds = idsByAttended.get(true);
+    if (!attendedIds.isEmpty()) {
+      int updated = mapper.attendLocked(attendedIds, now);
+      LockedRows.requireAll(attendedIds, updated);
+    }
+    List<Long> deletedIds = idsByAttended.get(false);
+    if (!deletedIds.isEmpty()) {
+      int deleted = mapper.deletePendingByIds(deletedIds);
+      LockedRows.requireAll(deletedIds, deleted);
+    }
+  }
+
+  private Map<LocalDate, Long> countByWorkDate(List<Long> applicationIds) {
+    return mapper.findDatesByApplications(applicationIds).stream()
+        .collect(
+            Collectors.groupingBy(
+                ApplicationDateRow::workDate, TreeMap::new, Collectors.counting()));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

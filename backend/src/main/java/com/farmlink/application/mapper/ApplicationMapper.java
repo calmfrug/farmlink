@@ -16,6 +16,7 @@ import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.LatestApplicationRow;
 import com.farmlink.application.domain.NewDispute;
 import com.farmlink.application.domain.NewSchedule;
+import com.farmlink.application.domain.PendingSchedule;
 import com.farmlink.application.domain.ScheduleDisputeRow;
 import com.farmlink.application.domain.ScheduleOwner;
 import com.farmlink.application.domain.WaitingApplication;
@@ -80,6 +81,12 @@ public interface ApplicationMapper {
       @Param("canceledAt") LocalDateTime canceledAt,
       @Param("reason") String reason);
 
+  int cancelAcceptedLocked(
+      @Param("ids") Collection<Long> ids,
+      @Param("canceledBy") CanceledBy canceledBy,
+      @Param("canceledAt") LocalDateTime canceledAt,
+      @Param("reason") String reason);
+
   void reject(
       @Param("id") Long id,
       @Param("decidedAt") LocalDateTime decidedAt,
@@ -103,6 +110,10 @@ public interface ApplicationMapper {
       @Param("applicationIds") Collection<Long> applicationIds);
 
   List<Long> lockPendingSchedulesForUpdate(@Param("ids") Collection<Long> ids);
+
+  List<PendingSchedule> findPendingSchedulesForUpdate(@Param("ids") Collection<Long> ids);
+
+  int deletePendingByIds(@Param("ids") Collection<Long> ids);
 
   int attendLocked(@Param("ids") Collection<Long> ids, @Param("checkedAt") LocalDateTime checkedAt);
 

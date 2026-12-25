@@ -33,6 +33,8 @@ import java.util.Collections;
 import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class ExcelExportServiceTest {
 
@@ -44,7 +46,11 @@ class ExcelExportServiceTest {
   private final AdminAccessLogService accessLogService = mock(AdminAccessLogService.class);
   private final ExcelExportService service =
       new ExcelExportService(
-          memberAdminService, settlementService, adminStatsService, accessLogService);
+          memberAdminService,
+          settlementService,
+          adminStatsService,
+          accessLogService,
+          new TransactionTemplate(mock(PlatformTransactionManager.class)));
 
   @Test
   @DisplayName("회원 조회가 한도 + 1건을 돌려주면 TOO_MANY_ROWS이고 아무것도 쓰지 않으며 기록하지 않는다")

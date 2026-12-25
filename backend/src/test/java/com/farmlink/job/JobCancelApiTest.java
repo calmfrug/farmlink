@@ -146,6 +146,48 @@ class JobCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[JOB-05] (E-16) 고른 날짜와 출근이 다른 ACCEPTED 지원 3건을 한 번에 취소하면 날짜별 수락 인원이 0이 되고, 지난 근무와 코드로 출근한 오늘 근무는 ATTENDED로 남으며, 출근이 있는 지원만 정산이 생긴다")
+  void cancelsAcceptedApplicationsWithDifferentDates() throws Exception {
+    LocalDate yesterday = today.minusDays(1);
+    LocalDate tomorrow = today.plusDays(1);
+    long jobId = job("OPEN", 0, yesterday, today, tomorrow);
+    long all = accepted(jobId, workerId, yesterday, today, tomorrow);
+    long code = accepted(jobId, worker2Id, today, tomorrow);
+    long future = accepted(jobId, worker3Id, tomorrow);
+    jdbc.update("UPDATE work_schedule SET checkin_type = 'CODE' WHERE application_id = ?", code);
+    jdbc.update(
+        "UPDATE job_post_date d SET accepted_count = (SELECT COUNT(*) FROM job_application_date a"
+            + " JOIN job_application p ON p.id = a.application_id"
+            + " WHERE p.job_post_id = d.job_post_id AND a.work_date = d.work_date)"
+            + " WHERE d.job_post_id = ?",
+        jobId);
+
+    cancel(jobId, poster, BODY).andExpect(status().isOk());
+
+    assertThat(List.of(statusOf(all), statusOf(code), statusOf(future))).containsOnly("CANCELED");
+    assertThat(schedules(all)).hasSize(1);
+    assertThat(schedules(all).get(0))
+        .containsEntry("work_date", java.sql.Date.valueOf(yesterday))
+        .containsEntry("attendance", "ATTENDED");
+    assertThat(schedules(code)).hasSize(1);
+    assertThat(schedules(code).get(0))
+        .containsEntry("work_date", java.sql.Date.valueOf(today))
+        .containsEntry("attendance", "ATTENDED");
+    assertThat(schedules(future)).isEmpty();
+    assertThat(
+            jdbc.queryForList(
+                "SELECT accepted_count FROM job_post_date WHERE job_post_id = ?",
+                Integer.class,
+                jobId))
+        .containsExactly(0, 0, 0);
+    assertThat(
+            jdbc.queryForList(
+                "SELECT application_id FROM settlement ORDER BY application_id", Long.class))
+        .containsExactly(all, code);
+  }
+
+  @Test
   @DisplayName("[JOB-05] 정원이 찬 CLOSED 공고를 취소하면 CANCELED이고 OPEN으로 재오픈되지 않는다")
   void closedJobIsNotReopened() throws Exception {
     long jobId = job("CLOSED", 3, today.plusDays(2));

@@ -23,7 +23,7 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
 public class ExcelExportService {
@@ -63,43 +63,52 @@ public class ExcelExportService {
   private final SettlementService settlementService;
   private final AdminStatsService adminStatsService;
   private final AdminAccessLogService accessLogService;
+  private final TransactionTemplate transaction;
 
   public ExcelExportService(
       MemberAdminService memberAdminService,
       SettlementService settlementService,
       AdminStatsService adminStatsService,
-      AdminAccessLogService accessLogService) {
+      AdminAccessLogService accessLogService,
+      TransactionTemplate transaction) {
     this.memberAdminService = memberAdminService;
     this.settlementService = settlementService;
     this.adminStatsService = adminStatsService;
     this.accessLogService = accessLogService;
+    this.transaction = transaction;
   }
 
-  @Transactional
   public void exportMembers(AdminMemberSearchRequest request, Long adminId, OutputStream out)
       throws IOException {
     List<MemberAdminDetail> members =
-        withinLimit(memberAdminService.searchAll(request, MAX_ROWS + 1));
+        transaction.execute(status -> {
+          List<MemberAdminDetail> found =
+              withinLimit(memberAdminService.searchAll(request, MAX_ROWS + 1));
+          accessLogService.record(
+              adminId, AccessAction.MEMBER_EXCEL, null, memberSummary(request, found.size()));
+          return found;
+        });
     write(out, "members", MEMBER_HEADER, members.stream().map(ExcelExportService::cells).toList());
-    accessLogService.record(
-        adminId, AccessAction.MEMBER_EXCEL, null, memberSummary(request, members.size()));
   }
 
-  @Transactional
   public void exportSettlements(LocalDate from, LocalDate to, Long adminId, OutputStream out)
       throws IOException {
     List<SettlementItem> settlements =
-        withinLimit(settlementService.listCreatedBetween(from, to, MAX_ROWS + 1));
+        transaction.execute(status -> {
+          List<SettlementItem> found =
+              withinLimit(settlementService.listCreatedBetween(from, to, MAX_ROWS + 1));
+          accessLogService.record(
+              adminId,
+              AccessAction.SETTLEMENT_EXCEL,
+              null,
+              settlementSummary(from, to, found.size()));
+          return found;
+        });
     write(
         out,
         "settlements",
         SETTLEMENT_HEADER,
         settlements.stream().map(ExcelExportService::cells).toList());
-    accessLogService.record(
-        adminId,
-        AccessAction.SETTLEMENT_EXCEL,
-        null,
-        settlementSummary(from, to, settlements.size()));
   }
 
   public void exportStats(StatsRequest request, OutputStream out) throws IOException {
