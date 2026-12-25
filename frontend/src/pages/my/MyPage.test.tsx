@@ -1048,6 +1048,23 @@ describe('마이페이지 탈퇴', () => {
     expect(screen.getByRole('dialog', { name: '탈퇴할까요?' })).toBeVisible();
   });
 
+  it('[MEM-04] Given 탈퇴가 423 PASSWORD_LOCKED, When 확인, Then 모달 안 폼 상단 오류 박스에 잠금 문구가 보이고 모달이 닫히지 않는다', async () => {
+    const { user, dialog } = await openWithdraw(
+      myPageApi({ withdraw: failure(423, 'PASSWORD_LOCKED') }).handle,
+    );
+
+    await user.type(within(dialog).getByLabelText('비밀번호'), 'farm1234');
+    await user.click(within(dialog).getByRole('button', { name: '탈퇴하기' }));
+
+    const locked = await screen.findByRole('dialog', { name: '탈퇴할까요?' });
+    expect(
+      await within(locked).findByText(
+        '현재 비밀번호를 여러 번 틀려 잠겼어요. 10분 뒤 다시 시도해 주세요.',
+      ),
+    ).toBeVisible();
+    expect(within(locked).getByLabelText('비밀번호')).toHaveValue('farm1234');
+  });
+
   it('[MEM-05] Given 탈퇴가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 WITHDRAW_BLOCKED 문구와 /my/jobs, /my/applications, /my/settlements 링크 세 개가 보인다', async () => {
     const { user, dialog } = await openWithdraw(
       myPageApi({ withdraw: failure(409, 'WITHDRAW_BLOCKED') }).handle,

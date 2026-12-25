@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -121,6 +122,48 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[JOB-04] (E-21) 이의가 걸려 남은 지원의 작업자마다 JOB_HIDDEN_TO_WORKER 한 건이 공고 제목과 남은 근무일 안내를 담아 생기고, 취소된 지원의 작업자는 받지 않는다")
+  void keptWorkersAreNotified() throws Exception {
+    long jobId = job(List.of(TODAY, TODAY.plusDays(1)));
+    long disputedWorker = worker();
+    long disputed = accepted(jobId, disputedWorker);
+    WorkScheduleFixture.disputed(jdbc, disputed, disputedWorker, posterId, TODAY);
+    WorkScheduleFixture.pending(jdbc, disputed, disputedWorker, TODAY.plusDays(1));
+    long disputableWorker = worker();
+    long disputable = accepted(jobId, disputableWorker);
+    WorkScheduleFixture.reportedNoShow(jdbc, disputable, disputableWorker, TODAY, "SELF");
+    long plainWorker = worker();
+    long plain = accepted(jobId, plainWorker);
+    WorkScheduleFixture.pending(jdbc, plain, plainWorker, TODAY.plusDays(1));
+    JobFixture.setAcceptedCount(jdbc, jobId, 3);
+    String title =
+        jdbc.queryForObject("SELECT title FROM job_post WHERE id = ?", String.class, jobId);
+
+    hide(jobId).andExpect(status().isOk());
+
+    List<Map<String, Object>> rows =
+        jdbc.queryForList(
+            "SELECT member_id, message, job_post_id FROM notification"
+                + " WHERE type = 'JOB_HIDDEN_TO_WORKER' ORDER BY member_id");
+    assertThat(rows)
+        .extracting(row -> ((Number) row.get("member_id")).longValue())
+        .containsExactly(disputedWorker, disputableWorker);
+    assertThat(rows)
+        .allSatisfy(row -> {
+          assertThat(row.get("message"))
+              .isEqualTo(
+                  "\"%s\" 공고를 관리자가 내렸습니다. 이의가 끝나지 않은 지원과 남은 근무일은 그대로이니 일하러 가기 전에 구인자에게 확인하세요."
+                      .formatted(title));
+          assertThat(((Number) row.get("job_post_id")).longValue()).isEqualTo(jobId);
+        });
+    assertThat(
+            jdbc.queryForList(
+                "SELECT member_id FROM notification WHERE type = 'JOB_CANCELED'", Long.class))
+        .containsExactly(plainWorker);
+  }
+
+  @Test
+  @DisplayName(
       "[JOB-04] (E-21) 내린 공고에 남은 지원의 이의를 관리자가 인정하면 지원이 COMPLETED가 되고 정산이 생긴다. 이의 가능 근무는 내린 뒤에도 작업자가 이의를 내고, 관리자가 기각하면 지원이 NO_SHOW로 끝난다")
   void disputesFinishAfterHide() throws Exception {
     long jobId = job(List.of(TODAY));
@@ -159,7 +202,7 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-04] (E-01) 내린 공고에 이의 가능 근무로 남은 지원은 이의 기한이 지나면 자동 출근 배치가 NO_SHOW를 확정하고 COMPLETED로 끝내며 정산을 만든다")
+      "[JOB-04] (E-01) 내린 공고에 이의 가능 근무로 남은 지원은 이의 기한이 지나면 자동 출근 대상 조회에 들어가고, 자동 출근이 NO_SHOW를 확정하고 COMPLETED로 끝내며 정산을 만든다")
   void autoAttendFinishesKeptApplication() throws Exception {
     long jobId = job(List.of(TODAY.minusDays(1), TODAY));
     long workerId = worker();
@@ -169,6 +212,8 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
     JobFixture.setAcceptedCount(jdbc, jobId, 1);
     hide(jobId).andExpect(status().isOk());
 
+    List<Long> targets = applicationService.findAutoAttendTargets(TODAY.plusDays(3));
+    assertThat(targets).contains(applicationId);
     new TransactionTemplate(transactionManager)
         .executeWithoutResult(
             s -> applicationService.autoAttend(List.of(applicationId), TODAY.plusDays(3)));
@@ -206,6 +251,27 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
     assertThat(
             jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, posterId))
         .isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-05] 내린 공고에 이의로 남은 ACCEPTED 지원 2건이 있으면 구인자의 관리자 상세는 openPostCount 0, closedPostCount 0, acceptedAsPosterCount 2다")
+  void adminDetailShowsKeptApplications() throws Exception {
+    long jobId = job(List.of(TODAY));
+    for (int i = 0; i < 2; i++) {
+      long workerId = worker();
+      long applicationId = accepted(jobId, workerId);
+      WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, TODAY);
+    }
+    JobFixture.setAcceptedCount(jdbc, jobId, 2);
+    hide(jobId).andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", posterId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.openPostCount").value(0))
+        .andExpect(jsonPath("$.activity.closedPostCount").value(0))
+        .andExpect(jsonPath("$.activity.acceptedAsPosterCount").value(2));
   }
 
   private long job(List<LocalDate> workDates) {

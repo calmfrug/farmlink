@@ -50,7 +50,7 @@ class PasswordChangeLockServiceTest {
     when(encoder.matches(anyString(), eq("hash")))
         .thenAnswer(invocation -> {
           for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
-            limiter.record(Kind.PASSWORD_CHANGE, String.valueOf(MEMBER_ID), IP, false);
+            limiter.record(Kind.CURRENT_PASSWORD, String.valueOf(MEMBER_ID), IP, false);
           }
           return true;
         });

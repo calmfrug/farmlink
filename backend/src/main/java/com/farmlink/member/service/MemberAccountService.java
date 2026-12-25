@@ -57,15 +57,7 @@ public class MemberAccountService {
 
   public int changePassword(Long memberId, ChangePasswordRequest request, String clientIp) {
     String currentHash = memberService.getActivePasswordHash(memberId);
-    String subject = String.valueOf(memberId);
-    if (attemptLimiter.isLocked(Kind.PASSWORD_CHANGE, subject, clientIp)) {
-      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
-    }
-    boolean matches = passwordHasher.matches(request.currentPassword(), currentHash);
-    if (!attemptLimiter.record(Kind.PASSWORD_CHANGE, subject, clientIp, matches)) {
-      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
-    }
-    if (!matches) {
+    if (!currentPasswordMatches(memberId, request.currentPassword(), currentHash, clientIp)) {
       throw mismatch("currentPassword", "현재 비밀번호가 맞지 않습니다.");
     }
     if (request.newPassword().equals(request.currentPassword())) {
@@ -75,10 +67,11 @@ public class MemberAccountService {
     return memberService.changePassword(memberId, currentHash, newHash);
   }
 
-  public void withdraw(Long memberId, WithdrawRequest request) {
+  public void withdraw(Long memberId, WithdrawRequest request, String clientIp) {
     String currentHash = memberService.getActivePasswordHash(memberId);
-    requireMatch(
-        request.password(), currentHash, "password", MemberInputRules.PASSWORD_MISMATCH_MESSAGE);
+    if (!currentPasswordMatches(memberId, request.password(), currentHash, clientIp)) {
+      throw mismatch("password", MemberInputRules.PASSWORD_MISMATCH_MESSAGE);
+    }
     memberService.withdraw(memberId, currentHash);
   }
 
@@ -97,10 +90,17 @@ public class MemberAccountService {
     return new TemporaryPassword(temporaryPassword);
   }
 
-  private void requireMatch(String rawPassword, String hash, String field, String message) {
-    if (!passwordHasher.matches(rawPassword, hash)) {
-      throw mismatch(field, message);
+  private boolean currentPasswordMatches(
+      Long memberId, String rawPassword, String hash, String clientIp) {
+    String subject = String.valueOf(memberId);
+    if (attemptLimiter.isLocked(Kind.CURRENT_PASSWORD, subject, clientIp)) {
+      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
     }
+    boolean matches = passwordHasher.matches(rawPassword, hash);
+    if (!attemptLimiter.record(Kind.CURRENT_PASSWORD, subject, clientIp, matches)) {
+      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
+    }
+    return matches;
   }
 
   private static BusinessException mismatch(String field, String message) {

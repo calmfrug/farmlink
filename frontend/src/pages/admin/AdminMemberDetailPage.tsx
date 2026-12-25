@@ -89,6 +89,8 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
   return [
     ['등록 공고', count(activity.postedCount)],
     ['모집 중 공고', count(activity.openPostCount)],
+    ['모집 마감 공고', count(activity.closedPostCount)],
+    ['구인 진행 중 지원', count(activity.acceptedAsPosterCount)],
     ['구인 완료', count(activity.completedAsPoster)],
     ['미지급 정산', count(activity.unpaidSettlementAsPosterCount)],
     ['미지급 정산 금액', formatWon(activity.unpaidSettlementAsPosterAmount ?? 0)],

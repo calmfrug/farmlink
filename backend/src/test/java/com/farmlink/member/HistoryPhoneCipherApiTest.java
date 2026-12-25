@@ -153,7 +153,7 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
     createTarget(admin, "010-1111-2222").andExpect(status().isCreated());
     long targetId = memberId(TARGET_EMAIL);
 
-    accountService.withdraw(targetId, new WithdrawRequest("farm5678"));
+    accountService.withdraw(targetId, new WithdrawRequest("farm5678"), "127.0.0.1");
 
     JsonNode changes = json.readTree(latestHistoryChanges(targetId, "CREATE"));
     assertThat(changes.propertyNames())

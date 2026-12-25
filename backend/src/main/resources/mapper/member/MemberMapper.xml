@@ -284,6 +284,8 @@
     <constructor>
       <arg column="posted_count" name="postedCount" javaType="_int"/>
       <arg column="open_post_count" name="openPostCount" javaType="_int"/>
+      <arg column="closed_post_count" name="closedPostCount" javaType="_int"/>
+      <arg column="accepted_as_poster_count" name="acceptedAsPosterCount" javaType="_int"/>
       <arg column="unpaid_settlement_as_poster_count" name="unpaidSettlementAsPosterCount" javaType="_int"/>
       <arg column="unpaid_settlement_as_poster_amount" name="unpaidSettlementAsPosterAmount" javaType="_long"/>
       <arg column="applied_count" name="appliedCount" javaType="_int"/>
@@ -302,6 +304,9 @@
   <select id="findActivity" resultMap="activityMap">
     SELECT (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id) AS posted_count,
            (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id AND jp.status = 'OPEN') AS open_post_count,
+           (SELECT COUNT(*) FROM job_post jp WHERE jp.poster_id = m.id AND jp.status = 'CLOSED') AS closed_post_count,
+           (SELECT COUNT(*) FROM job_post jp JOIN job_application ja ON ja.job_post_id = jp.id
+            WHERE jp.poster_id = m.id AND ja.status = 'ACCEPTED') AS accepted_as_poster_count,
            (SELECT COUNT(*) FROM settlement st
             WHERE st.poster_id = m.id AND st.status = 'UNPAID') AS unpaid_settlement_as_poster_count,
            (SELECT COALESCE(SUM(st.amount), 0) FROM settlement st

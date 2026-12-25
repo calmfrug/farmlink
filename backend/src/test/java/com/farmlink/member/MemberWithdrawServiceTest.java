@@ -80,7 +80,8 @@ class MemberWithdrawServiceTest {
     Member member = found(status);
     when(encoder.matches(anyString(), anyString())).thenReturn(true);
 
-    assertThatThrownBy(() -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234")))
+    assertThatThrownBy(
+            () -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"), "127.0.0.1"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -99,7 +100,7 @@ class MemberWithdrawServiceTest {
     Member member = found(MemberStatus.ACTIVE);
     when(encoder.matches("farm1234", HASH)).thenReturn(true);
 
-    service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"));
+    service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"), "127.0.0.1");
 
     InOrder order = inOrder(mapper, member, encoder, guard, events);
     order.verify(mapper).findPasswordById(MEMBER_ID);
@@ -117,7 +118,8 @@ class MemberWithdrawServiceTest {
     when(encoder.matches("farm1234", HASH)).thenReturn(true);
     doThrow(new BusinessException(ErrorCode.WITHDRAW_BLOCKED)).when(guard).check(MEMBER_ID);
 
-    assertThatThrownBy(() -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234")))
+    assertThatThrownBy(
+            () -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"), "127.0.0.1"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.WITHDRAW_BLOCKED));
@@ -143,7 +145,8 @@ class MemberWithdrawServiceTest {
     when(member.getStatus()).thenReturn(MemberStatus.ACTIVE, MemberStatus.SUSPENDED);
     when(encoder.matches("farm1234", HASH)).thenReturn(true);
 
-    assertThatThrownBy(() -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234")))
+    assertThatThrownBy(
+            () -> service.withdraw(MEMBER_ID, new WithdrawRequest("farm1234"), "127.0.0.1"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));

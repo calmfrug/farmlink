@@ -6,6 +6,8 @@ import com.farmlink.member.dto.MemberActivity;
 public record MemberActivityRow(
     int postedCount,
     int openPostCount,
+    int closedPostCount,
+    int acceptedAsPosterCount,
     int unpaidSettlementAsPosterCount,
     long unpaidSettlementAsPosterAmount,
     int appliedCount,
@@ -23,6 +25,8 @@ public record MemberActivityRow(
     return new MemberActivity(
         postedCount,
         openPostCount,
+        closedPostCount,
+        acceptedAsPosterCount,
         completedAsPoster,
         unpaidSettlementAsPosterCount,
         unpaidSettlementAsPosterAmount,

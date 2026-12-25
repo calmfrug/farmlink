@@ -3,7 +3,7 @@
 - DB: MySQL 8, `utf8mb4`, InnoDB, 격리 수준은 [ARCHITECTURE](ARCHITECTURE.md) "설정값"이다.
 - 상태값은 ENUM 대신 `VARCHAR` 코드로 저장한다 (값 추가 시 스키마 변경이 필요 없게). 상태 값과 전이는 REQUIREMENTS 4절이 원본이다.
 - PK는 `BIGINT AUTO_INCREMENT`다. 그렇지 않은 테이블은 `job_post_date`·`job_application_date`·`job_offer_date`·`common_code`·`daily_stat`(복합 PK)과 `common_code_group`·`grade_policy`(코드 PK)다.
-- 시간은 `DATETIME`(Asia/Seoul, 소수 초 없음, 초 단위)이다. 시각 컬럼(`created_at`, `updated_at` 등)은 DB 기본값을 두지 않고 서비스가 `Clock`으로 채운다. 서비스는 `Clock`에서 얻은 시각을 초 단위로 버려(`truncatedTo(ChronoUnit.SECONDS)`) 저장하고, 저장된 시각과 비교할 때(예: `login_locked_until` > 지금)도 같은 방식으로 버린 값을 쓴다. 그래서 아래 표의 시각 컬럼 기본값은 "-"다.
+- 시간은 `DATETIME`(Asia/Seoul, 소수 초 없음, 초 단위)이다. 시각 컬럼(`created_at`, `updated_at` 등)은 DB 기본값을 두지 않고 서비스가 `Clock`으로 채운다. 서비스는 `Clock`에서 얻은 시각을 초 단위로 버려(`truncatedTo(ChronoUnit.SECONDS)`) 저장하고, 저장된 시각과 비교할 때(예: `temporary_password_expires_at` > 지금)도 같은 방식으로 버린 값을 쓴다. 그래서 아래 표의 시각 컬럼 기본값은 "-"다.
 - 입력 길이·범위 검증은 REQUIREMENTS 6절이 원본이다. 컬럼 길이는 그 값을 담을 수 있게 잡았다.
 - 공통코드 컬럼(`region_code`, `crop_code`, `work_type_code`, `reason_type`. `seeker_post`의 같은 이름 컬럼 포함)은 FK를 두지 않는다. 서비스가 `CommonCodeService#requireActive`로 검사한다.
 - 코드 값 컬럼은 정렬 규칙 `utf8mb4_0900_as_cs`다. 대소문자만 다른 코드를 같은 값으로 보지 않게 하고, 매퍼가 `CAST(... AS BINARY)` 같은 함수를 컬럼에 씌우지 않게 한다. 대상은 `common_code_group.group_code`, `common_code.group_code`·`code`, 공통코드 컬럼(`region_code`, `crop_code`, `work_type_code`, `reason_type`), `grade_policy.grade_code`와 등급을 담는 컬럼(`member.grade_code`, `grade_history.before_grade`·`after_grade`)이다. 이미 만든 테이블은 V3이 바꾸고, V4부터 만드는 테이블은 CREATE에서 이 정렬 규칙을 지정한다. 두 정렬 규칙이 다른 컬럼을 비교하면 MySQL이 오류를 내므로 빠뜨리지 않는다.
@@ -51,6 +51,7 @@ erDiagram
 | id | BIGINT | N | AUTO_INCREMENT | PK |
 | email | VARCHAR(100) | N | | UNIQUE. 정렬 규칙 `utf8mb4_0900_as_cs`(악센트가 다르면 다른 이메일. 소프트 하이픈·폭 없는 공백처럼 가중치 없는 문자는 무시한다. 가입·관리자 회원 등록은 ASCII 출력 문자만 받는다). 로그인 ID. 앞뒤 공백을 지운 소문자로 저장한다(REQUIREMENTS 6절). 탈퇴 시 `withdrawn_{id}@deleted.local`로 바꿔 재가입을 허용한다 (MEM-04) |
 | password | VARCHAR(100) | N | | BCrypt 해시. 탈퇴 시 바꾸지 않는다 (MEM-04) |
+| credential_version | INT | N | 0 | 비밀번호가 바뀔 때(본인 변경 MEM-03, 임시 비밀번호 발급 MEM-11) 1씩 올린다. 세션에 담은 값과 다르면 그 세션의 요청은 401 UNAUTHORIZED다 (V46) |
 | name | VARCHAR(50) | N | | 입력 규칙은 REQUIREMENTS 6절. 탈퇴 시 `탈퇴회원` |
 | phone | VARCHAR(100) | Y | NULL | 암호문 `v{키 버전}:{base64(IV + 암호문 + 태그)}`(AES-256-GCM). 이전이 끝나기 전의 평문 행은 `:`가 없어 구분된다. 평문은 REQUIREMENTS 6절 형식이라 20자 이하다. 탈퇴 시 NULL (PRV-01) |
 | region_code | VARCHAR(20) | Y | NULL | 공통코드 REGION. 탈퇴 시 바꾸지 않는다 (MEM-04). 탈퇴 30일 뒤 PURGE_WITHDRAWN(E-39)만 NULL로 바꾼다 |
@@ -58,12 +59,15 @@ erDiagram
 | status | VARCHAR(10) | N | `'ACTIVE'` | REQUIREMENTS 4.7절 값 |
 | grade_code | VARCHAR(10) | Y | NULL | FK grade_policy. 관리자는 NULL, USER는 가입 시 `SPROUT` |
 | grade_locked_until | DATE | Y | NULL | 관리자 지정 등급의 만료일. 지난 값도 지우지 않는다 (REQUIREMENTS 3절 산정 기준) |
-| login_fail_count | INT | N | 0 | 연속 로그인 실패 횟수. 비밀번호 불일치면 +1, 잠금을 설정할 때와 정지 응답·로그인 성공 때 0 (판정 순서는 API "인증 · 회원", MEM-09, P2) |
-| login_locked_until | DATETIME | Y | NULL | 로그인 잠금 해제 시각. 지금보다 뒤면 로그인은 423 LOGIN_LOCKED (판정 순서는 API "인증 · 회원", MEM-09, P2) |
 | withdrawn_at | DATETIME | Y | NULL | 탈퇴 시각 |
 | purged_at | DATETIME | Y | NULL | 탈퇴 회원의 남은 개인 데이터를 파기한 시각. 파기 대상은 REQUIREMENTS E-39. NULL이고 WITHDRAWN이면 아직 파기 전이다 (PRV-04) |
 | terms_agreed_at | DATETIME | Y | NULL | 이용약관 동의 시각. 가입 시각과 같다. 관리자 등록·부트스트랩·시드 회원은 NULL. 탈퇴해도 지우지 않는다 (MEM-10) |
 | privacy_agreed_at | DATETIME | Y | NULL | 개인정보 수집·이용 동의 시각. 규칙은 `terms_agreed_at`과 같다 |
+| password_change_required | BOOLEAN | N | FALSE | 참이면 로그인한 세션이 비밀번호를 바꾸기 전까지 허용 목록 밖 API를 쓸 수 없다. 임시 비밀번호 발급(MEM-11)과 부트스트랩 관리자 생성이 TRUE로, 본인 비밀번호 변경(MEM-03)이 FALSE로 쓴다 (V49) |
+| temporary_password_expires_at | DATETIME | Y | NULL | 임시 비밀번호의 만료 시각. 발급 시각 + 24시간. 지나면 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다. 본인 비밀번호 변경이 NULL로 지운다. 부트스트랩 관리자는 NULL이다 (V49) |
+| otp_secret | VARBINARY(20) | Y | NULL | 관리자 인증 앱의 TOTP 비밀값. NULL이면 등록하지 않았다. 등록 확인(MEM-13)이 `otp_pending_secret`에서 옮겨 쓰고, 분실 복구 SQL이 NULL로 지운다. `Member`로 읽지 않는다 (V50) |
+| otp_pending_secret | VARBINARY(20) | Y | NULL | 등록 중인 TOTP 비밀값. 등록 시작이 쓰고 등록 확인이 NULL로 지운다 (V50) |
+| otp_last_step | BIGINT | Y | NULL | 마지막으로 받은 인증번호의 30초 간격 번호(유닉스 초 / 30). 이 값 이하의 간격은 다시 받지 않는다 (V50) |
 | password_reset_requested_at | DATETIME | Y | NULL | 비밀번호 재설정을 요청한 시각. 비로그인 요청이 ACTIVE·SUSPENDED인 USER에게 쓰고 다시 요청하면 덮어쓴다. 임시 비밀번호 발급, 요청 무시, 탈퇴 처리가 NULL로 지운다. 요청이 쌓이는 테이블을 두지 않으려고 컬럼 하나로 둔다 (MEM-12) |
 | created_at | DATETIME | N | - | |
 | updated_at | DATETIME | N | - | |
@@ -208,7 +212,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | `(status, blinded_at, poster_id)` | 기본 검색 건수(`countSearch`, 1,000건까지)와 작성자 검색 건수. `job_post`를 이 인덱스만으로 읽고 작성자를 기본키로 붙인다. 조인 순서는 `STRAIGHT_JOIN`으로 고정하고, 검색 조건이 없을 때만 `FORCE INDEX`로 이 인덱스를 고정한다 (V42). V11의 `(status, poster_id)`를 바꾼 것이다 |
 | `(region_code, status, first_work_date)` | 지역 + 기간 조건 검색과 건수 |
 | `(status, last_work_date)` | 공고 완료 배치 대상 (`CLOSED`, `last_work_date <= targetDate`) |
-| `(poster_id, status)` | 내 공고 목록(상태 조건), 탈퇴 조건(MEM-05)의 진행 중 공고 확인 |
+| `(poster_id, status)` | 내 공고 목록(상태 조건), 탈퇴 조건(MEM-05)의 진행 중 공고 확인, 관리자 회원 상세 `activity`의 공고 수. 탈퇴 조건의 구인 쪽 ACCEPTED 지원 확인(`existsAcceptedOfPoster`)과 `acceptedAsPosterCount`는 그 회원의 공고를 이 인덱스만으로 읽고 지원을 `job_application`의 `(job_post_id, status, …)` 인덱스로 붙인다 |
 | `(status, completed_at)` | 등급 배치의 구인자 완료 공고 수 |
 | `(hidden_by)` | FK `hidden_by` 전용 |
 | `(blinded_at)` | 관리자의 가려진 공고 목록(`blinded=true`, 가린 시각 오름차순)과 일 배치 RESTORE_BLINDED 대상. 검색 목록의 `blinded_at IS NULL` 조건은 기존 검색 인덱스로 읽은 행에서 거른다. 건수는 `(status, blinded_at, poster_id)`가 맡는다 |
@@ -298,7 +302,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | `(status, finished_at, applicant_id)` | 등급 증분 산정의 작업자 완료가 들어오거나 빠진 회원 (V45) |
 | `(canceled_by, canceled_at)` | 등급 증분 산정의 구인자 직전 취소가 들어오거나 빠진 공고 (V45) |
 | `(status, applied_at)` | 일 배치 EXPIRE_APPLICATIONS의 응답 기한 대상 조회(`status = 'APPLIED' AND applied_at < 기준 시각`, REQUIREMENTS E-31). 이 인덱스가 없으면 배치가 매일 지원 전체를 훑는다 |
-| `(job_post_id, status, canceled_by, canceled_at, accepted_at)` | 등급 산정의 구인자 지각 취소 집계. `job_application`을 이 인덱스만으로 읽는다(커버링, V43). 공고를 먼저 읽고 지원을 이 인덱스로 붙인다. 앞 열이 기존 `(job_post_id)` FK 인덱스와 겹치지만 그 인덱스를 지우면 상태 UPDATE가 `job_post`를 잠근다. 지우지 않는다 |
+| `(job_post_id, status, canceled_by, canceled_at, accepted_at)` | 등급 산정의 구인자 지각 취소 집계. `job_application`을 이 인덱스만으로 읽는다(커버링, V43). 탈퇴 조건(MEM-05)의 구인 쪽 ACCEPTED 지원 확인(`existsAcceptedOfPoster`)과 관리자 회원 상세의 `acceptedAsPosterCount`도 앞 두 열(`job_post_id`, `status`)로 이 인덱스만 읽는다. 공고를 먼저 읽고 지원을 이 인덱스로 붙인다. 앞 열이 기존 `(job_post_id)` FK 인덱스와 겹치지만 그 인덱스를 지우면 상태 UPDATE가 `job_post`를 잠근다. 지우지 않는다 |
 
 재지원 가능 여부(E-06): `SELECT EXISTS (SELECT 1 FROM job_application WHERE job_post_id = #{postId} AND applicant_id = #{memberId} AND status = 'REJECTED')`가 참이면 불가다. REJECTED 행은 지우지 않으므로 별도 컬럼은 두지 않는다.
 

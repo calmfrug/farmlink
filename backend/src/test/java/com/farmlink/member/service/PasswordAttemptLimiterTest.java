@@ -99,7 +99,7 @@ class PasswordAttemptLimiterTest {
 
     assertThat(limiter.isLocked(Kind.LOGIN, EMAIL, "10.0.0.2")).isFalse();
     assertThat(limiter.isLocked(Kind.LOGIN, "b@farm.com", IP)).isFalse();
-    assertThat(limiter.isLocked(Kind.PASSWORD_CHANGE, EMAIL, IP)).isFalse();
+    assertThat(limiter.isLocked(Kind.CURRENT_PASSWORD, EMAIL, IP)).isFalse();
   }
 
   @Test
@@ -107,14 +107,14 @@ class PasswordAttemptLimiterTest {
   void clearRemovesOnlyThatMember() {
     fail(PasswordAttempts.MAX_FAILURES);
     for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
-      limiter.record(Kind.PASSWORD_CHANGE, "7", IP, false);
+      limiter.record(Kind.CURRENT_PASSWORD, "7", IP, false);
       limiter.record(Kind.LOGIN, "b@farm.com", IP, false);
     }
 
     limiter.clear(EMAIL, 7L);
 
     assertThat(limiter.isLocked(Kind.LOGIN, EMAIL, IP)).isFalse();
-    assertThat(limiter.isLocked(Kind.PASSWORD_CHANGE, "7", IP)).isFalse();
+    assertThat(limiter.isLocked(Kind.CURRENT_PASSWORD, "7", IP)).isFalse();
     assertThat(limiter.isLocked(Kind.LOGIN, "b@farm.com", IP)).isTrue();
   }
 
