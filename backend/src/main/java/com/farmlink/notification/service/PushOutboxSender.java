@@ -11,6 +11,8 @@ import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
@@ -37,9 +39,10 @@ public class PushOutboxSender {
   private final PushProperties properties;
   private final Clock clock;
   private final AtomicInteger consecutiveFailures = new AtomicInteger();
+  private final Map<String, LocalDateTime> pausedUntil = new ConcurrentHashMap<>();
   private volatile boolean stopping;
-  private volatile boolean cycleHalted;
-  private volatile LocalDateTime pausedUntil = LocalDateTime.MIN;
+  private volatile boolean cycleInterrupted;
+  private volatile boolean retriesHalted;
 
   public PushOutboxSender(
       NotificationOutboxMapper outboxMapper,
@@ -67,27 +70,27 @@ public class PushOutboxSender {
       initialDelayString = "${farmlink.push.poll-ms}")
   public void sendPending() {
     LocalDateTime startedAt = now();
-    if (startedAt.isBefore(pausedUntil)) {
-      return;
-    }
-    cycleHalted = false;
+    cycleInterrupted = false;
+    retriesHalted = false;
     try (ExecutorService workers = Executors.newFixedThreadPool(properties.concurrency())) {
-      dispatchDueRows(startedAt, workers);
+      Semaphore slots = new Semaphore(properties.concurrency());
+      dispatchDueRows(startedAt, workers, slots, false);
+      dispatchDueRows(startedAt, workers, slots, true);
     }
     if (consecutiveFailures.get() >= MAX_CONSECUTIVE_FAILURES) {
       consecutiveFailures.set(MAX_CONSECUTIVE_FAILURES - 1);
     }
   }
 
-  private void dispatchDueRows(LocalDateTime startedAt, ExecutorService workers) {
-    Semaphore slots = new Semaphore(properties.concurrency());
+  private void dispatchDueRows(
+      LocalDateTime startedAt, ExecutorService workers, Semaphore slots, boolean retries) {
     long afterId = 0;
-    while (acquire(slots, 1)) {
+    while (acquire(slots, 1, retries)) {
       slots.release();
-      List<Long> ids = outboxMapper.findDuePendingIds(startedAt, afterId, BATCH_SIZE);
+      List<Long> ids = outboxMapper.findDuePendingIds(startedAt, afterId, BATCH_SIZE, retries);
       for (Long id : ids) {
-        int needed = isProbing() ? properties.concurrency() : 1;
-        if (!acquire(slots, needed)) {
+        int needed = retries && isProbing() ? properties.concurrency() : 1;
+        if (!acquire(slots, needed, retries)) {
           return;
         }
         workers.execute(() -> {
@@ -107,14 +110,19 @@ public class PushOutboxSender {
     }
   }
 
-  private boolean acquire(Semaphore slots, int needed) {
+  private boolean acquire(Semaphore slots, int needed, boolean retries) {
     try {
       slots.acquire(needed);
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();
+      cycleInterrupted = true;
       return false;
     }
-    return !stopping && !cycleHalted;
+    if (stopping || cycleInterrupted || (retries && retriesHalted)) {
+      slots.release(needed);
+      return false;
+    }
+    return true;
   }
 
   private boolean isProbing() {
@@ -143,6 +151,11 @@ public class PushOutboxSender {
       outboxMapper.markSkipped(id, row.attemptCount(), now());
       return;
     }
+    LocalDateTime pausedAt = pausedUntil(targets);
+    if (pausedAt.isAfter(now())) {
+      outboxMapper.defer(id, row.attemptCount(), pausedAt);
+      return;
+    }
     int attempt = row.attemptCount() + 1;
     LocalDateTime nextAttemptAt = now().plusMinutes(retryMinutes(attempt));
     if (outboxMapper.recordAttempt(id, attempt, nextAttemptAt) != 1) {
@@ -152,30 +165,39 @@ public class PushOutboxSender {
         new PushMessage(TITLE, row.message(), "notification-" + row.notificationId(), URL);
     boolean sent = false;
     boolean retry = false;
-    boolean deliveredOrGone = false;
+    boolean answered = false;
+    String rejectedError = null;
     String lastError = null;
     LocalDateTime resumeAt = LocalDateTime.MIN;
     for (PushTarget target : targets) {
       PushResult result = send(target, message);
       if (Thread.currentThread().isInterrupted()) {
-        cycleHalted = true;
+        cycleInterrupted = true;
         return;
       }
-      if (result.outcome() == PushResult.Outcome.SENT) {
-        sent = true;
-        deliveredOrGone = true;
-      } else if (result.outcome() == PushResult.Outcome.GONE) {
-        subscriptionService.unsubscribe(row.memberId(), target.endpoint());
-        deliveredOrGone = true;
-      } else {
-        retry = true;
-        lastError = result.error();
-        if (result.retryAfter() != null) {
-          resumeAt = later(resumeAt, pauseFor(result.retryAfter()));
+      switch (result.outcome()) {
+        case SENT -> {
+          sent = true;
+          answered = true;
+        }
+        case GONE -> {
+          subscriptionService.unsubscribe(row.memberId(), target.endpoint());
+          answered = true;
+        }
+        case REJECTED -> {
+          rejectedError = result.error();
+          answered = true;
+        }
+        case RETRY -> {
+          retry = true;
+          lastError = result.error();
+          if (result.retryAfter() != null) {
+            resumeAt = later(resumeAt, pause(target.host(), result.retryAfter()));
+          }
         }
       }
     }
-    countResult(deliveredOrGone);
+    countResult(answered);
     LocalDateTime writtenAt = now();
     if (retry) {
       handleRetry(row, attempt, writtenAt, resumeAt, lastError);
@@ -183,30 +205,38 @@ public class PushOutboxSender {
     }
     if (sent) {
       outboxMapper.markSent(id, writtenAt);
+    } else if (rejectedError != null) {
+      outboxMapper.markFailed(id, attempt, rejectedError);
     } else {
       outboxMapper.markSkipped(id, attempt, writtenAt);
     }
   }
 
-  private void countResult(boolean deliveredOrGone) {
-    if (deliveredOrGone) {
+  private void countResult(boolean answered) {
+    if (answered) {
       consecutiveFailures.set(0);
       return;
     }
     int failures = consecutiveFailures.incrementAndGet();
     if (failures == MAX_CONSECUTIVE_FAILURES) {
-      log.warn("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
+      log.warn("일시 실패가 이어져 이번 주기의 재시도 발송을 멈춥니다");
     }
     if (failures >= MAX_CONSECUTIVE_FAILURES) {
-      cycleHalted = true;
+      retriesHalted = true;
     }
   }
 
-  private synchronized LocalDateTime pauseFor(Duration retryAfter) {
+  private LocalDateTime pause(String host, Duration retryAfter) {
     LocalDateTime resumeAt = now().plusSeconds(1).plus(retryAfter);
-    pausedUntil = later(pausedUntil, resumeAt);
-    cycleHalted = true;
-    return resumeAt;
+    return pausedUntil.merge(host, resumeAt, PushOutboxSender::later);
+  }
+
+  private LocalDateTime pausedUntil(List<PushTarget> targets) {
+    LocalDateTime latest = LocalDateTime.MIN;
+    for (PushTarget target : targets) {
+      latest = later(latest, pausedUntil.getOrDefault(target.host(), LocalDateTime.MIN));
+    }
+    return latest;
   }
 
   private PushResult send(PushTarget target, PushMessage message) {

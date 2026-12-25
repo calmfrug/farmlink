@@ -21,6 +21,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PushOutboxAdminService {
 
+  private static final int SUMMARY_DAYS = 7;
+
   private final NotificationOutboxMapper outboxMapper;
   private final Clock clock;
 
@@ -31,7 +33,7 @@ public class PushOutboxAdminService {
 
   @Transactional(readOnly = true)
   public OutboxSummary summary() {
-    return outboxMapper.summary();
+    return outboxMapper.summary(now().minusDays(SUMMARY_DAYS));
   }
 
   @Transactional(readOnly = true)

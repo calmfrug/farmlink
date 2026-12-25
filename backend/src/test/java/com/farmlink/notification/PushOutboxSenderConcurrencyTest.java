@@ -137,9 +137,9 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 함께 보내다 연속 5건이 실패하면 새 행을 꺼내지 않고 다음 주기는 1건만 확인한다")
+  @DisplayName("[NOT-04] 재시도를 함께 보내다 연속 5건이 실패하면 새 재시도 행을 꺼내지 않고 다음 주기는 1건만 확인한다")
   void stopsDispatchingAfterConsecutiveFailuresAndProbesOne() {
-    insertDueRows(40);
+    insertRetryRows(40);
     AtomicInteger sends = new AtomicInteger();
     PushOutboxSender sender =
         sender((target, message) -> {
@@ -151,19 +151,19 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     int firstCycle = sends.get();
     assertThat(firstCycle).isBetween(5, 4 + CONCURRENCY);
-    assertThat(countAttempted()).isEqualTo(firstCycle);
+    assertThat(countAttemptedAgain()).isEqualTo(firstCycle);
 
     setClock(T0.plusSeconds(30));
     sender.sendPending();
 
     assertThat(sends).hasValue(firstCycle + 1);
-    assertThat(countAttempted()).isEqualTo(firstCycle + 1);
+    assertThat(countAttemptedAgain()).isEqualTo(firstCycle + 1);
   }
 
   @Test
-  @DisplayName("[NOT-04] 멈춘 다음 주기에 1건이 성공하면 남은 행을 다시 함께 보낸다")
+  @DisplayName("[NOT-04] 재시도가 멈춘 다음 주기에 1건이 성공하면 남은 재시도 행을 다시 함께 보낸다")
   void resumesConcurrencyAfterProbeSucceeds() {
-    insertDueRows(40);
+    insertRetryRows(40);
     AtomicInteger sends = new AtomicInteger();
     AtomicInteger inFlight = new AtomicInteger();
     AtomicInteger maxInFlight = new AtomicInteger();
@@ -183,7 +183,7 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
           return PushResult.sent();
         });
     sender.sendPending();
-    int attempted = countAttempted();
+    int attempted = countAttemptedAgain();
     failing[0] = 0;
     setClock(T0.plusSeconds(30));
 
@@ -195,9 +195,9 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 연속 5건 실패로 멈춘 뒤 보내던 행이 성공해도 WARN을 남기고 다음 주기는 실패한 행을 모두 보낸다")
+  @DisplayName("[NOT-04] 재시도가 연속 5건 실패로 멈춘 뒤 보내던 행이 성공해도 WARN을 남기고 다음 주기는 실패한 행을 모두 보낸다")
   void warnsWhenHaltedEvenIfInFlightRowSucceeds(CapturedOutput output) {
-    insertDueRows(7);
+    insertRetryRows(7);
     AtomicInteger sends = new AtomicInteger();
     CountDownLatch lastFailures = new CountDownLatch(CONCURRENCY - 1);
     PushOutboxSender sender =
@@ -221,9 +221,9 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     assertThat(sends).hasValue(7);
     assertThat(countByStatus("SENT")).isEqualTo(1);
-    assertThat(output.getAll()).containsOnlyOnce("일시 실패가 이어져 이번 주기 발송을 멈춥니다");
+    assertThat(output.getAll()).containsOnlyOnce("일시 실패가 이어져 이번 주기의 재시도 발송을 멈춥니다");
 
-    setClock(T0.plusMinutes(1));
+    setClock(T0.plusMinutes(5));
     sender.sendPending();
 
     assertThat(sends).hasValue(13);
@@ -231,14 +231,21 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] Retry-After를 받으면 그 시간이 지날 때까지 아무 행도 보내지 않고 받은 행도 그 뒤로 미룬다")
-  void pausesUntilRetryAfterPasses() {
+  @DisplayName("[NOT-04] Retry-After를 받으면 그 업체로 가는 행만 시도 횟수를 쓰지 않고 그 시간 뒤로 미루며 다른 업체의 행은 보낸다")
+  void pausesOnlyThatPushServiceUntilRetryAfterPasses() {
     insertDueRows(40);
+    insertDueRowsOn(
+        "push-parallel-moz-", 10, "https://updates.push.services.mozilla.com/wpush/v2/");
     CountDownLatch together = new CountDownLatch(CONCURRENCY);
-    AtomicInteger sends = new AtomicInteger();
+    AtomicInteger fcmSends = new AtomicInteger();
+    AtomicInteger otherSends = new AtomicInteger();
     PushOutboxSender sender =
         sender((target, message) -> {
-          if (sends.incrementAndGet() > CONCURRENCY) {
+          if (!target.endpoint().startsWith("https://fcm.googleapis.com/")) {
+            otherSends.incrementAndGet();
+            return PushResult.sent();
+          }
+          if (fcmSends.incrementAndGet() > CONCURRENCY) {
             return PushResult.sent();
           }
           together.countDown();
@@ -248,23 +255,84 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
 
     sender.sendPending();
 
-    assertThat(sends).hasValue(CONCURRENCY);
-    assertThat(countAttempted()).isEqualTo(CONCURRENCY);
+    assertThat(fcmSends).hasValue(CONCURRENCY);
+    assertThat(otherSends).hasValue(10);
+    assertThat(countAttempted()).isEqualTo(CONCURRENCY + 10);
     assertThat(
             jdbc.queryForList(
                 "SELECT next_attempt_at FROM notification_outbox WHERE last_error = 'HTTP 429'",
                 LocalDateTime.class))
         .hasSize(CONCURRENCY)
         .containsOnly(T0.plusSeconds(121));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT next_attempt_at FROM notification_outbox"
+                    + " WHERE status = 'PENDING' AND attempt_count = 0",
+                LocalDateTime.class))
+        .hasSize(40 - CONCURRENCY)
+        .containsOnly(T0.plusSeconds(121));
 
     setClock(T0.plusSeconds(120));
     sender.sendPending();
-    assertThat(sends).hasValue(CONCURRENCY);
+    assertThat(fcmSends).hasValue(CONCURRENCY);
 
     setClock(T0.plusSeconds(121));
     sender.sendPending();
-    assertThat(sends).hasValue(CONCURRENCY + 40);
-    assertThat(countByStatus("SENT")).isEqualTo(40);
+    assertThat(fcmSends).hasValue(CONCURRENCY + 40);
+    assertThat(countByStatus("SENT")).isEqualTo(50);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독 하나가 쉬는 업체에 있으면 그 회원의 행은 다른 업체의 구독에도 보내지 않고 미룬다")
+  void defersRowWhenAnySubscriptionIsOnPausedPushService() {
+    insertDueRows(1);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.retry("HTTP 429", Duration.ofSeconds(120));
+        });
+    sender.sendPending();
+    MemberFixture.insertMany(jdbc, "push-parallel-both-", 1, "ACTIVE");
+    long memberId =
+        jdbc.queryForObject(
+            "SELECT id FROM member WHERE email LIKE 'push-parallel-both-%'", Long.class);
+    LocalDateTime later = T0.plusSeconds(30);
+    jdbc.update(
+        "INSERT INTO push_subscription (member_id, endpoint, p256dh, auth, created_at, updated_at)"
+            + " VALUES (?, 'https://fcm.googleapis.com/fcm/send/both', 'p', 'a', ?, ?),"
+            + " (?, 'https://updates.push.services.mozilla.com/wpush/v2/both', 'p', 'a', ?, ?)",
+        memberId,
+        later,
+        later,
+        memberId,
+        later,
+        later);
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, created_at)"
+            + " VALUES (?, 'WORK_REMINDER', '내일 작업', ?)",
+        memberId,
+        later);
+    jdbc.update(
+        "INSERT INTO notification_outbox (notification_id, member_id, type, send_after,"
+            + " next_attempt_at, created_at)"
+            + " SELECT id, member_id, type, ?, ?, ? FROM notification WHERE member_id = ?",
+        later,
+        later,
+        later,
+        memberId);
+
+    setClock(later);
+    sender.sendPending();
+
+    assertThat(sends).hasValue(1);
+    assertThat(
+            jdbc.queryForMap(
+                "SELECT attempt_count, next_attempt_at FROM notification_outbox"
+                    + " WHERE member_id = ?",
+                memberId))
+        .containsEntry("attempt_count", 0)
+        .containsEntry("next_attempt_at", T0.plusSeconds(121));
   }
 
   @Test
@@ -389,6 +457,42 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
             + " ORDER BY id",
         T0, T0, T0);
     return jdbc.queryForObject("SELECT MIN(id) FROM notification_outbox", Long.class);
+  }
+
+  private void insertRetryRows(int count) {
+    insertDueRows(count);
+    jdbc.update(
+        "UPDATE notification_outbox SET attempt_count = 1"
+            + " WHERE member_id IN (SELECT id FROM member WHERE email LIKE 'push-parallel-%')");
+  }
+
+  private void insertDueRowsOn(String emailPrefix, int count, String endpointPrefix) {
+    MemberFixture.insertMany(jdbc, emailPrefix, count, "ACTIVE");
+    jdbc.update(
+        "INSERT INTO push_subscription (member_id, endpoint, p256dh, auth, created_at, updated_at)"
+            + " SELECT id, CONCAT(?, id), 'p', 'a', ?, ? FROM member WHERE email LIKE ?",
+        endpointPrefix,
+        T0,
+        T0,
+        emailPrefix + "%");
+    jdbc.update(
+        "INSERT INTO notification (member_id, type, message, created_at)"
+            + " SELECT id, 'WORK_REMINDER', '내일 작업', ? FROM member WHERE email LIKE ?",
+        T0,
+        emailPrefix + "%");
+    jdbc.update(
+        "INSERT INTO notification_outbox (notification_id, member_id, type, send_after,"
+            + " next_attempt_at, created_at) SELECT id, member_id, type, ?, ?, ? FROM notification"
+            + " WHERE member_id IN (SELECT id FROM member WHERE email LIKE ?) ORDER BY id",
+        T0,
+        T0,
+        T0,
+        emailPrefix + "%");
+  }
+
+  private int countAttemptedAgain() {
+    return jdbc.queryForObject(
+        "SELECT COUNT(*) FROM notification_outbox WHERE attempt_count > 1", Integer.class);
   }
 
   private int countByStatus(String status) {

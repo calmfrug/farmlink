@@ -622,8 +622,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     jdbc.update("UPDATE notification_outbox SET attempt_count = 4 WHERE id = ?", firstOutbox);
     long secondMember = insertMember("interrupt-second", "ACTIVE");
     insertSubscription(secondMember, "https://fcm.googleapis.com/fcm/send/interrupt-second");
-    long secondOutbox =
-        insertOutbox(insertNotification(secondMember, "둘째 행"), secondMember, T0, T0);
+    long secondOutbox = insertRetryOutbox(insertNotification(secondMember, "둘째 행"), secondMember);
     AtomicInteger channelCalls = new AtomicInteger();
 
     try {
@@ -642,7 +641,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       assertThat(lastError(firstOutbox)).isNull();
       assertThat(nextAttemptAt(firstOutbox)).isEqualTo(T0.plusMinutes(120));
       assertThat(status(secondOutbox)).isEqualTo("PENDING");
-      assertThat(attemptCount(secondOutbox)).isZero();
+      assertThat(attemptCount(secondOutbox)).isEqualTo(1);
       assertThat(sentAt(secondOutbox)).isNull();
     } finally {
       Thread.interrupted();
@@ -722,14 +721,14 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 일시 실패가 연속 5건이면 그 주기를 끝내고 남은 행은 시도 횟수를 늘리지 않는다")
+  @DisplayName("[NOT-04] 재시도 알림이 연속 5건 일시 실패하면 그 주기의 재시도를 끝내고 남은 재시도 행은 시도 횟수를 늘리지 않는다")
   void stopsCycleAfterFiveConsecutiveFailedRows() {
     long memberId = insertMember("consecutive-limit", "ACTIVE");
     insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/consecutive-limit");
     List<Long> outboxIds = new ArrayList<>();
     for (int i = 0; i < 7; i++) {
       long notificationId = insertNotification(memberId, "연속 실패 " + i);
-      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      outboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     AtomicInteger sends = new AtomicInteger();
 
@@ -743,24 +742,24 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(sends).hasValue(5);
     for (long outboxId : outboxIds.subList(0, 5)) {
       assertThat(status(outboxId)).isEqualTo("PENDING");
-      assertThat(attemptCount(outboxId)).isEqualTo(1);
+      assertThat(attemptCount(outboxId)).isEqualTo(2);
     }
     for (long outboxId : outboxIds.subList(5, 7)) {
       assertThat(status(outboxId)).isEqualTo("PENDING");
-      assertThat(attemptCount(outboxId)).isZero();
+      assertThat(attemptCount(outboxId)).isEqualTo(1);
       assertThat(nextAttemptAt(outboxId)).isEqualTo(T0);
     }
   }
 
   @Test
-  @DisplayName("[NOT-04] 연속 실패로 멈춘 주기 뒤 30초가 지나 성공하면 남은 행만 SENT가 되고 앞의 5건은 아직 보내지 않는다")
+  @DisplayName("[NOT-04] 재시도가 연속 실패로 멈춘 주기 뒤 30초가 지나 성공하면 남은 재시도 행만 SENT가 되고 앞의 5건은 아직 보내지 않는다")
   void nextCycleSendsRemainingRowsAfterConsecutiveFailureStop() {
     long memberId = insertMember("limit-next-cycle", "ACTIVE");
     insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/limit-next-cycle");
     List<Long> outboxIds = new ArrayList<>();
     for (int i = 0; i < 7; i++) {
       long notificationId = insertNotification(memberId, "다음 주기 " + i);
-      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      outboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     AtomicBoolean succeed = new AtomicBoolean(false);
     AtomicInteger sends = new AtomicInteger();
@@ -780,7 +779,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(sends).hasValue(7);
     for (long outboxId : outboxIds.subList(0, 5)) {
       assertThat(status(outboxId)).isEqualTo("PENDING");
-      assertThat(attemptCount(outboxId)).isEqualTo(1);
+      assertThat(attemptCount(outboxId)).isEqualTo(2);
     }
     for (long outboxId : outboxIds.subList(5, 7)) {
       assertThat(status(outboxId)).isEqualTo("SENT");
@@ -789,7 +788,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
 
   @ParameterizedTest(name = "{0}")
   @MethodSource("resettingOutcomeCases")
-  @DisplayName("[NOT-04] 성공이나 GONE 결과를 받은 행은 연속 실패 횟수를 0으로 되돌린다")
+  @DisplayName("[NOT-04] 성공이나 GONE이나 400 결과를 받은 재시도 행은 연속 실패 횟수를 0으로 되돌린다")
   void successfulOrGoneRowResetsConsecutiveFailureCount(
       String name, PushResult resetResult, String resetStatus) {
     List<Long> outboxIds = new ArrayList<>();
@@ -797,7 +796,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       long memberId = insertMember("reset-" + name + "-" + i, "ACTIVE");
       insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/reset-" + name + "-" + i);
       long notificationId = insertNotification(memberId, "재설정 " + i);
-      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      outboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     AtomicInteger calls = new AtomicInteger();
 
@@ -817,14 +816,15 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
         continue;
       }
       assertThat(status(outboxIds.get(i))).isEqualTo("PENDING");
-      assertThat(attemptCount(outboxIds.get(i))).isEqualTo(1);
+      assertThat(attemptCount(outboxIds.get(i))).isEqualTo(2);
     }
   }
 
   static Stream<Arguments> resettingOutcomeCases() {
     return Stream.of(
         Arguments.of("SENT", PushResult.sent(), "SENT"),
-        Arguments.of("GONE", PushResult.gone(), "SKIPPED"));
+        Arguments.of("GONE", PushResult.gone(), "SKIPPED"),
+        Arguments.of("REJECTED", PushResult.rejected("HTTP 400"), "FAILED"));
   }
 
   @Test
@@ -835,17 +835,16 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       long memberId = insertMember("skip-retry-" + i, "ACTIVE");
       insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/skip-retry-" + i);
       long notificationId = insertNotification(memberId, "재시도 " + i);
-      retryOutboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      retryOutboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     long skippedMember = insertMember("skip-no-sub", "ACTIVE");
-    long skippedOutbox =
-        insertOutbox(insertNotification(skippedMember, "건너뜀"), skippedMember, T0, T0);
+    long skippedOutbox = insertRetryOutbox(insertNotification(skippedMember, "건너뜀"), skippedMember);
     List<Long> afterOutboxIds = new ArrayList<>();
     for (int i = 0; i < 2; i++) {
       long memberId = insertMember("skip-after-" + i, "ACTIVE");
       insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/skip-after-" + i);
       long notificationId = insertNotification(memberId, "이후 재시도 " + i);
-      afterOutboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      afterOutboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     AtomicInteger sends = new AtomicInteger();
 
@@ -856,13 +855,13 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             })
         .sendPending();
 
-    assertThat(retryOutboxIds).allSatisfy(id -> assertThat(attemptCount(id)).isEqualTo(1));
+    assertThat(retryOutboxIds).allSatisfy(id -> assertThat(attemptCount(id)).isEqualTo(2));
     assertThat(sends).hasValue(5);
     assertThat(status(skippedOutbox)).isEqualTo("SKIPPED");
     assertThat(status(afterOutboxIds.get(0))).isEqualTo("PENDING");
-    assertThat(attemptCount(afterOutboxIds.get(0))).isEqualTo(1);
+    assertThat(attemptCount(afterOutboxIds.get(0))).isEqualTo(2);
     assertThat(status(afterOutboxIds.get(1))).isEqualTo("PENDING");
-    assertThat(attemptCount(afterOutboxIds.get(1))).isZero();
+    assertThat(attemptCount(afterOutboxIds.get(1))).isEqualTo(1);
     assertThat(nextAttemptAt(afterOutboxIds.get(1))).isEqualTo(T0);
   }
 
@@ -877,7 +876,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     List<Long> outboxIds = new ArrayList<>();
     for (int i = 0; i < 6; i++) {
       long notificationId = insertNotification(memberId, "부분 성공 " + i);
-      outboxIds.add(insertOutbox(notificationId, memberId, T0, T0));
+      outboxIds.add(insertRetryOutbox(notificationId, memberId));
     }
     AtomicInteger sends = new AtomicInteger();
 
@@ -894,17 +893,17 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(outboxIds)
         .allSatisfy(id -> {
           assertThat(status(id)).isEqualTo("PENDING");
-          assertThat(attemptCount(id)).isEqualTo(1);
+          assertThat(attemptCount(id)).isEqualTo(2);
         });
   }
 
   @Test
-  @DisplayName("[NOT-04] 연속 실패로 멈춘 다음 주기는 1건만 확인하고 성공하면 남은 행을 모두 보낸다")
+  @DisplayName("[NOT-04] 재시도가 연속 실패로 멈춘 다음 주기는 재시도 1건만 확인하고 성공하면 남은 재시도 행을 모두 보낸다")
   void probesOneRowAfterStopAndResumesOnSuccess() {
     long memberId = insertMember("limit-probe", "ACTIVE");
     insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/limit-probe");
     for (int i = 0; i < 12; i++) {
-      insertOutbox(insertNotification(memberId, "확인 " + i), memberId, T0, T0);
+      insertRetryOutbox(insertNotification(memberId, "확인 " + i), memberId);
     }
     AtomicBoolean succeed = new AtomicBoolean(false);
     AtomicInteger sends = new AtomicInteger();
@@ -922,7 +921,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(sends).hasValue(6);
 
     succeed.set(true);
-    setClock(T0.plusSeconds(60));
+    setClock(T0.plusMinutes(5));
     sender.sendPending();
     assertThat(sends).hasValue(17);
   }
@@ -933,14 +932,13 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     long failingMember = insertMember("stop-then-skip", "ACTIVE");
     insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/stop-then-skip");
     for (int i = 0; i < 5; i++) {
-      insertOutbox(insertNotification(failingMember, "실패 " + i), failingMember, T0, T0);
+      insertRetryOutbox(insertNotification(failingMember, "실패 " + i), failingMember);
     }
     long skippedMember = insertMember("stop-then-no-sub", "ACTIVE");
-    long skippedOutbox =
-        insertOutbox(insertNotification(skippedMember, "건너뜀"), skippedMember, T0, T0);
+    long skippedOutbox = insertRetryOutbox(insertNotification(skippedMember, "건너뜀"), skippedMember);
     long nextMember = insertMember("stop-then-sent", "ACTIVE");
     insertSubscription(nextMember, "https://fcm.googleapis.com/fcm/send/after-skip");
-    long nextOutbox = insertOutbox(insertNotification(nextMember, "다음"), nextMember, T0, T0);
+    long nextOutbox = insertRetryOutbox(insertNotification(nextMember, "다음"), nextMember);
     PushOutboxSender sender =
         sender((target, message) ->
             target.endpoint().endsWith("after-skip")
@@ -963,7 +961,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     long memberId = insertMember("limit-carry", "ACTIVE");
     insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/limit-carry");
     for (int i = 0; i < 3; i++) {
-      insertOutbox(insertNotification(memberId, "이어서 " + i), memberId, T0, T0);
+      insertRetryOutbox(insertNotification(memberId, "이어서 " + i), memberId);
     }
     AtomicInteger sends = new AtomicInteger();
     PushOutboxSender sender =
@@ -975,7 +973,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     sender.sendPending();
     assertThat(sends).hasValue(3);
 
-    setClock(T0.plusMinutes(1));
+    setClock(T0.plusMinutes(5));
     sender.sendPending();
     assertThat(sends).hasValue(5);
   }
@@ -990,7 +988,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     List<String> tags = new ArrayList<>();
     for (int i = 0; i < 9; i++) {
       long notificationId = insertNotification(memberId, "부분 재설정 " + i);
-      insertOutbox(notificationId, memberId, T0, T0);
+      insertRetryOutbox(notificationId, memberId);
       tags.add("notification-" + notificationId);
     }
     AtomicInteger sends = new AtomicInteger();
@@ -1016,10 +1014,10 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/max-subs-" + i);
     }
     long failingOutbox =
-        insertOutbox(insertNotification(failingMember, "다섯 구독 실패"), failingMember, T0, T0);
+        insertRetryOutbox(insertNotification(failingMember, "다섯 구독 실패"), failingMember);
     long nextMember = insertMember("after-max-subs", "ACTIVE");
     insertSubscription(nextMember, "https://fcm.googleapis.com/fcm/send/next-row");
-    long nextOutbox = insertOutbox(insertNotification(nextMember, "다음 회원"), nextMember, T0, T0);
+    long nextOutbox = insertRetryOutbox(insertNotification(nextMember, "다음 회원"), nextMember);
     AtomicInteger sends = new AtomicInteger();
 
     sender(
@@ -1033,8 +1031,137 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
 
     assertThat(sends).hasValue(6);
     assertThat(status(failingOutbox)).isEqualTo("PENDING");
-    assertThat(attemptCount(failingOutbox)).isEqualTo(1);
+    assertThat(attemptCount(failingOutbox)).isEqualTo(2);
     assertThat(status(nextOutbox)).isEqualTo("SENT");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 처음 보내는 알림은 앞의 7건이 일시 실패해도 멈추지 않고 뒤의 알림을 그 주기에 보낸다")
+  void newRowsDoNotStopOnConsecutiveFailures() {
+    long failingMember = insertMember("new-failing", "ACTIVE");
+    insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/new-failing");
+    List<Long> failingIds = new ArrayList<>();
+    for (int i = 0; i < 7; i++) {
+      failingIds.add(
+          insertOutbox(insertNotification(failingMember, "실패 " + i), failingMember, T0, T0));
+    }
+    long normalMember = insertMember("new-normal", "ACTIVE");
+    insertSubscription(normalMember, "https://fcm.googleapis.com/fcm/send/new-normal");
+    long normalOutbox = insertOutbox(insertNotification(normalMember, "정상"), normalMember, T0, T0);
+
+    sender((target, message) ->
+            target.endpoint().endsWith("new-normal")
+                ? PushResult.sent()
+                : PushResult.retry("HTTP 503"))
+        .sendPending();
+
+    assertThat(status(normalOutbox)).isEqualTo("SENT");
+    assertThat(failingIds)
+        .allSatisfy(id -> {
+          assertThat(status(id)).isEqualTo("PENDING");
+          assertThat(attemptCount(id)).isEqualTo(1);
+        });
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 재시도가 연속 실패로 멈춘 다음 주기에도 처음 보내는 알림을 먼저 보내고, 그 알림이 성공하면 남은 재시도도 보낸다")
+  void newRowsAreSentWhileRetriesAreHalted() {
+    long failingMember = insertMember("halted-retry", "ACTIVE");
+    insertSubscription(failingMember, "https://fcm.googleapis.com/fcm/send/halted-retry");
+    List<Long> retryIds = new ArrayList<>();
+    for (int i = 0; i < 7; i++) {
+      retryIds.add(insertRetryOutbox(insertNotification(failingMember, "재시도 " + i), failingMember));
+    }
+    PushOutboxSender sender =
+        sender((target, message) ->
+            target.endpoint().endsWith("halted-normal")
+                ? PushResult.sent()
+                : PushResult.retry("HTTP 503"));
+    sender.sendPending();
+    long normalMember = insertMember("halted-normal", "ACTIVE");
+    insertSubscription(normalMember, "https://fcm.googleapis.com/fcm/send/halted-normal");
+    long normalOutbox =
+        insertOutbox(
+            insertNotification(normalMember, "정상"),
+            normalMember,
+            T0.plusSeconds(30),
+            T0.plusSeconds(30));
+
+    setClock(T0.plusSeconds(30));
+    sender.sendPending();
+
+    assertThat(status(normalOutbox)).isEqualTo("SENT");
+    assertThat(retryIds.subList(5, 7)).allSatisfy(id -> assertThat(attemptCount(id)).isEqualTo(2));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 처음 보내는 알림이 연속 5건 실패하면 그 주기의 재시도 알림은 보내지 않는다")
+  void newRowFailuresHaltRetriesInSameCycle() {
+    long memberId = insertMember("new-halts-retry", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/new-halts-retry");
+    long retryOutbox = insertRetryOutbox(insertNotification(memberId, "재시도"), memberId);
+    for (int i = 0; i < 5; i++) {
+      insertOutbox(insertNotification(memberId, "새 알림 " + i), memberId, T0, T0);
+    }
+    AtomicInteger sends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              sends.incrementAndGet();
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(5);
+    assertThat(attemptCount(retryOutbox)).isEqualTo(1);
+    assertThat(nextAttemptAt(retryOutbox)).isEqualTo(T0);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 구독이 400이면 다시 보내지 않고 바로 FAILED이며 오류는 HTTP 400이다")
+  void rejectedSubscriptionFailsRowWithoutRetry() {
+    long memberId = insertMember("rejected", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/rejected");
+    long outboxId = insertOutbox(insertNotification(memberId, "거절"), memberId, T0, T0);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.rejected("HTTP 400");
+        });
+
+    sender.sendPending();
+    setClock(T0.plusMinutes(1));
+    sender.sendPending();
+
+    assertThat(sends).hasValue(1);
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(attemptCount(outboxId)).isEqualTo(1);
+    assertThat(lastError(outboxId)).isEqualTo("HTTP 400");
+  }
+
+  @ParameterizedTest(name = "{0}")
+  @MethodSource("rejectedWithOtherCases")
+  @DisplayName("[NOT-04] 400인 구독이 있어도 다른 구독이 성공하면 SENT이고 일시 실패하면 다시 시도한다")
+  void rejectedSubscriptionFollowsOtherSubscriptionResult(
+      String name, PushResult other, String expectedStatus, String expectedError) {
+    long memberId = insertMember("rejected-with-" + name, "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/rejected-" + name);
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/other-" + name);
+    long outboxId = insertOutbox(insertNotification(memberId, "섞인 결과"), memberId, T0, T0);
+
+    sender((target, message) ->
+            target.endpoint().contains("/rejected-") ? PushResult.rejected("HTTP 400") : other)
+        .sendPending();
+
+    assertThat(status(outboxId)).isEqualTo(expectedStatus);
+    assertThat(lastError(outboxId)).isEqualTo(expectedError);
+  }
+
+  static Stream<Arguments> rejectedWithOtherCases() {
+    return Stream.of(
+        Arguments.of("sent", PushResult.sent(), "SENT", null),
+        Arguments.of("retry", PushResult.retry("HTTP 503"), "PENDING", "HTTP 503"));
   }
 
   @Test
@@ -1082,7 +1209,8 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-04] 50번째 행에서 인터럽트되면 51번째 행은 보내지 않고 PENDING이다")
+  @Timeout(30)
+  @DisplayName("[NOT-04] 50번째 행에서 인터럽트되면 51번째 행은 보내지 않고 PENDING이며 주기가 끝난다")
   void stopsAtInterruptOnFiftiethRowAndLeavesNextRowPending() {
     long memberId = insertMember("interrupt-50th", "ACTIVE");
     insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/interrupt-50th");
@@ -1215,6 +1343,12 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
         },
         key);
     return key.getKey().longValue();
+  }
+
+  private long insertRetryOutbox(long notificationId, long memberId) {
+    long outboxId = insertOutbox(notificationId, memberId, T0, T0);
+    jdbc.update("UPDATE notification_outbox SET attempt_count = 1 WHERE id = ?", outboxId);
+    return outboxId;
   }
 
   private String status(long outboxId) {

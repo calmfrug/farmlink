@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.support.MapperQuery;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import java.sql.PreparedStatement;
@@ -17,6 +18,8 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import javax.sql.DataSource;
+import org.apache.ibatis.session.SqlSessionFactory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -43,6 +47,8 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired SqlSessionFactory sqlSessionFactory;
+  @Autowired DataSource dataSource;
 
   private long memberId;
   private MockHttpSession admin;
@@ -77,6 +83,54 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.sent").value(1))
         .andExpect(jsonPath("$.skipped").value(0))
         .andExpect(jsonPath("$.failed").value(1));
+  }
+
+  @Test
+  @DisplayName("[NOT-05] 요약은 보낼 차례가 된 시각이 최근 7일 안인 행만 세고 7일 경계의 행은 센다")
+  void summaryCountsOnlyRowsDueInLastSevenDays() throws Exception {
+    LocalDateTime boundary = LocalDateTime.of(2031, 3, 25, 12, 0);
+    for (String status : List.of("PENDING", "SENT", "SKIPPED", "FAILED")) {
+      insertOutbox(
+          insertNotification("경계 " + status, "JOB_CANCELED"), "JOB_CANCELED", status, boundary);
+      insertOutbox(
+          insertNotification("지난 " + status, "JOB_CANCELED"),
+          "JOB_CANCELED",
+          status,
+          boundary.minusSeconds(1));
+    }
+
+    mockMvc
+        .perform(get("/api/admin/push-outbox/summary").session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.pending").value(1))
+        .andExpect(jsonPath("$.sent").value(1))
+        .andExpect(jsonPath("$.skipped").value(1))
+        .andExpect(jsonPath("$.failed").value(1));
+  }
+
+  @Test
+  @DisplayName("[NOT-05] 요약은 지난 행이 많아도 최근 7일 안의 행만 읽는다")
+  void summaryReadsOnlyRecentRows() throws Exception {
+    LocalDateTime recent = LocalDateTime.of(2031, 3, 31, 9, 0);
+    LocalDateTime old = LocalDateTime.of(2031, 3, 1, 9, 0);
+    for (String status : List.of("PENDING", "SENT", "SKIPPED", "FAILED")) {
+      insertOutbox(
+          insertNotification("최근 " + status, "JOB_CANCELED"), "JOB_CANCELED", status, recent);
+    }
+    for (int i = 0; i < 100; i++) {
+      insertOutbox(insertNotification("지난 " + i, "JOB_CANCELED"), "JOB_CANCELED", "SENT", old);
+    }
+    MapperQuery query =
+        MapperQuery.of(
+            sqlSessionFactory,
+            "com.farmlink.notification.mapper.NotificationOutboxMapper.summary",
+            Map.of("since", LocalDateTime.of(2031, 3, 25, 12, 0)));
+
+    long rowsRead = query.rowsRead(DataSourceUtils.getConnection(dataSource));
+
+    assertThat(rowsRead)
+        .as(() -> query.explain(DataSourceUtils.getConnection(dataSource)).toString())
+        .isBetween(1L, 20L);
   }
 
   @Test
@@ -299,6 +353,11 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private long insertOutbox(long notificationId, String type, String status) {
+    return insertOutbox(notificationId, type, status, OLD_SEND_AFTER);
+  }
+
+  private long insertOutbox(
+      long notificationId, String type, String status, LocalDateTime sendAfter) {
     GeneratedKeyHolder key = new GeneratedKeyHolder();
     jdbc.update(
         con -> {
@@ -312,7 +371,7 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
           ps.setLong(2, memberId);
           ps.setString(3, type);
           ps.setString(4, status);
-          ps.setObject(5, OLD_SEND_AFTER);
+          ps.setObject(5, sendAfter);
           ps.setObject(6, OLD_NEXT_ATTEMPT);
           ps.setString(7, "FAILED".equals(status) ? "HTTP 503" : null);
           ps.setObject(

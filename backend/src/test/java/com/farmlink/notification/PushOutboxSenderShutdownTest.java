@@ -2,6 +2,7 @@ package com.farmlink.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -57,7 +58,7 @@ class PushOutboxSenderShutdownTest {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
     List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt())).thenReturn(batch);
+    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean())).thenReturn(batch);
     stubRow(mapper, subscriptionService, List.of(TARGET));
     CountDownLatch firstSendStarted = new CountDownLatch(1);
     CountDownLatch resumeSend = new CountDownLatch(1);
@@ -104,7 +105,7 @@ class PushOutboxSenderShutdownTest {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
     List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt())).thenReturn(batch);
+    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean())).thenReturn(batch);
     PushTarget first = new PushTarget("https://fcm.googleapis.com/fcm/send/two-a", "p", "a");
     PushTarget second = new PushTarget("https://fcm.googleapis.com/fcm/send/two-b", "p", "a");
     stubRow(mapper, subscriptionService, List.of(first, second));
@@ -144,7 +145,7 @@ class PushOutboxSenderShutdownTest {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
     List<Long> batch = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(any(), anyLong(), anyInt()))
+    when(mapper.findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean()))
         .thenAnswer(invocation -> {
           long afterId = invocation.getArgument(1);
           return afterId == 0 ? batch : List.of();
@@ -169,7 +170,7 @@ class PushOutboxSenderShutdownTest {
       context.close();
 
       assertThat(channelCalls).hasValue(50);
-      verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt());
+      verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean());
     } finally {
       context.close();
     }
@@ -182,7 +183,7 @@ class PushOutboxSenderShutdownTest {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
     List<Long> ids = LongStream.rangeClosed(1, 50).boxed().toList();
-    when(mapper.findDuePendingIds(NOW, 0L, 50)).thenReturn(ids);
+    when(mapper.findDuePendingIds(NOW, 0L, 50, false)).thenReturn(ids);
     stubRow(mapper, subscriptionService, List.of(TARGET));
     AtomicInteger calls = new AtomicInteger();
     PushChannel channel =
@@ -202,8 +203,8 @@ class PushOutboxSenderShutdownTest {
     }
 
     assertThat(calls).hasValue(50);
-    verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt());
-    verify(mapper).findDuePendingIds(NOW, 0L, 50);
+    verify(mapper, times(1)).findDuePendingIds(any(), anyLong(), anyInt(), anyBoolean());
+    verify(mapper).findDuePendingIds(NOW, 0L, 50, false);
   }
 
   @Test
@@ -211,7 +212,7 @@ class PushOutboxSenderShutdownTest {
   void doesNotSendWhenAttemptRecordAffectsNoRows() {
     NotificationOutboxMapper mapper = mock(NotificationOutboxMapper.class);
     PushSubscriptionService subscriptionService = mock(PushSubscriptionService.class);
-    when(mapper.findDuePendingIds(NOW, 0L, 50)).thenReturn(List.of(1L));
+    when(mapper.findDuePendingIds(NOW, 0L, 50, false)).thenReturn(List.of(1L));
     stubRow(mapper, subscriptionService, List.of(TARGET));
     when(mapper.recordAttempt(anyLong(), anyInt(), any())).thenReturn(0);
     AtomicInteger channelCalls = new AtomicInteger();

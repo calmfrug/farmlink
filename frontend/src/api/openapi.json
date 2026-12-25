@@ -2546,9 +2546,8 @@
       "PushSubscriptionRequest" : {
         "properties" : {
           "auth" : {
-            "maxLength" : 50,
-            "minLength" : 0,
-            "pattern" : "[A-Za-z0-9_-]+",
+            "minLength" : 1,
+            "pattern" : "[A-Za-z0-9_-]{22}",
             "type" : "string"
           },
           "endpoint" : {
@@ -2557,9 +2556,8 @@
             "type" : "string"
           },
           "p256dh" : {
-            "maxLength" : 100,
-            "minLength" : 0,
-            "pattern" : "[A-Za-z0-9_-]+",
+            "minLength" : 1,
+            "pattern" : "B[A-Za-z0-9_-]{86}",
             "type" : "string"
           }
         },

@@ -43,9 +43,12 @@ import org.jose4j.jwt.consumer.JwtConsumerBuilder;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -105,6 +108,33 @@ class WebPushChannelTest {
 
     assertThat(result.outcome()).isEqualTo(PushResult.Outcome.GONE);
     assertThat(result.error()).isNull();
+  }
+
+  @Test
+  @DisplayName("[NOT-04] WebPushChannel은 응답 400을 다시 보내지 않을 REJECTED와 HTTP 상태 글로 바꾼다")
+  void maps400ToRejected() throws Exception {
+    String endpoint = start(exchange -> respond(exchange, 400));
+
+    PushResult result = channel().send(target(endpoint), MESSAGE);
+
+    assertThat(result.outcome()).isEqualTo(PushResult.Outcome.REJECTED);
+    assertThat(result.error()).isEqualTo("HTTP 400");
+  }
+
+  @Test
+  @ExtendWith(OutputCaptureExtension.class)
+  @DisplayName("[NOT-04] WebPushChannel은 응답 403을 RETRY로 바꾸고 VAPID 키를 확인하라는 ERROR 로그를 host와 함께 남긴다")
+  void maps403ToRetryWithErrorLog(CapturedOutput output) throws Exception {
+    String endpoint = start(exchange -> respond(exchange, 403));
+
+    PushResult result = channel().send(target(endpoint), MESSAGE);
+
+    assertThat(result.outcome()).isEqualTo(PushResult.Outcome.RETRY);
+    assertThat(result.error()).isEqualTo("HTTP 403");
+    assertThat(output.getAll())
+        .contains("ERROR")
+        .contains("푸시 서비스가 403을 돌려줬습니다. VAPID 키를 확인하세요. host=127.0.0.1")
+        .doesNotContain(endpoint);
   }
 
   @Test

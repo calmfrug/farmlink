@@ -38,8 +38,8 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime NOW_KST = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
   private static final String VAPID_PUBLIC_KEY = "farmlink-test-vapid-public-key";
   private static final String ENDPOINT = "https://fcm.googleapis.com/fcm/send/member";
-  private static final String P256DH = "p256dh_key-1";
-  private static final String AUTH = "auth_key-1";
+  private static final String P256DH = p256dh("one");
+  private static final String AUTH = auth("one");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -82,14 +82,14 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
     subscribe(member, ENDPOINT, P256DH, AUTH).andExpect(status().isOk());
     doReturn(NOW.plusSeconds(60)).when(clock).instant();
 
-    subscribe(member, ENDPOINT, "second_p256dh_2", "second_auth_2")
+    subscribe(member, ENDPOINT, p256dh("two"), auth("two"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.subscriptionCount").value(1));
 
     assertThat(countAll()).isEqualTo(1);
     Map<String, Object> row = row(ENDPOINT);
-    assertThat(row.get("p256dh")).isEqualTo("second_p256dh_2");
-    assertThat(row.get("auth")).isEqualTo("second_auth_2");
+    assertThat(row.get("p256dh")).isEqualTo(p256dh("two"));
+    assertThat(row.get("auth")).isEqualTo(auth("two"));
     assertThat(row.get("created_at")).isEqualTo(NOW_KST);
     assertThat(row.get("updated_at")).isEqualTo(NOW_KST.plusSeconds(60));
   }
@@ -129,7 +129,7 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[NOT-03] p256dh와 auth가 비었거나 허용 글자 밖이거나 길이를 넘으면 각각 400이고 행이 없다")
+  @DisplayName("[NOT-03] p256dh가 B로 시작하는 87자, auth가 22자 URL 안전 Base64가 아니면 각각 400이고 행이 없다")
   void rejectsInvalidKeys() throws Exception {
     List<KeyCase> cases =
         List.of(
@@ -137,10 +137,20 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
             new KeyCase(null, AUTH, "p256dh", NotificationInputRules.REQUIRED),
             new KeyCase("bad.key", AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
             new KeyCase("a".repeat(101), AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase("p256dh_key-1", AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(P256DH.substring(1), AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(P256DH + "A", AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(
+                "A" + P256DH.substring(1), AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(
+                P256DH.substring(0, 86) + "=", AUTH, "p256dh", NotificationInputRules.KEY_MESSAGE),
             new KeyCase(P256DH, "", "auth", NotificationInputRules.REQUIRED),
             new KeyCase(P256DH, null, "auth", NotificationInputRules.REQUIRED),
             new KeyCase(P256DH, "bad+auth", "auth", NotificationInputRules.KEY_MESSAGE),
-            new KeyCase(P256DH, "a".repeat(51), "auth", NotificationInputRules.KEY_MESSAGE));
+            new KeyCase(P256DH, "a".repeat(51), "auth", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(P256DH, "auth_key-1", "auth", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(P256DH, AUTH.substring(1), "auth", NotificationInputRules.KEY_MESSAGE),
+            new KeyCase(P256DH, AUTH + "A", "auth", NotificationInputRules.KEY_MESSAGE));
 
     for (KeyCase keyCase : cases) {
       subscribeRaw(member, subscriptionJson(ENDPOINT, keyCase.p256dh(), keyCase.auth()))
@@ -161,7 +171,7 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.subscriptionCount").value(1));
     doReturn(NOW.plusSeconds(60)).when(clock).instant();
 
-    subscribe(other, ENDPOINT, "other_p256dh_2", "other_auth_2")
+    subscribe(other, ENDPOINT, p256dh("other"), auth("other"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.subscriptionCount").value(1));
 
@@ -516,5 +526,15 @@ class PushSubscriptionApiTest extends SpyBeansIntegrationTestBase {
             .andReturn()
             .getRequest()
             .getSession(false);
+  }
+
+  private static String p256dh(String tag) {
+    String body = tag + "_p256dh-";
+    return "B" + body + "k".repeat(86 - body.length());
+  }
+
+  private static String auth(String tag) {
+    String body = tag + "_auth-";
+    return body + "k".repeat(22 - body.length());
   }
 }

@@ -16,7 +16,10 @@ public interface NotificationOutboxMapper {
   void insertAll(@Param("rows") List<NotificationOutboxRow> rows);
 
   List<Long> findDuePendingIds(
-      @Param("now") LocalDateTime now, @Param("afterId") long afterId, @Param("limit") int limit);
+      @Param("now") LocalDateTime now,
+      @Param("afterId") long afterId,
+      @Param("limit") int limit,
+      @Param("retries") boolean retries);
 
   NotificationOutboxSendRow findSendRow(@Param("id") Long id, @Param("dueAt") LocalDateTime dueAt);
 
@@ -32,6 +35,11 @@ public interface NotificationOutboxMapper {
       @Param("attemptCount") int attemptCount,
       @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
 
+  int defer(
+      @Param("id") Long id,
+      @Param("attemptCount") int attemptCount,
+      @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
+
   int markRetry(
       @Param("id") Long id,
       @Param("attemptCount") int attemptCount,
@@ -43,7 +51,7 @@ public interface NotificationOutboxMapper {
       @Param("attemptCount") int attemptCount,
       @Param("lastError") String lastError);
 
-  OutboxSummary summary();
+  OutboxSummary summary(@Param("since") LocalDateTime since);
 
   List<NotificationOutboxAdminRow> findAdminRows(
       @Param("status") OutboxStatus status,
