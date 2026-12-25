@@ -32,6 +32,12 @@ public record WorkSchedule(
     return reportedNoShow() && !today.isAfter(disputeDeadline(lastWorkDate));
   }
 
+  public boolean reportedUnchecked(LocalDate today) {
+    return attendance == Attendance.PENDING
+        && checkinType == CheckinType.SELF
+        && workDate.equals(today);
+  }
+
   public WorkSchedule withAttendance(
       Attendance newAttendance, LocalDateTime newCheckedAt, CheckedBy newCheckedBy) {
     return new WorkSchedule(

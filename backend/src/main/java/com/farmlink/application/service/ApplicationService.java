@@ -68,7 +68,9 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
+import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
@@ -289,8 +291,15 @@ public class ApplicationService {
       LocalDateTime now) {
     LocalDate today = now.toLocalDate();
     Long applicationId = application.getId();
-    requireNoDisputeBlock(
-        mapper.findSchedulesByApplication(applicationId), job.getLastWorkDate(), canceledBy, today);
+    Optional<ErrorCode> block =
+        findCancelBlock(
+            mapper.findSchedulesByApplication(applicationId),
+            job.getLastWorkDate(),
+            canceledBy,
+            today);
+    if (block.isPresent()) {
+      throw new BusinessException(block.get());
+    }
     mapper.lockPendingScheduleIds(applicationId);
     mapper.attendPendingBefore(applicationId, today, now);
     mapper.deletePendingFrom(applicationId, today);
@@ -301,31 +310,26 @@ public class ApplicationService {
     }
   }
 
-  private static void requireNoDisputeBlock(
-      List<WorkSchedule> schedules,
-      LocalDate lastWorkDate,
-      CanceledBy canceledBy,
-      LocalDate today) {
-    if (disputeBlocks(schedules, lastWorkDate, canceledBy, today)) {
-      throw new BusinessException(ErrorCode.INVALID_STATE);
-    }
-  }
-
-  private static boolean disputeBlocks(
+  private static Optional<ErrorCode> findCancelBlock(
       List<WorkSchedule> schedules,
       LocalDate lastWorkDate,
       CanceledBy canceledBy,
       LocalDate today) {
     boolean disputed = schedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED);
-    boolean posterBlocked =
-        canceledBy == CanceledBy.POSTER
-            && schedules.stream().anyMatch(s -> s.disputable(lastWorkDate, today));
-    return disputed || posterBlocked;
+    boolean byPoster = canceledBy == CanceledBy.POSTER;
+    if (disputed
+        || (byPoster && schedules.stream().anyMatch(s -> s.disputable(lastWorkDate, today)))) {
+      return Optional.of(ErrorCode.INVALID_STATE);
+    }
+    if (byPoster && schedules.stream().anyMatch(s -> s.reportedUnchecked(today))) {
+      return Optional.of(ErrorCode.ATTENDANCE_UNCHECKED);
+    }
+    return Optional.empty();
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void cancelAllByJob(
-      Long jobId, LocalDateTime canceledAt, String reason, boolean keepDisputed) {
+      Long jobId, LocalDateTime canceledAt, String reason, boolean keepBlocked) {
     JobPost job = jobService.lockForUpdate(jobId);
     List<JobApplication> unlocked = mapper.findActiveByJob(jobId);
     Set<Long> memberIds = new TreeSet<>();
@@ -351,11 +355,12 @@ public class ApplicationService {
     Set<Long> keptIds = new HashSet<>();
     if (!acceptedIds.isEmpty()) {
       LocalDate today = canceledAt.toLocalDate();
-      Set<Long> blockedIds = findDisputeBlocked(acceptedIds, job.getLastWorkDate(), today);
-      if (!keepDisputed && !blockedIds.isEmpty()) {
-        throw new BusinessException(ErrorCode.INVALID_STATE);
+      SortedMap<Long, ErrorCode> blocks =
+          findPosterCancelBlocks(acceptedIds, job.getLastWorkDate(), today);
+      if (!keepBlocked && !blocks.isEmpty()) {
+        throw new BusinessException(blocks.get(blocks.firstKey()));
       }
-      keptIds.addAll(blockedIds);
+      keptIds.addAll(blocks.keySet());
       List<Long> canceledIds = acceptedIds.stream().filter(id -> !keptIds.contains(id)).toList();
       if (!canceledIds.isEmpty()) {
         settlePendingSchedules(canceledIds, today, canceledAt);
@@ -381,15 +386,15 @@ public class ApplicationService {
         keptWorkerIds, NotificationType.JOB_HIDDEN_TO_WORKER, jobId, job.getTitle());
   }
 
-  private Set<Long> findDisputeBlocked(
+  private SortedMap<Long, ErrorCode> findPosterCancelBlocks(
       List<Long> applicationIds, LocalDate lastWorkDate, LocalDate today) {
-    return mapper.findSchedulesByApplications(applicationIds).stream()
+    SortedMap<Long, ErrorCode> blocks = new TreeMap<>();
+    mapper.findSchedulesByApplications(applicationIds).stream()
         .collect(Collectors.groupingBy(WorkSchedule::applicationId))
-        .entrySet()
-        .stream()
-        .filter(entry -> disputeBlocks(entry.getValue(), lastWorkDate, CanceledBy.POSTER, today))
-        .map(Map.Entry::getKey)
-        .collect(Collectors.toSet());
+        .forEach((applicationId, schedules) ->
+            findCancelBlock(schedules, lastWorkDate, CanceledBy.POSTER, today)
+                .ifPresent(code -> blocks.put(applicationId, code)));
+    return blocks;
   }
 
   private void settlePendingSchedules(

@@ -46,6 +46,12 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   ],
   [
     409,
+    'ATTENDANCE_UNCHECKED',
+    '출근을 처리하지 않은 근무가 있어 취소할 수 없어요. 출근으로 처리한 뒤 취소해 주세요. 노쇼로 처리하면 이의 기한까지 취소할 수 없어요.',
+    'toast',
+  ],
+  [
+    409,
     'PHOTO_QUOTA',
     '사진 용량을 다 썼어요. 모집 중인 공고의 사진을 지운 뒤 다시 올려 주세요.',
     'toast',
