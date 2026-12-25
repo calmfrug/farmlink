@@ -66,7 +66,7 @@ public class JobFileController {
         ResponseEntity.ok()
             .header(HttpHeaders.CACHE_CONTROL, cacheControl)
             .contentType(MediaType.parseMediaType(file.contentType()));
-    if (request.getHeader(PROXY_DELIVERY) != null) {
+    if ("on".equals(request.getHeader(PROXY_DELIVERY))) {
       close(file.resource());
       return ok.header(ACCEL_REDIRECT, PROXY_PHOTO_PATH + file.storedFileName()).build();
     }

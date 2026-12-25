@@ -604,6 +604,18 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-02] (E-05) 작성자가 SUSPENDED인 공고의 사진은 비로그인이 조회하면 404이고 관리자는 200이다")
+  void suspendedPostersFileIsOnlyForAdmin() throws Exception {
+    long fileId = storedPng(job("OPEN"));
+    MemberFixture.insert(jdbc, encoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    MockHttpSession admin = login("admin@farm.com");
+    jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
+
+    mockMvc.perform(get("/api/files/{id}", fileId)).andExpect(status().isNotFound());
+    mockMvc.perform(get("/api/files/{id}", fileId).session(admin)).andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName("[JOB-02] (E-33) 가려진 공고의 사진은 그 공고에 진행 중 지원이 있는 회원만 200이고 다른 회원과 비로그인은 404다")
   void blindedFileIsOnlyForParticipants() throws Exception {
     job("OPEN");

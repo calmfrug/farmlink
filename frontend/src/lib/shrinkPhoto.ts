@@ -3,7 +3,7 @@ const JPEG_QUALITY = 0.85;
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
 async function resized(file: File): Promise<Blob | null> {
-  const bitmap = await createImageBitmap(file);
+  const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
     const scale = LONG_SIDE / Math.max(bitmap.width, bitmap.height);
     if (scale >= 1) {
