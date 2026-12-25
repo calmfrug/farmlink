@@ -10,6 +10,7 @@ import {
 } from '../client';
 import { clearCacheExceptMe, meQueryKey } from '../queryClient';
 import type { components } from '../schema';
+import { removeDrafts } from '../../lib/draft';
 import { getDevicePushSubscription, unsubscribePush } from '../../lib/push';
 import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
 import type { PushUnsubscribeRequest } from './usePushSettings';
@@ -54,6 +55,7 @@ export function useEndSession(): () => Promise<void> {
   const client = useQueryClient();
   const navigate = useNavigate();
   return async () => {
+    removeDrafts();
     void navigate('/jobs');
     client.setQueryData(meQueryKey, null);
     clearCacheExceptMe(client);

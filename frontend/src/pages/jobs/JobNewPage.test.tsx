@@ -6,7 +6,9 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import { addressResult, installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
   currentLocation,
+  expireSession,
   json,
+  memberOf,
   renderAt,
   requestsOf,
   urlOf,
@@ -209,6 +211,109 @@ function fileItem(name: string): HTMLElement {
 function calendar(): HTMLElement {
   return screen.getByRole('group', { name: '작업일' });
 }
+
+const RESTORED = '로그아웃되기 전에 쓰던 내용을 불러왔어요. 사진을 골랐다면 다시 골라 주세요.';
+
+async function loginAs(user: UserEvent, memberId: number, handle: ApiHandler = newJobApi()) {
+  const page = renderAt({
+    path: '/login?next=%2Fjobs%2Fnew&expired=1',
+    session: 'guest',
+    routes: <AppRoutes />,
+    handle: (request) =>
+      request.url === '/api/auth/login'
+        ? Promise.resolve(json(200, { ...memberOf('USER'), id: memberId }))
+        : handle(request),
+  });
+  await user.type(await screen.findByLabelText('이메일'), 'farmer@example.com');
+  await user.type(screen.getByLabelText('비밀번호'), 'Password1234');
+  await user.click(
+    within(screen.getByRole('form', { name: '로그인' })).getByRole('button', { name: '로그인' }),
+  );
+  await screen.findByRole('heading', { level: 1, name: '공고 등록' });
+  await loaded();
+  return page;
+}
+
+describe('공고 등록 /jobs/new 세션 만료', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('[JOB-01] Given 응답을 받지 못한 등록 뒤 폼을 채운 채 401, When 같은 회원이 다시 로그인하고 [등록], Then 입력과 안내가 보이고 같은 본문과 요청 키로 보내며 보관한 값은 남지 않는다', async () => {
+    const user = setupUser();
+    const first = enter(newJobApi({ create: () => Promise.reject(new TypeError('끊김')) }));
+    await loaded();
+    await fillAll(user);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createKeys(first.fetchMock)).toHaveLength(1));
+    const [body] = createBodies(first.fetchMock);
+    const [key] = createKeys(first.fetchMock);
+    await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.');
+    await expireSession(first);
+
+    const { fetchMock } = await loginAs(user, 1);
+
+    expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
+    expect(screen.getByText(RESTORED)).toBeVisible();
+    expect(sessionStorage).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createBodies(fetchMock)).toEqual([body]));
+    expect(createKeys(fetchMock)).toEqual([key]);
+  });
+
+  it('[JOB-01] Given 공고를 쓰다 401, When 다른 회원이 로그인, Then 앞 사람의 입력과 안내가 보이지 않고 저장소에서도 지워진다', async () => {
+    const user = setupUser();
+    const first = enter();
+    await loaded();
+    await fillWithoutLocation(user);
+    await expireSession(first);
+    expect(JSON.stringify(sessionStorage)).toContain(CREATED.title);
+
+    await loginAs(user, 2);
+
+    expect(screen.getByLabelText('제목')).toHaveValue('');
+    expect(screen.getByLabelText('주소')).toHaveValue('');
+    expect(screen.queryByText(RESTORED)).not.toBeInTheDocument();
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it.each([
+    ['30분이 되기 직전', 30 * 60_000 - 1, CREATED.title],
+    ['30분이 지난 뒤', 30 * 60_000, ''],
+  ])(
+    '[JOB-01] Given 공고를 쓰다 401, When 같은 회원이 %s 폼을 엶, Then 제목이 그에 맞다',
+    async (_when, elapsed, title) => {
+      const user = setupUser();
+      const first = enter();
+      await loaded();
+      await pasteInto(user, screen.getByLabelText('제목'), CREATED.title);
+      await expireSession(first);
+
+      vi.setSystemTime(Date.now() + elapsed);
+      enter();
+      await loaded();
+
+      expect(screen.getByLabelText('제목')).toHaveValue(title);
+      expect(sessionStorage).toHaveLength(0);
+    },
+  );
+
+  it('[JOB-01] Given 아무것도 쓰지 않은 등록 화면, When 401, Then 저장소에 넣지 않는다', async () => {
+    const first = enter();
+    await loaded();
+
+    await expireSession(first);
+
+    expect(sessionStorage).toHaveLength(0);
+  });
+});
 
 describe('공고 등록 /jobs/new', () => {
   beforeEach(() => {

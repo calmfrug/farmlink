@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError, isErrorCode, type FieldError } from './apiError';
 import { todayKst } from '../lib/date';
+import { removeDrafts, saveOpenForms } from '../lib/draft';
 import { clearSession } from './queryClient';
 import type { components } from './schema';
 
@@ -51,6 +52,11 @@ export function isSessionCurrent(startedIn: number): boolean {
 }
 
 export function redirectToLogin(client?: QueryClient): void {
+  if (sessionEnding) {
+    removeDrafts();
+  } else {
+    saveOpenForms();
+  }
   clearSession(client);
   navigate(`/login?next=${encodeURIComponent(currentPath())}&expired=1`);
 }

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import type { FieldError } from '../api/client';
 import { useToast } from '../components/Toast';
+import { trackOpenForm } from './draft';
 import { errorView } from './errors';
+import type { FormDraft } from './useDraft';
 import { required, validate, type FieldErrors, type Rules } from './validation';
 
 export type Dependents<T> = { [K in keyof T]?: readonly (keyof T)[] };
@@ -10,6 +12,7 @@ export type Form<T> = {
   values: T;
   errors: FieldErrors<T>;
   formError: string | null;
+  restored: boolean;
   change: <K extends keyof T>(key: K, value: T[K]) => void;
   blur: (key: keyof T) => void;
   validateForSubmit: (element: HTMLFormElement) => boolean;
@@ -20,6 +23,34 @@ export type Form<T> = {
 
 function isFieldOf<T extends object>(values: T, field: string): field is Extract<keyof T, string> {
   return Object.hasOwn(values, field);
+}
+
+function changedValues<T extends object>(values: T, initial: T): Partial<T> {
+  const changed: Partial<T> = {};
+  for (const key in values) {
+    if (JSON.stringify(values[key]) !== JSON.stringify(initial[key])) {
+      changed[key] = values[key];
+    }
+  }
+  return changed;
+}
+
+function fits<V>(value: unknown, initial: V): value is V {
+  if (initial === null) {
+    return typeof value === 'number';
+  }
+  return typeof value === typeof initial && Array.isArray(value) === Array.isArray(initial);
+}
+
+function withDraft<T extends object>(initial: T, draft: FormDraft | null): T {
+  const start = { ...initial };
+  for (const key in initial) {
+    const saved = draft?.values[key];
+    if (saved !== undefined && fits(saved, initial[key])) {
+      start[key] = saved;
+    }
+  }
+  return start;
 }
 
 function focusFirstInvalid<T>(element: HTMLFormElement, errors: FieldErrors<T>): void {
@@ -47,15 +78,26 @@ export function useForm<T extends object>(
   initial: T,
   rules: Rules<T>,
   dependents: Dependents<T> = {},
+  draft: FormDraft | null = null,
 ): Form<T> {
   const toast = useToast();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState(() => withDraft(initial, draft));
+  const [restored] = useState(() => Object.keys(changedValues(values, initial)).length > 0);
   const [errors, setErrors] = useState<FieldErrors<T>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [serverFocus, setServerFocus] = useState<{
     element: HTMLFormElement;
     errors: FieldErrors<T>;
   } | null>(null);
+
+  useEffect(() => {
+    const changed = changedValues(values, initial);
+    if (draft === null || draft.memberId === null || Object.keys(changed).length === 0) {
+      return;
+    }
+    const { name, memberId, requestKey } = draft;
+    return trackOpenForm(name, { memberId, requestKey, values: changed });
+  }, [draft, values, initial]);
 
   useEffect(() => {
     if (serverFocus !== null) {
@@ -147,6 +189,7 @@ export function useForm<T extends object>(
     values,
     errors,
     formError,
+    restored,
     change,
     blur,
     validateForSubmit,

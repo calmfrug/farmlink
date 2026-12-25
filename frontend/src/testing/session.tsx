@@ -1,9 +1,10 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { act, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { RouterProvider, createMemoryRouter, useLocation, useNavigate } from 'react-router-dom';
-import { beforeAll, vi } from 'vitest';
-import { createQueryClient } from '../api/queryClient';
+import { beforeAll, expect, vi } from 'vitest';
+import { setNavigator } from '../api/client';
+import { createQueryClient, meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
 import { AuthProvider } from '../auth/AuthContext';
 import { ToastProvider } from '../components/Toast';
@@ -166,6 +167,20 @@ export function renderAt({
     </QueryClientProvider>,
   );
   return { client, fetchMock, router, visited };
+}
+
+export async function expireSession({
+  client,
+  fetchMock,
+}: Pick<ReturnType<typeof renderAt>, 'client' | 'fetchMock'>): Promise<void> {
+  const navigate = vi.fn();
+  setNavigator(navigate);
+  fetchMock.mockImplementation(() =>
+    Promise.resolve(json(401, { code: 'UNAUTHORIZED', message: '', fieldErrors: [] })),
+  );
+  await act(() => client.invalidateQueries({ queryKey: meQueryKey }));
+  expect(navigate).toHaveBeenCalled();
+  cleanup();
 }
 
 export function flushQueryNotifications(): Promise<void> {
