@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -58,7 +59,7 @@ class AdminMemberActivityStatsApiTest extends SpyBeansIntegrationTestBase {
     seed();
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", targetId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", targetId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.completedAsWorker").value(1))
         .andExpect(jsonPath("$.activity.completedAsPoster").value(1))
@@ -76,7 +77,7 @@ class AdminMemberActivityStatsApiTest extends SpyBeansIntegrationTestBase {
 
     String detail =
         mockMvc
-            .perform(get("/api/admin/members/{id}", targetId).session(admin))
+            .perform(sameOrigin(get("/api/admin/members/{id}", targetId)).session(admin))
             .andReturn()
             .getResponse()
             .getContentAsString();

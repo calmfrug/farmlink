@@ -96,7 +96,6 @@ class ReviewCreateServiceTest {
         .thenReturn(
             new ReviewRow(
                 1L,
-                APPLICATION_ID,
                 WORKER_ID,
                 "김농부",
                 MemberStatus.ACTIVE,
@@ -150,7 +149,6 @@ class ReviewCreateServiceTest {
         .thenReturn(
             new ReviewRow(
                 1L,
-                APPLICATION_ID,
                 WORKER_ID,
                 "김농부",
                 MemberStatus.ACTIVE,
@@ -209,7 +207,6 @@ class ReviewCreateServiceTest {
         .thenReturn(
             new ReviewRow(
                 1L,
-                APPLICATION_ID,
                 WORKER_ID,
                 "김농부",
                 MemberStatus.ACTIVE,
@@ -251,7 +248,6 @@ class ReviewCreateServiceTest {
         .thenReturn(
             new ReviewRow(
                 1L,
-                APPLICATION_ID,
                 POSTER_ID,
                 "박구인",
                 MemberStatus.ACTIVE,

@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
@@ -104,7 +105,7 @@ class PhoneCipherApiTest extends IntegrationTestBase {
     assertThat(phoneCipher.decrypt(createdStored)).isEqualTo("010-1111-2222");
 
     mockMvc
-        .perform(get("/api/admin/members/" + targetId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + targetId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.phone").value("010-1111-2222"));
 
@@ -121,7 +122,7 @@ class PhoneCipherApiTest extends IntegrationTestBase {
     assertThat(phoneCipher.decrypt(updatedStored)).isEqualTo("010-2222-3333");
 
     mockMvc
-        .perform(get("/api/admin/members/" + targetId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + targetId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.phone").value("010-2222-3333"));
   }

@@ -9,6 +9,7 @@ import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.dto.PageResponse;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
+import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.domain.MemberStatus;
@@ -109,10 +110,11 @@ public class ReviewService {
 
   private static ReviewItem toItem(ReviewRow row) {
     String reviewerName =
-        row.reviewerStatus() == MemberStatus.WITHDRAWN ? WITHDRAWN_NAME : row.reviewerName();
+        row.reviewerStatus() == MemberStatus.WITHDRAWN
+            ? WITHDRAWN_NAME
+            : PersonalDataMasker.maskName(row.reviewerName());
     return new ReviewItem(
         row.id(),
-        row.applicationId(),
         row.reviewerId(),
         reviewerName,
         row.rating(),

@@ -50,7 +50,7 @@ type Sent = { method: string; url: string; body: unknown };
 function reviewApi({
   application = AS_WORKER,
   applicationAfterSave,
-  save = () => json(201, { id: 1, applicationId: 30, rating: 5 }),
+  save = () => json(201, { id: 1, rating: 5 }),
   sent = [],
 }: {
   application?: unknown;

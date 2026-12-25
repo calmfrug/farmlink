@@ -1,4 +1,4 @@
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -447,6 +447,23 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     } finally {
       vi.useRealTimers();
       focusManager.setFocused(undefined);
+    }
+  });
+
+  it('[PRV-03] Given 회원 상세가 열려 있음, When 네트워크가 다시 붙음, Then 이력만 다시 받고 GET /api/admin/members/{id}는 다시 부르지 않는다', async () => {
+    const { fetchMock } = enter(detailApi());
+    await loaded();
+    await waitFor(() => expect(historyRequests(fetchMock)).toBe(1));
+
+    try {
+      act(() => {
+        onlineManager.setOnline(false);
+        onlineManager.setOnline(true);
+      });
+      await waitFor(() => expect(historyRequests(fetchMock)).toBe(2));
+      expect(detailRequests(fetchMock)).toBe(1);
+    } finally {
+      onlineManager.setOnline(true);
     }
   });
 });
