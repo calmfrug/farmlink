@@ -337,7 +337,7 @@ class BulkLockScopeTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 끝난 발송 기록 대부분을 id로 지울 때 대상이 아닌 기록이 잠겨 있어도 기다리지 않고, 넘긴 id 가운데 PENDING은 지우지 않는다")
+      "[BAT-01] 끝난 발송 기록 대부분을 id로 지울 때 대상이 아닌 기록이 잠겨 있어도 기다리지 않고, 넘긴 id 가운데 보관 기간 안의 PENDING은 지우지 않는다")
   void outboxDeleteIgnoresUnrelatedRowsAndKeepsPending() throws SQLException {
     for (int i = 0; i < ROWS; i++) {
       jdbc.update(
@@ -359,7 +359,8 @@ class BulkLockScopeTest extends IntegrationTestBase {
         "notification_outbox",
         ids,
         targets ->
-            assertThat(notificationOutboxMapper.deleteFinishedByIds(targets)).isEqualTo(ROWS - 2));
+            assertThat(notificationOutboxMapper.deleteExpiredByIds(targets, NOW.minusDays(60)))
+                .isEqualTo(ROWS - 2));
     assertThat(
             jdbc.queryForList(
                 "SELECT id FROM notification_outbox WHERE member_id = 900000001", Long.class))

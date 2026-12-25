@@ -5,6 +5,7 @@ import com.farmlink.batch.domain.BatchExecutionStatus;
 import com.farmlink.batch.domain.BatchStepRow;
 import com.farmlink.batch.domain.LastDailyExecution;
 import com.farmlink.batch.dto.BatchExecutionItem;
+import com.farmlink.batch.dto.BatchFailedDates;
 import com.farmlink.batch.dto.BatchStepItem;
 import com.farmlink.batch.mapper.BatchExecutionMapper;
 import com.farmlink.common.config.ClockConfig;
@@ -93,6 +94,21 @@ public class DailyBatchLauncher {
       }
       return started;
     }
+  }
+
+  @Transactional(readOnly = true)
+  public BatchFailedDates failedDates() {
+    LocalDate yesterday = LocalDate.now(clock).minusDays(1);
+    return new BatchFailedDates(
+        firstDateToCheck(yesterday)
+            .datesUntil(yesterday.plusDays(1))
+            .filter(this::failed)
+            .toList());
+  }
+
+  private boolean failed(LocalDate date) {
+    LastDailyExecution last = mapper.findLast(JOB_NAME, date.toString());
+    return last != null && BatchExecutionStatus.from(last.status()) == BatchExecutionStatus.FAILED;
   }
 
   private LocalDate firstDateToCheck(LocalDate lastDate) {

@@ -11,6 +11,7 @@ import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.Attendance;
+import com.farmlink.application.domain.AttendanceNoticeTarget;
 import com.farmlink.application.domain.JobApplication;
 import com.farmlink.application.domain.WorkSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
@@ -23,6 +24,8 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.service.JobService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.notification.domain.NotificationDraft;
+import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.settlement.service.SettlementService;
 import java.time.Clock;
@@ -53,17 +56,21 @@ class ApplicationAutoAttendServiceTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
 
+  private static final AttendanceNoticeTarget NOTICE_TARGET =
+      new AttendanceNoticeTarget(APPLICATION_ID, JOB_ID, POSTER_ID, "사과 수확");
+
   private final ApplicationMapper mapper = mock(ApplicationMapper.class);
   private final JobService jobService = mock(JobService.class);
   private final MemberService memberService = mock(MemberService.class);
   private final SettlementService settlementService = mock(SettlementService.class);
+  private final NotificationService notificationService = mock(NotificationService.class);
   private final ApplicationService service =
       new ApplicationService(
           mapper,
           jobService,
           memberService,
           settlementService,
-          mock(NotificationService.class),
+          notificationService,
           mock(ApplicationBackfillService.class),
           new StaticListableBeanFactory(Map.of()).getBeanProvider(MemberBlockPolicy.class),
           new ApplicationItemConverter(),
@@ -145,6 +152,32 @@ class ApplicationAutoAttendServiceTest {
     verify(jobService, never()).lockAllForUpdate(any());
     verify(memberService, never()).lockForShare(any());
     verify(mapper, never()).findByIdsForUpdate(any());
+  }
+
+  @Test
+  @DisplayName("[NOT-02] 자동 출근 예고는 기준일이 Clock의 어제면 마지막 작업일이 기준일 이틀 전인 지원의 구인자에게 만든다")
+  void noticesWhenTargetDateIsYesterday() {
+    when(mapper.findAttendanceNoticeTargets(LocalDate.of(2031, 3, 29)))
+        .thenReturn(List.of(NOTICE_TARGET));
+
+    assertThat(service.noticeAutoAttendance(LocalDate.of(2031, 3, 31))).isEqualTo(1);
+
+    verify(notificationService)
+        .notifyEach(
+            NotificationType.AUTO_ATTENDANCE_SOON,
+            List.of(
+                new NotificationDraft(
+                    POSTER_ID, JOB_ID, APPLICATION_ID, "사과 수확", "AUTO_ATTENDANCE_SOON:3")));
+  }
+
+  @Test
+  @DisplayName("[NOT-02] 자동 출근 예고는 기준일이 Clock의 어제보다 앞이면 만들지 않는다")
+  void skipsNoticeWhenTargetDateIsBeforeYesterday() {
+    when(mapper.findAttendanceNoticeTargets(any())).thenReturn(List.of(NOTICE_TARGET));
+
+    assertThat(service.noticeAutoAttendance(LocalDate.of(2031, 3, 30))).isZero();
+
+    verify(notificationService, never()).notifyEach(any(), any());
   }
 
   private void given(ApplicationStatus status, LocalDate lastWorkDate) {

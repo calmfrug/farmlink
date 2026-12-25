@@ -1,6 +1,7 @@
 package com.farmlink.batch.controller;
 
 import com.farmlink.batch.dto.BatchExecutionItem;
+import com.farmlink.batch.dto.BatchFailedDates;
 import com.farmlink.batch.dto.BatchRunRequest;
 import com.farmlink.batch.service.DailyBatchLauncher;
 import com.farmlink.common.dto.PageRequest;
@@ -28,5 +29,10 @@ public class BatchAdminController {
   @GetMapping("/api/admin/batch/executions")
   PageResponse<BatchExecutionItem> executions(@Valid PageRequest page) {
     return launcher.listExecutions(page);
+  }
+
+  @GetMapping("/api/admin/batch/failed-dates")
+  BatchFailedDates failedDates() {
+    return launcher.failedDates();
   }
 }

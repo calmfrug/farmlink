@@ -325,6 +325,7 @@ BatchExecutionItem {
   startedAt: datetime; endedAt?: datetime;   // startedAt은 실행을 만든 시각(Spring Batch CREATE_TIME)이다. 시작 직후 응답에도 값이 있게 START_TIME 대신 쓴다. 두 값은 초 단위로 버린다
   steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'|'PURGE_NOTIFICATIONS'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
 }
+BatchFailedDates { targetDates: date[] }   // 앞 날짜부터. 실행 중이거나 실행 이력이 없는 날짜는 넣지 않는다
 
 AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLETED'|'NO_SHOW'; settlementId?: long }
 ```
@@ -711,7 +712,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | BACKFILL_ACCEPTED_TO_WORKER | 자동 승계(E-28)로 수락된 지원. 지원마다 한 건 (`POST /api/applications/{id}/cancel`이 ACCEPTED 지원을 취소한 트랜잭션) | 승계된 지원의 작업자 | 채움(승계된 지원) |
 | BACKFILL_ACCEPTED_TO_POSTER | 자동 승계로 한 건 이상 수락된 취소. 취소 한 번에 한 건이고 건수를 문구에 넣는다 | 그 공고의 구인자 | null |
 | APPLICATION_EXPIRED | 일 배치 EXPIRE_APPLICATIONS. 응답 기한이 지나고 고른 날짜마다 자리가 있어 SYSTEM 취소한 APPLIED 지원(대기 지원 제외, REQUIREMENTS E-31). 지원마다 한 건 | 작업자 | 채움 |
-| AUTO_ATTENDANCE_SOON | 일 배치 ATTENDANCE_NOTICE. 마지막 작업일 + 2일 = targetDate이고 PENDING 근무가 남은 ACCEPTED 지원. 같은 지원에 이 종류 알림이 이미 있으면 만들지 않는다 | 구인자 | 채움 |
+| AUTO_ATTENDANCE_SOON | 일 배치 ATTENDANCE_NOTICE. 마지막 작업일 + 2일 = targetDate이고 PENDING 근무가 남은 ACCEPTED 지원. 같은 지원에 이 종류 알림이 이미 있거나 targetDate가 어제보다 앞이면 만들지 않는다 | 구인자 | 채움 |
+| AUTO_ATTENDED | 일 배치 AUTO_ATTENDANCE가 AUTO_ATTENDANCE_SOON이 없는 지원의 PENDING 근무를 자동 출근 처리했다. 지원마다 한 행 | 구인자 | 채움 |
 | JOB_BLINDED | 글 신고 접수(`POST /api/reports`)로 공고가 임시로 가려짐 (REQUIREMENTS E-33) | 구인자 | null |
 | JOB_UNBLINDED | 가려진 공고를 다시 보이게 함. 관리자(`POST /api/admin/jobs/{id}/unblind`)와 일 배치 RESTORE_BLINDED | 구인자 | null |
 | SEEKER_POST_BLINDED | 글 신고 접수로 구직 글이 임시로 가려짐 (REQUIREMENTS E-33) | 구직 글 작성자 | null |
@@ -828,6 +830,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/admin/settlements/excel | `from: date, to: date` (기간 기준은 REQUIREMENTS 6절 날짜 규칙) | 200 xlsx | INVALID_INPUT(field to: from > to. MVC), TOO_MANY_ROWS | ADM-03 |
 | POST | /api/admin/batch/daily | `targetDate: date` (`targetDate < 오늘`, REQUIREMENTS 6절) | 200 `BatchExecutionItem` (STARTED. Job 시작만 요청하고 끝나기를 기다리지 않는다. [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 실행) | INVALID_INPUT(field targetDate), INVALID_STATE(실행 중인 일일 Job 있음, 날짜 무관) | BAT-01 |
 | GET | /api/admin/batch/executions | `page, size` | 200 `PageResponse<BatchExecutionItem>` (최신순) | | BAT-01 |
+| GET | /api/admin/batch/failed-dates | | 200 `BatchFailedDates` (어제까지 7일 중 마지막 실행이 FAILED인 기준일. 없으면 빈 배열) | | BAT-01 |
 
 - 엑셀 행 한도는 REQUIREMENTS 6절이다. 넘으면 409 TOO_MANY_ROWS를 돌려주고 파일을 만들지 않는다. 한도 판정과 행 조회는 같은 조회로 한다(한도 + 1건까지 읽어 한도를 넘으면 409). 건수를 따로 세고 다시 읽으면 두 쿼리 사이에 늘어난 행이 잘린 채 200으로 나갈 수 있다. 통계 엑셀은 `AdminStatsService#getStats` 결과의 행 수로 판정한다(조회와 판정이 같은 결과다).
 - 시트는 하나이고 이름은 파일 이름의 종류(`members`, `settlements`, `stats`)와 같다. 숫자 열(id, 금액, 건수, 매칭률)은 숫자 셀로 쓴다.

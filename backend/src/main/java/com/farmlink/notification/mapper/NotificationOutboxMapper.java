@@ -1,5 +1,6 @@
 package com.farmlink.notification.mapper;
 
+import com.farmlink.notification.domain.DueOutboxRow;
 import com.farmlink.notification.domain.NotificationOutboxAdminRow;
 import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationOutboxSendRow;
@@ -15,9 +16,9 @@ public interface NotificationOutboxMapper {
 
   void insertAll(@Param("rows") List<NotificationOutboxRow> rows);
 
-  List<Long> findDuePendingIds(
+  List<DueOutboxRow> findDuePending(
       @Param("now") LocalDateTime now,
-      @Param("afterId") long afterId,
+      @Param("after") DueOutboxRow after,
       @Param("limit") int limit,
       @Param("retries") boolean retries);
 
@@ -64,8 +65,11 @@ public interface NotificationOutboxMapper {
 
   int retryFailed(@Param("id") Long id, @Param("nextAttemptAt") LocalDateTime nextAttemptAt);
 
-  List<Long> findFinishedIdsCreatedBefore(
-      @Param("before") LocalDateTime before, @Param("limit") int limit);
+  List<Long> findExpiredIds(
+      @Param("finishedBefore") LocalDateTime finishedBefore,
+      @Param("pendingBefore") LocalDateTime pendingBefore,
+      @Param("limit") int limit);
 
-  int deleteFinishedByIds(@Param("ids") List<Long> ids);
+  int deleteExpiredByIds(
+      @Param("ids") List<Long> ids, @Param("pendingBefore") LocalDateTime pendingBefore);
 }

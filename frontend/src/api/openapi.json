@@ -467,6 +467,18 @@
         "required" : [ "id", "startedAt", "status", "steps", "targetDate" ],
         "type" : "object"
       },
+      "BatchFailedDates" : {
+        "properties" : {
+          "targetDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          }
+        },
+        "type" : "object"
+      },
       "BatchRunRequest" : {
         "properties" : {
           "targetDate" : {
@@ -1925,7 +1937,7 @@
             "type" : "boolean"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_HIDDEN_TO_WORKER", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "SEEKER_POST_HIDDEN", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_HIDDEN_TO_WORKER", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "SEEKER_POST_HIDDEN", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "AUTO_ATTENDED", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
             "type" : "string"
           }
         },
@@ -2019,7 +2031,7 @@
             "type" : "string"
           },
           "type" : {
-            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_HIDDEN_TO_WORKER", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "SEEKER_POST_HIDDEN", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
+            "enum" : [ "APPLICATION_RECEIVED", "APPLICATION_ACCEPTED", "APPLICATION_REJECTED", "APPLICATION_CANCELED_BY_WORKER", "APPLICATION_CANCELED_BY_POSTER", "APPLICATION_EXPIRED", "JOB_CANCELED", "JOB_HIDDEN", "JOB_HIDDEN_TO_WORKER", "JOB_BLINDED", "JOB_UNBLINDED", "SEEKER_POST_BLINDED", "SEEKER_POST_UNBLINDED", "SEEKER_POST_HIDDEN", "QUESTION_RECEIVED", "QUESTION_ANSWERED", "SETTLEMENT_PAID", "OFFER_RECEIVED", "OFFER_CANCELED", "OFFER_ACCEPTED", "OFFER_DECLINED", "ATTENDANCE_NO_SHOW", "ATTENDANCE_DISPUTED", "DISPUTE_RESULT_TO_POSTER", "DISPUTE_RESULT_TO_WORKER", "AUTO_ATTENDANCE_SOON", "AUTO_ATTENDED", "BACKFILL_ACCEPTED_TO_WORKER", "GRADE_UP", "GRADE_DOWN", "BACKFILL_ACCEPTED_TO_POSTER", "WEATHER_ALERT", "WORK_REMINDER" ],
             "type" : "string"
           }
         },
@@ -3755,6 +3767,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseBatchExecutionItem"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "batch-admin-controller" ]
+      }
+    },
+    "/api/admin/batch/failed-dates" : {
+      "get" : {
+        "operationId" : "failedDates",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchFailedDates"
                 }
               }
             },

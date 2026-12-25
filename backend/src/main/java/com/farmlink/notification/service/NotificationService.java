@@ -180,6 +180,11 @@ public class NotificationService {
   }
 
   @Transactional(readOnly = true)
+  public Set<String> existingDedupeKeys(List<String> keys) {
+    return keys.isEmpty() ? Set.of() : Set.copyOf(mapper.findExistingDedupeKeys(keys));
+  }
+
+  @Transactional(readOnly = true)
   public PageResponse<NotificationItem> list(Long memberId, PageRequest page) {
     LocalDateTime visibleFrom = visibleFrom();
     List<NotificationItem> content =
@@ -225,16 +230,16 @@ public class NotificationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int purgeExpired(LocalDate targetDate, int limit) {
+    LocalDateTime notificationsKeptFrom = keptFrom(targetDate, NOTIFICATION_RETENTION_DAYS);
     List<Long> outboxIds =
-        outboxMapper.findFinishedIdsCreatedBefore(
-            keptFrom(targetDate, OUTBOX_RETENTION_DAYS), limit);
-    int deleted = outboxIds.isEmpty() ? 0 : outboxMapper.deleteFinishedByIds(outboxIds);
+        outboxMapper.findExpiredIds(
+            keptFrom(targetDate, OUTBOX_RETENTION_DAYS), notificationsKeptFrom, limit);
+    int deleted =
+        outboxIds.isEmpty() ? 0 : outboxMapper.deleteExpiredByIds(outboxIds, notificationsKeptFrom);
     if (outboxIds.size() == limit) {
       return deleted;
     }
-    List<Long> ids =
-        mapper.findIdsCreatedBefore(
-            keptFrom(targetDate, NOTIFICATION_RETENTION_DAYS), limit - outboxIds.size());
+    List<Long> ids = mapper.findIdsCreatedBefore(notificationsKeptFrom, limit - outboxIds.size());
     return deleted + (ids.isEmpty() ? 0 : mapper.deleteByIds(ids));
   }
 

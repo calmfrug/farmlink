@@ -336,6 +336,39 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[NOT-04] 푸시 서비스가 계속 쉬라고 해 미룰 시각이 보낼 차례가 된 때부터 24시간이면 더 미루고, 24시간을 넘으면 보내지 않고 FAILED로 끝낸다")
+  void failsRowDeferredPastOneDay() {
+    insertDueRows(1);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.retry("HTTP 429", Duration.ofSeconds(119));
+        });
+    setClock(T0.plusDays(1).minusMinutes(2));
+    sender.sendPending();
+    insertDueRowsOn("push-parallel-day-", 1, "https://fcm.googleapis.com/fcm/send/day-");
+    insertDueRowsOn("push-parallel-late-", 1, "https://fcm.googleapis.com/fcm/send/late-");
+    jdbc.update(
+        "UPDATE notification_outbox SET send_after = ? WHERE member_id ="
+            + " (SELECT id FROM member WHERE email LIKE 'push-parallel-late-%')",
+        T0.minusSeconds(1));
+
+    sender.sendPending();
+
+    assertThat(sends).hasValue(1);
+    assertThat(outboxOf("push-parallel-day-"))
+        .containsEntry("status", "PENDING")
+        .containsEntry("attempt_count", 0)
+        .containsEntry("next_attempt_at", T0.plusDays(1));
+    assertThat(outboxOf("push-parallel-late-"))
+        .containsEntry("status", "FAILED")
+        .containsEntry("attempt_count", 0)
+        .containsEntry("last_error", "24시간 넘게 미뤄짐");
+  }
+
+  @Test
   @DisplayName("[NOT-04] Retry-After가 재시도 간격보다 짧으면 재시도 간격을 지킨다")
   void keepsRetryIntervalWhenRetryAfterIsShorter() {
     insertDueRows(1);
@@ -570,6 +603,13 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
         T0,
         T0,
         T0,
+        emailPrefix + "%");
+  }
+
+  private Map<String, Object> outboxOf(String emailPrefix) {
+    return jdbc.queryForMap(
+        "SELECT status, attempt_count, next_attempt_at, last_error FROM notification_outbox"
+            + " WHERE member_id = (SELECT id FROM member WHERE email LIKE ?)",
         emailPrefix + "%");
   }
 

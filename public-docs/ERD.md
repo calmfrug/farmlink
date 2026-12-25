@@ -198,7 +198,8 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | hidden_by | BIGINT | Y | NULL | FK member. 내린 관리자. V20 이전에 REJECTED였던 행은 NULL이다 |
 | hidden_at | DATETIME | Y | NULL | 내린 시각 |
 | blinded_at | DATETIME | Y | NULL | 글 신고가 쌓여 임시로 가려진 시각. NULL이면 가려지지 않았다. 상태가 아니고 `status`를 바꾸지 않는다 (REQUIREMENTS E-33) |
-| blind_cleared_at | DATETIME | Y | NULL | 관리자나 일 배치가 다시 보이게 한 시각. 값이 있으면 그 공고는 다시 가리지 않는다 |
+| blind_cleared_at | DATETIME | Y | NULL | 관리자나 일 배치가 마지막으로 다시 보이게 한 시각. 값이 있으면 이 시각보다 뒤에 처음 신고한 신고자의 글 신고만 임시 가림에 센다 |
+| request_key | VARCHAR(64) | Y | NULL | 등록 요청의 `Idempotency-Key` 헤더 값. 문자셋·정렬 규칙은 `ascii`·`ascii_bin`이라 대소문자를 가린다(키는 영문자·숫자·`-`뿐이다). 헤더 없이 등록한 공고와 V47 전의 공고는 NULL이다 (V47) |
 | cancel_reason | VARCHAR(500) | Y | NULL | 취소 사유 |
 | completed_at | DATETIME | Y | NULL | COMPLETED가 된 시각 (배치 실행 시각). 등급 완료 건수 집계용 |
 | created_at | DATETIME | N | - | |
@@ -210,6 +211,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | `(status, daily_wage, id)` | 일당 높은순(`wageDesc`) 검색 목록. 인덱스를 거꾸로 읽어 `daily_wage DESC, id DESC` 순서를 정렬 없이 준다. 최소 일당 조건의 범위로도 쓴다 (V44) |
 | `(status, first_work_date)` | 작업일 조건·`workDateAsc` 정렬(끝에 붙는 기본키와 함께 `first_work_date, id` 순서를 정렬 없이 준다. 열을 더하지 않는다), 상태별 건수, 모집 마감 배치 대상 (`OPEN`, `first_work_date <= targetDate`) |
 | `(status, blinded_at, poster_id)` | 기본 검색 건수(`countSearch`, 1,000건까지)와 작성자 검색 건수. `job_post`를 이 인덱스만으로 읽고 작성자를 기본키로 붙인다. 조인 순서는 `STRAIGHT_JOIN`으로 고정하고, 검색 조건이 없을 때만 `FORCE INDEX`로 이 인덱스를 고정한다 (V42). V11의 `(status, poster_id)`를 바꾼 것이다 |
+| UNIQUE `(poster_id, request_key)` | 같은 회원이 같은 키로 다시 등록하면 처음 공고를 찾는다. 동시에 들어온 두 번째 INSERT는 이 인덱스에서 실패한다(NULL은 여러 행 허용) |
 | `(region_code, status, first_work_date)` | 지역 + 기간 조건 검색과 건수 |
 | `(status, last_work_date)` | 공고 완료 배치 대상 (`CLOSED`, `last_work_date <= targetDate`) |
 | `(poster_id, status)` | 내 공고 목록(상태 조건), 탈퇴 조건(MEM-05)의 진행 중 공고 확인, 관리자 회원 상세 `activity`의 공고 수. 탈퇴 조건의 구인 쪽 ACCEPTED 지원 확인(`existsAcceptedOfPoster`)과 `acceptedAsPosterCount`는 그 회원의 공고를 이 인덱스만으로 읽고 지원을 `job_application`의 `(job_post_id, status, …)` 인덱스로 붙인다 |
@@ -487,7 +489,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | hidden_by | BIGINT | Y | NULL | FK member. 내린 관리자 |
 | hidden_at | DATETIME | Y | NULL | |
 | blinded_at | DATETIME | Y | NULL | 글 신고가 쌓여 임시로 가려진 시각. NULL이면 가려지지 않았다. 상태가 아니다 (REQUIREMENTS E-33) |
-| blind_cleared_at | DATETIME | Y | NULL | 관리자나 일 배치가 다시 보이게 한 시각. 값이 있으면 그 구직 글은 다시 가리지 않는다 |
+| blind_cleared_at | DATETIME | Y | NULL | 관리자나 일 배치가 마지막으로 다시 보이게 한 시각. 값이 있으면 이 시각보다 뒤에 처음 신고한 신고자의 글 신고만 임시 가림에 센다 |
 | closed_at | DATETIME | Y | NULL | CLOSED가 된 시각 |
 | created_at | DATETIME | N | - | |
 | updated_at | DATETIME | N | - | |
@@ -630,6 +632,7 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 | channel | VARCHAR(20) | N | `WEB_PUSH` | 발송 채널 |
 | status | VARCHAR(10) | N | `PENDING` | PENDING / SENT / SKIPPED / FAILED (REQUIREMENTS E-35) |
 | attempt_count | INT | N | 0 | 발송을 시작한 횟수. 보내기 전에 늘린다. 5번째 시도도 일시 실패거나 결과를 쓰지 못했으면 FAILED. 읽은 값과 같을 때만 늘려, 서버가 여러 대여도 한 서버만 그 시도를 가져간다 |
+| retrying | BOOLEAN | N | 생성 컬럼 | `attempt_count > 0`인 VIRTUAL 생성 컬럼. 처음 보내는 행과 재시도 행을 인덱스로 나누어 읽는다 (V53) |
 | send_after | DATETIME | N | - | 이 시각 전에는 보내지 않는다(REQUIREMENTS E-35) |
 | next_attempt_at | DATETIME | N | - | 다음 시도 시각. 처음에는 `send_after`와 같고, 보내기 전에 다음 간격만큼 미룬다. PENDING일 때만 뜻이 있다 |
 | last_error | VARCHAR(100) | Y | NULL | 마지막 일시 실패의 오류. 5번째 시도의 결과를 쓰지 못했으면 `결과 미확인`(100자). 구독 endpoint와 키를 넣지 않는다 |
@@ -639,11 +642,12 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(notification_id)` | 알림당 한 행 |
-| `(status, send_after, next_attempt_at)` | 발송기의 대기 행 읽기(`status = 'PENDING'`) |
+| `(status, retrying, next_attempt_at)` | 발송기의 대기 행 읽기. `next_attempt_at`, `id` 순서로 읽는다 (V54) |
+| `(status, send_after, next_attempt_at)` | 관리자 요약(최근 7일) |
 | `(status, id)` | 관리자 목록·상태별 건수 |
-| `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 SENT·SKIPPED·FAILED 행을 오래된 순서로 고른다 (V51) |
+| `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 행을 오래된 순서로 고른다 (V51) |
 
-메시지 문구(`message`)는 `notification.message`를 읽어 만들고 outbox에 복사하지 않는다(개인 문구가 남지 않게 한다, REQUIREMENTS E-39). `member_id`와 `type`은 개인 문구가 아니라 복사한다. SENT·SKIPPED·FAILED 행은 만든 날부터 30일이 지나면 일 배치 PURGE_NOTIFICATIONS가 지운다. PENDING은 지우지 않는다 (E-35).
+메시지 문구(`message`)는 `notification.message`를 읽어 만들고 outbox에 복사하지 않는다(개인 문구가 남지 않게 한다, REQUIREMENTS E-39). `member_id`와 `type`은 개인 문구가 아니라 복사한다. SENT·SKIPPED·FAILED 행은 만든 날부터 30일이 지나면 일 배치 PURGE_NOTIFICATIONS가 지운다. PENDING은 알림과 같이 90일이 지나면 지운다 (E-35).
 
 ## weather_forecast — 기상청 단기예보
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
