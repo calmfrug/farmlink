@@ -64,6 +64,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -304,17 +305,26 @@ public class ApplicationService {
       LocalDate lastWorkDate,
       CanceledBy canceledBy,
       LocalDate today) {
-    boolean disputed = schedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED);
-    boolean posterBlocked =
-        canceledBy == CanceledBy.POSTER
-            && schedules.stream().anyMatch(s -> s.disputable(lastWorkDate, today));
-    if (disputed || posterBlocked) {
+    if (disputeBlocks(schedules, lastWorkDate, canceledBy, today)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
   }
 
+  private static boolean disputeBlocks(
+      List<WorkSchedule> schedules,
+      LocalDate lastWorkDate,
+      CanceledBy canceledBy,
+      LocalDate today) {
+    boolean disputed = schedules.stream().anyMatch(s -> s.attendance() == Attendance.DISPUTED);
+    boolean posterBlocked =
+        canceledBy == CanceledBy.POSTER
+            && schedules.stream().anyMatch(s -> s.disputable(lastWorkDate, today));
+    return disputed || posterBlocked;
+  }
+
   @Transactional(propagation = Propagation.MANDATORY)
-  public void cancelAllByJob(Long jobId, LocalDateTime canceledAt, String reason) {
+  public void cancelAllByJob(
+      Long jobId, LocalDateTime canceledAt, String reason, boolean keepDisputed) {
     JobPost job = jobService.lockForUpdate(jobId);
     List<JobApplication> unlocked = mapper.findActiveByJob(jobId);
     Set<Long> memberIds = new TreeSet<>();
@@ -323,11 +333,10 @@ public class ApplicationService {
         .filter(a -> a.getStatus() == ApplicationStatus.ACCEPTED)
         .forEach(a -> memberIds.add(a.getApplicantId()));
     memberService.lockForShare(memberIds);
-    List<Long> workerIds = new ArrayList<>();
+    List<JobApplication> locked = mapper.findActiveByJobForUpdate(jobId);
     List<Long> appliedIds = new ArrayList<>();
     List<JobApplication> accepted = new ArrayList<>();
-    for (JobApplication application : mapper.findActiveByJobForUpdate(jobId)) {
-      workerIds.add(application.getApplicantId());
+    for (JobApplication application : locked) {
       if (application.getStatus() == ApplicationStatus.ACCEPTED) {
         accepted.add(application);
       } else {
@@ -338,10 +347,25 @@ public class ApplicationService {
       int updated = mapper.cancelLocked(appliedIds, CanceledBy.POSTER, canceledAt, reason);
       LockedRows.requireAll(appliedIds, updated);
     }
+    Set<Long> keptIds = new HashSet<>();
     for (JobApplication application : accepted) {
+      if (keepDisputed
+          && disputeBlocks(
+              mapper.findSchedulesByApplication(application.getId()),
+              job.getLastWorkDate(),
+              CanceledBy.POSTER,
+              canceledAt.toLocalDate())) {
+        keptIds.add(application.getId());
+        continue;
+      }
       cancelAccepted(
           application, jobService.lockForUpdate(jobId), CanceledBy.POSTER, reason, canceledAt);
     }
+    List<Long> workerIds =
+        locked.stream()
+            .filter(a -> !keptIds.contains(a.getId()))
+            .map(JobApplication::getApplicantId)
+            .toList();
     notificationService.notifyAll(workerIds, NotificationType.JOB_CANCELED, jobId, job.getTitle());
   }
 

@@ -17,6 +17,7 @@ public class JobCanceledListener {
   @EventListener
   @Order(1)
   public void onJobCanceled(JobCanceledEvent event) {
-    applicationService.cancelAllByJob(event.jobPostId(), event.canceledAt(), event.reason());
+    applicationService.cancelAllByJob(
+        event.jobPostId(), event.canceledAt(), event.reason(), event.hidden());
   }
 }
