@@ -61,7 +61,7 @@
 
   <update id="defer">
     UPDATE notification_outbox
-    SET next_attempt_at = #{nextAttemptAt}
+    SET next_attempt_at = GREATEST(next_attempt_at, #{nextAttemptAt})
     WHERE id = #{id} AND status = 'PENDING' AND attempt_count = #{attemptCount}
   </update>
 

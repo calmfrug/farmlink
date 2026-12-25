@@ -75,7 +75,11 @@ public class PushOutboxSender {
     try (ExecutorService workers = Executors.newFixedThreadPool(properties.concurrency())) {
       Semaphore slots = new Semaphore(properties.concurrency());
       dispatchDueRows(startedAt, workers, slots, false);
-      dispatchDueRows(startedAt, workers, slots, true);
+      if (acquire(slots, properties.concurrency(), false)) {
+        slots.release(properties.concurrency());
+        retriesHalted = consecutiveFailures.get() >= MAX_CONSECUTIVE_FAILURES;
+        dispatchDueRows(startedAt, workers, slots, true);
+      }
     }
     if (consecutiveFailures.get() >= MAX_CONSECUTIVE_FAILURES) {
       consecutiveFailures.set(MAX_CONSECUTIVE_FAILURES - 1);
@@ -206,7 +210,7 @@ public class PushOutboxSender {
     if (sent) {
       outboxMapper.markSent(id, writtenAt);
     } else if (rejectedError != null) {
-      outboxMapper.markFailed(id, attempt, rejectedError);
+      outboxMapper.markFailed(id, attempt, truncate(rejectedError));
     } else {
       outboxMapper.markSkipped(id, attempt, writtenAt);
     }

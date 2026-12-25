@@ -1138,6 +1138,42 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     assertThat(status(outboxId)).isEqualTo("FAILED");
     assertThat(attemptCount(outboxId)).isEqualTo(1);
     assertThat(lastError(outboxId)).isEqualTo("HTTP 400");
+    assertThat(endpoints(memberId)).containsExactly("https://fcm.googleapis.com/fcm/send/rejected");
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 400의 오류 글이 100자를 넘으면 100자까지만 남기고 FAILED로 쓴다")
+  void truncatesRejectedErrorTo100Characters() {
+    long memberId = insertMember("rejected-long", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/rejected-long");
+    long outboxId = insertOutbox(insertNotification(memberId, "긴 거절"), memberId, T0, T0);
+
+    sender((target, message) -> PushResult.rejected("R".repeat(150))).sendPending();
+
+    assertThat(status(outboxId)).isEqualTo("FAILED");
+    assertThat(lastError(outboxId)).isEqualTo("R".repeat(100));
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 처음 보내는 알림이 5건 실패한 뒤 성공하면 그 주기의 재시도 알림도 보낸다")
+  void retriesResumeWhenNewRowSucceedsAfterFiveFailures() {
+    long memberId = insertMember("new-recovers", "ACTIVE");
+    insertSubscription(memberId, "https://fcm.googleapis.com/fcm/send/new-recovers");
+    long retryOutbox = insertRetryOutbox(insertNotification(memberId, "재시도"), memberId);
+    List<String> failingTags = new ArrayList<>();
+    for (int i = 0; i < 5; i++) {
+      long notificationId = insertNotification(memberId, "실패 " + i);
+      insertOutbox(notificationId, memberId, T0, T0);
+      failingTags.add("notification-" + notificationId);
+    }
+    insertOutbox(insertNotification(memberId, "성공"), memberId, T0, T0);
+
+    sender((target, message) ->
+            failingTags.contains(message.tag()) ? PushResult.retry("HTTP 503") : PushResult.sent())
+        .sendPending();
+
+    assertThat(status(retryOutbox)).isEqualTo("SENT");
+    assertThat(attemptCount(retryOutbox)).isEqualTo(2);
   }
 
   @ParameterizedTest(name = "{0}")

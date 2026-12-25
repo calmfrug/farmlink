@@ -350,6 +350,80 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[NOT-04] 처음 보내는 알림이 아직 보내는 중이면 재시도 알림을 꺼내지 않고, 그 알림들이 실패해 5건이 되면 그 주기의 재시도를 보내지 않는다")
+  void retryLaneWaitsForInFlightNewRows() {
+    insertDueRows(5);
+    insertDueRowsOn("push-parallel-retry-", 3, "https://fcm.googleapis.com/fcm/send/retry-");
+    jdbc.update(
+        "UPDATE notification_outbox SET attempt_count = 1 WHERE member_id IN"
+            + " (SELECT id FROM member WHERE email LIKE 'push-parallel-retry-%')");
+    CountDownLatch retrySent = new CountDownLatch(1);
+    AtomicInteger newSends = new AtomicInteger();
+    AtomicInteger retrySends = new AtomicInteger();
+
+    sender(
+            (target, message) -> {
+              if (target.endpoint().contains("/retry-")) {
+                retrySends.incrementAndGet();
+                retrySent.countDown();
+                return PushResult.retry("HTTP 503");
+              }
+              if (newSends.incrementAndGet() <= 2) {
+                awaitFor(retrySent, 2);
+              }
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(newSends).hasValue(5);
+    assertThat(retrySends).hasValue(0);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 연속 실패가 4건을 넘어도 처음 보내는 알림은 한 건씩이 아니라 동시 발송 수만큼 함께 보낸다")
+  void newRowsKeepConcurrencyAfterConsecutiveFailures() {
+    int fastFailures = 2 * CONCURRENCY;
+    insertDueRows(fastFailures + CONCURRENCY);
+    AtomicInteger sends = new AtomicInteger();
+    AtomicInteger inFlight = new AtomicInteger();
+    AtomicInteger maxInFlight = new AtomicInteger();
+    CountDownLatch together = new CountDownLatch(CONCURRENCY);
+
+    sender(
+            (target, message) -> {
+              if (sends.incrementAndGet() <= fastFailures) {
+                return PushResult.retry("HTTP 503");
+              }
+              maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
+              together.countDown();
+              awaitFor(together, 2);
+              inFlight.decrementAndGet();
+              return PushResult.retry("HTTP 503");
+            })
+        .sendPending();
+
+    assertThat(sends).hasValue(fastFailures + CONCURRENCY);
+    assertThat(maxInFlight).hasValue(CONCURRENCY);
+  }
+
+  @Test
+  @DisplayName("[NOT-04] 서버 두 대가 서로 다른 시각으로 미루면 늦은 쪽이 남는다")
+  void deferKeepsLaterNextAttempt() {
+    long outboxId = insertDueRows(1);
+
+    assertThat(outboxMapper.defer(outboxId, 0, T0.plusSeconds(300))).isEqualTo(1);
+    assertThat(outboxMapper.defer(outboxId, 0, T0.plusSeconds(60))).isEqualTo(1);
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT next_attempt_at FROM notification_outbox WHERE id = ?",
+                LocalDateTime.class,
+                outboxId))
+        .isEqualTo(T0.plusSeconds(300));
+  }
+
+  @Test
   @DisplayName("[NOT-04] 함께 보내는 중에 종료가 시작되면 보내던 행의 결과만 쓰고 새 행을 꺼내지 않는다")
   void finishesInFlightRowsWhenStopped() throws Exception {
     insertDueRows(20);
@@ -410,6 +484,15 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
     await(start);
     sender.sendPending();
     return null;
+  }
+
+  private static boolean awaitFor(CountDownLatch latch, long seconds) {
+    try {
+      return latch.await(seconds, TimeUnit.SECONDS);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      return false;
+    }
   }
 
   private static boolean await(CountDownLatch latch) {

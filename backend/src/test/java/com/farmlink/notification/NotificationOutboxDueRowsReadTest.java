@@ -7,6 +7,7 @@ import com.farmlink.support.MapperQuery;
 import com.farmlink.support.MemberFixture;
 import java.sql.Connection;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -25,6 +26,9 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
   private static final String STATEMENT =
       "com.farmlink.notification.mapper.NotificationOutboxMapper.findDuePendingIds";
 
+  private static final long NEW_LANE_LIMIT = 200L;
+  private static final long RETRY_LANE_LIMIT = 200L;
+
   @Autowired JdbcTemplate jdbc;
   @Autowired SqlSessionFactory sqlSessionFactory;
   @Autowired DataSource dataSource;
@@ -35,42 +39,63 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
     MemberFixture.insertMany(jdbc, "due-read-", 1, "ACTIVE");
     long memberId =
         jdbc.queryForObject("SELECT id FROM member WHERE email LIKE 'due-read-%'", Long.class);
-    for (int i = 0; i < 70; i++) {
-      jdbc.update(
-          "INSERT INTO notification_outbox (notification_id, member_id, type, status,"
-              + " attempt_count, send_after, next_attempt_at, created_at)"
-              + " VALUES (?, ?, 'WORK_REMINDER', 'PENDING', ?, ?, ?, ?)",
-          1_000_000 + i,
-          memberId,
-          i < 60 ? 0 : 1,
-          T0,
-          T0,
-          T0);
+    for (int i = 0; i < 100; i++) {
+      insert(memberId, "SENT", 1, T0.minusDays(1));
+    }
+    for (int i = 0; i < 90; i++) {
+      insert(memberId, "PENDING", i % 3 == 0 ? 1 : 0, T0);
+    }
+    for (int i = 0; i < 300; i++) {
+      insert(memberId, "PENDING", 0, T0.plusHours(1));
     }
   }
 
   @Test
-  @DisplayName("[NOT-04] 처음 보내는 알림 60건과 재시도 10건이 있으면 새 알림 조회는 50건을 돌려주고 100행까지만 읽는다")
-  void newLaneReadsWithinDueRows() throws Exception {
+  @DisplayName("[NOT-04] 보낼 차례인 새 알림 60건과 재시도 30건이 섞여 있으면 새 알림 조회는 새 알림 50건만 돌려주고 상한까지만 읽는다")
+  void newLaneReadsWithinBound() throws Exception {
     MapperQuery query = query(false);
     Connection connection = DataSourceUtils.getConnection(dataSource);
 
-    assertThat(query.rows(connection)).hasSize(50);
+    assertThat(attemptCounts(query.rows(connection))).hasSize(50).containsOnly(0);
     assertThat(query.rowsRead(connection))
         .as(() -> query.explain(connection).toString())
-        .isBetween(1L, 100L);
+        .isBetween(1L, NEW_LANE_LIMIT);
   }
 
   @Test
-  @DisplayName("[NOT-04] 처음 보내는 알림 60건과 재시도 10건이 있으면 재시도 조회는 10건을 돌려주고 150행까지만 읽는다")
-  void retryLaneReadsWithinDueRows() throws Exception {
+  @DisplayName("[NOT-04] 보낼 차례인 새 알림 60건과 재시도 30건이 섞여 있으면 재시도 조회는 재시도 30건만 돌려주고 상한까지만 읽는다")
+  void retryLaneReadsWithinBound() throws Exception {
     MapperQuery query = query(true);
     Connection connection = DataSourceUtils.getConnection(dataSource);
 
-    assertThat(query.rows(connection)).hasSize(10);
+    assertThat(attemptCounts(query.rows(connection))).hasSize(30).containsOnly(1);
     assertThat(query.rowsRead(connection))
         .as(() -> query.explain(connection).toString())
-        .isBetween(1L, 150L);
+        .isBetween(1L, RETRY_LANE_LIMIT);
+  }
+
+  private List<Integer> attemptCounts(List<Map<String, Object>> rows) {
+    return rows.stream()
+        .map(row ->
+            jdbc.queryForObject(
+                "SELECT attempt_count FROM notification_outbox WHERE id = ?",
+                Integer.class,
+                row.values().iterator().next()))
+        .toList();
+  }
+
+  private void insert(long memberId, String status, int attemptCount, LocalDateTime sendAfter) {
+    jdbc.update(
+        "INSERT INTO notification_outbox (notification_id, member_id, type, status,"
+            + " attempt_count, send_after, next_attempt_at, created_at)"
+            + " VALUES ((SELECT COALESCE(MAX(o.notification_id), 1000000) + 1"
+            + " FROM notification_outbox o), ?, 'WORK_REMINDER', ?, ?, ?, ?, ?)",
+        memberId,
+        status,
+        attemptCount,
+        sendAfter,
+        sendAfter,
+        sendAfter);
   }
 
   private MapperQuery query(boolean retries) {
