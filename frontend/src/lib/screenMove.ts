@@ -37,8 +37,10 @@ export function useTitleFocus(): void {
     if (main !== document.activeElement && main.contains(document.activeElement)) {
       return;
     }
-    const title = main.querySelector('h1') ?? main;
-    title.tabIndex = -1;
-    title.focus({ preventScroll: true });
+    const title = main.querySelector('h1');
+    if (title !== null) {
+      title.tabIndex = -1;
+    }
+    (title ?? main).focus({ preventScroll: true });
   }, [pathname]);
 }

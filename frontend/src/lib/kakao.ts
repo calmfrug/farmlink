@@ -9,12 +9,12 @@ export function loadKakaoMaps(): Promise<typeof kakao> {
     return loading;
   }
   let timer: ReturnType<typeof setTimeout>;
+  const script = document.createElement('script');
   loading = new Promise<typeof kakao>((resolve, reject) => {
     timer = setTimeout(
       () => reject(new Error('카카오 지도 SDK가 시간 안에 준비되지 않았어요')),
       KAKAO_TIMEOUT_MS,
     );
-    const script = document.createElement('script');
     script.src = `${SDK_URL}?appkey=${import.meta.env.VITE_KAKAO_MAP_KEY}&libraries=services&autoload=false`;
     script.onload = () => {
       try {
@@ -28,6 +28,8 @@ export function loadKakaoMaps(): Promise<typeof kakao> {
   })
     .catch((error: unknown) => {
       loading = null;
+      script.onload = null;
+      script.onerror = null;
       // SDK는 본체를 받다 실패한 상태를 두 전역에 남기고, 남아 있으면 다시 넣어도 본체를 받지 않는다.
       Reflect.deleteProperty(window, 'kakao');
       Reflect.deleteProperty(window, 'daum');

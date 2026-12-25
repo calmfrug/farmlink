@@ -36,10 +36,10 @@ function changedValues<T extends object>(values: T, initial: T): Partial<T> {
 }
 
 function fits<V>(value: unknown, initial: V): value is V {
-  return (
-    initial === null ||
-    (typeof value === typeof initial && Array.isArray(value) === Array.isArray(initial))
-  );
+  if (initial === null) {
+    return typeof value === 'number';
+  }
+  return typeof value === typeof initial && Array.isArray(value) === Array.isArray(initial);
 }
 
 function withDraft<T extends object>(initial: T, draft: FormDraft | null): T {

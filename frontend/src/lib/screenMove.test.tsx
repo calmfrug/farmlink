@@ -12,8 +12,9 @@ function Layout() {
     <>
       <Link to="/next">다음 화면</Link>
       <Link to="/late">늦은 화면</Link>
+      <Link to="/untitled">제목 없는 화면</Link>
       <Link to="?page=2">2쪽</Link>
-      <main role="main">
+      <main role="main" tabIndex={0}>
         <Outlet />
       </main>
     </>
@@ -23,6 +24,11 @@ function Layout() {
 function Titled({ title }: { title: string }) {
   usePageTitle(title);
   return <h1>{title}</h1>;
+}
+
+function UntitledPage() {
+  usePageTitle('제목 없음');
+  return <p>내용</p>;
 }
 
 function LatePage() {
@@ -47,6 +53,7 @@ function setup(path = '/list') {
           { path: '/list', element: <Titled key="list" title="목록" /> },
           { path: '/next', element: <Titled key="next" title="다음" /> },
           { path: '/late', element: <LatePage /> },
+          { path: '/untitled', element: <UntitledPage /> },
         ],
       },
     ],
@@ -68,6 +75,15 @@ describe('화면 이동', () => {
 
     expect(main.scrollTop).toBe(0);
     expect(heading('다음')).toHaveFocus();
+  });
+
+  it('(ID 없음) Given h1이 없는 화면, When 링크로 감, Then 본문에 포커스가 가고 본문은 탭으로 갈 수 있는 채다', async () => {
+    const { main, user } = setup();
+
+    await user.click(screen.getByRole('link', { name: '제목 없는 화면' }));
+
+    expect(main).toHaveFocus();
+    expect(main.tabIndex).toBe(0);
   });
 
   it('(ID 없음) Given 처음 연 화면, When 그림, Then 제목으로 포커스를 옮기지 않는다', () => {

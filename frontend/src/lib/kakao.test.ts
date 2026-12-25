@@ -74,5 +74,9 @@ describe('loadKakaoMaps', () => {
     Object.assign(globalThis, { kakao: sdk });
     scripts()[1]?.dispatchEvent(new Event('load'));
     expect(await retried).toBe(sdk);
+
+    const load = vi.spyOn(sdk.maps, 'load');
+    scripts()[0]?.dispatchEvent(new Event('load'));
+    expect(load).not.toHaveBeenCalled();
   });
 });

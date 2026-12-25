@@ -158,7 +158,8 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const draft = useDraft(`job-edit.${job.id}`);
+  const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
+  const draft = useDraft(`job-edit.${job.id}`, restricted ? ['description'] : undefined);
   const form = useForm(initial, JOB_EDIT_FORM_RULES, {}, draft);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
@@ -169,7 +170,6 @@ function JobEditForm({
   const nextKey = useRef(0);
   const [failed, setFailed] = useState<FailedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
-  const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
   const files = serverFiles(job);
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;

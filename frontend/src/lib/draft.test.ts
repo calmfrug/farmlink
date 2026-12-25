@@ -28,9 +28,12 @@ describe('쓰던 입력 보관', () => {
     expect(readDraft('job-new', 2)).toBeNull();
   });
 
-  it('(ID 없음) Given 로그아웃이나 탈퇴를 보낸 뒤, When 그 요청이 401, Then 보관하지 않고 이동한다', () => {
+  it('(ID 없음) Given 로그아웃이나 탈퇴를 보낸 뒤, When 그 요청이 401, Then 보관하지 않고 전에 보관한 값도 지운 뒤 이동한다', () => {
     const navigate = vi.fn();
     setNavigator(navigate);
+    close = trackOpenForm('report.7', CONTENT);
+    saveOpenForms();
+    close();
     close = trackOpenForm('job-new', CONTENT);
 
     beginSessionEnd();
@@ -65,6 +68,19 @@ describe('쓰던 입력 보관', () => {
     renderHook(() => useDraftCleanup(null));
 
     vi.advanceTimersByTime(DRAFT_KEPT_MS - 1);
+    expect(sessionStorage).toHaveLength(1);
+    vi.advanceTimersByTime(1);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
+  it('(ID 없음) Given 보관한 지 20분에 새로고침, When 10분이 더 지남, Then 새로고침한 때가 아니라 보관한 때부터 세어 지운다', () => {
+    vi.useFakeTimers();
+    close = trackOpenForm('job-new', CONTENT);
+    saveOpenForms();
+    vi.advanceTimersByTime(20 * 60 * 1000);
+    renderHook(() => useDraftCleanup(null));
+
+    vi.advanceTimersByTime(10 * 60 * 1000 - 1);
     expect(sessionStorage).toHaveLength(1);
     vi.advanceTimersByTime(1);
     expect(sessionStorage).toHaveLength(0);

@@ -249,6 +249,22 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     );
   });
 
+  it('[JOB-01] Given 제목과 설명을 고치다 401, When 그사이 지원이 들어온 공고를 다시 엶, Then 고칠 수 있는 설명만 되살린다', async () => {
+    const user = userEvent.setup();
+    const first = enter();
+    await loaded();
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 장갑을 드려요');
+    await expireSession(first);
+
+    enter(editApi({ detail: ok(200, { ...DETAIL, hasActiveApplications: true }) }));
+    await loaded();
+
+    expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
+    expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공 장갑을 드려요');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
+  });
+
   it('[JOB-01] Given poster.id가 내 id가 아님, When 렌더, Then 권한 없음 화면이다', async () => {
     enter(
       editApi({

@@ -1,11 +1,17 @@
 import { useEffect } from 'react';
-import { DRAFT_KEPT_MS, removeDrafts } from './draft';
+import { msToNextExpiry, removeDrafts } from './draft';
 
 export function useDraftCleanup(memberId: number | null): void {
   useEffect(() => {
-    const removeExpired = () => removeDrafts(() => true);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const removeExpired = () => {
+      removeDrafts(() => true);
+      const left = msToNextExpiry();
+      if (left !== null) {
+        timer = setTimeout(removeExpired, left);
+      }
+    };
     removeExpired();
-    const timer = setTimeout(removeExpired, DRAFT_KEPT_MS);
     return () => clearTimeout(timer);
   }, []);
 

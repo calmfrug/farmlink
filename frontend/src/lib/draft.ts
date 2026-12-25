@@ -46,6 +46,15 @@ function readFresh(storage: Storage, key: string): StoredDraft | null {
   }
 }
 
+export function msToNextExpiry(): number | null {
+  const savedAt = withStorage<number[]>([], (storage) =>
+    Object.keys(storage)
+      .filter((key) => key.startsWith(KEY_PREFIX))
+      .flatMap((key) => readFresh(storage, key)?.savedAt ?? []),
+  );
+  return savedAt.length === 0 ? null : Math.min(...savedAt) + DRAFT_KEPT_MS - Date.now();
+}
+
 export function trackOpenForm(name: string, content: DraftContent): () => void {
   openForms.set(name, content);
   return () => openForms.delete(name);
