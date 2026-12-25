@@ -197,6 +197,9 @@ public interface ApplicationMapper {
 
   int countAttended(@Param("applicationId") Long applicationId);
 
+  int countAcceptCanceledByPosterSince(
+      @Param("jobPostId") Long jobPostId, @Param("since") LocalDateTime since);
+
   boolean existsAcceptedOfApplicant(@Param("applicantId") Long applicantId);
 
   List<Long> findAppliedIdsOfApplicant(@Param("applicantId") Long applicantId);

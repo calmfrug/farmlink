@@ -91,6 +91,8 @@ public class ApplicationService {
   static final String DISPUTE_DEADLINE_PASSED_REASON = "이의 제기 기한이 지났습니다.";
   private static final String ALREADY_APPLIED = "이미 이 공고에 지원했어요. 지원을 취소한 뒤 제안을 수락해 주세요.";
   private static final int CHECKIN_FAIL_LIMIT = 5;
+  private static final int ACCEPT_CANCEL_LIMIT = 3;
+  private static final int ACCEPT_CANCEL_DAYS = 7;
   private static final int AUTO_ATTEND_AFTER_DAYS = 3;
   private static final int NOTICE_BEFORE_DAYS = 2;
   private static final int REMIND_BEFORE_DAYS = 2;
@@ -220,6 +222,11 @@ public class ApplicationService {
     if (application.getStatus() == ApplicationStatus.ACCEPTED) {
       if (now.toLocalDate().isAfter(job.getLastWorkDate())) {
         throw new BusinessException(ErrorCode.INVALID_STATE);
+      }
+      if (canceledBy == CanceledBy.POSTER
+          && mapper.countAcceptCanceledByPosterSince(job.getId(), now.minusDays(ACCEPT_CANCEL_DAYS))
+              >= ACCEPT_CANCEL_LIMIT) {
+        throw new BusinessException(ErrorCode.ACCEPT_CANCEL_LIMIT);
       }
       cancelAccepted(application, job, canceledBy, reason, now);
       backfillService.acceptWaiting(job, waiting, now.toLocalDate(), now);

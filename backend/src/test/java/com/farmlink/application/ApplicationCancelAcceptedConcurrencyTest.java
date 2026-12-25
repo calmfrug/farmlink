@@ -37,6 +37,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
 
   private static final int PER_SIDE = 50;
   private static final int WAITING = 99;
+  private static final int LIMIT_RACE = 10;
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
 
   @Autowired MockMvc mockMvc;
@@ -161,6 +162,65 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
     assertThat(job.get("status")).isEqualTo("CLOSED");
   }
 
+  @Test
+  @DisplayName(
+      "[APP-01] 최근 7일 안에 구인자가 수락을 2번 취소한 공고에서 구인자가 ACCEPTED 지원 10건을 동시에 취소하면 1건만 200이고 9건은 409 ACCEPT_CANCEL_LIMIT, 구인자의 수락 취소는 3건이다")
+  void posterAcceptCancelLimitRace() throws Exception {
+    LocalDate today = LocalDate.now(clock);
+    long posterId = MemberFixture.insert(jdbc, encoder, "cax-poster@farm.com", "USER", "ACTIVE");
+    long jobId = job(posterId, LIMIT_RACE, today.plusDays(3));
+    for (int i = 0; i < 2; i++) {
+      long workerId =
+          MemberFixture.insert(jdbc, encoder, "cax-old" + i + "@farm.com", "USER", "ACTIVE");
+      long id = ApplicationFixture.insert(jdbc, jobId, workerId, "CANCELED");
+      jdbc.update(
+          "UPDATE job_application SET canceled_by = 'POSTER', accepted_at = '2031-03-30 12:00:00',"
+              + " canceled_at = '2031-03-31 12:00:00' WHERE id = ?",
+          id);
+    }
+    List<Long> accepted = new ArrayList<>();
+    for (int i = 0; i < LIMIT_RACE; i++) {
+      long workerId =
+          MemberFixture.insert(jdbc, encoder, "cax-a" + i + "@farm.com", "USER", "ACTIVE");
+      long id = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
+      jdbc.update(
+          "UPDATE job_application SET accepted_at = '2031-03-25 10:00:00' WHERE id = ?", id);
+      WorkScheduleFixture.pending(jdbc, id, workerId, today.plusDays(3));
+      accepted.add(id);
+    }
+    JobFixture.setAcceptedCount(jdbc, jobId, LIMIT_RACE);
+    MockHttpSession poster = login("cax-poster@farm.com");
+
+    CountDownLatch start = new CountDownLatch(1);
+    List<String> cancels = new ArrayList<>();
+    try (var executor = Executors.newFixedThreadPool(LIMIT_RACE)) {
+      List<Future<String>> futures = new ArrayList<>();
+      for (long id : accepted) {
+        futures.add(executor.submit(call("cancel", id, poster, start)));
+      }
+      start.countDown();
+      for (var f : futures) cancels.add(f.get());
+    }
+
+    assertThat(cancels.stream().filter(r -> r.equals("200")).count()).isEqualTo(1);
+    assertThat(cancels.stream().filter(r -> r.equals("409 ACCEPT_CANCEL_LIMIT")).count())
+        .isEqualTo(LIMIT_RACE - 1);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
+                    + " 'CANCELED' AND canceled_by = 'POSTER' AND accepted_at IS NOT NULL",
+                Integer.class,
+                jobId))
+        .isEqualTo(3);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE job_post_id = ? AND status ="
+                    + " 'ACCEPTED'",
+                Integer.class,
+                jobId))
+        .isEqualTo(LIMIT_RACE - 1);
+  }
+
   private long job(long posterId, int headcount, LocalDate... dates) {
     long jobId =
         JobFixture.insert(
@@ -184,7 +244,7 @@ class ApplicationCancelAcceptedConcurrencyTest extends SpyBeansIntegrationTestBa
         return "200";
       }
       String body = response.getContentAsString();
-      for (String code : List.of("INVALID_STATE", "HEADCOUNT_FULL")) {
+      for (String code : List.of("INVALID_STATE", "HEADCOUNT_FULL", "ACCEPT_CANCEL_LIMIT")) {
         if (body.contains(code)) {
           return response.getStatus() + " " + code;
         }

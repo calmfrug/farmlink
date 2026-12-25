@@ -371,6 +371,12 @@
     ORDER BY s.application_id ASC, s.work_date ASC, s.id ASC
   </select>
 
+  <select id="countAcceptCanceledByPosterSince" resultType="int">
+    SELECT COUNT(*) FROM job_application
+    WHERE job_post_id = #{jobPostId} AND status = 'CANCELED' AND canceled_by = 'POSTER'
+      AND canceled_at &gt; #{since} AND accepted_at IS NOT NULL
+  </select>
+
   <select id="countAttended" resultType="int">
     SELECT COUNT(*) FROM work_schedule
     WHERE application_id = #{applicationId} AND attendance = 'ATTENDED'
