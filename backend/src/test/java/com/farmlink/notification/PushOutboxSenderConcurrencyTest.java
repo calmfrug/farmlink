@@ -369,6 +369,34 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-04] [NOT-05] 관리자가 오래된 FAILED를 다시 보냈는데 푸시 서비스가 쉬는 중이면 FAILED가 아니라 쉬는 시간만큼 미룬다")
+  void defersRowRetriedByAdminWhileHostIsPaused() {
+    LocalDateTime later = T0.plusDays(20);
+    setClock(later);
+    insertDueRows(1);
+    jdbc.update("UPDATE notification_outbox SET send_after = ?", later);
+    AtomicInteger sends = new AtomicInteger();
+    PushOutboxSender sender =
+        sender((target, message) -> {
+          sends.incrementAndGet();
+          return PushResult.retry("HTTP 429", Duration.ofSeconds(119));
+        });
+    sender.sendPending();
+    insertDueRowsOn("push-parallel-late-", 1, "https://fcm.googleapis.com/fcm/send/late-");
+    long lateId = jdbc.queryForObject("SELECT MAX(id) FROM notification_outbox", Long.class);
+    jdbc.update("UPDATE notification_outbox SET status = 'FAILED' WHERE id = ?", lateId);
+
+    assertThat(outboxMapper.retryFailed(lateId, later)).isOne();
+    sender.sendPending();
+
+    assertThat(sends).hasValue(1);
+    assertThat(outboxOf("push-parallel-late-"))
+        .containsEntry("status", "PENDING")
+        .containsEntry("attempt_count", 0)
+        .containsEntry("next_attempt_at", later.plusSeconds(120));
+  }
+
+  @Test
   @DisplayName("[NOT-04] Retry-After가 재시도 간격보다 짧으면 재시도 간격을 지킨다")
   void keepsRetryIntervalWhenRetryAfterIsShorter() {
     insertDueRows(1);

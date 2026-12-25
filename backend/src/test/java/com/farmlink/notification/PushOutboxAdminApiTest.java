@@ -272,6 +272,26 @@ class PushOutboxAdminApiTest extends SpyBeansIntegrationTestBase {
         .containsEntry("next_attempt_at", LocalDateTime.of(2031, 4, 1, 12, 0, 5));
   }
 
+  @Test
+  @DisplayName("[NOT-05] 보낼 차례가 7일보다 오래된 FAILED 행을 다시 보내면 최근 7일 요약의 대기 건수에 들어간다")
+  void retriedOldRowIsCountedInSummary() throws Exception {
+    long id =
+        insertOutbox(
+            insertNotification("오래된 실패", "JOB_CANCELED"),
+            "JOB_CANCELED",
+            "FAILED",
+            LocalDateTime.of(2031, 3, 10, 9, 0));
+
+    mockMvc
+        .perform(withToken(post("/api/admin/push-outbox/{id}/retry", id)).session(admin))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(get("/api/admin/push-outbox/summary").session(admin))
+        .andExpect(jsonPath("$.pending").value(1))
+        .andExpect(jsonPath("$.failed").value(0));
+  }
+
   @ParameterizedTest(name = "{0}")
   @ValueSource(strings = {"PENDING", "SENT", "SKIPPED"})
   @DisplayName("[NOT-05] FAILED가 아닌 {0} 행을 다시 보내면 409 INVALID_STATE이고 행이 그대로다")

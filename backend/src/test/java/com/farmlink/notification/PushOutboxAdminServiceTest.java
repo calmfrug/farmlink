@@ -45,7 +45,7 @@ class PushOutboxAdminServiceTest {
   }
 
   @Test
-  @DisplayName("[NOT-05] retry는 고정 시각을 초 단위로 잘라 되돌리고 결과의 nextAttemptAt이 그 시각이다")
+  @DisplayName("[NOT-05] retry는 고정 시각을 초 단위로 잘라 발송 가능 시각과 다음 시도 시각으로 넘기고 결과의 nextAttemptAt이 그 시각이다")
   void retryUsesFixedClockTime() {
     when(mapper.retryFailed(7L, NOW)).thenReturn(1);
     when(mapper.findAdminRowById(7L))

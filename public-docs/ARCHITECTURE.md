@@ -270,7 +270,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 푸시 재시도 | 최대 5번째 시도, 시도 사이 1분·5분·30분·2시간(`farmlink.push.retry-minutes` = `1,5,30,120`). 푸시 보관 시간(TTL) 24시간 | `PushOutboxSender`, `WebPushChannel` |
 | 푸시 연속 실패 상한 | 알림 5건(결과가 나온 순서). 닿으면 그 주기의 재시도를 끝내고 다음 주기의 재시도는 1건만 확인한다. 처음 보내는 알림은 멈추지 않는다 | `PushOutboxSender` |
 | 푸시 동시 발송 수 | `farmlink.push.concurrency` = 8. 서버 한 대의 값이다. 커넥션 풀 10개보다 작게 둔다. 1보다 작으면 기동하지 않는다 | `PushOutboxSender` |
-| 푸시 `Retry-After` | 1시간까지 따른다. 429에 없으면 60초. 쉬는 단위는 endpoint 호스트 | `WebPushChannel`이 읽고 `PushOutboxSender`가 그 호스트의 행을 미룬다. `send_after` + 24시간을 넘겨 미루게 되면 FAILED다 |
+| 푸시 `Retry-After` | 1시간까지 따른다. 429에 없으면 60초. 쉬는 단위는 endpoint 호스트 | `WebPushChannel`이 읽고 `PushOutboxSender`가 그 호스트의 행을 미룬다. `send_after` + 24시간을 넘겨 미루게 되거나 이미 넘었으면 보내지 않고 FAILED다 |
 | 푸시 일 배치 알림 발송 시각 | `farmlink.push.batch-send-hour` = 9 (KST 09:00) | `NotificationService`가 outbox의 `send_after`를 정할 때 (REQUIREMENTS E-35) |
 | 푸시 endpoint 허용 호스트 | `farmlink.push.allowed-hosts` = `fcm.googleapis.com, web.push.apple.com, updates.push.services.mozilla.com, push.services.mozilla.com, notify.windows.com`. 적힌 호스트와 그 하위 도메인만 받는다 | `PushSubscriptionService` (REQUIREMENTS E-36) |
 | 푸시 채널 | prod만 `WebPushChannel`, local·demo·e2e·test는 `RecordingPushChannel`(최근 100건만 쌓는다) | 프로필별 빈 |
