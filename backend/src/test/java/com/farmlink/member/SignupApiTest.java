@@ -51,6 +51,7 @@ class SignupApiTest extends IntegrationTestBase {
   private static final String PASSWORD_MESSAGE =
       "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
   private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
+  private static final String RESERVED_NAME_MESSAGE = "이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.";
   private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
   private static final String TERMS_MESSAGE = "이용약관에 동의해야 가입할 수 있습니다.";
@@ -199,6 +200,43 @@ class SignupApiTest extends IntegrationTestBase {
   @DisplayName("[MEM-01] 2~20자가 아닌 name은 400(name)이다")
   void invalidName(String name) throws Exception {
     expectInvalid(body("name", name), "name", name == null ? REQUIRED : NAME_MESSAGE);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "관리자",
+        "탈퇴회원",
+        " 관 리 자 ",
+        "탈퇴\u200b회원",
+        "\u1100\u116a\u11ab\u1105\u1175\u110c\u1161",
+        "\u1100\u200b\u116a\u11ab\u1105 \u1175\u110c\u1161"
+      })
+  @DisplayName("[MEM-01] 공백과 보이지 않는 문자를 지우면 관리자나 탈퇴회원인 name은 400(name, 금지 이름 문구)이고 회원이 생기지 않는다")
+  void reservedName(String name) throws Exception {
+    Integer membersBefore = jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class);
+
+    expectInvalid(body("name", name), "name", RESERVED_NAME_MESSAGE);
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
+        .isEqualTo(membersBefore);
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 21자 이상이면서 공백을 지우면 금지 이름인 name은 길이 문구 하나만 나온다")
+  void tooLongReservedNameReportsLengthOnly() throws Exception {
+    signup(body("name", " ".repeat(18) + "관리자"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(NAME_MESSAGE));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"관리자님", "김관리자", "탈퇴회원아님"})
+  @DisplayName("[MEM-01] 금지 이름을 일부로 담은 name은 201이다")
+  void nameContainingReservedWordIsAllowed(String name) throws Exception {
+    signup(body("name", name)).andExpect(status().isCreated());
   }
 
   @ParameterizedTest

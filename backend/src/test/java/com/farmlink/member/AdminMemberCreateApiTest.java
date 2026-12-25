@@ -40,6 +40,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   private static final String PASSWORD_MESSAGE =
       "비밀번호는 8~64자이고 영문과 숫자를 모두 넣어야 합니다. 공백과 한글 없이 영문, 숫자, 특수문자로 입력하세요.";
   private static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
+  private static final String RESERVED_NAME_MESSAGE = "이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.";
   private static final String PHONE_MESSAGE = "연락처 형식이 맞지 않습니다. 010-0000-0000처럼 입력하세요.";
   private static final String CODE_MESSAGE = "선택할 수 없는 값입니다. 목록에서 다시 고르세요.";
   private static final String REASON_MESSAGE = "사유는 2~500자로 입력하세요.";
@@ -242,6 +243,19 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
         .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
         .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+
+    assertThat(memberCountByEmail()).isZero();
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"관리자", "탈퇴 회원"})
+  @DisplayName("[MEM-07] 관리자나 탈퇴회원 name으로 등록하면 400(name, 금지 이름 문구)이고 회원이 생기지 않는다")
+  void reservedName(String name) throws Exception {
+    create(body("name", name))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(RESERVED_NAME_MESSAGE)));
 
     assertThat(memberCountByEmail()).isZero();
   }
