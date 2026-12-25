@@ -117,6 +117,13 @@ describe('내 구직 글 /my/seeker-posts', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[SEK-01] Given 두 줄로 쓴 내린 사유, When 목록, Then 줄마다 나뉘어 보인다', async () => {
+    enter(mineApi([{ ...HIDDEN, hiddenReason: '허위예요.\n다시 올려 주세요.' }]));
+
+    expect(await screen.findByText('관리자가 내렸어요. 사유: 허위예요.')).toBeVisible();
+    expect(screen.getByText('다시 올려 주세요.')).toBeVisible();
+  });
+
   it('[SEK-01] Given 내 구직 글 OPEN·CLOSED·HIDDEN, When 목록, Then 배지 라벨이 5절과 같고 OPEN만 [수정]·[마감]이 있으며 HIDDEN 행 아래에 사유가 보인다', async () => {
     enter(mineApi([OPEN, CLOSED, HIDDEN]));
 

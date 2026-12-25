@@ -139,7 +139,7 @@ function PostCard({ report }: { report: ReportDetail }) {
           )}
         </HStack>
       </HStack>
-      {status === 'HIDDEN' && <Text>{`내린 사유: ${report.postHiddenReason ?? ''}`}</Text>}
+      {status === 'HIDDEN' && <Lines text={`내린 사유: ${report.postHiddenReason ?? ''}`} />}
       {hiding &&
         (jobPostId === null ? (
           <SeekerHideModal

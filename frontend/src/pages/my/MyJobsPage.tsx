@@ -1,7 +1,6 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -31,6 +30,7 @@ import { formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { myJobActions } from './myJobActions';
+import { Lines } from '../../components/Lines';
 import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = {
@@ -100,11 +100,12 @@ function JobStatus({ job }: { job: MyJob }) {
 
 function HiddenJobNotice({ job }: { job: MyJob }) {
   return (
-    <Text
+    <Lines
+      text={`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}
       type="body"
       size="sm"
       color="secondary"
-    >{`관리자가 내린 공고예요. 사유: ${job.hiddenReason ?? '-'}`}</Text>
+    />
   );
 }
 

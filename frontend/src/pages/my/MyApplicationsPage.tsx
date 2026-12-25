@@ -376,6 +376,7 @@ function ApplicationItem({
   onPick: (applicationId: number, pending: Pending) => void;
 }) {
   const actions = myApplicationActions(item.status, item.job.lastWorkDate, todayKst());
+  const note = statusNoteOf(item);
   return (
     <MobileListItem
       title={
@@ -389,7 +390,7 @@ function ApplicationItem({
         formatMonthDays(item.workDates),
         item.poster?.name,
         <Contact item={item} isDetail />,
-        statusNoteOf(item),
+        note === null ? null : <Lines text={note} type="body" size="sm" color="secondary" />,
       ]}
       actions={
         hasApplicationActions(item) ? (

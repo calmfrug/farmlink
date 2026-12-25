@@ -1,7 +1,6 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
 import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
@@ -26,6 +25,7 @@ import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { Lines } from '../../components/Lines';
 import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = { fields: {} };
@@ -50,11 +50,12 @@ function SeekerPostStatus({ post }: { post: SeekerPostSummary }) {
 
 function SeekerPostNotice({ post }: { post: SeekerPostSummary }) {
   return (
-    <Text
+    <Lines
+      text={`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}
       type="body"
       size="sm"
       color="secondary"
-    >{`관리자가 내렸어요. 사유: ${post.hiddenReason ?? ''}`}</Text>
+    />
   );
 }
 

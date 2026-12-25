@@ -365,6 +365,21 @@ describe('관리자 신고 상세 표시', () => {
     expect(screen.queryByRole('button', { name: '글 내리기' })).toBeNull();
   });
 
+  it('[RPT-04] Given 두 줄로 쓴 내린 사유, When 신고 상세를 엶, Then 줄마다 나뉘어 보인다', async () => {
+    enter(
+      detailApi({
+        detail: () =>
+          json(200, {
+            ...SEEKER_DETAIL('HIDDEN'),
+            postHiddenReason: '허위예요.\n다시 올려 주세요.',
+          }),
+      }),
+    );
+
+    expect(await screen.findByText('내린 사유: 허위예요.')).toBeVisible();
+    expect(screen.getByText('다시 올려 주세요.')).toBeVisible();
+  });
+
   it('[RPT-04] Given 공고 신고 상세에서 [글 내리기], When 사유를 적고 "내리기", Then 모달 제목 "공고를 내릴까요?"로 POST /api/admin/jobs/{id}/hide를 보내고 토스트 뒤 상세를 새로고침하며 신고 status와 [승인]·[기각]은 그대로다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
