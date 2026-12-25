@@ -161,8 +161,9 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 
 ### 실행
 - 일일 Job 하나가 `targetDate`를 파라미터로 받는다. 배치의 "지남"은 REQUIREMENTS 6절 날짜 규칙이다.
-- 스케줄 실행: `@Scheduled(cron = "${farmlink.batch.cron}")`이 `targetDate` = 어제로 `DailyBatchLauncher#run`을 부른다. cron 값은 "설정값"이다.
-- 자동 재실행: `@Scheduled(cron = "${farmlink.batch.retry-cron}")`이 어제 날짜의 마지막 실행을 본다. 실행이 없거나 COMPLETED가 아니면 어제 날짜로 실행한다. 이 판단은 실행 중 확인과 같은 `synchronized` 블록에서 한다(`DailyBatchLauncher#runIfIncomplete`). COMPLETED면 아무것도 하지 않고, 실행 중이면 WARN 로그만 남긴다. 어제보다 앞 날짜는 자동으로 돌리지 않는다. 다음 날짜가 이미 돈 뒤 옛 날짜로 GRADE를 다시 돌리면 등급이 옛 기준으로 되돌아간다.
+- 스케줄 실행과 기동: `farmlink.batch.cron`과 `farmlink.batch.retry-cron` 두 `@Scheduled`, 그리고 `ApplicationReadyEvent`가 모두 `DailyBatchScheduler#runMissing`을 부른다. 기동 때는 cron이 `-`가 아닐 때만 부르고, 실패해도 ERROR 로그만 남기고 기동은 계속한다. cron 값은 "설정값"이다.
+- 빠진 날짜 채우기(`DailyBatchLauncher#runMissing(어제)`): 실행 중 확인을 한 번 한 뒤, 같은 `synchronized` 블록에서 어제부터 7일 앞까지 날짜마다 마지막 실행을 본다. 처음 실행한 기준일보다 앞 날짜는 보지 않고, 이력이 없으면 어제만 본다. 실행이 없거나 COMPLETED가 아닌 날짜를 앞 날짜부터 시작한다. 일 배치 실행기는 스레드가 하나라 시작한 순서대로 하나씩 돈다. 앞 날짜부터 돌아야 자동 출근 예고가 그 대상의 자동 출근보다 먼저 나간다. 실행 중이면 WARN 로그만 남긴다.
+- 등급 산정은 지난 등급 산정 가운데 기준일이 가장 늦은 것보다 앞선 기준일이면 건너뛴다. 옛 기준일로 다시 산정하면 그 뒤 실적으로 오른 회원이 내려갔다가 다음 날 다시 오르고 알림이 두 번 간다.
 - 수동 실행: 관리자 API가 같은 `run`을 부른다. `targetDate < 오늘`만 받는다(REQUIREMENTS 6절).
 - `run`은 `TaskExecutor`로 Job을 비동기로 시작하고, 끝나기를 기다리지 않고 STARTED 상태의 `BatchExecutionItem`을 바로 돌려준다. 응답 상태 코드는 API `POST /api/admin/batch/daily`다. 결과는 실행 목록 API로 확인한다.
 - 실행 중인 일일 Job 실행이 하나라도 있으면(날짜 무관) `run`은 409 INVALID_STATE다. `synchronized` 블록은 실행 중 확인과 시작 요청까지만 감싸고 Job이 끝나기를 기다리지 않는다. 애플리케이션 인스턴스가 하나라는 전제다. 두 개면 FAILED 실행의 재시작이 겹친다. 스케줄 실행이 이 이유로 거절되면 WARN 로그만 남긴다.
@@ -247,8 +248,9 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
 | 컨테이너 메모리 (prod) | mysql 800 MB, backend 896 MB, nginx 128 MB(2 GiB 인스턴스). backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
-| 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10) | Spring `@Scheduled` |
-| 일 배치 자동 재실행 | `farmlink.batch.retry-cron` = `0 40 0-2 * * *` (매일 00:40, 01:40, 02:40). test 프로필은 `-` | Spring `@Scheduled` |
+| 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10). test·e2e 프로필은 `-`이고, 그때는 기동 때 채우기도 하지 않는다 | Spring `@Scheduled` |
+| 일 배치 자동 재실행 | `farmlink.batch.retry-cron` = `0 40 0-2 * * *` (매일 00:40, 01:40, 02:40). test·e2e 프로필은 `-` | Spring `@Scheduled` |
+| 빠진 날짜를 보는 기간 | 어제부터 7일(`DailyBatchLauncher.MISSING_DAYS`) | 코드 상수 |
 | 푸시 발송 주기 | `farmlink.push.poll-ms` = 30000 (고정 지연, 첫 실행도 기동 뒤 같은 시간을 기다린다). 50건씩 읽어 보낼 행이 없어질 때까지 이어서 처리한 뒤 쉰다. test 프로필은 86400000으로 두어 시험이 직접 부른다 | `PushOutboxSender`의 `@Scheduled(fixedDelayString)` (REQUIREMENTS E-35) |
 | 푸시 재시도 | 최대 5번째 시도, 시도 사이 1분·5분·30분·2시간(`farmlink.push.retry-minutes` = `1,5,30,120`). 푸시 보관 시간(TTL) 24시간 | `PushOutboxSender`, `WebPushChannel` |
 | 푸시 연속 실패 상한 | 알림 5건(결과가 나온 순서). 닿으면 그 주기를 끝내고 다음 주기는 1건만 확인한다 | `PushOutboxSender` |

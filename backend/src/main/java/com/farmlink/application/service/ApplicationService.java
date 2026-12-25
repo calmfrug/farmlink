@@ -474,8 +474,7 @@ public class ApplicationService {
 
   @Transactional(readOnly = true)
   public List<Long> findAutoAttendTargets(LocalDate targetDate) {
-    return mapper.findAutoAttendTargetIds(
-        targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS), today().atStartOfDay());
+    return mapper.findAutoAttendTargetIds(targetDate.minusDays(AUTO_ATTEND_AFTER_DAYS));
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

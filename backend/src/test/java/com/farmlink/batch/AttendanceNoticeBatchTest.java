@@ -17,7 +17,6 @@ import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
 import com.farmlink.support.WorkScheduleFixture;
 import java.time.Clock;
-import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -100,8 +99,7 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[NOT-02] (E-19) 이틀을 건너뛴 뒤 빠진 날짜를 채우면 앞 날짜의 대상은 예고를 받고, 예고한 날에는 자동 출근하지 않으며 다음 날 실행에서 자동 출근한다")
+  @DisplayName("[NOT-02] (E-19) 이틀을 건너뛴 뒤 빠진 날짜를 채우면 앞 날짜의 대상은 자동 출근보다 먼저 예고를 받는다")
   void missingDatesNoticeBeforeAutoAttendance() {
     long application = accepted(List.of(TARGET.minusDays(3)));
     assertThat(launcher.run(TARGET.minusDays(2))).isNotNull();
@@ -113,25 +111,11 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(soonNotifications())
         .singleElement()
         .satisfies(n -> assertThat(n).containsEntry("application_id", application));
-    assertThat(pendingScheduleCount(application)).isEqualTo(1);
-
-    doReturn(FIXED.instant().plus(Duration.ofDays(1))).when(clock).instant();
-    assertThat(launcher.runMissing(TARGET.plusDays(1))).containsExactly(TARGET.plusDays(1));
-    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
-
     assertThat(pendingScheduleCount(application)).isZero();
-  }
-
-  @Test
-  @DisplayName(
-      "[BAT-01] (E-01) Clock이 2031-04-01 12:00으로 고정되면 자동 출근 대상은 오늘 00:00 뒤에 예고를 받은 지원을 빼고 어제 23:59:59에 받은 지원은 넣는다")
-  void autoAttendTargetsSkipApplicationsNoticedToday() {
-    long noticedToday = accepted(List.of(TARGET.minusDays(3)));
-    long noticedYesterday = accepted(List.of(TARGET.minusDays(3)));
-    notice(noticedToday, LocalDateTime.of(2031, 4, 1, 0, 0));
-    notice(noticedYesterday, LocalDateTime.of(2031, 3, 31, 23, 59, 59));
-
-    assertThat(applicationService.findAutoAttendTargets(TARGET)).containsExactly(noticedYesterday);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM job_application WHERE id = ?", String.class, application))
+        .isEqualTo("COMPLETED");
   }
 
   @Test
@@ -340,16 +324,6 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     JobExecution execution = jobRepository.getJobExecution(item.id());
     assertThat(execution).as("run이 시작한 JobExecution").isNotNull();
     return execution;
-  }
-
-  private void notice(long applicationId, LocalDateTime createdAt) {
-    jdbc.update(
-        "INSERT INTO notification (member_id, type, message, application_id, dedupe_key,"
-            + " created_at) VALUES (?, 'AUTO_ATTENDANCE_SOON', '예고', ?, ?, ?)",
-        poster,
-        applicationId,
-        "AUTO_ATTENDANCE_SOON:" + applicationId,
-        createdAt);
   }
 
   private List<Map<String, Object>> soonNotifications() {

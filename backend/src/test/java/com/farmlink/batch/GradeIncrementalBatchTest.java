@@ -429,6 +429,8 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(grade(member)).isEqualTo("NORMAL");
     int notifications = gradeNotifications(member);
     int histories = history();
+    noonAfter(later.plusDays(1));
+    completed(member, 1, later.plusDays(1).atTime(9, 0));
 
     assertThat(readCount(run(FIRST))).isZero();
     assertThat(readCount(run(SECOND))).isZero();
@@ -436,9 +438,26 @@ class GradeIncrementalBatchTest extends SpyBeansIntegrationTestBase {
     assertThat(grade(member)).isEqualTo("NORMAL");
     assertThat(gradeNotifications(member)).isEqualTo(notifications);
     assertThat(history()).isEqualTo(histories);
-    completed(member, 1, later.plusDays(1).atTime(9, 0));
-    noonAfter(later.plusDays(1));
     assertThat(readCount(run(later.plusDays(1)))).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[GRD-02] 더 늦은 기준일의 GRADE가 실패했어도 앞선 기준일은 등급 산정을 건너뛰고, 같은 기준일 다음 실행은 전체를 산정한다")
+  void earlierTargetDateSkipsGradeAfterFailedLaterRun() {
+    long member = member("SPROUT");
+    completed(member, 3, SECOND.atTime(9, 0));
+    noonAfter(SECOND);
+    doThrow(new DataAccessResourceFailureException("등급 산정 DB 오류"))
+        .when(spiedGradeService())
+        .recalculateAll(any(), any(), any());
+    assertThat(execute(SECOND).getStatus()).isEqualTo(BatchStatus.FAILED);
+    Mockito.reset(spiedGradeService());
+
+    assertThat(readCount(run(FIRST))).isZero();
+    assertThat(grade(member)).isEqualTo("SPROUT");
+
+    assertThat(readCount(run(SECOND))).isEqualTo(targetCount(SECOND));
+    assertThat(grade(member)).isEqualTo("NORMAL");
   }
 
   @Test

@@ -77,7 +77,7 @@ class BatchRowsReadTest extends IntegrationTestBase {
     assertReadsWithin(
         65_000,
         "application.mapper.ApplicationMapper.findAutoAttendTargetIds",
-        Map.of("lastWorkDate", target.minusDays(3), "noticedFrom", today.atStartOfDay()));
+        Map.of("lastWorkDate", target.minusDays(3)));
     assertReadsWithin(
         75_000,
         "application.mapper.ApplicationMapper.findAttendanceNoticeTargets",

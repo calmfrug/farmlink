@@ -511,9 +511,6 @@
                 WHERE s.application_id = a.id AND s.attendance = 'PENDING')
         OR NOT EXISTS (SELECT 1 FROM work_schedule s
                        WHERE s.application_id = a.id AND s.attendance = 'DISPUTED'))
-      AND NOT EXISTS (SELECT 1 FROM notification n
-                      WHERE n.dedupe_key = CONVERT(CONCAT('AUTO_ATTENDANCE_SOON:', a.id) USING utf8mb4)
-                        AND n.created_at &gt;= #{noticedFrom})
     ORDER BY a.id
   </select>
 

@@ -48,8 +48,13 @@ public class DailyBatchScheduler {
 
   @EventListener(ApplicationReadyEvent.class)
   public void runMissingOnStart() {
-    if (scheduled) {
+    if (!scheduled) {
+      return;
+    }
+    try {
       runMissing();
+    } catch (RuntimeException e) {
+      log.error("기동 때 일일 배치를 시작하지 못했습니다. 다음 스케줄에서 다시 채웁니다.", e);
     }
   }
 }

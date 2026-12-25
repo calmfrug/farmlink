@@ -423,6 +423,22 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[BAT-01] 어제 실행이 도는 중에 빠진 날짜 채우기를 부르면 409 INVALID_STATE이고, 그 앞의 빠진 날짜도 시작하지 않는다")
+  void runMissingStartsNothingWhileRunning() throws Exception {
+    assertThat(runAndWait(TARGET.minusDays(2)).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    BatchExecutionItem running = launcher.run(TARGET);
+    assertThat(hold.awaitEntered()).isTrue();
+    List<Long> before = BatchFixture.executionIds(jdbc);
+
+    assertThatThrownBy(() -> launcher.runMissing(TARGET))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.INVALID_STATE);
+    assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before).contains(running.id());
+  }
+
+  @Test
   @DisplayName("[BAT-01] 처음 실행한 기준일 뒤로 빠진 날짜를 앞 날짜부터 차례로 시작하고 모두 COMPLETED가 된다")
   void runMissingFillsDatesInOrder() {
     LocalDate first = TARGET.minusDays(3);
