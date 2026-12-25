@@ -70,11 +70,12 @@ public class MemberController {
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
     int credentialVersion = accountService.changePassword(login.id(), request);
-    loginSessionHandler.refresh(
-        new LoginMember(login.id(), login.memberType(), credentialVersion),
-        httpRequest,
-        httpResponse);
-    sessionExpirer.expireOtherSessions(login.id(), httpRequest.getSession().getId());
+    String keptSessionId =
+        loginSessionHandler.refresh(
+            new LoginMember(login.id(), login.memberType(), credentialVersion),
+            httpRequest,
+            httpResponse);
+    sessionExpirer.expireOtherSessions(login.id(), keptSessionId);
   }
 
   @DeleteMapping("/api/members/me")

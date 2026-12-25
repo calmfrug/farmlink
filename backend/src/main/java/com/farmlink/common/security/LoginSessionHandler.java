@@ -2,6 +2,7 @@ package com.farmlink.common.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -46,9 +47,14 @@ public class LoginSessionHandler {
     save(authentication, request, response);
   }
 
-  public void refresh(
+  public String refresh(
       LoginMember member, HttpServletRequest request, HttpServletResponse response) {
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      return null;
+    }
     save(authenticationOf(member), request, response);
+    return session.getId();
   }
 
   private static Authentication authenticationOf(LoginMember member) {

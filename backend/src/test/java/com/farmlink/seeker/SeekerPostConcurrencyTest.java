@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -92,7 +93,7 @@ class SeekerPostConcurrencyTest extends SpyBeansIntegrationTestBase {
               return result;
             })
         .when(memberMapper)
-        .findStatusById(any());
+        .existsActiveWithCredentialVersion(any(), anyInt());
     doAnswer(
             invocation -> {
               createPassedFilter.await(GATE_SECONDS, TimeUnit.SECONDS);

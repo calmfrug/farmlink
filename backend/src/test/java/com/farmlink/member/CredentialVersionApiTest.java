@@ -12,6 +12,7 @@ import static org.mockito.Mockito.doNothing;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -37,6 +38,7 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
   private static final String EMAIL = "credential@farm.com";
   private static final String ADMIN_EMAIL = "credential-admin@farm.com";
   private static final String ME = "/api/members/me";
+  private static final String NEW_PASSWORD = "newfarm5678";
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -93,24 +95,63 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
     MockHttpSession current = login(EMAIL, null);
     doNothing().when(expirer).expireOtherSessions(eq(memberId), anyString());
 
-    send(
-            patch(ME + "/password"),
-            "{\"currentPassword\":\"%s\",\"newPassword\":\"newfarm5678\"}".formatted(PASSWORD),
-            current)
-        .andExpect(status().isNoContent());
+    changePassword(current).andExpect(status().isNoContent());
 
     expectUnauthorized(other);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호를 바꾼 뒤 새 비밀번호로 로그인한 세션은 내 정보를 조회할 수 있다")
+  void loginAfterChange() throws Exception {
+    changePassword(login(EMAIL, null)).andExpect(status().isNoContent());
+
+    MockHttpSession session = login(EMAIL, null, NEW_PASSWORD);
+
+    mockMvc.perform(get(ME).session(session)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호를 바꾼 요청의 세션은 id와 CSRF 토큰이 그대로다")
+  void changeKeepsSessionIdAndToken() throws Exception {
+    MockHttpSession current = login(EMAIL, null);
+    String before = current.getId();
+
+    changePassword(current)
+        .andExpect(status().isNoContent())
+        .andExpect(cookie().doesNotExist("XSRF-TOKEN"));
+
+    assertThat(current.getId()).isEqualTo(before);
+  }
+
+  @Test
+  @DisplayName("[MEM-03] 비밀번호 변경이 끝나기 전에 같은 세션이 로그아웃하면 변경 응답은 새 세션을 만들지 않는다")
+  void changeAfterLogout() throws Exception {
+    MockHttpSession current = login(EMAIL, null);
+    doAnswer(
+            invocation -> {
+              Object result = invocation.callRealMethod();
+              executor.submit(() -> send(post("/api/auth/logout"), "", current).andReturn()).get();
+              return result;
+            })
+        .when(passwordEncoder)
+        .encode(NEW_PASSWORD);
+
+    MockHttpSession after =
+        (MockHttpSession)
+            changePassword(current)
+                .andExpect(status().isNoContent())
+                .andReturn()
+                .getRequest()
+                .getSession(false);
+
+    assertThat(after).isNull();
   }
 
   @Test
   @DisplayName("[MEM-11] 비밀번호를 바꾸거나 임시 비밀번호를 발급하면 credential_version이 1씩 오른다")
   void versionIncrements() throws Exception {
     MockHttpSession current = login(EMAIL, null);
-    send(
-            patch(ME + "/password"),
-            "{\"currentPassword\":\"%s\",\"newPassword\":\"newfarm5678\"}".formatted(PASSWORD),
-            current)
-        .andExpect(status().isNoContent());
+    changePassword(current).andExpect(status().isNoContent());
 
     resetPassword(login(ADMIN_EMAIL, "ADMIN")).andExpect(status().isOk());
 
@@ -127,6 +168,13 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
   }
 
+  private ResultActions changePassword(MockHttpSession session) throws Exception {
+    return send(
+        patch(ME + "/password"),
+        "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(PASSWORD, NEW_PASSWORD),
+        session);
+  }
+
   private ResultActions resetPassword(MockHttpSession admin) throws Exception {
     return send(
         post("/api/admin/members/" + memberId + "/reset-password"),
@@ -135,13 +183,17 @@ class CredentialVersionApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private MockHttpSession login(String email, String insertAs) throws Exception {
+    return login(email, insertAs, PASSWORD);
+  }
+
+  private MockHttpSession login(String email, String insertAs, String password) throws Exception {
     if (insertAs != null) {
       MemberFixture.insert(jdbc, passwordEncoder, email, insertAs, "ACTIVE");
     }
     return (MockHttpSession)
         send(
                 post("/api/auth/login"),
-                "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, PASSWORD),
+                "{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, password),
                 new MockHttpSession())
             .andExpect(status().isOk())
             .andReturn()
