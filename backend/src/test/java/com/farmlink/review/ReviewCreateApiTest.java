@@ -69,7 +69,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
     review(applicationId, poster, "{\"rating\":5,\"comment\":\"성실합니다.\"}")
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.applicationId").doesNotExist())
-        .andExpect(jsonPath("$.reviewerId").value(posterId))
+        .andExpect(jsonPath("$.reviewerId").doesNotExist())
         .andExpect(jsonPath("$.reviewerName").value("김*부"))
         .andExpect(jsonPath("$.rating").value(5))
         .andExpect(jsonPath("$.comment").value("성실합니다."))
@@ -87,7 +87,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
 
     review(applicationId, worker, "{\"rating\":4}")
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.reviewerId").value(workerId))
+        .andExpect(jsonPath("$.reviewerId").doesNotExist())
         .andExpect(jsonPath("$.rating").value(4))
         .andExpect(jsonPath("$.comment").doesNotExist());
 
@@ -115,7 +115,7 @@ class ReviewCreateApiTest extends SpyBeansIntegrationTestBase {
 
     review(applicationId, poster, "{\"rating\":1}")
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.reviewerId").value(posterId));
+        .andExpect(jsonPath("$.reviewerId").doesNotExist());
 
     assertThat(reviewRow(applicationId, posterId)).containsEntry("reviewee_id", workerId);
   }

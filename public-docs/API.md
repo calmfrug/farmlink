@@ -210,7 +210,7 @@ SettlementItem {
 
 AccessLogItem { id; adminId; adminName; action: 'MEMBER_VIEW'|'MEMBER_EXCEL'|'SETTLEMENT_EXCEL'; targetMemberId?; summary?; createdAt: datetime }   // 개인정보 값 없음(ERD admin_access_log)
 
-ReviewItem { id; reviewerId; reviewerName; rating: int(1~5); comment?; createdAt }   // reviewerName은 늘 가린 이름(REQUIREMENTS E-44). 탈퇴 회원은 '탈퇴회원'
+ReviewItem { id; reviewerName; rating: int(1~5); comment?; createdAt }   // reviewerName은 늘 가린 이름(REQUIREMENTS E-44). 탈퇴 회원은 '탈퇴회원'
 
 ReportItem {
   id; target: { id; name }; reasonType; reasonName; content; jobPostId?; jobTitle?; applicationId?;   // jobTitle은 jobPostId가 있을 때 공고 제목
@@ -851,7 +851,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|
 | GET | /api/admin/push-outbox/summary | | 200 `OutboxSummary`. `send_after`가 지금부터 7일 전 이후인 행만 센다 | | NOT-05 |
 | GET | /api/admin/push-outbox | `status?: PENDING\|SENT\|SKIPPED\|FAILED, page, size` | 200 `PageResponse<OutboxItem>` (`id` 내림차순). `status`가 없으면 FAILED만이 아니라 전체다 | INVALID_INPUT(field status) | NOT-05 |
-| POST | /api/admin/push-outbox/{id}/retry | 본문 없음 | 200 `OutboxItem` (PENDING, `attemptCount` 0, `nextAttemptAt` 지금, `lastError` null) | NOT_FOUND, INVALID_STATE(FAILED가 아님) | NOT-05 |
+| POST | /api/admin/push-outbox/{id}/retry | 본문 없음 | 200 `OutboxItem` (PENDING, `attemptCount` 0, `sendAfter`와 `nextAttemptAt` 지금, `lastError` null) | NOT_FOUND, INVALID_STATE(FAILED가 아님) | NOT-05 |
 
 - 다시 보내기는 행 하나를 `UPDATE ... WHERE id = ? AND status = 'FAILED'`로 바꾼다. 영향 행이 0이면 행이 있는지 읽어 NOT_FOUND와 INVALID_STATE를 가른다. 발송 자체는 발송기가 다음 주기에 한다(REQUIREMENTS E-35).
 

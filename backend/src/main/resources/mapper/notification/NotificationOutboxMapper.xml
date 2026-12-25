@@ -130,7 +130,8 @@
     SET status = 'PENDING',
         attempt_count = 0,
         last_error = NULL,
-        next_attempt_at = #{nextAttemptAt}
+        send_after = #{sendAfter},
+        next_attempt_at = #{sendAfter}
     WHERE id = #{id} AND status = 'FAILED'
   </update>
 

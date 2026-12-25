@@ -23,7 +23,6 @@ import com.farmlink.member.domain.MemberType;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.review.domain.Review;
 import com.farmlink.review.domain.ReviewRow;
-import com.farmlink.review.dto.ReviewItem;
 import com.farmlink.review.dto.ReviewRequest;
 import com.farmlink.review.mapper.ReviewMapper;
 import com.farmlink.review.service.ReviewService;
@@ -95,13 +94,7 @@ class ReviewCreateServiceTest {
     when(mapper.findRowById(any()))
         .thenReturn(
             new ReviewRow(
-                1L,
-                WORKER_ID,
-                "김농부",
-                MemberStatus.ACTIVE,
-                4,
-                null,
-                LocalDateTime.of(2031, 4, 1, 12, 0)));
+                1L, "김농부", MemberStatus.ACTIVE, 4, null, LocalDateTime.of(2031, 4, 1, 12, 0)));
 
     assertThatThrownBy(() -> service.create(APPLICATION_ID, WORKER_ID, request()))
         .isInstanceOfSatisfying(
@@ -148,15 +141,9 @@ class ReviewCreateServiceTest {
     when(mapper.findRowById(any()))
         .thenReturn(
             new ReviewRow(
-                1L,
-                WORKER_ID,
-                "김농부",
-                MemberStatus.ACTIVE,
-                4,
-                null,
-                LocalDateTime.of(2031, 4, 1, 12, 0)));
+                1L, "김농부", MemberStatus.ACTIVE, 4, null, LocalDateTime.of(2031, 4, 1, 12, 0)));
 
-    ReviewItem item = service.create(APPLICATION_ID, WORKER_ID, request());
+    service.create(APPLICATION_ID, WORKER_ID, request());
 
     InOrder order = inOrder(applicationService, memberService, mapper);
     order.verify(applicationService).peekParties(APPLICATION_ID);
@@ -167,7 +154,6 @@ class ReviewCreateServiceTest {
     assertThat(saved.getValue().getCreatedAt()).isEqualTo(LocalDateTime.of(2031, 4, 1, 12, 0));
     assertThat(saved.getValue().getRevieweeId()).isEqualTo(POSTER_ID);
     assertThat(saved.getValue().getReviewerId()).isEqualTo(WORKER_ID);
-    assertThat(item.reviewerId()).isEqualTo(WORKER_ID);
   }
 
   @Test
@@ -206,20 +192,14 @@ class ReviewCreateServiceTest {
     when(mapper.findRowById(any()))
         .thenReturn(
             new ReviewRow(
-                1L,
-                WORKER_ID,
-                "김농부",
-                MemberStatus.ACTIVE,
-                4,
-                null,
-                LocalDateTime.of(2031, 4, 1, 12, 0)));
+                1L, "김농부", MemberStatus.ACTIVE, 4, null, LocalDateTime.of(2031, 4, 1, 12, 0)));
 
-    ReviewItem item = service.create(APPLICATION_ID, WORKER_ID, request());
+    service.create(APPLICATION_ID, WORKER_ID, request());
 
     ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
     verify(mapper).insert(saved.capture());
     assertThat(saved.getValue().getRevieweeId()).isEqualTo(POSTER_ID);
-    assertThat(item.reviewerId()).isEqualTo(WORKER_ID);
+    assertThat(saved.getValue().getReviewerId()).isEqualTo(WORKER_ID);
   }
 
   @ParameterizedTest
@@ -247,20 +227,14 @@ class ReviewCreateServiceTest {
     when(mapper.findRowById(any()))
         .thenReturn(
             new ReviewRow(
-                1L,
-                POSTER_ID,
-                "박구인",
-                MemberStatus.ACTIVE,
-                4,
-                null,
-                LocalDateTime.of(2031, 4, 1, 12, 0)));
+                1L, "박구인", MemberStatus.ACTIVE, 4, null, LocalDateTime.of(2031, 4, 1, 12, 0)));
 
-    ReviewItem item = service.create(APPLICATION_ID, POSTER_ID, request());
+    service.create(APPLICATION_ID, POSTER_ID, request());
 
     ArgumentCaptor<Review> saved = ArgumentCaptor.forClass(Review.class);
     verify(mapper).insert(saved.capture());
     assertThat(saved.getValue().getRevieweeId()).isEqualTo(WORKER_ID);
-    assertThat(item.reviewerId()).isEqualTo(POSTER_ID);
+    assertThat(saved.getValue().getReviewerId()).isEqualTo(POSTER_ID);
   }
 
   private void givenLocks(MemberStatus posterStatus, MemberStatus workerStatus) {

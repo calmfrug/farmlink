@@ -115,7 +115,6 @@ public class ReviewService {
             : PersonalDataMasker.maskName(row.reviewerName());
     return new ReviewItem(
         row.id(),
-        row.reviewerId(),
         reviewerName,
         row.rating(),
         row.comment(),

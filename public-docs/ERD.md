@@ -633,7 +633,7 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 | status | VARCHAR(10) | N | `PENDING` | PENDING / SENT / SKIPPED / FAILED (REQUIREMENTS E-35) |
 | attempt_count | INT | N | 0 | 발송을 시작한 횟수. 보내기 전에 늘린다. 5번째 시도도 일시 실패거나 결과를 쓰지 못했으면 FAILED. 읽은 값과 같을 때만 늘려, 서버가 여러 대여도 한 서버만 그 시도를 가져간다 |
 | retrying | BOOLEAN | N | 생성 컬럼 | `attempt_count > 0`인 VIRTUAL 생성 컬럼. 처음 보내는 행과 재시도 행을 인덱스로 나누어 읽는다 (V53) |
-| send_after | DATETIME | N | - | 이 시각 전에는 보내지 않는다(REQUIREMENTS E-35) |
+| send_after | DATETIME | N | - | 이 시각 전과 이 시각 + 24시간 뒤에는 보내지 않는다. 관리자가 다시 보내면 그때로 바꾼다(REQUIREMENTS E-35) |
 | next_attempt_at | DATETIME | N | - | 다음 시도 시각. 처음에는 `send_after`와 같고, 보내기 전에 다음 간격만큼 미룬다. PENDING일 때만 뜻이 있다 |
 | last_error | VARCHAR(100) | Y | NULL | 마지막 일시 실패의 오류. 5번째 시도의 결과를 쓰지 못했으면 `결과 미확인`(100자). 구독 endpoint와 키를 넣지 않는다 |
 | sent_at | DATETIME | Y | NULL | SENT·SKIPPED가 된 시각 |

@@ -30,11 +30,12 @@ public class PushOutboxSender {
   private static final int BATCH_SIZE = 50;
   private static final int MAX_CONSECUTIVE_FAILURES = 5;
   private static final int MAX_ERROR_LENGTH = 100;
-  private static final int MAX_DEFER_HOURS = 24;
+  private static final int MAX_DELAY_HOURS = 24;
   private static final String TITLE = "farmlink";
   private static final String URL = "/my/notifications";
   private static final String UNKNOWN_RESULT = "결과 미확인";
-  private static final String DEFERRED_TOO_LONG = MAX_DEFER_HOURS + "시간 넘게 미뤄짐";
+  private static final String DEFERRED_TOO_LONG = MAX_DELAY_HOURS + "시간 넘게 미뤄짐";
+  private static final String EXPIRED = MAX_DELAY_HOURS + "시간이 지나 보내지 않음";
 
   private final NotificationOutboxMapper outboxMapper;
   private final PushSubscriptionService subscriptionService;
@@ -158,9 +159,14 @@ public class PushOutboxSender {
       outboxMapper.markSkipped(id, row.attemptCount(), now());
       return;
     }
+    LocalDateTime sendBy = row.sendAfter().plusHours(MAX_DELAY_HOURS);
+    if (now().isAfter(sendBy)) {
+      outboxMapper.markFailed(id, row.attemptCount(), EXPIRED);
+      return;
+    }
     LocalDateTime pausedAt = pausedUntil(targets);
     if (pausedAt.isAfter(now())) {
-      if (pausedAt.isAfter(row.sendAfter().plusHours(MAX_DEFER_HOURS))) {
+      if (pausedAt.isAfter(sendBy)) {
         outboxMapper.markFailed(id, row.attemptCount(), DEFERRED_TOO_LONG);
       } else {
         outboxMapper.defer(id, row.attemptCount(), pausedAt);

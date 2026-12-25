@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -125,10 +126,13 @@ class BackupScriptTest {
   @Test
   @DisplayName("백업 위치가 상대경로면 backend를 건드리지 않고 실패한다")
   void relativeDirectoryIsRejected() throws Exception {
-    assertThat(backup(Map.of("BACKUP_DIR", "relative-backup"))).isNotZero();
+    Path copy = Files.createDirectories(temp.resolve("app/deploy")).resolve("backup.sh");
+    Files.copy(DEPLOY.resolve("backup.sh"), copy, StandardCopyOption.COPY_ATTRIBUTES);
+
+    assertThat(run(Map.of("BACKUP_DIR", "relative-backup"), copy.toString())).isNotZero();
 
     assertThat(log).isEmptyFile();
-    assertThat(DEPLOY.resolveSibling("relative-backup")).doesNotExist();
+    assertThat(temp.resolve("app/relative-backup")).doesNotExist();
   }
 
   @Test

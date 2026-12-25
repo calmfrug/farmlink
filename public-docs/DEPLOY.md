@@ -212,12 +212,12 @@ GROUP BY type;
 SQL
 ```
 
-건수가 맞으면 다시 보낸다.
+건수가 맞으면 다시 보낸다. 발송기는 `send_after`에서 24시간이 지난 알림을 보내지 않으므로 이 값도 지금으로 바꾼다.
 
 ```bash
 dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
 UPDATE notification_outbox
-SET status = 'PENDING', attempt_count = 0, last_error = NULL, next_attempt_at = NOW()
+SET status = 'PENDING', attempt_count = 0, last_error = NULL, send_after = NOW(), next_attempt_at = NOW()
 WHERE status = 'FAILED' AND last_error = 'HTTP 400' AND created_at >= '2026-12-25 09:00:00';
 SELECT ROW_COUNT();
 SQL

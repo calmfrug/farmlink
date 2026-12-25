@@ -2928,10 +2928,6 @@
             "format" : "int32",
             "type" : "integer"
           },
-          "reviewerId" : {
-            "format" : "int64",
-            "type" : "integer"
-          },
           "reviewerName" : {
             "type" : "string"
           }
