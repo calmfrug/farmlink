@@ -3,11 +3,12 @@
 # 사용: deploy/restore.sh <백업 폴더>   DB에 테이블이 하나라도 있으면 아무것도 바꾸지 않고 끝난다.
 set -euo pipefail
 [ $# -eq 1 ] || { echo "사용: deploy/restore.sh <백업 폴더>" >&2; exit 2; }
+[ -d "$1" ] || { echo "복구 실패: 백업 폴더가 없다: $1" >&2; exit 1; }
 from=$(readlink -f "$1")
 cd "$(dirname "$(readlink -f "$0")")/.."
 
 compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
-gzip -t "$from/db.sql.gz" "$from/uploads.tar.gz" || { echo "복구 실패: 백업 파일이 없거나 깨졌다: $from" >&2; exit 1; }
+gzip -t "$from/db.sql.gz" "$from/uploads.tar.gz" || { echo "복구 실패: 백업 파일이 없거나 깨졌다. 아무것도 바꾸지 않았다: $from" >&2; exit 1; }
 
 "${compose[@]}" up -d --no-build --no-recreate --wait mysql
 tables=$("${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -N "$MYSQL_DATABASE" -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()"')

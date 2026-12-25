@@ -95,7 +95,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 `dc`는 긴 명령을 줄인 셸 함수다. 새 터미널을 열면 다시 정의한다. 아래 절도 이 함수를 쓴다.
 
 ## 새 버전 배포
-1. `deploy/backup.sh`로 백업한다. 실패하면 배포하지 않는다.
+1. `deploy/backup.sh`로 백업한다. 실패하면 배포하지 않는다. 서버의 저장소가 이 스크립트가 없는 버전이면 3단계를 먼저 하고, `IMAGE_TAG`는 옛 값인 채로 백업한 뒤 2단계로 간다.
 2. `deploy/prod.env`의 `IMAGE_TAG`를 배포할 커밋의 40자 git sha로 바꾼다.
 3. `git fetch && git checkout <같은 sha>`로 Compose와 nginx 설정도 맞춘다.
 4. backend와 nginx만 받아 띄운다. 앱을 배포하면서 MySQL이 함께 다시 만들어지지 않게 `--no-deps`를 붙인다.
@@ -118,7 +118,7 @@ backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 �
 이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
 
 ## MySQL 버전과 설정 바꾸기
-MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다.
+MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `docker-compose.yml`의 버전을 그 버전으로 올린다.
 
 ```bash
 (
@@ -131,7 +131,7 @@ dc up -d --no-build --no-deps --wait backend nginx
 )
 ```
 
-중간에 실패하면 거기서 멈추고 backend는 꺼진 채다. `dc logs mysql`을 본다. 끝나면 `docker image ls mysql`로 옛 이미지를 확인하고 `docker image rm mysql:<옛 버전>`으로 지운다.
+중간에 실패하면 거기서 멈춘다. MySQL을 띄우다 실패했으면 backend는 꺼진 채다. `dc logs mysql`을 보고, 원인을 바로 고칠 수 없으면 이전 커밋을 checkout해 `dc up -d --no-build --no-deps --wait mysql`부터 다시 실행한다. 끝나면 `docker image ls mysql`로 옛 이미지를 확인하고 `docker image rm mysql:<옛 버전>`으로 지운다.
 
 MySQL의 종료 유예는 60초다. Docker 기본값 10초 안에 메모리의 변경을 디스크에 다 쓰지 못하면 강제로 끝나고, 다음 기동이 복구부터 한다.
 
@@ -254,6 +254,8 @@ deploy/backup.sh
 - `~/farmlink-backup/20261225-041700/`처럼 날짜가 붙은 폴더에 `db.sql.gz`와 `uploads.tar.gz`가 생긴다. 두 파일이 모두 만들어진 뒤에만 이 이름이 붙는다.
 - 실패하면 0이 아닌 값으로 끝나고 지난 백업은 그대로 둔다.
 - 성공하면 최근 3개만 남기고 오래된 폴더를 지운다. 개수는 `BACKUP_KEEP`, 위치는 `BACKUP_DIR`(절대경로)로 바꾼다. 백업마다 사진 전체가 들어가므로 `df -h`로 남은 디스크를 본다.
+- 폴더 이름은 서버 시간대의 시각이다.
+- 정해진 시각에 저절로 돌지 않는다. 배포 전과 서버를 정리하기 전에 사람이 돌리고 마지막 줄이 `백업했다`인지 본다.
 - 백업 폴더를 서버 밖으로 옮긴다. 서버 안의 백업은 서버를 잃으면 함께 없어진다.
 
 ### 복구
@@ -264,18 +266,23 @@ dc pull && deploy/restore.sh ~/farmlink-backup/<백업 폴더>
 ```
 
 - 백업 파일이 깨졌거나 DB에 테이블이 하나라도 있으면 아무것도 바꾸지 않고 실패한다.
-- DB나 사진을 넣다가 실패하면 거기서 멈추고 backend를 띄우지 않는다. 원인을 고친 뒤 아래 SQL로 DB를 비우고 다시 실행한다.
+- DB나 사진을 넣다가 실패하면 거기서 멈추고 backend를 띄우지 않는다. 원인을 고친 뒤 DB를 비우고 `deploy/restore.sh`를 다시 실행한다.
+  ```bash
+  dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\`"'
+  ```
 
 ### 배포 전 백업으로 되돌리기
-새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 되돌릴 백업 폴더가 있는지 먼저 확인한다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사해 둔다.
+새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사해 둔다.
 
 ```bash
 (
 set -e
+from=~/farmlink-backup/<백업 폴더>
+gzip -t "$from/db.sql.gz" "$from/uploads.tar.gz"
 dc pull backend nginx
 dc stop backend
 dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\`"'
-deploy/restore.sh ~/farmlink-backup/<백업 폴더>
+deploy/restore.sh "$from"
 )
 ```
 
@@ -321,7 +328,7 @@ deploy/restore.sh ~/farmlink-backup/<백업 폴더>
 | nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, `DB_URL` 중 빈 값이 있는지. 관리자가 아직 없는 DB면 `ADMIN_EMAIL`, `ADMIN_PASSWORD`도 |
 | `dc logs backend`에 `Detected failed migration`이 나온다 | "Flyway가 실패했을 때"를 따른다 |
-| `deploy/backup.sh`가 실패한다 | 마지막 줄의 이유와 `df -h`. 지난 백업은 남아 있다. `dc ps`로 backend가 다시 떴는지도 본다 |
+| `deploy/backup.sh`가 실패한다 | 마지막 줄의 이유와 `df -h`. 지난 백업은 남아 있다. `dc ps`로 backend가 다시 떴는지도 본다. 백업 도중 서버가 꺼졌으면 backend가 꺼진 채다. `dc up -d --no-build --no-deps --wait backend`로 띄운다 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
 | 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |

@@ -10,6 +10,7 @@ compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f depl
 dir=${BACKUP_DIR:-$HOME/farmlink-backup}
 keep=${BACKUP_KEEP:-3}
 [[ "$keep" =~ ^[1-9][0-9]*$ ]] || { echo "백업 실패: BACKUP_KEEP은 1 이상의 정수다: $keep" >&2; exit 2; }
+[[ "$dir" = /* ]] || { echo "백업 실패: BACKUP_DIR은 절대경로다: $dir" >&2; exit 2; }
 
 mkdir -p "$dir"
 exec 9>"$dir/.lock"
@@ -24,29 +25,32 @@ mkdir "$partial"
 finish() {
   status=$?
   set +e
-  trap '' INT TERM HUP
-  "${compose[@]}" up -d --no-build --no-deps --no-recreate --wait backend
-  if [ $? -ne 0 ]; then
+  trap '' INT TERM HUP PIPE
+  # 디스크가 차서 실패했으면 자리를 비운 뒤에 띄운다. 출력을 버리는 것은 닫힌 파이프에 쓰다 끝나지 않게 하려는 것이다.
+  rm -rf "$partial"
+  if ! "${compose[@]}" up -d --no-build --no-deps --no-recreate --wait backend > /dev/null 2>&1; then
     echo "backend를 다시 띄우지 못했다. backend 로그를 확인한다." >&2
     [ "$status" -ne 0 ] || status=1
   fi
-  rm -rf "$partial"
   [ -d "$target" ] || echo "백업 실패: 새 백업을 만들지 못했다. 지난 백업은 그대로다." >&2
   exit "$status"
 }
 trap finish EXIT
 trap 'exit 130' INT
-trap 'exit 143' TERM HUP
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 "${compose[@]}" stop backend
 "${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' \
   | gzip > "$partial/db.sql.gz"
 "${compose[@]}" run --rm --no-deps -T --entrypoint tar backend czf - -C /data/uploads . > "$partial/uploads.tar.gz"
+gzip -t "$partial/db.sql.gz" "$partial/uploads.tar.gz"
 mv "$partial" "$target"
 echo "백업했다: $target"
 
 backups=("$dir"/20[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9])
 for ((i = 0; i < ${#backups[@]} - keep; i++)); do
+  [ "${backups[i]}" != "$target" ] || continue
   rm -rf "${backups[i]}"
   echo "오래된 백업을 지웠다: ${backups[i]}"
 done

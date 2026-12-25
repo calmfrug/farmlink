@@ -28,8 +28,11 @@ class BackupScriptTest {
       echo "${args#*docker-compose.prod.yml }" >> "$FAKE_LOG"
       case "$args" in
         *information_schema*) echo "${FAKE_TABLES:-0}" ;;
-        *mysqldump*) echo "dump" ;;
-        *"czf -"*) echo "photos" ;;
+        *mysqldump*)
+          echo "dump"
+          while [ -n "${FAKE_HOLD:-}" ] && [ ! -e "$FAKE_HOLD" ]; do sleep 0.05; done ;;
+        *"--wait backend"*) [ ! -e "$BACKUP_DIR/.partial" ] || echo "partial left" >> "$FAKE_LOG" ;;
+        *"czf -"*) [ -n "${FAKE_BROKEN:-}" ] && echo "photos" || echo "photos" | gzip ;;
         *"exec mysql "* | *"xzf -"*) cat > /dev/null ;;
       esac
       [ -z "${FAKE_FAIL:-}" ] || [[ "$args" != *"$FAKE_FAIL"* ]]
@@ -58,7 +61,7 @@ class BackupScriptTest {
     assertThat(saved).hasSize(1);
     assertThat(saved.getFirst().getFileName().toString()).matches("\\d{8}-\\d{6}");
     assertThat(unzip(saved.getFirst().resolve("db.sql.gz"))).isEqualTo("dump\n");
-    assertThat(saved.getFirst().resolve("uploads.tar.gz")).hasContent("photos");
+    assertThat(unzip(saved.getFirst().resolve("uploads.tar.gz"))).isEqualTo("photos\n");
     List<String> calls = Files.readAllLines(log);
     assertThat(calls.getFirst()).isEqualTo("stop backend");
     assertThat(calls.getLast())
@@ -77,6 +80,54 @@ class BackupScriptTest {
     assertThat(previous.resolve("db.sql.gz")).hasContent("previous");
     assertThat(backups.resolve(".partial")).doesNotExist();
     assertThat(Files.readAllLines(log).getLast()).startsWith("up -d").endsWith("backend");
+  }
+
+  @Test
+  @DisplayName("사진 백업이 깨졌으면 0으로 끝난 명령의 결과라도 이름을 붙이지 않고 지난 백업을 남긴다")
+  void brokenArchiveIsNotKept() throws Exception {
+    Path previous = previousBackup("20261224-041700");
+
+    assertThat(backup(Map.of("FAKE_BROKEN", "1", "BACKUP_KEEP", "1"))).isNotZero();
+
+    assertThat(savedBackups()).containsExactly(previous);
+  }
+
+  @Test
+  @DisplayName("백업 도중 종료 신호를 받으면 143으로 끝나고 지난 백업이 남으며 backend를 다시 띄운다")
+  void terminatedBackupStartsBackend() throws Exception {
+    Path previous = previousBackup("20261224-041700");
+    Path release = temp.resolve("release");
+    Process process =
+        start(Map.of("FAKE_HOLD", release.toString()), DEPLOY.resolve("backup.sh").toString());
+    while (process.isAlive() && !Files.readString(log).contains("mysqldump")) {
+      Thread.sleep(20);
+    }
+
+    process.destroy();
+    Files.createFile(release);
+
+    assertThat(process.waitFor()).isEqualTo(143);
+    assertThat(savedBackups()).containsExactly(previous);
+    assertThat(Files.readAllLines(log).getLast()).startsWith("up -d").endsWith("backend");
+  }
+
+  @Test
+  @DisplayName("서버 시계가 뒤로 가서 새 백업이 가장 오래된 이름이 돼도 새 백업은 지우지 않는다")
+  void newBackupSurvivesClockChange() throws Exception {
+    Path later = previousBackup("20991231-000000");
+
+    assertThat(backup(Map.of("BACKUP_KEEP", "1"))).isZero();
+
+    assertThat(savedBackups()).hasSize(2).contains(later);
+  }
+
+  @Test
+  @DisplayName("백업 위치가 상대경로면 backend를 건드리지 않고 실패한다")
+  void relativeDirectoryIsRejected() throws Exception {
+    assertThat(backup(Map.of("BACKUP_DIR", "relative-backup"))).isNotZero();
+
+    assertThat(log).isEmptyFile();
+    assertThat(DEPLOY.resolveSibling("relative-backup")).doesNotExist();
   }
 
   @Test
@@ -163,6 +214,15 @@ class BackupScriptTest {
     assertThat(log).isEmptyFile();
   }
 
+  @Test
+  @DisplayName("백업 폴더가 없으면 아무 컨테이너도 건드리지 않고 이유를 알린다")
+  void restoreRejectsMissingBackup() throws Exception {
+    assertThat(restore(backups.resolve("none/missing"), Map.of())).isNotZero();
+
+    assertThat(log).isEmptyFile();
+    assertThat(temp.resolve("output.txt")).content().contains("백업 폴더가 없다");
+  }
+
   private int backup(Map<String, String> env) throws Exception {
     return run(env, DEPLOY.resolve("backup.sh").toString());
   }
@@ -172,6 +232,10 @@ class BackupScriptTest {
   }
 
   private int run(Map<String, String> env, String... command) throws Exception {
+    return start(env, command).waitFor();
+  }
+
+  private Process start(Map<String, String> env, String... command) throws IOException {
     ProcessBuilder builder =
         new ProcessBuilder(command)
             .redirectErrorStream(true)
@@ -180,7 +244,7 @@ class BackupScriptTest {
     builder.environment().put("FAKE_LOG", log.toString());
     builder.environment().put("BACKUP_DIR", backups.toString());
     builder.environment().putAll(env);
-    return builder.start().waitFor();
+    return builder.start();
   }
 
   private void fakeCommand(String name, String script) throws IOException {
