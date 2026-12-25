@@ -100,7 +100,10 @@ class ApplicationAttendanceConcurrencyTest extends SpyBeansIntegrationTestBase {
     long cancelSucceeded = cancels.stream().filter(r -> r.equals("200")).count();
     assertThat(cancelSucceeded).isBetween(0L, 1L);
     assertThat(cancels.stream().filter(r -> !r.equals("200")))
-        .isSubsetOf("409 ATTENDANCE_AWAITING_POSTER", "409 INVALID_STATE");
+        .isSubsetOf(
+            cancelSucceeded == 1
+                ? List.of("409 ATTENDANCE_AWAITING_POSTER", "409 INVALID_STATE")
+                : List.of("409 ATTENDANCE_AWAITING_POSTER"));
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, applicationId))

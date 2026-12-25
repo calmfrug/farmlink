@@ -117,7 +117,7 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
   @NullSource
   @ValueSource(strings = "SELF")
   @DisplayName(
-      "[APP-02] (E-16) 구인자가 처리하지 않은 D-1 근무가 있으면(신고 없음, 코드 없이 신고) 작업자의 취소는 409 ATTENDANCE_AWAITING_POSTER이고 근무, 지원, 정산이 그대로다")
+      "[APP-01] (E-16) 구인자가 처리하지 않은 D-1 근무가 있으면(신고 없음, 코드 없이 신고) 작업자의 취소는 409 ATTENDANCE_AWAITING_POSTER이고 근무, 지원, 정산이 그대로다")
   void workerCancelIsBlockedByUncheckedPastSchedule(String checkinType) throws Exception {
     long jobId = openJob(today.minusDays(1), today.plusDays(1));
     long applicationId = acceptedApplication(jobId, workerId);
@@ -142,7 +142,7 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-02] (E-16) 현장 확인 코드로 신고한 D-1 근무만 PENDING이면 작업자가 취소할 수 있고 D-1은 ATTENDED(SYSTEM)다")
+      "[APP-01] (E-16) 현장 확인 코드로 신고한 D-1 근무만 PENDING이면 작업자가 취소할 수 있고 D-1은 ATTENDED(SYSTEM)로 1일 정산에 든다")
   void workerMayCancelAfterCodeCheckIn() throws Exception {
     long jobId = openJob(today.minusDays(1), today.plusDays(1));
     long applicationId = acceptedApplication(jobId, workerId);
@@ -157,6 +157,13 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
             assertThat(row)
                 .containsEntry("attendance", "ATTENDED")
                 .containsEntry("checked_by", "SYSTEM"));
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT work_days FROM settlement WHERE application_id = ?",
+                Integer.class,
+                applicationId))
+        .isEqualTo(1);
   }
 
   @Test
