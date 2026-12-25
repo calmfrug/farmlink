@@ -2,6 +2,10 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.farmlink.seeker.mapper.SeekerPostMapper">
 
+  <select id="countByMemberSince" resultType="int">
+    SELECT COUNT(*) FROM seeker_post WHERE member_id = #{memberId} AND created_at &gt;= #{since}
+  </select>
+
   <insert id="insert" useGeneratedKeys="true" keyProperty="id" keyColumn="id">
     INSERT INTO seeker_post
       (member_id, title, region_code, work_type_code, desired_wage, intro,

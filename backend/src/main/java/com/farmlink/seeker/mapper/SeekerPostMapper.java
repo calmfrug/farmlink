@@ -15,6 +15,8 @@ public interface SeekerPostMapper {
 
   void insert(SeekerPost post);
 
+  int countByMemberSince(@Param("memberId") Long memberId, @Param("since") LocalDateTime since);
+
   void insertDates(@Param("seekerPostId") Long seekerPostId, @Param("dates") List<LocalDate> dates);
 
   int deleteDates(@Param("seekerPostId") Long seekerPostId);
