@@ -87,7 +87,7 @@ public class MemberController {
       @Valid @RequestBody WithdrawRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    accountService.withdraw(login.id(), request);
+    accountService.withdraw(login.id(), request, ClientIp.of(httpRequest));
     currentSessionLogout.logout(httpRequest, httpResponse);
   }
 }

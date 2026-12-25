@@ -3,6 +3,8 @@ package com.farmlink.member.dto;
 public record MemberActivity(
     int postedCount,
     int openPostCount,
+    int closedPostCount,
+    int acceptedAsPosterCount,
     int completedAsPoster,
     int unpaidSettlementAsPosterCount,
     long unpaidSettlementAsPosterAmount,

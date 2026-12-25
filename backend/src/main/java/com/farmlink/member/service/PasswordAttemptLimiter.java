@@ -15,7 +15,7 @@ public class PasswordAttemptLimiter {
 
   public enum Kind {
     LOGIN,
-    PASSWORD_CHANGE,
+    CURRENT_PASSWORD,
     OTP
   }
 

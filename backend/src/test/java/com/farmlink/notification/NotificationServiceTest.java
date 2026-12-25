@@ -56,6 +56,9 @@ class NotificationServiceTest {
           Map.entry(NotificationType.APPLICATION_CANCELED_BY_POSTER, "\"%s\" 공고 지원을 구인자가 취소했습니다."),
           Map.entry(NotificationType.APPLICATION_EXPIRED, "\"%s\" 공고 지원이 구인자의 답이 없어 자동으로 취소되었습니다."),
           Map.entry(NotificationType.JOB_CANCELED, "\"%s\" 공고가 취소되어 지원도 함께 취소되었습니다."),
+          Map.entry(
+              NotificationType.JOB_HIDDEN_TO_WORKER,
+              "\"%s\" 공고를 관리자가 내렸습니다. 이의가 끝나지 않은 지원과 남은 근무일은 그대로이니 일하러 가기 전에 구인자에게 확인하세요."),
           Map.entry(NotificationType.JOB_HIDDEN, "\"%s\" 공고를 관리자가 내렸습니다. 사유를 확인해 주세요."),
           Map.entry(
               NotificationType.JOB_BLINDED,

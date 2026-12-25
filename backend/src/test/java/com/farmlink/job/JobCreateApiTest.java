@@ -355,6 +355,22 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-05] 공고 OPEN 1, HIDDEN 1, CANCELED 1, COMPLETED 1, CLOSED 2건을 가진 회원의 관리자 상세는 closedPostCount 2다")
+  void adminDetailCountsClosedPosts() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
+    MockHttpSession admin = login("admin@farm.com");
+    for (String status : List.of("OPEN", "HIDDEN", "CANCELED", "COMPLETED", "CLOSED", "CLOSED")) {
+      insertJob(status);
+    }
+
+    mockMvc
+        .perform(get("/api/admin/members/{id}", userId).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.activity.closedPostCount").value(2));
+  }
+
+  @Test
   @DisplayName("[JOB-08] 올바른 좌표로 등록하면 201이고 응답과 상세의 latitude·longitude가 보낸 값이다")
   void storesLocation() throws Exception {
     String response =

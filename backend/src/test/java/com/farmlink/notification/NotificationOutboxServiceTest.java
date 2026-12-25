@@ -97,6 +97,7 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
         "APPLICATION_CANCELED_BY_POSTER",
         "JOB_CANCELED",
         "JOB_HIDDEN",
+        "JOB_HIDDEN_TO_WORKER",
         "SETTLEMENT_PAID",
         "ATTENDANCE_NO_SHOW",
         "ATTENDANCE_DISPUTED",
@@ -109,7 +110,7 @@ class NotificationOutboxServiceTest extends SpyBeansIntegrationTestBase {
         "AUTO_ATTENDANCE_SOON",
         "WORK_REMINDER"
       })
-  @DisplayName("[NOT-04] 외부로 보내는 18개 종류는 모두 outbox의 type 컬럼에 저장된다")
+  @DisplayName("[NOT-04] 외부로 보내는 19개 종류는 모두 outbox의 type 컬럼에 저장된다")
   void everyExternalTypeIsStoredInOutbox(String typeName) {
     doReturn(Instant.parse("2031-04-01T03:00:00Z")).when(clock).instant();
     NotificationType type = NotificationType.valueOf(typeName);

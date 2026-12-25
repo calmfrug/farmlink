@@ -167,8 +167,8 @@ class ReencryptPhoneHistoryBatchTest extends SpyBeansIntegrationTestBase {
             invocation -> {
               TransactionTemplate tx = new TransactionTemplate(transactionManager);
               tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-              tx.executeWithoutResult(
-                  status -> accountService.withdraw(memberId, new WithdrawRequest(PASSWORD)));
+              tx.executeWithoutResult(status ->
+                  accountService.withdraw(memberId, new WithdrawRequest(PASSWORD), "127.0.0.1"));
               return realCall(invocation);
             })
         .when(memberHistoryMapper)
