@@ -35,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
 
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
+  private static final LocalDateTime KST_NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -46,6 +47,7 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
   private MockHttpSession worker;
   private MockHttpSession poster;
   private MockHttpSession stranger;
+  private int canceledSeq;
 
   @BeforeEach
   void setUp() throws Exception {
@@ -241,6 +243,96 @@ class ApplicationCancelAcceptedApiTest extends SpyBeansIntegrationTestBase {
                 Integer.class,
                 jobId))
         .containsExactly(0, 0, 1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] 같은 공고에서 최근 7일 안에 구인자가 수락을 3번 취소했으면 네 번째 수락 취소는 409 ACCEPT_CANCEL_LIMIT이고 지원은 ACCEPTED 그대로다")
+  void posterAcceptCancelOverLimitIsRejected() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 3, KST_NOW.minusDays(7).plusSeconds(1));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, poster, null)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ACCEPT_CANCEL_LIMIT"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(schedules(applicationId)).hasSize(1);
+  }
+
+  @Test
+  @DisplayName("[APP-01] 구인자의 수락 취소 3건이 꼭 7일 전이면 기간 밖이라 수락 취소가 200이다")
+  void posterAcceptCancelsOlderThanSevenDaysAreNotCounted() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 3, KST_NOW.minusDays(7));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, poster, null).andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-01] 최근 7일 안 구인자의 수락 취소가 2건이면 세 번째 수락 취소는 200이다")
+  void posterAcceptCancelBelowLimitIsAllowed() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 2, KST_NOW.minusDays(1));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, poster, null).andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-01] 수락 전 APPLIED 취소, 작업자의 취소, 다른 공고의 수락 취소는 세지 않아 구인자의 수락 취소가 200이다")
+  void onlyPosterAcceptCancelsOfThisJobAreCounted() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    long otherJobId = openJob(today.plusDays(3));
+    posterCanceledAccepted(otherJobId, 3, KST_NOW.minusDays(1));
+    long applied = canceledApplication(jobId, "POSTER", null, KST_NOW.minusDays(1));
+    long byWorker =
+        canceledApplication(jobId, "APPLICANT", KST_NOW.minusDays(2), KST_NOW.minusDays(1));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, poster, null).andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+    assertThat(List.of(statusOf(applied), statusOf(byWorker))).containsOnly("CANCELED");
+  }
+
+  @Test
+  @DisplayName("[APP-01] 최근 7일 안에 구인자가 수락을 3번 취소한 공고에서도 작업자는 자기 수락을 취소할 수 있다")
+  void workerCancelIsNotLimited() throws Exception {
+    long jobId = openJob(today.plusDays(2));
+    posterCanceledAccepted(jobId, 3, KST_NOW.minusDays(1));
+    long applicationId = accepted(jobId, workerId, today.plusDays(2));
+
+    cancel(applicationId, worker, null).andExpect(status().isOk());
+
+    assertThat(statusOf(applicationId)).isEqualTo("CANCELED");
+  }
+
+  private void posterCanceledAccepted(long jobId, int count, LocalDateTime canceledAt) {
+    for (int i = 0; i < count; i++) {
+      canceledApplication(jobId, "POSTER", canceledAt.minusDays(1), canceledAt);
+    }
+  }
+
+  private long canceledApplication(
+      long jobId, String canceledBy, LocalDateTime acceptedAt, LocalDateTime canceledAt) {
+    long applicant =
+        MemberFixture.insert(
+            jdbc, encoder, "canceled" + (++canceledSeq) + "@farm.com", "USER", "ACTIVE");
+    long id = ApplicationFixture.insert(jdbc, jobId, applicant, "CANCELED");
+    jdbc.update(
+        "UPDATE job_application SET canceled_by = ?, accepted_at = ?, canceled_at = ? WHERE id = ?",
+        canceledBy,
+        acceptedAt,
+        canceledAt,
+        id);
+    return id;
   }
 
   private long openJob(LocalDate... dates) {

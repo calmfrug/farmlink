@@ -20,6 +20,8 @@ public enum ErrorCode {
   WITHDRAW_BLOCKED(HttpStatus.CONFLICT, "진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다."),
   REVIEW_WINDOW_CLOSED(HttpStatus.CONFLICT, "평가 기간이 지났습니다."),
   TOO_MANY_ROWS(HttpStatus.CONFLICT, "엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요."),
+  ACCEPT_CANCEL_LIMIT(
+      HttpStatus.CONFLICT, "이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요."),
   PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청이 너무 큽니다. 파일 크기를 줄이세요."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다."),
   LOGIN_LOCKED(HttpStatus.LOCKED, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."),
