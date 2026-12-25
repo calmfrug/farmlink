@@ -246,9 +246,7 @@ public class SeekerPostService {
   @Transactional(propagation = Propagation.MANDATORY)
   public boolean blind(Long postId, LocalDateTime now) {
     SeekerPost post = lockForUpdate(postId);
-    if (post.getStatus() != SeekerPostStatus.OPEN
-        || post.getBlindedAt() != null
-        || post.getBlindClearedAt() != null) {
+    if (post.getStatus() != SeekerPostStatus.OPEN || post.getBlindedAt() != null) {
       return false;
     }
     mapper.blindPost(postId, now);
