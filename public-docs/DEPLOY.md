@@ -152,6 +152,32 @@ SQL
 
 등록하지 않은 관리자는 비밀번호만으로 로그인해 등록할 수 있다. 비밀번호가 샜을 수 있으면 위 SQL을 돌린 직후 그 관리자가 바로 로그인해 등록을 마치고, 이어서 비밀번호를 바꾼다. 등록 화면에서는 비밀번호를 바꿀 수 없다. 등록이 계속 실패하거나 모르는 등록이 생겼으면 누군가 먼저 등록하고 있는 것이다. 그때는 서버를 바깥에서 막은 뒤(방화벽 등) 같은 순서를 밟는다.
 
+## 400으로 실패한 푸시 다시 보내기
+푸시 서비스가 400을 주면 그 알림은 다시 보내지 않고 바로 실패로 끝난다. 푸시 요청을 만드는 코드가 틀린 버전을 배포하면 그동안의 푸시가 모두 이렇게 실패한다. 관리자 화면은 한 건씩만 다시 보낸다. 여러 건이면 고친 버전을 배포한 뒤 서버에서 아래 SQL을 돌린다.
+
+시각 두 곳에는 잘못된 버전을 배포한 시각(KST)을 넣는다. 하루가 지난 알림은 때가 지났으니 시각은 24시간 안으로 잡는다. 더 오래됐으면 24시간 전 시각을 넣는다. 먼저 건수를 본다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
+SELECT type, COUNT(*) FROM notification_outbox
+WHERE status = 'FAILED' AND last_error = 'HTTP 400' AND created_at >= '2026-12-25 09:00:00'
+GROUP BY type;
+SQL
+```
+
+건수가 맞으면 다시 보낸다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
+UPDATE notification_outbox
+SET status = 'PENDING', attempt_count = 0, last_error = NULL, next_attempt_at = NOW()
+WHERE status = 'FAILED' AND last_error = 'HTTP 400' AND created_at >= '2026-12-25 09:00:00';
+SELECT ROW_COUNT();
+SQL
+```
+
+30초 안에 발송기가 다시 보내기 시작한다. 결과는 관리자 화면의 외부 알림 발송 현황에서 본다. 다시 `HTTP 400`이 나오면 배포한 버전이 고쳐지지 않은 것이다.
+
 ## 암호화 키 교체
 1. `deploy/prod.env`의 `PRIVACY_ENCRYPTION_KEYS`에 새 키를 쉼표로 더하고(`1=...,2=...`) `PRIVACY_ACTIVE_KEY_VERSION`을 새 버전으로 바꾼 뒤 `dc up -d --no-build --wait`로 다시 띄운다.
 2. 일 배치가 전화번호를 새 키로 옮긴다. 관리자 인증 앱의 비밀값은 그 관리자가 다음에 로그인할 때 옮겨진다.

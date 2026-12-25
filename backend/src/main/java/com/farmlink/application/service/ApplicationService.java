@@ -486,6 +486,9 @@ public class ApplicationService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public int noticeAutoAttendance(LocalDate targetDate) {
+    if (targetDate.plusDays(1).isBefore(today())) {
+      return 0;
+    }
     List<AttendanceNoticeTarget> targets =
         mapper.findAttendanceNoticeTargets(targetDate.minusDays(NOTICE_BEFORE_DAYS));
     List<NotificationDraft> drafts =
@@ -496,7 +499,7 @@ public class ApplicationService {
                     target.jobPostId(),
                     target.applicationId(),
                     target.jobTitle(),
-                    "AUTO_ATTENDANCE_SOON:" + target.applicationId()))
+                    autoAttendanceNoticeKey(target.applicationId())))
             .toList();
     notificationService.notifyEach(NotificationType.AUTO_ATTENDANCE_SOON, drafts);
     return targets.size();
@@ -558,7 +561,7 @@ public class ApplicationService {
       }
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
-    attendPendingSchedules(ids, now);
+    Set<Long> attendedScheduleIds = attendPendingSchedules(ids, now);
     Map<Long, List<WorkSchedule>> schedulesByApplication =
         mapper.findSchedulesByApplications(ids).stream()
             .collect(Collectors.groupingBy(WorkSchedule::applicationId));
@@ -582,18 +585,50 @@ public class ApplicationService {
       LockedRows.requireAll(noShowIds, updated);
     }
     settlementService.createForAll(completedIds);
+    List<JobApplication> autoAttended =
+        locked.stream()
+            .filter(application ->
+                schedulesByApplication.getOrDefault(application.getId(), List.of()).stream()
+                    .anyMatch(schedule -> attendedScheduleIds.contains(schedule.id())))
+            .toList();
+    notifyUnnoticedAutoAttendance(autoAttended, jobs);
   }
 
-  private void attendPendingSchedules(Set<Long> applicationIds, LocalDateTime now) {
+  private void notifyUnnoticedAutoAttendance(
+      List<JobApplication> autoAttended, Map<Long, JobPost> jobs) {
+    Set<String> noticedKeys =
+        notificationService.existingDedupeKeys(
+            autoAttended.stream()
+                .map(application -> autoAttendanceNoticeKey(application.getId()))
+                .toList());
+    List<NotificationDraft> drafts =
+        autoAttended.stream()
+            .filter(
+                application -> !noticedKeys.contains(autoAttendanceNoticeKey(application.getId())))
+            .map(application -> {
+              JobPost job = jobs.get(application.getJobPostId());
+              return new NotificationDraft(
+                  job.getPosterId(), job.getId(), application.getId(), job.getTitle(), null);
+            })
+            .toList();
+    notificationService.notifyEach(NotificationType.AUTO_ATTENDED, drafts);
+  }
+
+  private static String autoAttendanceNoticeKey(Long applicationId) {
+    return "AUTO_ATTENDANCE_SOON:" + applicationId;
+  }
+
+  private Set<Long> attendPendingSchedules(Set<Long> applicationIds, LocalDateTime now) {
     List<Long> pendingIds = mapper.findPendingScheduleIdsByApplications(applicationIds);
     if (pendingIds.isEmpty()) {
-      return;
+      return Set.of();
     }
     List<Long> lockedIds = mapper.lockPendingSchedulesForUpdate(pendingIds);
     if (!lockedIds.isEmpty()) {
       int updated = mapper.attendLocked(lockedIds, now);
       LockedRows.requireAll(lockedIds, updated);
     }
+    return Set.copyOf(lockedIds);
   }
 
   private List<Long> appliedIdsOfWorkerInJobsOf(Long workerId, Long posterId) {
