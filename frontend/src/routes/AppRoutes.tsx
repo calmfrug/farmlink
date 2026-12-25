@@ -6,7 +6,14 @@ import { useNotificationOpen } from '../lib/useNotificationOpen';
 import { usePushSubscriptionOwnerCleanup, useServiceWorker } from '../lib/useServiceWorker';
 import { AdminLayout, AdminShell } from './AdminLayout';
 import { AppLayout } from './AppLayout';
-import { GuestOnly, Home, RequireAdmin, RequireAuth, RequireUser } from './guards';
+import {
+  GuestOnly,
+  Home,
+  PasswordChangeGate,
+  RequireAdmin,
+  RequireAuth,
+  RequireUser,
+} from './guards';
 import { AstryxProviders } from './AstryxProviders';
 
 function page<Name extends string>(load: () => Promise<Record<Name, ComponentType>>, name: Name) {
@@ -34,6 +41,7 @@ const adminMemberDetailPage = page(() => import('../pages/admin'), 'AdminMemberD
 const adminMembersPage = page(() => import('../pages/admin'), 'AdminMembersPage');
 const adminPushPage = page(() => import('../pages/admin'), 'AdminPushPage');
 const loginPage = page(() => import('../pages/auth'), 'LoginPage');
+const passwordChangePage = page(() => import('../pages/auth'), 'PasswordChangePage');
 const passwordResetPage = page(() => import('../pages/auth'), 'PasswordResetPage');
 const signupPage = page(() => import('../pages/auth'), 'SignupPage');
 const jobDetailPage = page(() => import('../pages/jobs'), 'JobDetailPage');
@@ -63,7 +71,9 @@ export function AppRoutes() {
   useNotificationOpen();
   return (
     <AstryxProviders>
-      <AppRouteTable />
+      <PasswordChangeGate>
+        <AppRouteTable />
+      </PasswordChangeGate>
     </AstryxProviders>
   );
 }
@@ -124,6 +134,7 @@ function AppRouteTable() {
           <Route path="seekers" element={seekerSearchPage} />
           <Route path="seekers/:id" element={seekerPostDetailPage} />
           <Route path="my" element={myPage} />
+          <Route path="password-change" element={passwordChangePage} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

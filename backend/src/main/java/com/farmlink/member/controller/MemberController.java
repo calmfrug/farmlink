@@ -73,7 +73,7 @@ public class MemberController {
         accountService.changePassword(login.id(), request, ClientIp.of(httpRequest));
     String keptSessionId =
         loginSessionHandler.refresh(
-            new LoginMember(login.id(), login.memberType(), credentialVersion),
+            new LoginMember(login.id(), login.memberType(), credentialVersion, false),
             httpRequest,
             httpResponse);
     sessionExpirer.expireOtherSessions(login.id(), keptSessionId);

@@ -1787,6 +1787,9 @@
           "name" : {
             "type" : "string"
           },
+          "passwordChangeRequired" : {
+            "type" : "boolean"
+          },
           "phone" : {
             "type" : "string"
           },

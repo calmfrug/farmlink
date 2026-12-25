@@ -15,6 +15,13 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
   [403, 'FORBIDDEN', '접근 권한이 없어요', 'toast'],
   [403, 'CSRF_INVALID', GENERIC, 'toast'],
   [403, 'ACCOUNT_SUSPENDED', '정지된 계정이에요. 관리자에게 문의해 주세요.', 'form'],
+  [
+    403,
+    'TEMPORARY_PASSWORD_EXPIRED',
+    '임시 비밀번호가 만료됐어요. 비밀번호 재설정을 다시 요청해 주세요.',
+    'form',
+  ],
+  [403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 바꾼 뒤 이용할 수 있어요.', 'toast'],
   [404, 'NOT_FOUND', '요청한 내용을 찾을 수 없어요', 'toast'],
   [405, 'METHOD_NOT_ALLOWED', GENERIC, 'toast'],
   [409, 'INVALID_STATE', '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.', 'toast'],

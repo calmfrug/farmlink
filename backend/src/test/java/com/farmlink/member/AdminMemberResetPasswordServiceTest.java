@@ -72,7 +72,7 @@ class AdminMemberResetPasswordServiceTest {
     InOrder order = inOrder(mapper, historyMapper, events);
     order.verify(mapper).lockRowForShare(ADMIN_ID);
     order.verify(mapper).lockRowForUpdate(TARGET_ID);
-    order.verify(mapper).resetPassword(TARGET_ID, "hashed", NOW);
+    order.verify(mapper).resetPassword(TARGET_ID, "hashed", NOW.plusHours(24), NOW);
     order
         .verify(historyMapper)
         .insert(

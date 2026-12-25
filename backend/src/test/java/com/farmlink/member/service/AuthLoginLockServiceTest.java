@@ -21,6 +21,7 @@ import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class AuthLoginLockServiceTest {
   private final AuthService service =
       new AuthService(
           mapper,
-          new LoginAttemptService(mapper, memberService),
+          new LoginAttemptService(mapper, memberService, FIXED),
           new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
           limiter);
 
@@ -109,6 +110,21 @@ class AuthLoginLockServiceTest {
 
     assertThat(service.login(new LoginRequest(EMAIL, "farm1234"), IP))
         .isEqualTo(new LoginResult.Suspended());
+
+    assertThat(limiter.loginStatus(EMAIL).failCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[MEM-11] 만료된 임시 비밀번호가 맞으면 만료 결과이고 실패로 세지 않고 그 IP의 실패 횟수를 지운다")
+  void expiredTemporaryPasswordResetsFailures() {
+    Member member = member(MemberStatus.ACTIVE);
+    ReflectionTestUtils.setField(
+        member, "temporaryPasswordExpiresAt", LocalDateTime.of(2030, 1, 2, 12, 0));
+    stubFound(member, true);
+    failTimes(IP, PasswordAttempts.MAX_FAILURES - 1);
+
+    assertThat(service.login(new LoginRequest(EMAIL, "farm1234"), IP))
+        .isEqualTo(new LoginResult.PasswordExpired());
 
     assertThat(limiter.loginStatus(EMAIL).failCount()).isZero();
   }

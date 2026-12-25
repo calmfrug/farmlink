@@ -67,10 +67,16 @@ public class AuthController {
           case LoginResult.Locked locked -> throw new BusinessException(ErrorCode.LOGIN_LOCKED);
           case LoginResult.Suspended suspended ->
               throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
+          case LoginResult.PasswordExpired expired ->
+              throw new BusinessException(ErrorCode.TEMPORARY_PASSWORD_EXPIRED);
         };
     MemberMe me = loggedIn.member();
     loginSessionHandler.establish(
-        new LoginMember(me.id(), me.memberType().name(), loggedIn.credentialVersion()),
+        new LoginMember(
+            me.id(),
+            me.memberType().name(),
+            loggedIn.credentialVersion(),
+            me.passwordChangeRequired()),
         httpRequest,
         httpResponse);
     return me;

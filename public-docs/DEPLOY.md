@@ -53,7 +53,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | `DB_NAME`, `DB_URL` | DB 이름과 JDBC 주소. 예시 값을 그대로 쓴다 | 아니오 |
 | `DB_USERNAME`, `DB_PASSWORD` | 앱 전용 DB 계정. root를 쓰지 않는다 | 비밀번호만 예 |
 | `MYSQL_ROOT_PASSWORD` | MySQL root 비밀번호 | 예 |
-| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 처음 기동할 때 만드는 관리자 계정 | 비밀번호만 예 |
+| `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 관리자가 없을 때 기동하면 만드는 관리자 계정. 관리자가 있으면 비워도 뜬다. 첫 로그인에서 비밀번호를 바꾼 뒤 `deploy/prod.env`에서 `ADMIN_PASSWORD` 값을 지운다 | 비밀번호만 예 |
 | `PRIVACY_ENCRYPTION_KEYS` | 전화번호 암호화 키. `1=<openssl rand -base64 32의 값>` | 예 |
 | `PRIVACY_ACTIVE_KEY_VERSION` | 새로 암호화할 때 쓰는 키 버전. 처음은 `1` | 아니오 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | 웹 푸시 키 쌍과 연락처(`mailto:` 주소). 비우면 푸시를 보내지 않는다 | 비밀 키만 예 |
@@ -131,7 +131,7 @@ root의 crontab에 넣는다(`sudo crontab -e`). cron은 경로가 짧으므로 
 | `curl -I http://<APP_DOMAIN>/jobs` | 301, `Location: https://<APP_DOMAIN>/jobs` |
 | `curl https://<APP_DOMAIN>/healthz` | 200 |
 | `curl -i https://<APP_DOMAIN>/api/auth/csrf` | 200, `XSRF-TOKEN` 쿠키에 `Secure` |
-| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly` |
+| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly`. 첫 로그인은 비밀번호 변경 화면으로 간다. 바꾼 뒤 `ADMIN_PASSWORD`를 지우고 `dc up -d --no-build --wait`로 다시 띄워도 뜬다 |
 | 공고 등록 → 지원 → 수락 | 일반회원 두 명으로 끝까지 된다 |
 | `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
 
@@ -188,7 +188,7 @@ dc up -d --no-build --wait
 | Compose가 `APP_DOMAIN is required`로 멈춘다 | `--env-file deploy/prod.env`를 썼는지, 값이 비지 않았는지 |
 | 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지. 그 커밋의 CI가 실패했으면 이미지가 없다 |
 | nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
-| backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, 관리자 계정, `DB_URL` 중 빈 값이 있는지 |
+| backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, `DB_URL` 중 빈 값이 있는지. 관리자가 아직 없는 DB면 `ADMIN_EMAIL`, `ADMIN_PASSWORD`도 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
 | 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |

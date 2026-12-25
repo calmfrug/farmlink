@@ -68,6 +68,9 @@ public class MemberAccountService {
     if (!matches) {
       throw mismatch("currentPassword", "현재 비밀번호가 맞지 않습니다.");
     }
+    if (request.newPassword().equals(request.currentPassword())) {
+      throw mismatch("newPassword", "현재 비밀번호와 다른 비밀번호를 입력하세요.");
+    }
     String newHash = passwordHasher.encode(request.newPassword());
     return memberService.changePassword(memberId, currentHash, newHash);
   }

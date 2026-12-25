@@ -251,7 +251,7 @@ export function TopBar() {
       endContent={
         <>
           {!isMobile && auth.status === 'guest' && linkItems(GUEST_ACCOUNT, pathname)}
-          {isUser && <Bell />}
+          {isUser && member?.passwordChangeRequired !== true && <Bell />}
           {!isMobile && member !== null && (
             <NameMenu
               name={member.name ?? '내 계정'}

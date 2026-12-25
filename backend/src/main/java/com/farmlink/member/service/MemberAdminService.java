@@ -237,7 +237,7 @@ public class MemberAdminService {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     LocalDateTime now = now();
-    mapper.resetPassword(memberId, passwordHash, now);
+    mapper.resetPassword(memberId, passwordHash, now.plus(Member.TEMPORARY_PASSWORD_VALIDITY), now);
     historyMapper.insert(
         memberId, adminId, MemberHistoryAction.PASSWORD_RESET, null, request.reason(), now);
     events.publishEvent(new MemberPasswordResetEvent(memberId));
@@ -372,7 +372,8 @@ public class MemberAdminService {
               me.gradeCode(),
               me.gradeName(),
               me.gradeLockedUntil(),
-              me.createdAt());
+              me.createdAt(),
+              me.passwordChangeRequired());
     }
     return MemberAdminDetail.of(
         me,

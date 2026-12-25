@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   GoBackButton,
   json,
+  memberOf,
   renderAt,
   requestsOf,
   type ApiHandler,
@@ -86,6 +87,19 @@ describe('상단 바 알림 배지', () => {
       expect(unreadRequests(fetchMock)).toBe(0);
     },
   );
+
+  it('[MEM-11] Given 비밀번호를 바꿔야 하는 USER, When 상단 바 렌더, Then [알림] 메뉴가 없고 unread-count를 요청하지 않는다', async () => {
+    const { fetchMock } = enter('USER', (request) =>
+      request.method === 'GET' && request.url === '/api/members/me'
+        ? Promise.resolve(json(200, { ...memberOf('USER'), passwordChangeRequired: true }))
+        : unread(3)(request),
+    );
+    const nav = await menu();
+
+    await nav.findByRole('button', { name: '김농부' });
+    expect(nav.queryByRole('link', { name: /알림/ })).not.toBeInTheDocument();
+    expect(unreadRequests(fetchMock)).toBe(0);
+  });
 
   it('[NOT-01] Given unread-count 조회 실패, When 렌더, Then 배지가 없고 오류 문구가 보이지 않는다', async () => {
     const { fetchMock } = enter('USER', ({ method, url }) =>

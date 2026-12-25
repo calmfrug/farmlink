@@ -333,6 +333,7 @@ class GradeServiceTest {
         gradeCode,
         null,
         lockedUntil,
-        null);
+        null,
+        false);
   }
 }
