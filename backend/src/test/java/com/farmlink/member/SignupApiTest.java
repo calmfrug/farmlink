@@ -209,7 +209,8 @@ class SignupApiTest extends IntegrationTestBase {
         "탈퇴회원",
         " 관 리 자 ",
         "탈퇴\u200b회원",
-        "\u1100\u116a\u11ab\u1105\u1175\u110c\u1161"
+        "\u1100\u116a\u11ab\u1105\u1175\u110c\u1161",
+        "\u1100\u200b\u116a\u11ab\u1105 \u1175\u110c\u1161"
       })
   @DisplayName("[MEM-01] 공백과 보이지 않는 문자를 지우면 관리자나 탈퇴회원인 name은 400(name, 금지 이름 문구)이고 회원이 생기지 않는다")
   void reservedName(String name) throws Exception {
@@ -219,6 +220,16 @@ class SignupApiTest extends IntegrationTestBase {
 
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM member", Integer.class))
         .isEqualTo(membersBefore);
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 21자 이상이면서 공백을 지우면 금지 이름인 name은 길이 문구 하나만 나온다")
+  void tooLongReservedNameReportsLengthOnly() throws Exception {
+    signup(body("name", " ".repeat(18) + "관리자"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("name"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(NAME_MESSAGE));
   }
 
   @ParameterizedTest

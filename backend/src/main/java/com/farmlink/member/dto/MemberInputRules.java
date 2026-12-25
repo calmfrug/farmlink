@@ -34,14 +34,17 @@ public final class MemberInputRules {
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
 
   public static boolean isReservedName(String name) {
-    String compact =
-        Normalizer.normalize(name, Normalizer.Form.NFKC)
-            .codePoints()
-            .filter(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c))
-            .filter(c -> Character.getType(c) != Character.FORMAT)
-            .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
-            .toString();
-    return RESERVED_NAMES.contains(compact);
+    String normalized = Normalizer.normalize(withoutBlankOrFormat(name), Normalizer.Form.NFKC);
+    return RESERVED_NAMES.contains(withoutBlankOrFormat(normalized));
+  }
+
+  private static String withoutBlankOrFormat(String value) {
+    return value
+        .codePoints()
+        .filter(c -> !Character.isWhitespace(c) && !Character.isSpaceChar(c))
+        .filter(c -> Character.getType(c) != Character.FORMAT)
+        .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append)
+        .toString();
   }
 
   private MemberInputRules() {}

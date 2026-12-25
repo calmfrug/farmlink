@@ -7,6 +7,11 @@ public class NotReservedNameValidator implements ConstraintValidator<NotReserved
 
   @Override
   public boolean isValid(String value, ConstraintValidatorContext context) {
-    return value == null || !MemberInputRules.isReservedName(value);
+    if (value == null
+        || value.length() < MemberInputRules.NAME_MIN
+        || value.length() > MemberInputRules.NAME_MAX) {
+      return true;
+    }
+    return !MemberInputRules.isReservedName(value);
   }
 }
