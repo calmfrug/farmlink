@@ -195,6 +195,22 @@ class MyInfoApiTest extends IntegrationTestBase {
   }
 
   @ParameterizedTest
+  @ValueSource(strings = {"{\"name\":\"관리자\"}", "{\"name\":\"탈퇴회원 \"}"})
+  @DisplayName("[MEM-03] 관리자나 탈퇴회원으로 이름을 바꾸면 400 INVALID_INPUT(name, 금지 이름 문구)이고 값이 바뀌지 않는다")
+  void reservedName(String body) throws Exception {
+    insert(EMAIL, "USER");
+
+    patchMe(login(EMAIL), body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(
+            jsonPath("$.fieldErrors[0].message").value(MemberInputRules.RESERVED_NAME_MESSAGE));
+
+    assertThat(column("name")).isEqualTo("김농부");
+  }
+
+  @ParameterizedTest
   @ValueSource(strings = {"{\"name\":\"\"}", "{\"name\":\"   \"}"})
   @DisplayName("[MEM-03] 빈 문자열이나 공백만 있는 name은 400 INVALID_INPUT(name)이고 필수 문구이며 값이 바뀌지 않는다")
   void blankName(String body) throws Exception {
