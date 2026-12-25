@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanupPushFake, installPushFake } from '../../testing/pushFake';
 import { json, memberOf, requestsOf, stubSession } from '../../testing/session';
+import { setNavigator } from '../client';
 import { createQueryClient, meQueryKey } from '../queryClient';
 import { useEndSession, useLogout } from './useAuthMutations';
 import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
@@ -56,6 +57,7 @@ describe('useEndSession', () => {
     await act(() => result.current());
 
     expect(events.slice(0, 2)).toEqual(['navigate /jobs', 'me null']);
+    expect(sessionStorage).toHaveLength(0);
   });
 });
 
@@ -91,8 +93,31 @@ describe('useLogout 푸시 해지', () => {
     expect(fake.calls.unsubscribe).toBe(1);
     expect(fake.subscription).toBeNull();
     expect(localStorage.getItem('push.memberId')).toBeNull();
-    expect(sessionStorage).toHaveLength(0);
     expect(client.getQueryData(meQueryKey)).toBeNull();
+  });
+
+  it('(ID 없음) Given 폼을 쓰던 화면, When 로그아웃 요청이 401, Then 로그인 화면으로 보내되 쓰던 값은 보관하지 않는다', async () => {
+    stubSession('USER', ({ method, url }) =>
+      method === 'POST' && url === '/api/auth/logout'
+        ? Promise.resolve(json(401, { ...errorBody, code: 'UNAUTHORIZED' }))
+        : undefined,
+    );
+    const moved = vi.fn();
+    setNavigator(moved);
+    const close = trackOpenForm('job-new', {
+      memberId: 1,
+      requestKey: 'k',
+      values: { title: '글' },
+    });
+    const { result } = renderHook(() => useLogout(), {
+      wrapper: wrapperFor(createQueryClient()),
+    });
+
+    act(() => result.current.mutate());
+
+    await waitFor(() => expect(moved).toHaveBeenCalledWith(expect.stringContaining('expired=1')));
+    expect(sessionStorage).toHaveLength(0);
+    close();
   });
 
   it('[MEM-11] Given 비밀번호를 바꿔야 하는 USER의 구독, When 로그아웃, Then 막힌 해지 요청은 보내지 않고 브라우저 구독만 해지한 뒤 로그아웃한다', async () => {
