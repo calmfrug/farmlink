@@ -61,6 +61,10 @@ public class Member {
     privacyAgreedAt = agreedAt;
   }
 
+  public void requirePasswordChange() {
+    passwordChangeRequired = true;
+  }
+
   public static String withdrawnEmail(Long id) {
     return "withdrawn_" + id + "@deleted.local";
   }

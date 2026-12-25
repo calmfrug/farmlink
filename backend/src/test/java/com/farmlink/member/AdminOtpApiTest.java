@@ -13,10 +13,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.farmlink.common.security.LoginMember;
 import com.farmlink.member.domain.Totp;
 import com.farmlink.member.domain.TotpCodes;
+import com.farmlink.member.service.OtpSecretCipher;
 import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import jakarta.servlet.http.HttpSession;
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
@@ -50,6 +52,7 @@ class AdminOtpApiTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired PasswordAttemptLimiter attemptLimiter;
+  @Autowired OtpSecretCipher secretCipher;
   @Autowired Clock clock;
 
   private final JsonMapper json = JsonMapper.builder().build();
@@ -84,9 +87,11 @@ class AdminOtpApiTest extends IntegrationTestBase {
     String secret = begin(admin);
     assertThat(secret).isNotEqualTo(abandoned);
     byte[] pending =
-        jdbc.queryForObject(
-            "SELECT otp_pending_secret FROM member WHERE id = ?", byte[].class, adminId);
+        secretCipher.decrypt(
+            jdbc.queryForObject(
+                "SELECT otp_pending_secret FROM member WHERE id = ?", byte[].class, adminId));
     assertThat(Totp.base32(pending)).isEqualTo(secret);
+    assertThat(storedAsText("otp_pending_secret")).startsWith("v1:");
 
     confirm(admin, TotpCodes.wrong(pending, now()))
         .andExpect(status().isBadRequest())
@@ -100,7 +105,8 @@ class AdminOtpApiTest extends IntegrationTestBase {
         jdbc.queryForMap(
             "SELECT otp_secret, otp_pending_secret, otp_last_step FROM member WHERE id = ?",
             adminId);
-    assertThat((byte[]) row.get("otp_secret")).isEqualTo(pending);
+    assertThat(secretCipher.decrypt((byte[]) row.get("otp_secret"))).isEqualTo(pending);
+    assertThat(storedAsText("otp_secret")).startsWith("v1:");
     assertThat(row.get("otp_pending_secret")).isNull();
     assertThat(row.get("otp_last_step")).isNotNull();
     expectInvalidState(withToken(post("/api/admin/otp")).session(admin));
@@ -127,6 +133,18 @@ class AdminOtpApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[MEM-13] 암호화하기 전에 등록한 관리자도 로그인되고, 그 로그인이 비밀값을 v1: 암호문으로 바꾸며 다음 번호로 다시 로그인된다")
+  void plainSecretIsEncryptedOnLogin() throws Exception {
+    byte[] secret = Totp.newSecret();
+    jdbc.update("UPDATE member SET otp_secret = ? WHERE id = ?", secret, adminId);
+
+    login(ADMIN_EMAIL, PASSWORD, TotpCodes.at(secret, now())).andExpect(status().isOk());
+
+    assertThat(storedAsText("otp_secret")).startsWith("v1:");
+    login(ADMIN_EMAIL, PASSWORD, TotpCodes.at(secret, now() + 30)).andExpect(status().isOk());
+  }
+
+  @Test
   @DisplayName(
       "[MEM-13] 인증 앱 등록이 필요한 세션은 관리자 API와 Swagger, 비밀번호 변경이 403 OTP_SETUP_REQUIRED이고, 내 정보·CSRF·등록만 쓸 수 있으며 등록하면 같은 세션으로 관리자 API를 쓴다")
   void setupRequiredSessionIsRestricted() throws Exception {
@@ -148,8 +166,9 @@ class AdminOtpApiTest extends IntegrationTestBase {
 
     begin(admin);
     byte[] pending =
-        jdbc.queryForObject(
-            "SELECT otp_pending_secret FROM member WHERE id = ?", byte[].class, adminId);
+        secretCipher.decrypt(
+            jdbc.queryForObject(
+                "SELECT otp_pending_secret FROM member WHERE id = ?", byte[].class, adminId));
     confirm(admin, TotpCodes.at(pending, now())).andExpect(status().isNoContent());
 
     mockMvc.perform(get("/api/admin/members").session(admin)).andExpect(status().isOk());
@@ -234,6 +253,13 @@ class AdminOtpApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.fieldErrors.length()").value(1))
         .andExpect(jsonPath("$.fieldErrors[0].field").value("code"))
         .andExpect(jsonPath("$.fieldErrors[0].message").value("필수 항목입니다. 값을 입력하거나 고르세요."));
+  }
+
+  private String storedAsText(String column) {
+    byte[] stored =
+        jdbc.queryForObject(
+            "SELECT " + column + " FROM member WHERE id = ?", byte[].class, adminId);
+    return new String(stored, StandardCharsets.US_ASCII);
   }
 
   private long now() {

@@ -44,21 +44,25 @@
 | 405 | METHOD_NOT_ALLOWED | 경로는 있으나 허용하지 않는 메서드 | MVC | 허용하지 않는 요청 방식입니다. |
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
 | 409 | CONFLICT_RETRY | 교착 또는 잠금 대기 초과(`DeadlockLoserDataAccessException`, `CannotAcquireLockException`). 서버는 재시도하지 않는다. 로그인·비밀번호 변경·탈퇴에서 비밀번호를 확인하는 사이 비밀번호가 바뀜 | MVC, 서비스 | 잠시 후 다시 시도하세요. |
+| 409 | ACCEPT_CANCEL_LIMIT | 구인자의 수락 취소가 한 공고의 한도에 이름(REQUIREMENTS 6절 "구인자 수락 취소 한도") | 서비스 | 이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요. |
 | 409 | HEADCOUNT_FULL | 모집 인원 마감 | 서비스 | 모집 인원이 마감되었습니다. |
 | 409 | SCHEDULE_CONFLICT | 작업자의 날짜 중복 | 서비스 | 작업자가 같은 날짜에 이미 수락된 근무가 있습니다. |
 | 409 | DUPLICATE | 이메일 중복, 진행 중인 지원 중복, 중복 평가, 처리 전 중복 신고, 공통코드 중복, 진행 중 구직 글 중복, 같은 공고·구직자의 OFFERED 제안 중복(message는 "구직 글"·"일 제안" 판정 순서) | 서비스 | 이미 처리된 요청입니다. |
 | 409 | BLOCKED | 차단 관계인 구인자의 공고에 지원 또는 문의, 차단 관계인 회원에게 일 제안(message는 "일 제안" 판정 순서) | 서비스 | 차단 관계인 회원의 공고에는 지원할 수 없습니다. (문의 등록은 서비스가 "차단 관계인 회원의 공고에는 문의할 수 없습니다."를 message로 넘긴다) |
 | 409 | WITHDRAW_BLOCKED | 진행 중인 건이 있어 탈퇴 불가 | 서비스 | 진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없습니다. |
 | 409 | REVIEW_WINDOW_CLOSED | 평가 기간(REQUIREMENTS E-07) 경과 | 서비스 | 평가 기간이 지났습니다. |
+| 409 | PHOTO_QUOTA | 그 회원이 올린 사진의 합과 올릴 사진이 회원당 한도를 넘음(REQUIREMENTS 6절 "회원별 사진 총용량") | 사진 업로드 | 회원당 사진 용량을 넘었습니다. 모집 중인 공고의 사진을 지운 뒤 다시 올리세요. |
 | 409 | TOO_MANY_ROWS | 엑셀 대상이 한도(REQUIREMENTS 6절) 초과. 조건을 좁혀야 함 | 서비스 | 엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요. |
 | 413 | PAYLOAD_TOO_LARGE | 파일당 크기 초과 / 요청 전체 크기 초과 | MVC / 엣지 | MVC: 요청이 너무 큽니다. 파일은 {파일당 한도} 이하, 요청 전체는 {요청 전체 한도} 이하여야 합니다. (한도는 multipart 설정 객체에서 만든다. 무제한(-1)인 한도의 절은 뺀다). 엣지: 요청이 너무 큽니다. 파일 크기를 줄이세요. (숫자 없음). 화면 문구는 code로 고른다 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 Content-Type | MVC | 지원하지 않는 요청 형식입니다. |
 | 423 | LOGIN_LOCKED | 같은 이메일과 IP의 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
 | 423 | PASSWORD_LOCKED | 비밀번호 변경·탈퇴에서 같은 회원과 IP가 현재 비밀번호를 연속으로 틀려 잠금 (MEM-03, MEM-04) | 서비스 | 현재 비밀번호를 여러 번 틀려 잠겼습니다. 잠시 후 다시 시도하세요. |
+| 429 | DAILY_LIMIT | 그 회원이 오늘 등록한 공고·구직 글·문의가 하루 한도에 이름(REQUIREMENTS 6절 "회원별 하루 등록 수"). `Retry-After`는 보내지 않는다 | 서비스 | 오늘 등록할 수 있는 수를 넘었습니다. 내일 다시 등록하세요. |
+| 429 | SIGNUP_LIMIT | 한 IP의 오늘 가입이 하루 한도에 이름(REQUIREMENTS 6절 "IP별 하루 가입 수"). `Retry-After`는 보내지 않는다 | 서비스 | 이 네트워크에서 오늘 가입할 수 있는 수를 넘었습니다. 내일 다시 가입하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
-| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인, 가입, 비밀번호 변경, 탈퇴를 정한 속도(ARCHITECTURE "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
+| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인, 가입, 비밀번호 변경, 탈퇴를 정한 속도([ARCHITECTURE](ARCHITECTURE.md) "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
 | 500 | INTERNAL_ERROR | 처리하지 못한 서버 오류. 내부 정보를 넣지 않는다 | MVC | 일시적인 오류입니다. 잠시 후 다시 시도하세요. (고정 문구) |
-| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴, 관리자의 회원 등록과 임시 비밀번호 발급. ARCHITECTURE "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
+| 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘거나 업로드 디렉터리의 남은 공간이 1GB보다 적음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴, 관리자의 회원 등록과 임시 비밀번호 발급. [ARCHITECTURE](ARCHITECTURE.md) "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
 
 ## 공통 DTO
 `?`는 값이 없을 수 있음(null). 코드 필드는 `xxxCode`, 코드 이름은 `xxxName`.
@@ -76,7 +80,7 @@ MemberMe {
   memberType: 'USER'|'ADMIN'; status: 'ACTIVE'|'SUSPENDED'|'WITHDRAWN';
   gradeCode?; gradeName?;            // 관리자는 null
   gradeLockedUntil?: date; createdAt: datetime
-  passwordChangeRequired: boolean   // 임시 비밀번호나 부트스트랩 관리자의 첫 비밀번호면 true. 바꾸기 전에는 허용 목록 밖이 403 PASSWORD_CHANGE_REQUIRED다
+  passwordChangeRequired: boolean   // 임시 비밀번호, 관리자가 회원 등록에서 정한 비밀번호, 부트스트랩 관리자의 첫 비밀번호면 true. 바꾸기 전에는 허용 목록 밖이 403 PASSWORD_CHANGE_REQUIRED다
   otpSetupRequired: boolean         // `farmlink.admin.otp-required`가 참이고 인증 앱을 등록하지 않은 관리자면 true. 등록하기 전에는 허용 목록 밖이 403 OTP_SETUP_REQUIRED다
 }
 
@@ -103,6 +107,7 @@ MemberAdminDetail extends MemberMe {   // phone은 GET /api/admin/members/{id}�
   passwordResetRequestedAt?: datetime;                      // 비밀번호 재설정 요청 시각(MEM-12). 요청이 없으면 null
   termsAgreedAt?: datetime; privacyAgreedAt?: datetime;     // 가입 동의 시각(MEM-10). 관리자 등록·부트스트랩·시드 회원은 null
   loginFailCount: int; loginLockedUntil?: datetime;         // P2. backend 메모리의 로그인 실패 계수에서 읽는다. loginFailCount는 잠기지 않은 IP 중 가장 많은 실패 수, loginLockedUntil은 잠긴 IP 중 가장 늦은 해제 시각이다. backend를 다시 띄우면 0과 null이다
+  otpFailCount: int; otpLockedUntil?: datetime;             // 관리자의 인증번호 실패 횟수와 잠금 해제 시각. 잠기면 횟수는 0이다. 일반회원은 0과 null이고, backend를 다시 띄워도 0과 null이다
   activity: {
     postedCount: int; openPostCount: int;                    // 구인. postedCount는 그 회원이 등록해 남아 있는 공고 수(상태 무관, 삭제된 공고는 행이 없어 빠진다). openPostCount는 `status`가 OPEN인 공고 수이고 임시로 가려진 OPEN 공고도 센다(임시 가림은 상태가 아니다)
     closedPostCount: int; acceptedAsPosterCount: int;        // 구인 쪽 탈퇴 막힘 이유(MEM-05). closedPostCount는 `status`가 CLOSED인 공고 수, acceptedAsPosterCount는 그 회원의 공고(상태 무관, 내린 공고 포함)에 있는 ACCEPTED 지원 수다
@@ -116,9 +121,9 @@ MemberAdminDetail extends MemberMe {   // phone은 GET /api/admin/members/{id}�
 
 JobSummary {                          // 목록 항목
   id; title; regionCode; regionName; cropCode; cropName; workTypeCode; workTypeName;   // cropCode는 품목 분류다
-  workDetail?: string;                // 세부 작업. 적지 않은 공고는 null 
+  workDetail?: string;                // 세부 작업. 적지 않은 공고는 null
   firstWorkDate: date; lastWorkDate: date; workDayCount: int;
-  dailyWage: int; headcount: int; remainingHeadcount: int;   // headcount는 작업일마다 필요한 인원. remainingHeadcount는 날짜별 남은 인원(headcount - 그날 수락 인원) 중 가장 큰 값이다. 0이면 모든 날짜가 찼다 
+  dailyWage: int; headcount: int; remainingHeadcount: int;   // headcount는 작업일마다 필요한 인원. remainingHeadcount는 날짜별 남은 인원(headcount - 그날 수락 인원) 중 가장 큰 값이다. 0이면 모든 날짜가 찼다
   status: 'OPEN'|'CLOSED'|'COMPLETED'|'CANCELED'|'HIDDEN';
   posterId; posterName; posterGradeCode; posterAvgRating?: number;   // review 읽기 조인, 평가 없으면 null. 비로그인에게 posterName은 가린 이름이다(REQUIREMENTS E-44)
   thumbnailFileId?: long; createdAt: datetime;
@@ -133,7 +138,7 @@ JobFileItem { id; originalName; contentType; sizeBytes: long }   // 비로그인
 
 JobDetail extends JobSummary {   // 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
   address; latitude?: number; longitude?: number;   // 좌표는 이 기능 전에 올린 공고와 비로그인 응답에서 null (E-30, E-44). 둘은 함께 있거나 함께 없다. 비로그인에게 address는 시군구까지만 준다
-  startTime: 'HH:mm'; description?;   // 종료 시간은 없다 
+  startTime: 'HH:mm'; description?;   // 종료 시간은 없다
   workDates: date[];                  // 오름차순
   dateSlots: [{ workDate: date; acceptedCount: int; remaining: int }];   // 작업일마다 한 항목, workDates와 같은 순서. remaining = headcount - acceptedCount (REQUIREMENTS E-27). 비로그인도 받는다
   files: JobFileItem[];
@@ -328,7 +333,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
 | GET | /api/auth/csrf | 공개 | | 200 `{ token, headerName }` | | MEM-02 |
-| POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
+| POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | SIGNUP_LIMIT(429, 그 IP의 오늘 가입이 REQUIREMENTS 6절 "IP별 하루 가입 수"에 이름. 입력 검증 다음, 이메일 중복 앞에 본다), DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
 | POST | /api/auth/login | 공개 | `email`, `password`, `otp?`(숫자 6자리. 인증 앱을 등록한 관리자만 본다) | 200 `MemberMe`. 세션에 `passwordChangeRequired`, `otpSetupRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), OTP_REQUIRED(401. 관리자가 인증번호를 보내지 않음), OTP_INVALID(401. 인증번호가 틀림), INVALID_INPUT(field otp. 숫자 6자리가 아님), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09, 13 |
 | POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC) | MEM-12 |
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
@@ -341,9 +346,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/members/{id}/profile | 회원 | | 200 `MemberProfile` | NOT_FOUND(없는 회원, ADMIN 회원) | GRD-07 |
 | GET | /api/members/{id}/reviews | 회원 | `page, size` | 200 `PageResponse<ReviewItem>` (받은 평가, 최신순) | NOT_FOUND(없는 회원, ADMIN 회원) | REV-01 |
 
-- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다. 정규화한 이메일이 100자(`member.email` 길이)를 넘으면 1)부터 보지 않고 실패로 세지 않은 채 401 UNAUTHORIZED다. 실패 횟수는 정규화한 이메일과 클라이언트 IP의 짝마다 backend 메모리에서 따로 센다. 가입하지 않은 이메일도 같은 방식으로 센다.
+- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다. 정규화한 이메일이 100자(`member.email` 길이)를 넘으면 가입할 수 없는 이메일이라 1)부터 보지 않고 실패로 세지 않은 채 401 UNAUTHORIZED다. 큰 문자열이 실패 계수에 남지 않게 한다. 실패 횟수는 정규화한 이메일과 클라이언트 IP의 짝마다 따로 센다. IP는 가입 한도와 같은 `X-Forwarded-For` 값이다. 가입하지 않은 이메일도 같은 방식으로 센다.
   1) 그 이메일과 IP가 잠금 중 → 423 LOGIN_LOCKED. 회원을 읽지 않고 비밀번호를 계산하지 않는다. 실패 횟수와 잠금 시각은 바꾸지 않는다.
-  2) 이메일 없음 또는 회원 상태가 WITHDRAWN → 실패 횟수 +1 → 401 UNAUTHORIZED. DB가 찾은 회원의 이메일이 요청 이메일과 글자 그대로 같지 않아도 이메일 없음으로 본다.
+  2) 이메일 없음 또는 회원 상태가 WITHDRAWN → 실패 횟수 +1 → 401 UNAUTHORIZED. DB가 찾은 회원의 이메일이 요청 이메일과 글자 그대로 같지 않아도 이메일 없음으로 본다. DB 정렬 규칙이 건너뛰는 문자(제어 문자 등)를 끼워 다른 키로 세는 것을 막는다.
   3) 비밀번호 불일치 → 실패 횟수 +1 → 401 UNAUTHORIZED.
   4) 정지 → 403 ACCOUNT_SUSPENDED. 그 짝의 실패 횟수를 지운다.
   5) `temporary_password_expires_at`이 지금보다 앞이거나 같음 → 403 TEMPORARY_PASSWORD_EXPIRED. 세션을 만들지 않는다. 그 짝의 실패 횟수를 지운다.
@@ -358,10 +363,11 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 - 비밀번호는 트랜잭션 밖에서 확인한다. 2)가 아니면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽는다([ARCHITECTURE](ARCHITECTURE.md) "인증"). 다시 읽은 상태가 WITHDRAWN이면 401 UNAUTHORIZED다. 다시 읽은 비밀번호가 처음 읽은 것과 다르면 409 CONFLICT_RETRY이고 실패로 세지 않는다. 그 밖에는 첫 판정의 비밀번호 일치 여부와 다시 읽은 행으로 3)~7)을 가린다. 6)의 `otp_last_step` 쓰기도 이 트랜잭션에서 한다.
 - 판정이 끝나면 실패 횟수를 기록한다. 그때 같은 이메일과 IP가 다른 요청으로 이미 잠겼으면 기록하지 않고 423 LOGIN_LOCKED다. 비밀번호가 맞았어도 같다.
 - 인증번호 실패는 IP와 상관없이 회원 id 하나로 센다. 횟수와 잠금 시간은 로그인과 같은 설정값이다. 비밀번호를 아는 사람만 이 횟수를 올릴 수 있다.
-- 비밀번호 변경 강제: 세션의 `passwordChangeRequired`가 참이면 아래 허용 목록 밖의 요청이 공개 엔드포인트를 포함해 403 PASSWORD_CHANGE_REQUIRED다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/members/me`, `PATCH /api/members/me/password`뿐이다. 임시 비밀번호는 발급 뒤 24시간 동안 쓸 수 있고, 만료는 로그인에서만 본다.
-- 인증 앱 등록 강제: 세션의 `otpSetupRequired`가 참이고 `passwordChangeRequired`가 거짓이면 아래 허용 목록 밖의 요청이 공개 엔드포인트를 포함해 403 OTP_SETUP_REQUIRED다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `GET /api/members/me`, `POST /api/admin/otp`, `POST /api/admin/otp/confirm`뿐이다. `POST /api/auth/logout`은 막히지 않는다. 둘 다 참이면 비밀번호 변경 강제가 먼저다. 세션 값은 로그인이 담고 등록 확인이 그 요청의 세션만 거짓으로 바꾼다. 같은 관리자의 다른 미등록 세션은 등록 뒤에도 403이고 다시 로그인해야 한다. 분실 복구는 `credential_version`을 올려 기존 세션을 401로 끝낸다.
 - 탈퇴 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 본인 회원 id와 IP의 짝이 잠금 중 423 PASSWORD_LOCKED → 비밀번호 불일치 400 INVALID_INPUT(field password) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY → MEM-05 위반 409 WITHDRAW_BLOCKED.
 - 비밀번호 변경 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 본인 회원 id와 IP의 짝이 잠금 중 423 PASSWORD_LOCKED → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword) → 새 비밀번호가 현재 비밀번호와 같음 400 INVALID_INPUT(field newPassword) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY.
+- 비밀번호 변경과 탈퇴의 현재 비밀번호 실패 횟수는 회원 id와 IP의 짝 하나로 함께, 로그인과 같은 설정값으로 센다. 현재 비밀번호가 틀리면 +1이고, 맞으면 그 짝의 횟수를 지운다. 비밀번호를 계산하는 사이 다른 요청이 같은 짝을 잠갔으면 기록하지 않고 423 PASSWORD_LOCKED다.
+- 비밀번호 변경 강제: 세션의 `passwordChangeRequired`가 참이면 `MemberStatusFilter`가 아래 허용 목록 밖의 요청을 403 PASSWORD_CHANGE_REQUIRED로 막는다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `GET /api/members/me`, `PATCH /api/members/me/password`뿐이다. `POST /api/auth/logout`은 `LogoutFilter`가 이 필터보다 먼저 처리해 언제나 204다. 공개 엔드포인트도 막는다. 공개 조회도 로그인 주체가 있으면 작성자·관리자 권한으로 답하기 때문이다. 세션 값은 로그인이 `member.password_change_required`에서 읽어 담고 비밀번호 변경이 거짓으로 바꾼다. 임시 비밀번호 발급은 `credential_version`을 올려 기존 세션을 401로 끝내므로 세션 값이 DB와 어긋나지 않는다. 만료(`temporary_password_expires_at`)는 로그인에서만 본다.
+- 인증 앱 등록 강제: 세션의 `otpSetupRequired`가 참이고 `passwordChangeRequired`가 거짓이면 `MemberStatusFilter`가 아래 허용 목록 밖의 요청을 403 OTP_SETUP_REQUIRED로 막는다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `GET /api/members/me`, `POST /api/admin/otp`, `POST /api/admin/otp/confirm`뿐이다. `POST /api/auth/logout`은 막히지 않는다. 둘 다 참이면 비밀번호 변경 강제가 먼저다. 세션 값은 로그인이 담고 등록 확인이 그 요청의 세션만 거짓으로 바꾼다. 같은 관리자의 다른 미등록 세션은 등록 뒤에도 403이고 다시 로그인해야 한다. 분실 복구는 `credential_version`을 올려 기존 세션을 401로 끝낸다.
 - 탈퇴(`DELETE /api/members/me`)의 처리와 그 뒤 지원 취소는 REQUIREMENTS MEM-04, E-15다.
 - 프로필·평가 조회 대상이 WITHDRAWN이면 200으로 주고 `name`은 `탈퇴회원`이다. 평가 목록의 `reviewerName`도 쓴 회원이 탈퇴했으면 `탈퇴회원`이다.
 - 프로필의 평균 평점, 완료 건수, 최근 90일 노쇼의 계산 기준은 REQUIREMENTS 3절 산정 기준이다(기준일은 오늘).
@@ -377,12 +383,12 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|---|
 | GET | /api/jobs | 공개 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|poster(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], cropCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, minWage?: int, lat?: decimal, lng?: decimal, radiusKm?: int, sort?: latest\|wageDesc\|workDateAsc\|distanceAsc(기본 latest), cursor?, size`. 기간 조건은 REQUIREMENTS 6절 날짜 규칙, 검색어 조건은 REQUIREMENTS 6절 keyword·searchType, 기준 위치 조건은 REQUIREMENTS 6절 "공고 검색 기준 위치"와 E-30. `lat`·`lng`가 있으면 반경 안의 OPEN 공고만 돌려주고 `JobSummary.distanceKm`를 채운다. 비로그인은 기준 위치와 `searchType=poster`를 쓸 수 없고 `all`은 작성자 이름을 보지 않는다. 비로그인이 `keyword`를 쓰면 글에 구인자 이름이나 번지가 있는 공고는 빠진다(E-44) | 200 `CountedCursorPage<JobSummary>` | UNAUTHORIZED(비로그인이 `lat`·`lng`나 `keyword`와 `searchType=poster`를 줌), INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field sort: 허용 목록 밖이거나 `distanceAsc`인데 lat·lng 없음 / field lat·lng·radiusKm: 하나만 있음, 범위 밖, 허용 목록 밖(REQUIREMENTS 6절) / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field minWage: 음수 / field cursor: REQUIREMENTS 6절 "커서 목록"(서비스가 정렬과 맞는지 보므로 다른 field 오류와 함께 오지 않는다). cursor를 빼면 모두 MVC, 조건은 REQUIREMENTS 6절). 코드 필터는 검사하지 않는다("공통" 공통코드 값 검사). `radiusKm`의 허용 목록 검사는 lat·lng가 없어도 한다 | JOB-03, JOB-08 |
 | GET | /api/jobs/{id} | 공개 | | 200 `JobDetail` | NOT_FOUND(조회할 수 없는 공고, 아래 "조회 가능 여부") | JOB-03, JOB-08 |
-| POST | /api/jobs | 회원 | `title`, `regionCode`, `cropCode`, `workTypeCode`, `address`, `latitude`, `longitude`, `startTime`, `headcount`, `dailyWage`, `description?`, `workDetail?`, `workDates: date[]` (검증은 REQUIREMENTS 6절, 작업일은 E-08, 좌표는 필수이고 범위는 REQUIREMENTS 6절 "공고 위치") | 201 `JobDetail` (OPEN) | INVALID_INPUT, INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | JOB-01, JOB-08 |
+| POST | /api/jobs | 회원 | `title`, `regionCode`, `cropCode`, `workTypeCode`, `address`, `latitude`, `longitude`, `startTime`, `headcount`, `dailyWage`, `description?`, `workDetail?`, `workDates: date[]` (검증은 REQUIREMENTS 6절, 작업일은 E-08, 좌표는 필수이고 범위는 REQUIREMENTS 6절 "공고 위치") | 201 `JobDetail` (OPEN) | INVALID_INPUT, INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), DAILY_LIMIT(REQUIREMENTS 6절 "회원별 하루 등록 수". 회원 잠금 뒤에 본다). 헤더 `Idempotency-Key?`는 아래 "공고 등록 요청 키" | JOB-01, JOB-08 |
 | GET | /api/jobs/mine | 회원 | `status?, page, size` | 200 `PageResponse<JobSummary>` (본인 공고, 모든 상태, 최신순) | | JOB-01 |
 | PATCH | /api/jobs/{id} | 구인자 | POST와 같은 필드, 모두 선택 | 200 `JobDetail` | INVALID_STATE(OPEN이 아님, 진행 중 지원이나 OFFERED 제안이 있는데 제한 항목 수정), INVALID_INPUT(빈 본문, E-04) | JOB-01, JOB-08 |
 | DELETE | /api/jobs/{id} | 구인자 | | 204 | INVALID_STATE(E-13 조건 아님. 그 공고를 가리키는 신고가 있어도 이 오류다) | JOB-01 |
 | POST | /api/jobs/{id}/cancel | 구인자 | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (CANCELED) | INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)) | JOB-05 |
-| POST | /api/jobs/{id}/files | 구인자 | multipart `file` (형식·크기·장수는 REQUIREMENTS 6절) | 201 `JobFileItem` | 아래 "사진 업로드 판정 순서"의 INVALID_STATE, INVALID_INPUT, FILE_INVALID, TOO_MANY_UPLOADS, SERVICE_UNAVAILABLE. 파일당 크기 초과는 MVC의 413 PAYLOAD_TOO_LARGE로 서비스에 오기 전에 끝난다 | JOB-02 |
+| POST | /api/jobs/{id}/files | 구인자 | multipart `file` (형식·크기·장수는 REQUIREMENTS 6절) | 201 `JobFileItem` | 아래 "사진 업로드 판정 순서"의 INVALID_STATE, INVALID_INPUT, FILE_INVALID, PHOTO_QUOTA, TOO_MANY_UPLOADS, SERVICE_UNAVAILABLE. 파일당 크기 초과는 MVC의 413 PAYLOAD_TOO_LARGE로 서비스에 오기 전에 끝난다 | JOB-02 |
 | DELETE | /api/jobs/{id}/files/{fileId} | 구인자 | | 204 | INVALID_STATE(수정할 수 없는 상태) | JOB-02 |
 | GET | /api/files/{fileId} | 공개 | | 200 이미지 바이너리. `If-None-Match`가 맞으면 304 | NOT_FOUND(없는 파일, 파일의 공고를 조회할 수 없음) | JOB-02 |
 | GET | /api/files/{fileId}/thumbnail | 공개 | | 200 이미지 바이너리. 썸네일이 없는 사진은 원본이다. 형식은 원본과 같다. `If-None-Match`가 맞으면 304 | NOT_FOUND(위 행과 같다) | JOB-02 |
@@ -408,8 +414,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   1. `job_post` FOR UPDATE와 당사자 권한 판정("지원 · 근무" 규칙). 404 NOT_FOUND 또는 403 FORBIDDEN.
   2. 수정할 수 없는 상태(E-04)면 409 INVALID_STATE.
   3. 파일 검사(형식·시그니처·빈 파일·원본 파일 이름 길이·장수, REQUIREMENTS 6절)에 걸리면 400 FILE_INVALID.
-     1~3은 잠금 없이 먼저 판정하고, 썸네일을 만든 뒤 `job_post`를 잠그고 권한, 상태, 장수를 같은 순서로 다시 판정한다.
-     잠금 없는 판정에서 권한, 상태, 장수를 본 뒤 그 회원의 업로드를 이미 2건 처리하고 있으면 429 TOO_MANY_UPLOADS, 아니고 전체가 이미 20건이면 503 SERVICE_UNAVAILABLE이다. 둘 다 사진을 검사하지 않는다(본문은 이미 받은 뒤다).
+     장수 다음에 그 회원의 사진 합계와 이 사진의 크기가 REQUIREMENTS 6절 "회원별 사진 총용량"을 넘으면 409 PHOTO_QUOTA다. 잠금 없는 판정은 요청의 파일 크기로, 잠근 뒤에는 메타데이터를 지운 크기로 본다.
+     1~3은 잠금 없이 먼저 판정하고, 썸네일을 만든 뒤 `job_post`를 잠그고 권한, 상태, 장수, 용량을 같은 순서로 다시 판정한다.
+     잠금 없는 판정에서 권한, 상태, 장수, 용량을 본 뒤 그 회원의 업로드를 이미 2건 처리하고 있으면 429 TOO_MANY_UPLOADS다. 아니고 업로드 디렉터리의 남은 공간이 1GB보다 적거나 전체가 이미 20건이면 503 SERVICE_UNAVAILABLE이다. 모두 사진을 검사하지 않는다(본문은 이미 받은 뒤다).
   4. 통과하면 메타데이터를 지운 사진을 디스크에 저장하고 행을 INSERT한다. `sizeBytes`는 저장한 크기다. 롤백 시 새 파일 처리는 [ARCHITECTURE](ARCHITECTURE.md) "코드 구조"다.
 - 저장하는 `content_type`은 요청 헤더 값이 아니라 파일 시그니처로 판정한 값이다(ERD `job_post_file`).
 
@@ -417,7 +424,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
 | GET | /api/jobs/{id}/questions | 공개 | `page, size` | 200 `PageResponse<JobQuestionItem>` (최신순) | NOT_FOUND(조회할 수 없는 공고, "공고" 조회 가능 여부) | JOB-06 |
-| POST | /api/jobs/{id}/questions | 회원 | `content` (검증은 REQUIREMENTS 6절) | 201 `JobQuestionItem` | 아래 "문의 등록 판정 순서"의 NOT_FOUND, INVALID_STATE, BLOCKED | JOB-06 |
+| POST | /api/jobs/{id}/questions | 회원 | `content` (검증은 REQUIREMENTS 6절) | 201 `JobQuestionItem` | 아래 "문의 등록 판정 순서"의 NOT_FOUND, INVALID_STATE, BLOCKED, DAILY_LIMIT | JOB-06 |
 | DELETE | /api/jobs/{id}/questions/{questionId} | 질문자 | | 204 | 아래 "문의 삭제 판정 순서"의 NOT_FOUND, FORBIDDEN, INVALID_STATE | JOB-06 |
 | PUT | /api/jobs/{id}/questions/{questionId}/answer | 구인자 | `answer` (검증은 REQUIREMENTS 6절) | 200 `JobQuestionItem` | 아래 "문의 답변 판정 순서"의 NOT_FOUND, FORBIDDEN | JOB-07 |
 
@@ -430,6 +437,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   4. 공고가 OPEN이 아니면 409 INVALID_STATE.
   5. 구인자와 활성 차단이 있으면 409 BLOCKED.
   6. 질문자가 그 공고에 남긴 문의가 REQUIREMENTS 6절 한도 이상이면 409 INVALID_STATE. 건수는 일반 SELECT로 센다. 같은 회원의 동시 요청이 한도를 넘길 수 있고 막지 않는다.
+  7. 질문자가 오늘 남긴 문의가 REQUIREMENTS 6절 "회원별 하루 등록 수" 이상이면 429 DAILY_LIMIT. 6과 같이 일반 SELECT로 세고 동시 요청은 막지 않는다.
 - 문의 삭제 판정 순서. 공고를 거치지 않고 `job_question.asker_id`로 판정한다("지원 · 근무" 당사자 권한 판정의 대상이 아니다).
   1. `questionId`가 없거나 경로의 공고에 달린 문의가 아니면 404 NOT_FOUND.
   2. 질문자가 본인이 아니면 403 FORBIDDEN.
@@ -447,7 +455,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/jobs/{id}/applications | 구인자 | `status?, sort?: 'appliedAt'\|'reliability'(기본 appliedAt, REQUIREMENTS 6절 지원자 목록 sort), page, size` | 200 `PageResponse<ApplicationItem>` (applicant 포함. `appliedAt`은 지원 시각 오름차순 → `id` 오름차순, `reliability`는 REQUIREMENTS E-32의 순서) | MVC의 INVALID_INPUT(field sort), 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | GRD-07, APP-08, APP-07 |
 | GET | /api/applications/mine | 회원 | `status?, page, size` | 200 `PageResponse<ApplicationItem>` (poster 포함, 지원 시각 내림차순) | | APP-01, APP-07 |
 | GET | /api/applications/{id} | 지원자, 구인자 | | 200 `ApplicationItem` (공고 요약 `job` 포함. 작업자 본인에게는 `poster`를 채우고 `applicant`는 null, 구인자에게는 `applicant`를 채우고 `poster`는 null) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-01, APP-07 |
-| POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)) | APP-01, JOB-05 |
+| POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)), ACCEPT_CANCEL_LIMIT(구인자의 ACCEPTED 취소가 REQUIREMENTS 6절 "구인자 수락 취소 한도"에 이름. 오늘 > 마지막 작업일의 INVALID_STATE 다음, 근무 이의의 INVALID_STATE 앞에 본다) | APP-01, JOB-05 |
 | POST | /api/applications/{id}/accept | 구인자 | 본문 없음 | 200 `ApplicationItem` (ACCEPTED) | 아래 "수락 검사 순서"의 NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, SCHEDULE_CONFLICT | APP-02, 03, RPT-06, APP-07 |
 | POST | /api/applications/{id}/reject | 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `reject_reason`에 저장) | 200 `ApplicationItem` (REJECTED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(지원이 APPLIED 아님) | APP-02, APP-07 |
 | GET | /api/applications/{id}/schedules | 지원자, 구인자 | | 200 `ScheduleItem[]` (작업일 오름차순) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-04 |
@@ -549,7 +557,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   6. 글 신고의 조회 가능 여부. `jobPostId`만 주고(`applicationId` 없음) 그 공고의 구인자가 `targetId`이면 신고자가 그 공고를 조회할 수 있어야 한다("공고" 조회 가능 여부. 차단 관계는 보지 않는다). `seekerPostId`를 줬으면 신고자가 그 구직 글을 조회할 수 있어야 한다("구직 글 조회 가능 여부", 활성 차단 포함). 아니면 400 INVALID_INPUT(field jobPostId 또는 seekerPostId).
   7. 준 공고·지원이 두 회원 사이의 거래가 아니면 403 FORBIDDEN. 거래의 정의는 아래다. 6을 적용한 글 신고(구인자가 `targetId`이고 `applicationId` 없음)는 거래 이력을 보지 않는다. 구직 글 신고도 보지 않는다.
   8. 같은 신고자가 같은 대상에 낸 RECEIVED 신고가 있으면 409 DUPLICATE.
-  9. 접수(INSERT) 뒤 임시 가림 판정(REQUIREMENTS E-33, RPT-08). 오류를 내지 않는 단계다. 글 신고(6을 적용한 공고 신고와 구직 글 신고)면 방금 넣은 신고를 포함해 그 글을 가리키는 RECEIVED 글 신고 수를 센다. 공고는 `job_post_id`가 그 공고이고 `application_id`가 NULL이며 `target_id`가 그 공고의 구인자인 신고, 구직 글은 `seeker_post_id`가 그 글인 신고다. 수가 기준(REQUIREMENTS 6절 "글 신고 임시 가림 기준") 이상이면 같은 트랜잭션에서 `JobService#blind`·`SeekerPostService#blind`를 부른다. 이미 가려졌거나 `blind_cleared_at`이 있거나 대상 상태(공고 OPEN·CLOSED, 구직 글 OPEN)가 아니면 아무것도 바꾸지 않는다. 응답은 가림 여부와 무관하게 201 `ReportItem`이다. 동시 접수가 서로의 신고를 못 보고 기준을 놓치지 않게 글 신고는 그 글을 FOR UPDATE로 잠근다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금" 신고 접수 행). 공고 신고가 글 신고인지는 잠그기 전 일반 SELECT로 읽은 바뀌지 않는 `poster_id`가 `targetId`인지로 정하고(`applicationId` 없음), 조회 가능 여부(6)는 지금처럼 잠근 뒤 판정한다.
+  9. 접수(INSERT) 뒤 임시 가림 판정(REQUIREMENTS E-33, RPT-08). 오류를 내지 않는 단계다. 글 신고(6을 적용한 공고 신고와 구직 글 신고)면 방금 넣은 신고를 포함해 그 글을 가리키는 RECEIVED 글 신고 수를 센다. 공고는 `job_post_id`가 그 공고이고 `application_id`가 NULL이며 `target_id`가 그 공고의 구인자인 신고, 구직 글은 `seeker_post_id`가 그 글인 신고다. 세는 신고자의 조건(가입 7일 또는 완료한 근무)과 `blind_cleared_at`이 있는 글에서 세는 신고는 REQUIREMENTS 6절 "글 신고 임시 가림 기준"이다. 잠근 글 행의 `blind_cleared_at`을 쓰고, 신고자 `member`와 완료 지원·공고는 일반 SELECT로 읽는다. 수가 기준(REQUIREMENTS 6절 "글 신고 임시 가림 기준") 이상이면 같은 트랜잭션에서 `JobService#blind`·`SeekerPostService#blind`를 부른다. 이미 가려졌거나 대상 상태(공고 OPEN·CLOSED, 구직 글 OPEN)가 아니면 아무것도 바꾸지 않는다. 응답은 가림 여부와 무관하게 201 `ReportItem`이다. 동시 접수가 서로의 신고를 못 보고 기준을 놓치지 않게 글 신고는 그 글을 FOR UPDATE로 잠근다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금" 신고 접수 행). 공고 신고가 글 신고인지는 잠그기 전 일반 SELECT로 읽은 바뀌지 않는 `poster_id`가 `targetId`인지로 정하고(`applicationId` 없음), 조회 가능 여부(6)는 지금처럼 잠근 뒤 판정한다.
 - "두 회원 사이의 거래": `applicationId`는 두 회원 중 한 명이 작업자이고 다른 한 명이 그 공고의 구인자인 지원이다. `jobPostId`는 두 회원 중 한 명이 구인자이고 다른 한 명이 그 공고에 지원한 이력(상태 무관)이 있는 공고다. 공고·지원을 하나도 주지 않으면 7을 건너뛴다. 구인자가 자기 공고에 지원한 사람을 신고하면(`jobPostId`, 구인자는 신고자) 이 거래 판정이 그대로 적용된다.
 - `GET /api/reports/mine`은 `reporter_id`가 본인인 신고만 돌려준다 (RPT-03).
 - 글을 신고한 신고는 `GET /api/admin/reports/{id}`의 `postStatus`, `postHiddenReason`, `postLastWorkDate`로 글의 현재 상태를 보인다. 관리자는 관련 글을 기존 내리기 API(`POST /api/admin/jobs/{id}/hide`, `POST /api/admin/seeker-posts/{id}/hide`)로 내린다. 내려도 신고 상태는 바뀌지 않는다. 글이 임시로 가려졌으면 `postBlindedAt`이 있고, 관리자는 다시 보이기 API(`POST /api/admin/jobs/{id}/unblind`, `POST /api/admin/seeker-posts/{id}/unblind`)로 다시 보이게 한다. 다시 보이게 해도 신고 상태는 바뀌지 않는다 (REQUIREMENTS E-33).
@@ -559,7 +567,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 구직 글
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DUPLICATE | SEK-01 |
+| POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
 | GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
 | GET | /api/seeker-posts/mine | 회원 | `status?, page, size` | 200 `PageResponse<SeekerPostSummary>` (본인 구직 글, 모든 상태, 최신순) | | SEK-01 |
 | GET | /api/seeker-posts/{id} | 회원·관리자 | | 200 `SeekerPostDetail` | NOT_FOUND(없거나 아래 "구직 글 조회 가능 여부"를 통과하지 못함) | SEK-02 |
@@ -574,8 +582,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   2. 작성자 `member` FOR SHARE. ACTIVE가 아니면 409 INVALID_STATE.
   3. 공통코드 값 검사(`regionCode`, `workTypeCode`). 400 INVALID_INPUT.
   4. `availableDates`가 E-08(날짜 범위, 개수, 중복)을 어기면 400 INVALID_INPUT(field availableDates).
-  5. 작성자의 OPEN 구직 글을 FOR UPDATE로 읽는다. 진행 중이면 409 DUPLICATE이고 message는 "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요."다. 날짜가 모두 지났으면 CLOSED로 바꾼다(`closed_at`은 지금).
-  6. INSERT. UNIQUE(open_key) 위반(동시 등록)은 Service가 잡아 5단계와 같은 409 DUPLICATE로 바꾼다.
+  5. 작성자가 오늘 등록한 구직 글이 REQUIREMENTS 6절 "회원별 하루 등록 수" 이상이면 429 DAILY_LIMIT. 건수는 일반 SELECT로 센다.
+  6. 작성자의 OPEN 구직 글을 FOR UPDATE로 읽는다. 진행 중이면 409 DUPLICATE이고 message는 "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요."다. 날짜가 모두 지났으면 CLOSED로 바꾼다(`closed_at`은 지금).
+  7. INSERT. UNIQUE(open_key) 위반(동시 등록)은 Service가 잡아 6단계와 같은 409 DUPLICATE로 바꾼다.
 - 구직 글 수정 판정 순서(`PATCH /api/seeker-posts/{id}`). MVC 요청 검증(REQUIREMENTS 6절 형식·길이, NULL을 허용하지 않는 필드(`title`, `regionCode`, `desiredWage`, `availableDates`)의 `null`)은 이 순서보다 앞이다.
   1. 구직 글 FOR UPDATE. 없으면 404 NOT_FOUND.
   2. 작성자가 아니면 위 "구직 글 조회 가능 여부"로 보이는 글은 403 FORBIDDEN, 보이지 않는 글은 404 NOT_FOUND.
@@ -653,7 +662,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   7. 이미 담았으면 409 DUPLICATE, message "이미 담은 작업자예요.". INSERT에서 UNIQUE `(poster_id, worker_id)` 위반(동시 담기)도 같은 오류다.
   8. INSERT. 응답은 목록 항목과 같은 모양이다. 작업자에게 알림을 만들지 않는다.
 - 빼기(`DELETE`)는 `member`를 잠그지 않고 `(poster_id, worker_id)` 행의 id를 일반 SELECT로 찾아 그 id로 지운다. 행이 없거나 지운 행이 0이면 404 NOT_FOUND다. 작업자가 정지·탈퇴했거나 차단된 상태여도 뺄 수 있다.
-- 상태 확인(`GET.../state`)은 잠그지 않는다. 호출자가 이미 담았으면 `favorited` true이고, 아니면 `favorited` false이고 `eligible`은 담기 판정 3~6을 읽기만 해서 모두 통과하면 true다.
+- 상태 확인(`GET .../state`)은 잠그지 않는다. 호출자가 이미 담았으면 `favorited` true이고, 아니면 `favorited` false이고 `eligible`은 담기 판정 3~6을 읽기만 해서 모두 통과하면 true다.
 - 다시 부르기 제안 판정 순서(`POST /api/favorite-workers/{workerId}/offers`). 앞에서 걸린 오류 하나만 돌려준다. 잠금은 [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"의 다시 부르기 제안 보내기 행이다. "제안 보내기 판정 순서"에서 구직 글 단계 2·5·6이 빠지고 단계 4가 아래 4로 바뀐다. 나머지는 같은 판정이고 message의 "구직자"는 "작업자"로 읽는다.
   1. 요청 검증. "제안 보내기 판정 순서" 1과 같다.
   2. `favorite_worker` 일반 SELECT. 호출자가 그 작업자를 담지 않았으면 404 NOT_FOUND.
@@ -676,7 +685,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | PATCH | /api/members/me/notification-setting | 회원 | `pushEnabled: boolean` | 200 `NotificationSetting` | INVALID_INPUT(field pushEnabled) | NOT-03 |
 
 - 알림을 만드는 사건과 규칙은 REQUIREMENTS E-19다. 알림은 사건을 처리하는 서비스가 같은 트랜잭션에서 `NotificationService`로 만든다([ARCHITECTURE](ARCHITECTURE.md) "코드 구조" notification).
-- 종류(`type`) 표. `jobPostId`는 SEEKER_POST_BLINDED, SEEKER_POST_UNBLINDED, GRADE_UP, GRADE_DOWN에서만 null이고 나머지 종류는 모두 채운다.
+- 종류(`type`) 표. `jobPostId`는 SEEKER_POST_BLINDED, SEEKER_POST_UNBLINDED, SEEKER_POST_HIDDEN, GRADE_UP, GRADE_DOWN에서만 null이고 나머지 종류는 모두 채운다.
 
 | type | 사건 | 받는 회원 | applicationId |
 |---|---|---|---|
@@ -707,15 +716,16 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | JOB_UNBLINDED | 가려진 공고를 다시 보이게 함. 관리자(`POST /api/admin/jobs/{id}/unblind`)와 일 배치 RESTORE_BLINDED | 구인자 | null |
 | SEEKER_POST_BLINDED | 글 신고 접수로 구직 글이 임시로 가려짐 (REQUIREMENTS E-33) | 구직 글 작성자 | null |
 | SEEKER_POST_UNBLINDED | 가려진 구직 글을 다시 보이게 함. 관리자(`POST /api/admin/seeker-posts/{id}/unblind`)와 일 배치 RESTORE_BLINDED | 구직 글 작성자 | null |
+| SEEKER_POST_HIDDEN | 관리자 구직 글 내리기 (`POST /api/admin/seeker-posts/{id}/hide`) | 구직 글 작성자 | null |
 | GRADE_UP | 일 배치 GRADE가 등급을 올림 (REQUIREMENTS E-34) | 그 회원 | null |
 | GRADE_DOWN | 일 배치 GRADE가 등급을 내림 (REQUIREMENTS E-34) | 그 회원 | null |
 | WORK_REMINDER | 일 배치 REMIND_WORK. 작업일이 `targetDate + 2일`(오늘 기준 내일)인 날짜를 고른 ACCEPTED 지원마다. `dedupe_key`로 중복을 막는다 (REQUIREMENTS E-35) | 작업자 | 채움 |
 | WEATHER_ALERT | 일 배치 ALERT_WEATHER. 작업 시간대 예보가 기준값 이상인 작업일마다(REQUIREMENTS E-38). `dedupe_key`로 중복을 막는다 | 구인자와 그 작업일을 고른 ACCEPTED 지원의 작업자 | 작업자는 채움, 구인자는 null |
 
-- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 20개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
+- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 21개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
 - 푸시 구독과 수신 설정은 USER만 호출한다. 푸시 메시지의 본문은 `NotificationItem.message`와 같고 누르면 `/my/notifications`가 열린다. 구독 endpoint와 키는 응답에 돌려주지 않는다.
 - 받는 회원의 상태(정지·탈퇴)는 보지 않고 만든다.
-- 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의가 걸려 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 그 지원의 남은 근무일은 그대로다.
+- 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의가 걸려 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 구직 글을 내리면 작성자가 SEEKER_POST_HIDDEN을 받는다.
 
 ## 관리자
 권한은 모두 관리자. 일반회원이 호출하면 403 FORBIDDEN.
@@ -738,12 +748,12 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | PUT | /api/admin/members/{id}/grade | `gradeCode`, `reason`, `lockedUntil: date` | 200 `MemberAdminDetail` | INVALID_INPUT(field lockedUntil: 오늘 이하 또는 9999-12-31 뒤, REQUIREMENTS 6절 날짜 규칙 / field gradeCode: `grade_policy`에 없는 코드), INVALID_STATE(ADMIN 회원, 탈퇴 회원) | GRD-03, MEM-08 |
 
 - 관리자 API의 `reason`은 REQUIREMENTS 6절 처리 사유 규칙을 따른다.
-- 등급 지정(`PUT.../grade`)과 등급 기준 API는 grade 패키지(`GradeAdminController`)가 처리한다. 응답은 `MemberAdminDetail`이다. 등급 지정은 `grade_history`(MANUAL)와 `member_history`(GRADE)를 함께 남긴다. 등급 재산정 배치는 `member_history`를 남기지 않는다.
+- 등급 지정(`PUT .../grade`)과 등급 기준 API는 grade 패키지(`GradeAdminController`)가 처리한다. 응답은 `MemberAdminDetail`이다. 등급 지정은 `grade_history`(MANUAL)와 `member_history`(GRADE)를 함께 남긴다. 등급 재산정 배치는 `member_history`를 남기지 않는다.
 - 정지의 효과는 E-05, 탈퇴 처리의 조건과 효과는 MEM-05, E-12, E-15다.
 - 관리자 회원 등록(`POST /api/admin/members`)은 동의 필드를 받지 않고 두 동의 시각을 NULL로 둔다.
-- 임시 비밀번호 발급(`reset-password`): 서버가 임시 비밀번호를 만들어(형식은 [ARCHITECTURE](ARCHITECTURE.md) "설정값") BCrypt 해시로 `member.password`를 바꾸고 `credential_version`을 1 올린다. 커밋 뒤 그 회원의 로그인 실패와 현재 비밀번호 확인(비밀번호 변경·탈퇴) 실패를 모든 IP에서 지운다. `member_history`에 PASSWORD_RESET을 남긴다(changes는 NULL). 평문은 이 응답 본문에만 담고 로그·이력·예외 메시지에 넣지 않는다. 커밋 뒤 대상 회원의 세션을 모두 `SessionRegistry`로 만료한다. 정지(SUSPENDED) 회원에게도 발급할 수 있다. 잠금은 다른 관리자 처리와 같다([ARCHITECTURE](ARCHITECTURE.md) "동시성"의 `lockMixed`). 같은 UPDATE로 `password_reset_requested_at`을 NULL로 한다(요청이 없던 회원도 같다). 같은 UPDATE로 `password_change_required`를 TRUE, `temporary_password_expires_at`을 지금 + 24시간으로 한다. 그 회원은 로그인 뒤 비밀번호를 바꿔야 다른 API를 쓸 수 있다.
+- 임시 비밀번호 발급(`reset-password`): 서버가 임시 비밀번호를 만들어(형식은 [ARCHITECTURE](ARCHITECTURE.md) "설정값") BCrypt 해시로 `member.password`를 바꾸고 `credential_version`을 1 올린다. 커밋 뒤 그 회원의 로그인 실패와 현재 비밀번호 확인(비밀번호 변경·탈퇴) 실패를 모든 IP에서 지운다. `member_history`에 PASSWORD_RESET을 남긴다(changes는 NULL). 평문은 이 응답 본문에만 담고 로그·이력·예외 메시지에 넣지 않는다. 커밋 뒤 대상 회원의 세션을 모두 `SessionRegistry`로 만료한다. 만료가 실패했거나 발급과 겹친 로그인이 커밋 뒤에 세션을 만들었어도 그 세션은 옛 `credential_version`을 담아 다음 요청이 401 UNAUTHORIZED다. 정지(SUSPENDED) 회원에게도 발급할 수 있다. 잠금은 다른 관리자 처리와 같다([ARCHITECTURE](ARCHITECTURE.md) "동시성"의 `lockMixed`). 같은 UPDATE로 `password_reset_requested_at`을 NULL로 한다(요청이 없던 회원도 같다). 같은 UPDATE로 `password_change_required`를 TRUE, `temporary_password_expires_at`을 지금 + 24시간으로 한다. 그 회원은 로그인 뒤 비밀번호를 바꿔야 다른 API를 쓸 수 있다.
 - 재설정 요청(`POST /api/auth/password-reset-request`): CSRF 토큰이 필요한 비로그인 요청이다(위 "인증"). 이메일을 정규화해 status ACTIVE 또는 SUSPENDED인 USER 한 행만 `password_reset_requested_at`을 지금 시각으로 UPDATE한다. 이미 있으면 덮어쓴다. 일치하는 행이 없으면(없는 이메일, ADMIN, 탈퇴 회원) 아무것도 바꾸지 않는다. 두 경우 모두 204다. 이메일로 찾은 회원 한 행을 FOR UPDATE로 잠그고 다시 읽은 값으로 대상인지 확인한 뒤 id로 UPDATE한다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). 메일을 보내지 않고 요청 수를 제한하지 않는다.
-- 요청 무시(`DELETE.../password-reset-request`): `lockMixed`(대상 FOR UPDATE, 관리자 FOR SHARE) 뒤 `password_reset_requested_at`이 NULL이면 409 INVALID_STATE다. 아니면 NULL로 바꾸고 `member_history`에 RESET_DISMISS와 reason을 남긴다(changes는 NULL). 없는 회원은 404, 사유가 없으면 400 INVALID_INPUT(field reason)이다.
+- 요청 무시(`DELETE .../password-reset-request`): `lockMixed`(대상 FOR UPDATE, 관리자 FOR SHARE) 뒤 `password_reset_requested_at`이 NULL이면 409 INVALID_STATE다. 아니면 NULL로 바꾸고 `member_history`에 RESET_DISMISS와 reason을 남긴다(changes는 NULL). 없는 회원은 404, 사유가 없으면 400 INVALID_INPUT(field reason)이다.
 - 탈퇴 처리(`withdraw`, 본인 탈퇴 포함)는 비식별 처리와 같은 UPDATE에서 `password_reset_requested_at`을 NULL로 한다.
 - 상세의 `activity` 필드는 "공통 DTO"의 `MemberAdminDetail` 정의를 따른다. 최근 90일과 평균 평점의 기준은 REQUIREMENTS 3절 산정 기준이다.
 
@@ -762,9 +772,9 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/admin/codes/{groupCode} | `code`, `codeName`, `sortOrder` (검증은 REQUIREMENTS 6절) | 201 `CodeItem` | DUPLICATE(field code), INVALID_STATE(REPORT_REASON 그룹) | ADM-01 |
 | PATCH | /api/admin/codes/{groupCode}/{code} | `codeName?, sortOrder?, useYn?: Y\|N` | 200 `CodeItem` | INVALID_STATE(REPORT_REASON 그룹) | ADM-01 |
 
-공고 내리기는 처리 관리자 `member` FOR SHARE → `job_post` FOR UPDATE 순서로 잠그고 이어서 공고 취소와 같은 순서를 따른다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). `hidden_reason`, `hidden_by`, `hidden_at`을 채우고 공고 취소와 같은 `JobCanceledEvent`(사유는 내린 사유)를 발행한다. 그래서 APPLIED·ACCEPTED 지원 취소와 근무·정산 처리(E-16), OFFERED 제안의 SYSTEM 취소(E-26), 지원 작업자의 JOB_CANCELED 알림이 공고 취소와 같다. 구인자에게는 JOB_HIDDEN을 보낸다. 지원에 복사되는 취소 사유는 내린 사유다.
+공고 내리기는 `job_post` FOR UPDATE → 처리 관리자 `member` FOR SHARE 순서로 잠그고 이어서 공고 취소와 같은 순서를 따른다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). `hidden_reason`, `hidden_by`, `hidden_at`을 채우고 공고 취소와 같은 `JobCanceledEvent`(사유는 내린 사유)를 발행한다. 그래서 APPLIED·ACCEPTED 지원 취소와 근무·정산 처리(E-16), OFFERED 제안의 SYSTEM 취소(E-26), 지원 작업자의 JOB_CANCELED 알림이 공고 취소와 같다. 구인자에게는 JOB_HIDDEN을 보낸다. 지원에 복사되는 취소 사유는 내린 사유다. 공고 취소와 달리 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있어도 409가 아니다. 그 ACCEPTED 지원은 취소하지 않고 근무도 그대로 두며 JOB_CANCELED도 보내지 않는다. 출근 처리, 이의 판정, 자동 출근이 원래대로 끝낸다(REQUIREMENTS E-21).
 
-구직 글 내리기는 처리 관리자 `member` FOR SHARE → 구직 글 FOR UPDATE 순서로 잠근다(`hidden_by` FK, [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). 그 글로 보낸 제안은 그대로 둔다(REQUIREMENTS E-26). 관리자의 구직 글 상세는 `GET /api/seeker-posts/{id}`로 본다.
+구직 글 내리기는 처리 관리자 `member` FOR SHARE → 구직 글 FOR UPDATE 순서로 잠근다(`hidden_by` FK, [ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). 그 글로 보낸 제안은 그대로 둔다(REQUIREMENTS E-26). 작성자에게 SEEKER_POST_HIDDEN을 보낸다. 관리자의 구직 글 상세는 `GET /api/seeker-posts/{id}`로 본다.
 
 다시 보이기(unblind, REQUIREMENTS E-33)는 글 행만 FOR UPDATE로 잠근다. 관리자 `member`는 잠그지 않는다(다시 보이게 한 관리자 id를 저장하지 않는다). `blinded_at`이 NULL이거나 글이 HIDDEN이면 409 INVALID_STATE다. 통과하면 `blinded_at`을 NULL로, `blind_cleared_at`을 처리 시각으로 바꾸고 작성자에게 JOB_UNBLINDED·SEEKER_POST_UNBLINDED를 보낸다. 신고의 상태는 바꾸지 않는다. 가려진 글을 내리는 것은 기존 내리기 API 그대로다(`blinded_at`은 남는다). `blinded=true` 목록은 `blinded_at`이 있고 HIDDEN이 아닌 글만 가린 시각 오름차순(오래 기다린 글 먼저, 같으면 id 오름차순)으로 돌려주고 `status`·`keyword` 조건과 AND다. `blinded`가 없거나 false면 조건을 쓰지 않는다.
 
@@ -835,11 +845,11 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ### 외부 알림 발송 현황
 | 메서드 | 경로 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|
-| GET | /api/admin/push-outbox/summary | | 200 `OutboxSummary` | | NOT-05 |
+| GET | /api/admin/push-outbox/summary | | 200 `OutboxSummary`. `send_after`가 지금부터 7일 전 이후인 행만 센다 | | NOT-05 |
 | GET | /api/admin/push-outbox | `status?: PENDING\|SENT\|SKIPPED\|FAILED, page, size` | 200 `PageResponse<OutboxItem>` (`id` 내림차순). `status`가 없으면 FAILED만이 아니라 전체다 | INVALID_INPUT(field status) | NOT-05 |
 | POST | /api/admin/push-outbox/{id}/retry | 본문 없음 | 200 `OutboxItem` (PENDING, `attemptCount` 0, `nextAttemptAt` 지금, `lastError` null) | NOT_FOUND, INVALID_STATE(FAILED가 아님) | NOT-05 |
 
-- 다시 보내기는 행 하나를 `UPDATE... WHERE id = ? AND status = 'FAILED'`로 바꾼다. 영향 행이 0이면 행이 있는지 읽어 NOT_FOUND와 INVALID_STATE를 가른다. 발송 자체는 발송기가 다음 주기에 한다(REQUIREMENTS E-35).
+- 다시 보내기는 행 하나를 `UPDATE ... WHERE id = ? AND status = 'FAILED'`로 바꾼다. 영향 행이 0이면 행이 있는지 읽어 NOT_FOUND와 INVALID_STATE를 가른다. 발송 자체는 발송기가 다음 주기에 한다(REQUIREMENTS E-35).
 
 ## 상태 변경 규칙
 상태 값과 전이(가능한 현재 상태, 주체, 조건)는 REQUIREMENTS 4절이 원본이다. 이 문서는 각 엔드포인트의 오류 칸에 전이 실패 응답만 적는다.
@@ -875,6 +885,12 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 { "code": "INVALID_INPUT", "message": "입력값이 올바르지 않습니다.",
   "fieldErrors": [{ "field": "workDates", "message": "작업일 범위를 벗어났습니다. 등록 가능한 날짜를 다시 고르세요." }] }
 ```
+
+공고 등록 요청 키 (REQUIREMENTS 6절 "공고 등록 요청 키")
+본문의 MVC 요청 검증(필수·길이·형식, 400 INVALID_INPUT)은 이 판정보다 먼저다. 이미 처리한 키라도 본문이 요청 검증에 걸리면 400이다.
+1. 헤더 `Idempotency-Key`가 없으면 아래를 건너뛰고 보통 등록이다. 있으면 영문자·숫자·`-` 1~64자가 아닐 때 400 INVALID_INPUT, field `Idempotency-Key`, 메시지 "요청 키 형식이 올바르지 않습니다. 화면을 새로 고친 뒤 다시 등록하세요."이다.
+2. 같은 회원의 같은 키(대소문자를 가린다) 공고를 일반 SELECT로 찾고, 있으면 서비스 검증(작업일, 공통코드)·회원 잠금·하루 한도 없이 그 공고를 지금 상태(사진 포함, 작성자가 보는 상세)로 201 `JobDetail`로 돌려준다. 찾은 뒤 상세나 작업일을 읽기 전에 그 공고가 지워졌으면 없는 것과 같다.
+3. 없으면 보통 등록 순서대로 판정하고 키를 담아 INSERT한다. 같은 키의 다른 요청이 먼저 INSERT했으면 이 INSERT는 그 요청이 끝날 때까지 기다린다. 그 요청이 커밋하면 유일 인덱스에서 실패하고, 이 요청은 먼저 생긴 공고를 201로 돌려준다. 그 요청이 롤백하면 이 요청이 공고를 만든다. 하루 한도가 한 건 남은 회원의 같은 키 요청 둘이 모두 2를 지나면, 늦게 건수를 센 쪽은 429 DAILY_LIMIT일 수 있다(공고는 하나다). 유일 인덱스에서 실패한 뒤 먼저 생긴 공고가 그새 지워졌으면 500 INTERNAL_ERROR다.
 
 ### 공고 검색 `GET /api/jobs?regionCode=47&cropCode=FRUIT&dateFrom=2026-12-10&minWage=100000&sort=wageDesc&page=0&size=20`
 ```json

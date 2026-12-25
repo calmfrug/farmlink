@@ -85,6 +85,10 @@
     UPDATE member SET otp_last_step = #{step} WHERE id = #{id}
   </update>
 
+  <update id="updateOtpSecret">
+    UPDATE member SET otp_secret = #{secret} WHERE id = #{id}
+  </update>
+
   <select id="lockRowForUpdate" resultType="com.farmlink.member.domain.MemberLock">
     SELECT id, member_type, status FROM member WHERE id = #{id} FOR UPDATE
   </select>

@@ -1,5 +1,7 @@
 import { useId, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
+import { renderSVG } from 'uqr';
+import { AspectRatio } from '@astryxdesign/core/AspectRatio';
 import { Link } from '@astryxdesign/core/Link';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
@@ -19,10 +21,15 @@ import { homePath } from '../../routes/safeNext';
 
 const INTRO =
   '관리자는 로그인할 때 인증 앱의 6자리 번호도 입력해요. 인증 앱에 아래 설정 키를 추가한 뒤 앱에 표시된 번호를 입력해 주세요.';
+const QR_HINT = '인증 앱으로 찍으면 설정 키를 입력하지 않아도 돼요.';
 const RULES: Rules<OtpConfirmRequest> = { code: [otpRule] };
 
 function grouped(secret: string): string {
   return secret.replace(/(.{4})(?=.)/g, '$1 ');
+}
+
+function qrImage(uri: string): string {
+  return `data:image/svg+xml,${encodeURIComponent(renderSVG(uri, { border: 4 }))}`;
 }
 
 export function OtpSetupPage() {
@@ -60,6 +67,13 @@ export function OtpSetupPage() {
             <QueryArea query={setup} rows={2}>
               {(data) => (
                 <VStack gap={2}>
+                  <Text weight="bold">QR 코드</Text>
+                  <Text color="secondary">{QR_HINT}</Text>
+                  <VStack width="50%">
+                    <AspectRatio ratio={1} fit="contain">
+                      <img src={qrImage(data.otpauthUri ?? '')} alt="인증 앱 등록 QR 코드" />
+                    </AspectRatio>
+                  </VStack>
                   <Text weight="bold">설정 키</Text>
                   <Text>{grouped(data.secret ?? '')}</Text>
                   <Link href={data.otpauthUri ?? ''}>인증 앱에서 열기</Link>

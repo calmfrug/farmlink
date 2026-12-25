@@ -76,7 +76,7 @@ public class PhoneCipher {
       System.arraycopy(sealed, 0, combined, iv.length, sealed.length);
       return activePrefix() + Base64.getEncoder().encodeToString(combined);
     } catch (GeneralSecurityException e) {
-      throw new IllegalStateException("전화번호를 암호화하지 못했습니다.");
+      throw new IllegalStateException("값을 암호화하지 못했습니다.");
     }
   }
 
@@ -89,26 +89,26 @@ public class PhoneCipher {
     }
     Matcher matcher = STORED.matcher(stored);
     if (!matcher.matches()) {
-      throw new IllegalStateException("전화번호 암호문 형식이 올바르지 않습니다.");
+      throw new IllegalStateException("암호문 형식이 올바르지 않습니다.");
     }
     int version;
     try {
       version = Integer.parseInt(matcher.group(1));
     } catch (NumberFormatException e) {
-      throw new IllegalStateException("전화번호 암호문 형식이 올바르지 않습니다.");
+      throw new IllegalStateException("암호문 형식이 올바르지 않습니다.");
     }
     SecretKeySpec key = keys.get(version);
     if (key == null) {
-      throw new IllegalStateException("전화번호 암호문의 키 버전을 찾을 수 없습니다.");
+      throw new IllegalStateException("암호문의 키 버전을 찾을 수 없습니다.");
     }
     byte[] combined;
     try {
       combined = Base64.getDecoder().decode(matcher.group(2));
     } catch (IllegalArgumentException e) {
-      throw new IllegalStateException("전화번호 암호문 형식이 올바르지 않습니다.");
+      throw new IllegalStateException("암호문 형식이 올바르지 않습니다.");
     }
     if (combined.length < IV_BYTES + TAG_BYTES) {
-      throw new IllegalStateException("전화번호 암호문 형식이 올바르지 않습니다.");
+      throw new IllegalStateException("암호문 형식이 올바르지 않습니다.");
     }
     try {
       Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
@@ -116,7 +116,7 @@ public class PhoneCipher {
       byte[] plain = cipher.doFinal(combined, IV_BYTES, combined.length - IV_BYTES);
       return new String(plain, StandardCharsets.UTF_8);
     } catch (GeneralSecurityException e) {
-      throw new IllegalStateException("전화번호를 복호화하지 못했습니다.");
+      throw new IllegalStateException("값을 복호화하지 못했습니다.");
     }
   }
 

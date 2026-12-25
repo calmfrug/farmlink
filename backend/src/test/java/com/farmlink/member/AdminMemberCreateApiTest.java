@@ -5,6 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -84,13 +85,41 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-07] ADMIN으로 등록한 계정으로 로그인해 GET /api/admin/members를 호출하면 200이다")
+  @DisplayName("[MEM-07] ADMIN으로 등록한 계정은 비밀번호를 바꾸기 전에는 GET /api/admin/members가 403이고, 바꾸면 200이다")
   void createdAdminCanUseAdminApi() throws Exception {
     create(body("memberType", "ADMIN")).andExpect(status().isCreated());
 
     MockHttpSession created = login("new@farm.com", "farm5678");
+    mockMvc
+        .perform(get("/api/admin/members").session(created))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    changePassword(created, "farm5678", "newfarm1234");
 
     mockMvc.perform(get("/api/admin/members").session(created)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-07] 관리자가 정한 비밀번호로 로그인하면 passwordChangeRequired가 true이고, 바꾸기 전에는 다른 요청이 403 PASSWORD_CHANGE_REQUIRED이며 바꾸면 같은 세션으로 쓴다")
+  void createdMemberMustChangePassword() throws Exception {
+    create(body()).andExpect(status().isCreated());
+    assertThat(column("temporary_password_expires_at", Object.class)).isNull();
+
+    MockHttpSession created = login("new@farm.com", "farm5678");
+
+    mockMvc
+        .perform(get("/api/members/me").session(created))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.passwordChangeRequired").value(true));
+    mockMvc
+        .perform(get("/api/notifications/unread-count").session(created))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    changePassword(created, "farm5678", "newfarm1234");
+    mockMvc
+        .perform(get("/api/notifications/unread-count").session(created))
+        .andExpect(status().isOk());
   }
 
   @Test
@@ -394,6 +423,18 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
 
   private int historyCount() {
     return jdbc.queryForObject("SELECT COUNT(*) FROM member_history", Integer.class);
+  }
+
+  private void changePassword(MockHttpSession session, String current, String next)
+      throws Exception {
+    mockMvc
+        .perform(
+            withToken(patch("/api/members/me/password"))
+                .session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next)))
+        .andExpect(status().isNoContent());
   }
 
   private MockHttpSession login(String email, String password) throws Exception {

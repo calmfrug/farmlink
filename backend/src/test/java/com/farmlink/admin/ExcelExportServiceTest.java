@@ -53,7 +53,7 @@ class ExcelExportServiceTest {
     MemberAdminDetail member =
         new MemberAdminDetail(
             1L, null, null, null, null, null, null, null, null, null, null, null, null, null, null,
-            null, 0, null, null);
+            null, 0, null, 0, null, null);
     when(memberAdminService.searchAll(any(), eq(MAX_ROWS + 1)))
         .thenReturn(Collections.nCopies(MAX_ROWS + 1, member));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -125,6 +125,8 @@ class ExcelExportServiceTest {
             null,
             0,
             null,
+            0,
+            null,
             null);
     when(memberAdminService.searchAll(any(), eq(MAX_ROWS + 1))).thenReturn(List.of(member));
     ByteArrayOutputStream out = new ByteArrayOutputStream();
@@ -164,6 +166,8 @@ class ExcelExportServiceTest {
             null,
             null,
             null,
+            null,
+            0,
             null,
             0,
             null,

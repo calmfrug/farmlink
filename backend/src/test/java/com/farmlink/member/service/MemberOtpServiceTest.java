@@ -20,6 +20,7 @@ import com.farmlink.member.domain.Totp;
 import com.farmlink.member.domain.TotpCodes;
 import com.farmlink.member.dto.OtpSetup;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.support.OtpSecrets;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
@@ -40,7 +41,8 @@ class MemberOtpServiceTest {
   private static final byte[] SECRET = "12345678901234567890".getBytes(StandardCharsets.US_ASCII);
 
   private final MemberMapper mapper = mock(MemberMapper.class);
-  private final MemberOtpService service = new MemberOtpService(mapper, FIXED);
+  private final OtpSecretCipher cipher = OtpSecrets.cipher();
+  private final MemberOtpService service = new MemberOtpService(mapper, cipher, FIXED);
 
   @BeforeEach
   void lockActiveAdmin() {
@@ -77,9 +79,10 @@ class MemberOtpServiceTest {
     ArgumentCaptor<byte[]> secret = ArgumentCaptor.forClass(byte[].class);
     verify(mapper).lockRowForUpdate(ID);
     verify(mapper).updateOtpPendingSecret(eq(ID), secret.capture(), eq(NOW));
-    assertThat(secret.getValue()).hasSize(Totp.SECRET_BYTES);
-    assertThat(setup.secret()).isEqualTo(Totp.base32(secret.getValue()));
-    assertThat(setup.otpauthUri()).isEqualTo(Totp.otpauthUri(EMAIL, secret.getValue()));
+    byte[] plain = cipher.decrypt(secret.getValue());
+    assertThat(plain).hasSize(Totp.SECRET_BYTES).isNotEqualTo(secret.getValue());
+    assertThat(setup.secret()).isEqualTo(Totp.base32(plain));
+    assertThat(setup.otpauthUri()).isEqualTo(Totp.otpauthUri(EMAIL, plain));
   }
 
   @Test
@@ -91,8 +94,9 @@ class MemberOtpServiceTest {
 
     ArgumentCaptor<byte[]> secret = ArgumentCaptor.forClass(byte[].class);
     verify(mapper).updateOtpPendingSecret(eq(ID), secret.capture(), eq(NOW));
-    assertThat(secret.getValue()).isNotEqualTo(SECRET).hasSize(Totp.SECRET_BYTES);
-    assertThat(setup.secret()).isEqualTo(Totp.base32(secret.getValue()));
+    byte[] plain = cipher.decrypt(secret.getValue());
+    assertThat(plain).isNotEqualTo(SECRET).hasSize(Totp.SECRET_BYTES);
+    assertThat(setup.secret()).isEqualTo(Totp.base32(plain));
   }
 
   @Test
@@ -120,6 +124,25 @@ class MemberOtpServiceTest {
 
     verify(mapper).lockRowForUpdate(ID);
     verify(mapper).confirmOtp(ID, INSTANT.getEpochSecond() / 30, NOW);
+  }
+
+  @Test
+  @DisplayName("[MEM-13] 옛 키로 암호화한 등록 중 비밀값을 확인하면 지금 키로 다시 써서 등록하고, 지금 키의 비밀값은 다시 쓰지 않는다")
+  void confirmReencryptsSecretOfOldKey() {
+    String code = TotpCodes.at(SECRET, INSTANT.getEpochSecond());
+    when(mapper.findOtp(ID))
+        .thenReturn(new MemberOtp(ID, EMAIL, null, cipher.encrypt(SECRET), null));
+    service.confirm(ID, code);
+    verify(mapper, never()).updateOtpSecret(any(), any());
+
+    when(mapper.findOtp(ID))
+        .thenReturn(new MemberOtp(ID, EMAIL, null, OtpSecrets.cipher(2).encrypt(SECRET), null));
+    service.confirm(ID, code);
+
+    ArgumentCaptor<byte[]> written = ArgumentCaptor.forClass(byte[].class);
+    verify(mapper).updateOtpSecret(eq(ID), written.capture());
+    assertThat(cipher.needsReencrypt(written.getValue())).isFalse();
+    assertThat(cipher.decrypt(written.getValue())).isEqualTo(SECRET);
   }
 
   @Test

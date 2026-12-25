@@ -376,6 +376,7 @@ public class MemberAdminService {
               me.passwordChangeRequired(),
               me.otpSetupRequired());
     }
+    PasswordAttemptLimiter.LockStatus otpLock = attemptLimiter.otpStatus(member.getId());
     return MemberAdminDetail.of(
         me,
         toOffset(member.getWithdrawnAt()),
@@ -384,6 +385,8 @@ public class MemberAdminService {
         toOffset(member.getPrivacyAgreedAt()),
         loginLock.failCount(),
         toOffset(loginLock.lockedUntil()),
+        otpLock.failCount(),
+        toOffset(otpLock.lockedUntil()),
         activity);
   }
 

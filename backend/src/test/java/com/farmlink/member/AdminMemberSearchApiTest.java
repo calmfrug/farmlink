@@ -354,6 +354,34 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName(
+      "[MEM-13] 인증번호를 틀린 관리자를 상세 조회하면 otpFailCount가 있고, 5회 틀려 잠기면 0과 otpLockedUntil이며 로그인 잠금 값은 그대로다")
+  void detailOfOtpLockedAdmin() throws Exception {
+    long id = member("ops@farm.com", "운영담당", "ADMIN", "ACTIVE", null);
+    String subject = String.valueOf(id);
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES - 1; i++) {
+      attemptLimiter.record(Kind.OTP, subject, null, false);
+    }
+
+    mockMvc
+        .perform(get(LIST + "/" + id).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.otpFailCount").value(PasswordAttempts.MAX_FAILURES - 1))
+        .andExpect(jsonPath("$.otpLockedUntil").value(nullValue()));
+
+    attemptLimiter.record(Kind.OTP, subject, null, false);
+
+    mockMvc
+        .perform(get(LIST + "/" + id).session(admin))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.otpFailCount").value(0))
+        .andExpect(jsonPath("$.otpLockedUntil").isNotEmpty())
+        .andExpect(jsonPath("$.loginFailCount").value(0))
+        .andExpect(jsonPath("$.loginLockedUntil").value(nullValue()));
+    attemptLimiter.clear("ops@farm.com", id);
+  }
+
+  @Test
   @DisplayName("[MEM-06] USER 회원을 상세 조회하면 MemberMe 필드와 관리자 필드, 모두 0인 activity가 온다")
   void detailOfUser() throws Exception {
     long id = member("kim@farm.com", "김농부", "USER", "ACTIVE", "SPROUT");

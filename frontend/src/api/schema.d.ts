@@ -2255,6 +2255,10 @@ export interface components {
             /** @enum {string} */
             memberType?: "USER" | "ADMIN";
             name?: string;
+            /** Format: int32 */
+            otpFailCount?: number;
+            /** Format: date-time */
+            otpLockedUntil?: string;
             /** Format: date-time */
             passwordResetRequestedAt?: string;
             phone?: string;

@@ -54,7 +54,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 | `DB_USERNAME`, `DB_PASSWORD` | 앱 전용 DB 계정. root를 쓰지 않는다 | 비밀번호만 예 |
 | `MYSQL_ROOT_PASSWORD` | MySQL root 비밀번호 | 예 |
 | `ADMIN_EMAIL`, `ADMIN_PASSWORD` | 관리자가 없을 때 기동하면 만드는 관리자 계정. 관리자가 있으면 비워도 뜬다. 첫 로그인에서 비밀번호를 바꾼 뒤 `deploy/prod.env`에서 `ADMIN_PASSWORD` 값을 지운다 | 비밀번호만 예 |
-| `PRIVACY_ENCRYPTION_KEYS` | 전화번호 암호화 키. `1=<openssl rand -base64 32의 값>` | 예 |
+| `PRIVACY_ENCRYPTION_KEYS` | 전화번호와 관리자 인증 앱 비밀값의 암호화 키. `1=<openssl rand -base64 32의 값>` | 예 |
 | `PRIVACY_ACTIVE_KEY_VERSION` | 새로 암호화할 때 쓰는 키 버전. 처음은 `1` | 아니오 |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` | 웹 푸시 키 쌍과 연락처(`mailto:` 주소). 비우면 푸시를 보내지 않는다 | 비밀 키만 예 |
 | `KMA_SERVICE_KEY` | 기상청 단기예보 서비스 키. 비우면 예보를 받지 않는다 | 예 |
@@ -151,6 +151,23 @@ SQL
 마지막 줄이 1이면 지운 것이다. 0이면 이메일이 틀렸거나 관리자가 아니다. 그 관리자의 기존 로그인은 모두 끝난다. 다음 로그인은 인증번호 없이 되고, 바로 새 인증 앱을 등록하는 화면으로 간다.
 
 등록하지 않은 관리자는 비밀번호만으로 로그인해 등록할 수 있다. 비밀번호가 샜을 수 있으면 위 SQL을 돌린 직후 그 관리자가 바로 로그인해 등록을 마치고, 이어서 비밀번호를 바꾼다. 등록 화면에서는 비밀번호를 바꿀 수 없다. 등록이 계속 실패하거나 모르는 등록이 생겼으면 누군가 먼저 등록하고 있는 것이다. 그때는 서버를 바깥에서 막은 뒤(방화벽 등) 같은 순서를 밟는다.
+
+## 암호화 키 교체
+1. `deploy/prod.env`의 `PRIVACY_ENCRYPTION_KEYS`에 새 키를 쉼표로 더하고(`1=...,2=...`) `PRIVACY_ACTIVE_KEY_VERSION`을 새 버전으로 바꾼 뒤 `dc up -d --no-build --wait`로 다시 띄운다.
+2. 일 배치가 전화번호를 새 키로 옮긴다. 관리자 인증 앱의 비밀값은 그 관리자가 다음에 로그인할 때 옮겨진다.
+3. 아래 세 수가 모두 0이면 옛 키를 목록에서 뺀다. `v2:`는 새 버전이다. 0이 아닌 채 빼면 그 전화번호를 읽지 못하고 그 관리자가 로그인하지 못한다. 세 번째 수가 줄지 않으면 오래 로그인하지 않은 관리자다. 로그인하게 하거나 "관리자 인증 앱 분실"의 SQL로 등록을 지운다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
+SELECT COUNT(*) FROM member WHERE phone NOT LIKE 'v2:%';
+SELECT COUNT(*) FROM member_history
+WHERE JSON_VALUE(changes, '$.phone.before') NOT LIKE 'v2:%'
+   OR JSON_VALUE(changes, '$.phone.after') NOT LIKE 'v2:%';
+SELECT COUNT(*) FROM member WHERE otp_secret NOT LIKE 'v2:%';
+SQL
+```
+
+옛 키를 뺄 때 인증 앱을 등록하던 관리자는 확인이 500으로 실패한다. 등록 화면을 새로 열면 새 키로 다시 시작한다.
 
 ## 백업과 복구
 DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으면 백업으로만 되살릴 수 있다. 백업에는 이름과 이메일이 들어 있으므로 저장소에 올리지 않고 접근을 제한한다. 암호화 키는 백업에 넣지 않는다.
