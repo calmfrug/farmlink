@@ -235,7 +235,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 |---|---|
 | PK `(job_post_id, work_date)` | 공고 상세의 작업일 목록과 날짜별 수락 인원, 수락·제안의 날짜별 자리 확인, 모든 날짜가 찼는지 확인(공고의 작업일 수만큼의 행) |
 
-수정(E-04)으로 작업일을 바꿀 수 있는 공고는 수락 상태(ACCEPTED, COMPLETED, NO_SHOW) 지원이 없어 `accepted_count`가 모두 0이다(ACCEPTED와 OFFERED는 진행 중 지원 규칙이, COMPLETED·NO_SHOW는 작업일 수정 금지 규칙이 막는다). 서비스는 작업일 행을 지우고 다시 넣으며 0으로 시작한다.
+수정(E-04)으로 작업일을 바꿀 수 있는 공고는 수락 상태(ACCEPTED, COMPLETED, NO_SHOW) 지원이 없어 `accepted_count`가 모두 0이다(ACCEPTED와 OFFERED는 진행 중 지원 규칙이, COMPLETED·NO_SHOW는 작업일 수정 금지 규칙이 막는다). 취소된 지원의 근무(출근이나 노쇼로 처리한 날)가 남은 공고도 작업일을 바꾸지 못해, 근무와 정산이 공고에 없는 날짜를 가리키지 않는다. 서비스는 작업일 행을 지우고 다시 넣으며 0으로 시작한다.
 
 ## job_post_file — 첨부
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
@@ -339,7 +339,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(worker_id, work_date)` | 같은 날 두 곳에서 일할 수 없음(APP-03). 작업자별 최근 90일 노쇼 날수 |
-| `(application_id, work_date)` | 지원의 근무 목록, 완료 판정, 취소 시 남은 근무 처리 |
+| `(application_id, work_date)` | 지원의 근무 목록, 완료 판정, 취소 시 남은 근무 처리, 작업일 수정 가드의 근무 유무(E-04) |
 | `(attendance, work_date)` | 자동 출근 배치 대상 (E-01) |
 
 자동 출근(E-01)과 취소 시 SYSTEM 출근(E-16), 이의 인정(ADMIN, E-21)으로 ATTENDED가 된 날은 정산과 완료 판정에서 구인자가 체크한 것과 똑같이 출근으로 센다.

@@ -409,7 +409,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   1. `job_post` FOR UPDATE와 당사자 권한 판정("지원 · 근무" 규칙). 404 NOT_FOUND 또는 403 FORBIDDEN.
   2. 빈 본문이면 400 INVALID_INPUT(E-04).
   3. 수정할 수 없는 상태(E-04)면 409 INVALID_STATE.
-  4. 진행 중 지원이 있는데 제한 항목(위 "수정" 항목)을 요청에 넣었으면 409 INVALID_STATE. 그다음 완료(COMPLETED)나 노쇼(NO_SHOW) 지원이 있는 공고인데 요청에 `workDates`가 있으면 409 INVALID_STATE(E-04). 그다음 요청의 `headcount`가 어느 작업일의 수락 인원보다 작으면 409 INVALID_STATE(E-04).
+  4. 진행 중 지원이 있는데 제한 항목(위 "수정" 항목)을 요청에 넣었으면 409 INVALID_STATE. 그다음 완료(COMPLETED)나 노쇼(NO_SHOW) 지원이 있거나 취소된 지원의 근무가 남은 공고인데 요청에 `workDates`가 있으면 409 INVALID_STATE(E-04). 그다음 요청의 `headcount`가 어느 작업일의 수락 인원보다 작으면 409 INVALID_STATE(E-04).
   5. 요청의 `workDates`가 E-08(날짜 범위, 개수, 중복)을 어기면 400 INVALID_INPUT(field workDates). 다음으로 요청에 `latitude`·`longitude` 중 하나만 있으면 400 INVALID_INPUT(field는 없는 쪽, E-30). 그다음 요청의 공통코드 필드가 없거나 비활성이면 400 INVALID_INPUT(field는 그 필드, "공통" 공통코드 값 검사).
 - 삭제는 E-13, 취소는 JOB-05와 E-16을 따른다.
 - 사진 삭제 판정 순서: `job_post` FOR UPDATE와 "지원 · 근무"의 당사자 권한 판정을 먼저 한다. 그다음 `fileId`가 없거나 그 공고의 파일이 아니면 404 NOT_FOUND다. 그 뒤 표의 INVALID_STATE, INVALID_INPUT 순서다.

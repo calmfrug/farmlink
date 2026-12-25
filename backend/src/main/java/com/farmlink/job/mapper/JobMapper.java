@@ -151,7 +151,7 @@ public interface JobMapper {
 
   List<Long> findExpiredBlindIds(@Param("before") LocalDateTime before);
 
-  boolean existsFinishedApplication(@Param("jobPostId") Long jobPostId);
+  boolean existsWorkedApplication(@Param("jobPostId") Long jobPostId);
 
   int findMaxAcceptedCount(@Param("jobPostId") Long jobPostId);
 

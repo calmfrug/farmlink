@@ -672,7 +672,7 @@ public class JobService {
     }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     requireEditable(post.getStatus(), jobId, request.touchesRestricted());
-    if (!request.workDates().isAbsent() && mapper.existsFinishedApplication(jobId)) {
+    if (!request.workDates().isAbsent() && mapper.existsWorkedApplication(jobId)) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
     if (request.headcount().isValue()

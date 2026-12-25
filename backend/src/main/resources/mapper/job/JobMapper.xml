@@ -552,10 +552,12 @@
     ORDER BY job_post_id
   </select>
 
-  <select id="existsFinishedApplication" resultType="boolean">
+  <select id="existsWorkedApplication" resultType="boolean">
     SELECT EXISTS (
-      SELECT 1 FROM job_application
-      WHERE job_post_id = #{jobPostId} AND status IN ('COMPLETED', 'NO_SHOW'))
+      SELECT 1 FROM job_application a
+      WHERE a.job_post_id = #{jobPostId}
+        AND (a.status IN ('COMPLETED', 'NO_SHOW')
+          OR EXISTS (SELECT 1 FROM work_schedule s WHERE s.application_id = a.id)))
   </select>
 
   <select id="findMaxAcceptedCount" resultType="int">
