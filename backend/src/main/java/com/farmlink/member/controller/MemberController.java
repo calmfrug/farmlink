@@ -69,7 +69,8 @@ public class MemberController {
       @Valid @RequestBody ChangePasswordRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    int credentialVersion = accountService.changePassword(login.id(), request);
+    int credentialVersion =
+        accountService.changePassword(login.id(), request, ClientIp.of(httpRequest));
     String keptSessionId =
         loginSessionHandler.refresh(
             new LoginMember(login.id(), login.memberType(), credentialVersion),

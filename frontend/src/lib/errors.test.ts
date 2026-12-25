@@ -57,6 +57,12 @@ const TABLE: [number, ErrorCode, string, ErrorDisplay][] = [
     'field',
   ],
   [423, 'LOGIN_LOCKED', '로그인 실패가 많아 잠겼어요. 10분 뒤 다시 시도해 주세요.', 'form'],
+  [
+    423,
+    'PASSWORD_LOCKED',
+    '현재 비밀번호를 여러 번 틀려 잠겼어요. 10분 뒤 다시 시도해 주세요.',
+    'form',
+  ],
   [429, 'DAILY_LIMIT', '오늘 올릴 수 있는 수를 다 채웠어요. 내일 다시 올려 주세요.', 'toast'],
   [
     429,

@@ -17,6 +17,7 @@ import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -52,7 +53,8 @@ class AdminMemberDismissPasswordResetServiceTest {
           JsonMapper.builder().build(),
           FIXED,
           events,
-          mock(AdminAccessLogService.class));
+          mock(AdminAccessLogService.class),
+          PasswordAttempts.limiter());
 
   @Test
   @DisplayName(

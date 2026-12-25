@@ -13,6 +13,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.dto.WithdrawRequest;
+import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -24,16 +25,19 @@ public class MemberAccountService {
   private final MemberAdminService memberAdminService;
   private final PasswordHasher passwordHasher;
   private final SignupLimiter signupLimiter;
+  private final PasswordAttemptLimiter attemptLimiter;
 
   public MemberAccountService(
       MemberService memberService,
       MemberAdminService memberAdminService,
       PasswordHasher passwordHasher,
-      SignupLimiter signupLimiter) {
+      SignupLimiter signupLimiter,
+      PasswordAttemptLimiter attemptLimiter) {
     this.memberService = memberService;
     this.memberAdminService = memberAdminService;
     this.passwordHasher = passwordHasher;
     this.signupLimiter = signupLimiter;
+    this.attemptLimiter = attemptLimiter;
   }
 
   public MemberMe signup(SignupRequest request, String clientIp) {
@@ -51,9 +55,19 @@ public class MemberAccountService {
     }
   }
 
-  public int changePassword(Long memberId, ChangePasswordRequest request) {
+  public int changePassword(Long memberId, ChangePasswordRequest request, String clientIp) {
     String currentHash = memberService.getActivePasswordHash(memberId);
-    requireMatch(request.currentPassword(), currentHash, "currentPassword", "현재 비밀번호가 맞지 않습니다.");
+    String subject = String.valueOf(memberId);
+    if (attemptLimiter.isLocked(Kind.PASSWORD_CHANGE, subject, clientIp)) {
+      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
+    }
+    boolean matches = passwordHasher.matches(request.currentPassword(), currentHash);
+    if (!attemptLimiter.record(Kind.PASSWORD_CHANGE, subject, clientIp, matches)) {
+      throw new BusinessException(ErrorCode.PASSWORD_LOCKED);
+    }
+    if (!matches) {
+      throw mismatch("currentPassword", "현재 비밀번호가 맞지 않습니다.");
+    }
     String newHash = passwordHasher.encode(request.newPassword());
     return memberService.changePassword(memberId, currentHash, newHash);
   }
@@ -73,15 +87,21 @@ public class MemberAccountService {
   public TemporaryPassword issueTemporaryPassword(
       Long memberId, ReasonRequest request, Long adminId) {
     String temporaryPassword = TemporaryPasswordGenerator.generate();
-    memberAdminService.resetPassword(
-        memberId, passwordHasher.encode(temporaryPassword), request, adminId);
+    String email =
+        memberAdminService.resetPassword(
+            memberId, passwordHasher.encode(temporaryPassword), request, adminId);
+    attemptLimiter.clear(email, memberId);
     return new TemporaryPassword(temporaryPassword);
   }
 
   private void requireMatch(String rawPassword, String hash, String field, String message) {
     if (!passwordHasher.matches(rawPassword, hash)) {
-      throw new BusinessException(
-          ErrorCode.INVALID_INPUT, message, List.of(new FieldError(field, message)));
+      throw mismatch(field, message);
     }
+  }
+
+  private static BusinessException mismatch(String field, String message) {
+    return new BusinessException(
+        ErrorCode.INVALID_INPUT, message, List.of(new FieldError(field, message)));
   }
 }

@@ -20,8 +20,6 @@ public class Member {
   private String gradeCode;
   private String gradeName;
   private LocalDate gradeLockedUntil;
-  private int loginFailCount;
-  private LocalDateTime loginLockedUntil;
   private LocalDateTime withdrawnAt;
   private LocalDateTime passwordResetRequestedAt;
   private LocalDateTime termsAgreedAt;
@@ -128,18 +126,6 @@ public class Member {
 
   public int getCredentialVersion() {
     return credentialVersion;
-  }
-
-  public int getLoginFailCount() {
-    return loginFailCount;
-  }
-
-  public LocalDateTime getLoginLockedUntil() {
-    return loginLockedUntil;
-  }
-
-  public boolean isLoginLocked(LocalDateTime now) {
-    return loginLockedUntil != null && loginLockedUntil.isAfter(now);
   }
 
   public LocalDateTime getWithdrawnAt() {

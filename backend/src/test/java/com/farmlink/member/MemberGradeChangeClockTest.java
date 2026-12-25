@@ -11,6 +11,7 @@ import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -103,7 +104,8 @@ class MemberGradeChangeClockTest extends IntegrationTestBase {
             JsonMapper.builder().build(),
             FIXED,
             mock(ApplicationEventPublisher.class),
-            mock(AdminAccessLogService.class));
+            mock(AdminAccessLogService.class),
+            PasswordAttempts.limiter());
 
     service.recordGradeAssigned(
         userId, "SPROUT", "GOOD", null, LOCKED_UNTIL, "우수 활동 회원으로 지정합니다.", adminId);
