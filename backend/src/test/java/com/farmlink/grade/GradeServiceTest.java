@@ -129,7 +129,7 @@ class GradeServiceTest {
         .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
     when(memberService.lockForUpdate(List.of(MEMBER_ID)))
         .thenReturn(List.of(gradeLock(MemberType.USER, MemberStatus.SUSPENDED, "SPROUT", null)));
-    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364), 7))
         .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 9, 3, 3, 0)));
 
     GradeChangeResult result =
@@ -151,7 +151,7 @@ class GradeServiceTest {
       "[GRD-02] recalculateAll은 잠근 뒤 ADMIN·WITHDRAWN으로 읽힌 회원과 grade_locked_until >= targetDate로 읽힌 회원의 등급을 바꾸지 않고 SKIPPED를 돌려준다")
   void recalculateSkipsWhenNotTargetAfterLock() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364), 7))
         .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 9, 3, 3, 0)));
     when(memberService.findGrades(List.of(MEMBER_ID)))
         .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
@@ -183,7 +183,7 @@ class GradeServiceTest {
     long highId = 30L;
     List<Long> memberIds = List.of(highId, unchangedId, lowId);
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364), 7))
         .thenReturn(
             List.of(
                 new GradeMemberStats(highId, 9, 3, 3, 0),
@@ -216,7 +216,7 @@ class GradeServiceTest {
   @DisplayName("[GRD-02] recalculateAll은 계산한 등급이 현재와 모두 같으면 lockForUpdate를 부르지 않는다")
   void recalculateAllDoesNotLockWhenAllGradesUnchanged() {
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), targetDate, targetDate.minusDays(364), 7))
         .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 0, 0, 0, 0)));
     when(memberService.findGrades(List.of(MEMBER_ID)))
         .thenReturn(List.of(new MemberGrade(MEMBER_ID, "SPROUT")));
@@ -244,7 +244,7 @@ class GradeServiceTest {
     long unchanged = 40L;
     List<Long> memberIds = List.of(unchanged, up2, down, up1);
     LocalDate targetDate = LocalDate.of(2031, 3, 31);
-    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364)))
+    when(mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(364), 7))
         .thenReturn(
             List.of(
                 new GradeMemberStats(up1, 9, 3, 3, 0),
@@ -305,7 +305,7 @@ class GradeServiceTest {
   void progressUsesClockToday() {
     LocalDate today = LocalDate.of(2031, 4, 1);
     when(memberService.getMe(MEMBER_ID)).thenReturn(memberWith("SPROUT", null));
-    when(mapper.findStatsByIds(List.of(MEMBER_ID), today, today.minusDays(364)))
+    when(mapper.findStatsByIds(List.of(MEMBER_ID), today, today.minusDays(364), 7))
         .thenReturn(List.of(new GradeMemberStats(MEMBER_ID, 0, 0, 2, 0)));
     when(mapper.findPoliciesHighestFirst()).thenReturn(POLICIES);
 

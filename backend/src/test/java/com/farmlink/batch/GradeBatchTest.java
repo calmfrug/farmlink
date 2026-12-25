@@ -81,6 +81,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   private static final LocalDateTime DAY_END = LocalDateTime.of(2031, 4, 1, 0, 0);
   private static final LocalDateTime YEAR_START = TARGET.minusDays(364).atStartOfDay();
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
+  private static final LocalDateTime SETTLED_AT = LocalDateTime.of(2026, 12, 1, 9, 0);
   private static final LocalDate FAR_WORK_DATE = LocalDate.of(2031, 5, 1);
   private static final Duration WAIT = Duration.ofSeconds(20);
   private static final int MYSQL_DEADLOCK = 1213;
@@ -1327,7 +1328,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
       long job =
           JobFixture.insert(jdbc, member, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
       jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", YEAR_START, job);
-      ApplicationFixture.insertFinished(jdbc, job, other, "COMPLETED", YEAR_START.minusDays(10));
+      ApplicationFixture.insertFinished(
+          jdbc, job, counterpart(), "COMPLETED", YEAR_START.minusDays(10));
     }
 
     runAndWait(TARGET);
@@ -1496,16 +1498,31 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   private void completedAt(long member, int count, LocalDateTime finishedAt) {
     for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", finishedAt);
+      long job =
+          JobFixture.insert(jdbc, counterpart(), "CLOSED", CREATED_AT, List.of(FAR_WORK_DATE));
+      ApplicationFixture.insertFinished(jdbc, job, member, "COMPLETED", finishedAt);
     }
+  }
+
+  private long counterpart() {
+    seq++;
+    String email = "grb-c" + seq + "@farm.com";
+    jdbc.update(
+        "INSERT INTO member (email, password, name, member_type, status, grade_code, created_at,"
+            + " updated_at) VALUES (?, 'unused', '김농부', 'USER', 'ACTIVE', 'SPROUT', ?, ?)",
+        email,
+        SETTLED_AT,
+        SETTLED_AT);
+    return jdbc.queryForObject("SELECT id FROM member WHERE email = ?", Long.class, email);
   }
 
   private void completedPostAt(long poster, LocalDateTime completedAt, String... statuses) {
     long job =
         JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
     jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", completedAt, job);
+    long worker = counterpart();
     for (String status : statuses) {
-      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
+      ApplicationFixture.insertFinished(jdbc, job, worker, status, IN_RANGE);
     }
   }
 
@@ -1543,9 +1560,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   private void completed(long member, int count) {
-    for (int i = 0; i < count; i++) {
-      ApplicationFixture.insertFinished(jdbc, sharedJob, member, "COMPLETED", IN_RANGE);
-    }
+    completedAt(member, count, IN_RANGE);
   }
 
   private void ratings(long member, int... ratings) {
@@ -1602,8 +1617,9 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
     long job =
         JobFixture.insert(jdbc, poster, "COMPLETED", CREATED_AT, List.of(TARGET.minusDays(5)));
     jdbc.update("UPDATE job_post SET completed_at = ? WHERE id = ?", IN_RANGE, job);
+    long worker = counterpart();
     for (String status : applicationStatuses) {
-      ApplicationFixture.insertFinished(jdbc, job, other, status, IN_RANGE);
+      ApplicationFixture.insertFinished(jdbc, job, worker, status, IN_RANGE);
     }
   }
 

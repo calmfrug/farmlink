@@ -209,6 +209,7 @@ class GradeStatsExplainTest extends IntegrationTestBase {
     params.put("memberIds", memberIds);
     params.put("targetDate", today);
     params.put("since", today.minusDays(364));
+    params.put("settledDays", 7);
     return explain("com.farmlink.grade.mapper.GradeMapper.findStatsByIds", params);
   }
 
