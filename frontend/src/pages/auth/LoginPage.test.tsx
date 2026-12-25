@@ -42,6 +42,10 @@ function loginAs(memberType: 'USER' | 'ADMIN', { csrfAfterLogin = 200 } = {}) {
   return { member, handle };
 }
 
+function hasOtp(body: unknown): boolean {
+  return typeof body === 'object' && body !== null && 'otp' in body;
+}
+
 function csrfRequestsAfter(requests: string[], request: string): number {
   return requests.slice(requests.indexOf(request) + 1).filter((r) => r === 'GET /api/auth/csrf')
     .length;
@@ -286,5 +290,98 @@ describe('로그인 화면', () => {
 
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
     expect(screen.queryByRole('form', { name: '로그인' })).not.toBeInTheDocument();
+  });
+
+  it('[MEM-13] Given 인증 앱을 등록한 ADMIN, When 비밀번호 제출 뒤 OTP_REQUIRED를 받고 인증번호를 넣어 다시 제출, Then 인증번호 입력에 초점이 가고 세 값을 함께 보내 /admin으로 이동한다', async () => {
+    const user = userEvent.setup();
+    const member = memberOf('ADMIN');
+    let loggedIn = false;
+    const { fetchMock } = enter('/login', ({ method, url, body }) => {
+      if (method === 'POST' && url === '/api/auth/login') {
+        if (hasOtp(body)) {
+          loggedIn = true;
+          return Promise.resolve(json(200, member));
+        }
+        return failure(401, 'OTP_REQUIRED');
+      }
+      return loggedIn && url === '/api/members/me' ? Promise.resolve(json(200, member)) : undefined;
+    });
+
+    await submitLogin(user);
+
+    const otp = await screen.findByLabelText('인증번호');
+    expect(otp).toHaveFocus();
+    expect(screen.getByText('인증 앱에 표시된 6자리 번호를 입력해 주세요.')).toBeVisible();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    await user.type(otp, '123456');
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/admin'));
+    const logins = fetchMock.mock.calls.filter(([url]) => url === '/api/auth/login');
+    expect(logins.at(-1)?.[1]?.body).toBe(
+      JSON.stringify({ email: 'farmer@example.com', password: 'farm1234', otp: '123456' }),
+    );
+  });
+
+  it('[MEM-13] Given 인증번호 입력이 보이는 로그인 화면, When 숫자 6자리가 아닌 값으로 제출, Then 요청하지 않고 "인증번호는 숫자 6자리입니다."를 보인다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter(
+      '/login',
+      loginAnswering(() => failure(401, 'OTP_REQUIRED')),
+    );
+    await submitLogin(user);
+    await user.type(await screen.findByLabelText('인증번호'), '12a');
+    const before = requestsOf(fetchMock).filter((r) => r === 'POST /api/auth/login').length;
+
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+
+    expect(await screen.findByText('인증번호는 숫자 6자리입니다.')).toBeVisible();
+    expect(requestsOf(fetchMock).filter((r) => r === 'POST /api/auth/login')).toHaveLength(before);
+  });
+
+  it('[MEM-13] Given 인증번호 입력이 보이는 로그인 화면, When 서버가 OTP_INVALID, Then 인증번호 입력을 비우고 그 아래에 3절 문구를 보이며 로그인 화면에 남는다', async () => {
+    const user = userEvent.setup();
+    enter('/login', ({ method, url, body }) =>
+      method === 'POST' && url === '/api/auth/login'
+        ? failure(401, hasOtp(body) ? 'OTP_INVALID' : 'OTP_REQUIRED')
+        : undefined,
+    );
+    await submitLogin(user);
+    const otp = await screen.findByLabelText('인증번호');
+    await user.type(otp, '654321');
+
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+
+    expect(
+      await screen.findByText('인증번호가 맞지 않아요. 인증 앱의 현재 번호를 입력해 주세요.'),
+    ).toBeVisible();
+    expect(otp).toHaveValue('');
+    expect(screen.queryByText('이메일 또는 비밀번호가 올바르지 않아요.')).not.toBeInTheDocument();
+    expect(currentLocation()).toBe('/login');
+  });
+
+  it('[MEM-13] Given 인증번호 입력이 보이는 로그인 화면, When 이메일을 다른 계정으로 바꿔 인증번호 없이 제출, Then 인증번호 입력이 사라지고 이메일과 비밀번호만 보낸다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/login', ({ method, url, body }) => {
+      if (method === 'POST' && url === '/api/auth/login') {
+        return hasOtp(body) ? failure(401, 'OTP_INVALID') : failure(401, 'OTP_REQUIRED');
+      }
+      return undefined;
+    });
+    await submitLogin(user);
+    await user.type(await screen.findByLabelText('인증번호'), '12');
+
+    const email = screen.getByLabelText('이메일');
+    await user.clear(email);
+    await user.type(email, 'other@example.com');
+
+    expect(screen.queryByLabelText('인증번호')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '로그인' }));
+    await waitFor(() => expect(screen.getByLabelText('인증번호')).toHaveValue(''));
+    const logins = fetchMock.mock.calls.filter(([url]) => url === '/api/auth/login');
+    expect(logins.at(-1)?.[1]?.body).toBe(
+      JSON.stringify({ email: 'other@example.com', password: 'farm1234' }),
+    );
+    expect(screen.queryByText('인증번호는 숫자 6자리입니다.')).not.toBeInTheDocument();
   });
 });

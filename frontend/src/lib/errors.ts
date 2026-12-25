@@ -27,6 +27,10 @@ export function showsInForm(error: unknown): boolean {
   return display === 'field' || display === 'form';
 }
 
+export const OTP_HINT = '인증 앱에 표시된 6자리 번호를 입력해 주세요.';
+const OTP_INVALID_MESSAGE = '인증번호가 맞지 않아요. 인증 앱의 현재 번호를 입력해 주세요.';
+const OTP_INVALID_FIELD: FieldError = { field: 'otp', message: OTP_INVALID_MESSAGE };
+
 function byCode(
   code: ErrorCode,
   fieldErrors: readonly FieldError[],
@@ -42,6 +46,10 @@ function byCode(
       return invalidInput(fieldErrors, trigger);
     case 'UNAUTHORIZED':
       return view(SESSION_EXPIRED_MESSAGE, 'redirect');
+    case 'OTP_REQUIRED':
+      return view(OTP_HINT, 'form');
+    case 'OTP_INVALID':
+      return { message: OTP_INVALID_MESSAGE, display: 'field', fieldErrors: [OTP_INVALID_FIELD] };
     case 'FORBIDDEN':
       return view('접근 권한이 없어요', trigger === 'query' ? 'forbidden' : 'toast');
     case 'ACCOUNT_SUSPENDED':
@@ -50,6 +58,8 @@ function byCode(
       return view('임시 비밀번호가 만료됐어요. 비밀번호 재설정을 다시 요청해 주세요.', 'form');
     case 'PASSWORD_CHANGE_REQUIRED':
       return view('비밀번호를 바꾼 뒤 이용할 수 있어요.', trigger === 'query' ? 'area' : 'toast');
+    case 'OTP_SETUP_REQUIRED':
+      return view('인증 앱을 등록한 뒤 이용할 수 있어요.', trigger === 'query' ? 'area' : 'toast');
     case 'NOT_FOUND':
       return view('요청한 내용을 찾을 수 없어요', trigger === 'query' ? 'notFound' : 'toast');
     case 'INVALID_STATE':

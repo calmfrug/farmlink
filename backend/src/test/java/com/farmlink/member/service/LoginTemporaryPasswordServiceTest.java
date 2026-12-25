@@ -10,6 +10,7 @@ import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginResult;
 import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -27,14 +28,15 @@ class LoginTemporaryPasswordServiceTest {
 
   private final MemberMapper mapper = mock(MemberMapper.class);
   private final MemberService memberService = mock(MemberService.class);
-  private final LoginAttemptService service = new LoginAttemptService(mapper, memberService, FIXED);
+  private final LoginAttemptService service =
+      new LoginAttemptService(mapper, memberService, PasswordAttempts.limiter(FIXED), FIXED);
 
   @Test
   @DisplayName("[MEM-11] 임시 비밀번호 만료 시각이 고정 시계의 지금과 같으면 만료 결과다")
   void expiresAtNow() {
     Member member = stub(MemberStatus.ACTIVE, NOW);
 
-    assertThat(service.settle(member, true)).isEqualTo(new LoginResult.PasswordExpired());
+    assertThat(service.settle(member, true, null)).isEqualTo(new LoginResult.PasswordExpired());
   }
 
   @Test
@@ -44,7 +46,7 @@ class LoginTemporaryPasswordServiceTest {
     MemberMe me = mock(MemberMe.class);
     when(memberService.toMemberMe(any())).thenReturn(me);
 
-    assertThat(service.settle(member, true)).isEqualTo(new LoginResult.LoggedIn(me, 0));
+    assertThat(service.settle(member, true, null)).isEqualTo(new LoginResult.LoggedIn(me, 0));
   }
 
   @Test
@@ -52,7 +54,7 @@ class LoginTemporaryPasswordServiceTest {
   void wrongPasswordHidesExpiry() {
     Member member = stub(MemberStatus.ACTIVE, NOW.minusDays(1));
 
-    assertThat(service.settle(member, false)).isEqualTo(new LoginResult.BadCredentials());
+    assertThat(service.settle(member, false, null)).isEqualTo(new LoginResult.BadCredentials());
   }
 
   @Test
@@ -60,7 +62,7 @@ class LoginTemporaryPasswordServiceTest {
   void suspendedBeforeExpiry() {
     Member member = stub(MemberStatus.SUSPENDED, NOW.minusDays(1));
 
-    assertThat(service.settle(member, true)).isEqualTo(new LoginResult.Suspended());
+    assertThat(service.settle(member, true, null)).isEqualTo(new LoginResult.Suspended());
   }
 
   private Member stub(MemberStatus status, LocalDateTime expiresAt) {

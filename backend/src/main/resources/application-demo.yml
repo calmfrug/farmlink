@@ -12,6 +12,7 @@ farmlink:
     password: ${ADMIN_PASSWORD:}
     required: true
     force-password-change: false
+    otp-required: false
   demo:
     password: ${DEMO_PASSWORD:}
   weather:

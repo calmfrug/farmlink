@@ -32,11 +32,14 @@
 | 400 | INVALID_INPUT | 입력값 검증 실패(`fieldErrors`에 항목별 사유), 깨진 JSON, 타입 불일치, 필수 파라미터 누락 / 방화벽 거절, 허용하지 않는 Host(`fieldErrors` 빈 배열) | MVC, 서비스 / 필터 | 입력값이 올바르지 않습니다. |
 | 400 | FILE_INVALID | 사진 형식(REQUIREMENTS 6절)이 아님(확장자 또는 시그니처), 빈 파일, 원본 파일 이름 길이 초과(REQUIREMENTS 6절), 공고당 장수 초과(REQUIREMENTS 6절) | 서비스 | 올릴 수 없는 파일입니다. 형식과 장수를 확인하세요. |
 | 401 | UNAUTHORIZED | 로그인 필요, 세션 만료 / 로그인 이메일·비밀번호 불일치 | 필터 / 서비스 | 로그인이 필요합니다. / 이메일 또는 비밀번호가 올바르지 않습니다. |
+| 401 | OTP_REQUIRED | 인증 앱을 등록한 관리자가 맞는 비밀번호로 로그인했지만 `otp`가 없음 (MEM-13) | 서비스 | 인증 앱에 표시된 6자리 인증번호를 입력하세요. |
+| 401 | OTP_INVALID | 관리자 로그인의 인증번호가 틀리거나 이미 쓴 번호 (MEM-13) | 서비스 | 인증번호가 올바르지 않습니다. 인증 앱의 현재 번호를 입력하세요. |
 | 403 | FORBIDDEN | 역할 불일치 / 본인 데이터 아님 | 필터 / 서비스 | 접근 권한이 없습니다. |
 | 403 | CSRF_INVALID | CSRF 토큰 없음·불일치. 프론트는 `GET /api/auth/csrf` 후 한 번 다시 보낸다 | 필터 | 보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요. |
 | 403 | ACCOUNT_SUSPENDED | 정지된 회원의 로그인 (비밀번호가 맞을 때만 알려줌) | 서비스 | 정지된 계정입니다. 관리자에게 문의하세요. |
 | 403 | TEMPORARY_PASSWORD_EXPIRED | 발급 뒤 24시간이 지난 임시 비밀번호로 로그인 (비밀번호가 맞고 정지가 아닐 때만 알려줌, MEM-11) | 서비스 | 임시 비밀번호가 만료되었습니다. 비밀번호 재설정을 다시 요청하세요. |
 | 403 | PASSWORD_CHANGE_REQUIRED | 비밀번호를 바꿔야 하는 세션(임시 비밀번호, 부트스트랩 관리자)이 허용 목록("인증 · 회원"의 비밀번호 변경 강제) 밖을 호출 (MEM-11) | 필터 | 비밀번호를 바꾼 뒤 이용할 수 있습니다. |
+| 403 | OTP_SETUP_REQUIRED | 인증 앱을 등록해야 하는 관리자 세션이 허용 목록("인증 · 회원"의 인증 앱 등록 강제) 밖을 호출 (MEM-13) | 필터 | 인증 앱을 등록한 뒤 이용할 수 있습니다. |
 | 404 | NOT_FOUND | 대상 없음 (조회할 수 없는 상태의 공고 포함), 없는 `/api/` 경로 | 서비스, MVC | 대상을 찾을 수 없습니다. |
 | 405 | METHOD_NOT_ALLOWED | 경로는 있으나 허용하지 않는 메서드 | MVC | 허용하지 않는 요청 방식입니다. |
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
@@ -74,6 +77,7 @@ MemberMe {
   gradeCode?; gradeName?;            // 관리자는 null
   gradeLockedUntil?: date; createdAt: datetime
   passwordChangeRequired: boolean   // 임시 비밀번호나 부트스트랩 관리자의 첫 비밀번호면 true. 바꾸기 전에는 허용 목록 밖이 403 PASSWORD_CHANGE_REQUIRED다
+  otpSetupRequired: boolean         // `farmlink.admin.otp-required`가 참이고 인증 앱을 등록하지 않은 관리자면 true. 등록하기 전에는 허용 목록 밖이 403 OTP_SETUP_REQUIRED다
 }
 
 MemberProfile {                       // 다른 회원에게 보이는 요약. 전화번호·이메일 없음. 연락처는 ApplicationItem에서만 E-17 조건으로 보인다
@@ -91,6 +95,8 @@ GradeHistoryItem { id; beforeGrade; afterGrade; changeType: 'AUTO'|'MANUAL'; rea
 MemberHistoryItem { id; adminId; adminName; action: 'CREATE'|'UPDATE'|'SUSPEND'|'RESUME'|'WITHDRAW'|'GRADE'|'PASSWORD_RESET'|'RESET_DISMISS'; changes?: object; reason; createdAt }   // changes 형식은 ERD member_history
 
 TemporaryPassword { temporaryPassword }   // POST /api/admin/members/{id}/reset-password 응답. 이 응답에서만 평문으로 준다
+
+OtpSetup { secret; otpauthUri }   // POST /api/admin/otp 응답. secret은 Base32 설정 키(32자), otpauthUri는 인증 앱이 여는 `otpauth://totp/...` 주소다
 
 MemberAdminDetail extends MemberMe {   // phone은 GET /api/admin/members/{id}에서만 전체 값이고 관리자 목록·쓰기 응답에서는 가린 값이다(REQUIREMENTS E-40, 6절 "가리기")
   withdrawnAt?: datetime;
@@ -322,7 +328,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|---|
 | GET | /api/auth/csrf | 공개 | | 200 `{ token, headerName }` | | MEM-02 |
 | POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
-| POST | /api/auth/login | 공개 | `email`, `password` | 200 `MemberMe`. 세션에 `passwordChangeRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09 |
+| POST | /api/auth/login | 공개 | `email`, `password`, `otp?`(숫자 6자리. 인증 앱을 등록한 관리자만 본다) | 200 `MemberMe`. 세션에 `passwordChangeRequired`, `otpSetupRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), OTP_REQUIRED(401. 관리자가 인증번호를 보내지 않음), OTP_INVALID(401. 인증번호가 틀림), INVALID_INPUT(field otp. 숫자 6자리가 아님), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09, 13 |
 | POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC) | MEM-12 |
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
 | GET | /api/members/me | 회원, 관리자 | | 200 `MemberMe` | | MEM-03 |
@@ -340,12 +346,19 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
   3) 비밀번호 불일치 → 실패 횟수 +1 → 401 UNAUTHORIZED.
   4) 정지 → 403 ACCOUNT_SUSPENDED. 그 짝의 실패 횟수를 지운다.
   5) `temporary_password_expires_at`이 지금보다 앞이거나 같음 → 403 TEMPORARY_PASSWORD_EXPIRED. 세션을 만들지 않는다. 그 짝의 실패 횟수를 지운다.
-  6) 성공 → 그 짝의 실패 횟수를 지운다.
+  6) ADMIN이고 `otp_secret`이 있음 → 인증번호를 확인한다.
+     - `otp`가 없음 → 401 OTP_REQUIRED. 세션을 만들지 않는다. 실패 횟수를 올리지도 지우지도 않는다.
+     - 그 회원 id의 인증번호 실패가 잠금 중 → 423 LOGIN_LOCKED. 인증번호를 계산하지 않는다.
+     - 지금의 30초 간격 번호와 앞뒤 한 간격 중 맞는 것이 없거나, 맞은 간격이 `otp_last_step` 이하 → 그 짝의 로그인 실패와 그 회원 id의 인증번호 실패를 1씩 올린다 → 401 OTP_INVALID.
+     - 맞음 → `otp_last_step`을 맞은 간격으로 쓰고 그 회원 id의 인증번호 실패를 지운다.
+  7) 성공 → 그 짝의 실패 횟수를 지운다. 세션의 `otpSetupRequired`는 `MemberMe.otpSetupRequired`와 같다.
 - 실패 횟수가 설정값 횟수([ARCHITECTURE](ARCHITECTURE.md) "설정값")에 이르면 그 짝을 지금 + 잠금 시간까지 잠근다. 잠금이 풀리면 0부터 다시 센다. 마지막 실패 뒤 잠금 시간 동안 실패가 없어도 0으로 돌아간다.
 - 다른 IP의 실패는 이 IP의 로그인을 막지 않는다. 가입하지 않은 이메일도 같은 횟수에서 잠기므로 423으로 가입 여부를 알 수 없다. 잠금 중에는 비밀번호를 계산하지 않아 맞는 비밀번호인지 알려 주지 않는다.
-- 비밀번호는 트랜잭션 밖에서 확인한다. 2)가 아니면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽는다([ARCHITECTURE](ARCHITECTURE.md) "인증"). 다시 읽은 상태가 WITHDRAWN이면 401 UNAUTHORIZED다. 다시 읽은 비밀번호가 처음 읽은 것과 다르면 409 CONFLICT_RETRY이고 실패로 세지 않는다. 그 밖에는 첫 판정의 비밀번호 일치 여부와 다시 읽은 행으로 3)~6)을 가린다.
+- 비밀번호는 트랜잭션 밖에서 확인한다. 2)가 아니면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽는다([ARCHITECTURE](ARCHITECTURE.md) "인증"). 다시 읽은 상태가 WITHDRAWN이면 401 UNAUTHORIZED다. 다시 읽은 비밀번호가 처음 읽은 것과 다르면 409 CONFLICT_RETRY이고 실패로 세지 않는다. 그 밖에는 첫 판정의 비밀번호 일치 여부와 다시 읽은 행으로 3)~7)을 가린다. 6)의 `otp_last_step` 쓰기도 이 트랜잭션에서 한다.
 - 판정이 끝나면 실패 횟수를 기록한다. 그때 같은 이메일과 IP가 다른 요청으로 이미 잠겼으면 기록하지 않고 423 LOGIN_LOCKED다. 비밀번호가 맞았어도 같다.
+- 인증번호 실패는 IP와 상관없이 회원 id 하나로 센다. 횟수와 잠금 시간은 로그인과 같은 설정값이다. 비밀번호를 아는 사람만 이 횟수를 올릴 수 있다.
 - 비밀번호 변경 강제: 세션의 `passwordChangeRequired`가 참이면 아래 허용 목록 밖의 요청이 공개 엔드포인트를 포함해 403 PASSWORD_CHANGE_REQUIRED다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/members/me`, `PATCH /api/members/me/password`뿐이다. 임시 비밀번호는 발급 뒤 24시간 동안 쓸 수 있고, 만료는 로그인에서만 본다.
+- 인증 앱 등록 강제: 세션의 `otpSetupRequired`가 참이고 `passwordChangeRequired`가 거짓이면 아래 허용 목록 밖의 요청이 공개 엔드포인트를 포함해 403 OTP_SETUP_REQUIRED다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `GET /api/members/me`, `POST /api/admin/otp`, `POST /api/admin/otp/confirm`뿐이다. `POST /api/auth/logout`은 막히지 않는다. 둘 다 참이면 비밀번호 변경 강제가 먼저다. 세션 값은 로그인이 담고 등록 확인이 그 요청의 세션만 거짓으로 바꾼다. 같은 관리자의 다른 미등록 세션은 등록 뒤에도 403이고 다시 로그인해야 한다. 분실 복구는 `credential_version`을 올려 기존 세션을 401로 끝낸다.
 - 탈퇴 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 비밀번호 불일치 400 INVALID_INPUT(field password) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY → MEM-05 위반 409 WITHDRAW_BLOCKED.
 - 비밀번호 변경 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 본인 회원 id와 IP의 짝이 잠금 중 423 PASSWORD_LOCKED → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword) → 새 비밀번호가 현재 비밀번호와 같음 400 INVALID_INPUT(field newPassword) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY.
 - 탈퇴(`DELETE /api/members/me`)의 처리와 그 뒤 지원 취소는 REQUIREMENTS MEM-04, E-15다.
@@ -717,6 +730,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | POST | /api/admin/members/{id}/withdraw | `reason` | 200 `MemberAdminDetail` (WITHDRAWN) | INVALID_STATE(ADMIN 회원, 이미 탈퇴), WITHDRAW_BLOCKED(MEM-05) | MEM-06, 08 |
 | POST | /api/admin/members/{id}/reset-password | `reason` | 200 `TemporaryPassword` | INVALID_STATE(ADMIN 회원, 탈퇴 회원), SERVICE_UNAVAILABLE(503) | MEM-11, 08 |
 | DELETE | /api/admin/members/{id}/password-reset-request | `reason` | 204 | INVALID_STATE(재설정 요청이 없음. ADMIN·탈퇴 회원·이미 처리된 요청 포함) | MEM-12, 08 |
+| POST | /api/admin/otp | | 200 `OtpSetup`. 본인의 등록 중 비밀값을 부를 때마다 새로 만들어 `otp_pending_secret`에 덮어쓴다. 앞서 받은 설정 키는 무효가 된다 | INVALID_STATE(이미 인증 앱을 등록함, 본인이 ACTIVE가 아님) | MEM-13 |
+| POST | /api/admin/otp/confirm | `code`(숫자 6자리) | 204. 등록 중 비밀값으로 확인한 뒤 `otp_secret`으로 옮기고 `otp_pending_secret`을 NULL로, `otp_last_step`을 맞은 간격으로 쓴다. 커밋 뒤 이 요청의 세션에 등록 필요 없음을 담는다 | INVALID_INPUT(field code. 형식이 아니거나 인증번호가 틀림), INVALID_STATE(이미 등록함, 등록 중이 아님, 본인이 ACTIVE가 아님) | MEM-13 |
 | GET | /api/admin/members/{id}/history | `page, size` | 200 `PageResponse<MemberHistoryItem>` (최신순) | | MEM-08 |
 | PUT | /api/admin/members/{id}/grade | `gradeCode`, `reason`, `lockedUntil: date` | 200 `MemberAdminDetail` | INVALID_INPUT(field lockedUntil: 오늘 이하 또는 9999-12-31 뒤, REQUIREMENTS 6절 날짜 규칙 / field gradeCode: `grade_policy`에 없는 코드), INVALID_STATE(ADMIN 회원, 탈퇴 회원) | GRD-03, MEM-08 |
 

@@ -16,6 +16,7 @@ export function safeNext(next: string | null, fallback: string): string {
 }
 
 export const PASSWORD_CHANGE_PATH = '/password-change';
+export const OTP_SETUP_PATH = '/otp-setup';
 
 export function homePath(me: Me): string {
   return me.memberType === 'ADMIN' ? '/admin' : '/jobs';

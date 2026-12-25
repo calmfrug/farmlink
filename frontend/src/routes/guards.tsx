@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react';
 import { Navigate, Outlet, useLocation, useSearchParams } from 'react-router-dom';
-import type { MemberType } from '../auth/AuthContext';
+import type { Me, MemberType } from '../auth/AuthContext';
 import { useAuth } from '../auth/useAuth';
 import { AreaError } from '../components/AreaError';
 import { Forbidden } from '../components/Forbidden';
 import { SkeletonRows } from '../components/Skeleton';
 import { LandingPage } from '../pages/home/LandingPage';
-import { homePath, PASSWORD_CHANGE_PATH, safeNext } from './safeNext';
+import { homePath, OTP_SETUP_PATH, PASSWORD_CHANGE_PATH, safeNext } from './safeNext';
 
 function MemberGate({ allow }: { allow: MemberType | 'any' }) {
   const auth = useAuth();
@@ -55,15 +55,19 @@ export function GuestOnly() {
   }
 }
 
-export function PasswordChangeGate({ children }: { children: ReactNode }) {
+function setupPathOf(me: Me): string | null {
+  if (me.passwordChangeRequired === true) {
+    return PASSWORD_CHANGE_PATH;
+  }
+  return me.otpSetupRequired === true ? OTP_SETUP_PATH : null;
+}
+
+export function AccountSetupGate({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const { pathname } = useLocation();
-  if (
-    auth.status === 'member' &&
-    auth.me.passwordChangeRequired === true &&
-    pathname !== PASSWORD_CHANGE_PATH
-  ) {
-    return <Navigate replace to={PASSWORD_CHANGE_PATH} />;
+  const setupPath = auth.status === 'member' ? setupPathOf(auth.me) : null;
+  if (setupPath !== null && pathname !== setupPath) {
+    return <Navigate replace to={setupPath} />;
   }
   return children;
 }

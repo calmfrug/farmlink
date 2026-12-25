@@ -44,7 +44,7 @@ class RequiredAdminProfilesTest {
   @ParameterizedTest
   @ValueSource(strings = {"demo", "e2e"})
   @DisplayName(
-      "demo·e2e 프로필이고 ADMIN_EMAIL·ADMIN_PASSWORD가 있으면 기동하고 만든 관리자는 비밀번호 변경이 필요 없으며, 그 뒤에는 두 값이 비어도 기동한다")
+      "demo·e2e 프로필이고 ADMIN_EMAIL·ADMIN_PASSWORD가 있으면 기동하고 만든 관리자는 비밀번호 변경이 필요 없고 인증 앱 등록도 강제하지 않으며, 그 뒤에는 두 값이 비어도 기동한다")
   void startsWithAdminVariables(String profile) {
     String url = IntegrationTestBase.recreateDatabase("farmlink_required_admin");
     try (ConfigurableApplicationContext context =
@@ -58,6 +58,7 @@ class RequiredAdminProfilesTest {
                       "SELECT password_change_required FROM member WHERE member_type = 'ADMIN'",
                       Boolean.class))
           .isFalse();
+      assertThat(context.getBean(AdminOtpProperties.class).otpRequired()).isFalse();
     }
     try (ConfigurableApplicationContext context =
         runOn(profile, url, "--ADMIN_EMAIL=", "--ADMIN_PASSWORD=")) {

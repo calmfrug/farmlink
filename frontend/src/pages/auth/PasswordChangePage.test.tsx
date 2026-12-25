@@ -2,12 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { PasswordChangeGate, RequireAdmin, RequireAuth, RequireUser } from '../../routes/guards';
+import { AccountSetupGate, RequireAdmin, RequireAuth, RequireUser } from '../../routes/guards';
 import { currentLocation, json, memberOf, renderAt } from '../../testing/session';
 import { PasswordChangePage } from './PasswordChangePage';
 
 const routes = (
-  <PasswordChangeGate>
+  <AccountSetupGate>
     <Routes>
       <Route path="/jobs" element={<p>공고 목록 화면</p>} />
       <Route element={<RequireUser />}>
@@ -21,7 +21,7 @@ const routes = (
       </Route>
       <Route path="*" element={<p>다른 화면</p>} />
     </Routes>
-  </PasswordChangeGate>
+  </AccountSetupGate>
 );
 
 function enter(path: string, memberType: 'USER' | 'ADMIN', required: { value: boolean }) {

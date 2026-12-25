@@ -56,7 +56,8 @@ class MemberProfileServiceTest extends IntegrationTestBase {
             commonCodeService,
             FIXED,
             List.of(),
-            event -> {});
+            event -> {},
+            new AdminOtpProperties(false));
     target = MemberFixture.insert(jdbc, encoder, "target@farm.com", "USER", "ACTIVE");
     other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
   }

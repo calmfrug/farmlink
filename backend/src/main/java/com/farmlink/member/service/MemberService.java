@@ -7,6 +7,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.common.exception.FieldError;
 import com.farmlink.common.privacy.PersonalDataMasker;
 import com.farmlink.common.sql.LockedRows;
+import com.farmlink.member.AdminOtpProperties;
 import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberGrade;
 import com.farmlink.member.domain.MemberGradeLock;
@@ -51,6 +52,7 @@ public class MemberService {
   private final Clock clock;
   private final List<WithdrawalGuard> withdrawalGuards;
   private final ApplicationEventPublisher events;
+  private final AdminOtpProperties otpProperties;
 
   public MemberService(
       MemberMapper mapper,
@@ -58,13 +60,15 @@ public class MemberService {
       CommonCodeService commonCodeService,
       Clock clock,
       List<WithdrawalGuard> withdrawalGuards,
-      ApplicationEventPublisher events) {
+      ApplicationEventPublisher events,
+      AdminOtpProperties otpProperties) {
     this.mapper = mapper;
     this.historyMapper = historyMapper;
     this.commonCodeService = commonCodeService;
     this.clock = clock;
     this.withdrawalGuards = List.copyOf(withdrawalGuards);
     this.events = events;
+    this.otpProperties = otpProperties;
   }
 
   @Transactional(readOnly = true)
@@ -323,7 +327,8 @@ public class MemberService {
         member.getGradeName(),
         member.getGradeLockedUntil(),
         member.getCreatedAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
-        member.isPasswordChangeRequired());
+        member.isPasswordChangeRequired(),
+        member.isOtpSetupRequired(otpProperties.otpRequired()));
   }
 
   private static BusinessException duplicateEmail() {

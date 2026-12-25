@@ -69,6 +69,9 @@ public class AuthController {
               throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
           case LoginResult.PasswordExpired expired ->
               throw new BusinessException(ErrorCode.TEMPORARY_PASSWORD_EXPIRED);
+          case LoginResult.OtpRequired required ->
+              throw new BusinessException(ErrorCode.OTP_REQUIRED);
+          case LoginResult.OtpInvalid invalid -> throw new BusinessException(ErrorCode.OTP_INVALID);
         };
     MemberMe me = loggedIn.member();
     loginSessionHandler.establish(
@@ -76,7 +79,8 @@ public class AuthController {
             me.id(),
             me.memberType().name(),
             loggedIn.credentialVersion(),
-            me.passwordChangeRequired()),
+            me.passwordChangeRequired(),
+            me.otpSetupRequired()),
         httpRequest,
         httpResponse);
     return me;
