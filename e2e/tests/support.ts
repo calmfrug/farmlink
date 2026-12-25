@@ -1,4 +1,13 @@
-import { expect, type Locator, type Page } from '@playwright/test';
+import {
+  expect,
+  test as base,
+  type Browser,
+  type BrowserContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
+
+export { expect };
 
 export const SEED_PASSWORD = 'E2eSeedPass1234';
 export const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? 'admin@example.com';
@@ -15,13 +24,18 @@ export function isoDate(daysFromToday: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }
 
-export async function signup(page: Page, email: string, name: string): Promise<void> {
+export async function signup(
+  page: Page,
+  email: string,
+  name: string,
+  phone = '010-5555-0000',
+): Promise<void> {
   await page.goto('/signup');
   await page.getByLabel('이메일').fill(email);
   await page.getByLabel('비밀번호', { exact: true }).fill(SEED_PASSWORD);
   await page.getByLabel('비밀번호 확인').fill(SEED_PASSWORD);
   await page.getByLabel('이름').fill(name);
-  await page.getByLabel('연락처').fill('010-5555-0000');
+  await page.getByLabel('연락처').fill(phone);
   await page.getByLabel('이용약관에 동의합니다').check();
   await page.getByLabel('개인정보 수집·이용에 동의합니다').check();
   await page.getByRole('button', { name: '가입하기' }).click();
@@ -35,6 +49,39 @@ export async function login(page: Page, email: string, password: string): Promis
   await page.getByRole('button', { name: '로그인' }).click();
   await expect(page).not.toHaveURL(/\/login/);
 }
+
+type StorageState = Awaited<ReturnType<BrowserContext['storageState']>>;
+
+const signedIn = new Map<string, StorageState>();
+
+async function sessionOf(browser: Browser, email: string, password: string): Promise<StorageState> {
+  const saved = signedIn.get(email);
+  if (saved !== undefined) {
+    return saved;
+  }
+  const context = await browser.newContext();
+  await login(await context.newPage(), email, password);
+  const state = await context.storageState();
+  await context.close();
+  signedIn.set(email, state);
+  return state;
+}
+
+type OpenAs = (email: string, password?: string) => Promise<Page>;
+
+export const test = base.extend<{ openAs: OpenAs }>({
+  openAs: async ({ browser }, use) => {
+    const contexts: BrowserContext[] = [];
+    await use(async (email, password = SEED_PASSWORD) => {
+      const context = await browser.newContext({
+        storageState: await sessionOf(browser, email, password),
+      });
+      contexts.push(context);
+      return context.newPage();
+    });
+    await Promise.all(contexts.map((context) => context.close()));
+  },
+});
 
 export async function logout(page: Page): Promise<void> {
   await page

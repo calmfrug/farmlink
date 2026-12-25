@@ -1,14 +1,13 @@
 import { statSync } from 'node:fs';
-import { expect, test } from '@playwright/test';
-import { ADMIN_EMAIL, ADMIN_PASSWORD, login, toast } from './support';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, expect, test, toast } from './support';
 
 const JOB_TITLE = '시드 검색 공고';
-const OTHER_OPEN_TITLE = '시드 모집 중 공고';
+const OTHER_OPEN_TITLE = '내리지 않은 공고';
 const REPORTER = '제보자시드';
 const TARGET = '피신고자시드';
 
-test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ page }) => {
-  await login(page, ADMIN_EMAIL, ADMIN_PASSWORD);
+test('[JOB-04][RPT-04] 관리자 공고 내리기와 신고 처리', async ({ openAs }) => {
+  const page = await openAs(ADMIN_EMAIL, ADMIN_PASSWORD);
 
   await test.step('공고를 내리면 검색에서 사라진다', async () => {
     await page.goto('/jobs');

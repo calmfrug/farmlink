@@ -23,3 +23,13 @@ VALUES (@job, CURDATE() + INTERVAL 10 DAY), (@job, CURDATE() + INTERVAL 11 DAY);
 
 INSERT INTO report (reporter_id, target_id, reason_type, content, status, created_at)
 VALUES (@reporter, @target, 'ETC', '시드 신고 내용입니다.', 'RECEIVED', NOW());
+
+INSERT INTO job_post (poster_id, title, region_code, crop_code, work_type_code, address, start_time,
+                      headcount, daily_wage, description, first_work_date, last_work_date,
+                      status, created_at, updated_at)
+VALUES (@poster, '내리지 않은 공고', '47', 'VEGETABLE', 'WEEDING', '경북 안동시 시드로 3', '08:00:00',
+        2, 80000, NULL, CURDATE() + INTERVAL 12 DAY, CURDATE() + INTERVAL 12 DAY,
+        'OPEN', NOW(), NOW());
+SET @other_job = LAST_INSERT_ID();
+
+INSERT INTO job_post_date (job_post_id, work_date) VALUES (@other_job, CURDATE() + INTERVAL 12 DAY);
