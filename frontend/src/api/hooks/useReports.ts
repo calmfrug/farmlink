@@ -1,5 +1,5 @@
 import { useMutation, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -69,11 +69,7 @@ export function useCreateReport() {
   const result = useActionResult('신고를 접수했어요', 'form');
   return useMutation({
     mutationFn: (body: ReportCreateRequest) =>
-      api<unknown>('/api/reports', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      api<unknown>('/api/reports', jsonRequest('POST', body)),
     onSuccess: () => result.succeeded([MY_REPORTS_KEY]),
     onError: (error) => result.failed(error, [MY_REPORTS_KEY]),
   });

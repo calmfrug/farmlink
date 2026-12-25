@@ -22,6 +22,8 @@ import { BLOCK_ACTIVE } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
 import { optionalNonNegativeIntRule, type Rules } from '../../lib/validation';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema = {
   fields: {
@@ -128,7 +130,9 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
     <TableRow>
       <Td>{block.memberA.name}</Td>
       <Td>{block.memberB.name}</Td>
-      <Td wrap>{block.reason}</Td>
+      <Td wrap>
+        <Lines text={block.reason} />
+      </Td>
       <Td>
         {block.reportId == null ? (
           '-'
@@ -150,7 +154,9 @@ function BlockRow({ block, onRelease }: { block: Block; onRelease: () => void })
       </Td>
       <Td>{dateOrDash(block.releasedAt)}</Td>
       <Td>{block.releasedBy?.name ?? '-'}</Td>
-      <Td wrap>{block.releaseReason ?? '-'}</Td>
+      <Td wrap>
+        <Lines text={block.releaseReason ?? '-'} />
+      </Td>
     </TableRow>
   );
 }
@@ -215,14 +221,7 @@ export function AdminBlocksPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const nextParams = new URLSearchParams(current);
-      nextParams.set('page', String(next));
-      return nextParams;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

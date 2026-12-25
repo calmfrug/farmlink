@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { pageOf, type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
@@ -55,11 +55,7 @@ function useProcessReport(id: number, action: 'accept' | 'dismiss', message: str
   const keys = processKeys(id);
   return useMutation({
     mutationFn: (comment: string) =>
-      api<unknown>(`/api/admin/reports/${id}/${action}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comment }),
-      }),
+      api<unknown>(`/api/admin/reports/${id}/${action}`, jsonRequest('POST', { comment })),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import type { CodeGroup } from './useCodes';
 import { useActionResult } from './useApplications';
@@ -45,16 +45,12 @@ function changeKeys(group: CodeGroup): readonly QueryKey[] {
   ];
 }
 
-function json(method: 'POST' | 'PATCH', body: CreateCodeRequest | UpdateCodeRequest): RequestInit {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
-
 export function useCreateCode(group: CodeGroup) {
   const result = useActionResult('코드를 추가했어요', 'form');
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: (body: CreateCodeRequest) =>
-      api<unknown>(`/api/admin/codes/${group}`, json('POST', body)),
+      api<unknown>(`/api/admin/codes/${group}`, jsonRequest('POST', body)),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -67,7 +63,7 @@ export function useUpdateCode(group: CodeGroup) {
   const keys = changeKeys(group);
   return useMutation({
     mutationFn: ({ code, changes }: UpdateCode) =>
-      api<unknown>(`/api/admin/codes/${group}/${code}`, json('PATCH', changes)),
+      api<unknown>(`/api/admin/codes/${group}/${code}`, jsonRequest('PATCH', changes)),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

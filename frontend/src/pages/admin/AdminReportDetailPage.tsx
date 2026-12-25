@@ -46,6 +46,7 @@ import { isEntityId } from '../../lib/ids';
 import { canHideJob } from './jobActions';
 import { HideModal as JobHideModal, UnblindJobButton } from './AdminJobDetailPage';
 import { HideModal as SeekerHideModal, UnblindSeekerPostButton } from './AdminSeekerPostsPage';
+import { Lines } from '../../components/Lines';
 
 const LIST_PATH = '/admin/reports';
 const ACCEPT_NOTICE = '두 회원이 서로 차단돼요. 둘 사이에 신청 중인 지원은 취소돼요.';
@@ -78,7 +79,7 @@ function Summary({ report }: { report: ReportDetail }) {
           ['피신고자', <Party key="target" party={report.target} />],
           ['사유 유형', report.reasonName],
           ['접수일', formatDate(report.createdAt)],
-          ['내용', report.content],
+          ['내용', <Lines key="content" text={report.content} />],
         ]}
       />
     </Panel>
@@ -215,7 +216,7 @@ function Result({ report }: { report: ReportDetail }) {
     <Panel label="처리 결과">
       <Fields
         items={[
-          ['처리 사유', report.adminComment ?? '-'],
+          ['처리 사유', <Lines key="comment" text={report.adminComment ?? '-'} />],
           ['처리자', report.admin?.name ?? '-'],
           ['처리일', report.processedAt == null ? '-' : formatDate(report.processedAt)],
           ['차단 번호', report.blockId ?? '-'],

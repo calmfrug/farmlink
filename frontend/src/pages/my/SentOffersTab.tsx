@@ -20,6 +20,8 @@ import { formatDateTime, formatMonthDays } from '../../lib/date';
 import { formatRating, ratingDetail } from '../../lib/format';
 import { CANCELED_BY, OFFER_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const COLUMNS = [
   '이름',
@@ -104,7 +106,9 @@ function OfferRow({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOffe
       <Td numeric>{formatRating(worker?.avgRating)}</Td>
       <Td align="end">{worker?.completedCount ?? 0}</Td>
       <Td align="end">{worker?.noShowCount90d ?? 0}</Td>
-      <Td wrap>{item.message ?? '-'}</Td>
+      <Td wrap>
+        <Lines text={item.message ?? '-'} />
+      </Td>
       <Td>{formatMonthDays(item.workDates)}</Td>
       <Td numeric>{formatDateTime(item.offeredAt)}</Td>
       <Td>
@@ -137,7 +141,9 @@ function OfferItem({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOff
         `완료 ${worker?.completedCount ?? 0}`,
         `노쇼 ${worker?.noShowCount90d ?? 0}`,
         formatMonthDays(item.workDates),
-        item.message,
+        item.message == null ? null : (
+          <Lines text={item.message} type="body" size="sm" color="secondary" />
+        ),
         item.status === 'CANCELED' && item.canceledBy != null
           ? `${CANCELED_BY[item.canceledBy]} 취소`
           : null,
@@ -150,21 +156,14 @@ function OfferItem({ item, onCancel }: { item: JobOffer; onCancel: (item: JobOff
 }
 
 export function SentOffersTab({ jobId, label }: { jobId: number; label: string }) {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, { fields: {} });
   const request = toApiRequest(query, { fields: {} });
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
   const offers = useJobOffers(jobId, params);
   const narrow = useMediaQuery('(max-width: 820px)');
   const [canceling, setCanceling] = useState<JobOffer | null>(null);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const updated = new URLSearchParams(current);
-      updated.set('page', String(next));
-      return updated;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <QueryArea query={offers} rows={4}>

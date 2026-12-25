@@ -1,5 +1,5 @@
 import { useMutation, type QueryKey } from '@tanstack/react-query';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
@@ -75,10 +75,6 @@ export function useJobQuestions(jobId: number, params: JobQuestionParams) {
   });
 }
 
-function json(method: 'POST' | 'PUT', body: unknown): RequestInit {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-}
-
 function keysOf(jobId: number): readonly QueryKey[] {
   return [questionsQueryKey(jobId)];
 }
@@ -87,7 +83,7 @@ export function useCreateQuestion(jobId: number) {
   const result = useActionResult('문의를 등록했어요', 'action', { BLOCKED: BLOCKED_MESSAGE });
   return useMutation({
     mutationFn: (content: string) =>
-      api<unknown>(`/api/jobs/${jobId}/questions`, json('POST', { content })),
+      api<unknown>(`/api/jobs/${jobId}/questions`, jsonRequest('POST', { content })),
     onSuccess: () => result.succeeded(keysOf(jobId)),
     onError: (error) => result.failed(error, keysOf(jobId)),
   });
@@ -109,7 +105,10 @@ export function useAnswerQuestion(jobId: number) {
   const result = useActionResult('답변을 저장했어요');
   return useMutation({
     mutationFn: ({ questionId, answer }: AnswerQuestion) =>
-      api<unknown>(`/api/jobs/${jobId}/questions/${questionId}/answer`, json('PUT', { answer })),
+      api<unknown>(
+        `/api/jobs/${jobId}/questions/${questionId}/answer`,
+        jsonRequest('PUT', { answer }),
+      ),
     onSuccess: () => result.succeeded(keysOf(jobId)),
     onError: (error) => result.failed(error, keysOf(jobId)),
   });

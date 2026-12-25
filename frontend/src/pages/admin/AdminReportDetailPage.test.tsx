@@ -209,6 +209,24 @@ describe('관리자 신고 상세 표시', () => {
     expect(screen.queryByText('서로에 대한 과거 신고: 없음')).toBeNull();
   });
 
+  it('[RPT-04] Given 두 줄로 쓴 신고 내용과 처리 사유, When 렌더, Then 줄마다 나뉘어 보인다', async () => {
+    enter(
+      detailApi({
+        detail: () =>
+          json(200, {
+            ...PROCESSED,
+            content: '나오지 않았습니다.\n연락도 없었습니다.',
+            adminComment: '기록을 확인했습니다.\n노쇼가 맞습니다.',
+          }),
+      }),
+    );
+
+    expect(await screen.findByText('나오지 않았습니다.')).toBeVisible();
+    expect(screen.getByText('연락도 없었습니다.')).toBeVisible();
+    expect(screen.getByText('기록을 확인했습니다.')).toBeVisible();
+    expect(screen.getByText('노쇼가 맞습니다.')).toBeVisible();
+  });
+
   it('[RPT-04] Given pastReports 0건, When 렌더, Then "서로에 대한 과거 신고: 없음"이다', async () => {
     enter();
 

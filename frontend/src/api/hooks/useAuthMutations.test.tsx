@@ -67,13 +67,13 @@ describe('useLogout 푸시 해지', () => {
     navigate.mockReset();
   });
 
-  it('[NOT-03] Given 구독이 있는 USER, When 로그아웃, Then 해지 요청 뒤 브라우저 구독을 해지하고 해지가 500이어도 로그아웃을 끝낸다', async () => {
+  it('[NOT-03] Given 구독이 있는 USER, When 로그아웃, Then 로그아웃이 성공한 뒤 브라우저 구독만 해지하고 해지가 실패해도 로그아웃을 끝낸다', async () => {
     const fake = installPushFake({ subscribed: true });
+    fake.unsubscribeFails = true;
+    let unsubscribedAtLogout = -1;
     const fetchMock = stubSession('USER', ({ method, url }) => {
-      if (method === 'POST' && url === '/api/push/subscriptions/unsubscribe') {
-        return Promise.resolve(json(500, errorBody));
-      }
       if (method === 'POST' && url === '/api/auth/logout') {
+        unsubscribedAtLogout = fake.calls.unsubscribe;
         return Promise.resolve(new Response(null, { status: 204 }));
       }
       return undefined;
@@ -85,13 +85,9 @@ describe('useLogout 푸시 해지', () => {
     act(() => result.current.mutate());
 
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    const requests = requestsOf(fetchMock);
-    const unsubscribe = requests.indexOf('POST /api/push/subscriptions/unsubscribe');
-    const logout = requests.indexOf('POST /api/auth/logout');
-    expect(unsubscribe).toBeGreaterThan(-1);
-    expect(logout).toBeGreaterThan(unsubscribe);
+    expect(requestsOf(fetchMock)).not.toContain('POST /api/push/subscriptions/unsubscribe');
+    expect(unsubscribedAtLogout).toBe(0);
     expect(fake.calls.unsubscribe).toBe(1);
-    expect(fake.subscription).toBeNull();
     expect(localStorage.getItem('push.memberId')).toBeNull();
     expect(client.getQueryData(meQueryKey)).toBeNull();
   });
@@ -140,9 +136,9 @@ describe('useLogout 푸시 해지', () => {
     expect(fake.calls.unsubscribe).toBe(1);
   });
 
-  it('[NOT-03] Given 로그아웃 POST가 500, When 로그아웃, Then 수신 설정과 기기 상태 쿼리를 무효화한다', async () => {
-    installPushFake({ subscribed: true });
-    stubSession('USER', ({ method, url }) => {
+  it('[NOT-03] Given 로그아웃 POST가 500, When 로그아웃, Then 이 기기의 구독을 서버와 브라우저 모두 그대로 두고 수신 설정과 기기 상태 쿼리를 무효화한다', async () => {
+    const fake = installPushFake({ subscribed: true });
+    const fetchMock = stubSession('USER', ({ method, url }) => {
       if (method === 'POST' && url === '/api/push/subscriptions/unsubscribe') {
         return Promise.resolve(new Response(null, { status: 204 }));
       }
@@ -158,6 +154,9 @@ describe('useLogout 푸시 해지', () => {
     act(() => result.current.mutate());
 
     await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(requestsOf(fetchMock)).not.toContain('POST /api/push/subscriptions/unsubscribe');
+    expect(fake.calls.unsubscribe).toBe(0);
+    expect(fake.subscription).not.toBeNull();
     expect(invalidate).toHaveBeenCalledWith({ queryKey: pushSettingQueryKey });
     expect(invalidate).toHaveBeenCalledWith({ queryKey: pushDeviceQueryKey });
   });

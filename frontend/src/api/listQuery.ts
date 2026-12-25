@@ -1,6 +1,7 @@
 import { useQuery, type Query, type QueryKey, type UseQueryOptions } from '@tanstack/react-query';
 
 const FOCUS_REFETCH_AFTER_MS = 60 * 1000;
+export const RUNNING_REFETCH_MS = 10 * 1000;
 
 export function refetchesOnFocus({ state }: Pick<Query, 'state'>): boolean {
   return (

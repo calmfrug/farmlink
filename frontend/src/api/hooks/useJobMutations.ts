@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { isStaleOrUnknown as refreshesData } from '../apiError';
 import { shrinkPhoto } from '../../lib/shrinkPhoto';
-import { api } from '../client';
+import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { jobDetailQueryKey, parseJobDetail } from './useJobs';
 
@@ -13,10 +13,6 @@ const MINE_KEY = ['jobs', 'mine'] as const;
 
 function jobChangeKeys(id: number): readonly QueryKey[] {
   return [jobDetailQueryKey(id), MINE_KEY, ['jobs', 'search']];
-}
-
-function jsonRequest(method: 'POST' | 'PATCH', body: JobCreateRequest | JobUpdateRequest) {
-  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
 function useInvalidate() {

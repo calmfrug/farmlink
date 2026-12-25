@@ -335,6 +335,18 @@ describe('일자리 찾기 /jobs', () => {
     );
   });
 
+  it('[JOB-03] Given 최소 일당에 쉼표를 넣음, When [검색], Then 쉼표를 지운 값이 URL에 쓰인다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+
+    await openConditions(user);
+    await user.type(screen.getByLabelText('최소 일당'), '100,000');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(searchParams().get('minWage')).toBe('100000'));
+  });
+
   it.each(['/jobs?keyword=샤인', '/jobs?cropCode=FRUIT', '/jobs?sort=wageDesc'])(
     '[JOB-03] Given 조건 버튼 없이 %s, When [초기화], Then 쿼리가 모두 지워진다',
     async (path) => {

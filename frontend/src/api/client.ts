@@ -71,6 +71,13 @@ export function refreshCsrf(): Promise<CsrfTokenInfo> {
   return api<CsrfTokenInfo>('/api/auth/csrf');
 }
 
+export function jsonRequest(
+  method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  body: object,
+): RequestInit & { headers: Record<string, string> } {
+  return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const exchange = await request(path, init);
   if (exchange.response.status === 204) {

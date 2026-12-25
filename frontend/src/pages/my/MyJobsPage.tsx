@@ -31,6 +31,7 @@ import { formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { myJobActions } from './myJobActions';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = {
   fields: { status: { kind: 'oneOf', values: Object.keys(JOB_STATUS) } },
@@ -285,14 +286,7 @@ export function MyJobsPage() {
   const [search, setSearch] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

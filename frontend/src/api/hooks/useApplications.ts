@@ -2,7 +2,7 @@ import { useMutation, useQueryClient, type QueryKey } from '@tanstack/react-quer
 import { useToast } from '../../components/Toast';
 import { errorView, showsInForm, type ErrorTrigger } from '../../lib/errors';
 import { isStaleOrUnknown } from '../apiError';
-import { ApiError, api, type ErrorCode } from '../client';
+import { ApiError, api, type ErrorCode, jsonRequest } from '../client';
 import { jobDetailQueryKey } from './useJobs';
 
 function refreshesData(error: unknown): boolean {
@@ -59,11 +59,7 @@ export function useApply(jobId: number, hold?: () => Promise<void>) {
   const keys = [jobDetailQueryKey(jobId), ['applications', 'mine']] as const;
   return useMutation({
     mutationFn: (workDates: readonly string[]) =>
-      api<unknown>(`/api/jobs/${jobId}/applications`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ workDates }),
-      }),
+      api<unknown>(`/api/jobs/${jobId}/applications`, jsonRequest('POST', { workDates })),
     onSuccess: async () => {
       await hold?.();
       await result.succeeded(keys);
@@ -82,11 +78,7 @@ export function postReason(reason: string | undefined): RequestInit {
   if (reason === undefined || reason === '') {
     return { method: 'POST' };
   }
-  return {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ reason }),
-  };
+  return jsonRequest('POST', { reason });
 }
 
 export function isAwaitingPoster(error: unknown): boolean {

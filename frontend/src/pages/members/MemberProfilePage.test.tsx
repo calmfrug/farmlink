@@ -162,6 +162,15 @@ describe('회원 프로필 /members/:id', () => {
     expect(second.getByText('2099-12-16 10:00')).toBeVisible();
   });
 
+  it('[REV-01] Given 두 줄로 쓴 평가, When 렌더, Then 줄마다 나뉘어 보인다', async () => {
+    enter(
+      memberApi({ reviews: [{ ...REVIEWS[0], comment: '시간을 잘 지켜요.\n다음에도 부를게요.' }] }),
+    );
+
+    expect(await screen.findByText('시간을 잘 지켜요.')).toBeVisible();
+    expect(screen.getByText('다음에도 부를게요.')).toBeVisible();
+  });
+
   it('[REV-01] Given 받은 평가 0건, When 렌더, Then "받은 평가가 없어요."다', async () => {
     enter(memberApi({ reviews: [] }));
 

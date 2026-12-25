@@ -186,6 +186,23 @@ describe('구직 글 쓰기 /seekers/new', () => {
     });
   });
 
+  it.each(['150,000', ' 150 000 '])(
+    '[SEK-01] Given 희망 일당에 "%s", When [올리기], Then 쉼표와 공백을 지운 150000을 보낸다',
+    async (wage) => {
+      const user = userEvent.setup();
+      const { fetchMock } = enter();
+      await loaded();
+
+      await fillRequired(user);
+      await user.clear(screen.getByLabelText('희망 일당'));
+      await user.type(screen.getByLabelText('희망 일당'), wage);
+      await user.click(screen.getByRole('button', { name: '올리기' }));
+
+      await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
+      expect(sentOf(fetchMock, 'POST')[0]?.body).toMatchObject({ desiredWage: 150000 });
+    },
+  );
+
   it('(ID 없음) Given 값을 넣은 쓰기 화면, When [취소], Then "작성을 그만할까요?"가 뜨고 [나가기]는 /my/seeker-posts로 간다', async () => {
     const user = userEvent.setup();
     enter();

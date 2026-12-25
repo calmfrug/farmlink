@@ -31,6 +31,7 @@ import { JobHeading, JobInfo, JobPhotos, Panel, PosterRow } from './JobInfo';
 import { ReportModal } from '../../components/ReportModal';
 import { JobQuestions } from './JobQuestions';
 import { isEntityId } from '../../lib/ids';
+import { Lines } from '../../components/Lines';
 
 const GUEST_ADDRESS_NOTE = '로그인하면 자세한 주소와 지도를 볼 수 있어요.';
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['OPEN'];
@@ -258,8 +259,16 @@ function OwnerGuide({ job }: { job: JobDetail }) {
         <Banner
           key={notice.text}
           status={notice.status}
-          title={notice.title ?? notice.text}
-          description={notice.title === undefined ? undefined : notice.text}
+          title={
+            notice.title ?? (
+              <Lines text={notice.text} type="label" weight="semibold" color="inherit" />
+            )
+          }
+          description={
+            notice.title === undefined ? undefined : (
+              <Lines text={notice.text} type="supporting" color="inherit" />
+            )
+          }
         />
       ))}
     </Panel>

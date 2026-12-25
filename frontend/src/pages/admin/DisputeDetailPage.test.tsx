@@ -115,6 +115,17 @@ describe('관리자 출근 이의 상세 표시', () => {
     vi.unstubAllGlobals();
   });
 
+  it('[APP-04] Given 두 줄로 쓴 이의 사유, When 렌더, Then 줄마다 나뉘어 보인다', async () => {
+    enter(
+      detailApi({
+        detail: () => json(200, { ...DETAIL, reason: '8시에 도착했습니다.\n5시까지 일했습니다.' }),
+      }),
+    );
+
+    expect(await screen.findByText('8시에 도착했습니다.')).toBeVisible();
+    expect(screen.getByText('5시까지 일했습니다.')).toBeVisible();
+  });
+
   it('[APP-04] Given 상세, When 렌더, Then 이의 내용, 근무 행, 링크가 보인다', async () => {
     enter();
 

@@ -26,6 +26,7 @@ import { Table, Td } from '../../components/Table';
 import { OfferModal } from '../../components/seeker/OfferModal';
 import { formatRating, ratingDetail } from '../../lib/format';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = { fields: {} };
 
@@ -249,20 +250,13 @@ function FavoriteWorkerList({
 }
 
 export function FavoriteWorkersPage() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const [offer, setOffer] = useState<OfferWorker | null>(null);
   const [removing, setRemoving] = useState<FavoriteWorker | null>(null);
   const refresh = useRefreshFavoriteWorkers();
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   function closeOffer(): void {
     setOffer(null);

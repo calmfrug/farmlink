@@ -16,21 +16,10 @@ import { PageHeader } from '../../components/PageHeader';
 import { formatRating, formatWon } from '../../lib/format';
 import { JOB_STATUS } from '../../lib/labels';
 import { JobWeather } from './JobWeather';
+import { Lines } from '../../components/Lines';
 
 export function Panel({ label, children }: { label: string; children: ReactNode }) {
   return <PagePanel label={label}>{children}</PagePanel>;
-}
-
-export function Lines({ text }: { text: string }) {
-  return (
-    <VStack gap={1}>
-      {text.split('\n').map((line, index) => (
-        <Text key={index} as="p">
-          {line}
-        </Text>
-      ))}
-    </VStack>
-  );
 }
 
 export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {

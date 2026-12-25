@@ -108,6 +108,15 @@ describe('관리자 구직 글 목록', () => {
     expect(within(screen.getByRole('row', { name: /내려간 글/ })).queryByRole('button')).toBeNull();
   });
 
+  it('[SEK-05] Given 마지막 쪽의 행이 모두 빠짐, When 진입, Then 머리글만 있는 표 대신 쪽 이동만 보인다', async () => {
+    enter('/admin/seeker-posts?page=2', {
+      list: () => json(200, { ...page([]), totalElements: 20, totalPages: 1 }),
+    });
+
+    expect(await screen.findByRole('navigation', { name: '페이지' })).toBeVisible();
+    expect(screen.queryByRole('table')).toBeNull();
+  });
+
   it('[SEK-05] Given 0건, When 진입, Then 빈 상태 문구가 보인다', async () => {
     enter('/admin/seeker-posts', { content: [] });
 
@@ -241,6 +250,21 @@ describe('관리자 구직 글 목록', () => {
 
     await waitFor(() => expect(currentLocation()).toBe('/admin/seeker-posts'));
     expect(listRequests(fetchMock).at(-1)?.has('blinded')).toBe(false);
+  });
+
+  it('[RPT-09] Given 검색어와 상태를 바꾸고 [검색]을 누르지 않음, When 체크박스를 켬, Then 검색어와 상태도 함께 조건이 된다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/admin/seeker-posts');
+    await screen.findByRole('link', { name: '사과 따기 가능합니다' });
+
+    await user.type(screen.getByRole('textbox', { name: '검색어' }), '사과');
+    await choose(user, screen.getByRole('combobox', { name: '상태' }), '게시중');
+    await user.click(screen.getByRole('checkbox', { name: '신고로 가려진 구직 글만' }));
+
+    await waitFor(() => expect(listRequests(fetchMock).at(-1)?.get('blinded')).toBe('true'));
+    expect(listRequests(fetchMock).at(-1)?.get('keyword')).toBe('사과');
+    expect(listRequests(fetchMock).at(-1)?.get('status')).toBe('OPEN');
+    expect(screen.getByRole('textbox', { name: '검색어' })).toHaveValue('사과');
   });
 
   it('[RPT-09] Given 가려진 행의 [다시 보이기], When 모달에서 확인, Then POST unblind 뒤 토스트 "다시 보이게 했어요"와 목록 재조회다', async () => {

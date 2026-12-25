@@ -25,6 +25,7 @@ import { useHitstop } from '../../lib/impact';
 import { SETTLEMENT_STATUS } from '../../lib/labels';
 import { changeFilters, parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { canMarkPaid, type SettlementRole } from './settlementActions';
+import { usePageChange } from '../../lib/usePageChange';
 
 const ROLES = ['WORKER', 'POSTER'] as const;
 
@@ -265,14 +266,7 @@ export function SettlementsPage() {
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const role = isRole(query.values.as) ? query.values.as : 'WORKER';
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

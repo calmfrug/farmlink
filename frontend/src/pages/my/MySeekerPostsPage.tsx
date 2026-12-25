@@ -26,6 +26,7 @@ import { formatDate } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { SEEKER_POST_STATUS } from '../../lib/labels';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
+import { usePageChange } from '../../lib/usePageChange';
 
 const SCHEMA: ListSchema = { fields: {} };
 
@@ -190,17 +191,10 @@ function SeekerPostList({
 }
 
 export function MySeekerPostsPage() {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
-
-  function changePage(next: number): void {
-    setSearch((current) => {
-      const params = new URLSearchParams(current);
-      params.set('page', String(next));
-      return params;
-    });
-  }
+  const changePage = usePageChange();
 
   return (
     <Page>

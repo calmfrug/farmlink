@@ -28,6 +28,8 @@ import { formatDateTime } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { isEntityId } from '../../lib/ids';
+import { usePageChange } from '../../lib/usePageChange';
+import { Lines } from '../../components/Lines';
 
 const SCHEMA: ListSchema = { fields: {} };
 
@@ -122,7 +124,8 @@ function Summary({
 }
 
 function Reviews({ id }: { id: number }) {
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
+  const changePage = usePageChange();
   const query = parseListQuery(search, SCHEMA);
   const request = toApiRequest(query, SCHEMA);
   const params = request.kind === 'ready' ? Object.fromEntries(request.params) : {};
@@ -151,24 +154,14 @@ function Reviews({ id }: { id: number }) {
                           </HStack>
                           <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
                         </HStack>
-                        {review.comment !== null && <Text>{review.comment}</Text>}
+                        {review.comment !== null && <Lines text={review.comment} />}
                       </VStack>
                     }
                   />
                 ))}
               </List>
               <Center axis="horizontal">
-                <Pagination
-                  page={query.page}
-                  totalPages={data.totalPages}
-                  onChange={(next) =>
-                    setSearch((current) => {
-                      const nextSearch = new URLSearchParams(current);
-                      nextSearch.set('page', String(next));
-                      return nextSearch;
-                    })
-                  }
-                />
+                <Pagination page={query.page} totalPages={data.totalPages} onChange={changePage} />
               </Center>
             </VStack>
           </ListBusy>
