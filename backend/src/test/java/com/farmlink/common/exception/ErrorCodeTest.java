@@ -44,6 +44,9 @@ class ErrorCodeTest {
         new Row(
             409,
             "출근을 처리하지 않은 근무가 있어 취소할 수 없습니다. 출근으로 처리한 뒤 취소하세요. 노쇼로 처리하면" + " 이의 기한까지 취소할 수 없습니다."));
+    t.put(
+        "ATTENDANCE_AWAITING_POSTER",
+        new Row(409, "구인자가 지난 근무의 출근을 처리하지 않아 취소할 수 없습니다. 구인자가 처리한 뒤 취소하세요."));
     t.put("PAYLOAD_TOO_LARGE", new Row(413, "요청이 너무 큽니다. 파일 크기를 줄이세요."));
     t.put("UNSUPPORTED_MEDIA_TYPE", new Row(415, "지원하지 않는 요청 형식입니다."));
     t.put("LOGIN_LOCKED", new Row(423, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."));

@@ -50,15 +50,15 @@ class SettlementCancelApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[PAY-01] (E-16) D-1이 PENDING인 ACCEPTED 지원을 오늘 D에 작업자가 취소하면 work_days 1인 UNPAID 정산이 생긴다")
-  void workerCancelCreatesSettlement() throws Exception {
+      "[PAY-01] (E-16) D-1이 PENDING인 ACCEPTED 지원을 오늘 D에 구인자가 취소하면 work_days 1인 UNPAID 정산이 생긴다")
+  void posterCancelCreatesSettlement() throws Exception {
     long jobId = job(today.minusDays(1), today.plusDays(1));
     long applicationId = accepted(jobId, workerId, today.minusDays(1), today.plusDays(1));
 
     mockMvc
         .perform(
             withToken(post("/api/applications/{id}/cancel", applicationId))
-                .session(login("worker@farm.com")))
+                .session(login("poster@farm.com")))
         .andExpect(status().isOk());
 
     assertThat(

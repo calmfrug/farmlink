@@ -31,6 +31,8 @@ public enum ErrorCode {
   ATTENDANCE_UNCHECKED(
       HttpStatus.CONFLICT,
       "출근을 처리하지 않은 근무가 있어 취소할 수 없습니다. 출근으로 처리한 뒤 취소하세요. 노쇼로 처리하면" + " 이의 기한까지 취소할 수 없습니다."),
+  ATTENDANCE_AWAITING_POSTER(
+      HttpStatus.CONFLICT, "구인자가 지난 근무의 출근을 처리하지 않아 취소할 수 없습니다. 구인자가 처리한 뒤 취소하세요."),
   PAYLOAD_TOO_LARGE(HttpStatus.CONTENT_TOO_LARGE, "요청이 너무 큽니다. 파일 크기를 줄이세요."),
   UNSUPPORTED_MEDIA_TYPE(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "지원하지 않는 요청 형식입니다."),
   LOGIN_LOCKED(HttpStatus.LOCKED, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."),

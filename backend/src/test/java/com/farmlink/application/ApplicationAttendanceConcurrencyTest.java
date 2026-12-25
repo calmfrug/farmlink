@@ -60,7 +60,7 @@ class ApplicationAttendanceConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[APP-04] 근무 D-1(PENDING)과 D+1(PENDING)인 ACCEPTED 지원에 D-1 ATTENDED 체크 50건과 작업자 지원 취소 50건을 동시에 보내면 취소 성공 1, 체크 성공 0 또는 1이고 최종 CANCELED, D-1은 ATTENDED, D+1 행은 삭제다")
+      "[APP-04] 근무 D-1(PENDING)과 D+1(PENDING)인 ACCEPTED 지원에 D-1 ATTENDED 체크 50건과 작업자 지원 취소 50건을 동시에 보내면 체크 성공 1이고, 취소는 체크가 끝나기 전에는 ATTENDANCE_AWAITING_POSTER, 끝난 뒤에는 많아야 1건만 성공하며 D-1은 ATTENDED(POSTER)다")
   void checkVersusCancel() throws Exception {
     LocalDate today = LocalDate.now(clock);
     long posterId = MemberFixture.insert(jdbc, encoder, "att-poster@farm.com", "USER", "ACTIVE");
@@ -95,34 +95,30 @@ class ApplicationAttendanceConcurrencyTest extends SpyBeansIntegrationTestBase {
       for (var f : cancelFutures) cancels.add(f.get());
     }
 
-    assertThat(cancels.stream().filter(r -> r.equals("200")).count()).isEqualTo(1);
-    assertThat(cancels.stream().filter(r -> r.equals("409 INVALID_STATE")).count())
-        .isEqualTo(PER_SIDE - 1);
-    long checkSucceeded = checks.stream().filter(r -> r.equals("200")).count();
-    assertThat(checkSucceeded).isBetween(0L, 1L);
-    assertThat(
-            checks.stream()
-                .filter(r -> !r.equals("200"))
-                .allMatch(r -> r.equals("409 INVALID_STATE")))
-        .isTrue();
+    assertThat(checks.stream().filter(r -> r.equals("200")).count()).isEqualTo(1);
+    assertThat(checks.stream().filter(r -> !r.equals("200"))).containsOnly("409 INVALID_STATE");
+    long cancelSucceeded = cancels.stream().filter(r -> r.equals("200")).count();
+    assertThat(cancelSucceeded).isBetween(0L, 1L);
+    assertThat(cancels.stream().filter(r -> !r.equals("200")))
+        .isSubsetOf(
+            cancelSucceeded == 1
+                ? List.of("409 ATTENDANCE_AWAITING_POSTER", "409 INVALID_STATE")
+                : List.of("409 ATTENDANCE_AWAITING_POSTER"));
     assertThat(
             jdbc.queryForObject(
                 "SELECT status FROM job_application WHERE id = ?", String.class, applicationId))
-        .isEqualTo("CANCELED");
+        .isEqualTo(cancelSucceeded == 1 ? "CANCELED" : "ACCEPTED");
     assertThat(
-            jdbc.queryForObject(
-                "SELECT attendance FROM work_schedule WHERE id = ?", String.class, scheduleId))
-        .isEqualTo("ATTENDED");
-    assertThat(
-            jdbc.queryForObject(
-                "SELECT checked_by FROM work_schedule WHERE id = ?", String.class, scheduleId))
-        .isEqualTo(checkSucceeded == 1 ? "POSTER" : "SYSTEM");
+            jdbc.queryForMap(
+                "SELECT attendance, checked_by FROM work_schedule WHERE id = ?", scheduleId))
+        .containsEntry("attendance", "ATTENDED")
+        .containsEntry("checked_by", "POSTER");
     assertThat(
             jdbc.queryForObject(
                 "SELECT COUNT(*) FROM work_schedule WHERE application_id = ?",
                 Integer.class,
                 applicationId))
-        .isEqualTo(1);
+        .isEqualTo(cancelSucceeded == 1 ? 1 : 2);
   }
 
   private Callable<String> check(long scheduleId, MockHttpSession session, CountDownLatch start) {
@@ -159,9 +155,12 @@ class ApplicationAttendanceConcurrencyTest extends SpyBeansIntegrationTestBase {
       return "200";
     }
     String body = response.getContentAsString();
-    return body.contains("INVALID_STATE")
-        ? response.getStatus() + " INVALID_STATE"
-        : response.getStatus() + " " + body;
+    for (String code : List.of("INVALID_STATE", "ATTENDANCE_AWAITING_POSTER")) {
+      if (body.contains(code)) {
+        return response.getStatus() + " " + code;
+      }
+    }
+    return response.getStatus() + " " + body;
   }
 
   private MockHttpSession login(String email) throws Exception {
