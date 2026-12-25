@@ -68,7 +68,7 @@
   </select>
 
   <select id="findByIdForUpdate" resultMap="memberMap">
-    SELECT m.password, <include refid="memberRowColumns"/>
+    SELECT m.password, m.credential_version, <include refid="memberRowColumns"/>
     FROM member m
     WHERE m.id = #{id}
     FOR UPDATE
@@ -113,12 +113,16 @@
   </update>
 
   <update id="updatePassword">
-    UPDATE member SET password = #{password}, updated_at = #{updatedAt} WHERE id = #{id}
+    UPDATE member
+    SET password = #{password}, credential_version = credential_version + 1,
+        updated_at = #{updatedAt}
+    WHERE id = #{id}
   </update>
 
   <update id="resetPassword">
     UPDATE member
-    SET password = #{password}, login_fail_count = 0, login_locked_until = NULL,
+    SET password = #{password}, credential_version = credential_version + 1,
+        login_fail_count = 0, login_locked_until = NULL,
         password_reset_requested_at = NULL, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
@@ -195,6 +199,13 @@
 
   <select id="findStatusById" resultType="com.farmlink.member.domain.MemberStatus">
     SELECT status FROM member WHERE id = #{id}
+  </select>
+
+  <select id="existsActiveWithCredentialVersion" resultType="boolean">
+    SELECT EXISTS (
+      SELECT 1 FROM member
+      WHERE id = #{id} AND status = 'ACTIVE' AND credential_version = #{credentialVersion}
+    )
   </select>
 
   <sql id="ratingSumSince">

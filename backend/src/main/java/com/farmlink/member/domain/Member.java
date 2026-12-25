@@ -10,6 +10,7 @@ public class Member {
   private Long id;
   private String email;
   private String password;
+  private int credentialVersion;
   private String name;
   private String phone;
   private String regionCode;
@@ -123,6 +124,10 @@ public class Member {
 
   public LocalDate getGradeLockedUntil() {
     return gradeLockedUntil;
+  }
+
+  public int getCredentialVersion() {
+    return credentialVersion;
   }
 
   public int getLoginFailCount() {

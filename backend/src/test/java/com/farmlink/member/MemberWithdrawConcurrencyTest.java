@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
@@ -321,7 +322,7 @@ class MemberWithdrawConcurrencyTest extends SpyBeansIntegrationTestBase {
               return realCall(invocation);
             })
         .when(memberMapper)
-        .findStatusById(any());
+        .existsActiveWithCredentialVersion(any(), anyInt());
   }
 
   private Object signalRivalWrote(InvocationOnMock invocation) throws Throwable {

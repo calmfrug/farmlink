@@ -97,6 +97,9 @@ public interface MemberMapper {
 
   MemberStatus findStatusById(@Param("id") Long id);
 
+  boolean existsActiveWithCredentialVersion(
+      @Param("id") Long id, @Param("credentialVersion") int credentialVersion);
+
   MemberStats findStats(@Param("memberId") Long memberId, @Param("today") LocalDate today);
 
   MemberActivityRow findActivity(@Param("memberId") Long memberId, @Param("today") LocalDate today);

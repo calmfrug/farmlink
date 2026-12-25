@@ -2,6 +2,7 @@ package com.farmlink.member.controller;
 
 import com.farmlink.common.security.CurrentSessionLogout;
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.common.security.LoginSessionHandler;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.member.dto.ChangePasswordRequest;
 import com.farmlink.member.dto.MemberMe;
@@ -12,7 +13,6 @@ import com.farmlink.member.service.MemberAccountService;
 import com.farmlink.member.service.MemberService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -31,16 +31,19 @@ public class MemberController {
   private final MemberAccountService accountService;
   private final MemberSessionExpirer sessionExpirer;
   private final CurrentSessionLogout currentSessionLogout;
+  private final LoginSessionHandler loginSessionHandler;
 
   public MemberController(
       MemberService memberService,
       MemberAccountService accountService,
       MemberSessionExpirer sessionExpirer,
-      CurrentSessionLogout currentSessionLogout) {
+      CurrentSessionLogout currentSessionLogout,
+      LoginSessionHandler loginSessionHandler) {
     this.memberService = memberService;
     this.accountService = accountService;
     this.sessionExpirer = sessionExpirer;
     this.currentSessionLogout = currentSessionLogout;
+    this.loginSessionHandler = loginSessionHandler;
   }
 
   @GetMapping("/api/members/me")
@@ -64,9 +67,15 @@ public class MemberController {
   void changePassword(
       @AuthenticationPrincipal LoginMember login,
       @Valid @RequestBody ChangePasswordRequest request,
-      HttpSession session) {
-    accountService.changePassword(login.id(), request);
-    sessionExpirer.expireOtherSessions(login.id(), session.getId());
+      HttpServletRequest httpRequest,
+      HttpServletResponse httpResponse) {
+    int credentialVersion = accountService.changePassword(login.id(), request);
+    String keptSessionId =
+        loginSessionHandler.refresh(
+            new LoginMember(login.id(), login.memberType(), credentialVersion),
+            httpRequest,
+            httpResponse);
+    sessionExpirer.expireOtherSessions(login.id(), keptSessionId);
   }
 
   @DeleteMapping("/api/members/me")

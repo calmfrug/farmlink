@@ -58,7 +58,7 @@ class AuthLoginLockServiceTest {
 
     LoginResult result = service.login(new LoginRequest("a@farm.com", "farm1234"));
 
-    assertThat(result).isEqualTo(new LoginResult.LoggedIn(me));
+    assertThat(result).isEqualTo(new LoginResult.LoggedIn(me, 0));
     verify(mapper).updateLoginFailCount(ID, 0);
   }
 
@@ -70,7 +70,7 @@ class AuthLoginLockServiceTest {
     when(memberService.toMemberMe(any())).thenReturn(me);
 
     assertThat(service.login(new LoginRequest("a@farm.com", "farm1234")))
-        .isEqualTo(new LoginResult.LoggedIn(me));
+        .isEqualTo(new LoginResult.LoggedIn(me, 0));
 
     verify(mapper, never()).updateLoginFailCount(any(), anyInt());
   }

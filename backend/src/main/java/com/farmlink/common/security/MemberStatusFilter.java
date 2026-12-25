@@ -36,7 +36,7 @@ public class MemberStatusFilter extends OncePerRequestFilter {
     Authentication authentication = contextHolder.getContext().getAuthentication();
     if (authentication != null
         && authentication.getPrincipal() instanceof LoginMember member
-        && !memberStatusReader.isActive(member.id())) {
+        && !memberStatusReader.isCurrent(member.id(), member.credentialVersion())) {
       HttpSession session = request.getSession(false);
       if (session != null) {
         session.invalidate();

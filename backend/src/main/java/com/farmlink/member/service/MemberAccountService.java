@@ -37,11 +37,11 @@ public class MemberAccountService {
     return memberService.signup(request, passwordHasher.encode(request.password()));
   }
 
-  public void changePassword(Long memberId, ChangePasswordRequest request) {
+  public int changePassword(Long memberId, ChangePasswordRequest request) {
     String currentHash = memberService.getActivePasswordHash(memberId);
     requireMatch(request.currentPassword(), currentHash, "currentPassword", "현재 비밀번호가 맞지 않습니다.");
     String newHash = passwordHasher.encode(request.newPassword());
-    memberService.changePassword(memberId, currentHash, newHash);
+    return memberService.changePassword(memberId, currentHash, newHash);
   }
 
   public void withdraw(Long memberId, WithdrawRequest request) {

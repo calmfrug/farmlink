@@ -1,0 +1,3 @@
+ALTER TABLE member
+    ADD COLUMN credential_version INT NOT NULL DEFAULT 0 AFTER password,
+    ALGORITHM=INSTANT;

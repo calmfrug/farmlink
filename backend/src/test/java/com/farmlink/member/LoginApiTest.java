@@ -78,7 +78,8 @@ class LoginApiTest extends IntegrationTestBase {
     SecurityContext context =
         (SecurityContext)
             session.getAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY);
-    assertThat(context.getAuthentication().getPrincipal()).isEqualTo(new LoginMember(id, "USER"));
+    assertThat(context.getAuthentication().getPrincipal())
+        .isEqualTo(new LoginMember(id, "USER", 0));
   }
 
   @Test

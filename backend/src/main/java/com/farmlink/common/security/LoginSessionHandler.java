@@ -41,18 +41,33 @@ public class LoginSessionHandler {
     if (request.getSession(false) != null) {
       request.changeSessionId();
     }
-    HttpSession session = request.getSession(true);
-
-    Authentication authentication =
-        UsernamePasswordAuthenticationToken.authenticated(
-            member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
+    request.getSession(true);
+    Authentication authentication = authenticationOf(member);
     csrfStrategy.onAuthentication(authentication, request, response);
+    save(authentication, request, response);
+  }
 
+  public String refresh(
+      LoginMember member, HttpServletRequest request, HttpServletResponse response) {
+    HttpSession session = request.getSession(false);
+    if (session == null) {
+      return null;
+    }
+    save(authenticationOf(member), request, response);
+    return session.getId();
+  }
+
+  private static Authentication authenticationOf(LoginMember member) {
+    return UsernamePasswordAuthenticationToken.authenticated(
+        member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
+  }
+
+  private void save(
+      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
     SecurityContext context = contextHolder.createEmptyContext();
     context.setAuthentication(authentication);
     contextHolder.setContext(context);
     securityContextRepository.saveContext(context, request, response);
-
-    sessionRegistry.registerNewSession(session.getId(), member);
+    sessionRegistry.registerNewSession(request.getSession().getId(), authentication.getPrincipal());
   }
 }

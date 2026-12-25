@@ -66,7 +66,7 @@ class DataSourceUnavailableTest extends IntegrationTestBase {
   @DisplayName("풀이 고갈된 상태의 트랜잭션 없는 매퍼 호출 예외는 SQLTransientConnectionException을 원인 사슬에 가진다")
   void mapperCallCauseIsTransientConnection() throws Exception {
     withExhaustedPool(() -> {
-      Throwable thrown = catchThrowable(() -> memberStatusReader.isActive(1L));
+      Throwable thrown = catchThrowable(() -> memberStatusReader.isCurrent(1L, 0));
 
       assertThat(TransientConnectionFailure.matches(thrown)).isTrue();
     });
