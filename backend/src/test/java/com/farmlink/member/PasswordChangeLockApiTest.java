@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.IntegrationTestBase;
+import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.PasswordAttempts;
 import org.junit.jupiter.api.AfterEach;
@@ -60,6 +61,10 @@ class PasswordChangeLockApiTest extends IntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update(
+        "DELETE d FROM job_post_date d JOIN job_post j ON j.id = d.job_post_id WHERE j.poster_id = ?",
+        memberId);
+    jdbc.update("DELETE FROM job_post WHERE poster_id = ?", memberId);
     jdbc.update("DELETE FROM member WHERE id = ?", memberId);
     attemptLimiter.clear(EMAIL, memberId);
   }
@@ -120,6 +125,37 @@ class PasswordChangeLockApiTest extends IntegrationTestBase {
     withdraw(WRONG, IP).andExpect(status().isLocked());
 
     assertThat(memberStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-04] 설정값 횟수만큼 틀린 뒤에는 탈퇴 조건에 걸리는 회원도 맞는 비밀번호에 409 WITHDRAW_BLOCKED가 아니라 423 PASSWORD_LOCKED를 받는다")
+  void lockCheckedBeforeWithdrawConditions() throws Exception {
+    JobFixture.insert(jdbc, memberId, "OPEN");
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      withdraw(WRONG, IP).andExpect(status().isBadRequest());
+    }
+
+    withdraw(PASSWORD, IP)
+        .andExpect(status().isLocked())
+        .andExpect(jsonPath("$.code").value("PASSWORD_LOCKED"));
+  }
+
+  @Test
+  @DisplayName("[MEM-04] 탈퇴 비밀번호가 맞으면 탈퇴 조건에 걸려 409여도 그 IP의 실패 횟수를 0부터 다시 센다")
+  void matchedWithdrawPasswordResetsFailures() throws Exception {
+    JobFixture.insert(jdbc, memberId, "OPEN");
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES - 1; i++) {
+      withdraw(WRONG, IP).andExpect(status().isBadRequest());
+    }
+    withdraw(PASSWORD, IP)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("WITHDRAW_BLOCKED"));
+
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES - 1; i++) {
+      withdraw(WRONG, IP).andExpect(status().isBadRequest());
+    }
+    withdraw(PASSWORD, IP).andExpect(status().isConflict());
   }
 
   @Test

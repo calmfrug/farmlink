@@ -3,7 +3,7 @@
 - DB: MySQL 8, `utf8mb4`, InnoDB, 격리 수준은 [ARCHITECTURE](ARCHITECTURE.md) "설정값"이다.
 - 상태값은 ENUM 대신 `VARCHAR` 코드로 저장한다 (값 추가 시 스키마 변경이 필요 없게). 상태 값과 전이는 REQUIREMENTS 4절이 원본이다.
 - PK는 `BIGINT AUTO_INCREMENT`다. 그렇지 않은 테이블은 `job_post_date`·`job_application_date`·`job_offer_date`·`common_code`·`daily_stat`(복합 PK)과 `common_code_group`·`grade_policy`(코드 PK)다.
-- 시간은 `DATETIME`(Asia/Seoul, 소수 초 없음, 초 단위)이다. 시각 컬럼(`created_at`, `updated_at` 등)은 DB 기본값을 두지 않고 서비스가 `Clock`으로 채운다. 서비스는 `Clock`에서 얻은 시각을 초 단위로 버려(`truncatedTo(ChronoUnit.SECONDS)`) 저장하고, 저장된 시각과 비교할 때(예: `login_locked_until` > 지금)도 같은 방식으로 버린 값을 쓴다. 그래서 아래 표의 시각 컬럼 기본값은 "-"다.
+- 시간은 `DATETIME`(Asia/Seoul, 소수 초 없음, 초 단위)이다. 시각 컬럼(`created_at`, `updated_at` 등)은 DB 기본값을 두지 않고 서비스가 `Clock`으로 채운다. 서비스는 `Clock`에서 얻은 시각을 초 단위로 버려(`truncatedTo(ChronoUnit.SECONDS)`) 저장하고, 저장된 시각과 비교할 때(예: `temporary_password_expires_at` > 지금)도 같은 방식으로 버린 값을 쓴다. 그래서 아래 표의 시각 컬럼 기본값은 "-"다.
 - 입력 길이·범위 검증은 REQUIREMENTS 6절이 원본이다. 컬럼 길이는 그 값을 담을 수 있게 잡았다.
 - 공통코드 컬럼(`region_code`, `crop_code`, `work_type_code`, `reason_type`. `seeker_post`의 같은 이름 컬럼 포함)은 FK를 두지 않는다. 서비스가 `CommonCodeService#requireActive`로 검사한다.
 - 코드 값 컬럼은 정렬 규칙 `utf8mb4_0900_as_cs`다. 대소문자만 다른 코드를 같은 값으로 보지 않게 하고, 매퍼가 `CAST(... AS BINARY)` 같은 함수를 컬럼에 씌우지 않게 한다. 대상은 `common_code_group.group_code`, `common_code.group_code`·`code`, 공통코드 컬럼(`region_code`, `crop_code`, `work_type_code`, `reason_type`), `grade_policy.grade_code`와 등급을 담는 컬럼(`member.grade_code`, `grade_history.before_grade`·`after_grade`)이다. 이미 만든 테이블은 V3이 바꾸고, V4부터 만드는 테이블은 CREATE에서 이 정렬 규칙을 지정한다. 두 정렬 규칙이 다른 컬럼을 비교하면 MySQL이 오류를 내므로 빠뜨리지 않는다.

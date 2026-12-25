@@ -230,7 +230,7 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[MEM-05] 내린 공고에 이의가 걸린 ACCEPTED 지원이 남아 있으면 구인자의 탈퇴 요청은 409 WITHDRAW_BLOCKED이고 회원은 ACTIVE다. 관리자 상세의 acceptedAsPosterCount가 그 이유를 1로 보인다")
+      "[MEM-05] 내린 공고에 이의가 걸린 ACCEPTED 지원이 남아 있으면 구인자의 탈퇴 요청은 409 WITHDRAW_BLOCKED이고 회원은 ACTIVE다")
   void posterWithKeptApplicationCannotWithdraw() throws Exception {
     long jobId = job(List.of(TODAY));
     long workerId = worker();
@@ -247,16 +247,31 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
                 .content("{\"password\":\"%s\"}".formatted(PASSWORD)))
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("WITHDRAW_BLOCKED"));
+
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, posterId))
+        .isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-05] 내린 공고에 이의로 남은 ACCEPTED 지원 2건이 있으면 구인자의 관리자 상세는 openPostCount 0, closedPostCount 0, acceptedAsPosterCount 2다")
+  void adminDetailShowsKeptApplications() throws Exception {
+    long jobId = job(List.of(TODAY));
+    for (int i = 0; i < 2; i++) {
+      long workerId = worker();
+      long applicationId = accepted(jobId, workerId);
+      WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, TODAY);
+    }
+    JobFixture.setAcceptedCount(jdbc, jobId, 2);
+    hide(jobId).andExpect(status().isOk());
+
     mockMvc
         .perform(get("/api/admin/members/{id}", posterId).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.openPostCount").value(0))
         .andExpect(jsonPath("$.activity.closedPostCount").value(0))
-        .andExpect(jsonPath("$.activity.acceptedAsPosterCount").value(1));
-
-    assertThat(
-            jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, posterId))
-        .isEqualTo("ACTIVE");
+        .andExpect(jsonPath("$.activity.acceptedAsPosterCount").value(2));
   }
 
   private long job(List<LocalDate> workDates) {
