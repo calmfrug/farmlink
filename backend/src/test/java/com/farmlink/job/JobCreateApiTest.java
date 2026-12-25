@@ -338,7 +338,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[JOB-01] 공고 OPEN 2, HIDDEN 1, CANCELED 1, CLOSED 1건을 가진 회원의 관리자 상세는 openPostCount 2, postedCount 5다")
+      "[JOB-01] 공고 OPEN 2, HIDDEN 1, CANCELED 1, CLOSED 1건을 가진 회원의 관리자 상세는 openPostCount 2, closedPostCount 1, postedCount 5다")
   void adminDetailCountsPosts() throws Exception {
     MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
     MockHttpSession admin = login("admin@farm.com");
@@ -351,6 +351,7 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.postedCount").value(5))
         .andExpect(jsonPath("$.activity.openPostCount").value(2))
+        .andExpect(jsonPath("$.activity.closedPostCount").value(1))
         .andExpect(jsonPath("$.activity.appliedCount").value(0));
   }
 

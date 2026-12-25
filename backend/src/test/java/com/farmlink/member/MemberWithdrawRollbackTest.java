@@ -63,7 +63,8 @@ class MemberWithdrawRollbackTest extends IntegrationTestBase {
         ApplicationFixture.insert(
             jdbc, JobFixture.insert(jdbc, posterId, "OPEN"), memberId, "APPLIED");
 
-    assertThatThrownBy(() -> accountService.withdraw(memberId, new WithdrawRequest(PASSWORD)))
+    assertThatThrownBy(
+            () -> accountService.withdraw(memberId, new WithdrawRequest(PASSWORD), "127.0.0.1"))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("listener failure");
 

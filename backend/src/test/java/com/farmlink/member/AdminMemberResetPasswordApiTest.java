@@ -99,12 +99,12 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
   void resetsPasswordChangeLock() {
     String subject = String.valueOf(userId);
     for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
-      attemptLimiter.record(Kind.PASSWORD_CHANGE, subject, "127.0.0.1", false);
+      attemptLimiter.record(Kind.CURRENT_PASSWORD, subject, "127.0.0.1", false);
     }
 
     accountService.issueTemporaryPassword(userId, new ReasonRequest(REASON), adminId);
 
-    assertThat(attemptLimiter.isLocked(Kind.PASSWORD_CHANGE, subject, "127.0.0.1")).isFalse();
+    assertThat(attemptLimiter.isLocked(Kind.CURRENT_PASSWORD, subject, "127.0.0.1")).isFalse();
   }
 
   @Test

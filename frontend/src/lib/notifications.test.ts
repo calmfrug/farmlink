@@ -11,6 +11,7 @@ const TABLE: readonly (readonly [string, string])[] = [
   ['APPLICATION_CANCELED_BY_POSTER', '/my/applications'],
   ['JOB_CANCELED', '/my/applications'],
   ['JOB_HIDDEN', `/jobs/${JOB}`],
+  ['JOB_HIDDEN_TO_WORKER', '/my/applications'],
   ['QUESTION_RECEIVED', `/jobs/${JOB}`],
   ['QUESTION_ANSWERED', `/jobs/${JOB}`],
   ['SETTLEMENT_PAID', '/my/settlements?as=WORKER'],

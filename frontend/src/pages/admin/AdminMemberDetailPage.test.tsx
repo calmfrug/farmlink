@@ -11,6 +11,8 @@ import { failRefetch, refetchNotices } from '../../testing/refetch';
 const ACTIVITY = {
   postedCount: 3,
   openPostCount: 1,
+  closedPostCount: 2,
+  acceptedAsPosterCount: 8,
   completedAsPoster: 2,
   unpaidSettlementAsPosterCount: 1,
   unpaidSettlementAsPosterAmount: 120000,
@@ -303,6 +305,23 @@ describe('회원 상세 /admin/members/:id 표시', () => {
     expect(fieldValue('평균 평점')).toBe('4.5');
     expect(fieldValue('낸 신고')).toBe('7');
     expect(screen.queryByText(/비밀번호/, { selector: 'dt' })).not.toBeInTheDocument();
+  });
+
+  it('[MEM-05] Given 마감 공고와 구인 쪽 ACCEPTED 지원이 있는 회원, When 상세 렌더, Then 활동의 모집 중 공고 다음에 "모집 마감 공고"와 "구인 진행 중 지원" 수가 보인다', async () => {
+    enter(detailApi());
+    await loaded();
+
+    expect(fieldValue('모집 마감 공고')).toBe('2');
+    expect(fieldValue('구인 진행 중 지원')).toBe('8');
+    const labels = screen
+      .getAllByText(/공고$|지원$/, { selector: 'dt' })
+      .map((dt) => dt.textContent);
+    expect(labels.slice(0, 4)).toEqual([
+      '등록 공고',
+      '모집 중 공고',
+      '모집 마감 공고',
+      '구인 진행 중 지원',
+    ]);
   });
 
   it.each([

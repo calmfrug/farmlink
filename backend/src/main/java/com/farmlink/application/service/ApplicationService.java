@@ -367,6 +367,13 @@ public class ApplicationService {
             .map(JobApplication::getApplicantId)
             .toList();
     notificationService.notifyAll(workerIds, NotificationType.JOB_CANCELED, jobId, job.getTitle());
+    List<Long> keptWorkerIds =
+        locked.stream()
+            .filter(a -> keptIds.contains(a.getId()))
+            .map(JobApplication::getApplicantId)
+            .toList();
+    notificationService.notifyAll(
+        keptWorkerIds, NotificationType.JOB_HIDDEN_TO_WORKER, jobId, job.getTitle());
   }
 
   @Transactional(propagation = Propagation.MANDATORY)

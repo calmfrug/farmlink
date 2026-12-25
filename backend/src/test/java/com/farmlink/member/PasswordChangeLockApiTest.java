@@ -3,6 +3,7 @@ package com.farmlink.member;
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -103,6 +104,57 @@ class PasswordChangeLockApiTest extends IntegrationTestBase {
     failTimes(IP, 1);
 
     change(NEW_PASSWORD, "another1234", IP).andExpect(status().isNoContent());
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-04] 한 IP에서 탈퇴 비밀번호를 설정값 횟수만큼 틀린 뒤 맞는 비밀번호로 탈퇴하면 423 PASSWORD_LOCKED이고 회원은 ACTIVE다")
+  void withdrawLockedAfterFailures() throws Exception {
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      withdraw(WRONG, IP).andExpect(status().isBadRequest());
+    }
+
+    withdraw(PASSWORD, IP)
+        .andExpect(status().isLocked())
+        .andExpect(jsonPath("$.code").value("PASSWORD_LOCKED"));
+    withdraw(WRONG, IP).andExpect(status().isLocked());
+
+    assertThat(memberStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName("[MEM-04] 비밀번호 변경과 탈퇴의 현재 비밀번호 실패는 같은 회원과 IP에서 함께 세어, 번갈아 틀려도 설정값 횟수에서 둘 다 잠긴다")
+  void changeAndWithdrawShareFailures() throws Exception {
+    failTimes(IP, PasswordAttempts.MAX_FAILURES - 1);
+    withdraw(WRONG, IP).andExpect(status().isBadRequest());
+
+    change(PASSWORD, IP).andExpect(status().isLocked());
+    withdraw(PASSWORD, IP).andExpect(status().isLocked());
+    assertThat(memberStatus()).isEqualTo("ACTIVE");
+  }
+
+  @Test
+  @DisplayName("[MEM-04] 다른 IP에서 탈퇴 비밀번호를 설정값 횟수만큼 틀려도 이 IP에서는 탈퇴할 수 있다")
+  void otherIpWithdrawFailuresDoNotLock() throws Exception {
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      withdraw(WRONG, OTHER_IP).andExpect(status().isBadRequest());
+    }
+
+    withdraw(PASSWORD, IP).andExpect(status().isNoContent());
+    assertThat(memberStatus()).isEqualTo("WITHDRAWN");
+  }
+
+  private ResultActions withdraw(String password, String ip) throws Exception {
+    return mockMvc.perform(
+        withToken(delete("/api/members/me"))
+            .session(session)
+            .header("X-Forwarded-For", ip)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"password\":\"%s\"}".formatted(password)));
+  }
+
+  private String memberStatus() {
+    return jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, memberId);
   }
 
   private void failTimes(String ip, int times) throws Exception {
