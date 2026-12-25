@@ -88,6 +88,11 @@ function byCode(
         '이 공고에서 수락을 여러 번 취소해 지금은 더 취소할 수 없어요. 출근하지 않은 작업자는 노쇼로 처리해 주세요.',
         'toast',
       );
+    case 'ATTENDANCE_UNCHECKED':
+      return view(
+        '출근을 처리하지 않은 근무가 있어 취소할 수 없어요. 출근이나 노쇼 처리가 끝난 뒤 다시 취소해 주세요.',
+        'toast',
+      );
     case 'PHOTO_QUOTA':
       return view(
         '사진 용량을 다 썼어요. 모집 중인 공고의 사진을 지운 뒤 다시 올려 주세요.',

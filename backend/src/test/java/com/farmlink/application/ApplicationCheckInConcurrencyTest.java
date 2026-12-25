@@ -33,6 +33,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 class ApplicationCheckInConcurrencyTest extends SpyBeansIntegrationTestBase {
 
@@ -60,6 +61,7 @@ class ApplicationCheckInConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM work_schedule");
     jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
@@ -118,7 +120,53 @@ class ApplicationCheckInConcurrencyTest extends SpyBeansIntegrationTestBase {
     }
   }
 
+  @Test
+  @DisplayName(
+      "[APP-01] (E-16) 오늘 PENDING 근무에 작업자의 SELF 신고와 구인자의 지원 취소를 동시에 보내면(반복) 신고 200과 취소 409 ATTENDANCE_UNCHECKED(지원 ACCEPTED, 근무 유지), 또는 취소 200과 신고 실패(지원 CANCELED) 중 하나다")
+  void selfCheckInVersusPosterCancel() throws Exception {
+    for (int round = 0; round < ROUNDS; round++) {
+      long scheduleId = newSchedule();
+      long applicationId =
+          jdbc.queryForObject(
+              "SELECT application_id FROM work_schedule WHERE id = ?", Long.class, scheduleId);
+
+      Result[] results =
+          race(
+              scheduleId,
+              "{}",
+              withToken(post("/api/applications/{id}/cancel", applicationId)).session(poster));
+
+      String status =
+          jdbc.queryForObject(
+              "SELECT status FROM job_application WHERE id = ?", String.class, applicationId);
+      if (results[0].status() == 200) {
+        assertThat(results[1])
+            .as("round %d", round)
+            .isEqualTo(new Result(409, "ATTENDANCE_UNCHECKED"));
+        assertThat(status).isEqualTo("ACCEPTED");
+        assertThat(checkinTypeOf(scheduleId)).isEqualTo("SELF");
+      } else {
+        assertThat(results[1].status()).as("round %d", round).isEqualTo(200);
+        assertThat(results[0].status()).as("round %d", round).isIn(404, 409);
+        assertThat(status).isEqualTo("CANCELED");
+      }
+      removeSchedule(scheduleId);
+    }
+  }
+
   private Result[] race(long scheduleId, String checkInBody) throws Exception {
+    return race(
+        scheduleId,
+        checkInBody,
+        withToken(patch("/api/schedules/{id}/attendance", scheduleId))
+            .session(poster)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"attendance\":\"NO_SHOW\"}"));
+  }
+
+  private Result[] race(
+      long scheduleId, String checkInBody, MockHttpServletRequestBuilder posterRequest)
+      throws Exception {
     CountDownLatch start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
       Future<Result> checkIn =
@@ -129,22 +177,13 @@ class ApplicationCheckInConcurrencyTest extends SpyBeansIntegrationTestBase {
                       .session(worker)
                       .contentType(MediaType.APPLICATION_JSON)
                       .content(checkInBody)));
-      Future<Result> noShow =
-          executor.submit(
-              request(
-                  start,
-                  withToken(patch("/api/schedules/{id}/attendance", scheduleId))
-                      .session(poster)
-                      .contentType(MediaType.APPLICATION_JSON)
-                      .content("{\"attendance\":\"NO_SHOW\"}")));
+      Future<Result> byPoster = executor.submit(request(start, posterRequest));
       start.countDown();
-      return new Result[] {checkIn.get(), noShow.get()};
+      return new Result[] {checkIn.get(), byPoster.get()};
     }
   }
 
-  private Callable<Result> request(
-      CountDownLatch start,
-      org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder builder) {
+  private Callable<Result> request(CountDownLatch start, MockHttpServletRequestBuilder builder) {
     return () -> {
       start.await();
       MockHttpServletResponse response = mockMvc.perform(builder).andReturn().getResponse();
@@ -160,6 +199,7 @@ class ApplicationCheckInConcurrencyTest extends SpyBeansIntegrationTestBase {
     long jobId =
         JobFixture.insert(
             jdbc, posterId, "OPEN", LocalDateTime.of(2031, 3, 1, 9, 0), List.of(TODAY));
+    JobFixture.setAcceptedCount(jdbc, jobId, 1);
     long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
     WorkScheduleFixture.pending(jdbc, applicationId, workerId, TODAY);
     return WorkScheduleFixture.idOf(jdbc, applicationId, TODAY);

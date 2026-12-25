@@ -39,6 +39,9 @@ class ErrorCodeTest {
     t.put(
         "ACCEPT_CANCEL_LIMIT",
         new Row(409, "이 공고에서 최근 수락을 여러 번 취소해 더 취소할 수 없습니다. 출근하지 않은 작업자는 노쇼로 처리하세요."));
+    t.put(
+        "ATTENDANCE_UNCHECKED",
+        new Row(409, "출근을 처리하지 않은 근무가 있어 취소할 수 없습니다. 출근이나 노쇼 처리가 끝난 뒤 취소하세요."));
     t.put("PAYLOAD_TOO_LARGE", new Row(413, "요청이 너무 큽니다. 파일 크기를 줄이세요."));
     t.put("UNSUPPORTED_MEDIA_TYPE", new Row(415, "지원하지 않는 요청 형식입니다."));
     t.put("LOGIN_LOCKED", new Row(423, "로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요."));

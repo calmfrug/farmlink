@@ -4,6 +4,7 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -97,18 +98,13 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName(
-      "[APP-04] (E-16) 오늘 CODE로 신고한 근무는 구인자가 지원을 취소해도 ATTENDED(SYSTEM)로 남아 정산 일수에 들고, 오늘 SELF로 신고한 근무는 삭제된다")
+  @DisplayName("[APP-04] (E-16) 오늘 CODE로 신고한 근무는 구인자가 지원을 취소해도 ATTENDED(SYSTEM)로 남아 정산 일수에 든다")
   void todayCodeScheduleIsKeptAsAttended() throws Exception {
     long codeWorker = worker();
     long codeApplication = accepted(List.of(TODAY), codeWorker);
     WorkScheduleFixture.reportedPending(jdbc, codeApplication, codeWorker, TODAY, "CODE");
-    long selfWorker = worker();
-    long selfApplication = accepted(List.of(TODAY), selfWorker);
-    WorkScheduleFixture.reportedPending(jdbc, selfApplication, selfWorker, TODAY, "SELF");
 
     cancel(codeApplication, poster).andExpect(status().isOk());
-    cancel(selfApplication, poster).andExpect(status().isOk());
 
     assertThat(schedules(codeApplication))
         .singleElement()
@@ -122,7 +118,101 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
                 Integer.class,
                 codeApplication))
         .isEqualTo(1);
-    assertThat(schedules(selfApplication)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] (E-16) 오늘 코드 없이 출근을 신고한 근무가 있으면 구인자의 취소는 409 ATTENDANCE_UNCHECKED이고 지원과 근무가 그대로다")
+  void posterCannotCancelWithUncheckedReport() throws Exception {
+    long worker = worker();
+    long applicationId = acceptedWithUncheckedReport(worker);
+
+    cancel(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ATTENDANCE_UNCHECKED"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+    assertThat(schedules(applicationId))
+        .extracting(s -> s.get("attendance"))
+        .containsExactly("PENDING", "PENDING");
+  }
+
+  @Test
+  @DisplayName("[APP-01] (E-16) 신고한 오늘 근무를 출근으로 처리하면 구인자가 취소할 수 있고 그날이 정산에 든다")
+  void posterMayCancelAfterCheckingReport() throws Exception {
+    long worker = worker();
+    long applicationId = acceptedWithUncheckedReport(worker);
+    check(applicationId, TODAY, "ATTENDED").andExpect(status().isOk());
+
+    cancel(applicationId, poster)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"));
+
+    assertThat(workDaysOf(applicationId)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[APP-01] (E-16, E-21) 신고한 오늘 근무를 노쇼로 처리하면 구인자의 취소는 409 INVALID_STATE이고 작업자가 이의를 낼 수 있다")
+  void noShowAfterReportLeavesDispute() throws Exception {
+    long worker = worker();
+    long applicationId = acceptedWithUncheckedReport(worker);
+    check(applicationId, TODAY, "NO_SHOW").andExpect(status().isOk());
+
+    cancel(applicationId, poster)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    mockMvc
+        .perform(
+            withToken(
+                    post(
+                        "/api/schedules/{id}/dispute",
+                        WorkScheduleFixture.idOf(jdbc, applicationId, TODAY)))
+                .session(login("dc-worker" + workerSeq + "@farm.com"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(REASON))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.attendance").value("DISPUTED"));
+  }
+
+  @Test
+  @DisplayName("[APP-01] (E-16) 오늘 코드 없이 출근을 신고한 작업자가 스스로 취소하면 200 CANCELED이고 오늘 이후 근무가 지워진다")
+  void workerMayCancelOwnReport() throws Exception {
+    long worker = worker();
+    long applicationId = acceptedWithUncheckedReport(worker);
+
+    cancel(applicationId, login("dc-worker" + workerSeq + "@farm.com"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("CANCELED"));
+
+    assertThat(schedules(applicationId)).isEmpty();
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-05] (E-16) ACCEPTED 지원 2건 중 1건에 오늘 코드 없이 신고한 근무가 있는 공고를 취소하면 409 ATTENDANCE_UNCHECKED이고 공고, 지원, 근무가 그대로다")
+  void jobCancelIsBlockedByUncheckedReport() throws Exception {
+    long plainWorker = worker();
+    long plain = accepted(List.of(TODAY, TODAY.plusDays(1)), plainWorker);
+    long jobId = jobIdOf(plain);
+    WorkScheduleFixture.pending(jdbc, plain, plainWorker, TODAY.plusDays(1));
+    long reportedWorker = worker();
+    jdbc.update("UPDATE job_post_date SET accepted_count = 2 WHERE job_post_id = ?", jobId);
+    long reported = ApplicationFixture.insert(jdbc, jobId, reportedWorker, "ACCEPTED");
+    WorkScheduleFixture.reportedPending(jdbc, reported, reportedWorker, TODAY, "SELF");
+
+    cancelJob(jobId)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("ATTENDANCE_UNCHECKED"));
+
+    assertThat(jdbc.queryForObject("SELECT status FROM job_post WHERE id = ?", String.class, jobId))
+        .isEqualTo("OPEN");
+    assertThat(List.of(statusOf(plain), statusOf(reported))).containsOnly("ACCEPTED");
+    assertThat(schedules(plain)).hasSize(1);
+    assertThat(schedules(reported))
+        .singleElement()
+        .satisfies(s -> assertThat(s).containsEntry("attendance", "PENDING"));
   }
 
   @Test
@@ -158,12 +248,7 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     WorkScheduleFixture.attended(jdbc, disputable, disputableWorker, YESTERDAY, "POSTER");
     WorkScheduleFixture.reportedNoShow(jdbc, disputable, disputableWorker, TODAY, "SELF");
 
-    mockMvc
-        .perform(
-            withToken(post("/api/jobs/{id}/cancel", jobId))
-                .session(poster)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(REASON))
+    cancelJob(jobId)
         .andExpect(status().isConflict())
         .andExpect(jsonPath("$.code").value("INVALID_STATE"));
 
@@ -191,6 +276,18 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
     WorkScheduleFixture.attended(jdbc, applicationId, worker, YESTERDAY, "POSTER");
     WorkScheduleFixture.reportedNoShow(jdbc, applicationId, worker, TODAY, "SELF");
     return applicationId;
+  }
+
+  private long acceptedWithUncheckedReport(long worker) {
+    long applicationId = accepted(List.of(TODAY, TODAY.plusDays(1)), worker);
+    WorkScheduleFixture.reportedPending(jdbc, applicationId, worker, TODAY, "SELF");
+    WorkScheduleFixture.pending(jdbc, applicationId, worker, TODAY.plusDays(1));
+    return applicationId;
+  }
+
+  private int workDaysOf(long applicationId) {
+    return jdbc.queryForObject(
+        "SELECT work_days FROM settlement WHERE application_id = ?", Integer.class, applicationId);
   }
 
   private long accepted(List<LocalDate> workDates, long worker) {
@@ -222,6 +319,26 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
             .session(session)
             .contentType(MediaType.APPLICATION_JSON)
             .content(REASON));
+  }
+
+  private ResultActions cancelJob(long jobId) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/jobs/{id}/cancel", jobId))
+            .session(poster)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(REASON));
+  }
+
+  private ResultActions check(long applicationId, LocalDate workDate, String attendance)
+      throws Exception {
+    return mockMvc.perform(
+        withToken(
+                patch(
+                    "/api/schedules/{id}/attendance",
+                    WorkScheduleFixture.idOf(jdbc, applicationId, workDate)))
+            .session(poster)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content("{\"attendance\":\"%s\"}".formatted(attendance)));
   }
 
   private MockHttpSession login(String email) throws Exception {
