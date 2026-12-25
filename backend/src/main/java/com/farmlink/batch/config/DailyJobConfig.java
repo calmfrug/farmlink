@@ -55,6 +55,7 @@ public class DailyJobConfig {
   static final int REENCRYPT_PHONE_CHUNK_SIZE = 1_000;
   static final int REENCRYPT_HISTORY_PHONE_CHUNK_SIZE = 1_000;
   static final int PURGE_WITHDRAWN_CHUNK_SIZE = 1;
+  public static final int PURGE_NOTIFICATIONS_CHUNK_ROWS = 1_000;
   static final int SKIP_LIMIT = 100;
   static final int GRADE_SKIP_LIMIT = 10;
 
@@ -313,7 +314,13 @@ public class DailyJobConfig {
             List.of(collectWeather, steps.tasklet(DailyStep.ALERT_WEATHER, tasks::alertWeather)),
             List.of(reencryptPhone),
             List.of(reencryptHistoryPhone),
-            List.of(purgeWithdrawn));
+            List.of(purgeWithdrawn),
+            List.of(
+                steps.repeating(
+                    DailyStep.PURGE_NOTIFICATIONS,
+                    targetDate ->
+                        tasks.purgeNotifications(targetDate, PURGE_NOTIFICATIONS_CHUNK_ROWS),
+                    PURGE_NOTIFICATIONS_CHUNK_ROWS)));
     DailyJob job = new DailyJob(DailyBatchLauncher.JOB_NAME, chains);
     job.setJobRepository(jobRepository);
     job.registerJobExecutionListener(new DailyJobExecutionListener());
@@ -326,6 +333,12 @@ public class DailyJobConfig {
     Step tasklet(DailyStep step, ToLongFunction<LocalDate> task) {
       return new StepBuilder(step.name(), jobRepository)
           .tasklet(new CountingTasklet(task), transactionManager)
+          .build();
+    }
+
+    Step repeating(DailyStep step, ToLongFunction<LocalDate> chunkTask, long chunkRows) {
+      return new StepBuilder(step.name(), jobRepository)
+          .tasklet(new RepeatingCountingTasklet(chunkTask, chunkRows), transactionManager)
           .build();
     }
 

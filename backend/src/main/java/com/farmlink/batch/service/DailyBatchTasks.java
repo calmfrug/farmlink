@@ -5,6 +5,7 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.domain.RowLimitedChunks;
 import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.service.JobService;
+import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.service.JobOfferService;
 import com.farmlink.seeker.service.SeekerPostService;
 import com.farmlink.weather.domain.ForecastCollection;
@@ -23,6 +24,7 @@ public class DailyBatchTasks {
   private final JobOfferService jobOfferService;
   private final SeekerPostService seekerPostService;
   private final WeatherService weatherService;
+  private final NotificationService notificationService;
   private final Clock clock;
 
   public DailyBatchTasks(
@@ -32,6 +34,7 @@ public class DailyBatchTasks {
       JobOfferService jobOfferService,
       SeekerPostService seekerPostService,
       WeatherService weatherService,
+      NotificationService notificationService,
       Clock clock) {
     this.seekerPostService = seekerPostService;
     this.jobService = jobService;
@@ -39,6 +42,7 @@ public class DailyBatchTasks {
     this.adminStatsService = adminStatsService;
     this.jobOfferService = jobOfferService;
     this.weatherService = weatherService;
+    this.notificationService = notificationService;
     this.clock = clock;
   }
 
@@ -89,5 +93,9 @@ public class DailyBatchTasks {
 
   public long alertWeather(LocalDate targetDate) {
     return weatherService.alert(LocalDate.now(clock));
+  }
+
+  public long purgeNotifications(LocalDate targetDate, int limit) {
+    return notificationService.purgeExpired(targetDate, limit);
   }
 }

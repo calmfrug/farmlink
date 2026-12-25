@@ -28,5 +28,9 @@ public interface NotificationMapper {
 
   int markAllRead(@Param("memberId") Long memberId, @Param("readAt") LocalDateTime readAt);
 
+  List<Long> findIdsCreatedBefore(@Param("before") LocalDateTime before, @Param("limit") int limit);
+
+  int deleteByIds(@Param("ids") List<Long> ids);
+
   int deleteOfMember(@Param("memberId") Long memberId);
 }

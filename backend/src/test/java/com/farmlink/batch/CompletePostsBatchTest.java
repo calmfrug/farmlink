@@ -273,7 +273,8 @@ class CompletePostsBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(jobRow(job)).containsEntry("status", "CLOSED");
 
     JobExecution restarted = runAndWait(TARGET);

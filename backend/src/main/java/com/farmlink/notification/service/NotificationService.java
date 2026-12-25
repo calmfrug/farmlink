@@ -16,6 +16,7 @@ import com.farmlink.notification.dto.UnreadCount;
 import com.farmlink.notification.mapper.NotificationMapper;
 import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -33,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
   private static final int NOTIFY_EACH_BATCH_SIZE = 500;
+  public static final int NOTIFICATION_RETENTION_DAYS = 90;
+  public static final int OUTBOX_RETENTION_DAYS = 30;
 
   private final NotificationMapper mapper;
   private final NotificationOutboxMapper outboxMapper;
@@ -214,6 +217,25 @@ public class NotificationService {
   @Transactional(propagation = Propagation.MANDATORY)
   public void deleteOf(Long memberId) {
     mapper.deleteOfMember(memberId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int purgeExpired(LocalDate targetDate, int limit) {
+    List<Long> outboxIds =
+        outboxMapper.findFinishedIdsCreatedBefore(
+            keptFrom(targetDate, OUTBOX_RETENTION_DAYS), limit);
+    int deleted = outboxIds.isEmpty() ? 0 : outboxMapper.deleteFinishedByIds(outboxIds);
+    if (outboxIds.size() == limit) {
+      return deleted;
+    }
+    List<Long> ids =
+        mapper.findIdsCreatedBefore(
+            keptFrom(targetDate, NOTIFICATION_RETENTION_DAYS), limit - outboxIds.size());
+    return deleted + (ids.isEmpty() ? 0 : mapper.deleteByIds(ids));
+  }
+
+  private static LocalDateTime keptFrom(LocalDate targetDate, int retentionDays) {
+    return targetDate.minusDays(retentionDays - 1L).atStartOfDay();
   }
 
   private LocalDateTime now() {

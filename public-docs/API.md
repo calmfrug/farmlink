@@ -311,7 +311,7 @@ StatsRow {                            // 월 × 지역. 배열은 month 오름�
 BatchExecutionItem {
   id: long; targetDate: date; status: 'STARTED'|'COMPLETED'|'FAILED';   // Spring Batch 상태를 바꿔 준다: STARTING·STARTED → STARTED, COMPLETED → COMPLETED, 그 외(FAILED, STOPPING, STOPPED, ABANDONED, UNKNOWN) → FAILED. 기동 정리 규칙과 상태별 재실행 규칙(ABANDONED·UNKNOWN 포함)은 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 실행
   startedAt: datetime; endedAt?: datetime;   // startedAt은 실행을 만든 시각(Spring Batch CREATE_TIME)이다. 시작 직후 응답에도 값이 있게 START_TIME 대신 쓴다. 두 값은 초 단위로 버린다
-  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
+  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'|'PURGE_NOTIFICATIONS'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
 }
 
 AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLETED'|'NO_SHOW'; settlementId?: long }
