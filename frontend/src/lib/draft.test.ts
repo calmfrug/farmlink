@@ -86,6 +86,20 @@ describe('쓰던 입력 보관', () => {
     expect(sessionStorage).toHaveLength(0);
   });
 
+  it('(ID 없음) Given 보관한 뒤 다시 받지 않고 뒤로 가기로 되살아난 화면, When 30분이 지남, Then 지운다', () => {
+    vi.useFakeTimers();
+    const signedIn: { memberId: number | null } = { memberId: 1 };
+    const { rerender } = renderHook(({ memberId }) => useDraftCleanup(memberId), {
+      initialProps: signedIn,
+    });
+    close = trackOpenForm('job-new', CONTENT);
+    saveOpenForms();
+    rerender({ memberId: null });
+
+    vi.advanceTimersByTime(DRAFT_KEPT_MS);
+    expect(sessionStorage).toHaveLength(0);
+  });
+
   it('(ID 없음) Given 두 회원의 보관과 다른 기능의 값, When 회원 1로 로그인, Then 회원 1의 보관과 다른 기능의 값만 남는다', () => {
     sessionStorage.setItem('other', '1');
     close = trackOpenForm('job-new', CONTENT);

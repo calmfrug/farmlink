@@ -13,7 +13,7 @@ export function useDraftCleanup(memberId: number | null): void {
     };
     removeExpired();
     return () => clearTimeout(timer);
-  }, []);
+  }, [memberId]);
 
   useEffect(() => {
     if (memberId !== null) {
