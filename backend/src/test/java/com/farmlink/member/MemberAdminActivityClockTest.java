@@ -15,6 +15,7 @@ import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -50,7 +51,8 @@ class MemberAdminActivityClockTest {
           JsonMapper.builder().build(),
           FIXED,
           mock(ApplicationEventPublisher.class),
-          accessLogService);
+          accessLogService,
+          PasswordAttempts.limiter());
 
   @Test
   @DisplayName("[GRD-07] 관리자 회원 상세는 고정 시계의 오늘을 통계 집계 기준일로 매퍼에 넘기고 MEMBER_VIEW를 기록한다")

@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import com.farmlink.admin.service.AdminAccessLogService;
 import com.farmlink.common.code.service.CommonCodeService;
 import com.farmlink.common.dto.ReasonRequest;
+import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberHistoryAction;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.domain.MemberPasswordResetEvent;
@@ -17,6 +18,7 @@ import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -52,7 +54,8 @@ class AdminMemberResetPasswordServiceTest {
           JsonMapper.builder().build(),
           FIXED,
           events,
-          mock(AdminAccessLogService.class));
+          mock(AdminAccessLogService.class),
+          PasswordAttempts.limiter());
 
   @Test
   @DisplayName(
@@ -62,6 +65,7 @@ class AdminMemberResetPasswordServiceTest {
         .thenReturn(new MemberLock(TARGET_ID, MemberType.USER, MemberStatus.ACTIVE));
     when(mapper.lockRowForShare(ADMIN_ID))
         .thenReturn(new MemberLock(ADMIN_ID, MemberType.ADMIN, MemberStatus.ACTIVE));
+    when(mapper.findById(TARGET_ID)).thenReturn(new Member());
 
     service.resetPassword(TARGET_ID, "hashed", new ReasonRequest(REASON), ADMIN_ID);
 

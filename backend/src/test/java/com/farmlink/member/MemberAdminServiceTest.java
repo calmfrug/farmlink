@@ -19,6 +19,7 @@ import com.farmlink.member.mapper.MemberHistoryMapper;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -45,7 +46,8 @@ class MemberAdminServiceTest {
           JsonMapper.builder().build(),
           Clock.systemUTC(),
           mock(org.springframework.context.ApplicationEventPublisher.class),
-          mock(AdminAccessLogService.class));
+          mock(AdminAccessLogService.class),
+          PasswordAttempts.limiter());
 
   @Test
   @DisplayName("[MEM-06] 목록의 지역 이름은 검색 결과에서 가져오고 회원마다 공통코드를 읽지 않는다")

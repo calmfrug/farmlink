@@ -13,6 +13,7 @@ import com.farmlink.member.service.MemberAdminService;
 import com.farmlink.member.service.MemberService;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -50,7 +51,8 @@ class AdminMemberUpdateServiceTest extends IntegrationTestBase {
             JsonMapper.builder().build(),
             fixed,
             org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
-            org.mockito.Mockito.mock(AdminAccessLogService.class));
+            org.mockito.Mockito.mock(AdminAccessLogService.class),
+            PasswordAttempts.limiter());
 
     service.update(
         userId,
@@ -82,7 +84,8 @@ class AdminMemberUpdateServiceTest extends IntegrationTestBase {
             JsonMapper.builder().build(),
             fixed,
             org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class),
-            org.mockito.Mockito.mock(AdminAccessLogService.class));
+            org.mockito.Mockito.mock(AdminAccessLogService.class),
+            PasswordAttempts.limiter());
     LocalDateTime expected = LocalDateTime.of(2030, 1, 2, 12, 4, 5);
 
     service.suspend(userId, new ReasonRequest("허위 정보로 가입한 사실이 확인됨"), adminId);

@@ -12,11 +12,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.farmlink.common.dto.ReasonRequest;
 import com.farmlink.member.service.MemberAccountService;
+import com.farmlink.member.service.PasswordAttemptLimiter;
+import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
-import java.time.LocalDateTime;
+import com.farmlink.support.PasswordAttempts;
 import java.util.List;
-import java.util.Map;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,6 +42,7 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired MemberAccountService accountService;
+  @Autowired PasswordAttemptLimiter attemptLimiter;
 
   private final JsonMapper json = JsonMapper.builder().build();
   private MockHttpSession admin;
@@ -51,6 +54,11 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
     adminId = MemberFixture.insert(jdbc, passwordEncoder, "admin@farm.com", "ADMIN", "ACTIVE");
     userId = MemberFixture.insert(jdbc, passwordEncoder, "user@farm.com", "USER", "ACTIVE");
     admin = session("admin@farm.com");
+  }
+
+  @AfterEach
+  void clearAttempts() {
+    attemptLimiter.clear("user@farm.com", userId);
   }
 
   @Test
@@ -74,20 +82,29 @@ class AdminMemberResetPasswordApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-11] 로그인 실패 횟수가 있고 잠금 시각이 미래인 회원에게 발급하면 횟수는 0, 잠금 시각은 NULL이다")
-  void resetsLoginLock() {
-    jdbc.update(
-        "UPDATE member SET login_fail_count = 4, login_locked_until = ? WHERE id = ?",
-        LocalDateTime.of(2099, 1, 1, 0, 0),
-        userId);
+  @DisplayName("[MEM-11] 로그인 실패로 잠긴 회원에게 발급하면 잠금이 풀려 임시 비밀번호로 로그인하면 200이다")
+  void resetsLoginLock() throws Exception {
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      login("user@farm.com", "wrong1234").andExpect(status().isUnauthorized());
+    }
+    login("user@farm.com", PASSWORD).andExpect(status().isLocked());
+
+    String temporary = issue(userId);
+
+    login("user@farm.com", temporary).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-11] 비밀번호 변경 실패로 잠긴 회원에게 발급하면 비밀번호 변경 잠금이 풀린다")
+  void resetsPasswordChangeLock() {
+    String subject = String.valueOf(userId);
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      attemptLimiter.record(Kind.PASSWORD_CHANGE, subject, "127.0.0.1", false);
+    }
 
     accountService.issueTemporaryPassword(userId, new ReasonRequest(REASON), adminId);
 
-    Map<String, Object> row =
-        jdbc.queryForMap(
-            "SELECT login_fail_count, login_locked_until FROM member WHERE id = ?", userId);
-    assertThat(((Number) row.get("login_fail_count")).intValue()).isZero();
-    assertThat(row.get("login_locked_until")).isNull();
+    assertThat(attemptLimiter.isLocked(Kind.PASSWORD_CHANGE, subject, "127.0.0.1")).isFalse();
   }
 
   @Test

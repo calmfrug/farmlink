@@ -578,6 +578,25 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(confirm).not.toHaveAttribute('aria-invalid');
   });
 
+  it('[MEM-03] Given 비밀번호 변경이 423 PASSWORD_LOCKED, When [변경], Then 폼 상단 오류 박스에 잠금 문구가 보이고 입력값은 그대로다', async () => {
+    enter(myPageApi({ password: failure(423, 'PASSWORD_LOCKED') }).handle);
+    const user = userEvent.setup();
+    const section = await region('비밀번호 변경');
+    const current = within(section).getByLabelText('현재 비밀번호');
+
+    await user.type(current, 'farm1234');
+    await user.type(within(section).getByLabelText('새 비밀번호'), 'farm5678');
+    await user.type(within(section).getByLabelText('새 비밀번호 확인'), 'farm5678');
+    await user.click(within(section).getByRole('button', { name: '변경' }));
+
+    expect(
+      await within(section).findByText(
+        '현재 비밀번호를 여러 번 틀려 잠겼어요. 10분 뒤 다시 시도해 주세요.',
+      ),
+    ).toBeVisible();
+    expect(current).toHaveValue('farm1234');
+  });
+
   it('[MEM-03] Given 비밀번호 변경이 400 INVALID_INPUT이고 fieldErrors에 currentPassword, When [변경], Then currentPassword 아래 서버 문구가 보인다', async () => {
     enter(
       myPageApi({

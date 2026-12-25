@@ -26,6 +26,7 @@ import com.farmlink.member.service.MemberService;
 import com.farmlink.member.service.PasswordHasher;
 import com.farmlink.member.service.SignupLimiter;
 import com.farmlink.member.service.WithdrawalGuard;
+import com.farmlink.support.PasswordAttempts;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -65,7 +66,8 @@ class MemberWithdrawServiceTest {
           memberService,
           mock(MemberAdminService.class),
           new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
-          mock(SignupLimiter.class));
+          mock(SignupLimiter.class),
+          PasswordAttempts.limiter());
 
   @ParameterizedTest
   @EnumSource(

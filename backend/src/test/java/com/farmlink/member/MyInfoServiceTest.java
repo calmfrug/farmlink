@@ -77,7 +77,7 @@ class MyInfoServiceTest extends IntegrationTestBase {
 
     assertThatThrownBy(() ->
             accountService.changePassword(
-                id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678")))
+                id, new ChangePasswordRequest(MemberFixture.PASSWORD, "newfarm5678"), "127.0.0.1"))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));

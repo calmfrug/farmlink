@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -47,6 +48,7 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired PasswordAttemptLimiter attemptLimiter;
 
   private final List<Boolean> hashedInTransaction = new ArrayList<>();
   private long memberId;
@@ -64,6 +66,7 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
         "DELETE FROM member_history WHERE admin_id IN (SELECT id FROM member WHERE email = ?)",
         ADMIN_EMAIL);
     jdbc.update("DELETE FROM member WHERE email IN (?, ?) OR id = ?", EMAIL, ADMIN_EMAIL, memberId);
+    attemptLimiter.clear(EMAIL, memberId);
   }
 
   @Test
@@ -79,13 +82,13 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-09] 틀린 비밀번호를 계산하는 사이 비밀번호가 바뀌면 409 CONFLICT_RETRY이고 login_fail_count를 올리지 않는다")
+  @DisplayName("[MEM-09] 틀린 비밀번호를 계산하는 사이 비밀번호가 바뀌면 409 CONFLICT_RETRY이고 로그인 실패로 세지 않는다")
   void failedLoginAfterChange() throws Exception {
     changePasswordWhileMatching(WRONG_PASSWORD);
 
     expectPasswordChanged(send(post(LOGIN), loginBody(WRONG_PASSWORD), new MockHttpSession()));
 
-    assertThat(member()).containsEntry("login_fail_count", 0);
+    assertThat(attemptLimiter.loginStatus(EMAIL).failCount()).isZero();
   }
 
   @Test
@@ -355,7 +358,6 @@ class PasswordChangedWhileHashingApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private Map<String, Object> member() {
-    return jdbc.queryForMap(
-        "SELECT password, status, email, login_fail_count FROM member WHERE id = ?", memberId);
+    return jdbc.queryForMap("SELECT password, status, email FROM member WHERE id = ?", memberId);
   }
 }
