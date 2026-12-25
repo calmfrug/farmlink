@@ -44,6 +44,8 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
   @Autowired SqlSessionFactory sqlSessionFactory;
   @Autowired DataSource dataSource;
 
+  private long nextNotificationId = 1_000_001L;
+
   @BeforeEach
   void setUp() {
     jdbc.update("DELETE FROM notification_outbox");
@@ -205,8 +207,8 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
     jdbc.update(
         "INSERT INTO notification_outbox (notification_id, member_id, type, status,"
             + " attempt_count, send_after, next_attempt_at, created_at)"
-            + " VALUES ((SELECT COALESCE(MAX(o.notification_id), 1000000) + 1"
-            + " FROM notification_outbox o), ?, 'WORK_REMINDER', ?, ?, ?, ?, ?)",
+            + " VALUES (?, ?, 'WORK_REMINDER', ?, ?, ?, ?, ?)",
+        nextNotificationId++,
         memberId,
         status,
         attemptCount,
