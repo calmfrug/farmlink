@@ -260,6 +260,23 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
+      "[APP-01] (E-16, E-21) DISPUTED 근무와 구인자가 처리하지 않은 지난 근무가 함께 있으면 작업자의 취소는 409 INVALID_STATE다")
+  void disputedComesBeforeAwaitingPoster() throws Exception {
+    long worker = worker();
+    long applicationId = accepted(List.of(YESTERDAY.minusDays(1), YESTERDAY, TODAY), worker);
+    WorkScheduleFixture.disputed(jdbc, applicationId, worker, posterId, YESTERDAY.minusDays(1));
+    WorkScheduleFixture.pending(jdbc, applicationId, worker, YESTERDAY);
+    WorkScheduleFixture.pending(jdbc, applicationId, worker, TODAY);
+
+    cancel(applicationId, login("dc-worker" + workerSeq + "@farm.com"))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+
+    assertThat(statusOf(applicationId)).isEqualTo("ACCEPTED");
+  }
+
+  @Test
+  @DisplayName(
       "[APP-04] (E-21) ACCEPTED 지원 2건 중 1건에 이의 가능 근무가 있는 공고를 구인자가 취소하면 409 INVALID_STATE이고 공고와 두 지원이 그대로이며 JOB_CANCELED 알림이 없다")
   void jobCancelIsRolledBackAsAWhole() throws Exception {
     long plainWorker = worker();

@@ -38,6 +38,12 @@ public record WorkSchedule(
         && workDate.equals(today);
   }
 
+  public boolean awaitingPoster(LocalDate today) {
+    return attendance == Attendance.PENDING
+        && checkinType != CheckinType.CODE
+        && workDate.isBefore(today);
+  }
+
   public WorkSchedule withAttendance(
       Attendance newAttendance, LocalDateTime newCheckedAt, CheckedBy newCheckedBy) {
     return new WorkSchedule(
