@@ -63,8 +63,8 @@ erDiagram
 | purged_at | DATETIME | Y | NULL | 탈퇴 회원의 남은 개인 데이터를 파기한 시각. 파기 대상은 REQUIREMENTS E-39. NULL이고 WITHDRAWN이면 아직 파기 전이다 (PRV-04) |
 | terms_agreed_at | DATETIME | Y | NULL | 이용약관 동의 시각. 가입 시각과 같다. 관리자 등록·부트스트랩·시드 회원은 NULL. 탈퇴해도 지우지 않는다 (MEM-10) |
 | privacy_agreed_at | DATETIME | Y | NULL | 개인정보 수집·이용 동의 시각. 규칙은 `terms_agreed_at`과 같다 |
-| password_change_required | BOOLEAN | N | FALSE | 참이면 로그인한 세션이 비밀번호를 바꾸기 전까지 허용 목록 밖 API를 쓸 수 없다. 임시 비밀번호 발급(MEM-11)과 부트스트랩 관리자 생성이 TRUE로, 본인 비밀번호 변경(MEM-03)이 FALSE로 쓴다 (V49) |
-| temporary_password_expires_at | DATETIME | Y | NULL | 임시 비밀번호의 만료 시각. 발급 시각 + 24시간. 지나면 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다. 본인 비밀번호 변경이 NULL로 지운다. 부트스트랩 관리자는 NULL이다 (V49) |
+| password_change_required | BOOLEAN | N | FALSE | 참이면 로그인한 세션이 비밀번호를 바꾸기 전까지 허용 목록 밖 API를 쓸 수 없다. 임시 비밀번호 발급(MEM-11), 관리자의 회원 등록(MEM-07), 부트스트랩 관리자 생성이 TRUE로, 본인 비밀번호 변경(MEM-03)이 FALSE로 쓴다 (V49) |
+| temporary_password_expires_at | DATETIME | Y | NULL | 임시 비밀번호의 만료 시각. 발급 시각 + 24시간. 지나면 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다. 본인 비밀번호 변경이 NULL로 지운다. 관리자가 등록한 회원(MEM-07)과 부트스트랩 관리자는 NULL이다 (V49) |
 | otp_secret | VARBINARY(100) | Y | NULL | 관리자 인증 앱의 TOTP 비밀값을 전화번호와 같은 키로 암호화한 값(`v{키 버전}:{base64}`). 20바이트면 V52 전의 평문이고 다음 로그인이 암호문으로 바꾼다. NULL이면 등록하지 않았다. 등록 확인(MEM-13)이 `otp_pending_secret`에서 옮겨 쓰고, 분실 복구 SQL이 NULL로 지운다. `Member`로 읽지 않는다 (V50, V52) |
 | otp_pending_secret | VARBINARY(100) | Y | NULL | 등록 중인 TOTP 비밀값. 형식은 `otp_secret`과 같다. 등록 시작이 쓰고 등록 확인이 NULL로 지운다 (V50, V52) |
 | otp_last_step | BIGINT | Y | NULL | 마지막으로 받은 인증번호의 30초 간격 번호(유닉스 초 / 30). 이 값 이하의 간격은 다시 받지 않는다 (V50) |

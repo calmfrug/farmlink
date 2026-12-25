@@ -90,6 +90,10 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
     create(body("memberType", "ADMIN")).andExpect(status().isCreated());
 
     MockHttpSession created = login("new@farm.com", "farm5678");
+    mockMvc
+        .perform(get("/api/admin/members").session(created))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
     changePassword(created, "farm5678", "newfarm1234");
 
     mockMvc.perform(get("/api/admin/members").session(created)).andExpect(status().isOk());

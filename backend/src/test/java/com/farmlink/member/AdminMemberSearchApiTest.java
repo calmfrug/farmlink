@@ -378,6 +378,7 @@ class AdminMemberSearchApiTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.otpLockedUntil").isNotEmpty())
         .andExpect(jsonPath("$.loginFailCount").value(0))
         .andExpect(jsonPath("$.loginLockedUntil").value(nullValue()));
+    attemptLimiter.clear("ops@farm.com", id);
   }
 
   @Test

@@ -127,6 +127,25 @@ class MemberOtpServiceTest {
   }
 
   @Test
+  @DisplayName("[MEM-13] 옛 키로 암호화한 등록 중 비밀값을 확인하면 지금 키로 다시 써서 등록하고, 지금 키의 비밀값은 다시 쓰지 않는다")
+  void confirmReencryptsSecretOfOldKey() {
+    String code = TotpCodes.at(SECRET, INSTANT.getEpochSecond());
+    when(mapper.findOtp(ID))
+        .thenReturn(new MemberOtp(ID, EMAIL, null, cipher.encrypt(SECRET), null));
+    service.confirm(ID, code);
+    verify(mapper, never()).updateOtpSecret(any(), any());
+
+    when(mapper.findOtp(ID))
+        .thenReturn(new MemberOtp(ID, EMAIL, null, OtpSecrets.cipher(2).encrypt(SECRET), null));
+    service.confirm(ID, code);
+
+    ArgumentCaptor<byte[]> written = ArgumentCaptor.forClass(byte[].class);
+    verify(mapper).updateOtpSecret(eq(ID), written.capture());
+    assertThat(cipher.needsReencrypt(written.getValue())).isFalse();
+    assertThat(cipher.decrypt(written.getValue())).isEqualTo(SECRET);
+  }
+
+  @Test
   @DisplayName("[MEM-13] 틀린 번호로 확인하면 400 INVALID_INPUT(field code)이고 등록하지 않는다")
   void confirmWithWrongCode() {
     when(mapper.findOtp(ID)).thenReturn(new MemberOtp(ID, EMAIL, null, SECRET, null));

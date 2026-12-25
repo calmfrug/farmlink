@@ -106,6 +106,7 @@ class AdminOtpApiTest extends IntegrationTestBase {
             "SELECT otp_secret, otp_pending_secret, otp_last_step FROM member WHERE id = ?",
             adminId);
     assertThat(secretCipher.decrypt((byte[]) row.get("otp_secret"))).isEqualTo(pending);
+    assertThat(storedAsText("otp_secret")).startsWith("v1:");
     assertThat(row.get("otp_pending_secret")).isNull();
     assertThat(row.get("otp_last_step")).isNotNull();
     expectInvalidState(withToken(post("/api/admin/otp")).session(admin));

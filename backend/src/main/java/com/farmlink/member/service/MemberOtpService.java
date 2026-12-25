@@ -48,17 +48,16 @@ public class MemberOtpService {
     if (otp.pendingSecret() == null) {
       throw new BusinessException(ErrorCode.INVALID_STATE, NOT_STARTED);
     }
-    OptionalLong step =
-        Totp.matchingStep(
-            secretCipher.decrypt(otp.pendingSecret()),
-            code,
-            clock.instant().getEpochSecond(),
-            null);
+    byte[] secret = secretCipher.decrypt(otp.pendingSecret());
+    OptionalLong step = Totp.matchingStep(secret, code, clock.instant().getEpochSecond(), null);
     if (step.isEmpty()) {
       throw new BusinessException(
           ErrorCode.INVALID_INPUT, WRONG_CODE, List.of(new FieldError("code", WRONG_CODE)));
     }
     mapper.confirmOtp(memberId, step.getAsLong(), now());
+    if (secretCipher.needsReencrypt(otp.pendingSecret())) {
+      mapper.updateOtpSecret(memberId, secretCipher.encrypt(secret));
+    }
   }
 
   private MemberOtp lockedOtp(Long memberId) {

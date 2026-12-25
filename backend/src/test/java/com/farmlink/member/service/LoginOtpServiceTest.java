@@ -89,7 +89,8 @@ class LoginOtpServiceTest {
     assertThat(current.decrypt(written.getValue())).isEqualTo(SECRET);
 
     when(mapper.findOtp(ID)).thenReturn(stored(written.getValue()));
-    service.settle(stubbed(), true, TotpCodes.at(SECRET, NOW));
+    assertThat(service.settle(stubbed(), true, TotpCodes.at(SECRET, NOW)))
+        .isEqualTo(new LoginResult.LoggedIn(me, 0));
     verify(mapper, times(1)).updateOtpSecret(any(), any());
   }
 

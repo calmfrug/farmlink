@@ -155,7 +155,7 @@ SQL
 ## 암호화 키 교체
 1. `deploy/prod.env`의 `PRIVACY_ENCRYPTION_KEYS`에 새 키를 쉼표로 더하고(`1=...,2=...`) `PRIVACY_ACTIVE_KEY_VERSION`을 새 버전으로 바꾼 뒤 `dc up -d --no-build --wait`로 다시 띄운다.
 2. 일 배치가 전화번호를 새 키로 옮긴다. 관리자 인증 앱의 비밀값은 그 관리자가 다음에 로그인할 때 옮겨진다.
-3. 아래 세 수가 모두 0이면 옛 키를 목록에서 뺀다. `v2:`는 새 버전이다. 0이 아닌 채 빼면 그 전화번호를 읽지 못하고 그 관리자가 로그인하지 못한다.
+3. 아래 세 수가 모두 0이면 옛 키를 목록에서 뺀다. `v2:`는 새 버전이다. 0이 아닌 채 빼면 그 전화번호를 읽지 못하고 그 관리자가 로그인하지 못한다. 세 번째 수가 줄지 않으면 오래 로그인하지 않은 관리자다. 로그인하게 하거나 "관리자 인증 앱 분실"의 SQL로 등록을 지운다.
 
 ```bash
 dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
@@ -166,6 +166,8 @@ WHERE JSON_VALUE(changes, '$.phone.before') NOT LIKE 'v2:%'
 SELECT COUNT(*) FROM member WHERE otp_secret NOT LIKE 'v2:%';
 SQL
 ```
+
+옛 키를 뺄 때 인증 앱을 등록하던 관리자는 확인이 실패한다. 등록 화면을 새로 열면 새 키로 다시 시작한다.
 
 ## 백업과 복구
 DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으면 백업으로만 되살릴 수 있다. 백업에는 이름과 이메일이 들어 있으므로 저장소에 올리지 않고 접근을 제한한다. 암호화 키는 백업에 넣지 않는다.
