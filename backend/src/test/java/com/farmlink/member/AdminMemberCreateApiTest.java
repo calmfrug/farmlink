@@ -85,7 +85,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-07] ADMIN으로 등록한 계정으로 로그인해 GET /api/admin/members를 호출하면 200이다")
+  @DisplayName("[MEM-07] ADMIN으로 등록한 계정은 비밀번호를 바꾸기 전에는 GET /api/admin/members가 403이고, 바꾸면 200이다")
   void createdAdminCanUseAdminApi() throws Exception {
     create(body("memberType", "ADMIN")).andExpect(status().isCreated());
 
