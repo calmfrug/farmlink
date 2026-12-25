@@ -11,15 +11,13 @@ import java.util.List;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.jdbc.datasource.DataSourceUtils;
-import org.springframework.transaction.annotation.Transactional;
 
-@Transactional
 class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
 
   private static final LocalDateTime T0 = LocalDateTime.of(2031, 4, 1, 9, 0);
@@ -48,30 +46,37 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
     for (int i = 0; i < 300; i++) {
       insert(memberId, "PENDING", 0, T0.plusHours(1));
     }
+    jdbc.queryForList("ANALYZE TABLE notification_outbox");
+  }
+
+  @AfterEach
+  void tearDown() {
+    jdbc.update("DELETE FROM notification_outbox");
+    jdbc.update("DELETE FROM member WHERE email LIKE 'due-read-%'");
   }
 
   @Test
   @DisplayName("[NOT-04] 보낼 차례인 새 알림 60건과 재시도 30건이 섞여 있으면 새 알림 조회는 새 알림 50건만 돌려주고 상한까지만 읽는다")
   void newLaneReadsWithinBound() throws Exception {
     MapperQuery query = query(false);
-    Connection connection = DataSourceUtils.getConnection(dataSource);
-
-    assertThat(attemptCounts(query.rows(connection))).hasSize(50).containsOnly(0);
-    assertThat(query.rowsRead(connection))
-        .as(() -> query.explain(connection).toString())
-        .isBetween(1L, NEW_LANE_LIMIT);
+    try (Connection connection = dataSource.getConnection()) {
+      assertThat(attemptCounts(query.rows(connection))).hasSize(50).containsOnly(0);
+      assertThat(query.rowsRead(connection))
+          .as(() -> query.explain(connection).toString())
+          .isBetween(1L, NEW_LANE_LIMIT);
+    }
   }
 
   @Test
   @DisplayName("[NOT-04] 보낼 차례인 새 알림 60건과 재시도 30건이 섞여 있으면 재시도 조회는 재시도 30건만 돌려주고 상한까지만 읽는다")
   void retryLaneReadsWithinBound() throws Exception {
     MapperQuery query = query(true);
-    Connection connection = DataSourceUtils.getConnection(dataSource);
-
-    assertThat(attemptCounts(query.rows(connection))).hasSize(30).containsOnly(1);
-    assertThat(query.rowsRead(connection))
-        .as(() -> query.explain(connection).toString())
-        .isBetween(1L, RETRY_LANE_LIMIT);
+    try (Connection connection = dataSource.getConnection()) {
+      assertThat(attemptCounts(query.rows(connection))).hasSize(30).containsOnly(1);
+      assertThat(query.rowsRead(connection))
+          .as(() -> query.explain(connection).toString())
+          .isBetween(1L, RETRY_LANE_LIMIT);
+    }
   }
 
   private List<Integer> attemptCounts(List<Map<String, Object>> rows) {
