@@ -309,13 +309,34 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 완료 시각 7일 전이나 그 전에 가입한 상대와의 완료 3건은 세어 NORMAL이고, 7일 전보다 1초 늦게 가입한 상대와의 완료는 세지 않아 SPROUT이다")
-  void newCounterpartIsNotCounted() {
+      "[GRD-02] 작업자로 완료한 공고의 구인자가 완료 시각 꼭 7일 전에 가입했으면 세어 NORMAL이고, 1초 늦게 가입했으면 세지 않아 완료 2건으로 SPROUT이다")
+  void newPosterCounterpartIsNotCounted() {
     long settled = member("SPROUT");
     long fresh = member("SPROUT");
     for (int i = 0; i < 2; i++) {
-      workedFor(settled, counterpart(IN_RANGE.minusDays(7)));
-      workedFor(fresh, counterpart(IN_RANGE.minusDays(7).plusSeconds(1)));
+      workedFor(settled, counterpart());
+      workedFor(fresh, counterpart());
+    }
+    workedFor(settled, counterpart(IN_RANGE.minusDays(7)));
+    workedFor(fresh, counterpart(IN_RANGE.minusDays(7).plusSeconds(1)));
+    ratings(settled, 5);
+    ratings(fresh, 5);
+
+    runAndWait(TARGET);
+
+    assertThat(grade(settled)).isEqualTo("NORMAL");
+    assertThat(grade(fresh)).isEqualTo("SPROUT");
+  }
+
+  @Test
+  @DisplayName(
+      "[GRD-02] 구인자로 완료한 공고의 작업자가 그 지원의 완료 시각 꼭 7일 전에 가입했으면 세어 NORMAL이고, 1초 늦게 가입했으면 세지 않아 완료 2건으로 SPROUT이다")
+  void newWorkerCounterpartIsNotCounted() {
+    long settled = member("SPROUT");
+    long fresh = member("SPROUT");
+    for (int i = 0; i < 2; i++) {
+      postedFor(settled, counterpart());
+      postedFor(fresh, counterpart());
     }
     postedFor(settled, counterpart(IN_RANGE.minusDays(7)));
     postedFor(fresh, counterpart(IN_RANGE.minusDays(7).plusSeconds(1)));

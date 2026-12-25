@@ -258,6 +258,7 @@ class PerfBaselineTest {
     grade.put("memberIds", List.of(viewerId));
     grade.put("targetDate", target);
     grade.put("since", target.minusDays(364));
+    grade.put("settledDays", 7);
     query(c, "B/grade findStatsByIds one member", "GradeMapper.findStatsByIds", grade);
   }
 
