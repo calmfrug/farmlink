@@ -34,6 +34,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
 
   private static final int ROUNDS = 10;
+  private static final int PAST_SCHEDULES = 200;
   private static final Instant NOW = Instant.parse("2031-04-01T03:00:00Z");
 
   @Autowired MockMvc mockMvc;
@@ -169,6 +170,30 @@ class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
     }
   }
 
+  @Test
+  @DisplayName(
+      "[APP-05] (E-28) 같은 날 서로의 공고에 대기 중인 두 작업자가 수락된 지원을 동시에 취소하면(반복) 교착 없이 둘 다 200이고 한 사람만 상대의 공고에 자동 수락된다")
+  void crossedCancels() throws Exception {
+    MockHttpSession workerB = login("bf-b@farm.com");
+    fillPastSchedules();
+    for (int round = 0; round < ROUNDS; round++) {
+      LocalDate d1 = today.plusDays(2L + round);
+      long jobOfA = job(1, d1);
+      long jobOfB = job(1, d1);
+      long a = accepted(jobOfA, aId, d1);
+      long b = accepted(jobOfB, bId, d1);
+      long aWaiting = applied(jobOfB, aId, d1);
+      long bWaiting = applied(jobOfA, bId, d1);
+
+      List<String> results = race(call("cancel", a, workerA), call("cancel", b, workerB));
+
+      assertThat(results).containsExactly("200", "200");
+      assertThat(List.of(statusOf(a), statusOf(b))).containsOnly("CANCELED");
+      assertThat(List.of(statusOf(aWaiting), statusOf(bWaiting)))
+          .containsExactlyInAnyOrder("ACCEPTED", "APPLIED");
+    }
+  }
+
   private List<String> race(Callable<String> first, Callable<String> second) throws Exception {
     CountDownLatch start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
@@ -241,6 +266,16 @@ class ApplicationBackfillConcurrencyTest extends SpyBeansIntegrationTestBase {
         jobId,
         date);
     return id;
+  }
+
+  private void fillPastSchedules() {
+    long finished =
+        ApplicationFixture.insert(
+            jdbc, JobFixture.insert(jdbc, posterId, "COMPLETED"), aId, "COMPLETED");
+    for (int i = 1; i <= PAST_SCHEDULES; i++) {
+      WorkScheduleFixture.attended(jdbc, finished, aId, today.minusDays(i), "POSTER");
+    }
+    jdbc.execute("ANALYZE TABLE work_schedule");
   }
 
   private long applied(long jobId, long workerId, LocalDate date) {

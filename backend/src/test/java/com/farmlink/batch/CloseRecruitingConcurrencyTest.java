@@ -6,6 +6,7 @@ import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
+import com.farmlink.member.service.MemberService;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.DeadlockWatch;
 import com.farmlink.support.IntegrationTestBase;
@@ -31,6 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
 
   private static final int HISTORY = 300;
+  private static final int REJECTED = 400;
   private static final long GATE_SECONDS = 5;
   private static final LocalDate TARGET = LocalDate.of(2031, 3, 31);
   private static final LocalDateTime CREATED_AT = LocalDateTime.of(2031, 3, 1, 9, 0);
@@ -39,12 +41,14 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
   @Autowired DailyBatchTasks dailyBatchTasks;
   @Autowired ApplicationMapper mapper;
   @Autowired ApplicationService applicationService;
+  @Autowired MemberService memberService;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM notification");
     jdbc.update("DELETE FROM job_application_date");
     jdbc.update("DELETE FROM job_application");
     jdbc.update("DELETE FROM job_post_date");
@@ -143,6 +147,96 @@ class CloseRecruitingConcurrencyTest extends IntegrationTestBase {
     assertThat(status("job_post", jobHigh)).isEqualTo("CLOSED");
     assertThat(status("job_application", appToJobHigh)).isEqualTo("CANCELED");
     assertThat(status("job_application", appToJobLow)).isEqualTo("CANCELED");
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] (E-14) 공고 id 순서와 구인자 id 순서가 엇갈린 두 공고를 모집 마감 배치가 닫는 동안 차단이 두 구인자를 id 순서로 잠가도 교착 없이 두 쪽 모두 성공한다")
+  void closeRecruitingDoesNotDeadlockWithBlockLockingTwoPosters() throws Exception {
+    long posterLow = MemberFixture.insert(jdbc, encoder, "crc-low@farm.com", "USER", "ACTIVE");
+    long posterHigh = MemberFixture.insert(jdbc, encoder, "crc-high@farm.com", "USER", "ACTIVE");
+    long jobOfHigh = JobFixture.insert(jdbc, posterHigh, "OPEN", CREATED_AT, List.of(TARGET));
+    long jobOfLow = JobFixture.insert(jdbc, posterLow, "OPEN", CREATED_AT, List.of(TARGET));
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch blockLocked = new CountDownLatch(1);
+
+    String blockOutcome;
+    String batchOutcome;
+    try (var executor = Executors.newFixedThreadPool(1)) {
+      Future<String> batch =
+          executor.submit(() -> {
+            blockLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return DeadlockWatch.outcome(() ->
+                tx.execute(
+                    s -> dailyBatchTasks.closeRecruiting(TARGET, List.of(jobOfHigh, jobOfLow))));
+          });
+      blockOutcome =
+          DeadlockWatch.outcome(() ->
+              tx.execute(s -> {
+                memberService.lockMixed(List.of(posterLow), List.of());
+                blockLocked.countDown();
+                awaitDoneOrLockWait(batch);
+                return memberService.lockMixed(List.of(posterHigh), List.of());
+              }));
+      batchOutcome = batch.get();
+    }
+
+    assertThat(blockOutcome).isEqualTo("OK");
+    assertThat(batchOutcome).isEqualTo("OK");
+    assertThat(status("job_post", jobOfHigh)).isEqualTo("CLOSED");
+    assertThat(status("job_post", jobOfLow)).isEqualTo("CLOSED");
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-05] (E-14, E-16) 거절한 지원이 많은 CLOSED 공고에서 모집 마감 배치가 APPLIED 지원을 잠근 동안 공고 취소가 겹쳐도 교착 없이 두 쪽 모두 성공한다")
+  void closeRecruitingDoesNotDeadlockWithJobCancel() throws Exception {
+    long poster = MemberFixture.insert(jdbc, encoder, "crc-c@farm.com", "USER", "ACTIVE");
+    MemberFixture.insertMany(jdbc, "crc-m-", REJECTED + 2, "ACTIVE");
+    List<Long> workers =
+        jdbc.queryForList(
+            "SELECT id FROM member WHERE email LIKE 'crc-m-%' ORDER BY id", Long.class);
+    long job = JobFixture.insert(jdbc, poster, "CLOSED", CREATED_AT, List.of(TARGET));
+    long first = ApplicationFixture.insert(jdbc, job, workers.get(0), "APPLIED");
+    long second = ApplicationFixture.insert(jdbc, job, workers.get(1), "APPLIED");
+    for (Long worker : workers.subList(2, workers.size())) {
+      ApplicationFixture.insert(jdbc, job, worker, "REJECTED");
+    }
+    long finished = JobFixture.insert(jdbc, poster, "COMPLETED");
+    for (Long worker : workers.subList(0, HISTORY)) {
+      ApplicationFixture.insert(jdbc, finished, worker, "REJECTED");
+    }
+    jdbc.execute("ANALYZE TABLE job_application");
+    TransactionTemplate tx = new TransactionTemplate(transactionManager);
+    CountDownLatch batchLocked = new CountDownLatch(1);
+
+    String batchOutcome;
+    String cancelOutcome;
+    try (var executor = Executors.newFixedThreadPool(1)) {
+      Future<String> cancel =
+          executor.submit(() -> {
+            batchLocked.await(GATE_SECONDS, TimeUnit.SECONDS);
+            return DeadlockWatch.outcome(() ->
+                tx.execute(s -> {
+                  applicationService.cancelAllByJob(job, CANCELED_AT, "일정이 바뀌었습니다.", false);
+                  return null;
+                }));
+          });
+      batchOutcome =
+          DeadlockWatch.outcome(() ->
+              tx.execute(s -> {
+                mapper.findByIdForUpdate(first);
+                batchLocked.countDown();
+                awaitDoneOrLockWait(cancel);
+                return dailyBatchTasks.closeRecruiting(TARGET, List.of(job));
+              }));
+      cancelOutcome = cancel.get();
+    }
+
+    assertThat(batchOutcome).isEqualTo("OK");
+    assertThat(cancelOutcome).isEqualTo("OK");
+    assertThat(status("job_application", first)).isEqualTo("CANCELED");
+    assertThat(status("job_application", second)).isEqualTo("CANCELED");
   }
 
   private static void awaitDoneOrLockWait(Future<?> batch) {
