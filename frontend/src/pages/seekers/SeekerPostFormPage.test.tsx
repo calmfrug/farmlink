@@ -1,8 +1,15 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { currentLocation, json, renderAt, urlOf, type ApiHandler } from '../../testing/session';
+import {
+  currentLocation,
+  expireSession,
+  json,
+  renderAt,
+  urlOf,
+  type ApiHandler,
+} from '../../testing/session';
 import { dateButton } from '../../testing/calendar';
 
 const CODES: Record<string, { code: string; codeName: string }[]> = {
@@ -102,6 +109,53 @@ async function fillRequired(user: UserEvent): Promise<void> {
   await user.click(dateButton('2026-12-15'));
   await user.click(dateButton('2026-12-17'));
 }
+
+describe('구직 글 세션 만료', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('[SEK-01] Given 구직 글을 쓰다 401, When 같은 회원이 쓰기 화면을 다시 엶, Then 입력과 날짜, 안내가 보인다', async () => {
+    const user = userEvent.setup();
+    const first = enter();
+    await loaded();
+    await fillRequired(user);
+    await expireSession(first);
+
+    enter();
+    await loaded();
+
+    expect(screen.getByLabelText('제목')).toHaveValue('주말 사과 수확 가능합니다');
+    expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('경북');
+    expect(screen.getByLabelText('희망 일당')).toHaveValue('120000');
+    expect(screen.getByText('선택한 날짜 (2)')).toBeVisible();
+    expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
+  });
+
+  it('[SEK-01] Given 구직 글을 고치다 401, When 쓰기 화면과 수정 화면을 차례로 엶, Then 쓰기 화면은 비어 있고 수정 화면에만 고치던 값이 보인다', async () => {
+    const user = userEvent.setup();
+    const first = enter('/seekers/7/edit');
+    await loaded();
+    await user.type(screen.getByLabelText('제목'), ' 고침');
+    await expireSession(first);
+
+    enter();
+    await loaded();
+    expect(screen.getByLabelText('제목')).toHaveValue('');
+    cleanup();
+
+    enter('/seekers/7/edit');
+    await loaded();
+    expect(screen.getByLabelText('제목')).toHaveValue(`${DETAIL.title} 고침`);
+  });
+});
 
 describe('구직 글 쓰기 /seekers/new', () => {
   beforeEach(() => {

@@ -19,6 +19,7 @@ import { useAuth } from '../../auth/useAuth';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { CodeSelectField } from '../../components/CodeSelectField';
+import { DraftNotice } from '../../components/DraftNotice';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
@@ -32,6 +33,7 @@ import { useToast } from '../../components/Toast';
 import { todayKst } from '../../lib/date';
 import { isEntityId } from '../../lib/ids';
 import { LIMITS } from '../../lib/limits';
+import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import {
@@ -127,6 +129,7 @@ function changedFields(
 }
 
 function SeekerPostForm({
+  draftName,
   initial,
   label,
   submitLabel,
@@ -136,6 +139,7 @@ function SeekerPostForm({
   current = {},
   onSubmit,
 }: {
+  draftName: string;
   initial: SeekerPostFormValues;
   label: string;
   submitLabel: string;
@@ -148,7 +152,7 @@ function SeekerPostForm({
     handlers: { onError: (error: unknown) => void; leave: () => void },
   ) => void;
 }) {
-  const form = useForm(initial, RULES);
+  const form = useForm(initial, RULES, {}, useDraft(draftName));
   const navigate = useNavigate();
   const [duplicate, setDuplicate] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
@@ -187,6 +191,7 @@ function SeekerPostForm({
   return (
     <form aria-label={label} noValidate onSubmit={submit}>
       <VStack gap={6}>
+        <DraftNotice restored={form.restored} />
         {duplicate !== null && (
           <VStack gap={2} hAlign="start">
             <FormErrorBox message={duplicate} />
@@ -295,6 +300,7 @@ function NewSeekerPost() {
   const toast = useToast();
   return (
     <SeekerPostForm
+      draftName="seeker-post-new"
       initial={EMPTY_VALUES}
       label="구직 글 쓰기"
       submitLabel="올리기"
@@ -320,6 +326,7 @@ function EditSeekerPost({ post }: { post: SeekerPostDetail }) {
   const toast = useToast();
   return (
     <SeekerPostForm
+      draftName={`seeker-post-edit.${post.id}`}
       initial={initial}
       label="구직 글 수정"
       submitLabel="저장"

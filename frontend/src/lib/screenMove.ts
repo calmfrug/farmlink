@@ -1,0 +1,44 @@
+import { useEffect, useLayoutEffect, useRef } from 'react';
+import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
+
+let titleAwaitsFocus = false;
+
+function mainArea(): HTMLElement | null {
+  return document.querySelector<HTMLElement>('[role="main"]');
+}
+
+export function useScreenMove(): void {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+  const shown = useRef(pathname);
+
+  useLayoutEffect(() => {
+    if (shown.current === pathname) {
+      return;
+    }
+    shown.current = pathname;
+    titleAwaitsFocus = navigationType !== NavigationType.Pop;
+    const main = mainArea();
+    if (titleAwaitsFocus && main !== null) {
+      main.scrollTop = 0;
+    }
+  }, [pathname, navigationType]);
+}
+
+export function useTitleFocus(): void {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const main = mainArea();
+    if (!titleAwaitsFocus || main === null) {
+      return;
+    }
+    titleAwaitsFocus = false;
+    if (main !== document.activeElement && main.contains(document.activeElement)) {
+      return;
+    }
+    const title = main.querySelector('h1') ?? main;
+    title.tabIndex = -1;
+    title.focus({ preventScroll: true });
+  }, [pathname]);
+}

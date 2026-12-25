@@ -6,11 +6,13 @@ import type { JobDetail } from '../../api/hooks/useJobs';
 import { uploadJobFile, useCreateJob } from '../../api/hooks/useJobMutations';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
+import { DraftNotice } from '../../components/DraftNotice';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { PageHeader } from '../../components/PageHeader';
 import { useToast } from '../../components/Toast';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { fill } from '../../lib/limits';
+import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { photoErrors } from '../../lib/validation';
 import { FormColumn } from './FormColumn';
@@ -33,14 +35,14 @@ async function uploadInOrder(jobId: number, files: readonly File[]): Promise<num
 }
 
 export function JobNewPage() {
-  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES);
+  const draft = useDraft('job-new');
+  const form = useForm(EMPTY_JOB_FORM, JOB_FORM_RULES, {}, draft);
   const create = useCreateJob();
   const navigate = useNavigate();
   const toast = useToast();
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const nextKey = useRef(0);
-  const [requestKey] = useState(() => crypto.randomUUID());
   const busy = create.isPending || uploading;
   const errors = photoErrors(
     photos.map((photo) => photo.file),
@@ -96,7 +98,7 @@ export function JobNewPage() {
       return;
     }
     create.mutate(
-      { body: createBody(form.values), requestKey },
+      { body: createBody(form.values), requestKey: draft.requestKey },
       {
         onSuccess: (job) => void finish(job),
         onError: (error) => form.showError(error, element),
@@ -109,6 +111,7 @@ export function JobNewPage() {
       <PageHeader title="공고 등록" />
       <form aria-label="공고 등록" noValidate onSubmit={submit}>
         <VStack gap={6}>
+          <DraftNotice restored={form.restored} more="사진을 골랐다면 다시 골라 주세요." />
           {form.formError !== null && <FormErrorBox message={form.formError} />}
           <JobFormFields
             form={form}

@@ -7,6 +7,7 @@ import { json, memberOf, requestsOf, stubSession } from '../../testing/session';
 import { createQueryClient, meQueryKey } from '../queryClient';
 import { useEndSession, useLogout } from './useAuthMutations';
 import { pushDeviceQueryKey, pushSettingQueryKey } from './usePushSettings';
+import { saveOpenForms, trackOpenForm } from '../../lib/draft';
 
 const navigate = vi.hoisted(() => vi.fn());
 
@@ -33,6 +34,14 @@ describe('useEndSession', () => {
     stubSession('USER');
     const client = createQueryClient();
     client.setQueryData(meQueryKey, memberOf('USER'));
+    const close = trackOpenForm('job-new', {
+      memberId: 1,
+      requestKey: 'k',
+      values: { title: '글' },
+    });
+    saveOpenForms();
+    close();
+    expect(sessionStorage).toHaveLength(1);
     const events: string[] = [];
     navigate.mockImplementation((to: string) => events.push(`navigate ${to}`));
     client.getQueryCache().subscribe((event) => {
@@ -82,6 +91,7 @@ describe('useLogout 푸시 해지', () => {
     expect(fake.calls.unsubscribe).toBe(1);
     expect(fake.subscription).toBeNull();
     expect(localStorage.getItem('push.memberId')).toBeNull();
+    expect(sessionStorage).toHaveLength(0);
     expect(client.getQueryData(meQueryKey)).toBeNull();
   });
 

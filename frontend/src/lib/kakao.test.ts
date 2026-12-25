@@ -15,6 +15,7 @@ describe('loadKakaoMaps', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.useRealTimers();
     Reflect.deleteProperty(globalThis, 'kakao');
   });
 
@@ -44,6 +45,30 @@ describe('loadKakaoMaps', () => {
     await expect(failed).rejects.toBeInstanceOf(Error);
     const retried = loadKakaoMaps();
 
+    expect(scripts()).toHaveLength(2);
+    const sdk = { maps: { load: (callback: () => void) => callback() } };
+    Object.assign(globalThis, { kakao: sdk });
+    scripts()[1]?.dispatchEvent(new Event('load'));
+    expect(await retried).toBe(sdk);
+  });
+
+  it('[JOB-08] Given 스크립트만 받고 본체를 받지 못함, When 15초가 지남, Then 거부되고 SDK가 남긴 전역이 지워지며 다시 부르면 이행한다', async () => {
+    vi.useFakeTimers();
+    const { loadKakaoMaps } = await import('./kakao');
+    const failed = vi.fn();
+    loadKakaoMaps().catch(failed);
+    const stuck = { maps: { load: () => {} } };
+    Object.assign(globalThis, { kakao: stuck, daum: stuck });
+    scripts()[0]?.dispatchEvent(new Event('load'));
+
+    await vi.advanceTimersByTimeAsync(14_999);
+    expect(failed).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(failed).toHaveBeenCalledTimes(1);
+
+    expect(globalThis).not.toHaveProperty('kakao');
+    expect(globalThis).not.toHaveProperty('daum');
+    const retried = loadKakaoMaps();
     expect(scripts()).toHaveLength(2);
     const sdk = { maps: { load: (callback: () => void) => callback() } };
     Object.assign(globalThis, { kakao: sdk });

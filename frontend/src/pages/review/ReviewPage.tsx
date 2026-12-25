@@ -9,6 +9,7 @@ import { useApplication, type ApplicationView } from '../../api/hooks/useMyAppli
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { DraftNotice } from '../../components/DraftNotice';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Page, PagePanel } from '../../components/Page';
@@ -20,6 +21,7 @@ import { Textarea } from '../../components/Textarea';
 import { formatDateTime } from '../../lib/date';
 import { showsInForm } from '../../lib/errors';
 import { APPLICATION_STATUS } from '../../lib/labels';
+import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { ratingRule, reviewCommentRule, type Rules } from '../../lib/validation';
@@ -27,6 +29,8 @@ import { reviewStateOf, type ReviewRole, type ReviewState } from './reviewAction
 import { isEntityId } from '../../lib/ids';
 
 type ReviewValues = { rating: number; comment: string };
+
+const INITIAL: ReviewValues = { rating: 0, comment: '' };
 
 const RULES: Rules<ReviewValues> = { rating: [ratingRule], comment: [reviewCommentRule] };
 
@@ -95,7 +99,7 @@ function ReviewForm({
 }) {
   const navigate = useNavigate();
   const create = useCreateReview(application.id);
-  const form = useForm<ReviewValues>({ rating: 0, comment: '' }, RULES);
+  const form = useForm(INITIAL, RULES, {}, useDraft(`review.${application.id}`));
   const [windowClosed, setWindowClosed] = useState(false);
   const effective = windowClosed ? 'closed' : state;
   const locked = effective !== 'form' || create.isPending;
@@ -129,6 +133,7 @@ function ReviewForm({
   return (
     <form aria-label="평가 작성" noValidate onSubmit={submit}>
       <PagePanel>
+        <DraftNotice restored={form.restored} />
         {effective !== 'form' && <FormErrorBox message={NOTICE[effective]} />}
         {form.formError !== null && <FormErrorBox message={form.formError} />}
         <RequiredGroup label="별점">
