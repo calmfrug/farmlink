@@ -116,8 +116,7 @@
     </foreach>
   </insert>
 
-  <select id="existsUnpaidOf" resultType="boolean">
-    SELECT EXISTS (SELECT 1 FROM settlement WHERE poster_id = #{memberId} AND status = 'UNPAID')
-        OR EXISTS (SELECT 1 FROM settlement WHERE worker_id = #{memberId} AND status = 'UNPAID')
+  <select id="existsUnpaidOfPoster" resultType="boolean">
+    SELECT EXISTS (SELECT 1 FROM settlement WHERE poster_id = #{posterId} AND status = 'UNPAID')
   </select>
 </mapper>

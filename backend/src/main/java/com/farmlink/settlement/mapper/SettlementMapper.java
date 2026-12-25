@@ -56,5 +56,5 @@ public interface SettlementMapper {
       @Param("toAt") LocalDateTime toAt,
       @Param("limit") int limit);
 
-  boolean existsUnpaidOf(@Param("memberId") Long memberId);
+  boolean existsUnpaidOfPoster(@Param("posterId") Long posterId);
 }

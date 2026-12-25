@@ -395,7 +395,7 @@ active_key BIGINT GENERATED ALWAYS AS (
 | UNIQUE `(application_id)` | 지원 건당 1건, 생성 멱등성 |
 | `(poster_id)`, `(worker_id)` | FK 전용. 상태를 바꾸는 UPDATE가 `member`를 잠그지 않게 한다. 상태를 담은 인덱스는 이 인덱스들 뒤에 만든다 |
 | `(poster_id, status)` | 구인자로 본 정산 목록, 탈퇴 조건의 UNPAID 확인 |
-| `(worker_id, status)` | 작업자로 본 정산 목록, 탈퇴 조건의 UNPAID 확인 |
+| `(worker_id, status)` | 작업자로 본 정산 목록 |
 | `(created_at)` | 정산 엑셀 기간 조회, 통계 배치의 일별 정산액 |
 
 ## review — 평가

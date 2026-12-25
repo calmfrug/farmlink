@@ -304,14 +304,29 @@ class MemberWithdrawApiTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[MEM-05] 작업자로 UNPAID 정산이 있으면 탈퇴는 409 WITHDRAW_BLOCKED다")
-  void blockedByUnpaidAsWorker() throws Exception {
+  @DisplayName("[MEM-05] 작업자로 받을 UNPAID 정산이 있어도 탈퇴는 204이고, 정산은 남아 구인자가 목록에서 보고 지급 완료로 표시할 수 있다")
+  void unpaidAsWorkerDoesNotBlock() throws Exception {
     long jobId = JobFixture.insert(jdbc, otherId, "COMPLETED");
     long applicationId =
         ApplicationFixture.insertFinished(jdbc, jobId, memberId, "COMPLETED", FINISHED_AT);
-    SettlementFixture.insert(jdbc, applicationId, otherId, memberId, 120000, 1, "UNPAID");
+    long settlementId =
+        SettlementFixture.insert(jdbc, applicationId, otherId, memberId, 120000, 1, "UNPAID");
 
-    expectBlocked();
+    withdraw(login(EMAIL), PASSWORD).andExpect(status().isNoContent());
+
+    assertThat(memberStatus()).isEqualTo("WITHDRAWN");
+    MockHttpSession poster = login(OTHER_EMAIL);
+    mockMvc
+        .perform(get("/api/settlements").param("as", "POSTER").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[0].id").value(settlementId))
+        .andExpect(jsonPath("$.content[0].status").value("UNPAID"))
+        .andExpect(jsonPath("$.content[0].amount").value(120000))
+        .andExpect(jsonPath("$.content[0].worker.name").value("탈퇴회원"));
+    mockMvc
+        .perform(withToken(post("/api/settlements/{id}/paid", settlementId)).session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PAID"));
   }
 
   @Test

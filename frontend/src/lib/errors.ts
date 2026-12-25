@@ -78,7 +78,7 @@ function byCode(
       return view('차단 관계인 회원의 공고에는 지원할 수 없어요.', 'toast');
     case 'WITHDRAW_BLOCKED':
       return view(
-        '진행 중인 공고, 근무, 미지급 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
+        '진행 중인 공고, 근무, 지급하지 않은 정산이 있어 탈퇴할 수 없어요. 아래 화면에서 먼저 정리해 주세요.',
         'form',
       );
     case 'REVIEW_WINDOW_CLOSED':
