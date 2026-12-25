@@ -60,7 +60,7 @@
 | 429 | DAILY_LIMIT | 그 회원이 오늘 등록한 공고·구직 글·문의가 하루 한도에 이름(REQUIREMENTS 6절 "회원별 하루 등록 수"). `Retry-After`는 보내지 않는다 | 서비스 | 오늘 등록할 수 있는 수를 넘었습니다. 내일 다시 등록하세요. |
 | 429 | SIGNUP_LIMIT | 한 IP의 오늘 가입이 하루 한도에 이름(REQUIREMENTS 6절 "IP별 하루 가입 수"). `Retry-After`는 보내지 않는다 | 서비스 | 이 네트워크에서 오늘 가입할 수 있는 수를 넘었습니다. 내일 다시 가입하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
-| 429 | TOO_MANY_REQUESTS | 한 IP가 로그인, 가입, 비밀번호 변경, 탈퇴를 정한 속도([ARCHITECTURE](ARCHITECTURE.md) "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
+| 429 | TOO_MANY_REQUESTS | 한 IP가 동시에 처리하는 요청이 한도를 넘음, 또는 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청을 정한 속도([ARCHITECTURE](ARCHITECTURE.md) "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
 | 500 | INTERNAL_ERROR | 처리하지 못한 서버 오류. 내부 정보를 넣지 않는다 | MVC | 일시적인 오류입니다. 잠시 후 다시 시도하세요. (고정 문구) |
 | 503 | SERVICE_UNAVAILABLE | backend가 응답하지 않음 (502·503·504·연결 실패를 nginx가 이 형식으로 바꾼다). 동시에 처리하는 사진 업로드가 전체 20건을 넘거나 업로드 디렉터리의 남은 공간이 1GB보다 적음("공고" 사진 업로드 판정 순서). DB 커넥션을 5초 안에 얻지 못함. 비밀번호 해시 계산의 차례를 정한 시간 안에 얻지 못함(로그인, 가입, 비밀번호 변경, 탈퇴, 관리자의 회원 등록과 임시 비밀번호 발급. [ARCHITECTURE](ARCHITECTURE.md) "설정값") | 엣지, 사진 업로드, MVC, 서비스 | 서비스를 잠시 사용할 수 없습니다. 잠시 후 다시 시도하세요. |
 
@@ -334,8 +334,8 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|---|
 | GET | /api/auth/csrf | 공개 | | 200 `{ token, headerName }` | | MEM-02 |
 | POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | SIGNUP_LIMIT(429, 그 IP의 오늘 가입이 REQUIREMENTS 6절 "IP별 하루 가입 수"에 이름. 입력 검증 다음, 이메일 중복 앞에 본다), DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
-| POST | /api/auth/login | 공개 | `email`, `password`, `otp?`(숫자 6자리. 인증 앱을 등록한 관리자만 본다) | 200 `MemberMe`. 세션에 `passwordChangeRequired`, `otpSetupRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), OTP_REQUIRED(401. 관리자가 인증번호를 보내지 않음), OTP_INVALID(401. 인증번호가 틀림), INVALID_INPUT(field otp. 숫자 6자리가 아님), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09, 13 |
-| POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC) | MEM-12 |
+| POST | /api/auth/login | 공개 | `email`, `password`, `otp?`(숫자 6자리. 인증 앱을 등록한 관리자만 본다) | 200 `MemberMe`. 세션에 `passwordChangeRequired`, `otpSetupRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), OTP_REQUIRED(401. 관리자가 인증번호를 보내지 않음), OTP_INVALID(401. 인증번호가 틀림), INVALID_INPUT(field otp. 숫자 6자리가 아님. field email 100자, field password 64자를 넘음), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09, 13 |
+| POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC), TOO_MANY_REQUESTS(429) | MEM-12 |
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
 | GET | /api/members/me | 회원, 관리자 | | 200 `MemberMe` | | MEM-03 |
 | PATCH | /api/members/me | 회원, 관리자 | `name?`, `phone?`, `regionCode?` (검증은 REQUIREMENTS 6절) | 200 `MemberMe` | INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-03 |
@@ -346,7 +346,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/members/{id}/profile | 회원 | | 200 `MemberProfile` | NOT_FOUND(없는 회원, ADMIN 회원) | GRD-07 |
 | GET | /api/members/{id}/reviews | 회원 | `page, size` | 200 `PageResponse<ReviewItem>` (받은 평가, 최신순) | NOT_FOUND(없는 회원, ADMIN 회원) | REV-01 |
 
-- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다. 정규화한 이메일이 100자(`member.email` 길이)를 넘으면 가입할 수 없는 이메일이라 1)부터 보지 않고 실패로 세지 않은 채 401 UNAUTHORIZED다. 큰 문자열이 실패 계수에 남지 않게 한다. 실패 횟수는 정규화한 이메일과 클라이언트 IP의 짝마다 따로 센다. IP는 가입 한도와 같은 `X-Forwarded-For` 값이다. 가입하지 않은 이메일도 같은 방식으로 센다.
+- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다. 정규화한 이메일이 100자(`member.email` 길이)를 넘거나 비밀번호가 64자를 넘으면 가입할 수 없는 값이라 1)부터 보지 않고 실패로 세지 않은 채 400 INVALID_INPUT(field email, password)이다. 큰 문자열이 실패 계수에 남지 않게 한다. 실패 횟수는 정규화한 이메일과 클라이언트 IP의 짝마다 따로 센다. IP는 가입 한도와 같은 `X-Forwarded-For` 값이다. 가입하지 않은 이메일도 같은 방식으로 센다.
   1) 그 이메일과 IP가 잠금 중 → 423 LOGIN_LOCKED. 회원을 읽지 않고 비밀번호를 계산하지 않는다. 실패 횟수와 잠금 시각은 바꾸지 않는다.
   2) 이메일 없음 또는 회원 상태가 WITHDRAWN → 실패 횟수 +1 → 401 UNAUTHORIZED. DB가 찾은 회원의 이메일이 요청 이메일과 글자 그대로 같지 않아도 이메일 없음으로 본다. DB 정렬 규칙이 건너뛰는 문자(제어 문자 등)를 끼워 다른 키로 세는 것을 막는다.
   3) 비밀번호 불일치 → 실패 횟수 +1 → 401 UNAUTHORIZED.

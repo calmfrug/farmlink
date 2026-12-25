@@ -94,6 +94,19 @@ class SecurityCsrfLogoutTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("헤더 없이 _csrf 파라미터로만 맞는 토큰을 보내면 403 CSRF_INVALID다")
+  void postWithTokenParameterOnly() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/applications")
+                .with(user("member").roles("USER"))
+                .cookie(new Cookie("XSRF-TOKEN", TOKEN))
+                .param("_csrf", TOKEN))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("CSRF_INVALID"));
+  }
+
+  @Test
   @DisplayName("비로그인이 토큰 없이 보호된 POST를 부르면 403 CSRF_INVALID다")
   void anonymousPostWithoutToken() throws Exception {
     mockMvc

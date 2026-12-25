@@ -3,10 +3,17 @@ package com.farmlink.member.dto;
 import com.farmlink.member.domain.EmailNormalizer;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
-    @NotEmpty(message = REQUIRED) String email,
-    @NotEmpty(message = REQUIRED) String password,
+    @NotEmpty(message = REQUIRED)
+        @Size(max = MemberInputRules.EMAIL_MAX, message = MemberInputRules.EMAIL_MESSAGE)
+        String email,
+    @NotEmpty(message = REQUIRED)
+        @Size(
+            max = MemberInputRules.PASSWORD_MAX,
+            message = MemberInputRules.LOGIN_PASSWORD_MESSAGE)
+        String password,
     @Pattern(regexp = "\\d{6}", message = OTP_FORMAT) String otp) {
 
   private static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";

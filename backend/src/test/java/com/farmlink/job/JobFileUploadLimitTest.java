@@ -101,7 +101,21 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
     assertThat(res.statusCode()).isEqualTo(201);
   }
 
+  @Test
+  @DisplayName("[JOB-02] 토큰 헤더 없이 올리면 본문을 풀지 않아 한도를 넘는 파일도 413이 아니라 403 CSRF_INVALID다")
+  void uploadWithoutTokenIsRejectedBeforeParsing() throws Exception {
+    HttpResponse<String> res =
+        client.send(uploadRequest(FILE_LIMIT + 1).build(), HttpResponse.BodyHandlers.ofString());
+
+    assertThat(res.statusCode()).isEqualTo(403);
+    assertThat(res.body()).contains("\"code\":\"CSRF_INVALID\"");
+  }
+
   private HttpResponse<String> upload(int size) throws Exception {
+    return send(uploadRequest(size));
+  }
+
+  private HttpRequest.Builder uploadRequest(int size) throws Exception {
     String boundary = "----b" + System.nanoTime();
     byte[] content = new byte[size];
     System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);
@@ -114,10 +128,9 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
             .getBytes(StandardCharsets.UTF_8));
     out.write(content);
     out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-    return send(
-        HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
-            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-            .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())));
+    return HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
+        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+        .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()));
   }
 
   private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {

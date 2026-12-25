@@ -1581,7 +1581,8 @@
       "LoginRequest" : {
         "properties" : {
           "email" : {
-            "minLength" : 1,
+            "maxLength" : 100,
+            "minLength" : 0,
             "type" : "string"
           },
           "otp" : {
@@ -1589,7 +1590,8 @@
             "type" : "string"
           },
           "password" : {
-            "minLength" : 1,
+            "maxLength" : 64,
+            "minLength" : 0,
             "type" : "string"
           }
         },
