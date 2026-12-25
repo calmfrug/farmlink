@@ -1,5 +1,6 @@
-import { lazy, Suspense, type ComponentType } from 'react';
+import { lazy, Suspense, useContext, useState, type ComponentType } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import { AuthContext } from '../auth/AuthContext';
 import { NotFound } from '../components/NotFound';
 import { SkeletonRows } from '../components/Skeleton';
 import { useScreenMove } from '../lib/screenMove';
@@ -67,7 +68,19 @@ const seekerPostFormPage = page(() => import('../pages/seekers'), 'SeekerPostFor
 const seekerSearchPage = page(() => import('../pages/seekers'), 'SeekerSearchPage');
 const reviewPage = page(() => import('../pages/review'), 'ReviewPage');
 
+function useMemberTurn(): number {
+  const auth = useContext(AuthContext);
+  const memberId = auth?.status === 'member' ? (auth.me.id ?? null) : null;
+  const [shown, setShown] = useState({ memberId, turn: 0 });
+  if (memberId !== shown.memberId) {
+    const switched = memberId !== null && shown.memberId !== null;
+    setShown({ memberId, turn: switched ? shown.turn + 1 : shown.turn });
+  }
+  return shown.turn;
+}
+
 export function AppRoutes() {
+  const memberTurn = useMemberTurn();
   useScreenMove();
   useServiceWorker();
   usePushSubscriptionOwnerCleanup();
@@ -75,7 +88,7 @@ export function AppRoutes() {
   return (
     <AstryxProviders>
       <AccountSetupGate>
-        <AppRouteTable />
+        <AppRouteTable key={memberTurn} />
       </AccountSetupGate>
     </AstryxProviders>
   );

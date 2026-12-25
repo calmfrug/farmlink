@@ -116,6 +116,7 @@ MemberAdminDetail extends MemberMe {   // name, email, phone은 GET /api/admin/m
     completedAsPoster: int; unpaidSettlementAsPosterCount: int; unpaidSettlementAsPosterAmount: long;   // UNPAID 정산 amount 합. 건당 amount는 int지만 합은 int 범위를 넘을 수 있다
     appliedCount: int; acceptedWorkCount: int;               // 구직. appliedCount는 그 회원이 작업자로 낸 지원 전체 수(상태 무관), acceptedWorkCount는 ACCEPTED 진행 중 지원 수
     completedAsWorker: int; noShowDays90d: int;
+    unpaidSettlementAsWorkerCount: int; unpaidSettlementAsWorkerAmount: long;   // 작업자로서 받을 UNPAID 정산. 탈퇴를 막지 않고 관리자의 탈퇴 처리 화면이 알린다(MEM-05)
     avgRating?: number; reviewCount: int;
     reportsReceivedCount: int; reportsFiledCount: int; activeBlockCount: int   // 두 신고 수는 그 회원이 받은·낸 신고 전체 수(상태 무관)
   }
@@ -459,6 +460,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/applications/mine | 회원 | `status?, page, size` | 200 `PageResponse<ApplicationItem>` (poster 포함, 지원 시각 내림차순) | | APP-01, APP-07 |
 | GET | /api/applications/{id} | 지원자, 구인자 | | 200 `ApplicationItem` (공고 요약 `job` 포함. 작업자 본인에게는 `poster`를 채우고 `applicant`는 null, 구인자에게는 `applicant`를 채우고 `poster`는 null) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-01, APP-07 |
 | POST | /api/applications/{id}/cancel | 지원자, 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `cancel_reason`에 저장) | 200 `ApplicationItem` (CANCELED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(APPLIED·ACCEPTED 아님, ACCEPTED인데 오늘 > 마지막 작업일, DISPUTED 근무가 있음, 구인자의 취소인데 이의 가능 근무가 있음(REQUIREMENTS E-21)), ACCEPT_CANCEL_LIMIT(구인자의 ACCEPTED 취소가 REQUIREMENTS 6절 "구인자 수락 취소 한도"에 이름. 오늘 > 마지막 작업일의 INVALID_STATE 다음, 근무 이의의 INVALID_STATE 앞에 본다), ATTENDANCE_UNCHECKED(구인자의 ACCEPTED 취소인데 오늘 코드 없이 출근을 신고한 PENDING 근무가 있음(REQUIREMENTS E-16). 마지막에 본다), ATTENDANCE_AWAITING_POSTER(작업자의 ACCEPTED 취소인데 구인자가 처리하지 않은 지난 근무가 있음. 현장 확인 코드로 신고한 근무는 빼고 본다(REQUIREMENTS E-16). 마지막에 본다) | APP-01, JOB-05 |
+| POST | /api/applications/{id}/cancel-remaining | 지원자 | 본문 없음 | 200 `ApplicationItem` (ACCEPTED 그대로, `workDates`는 남은 날짜) | "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN(구인자 포함), INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님, ACCEPTED 아님, 작업자의 취소가 ATTENDANCE_AWAITING_POSTER로 막히는 상태가 아님, 오늘부터 지울 PENDING 근무가 없음(REQUIREMENTS E-16)) | APP-01 |
 | POST | /api/applications/{id}/accept | 구인자 | 본문 없음 | 200 `ApplicationItem` (ACCEPTED) | 아래 "수락 검사 순서"의 NOT_FOUND, FORBIDDEN, INVALID_STATE, HEADCOUNT_FULL, SCHEDULE_CONFLICT | APP-02, 03, RPT-06, APP-07 |
 | POST | /api/applications/{id}/reject | 구인자 | `reason?` (REQUIREMENTS 6절 처리 사유 길이, `reject_reason`에 저장) | 200 `ApplicationItem` (REJECTED) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN, INVALID_STATE(지원이 APPLIED 아님) | APP-02, APP-07 |
 | GET | /api/applications/{id}/schedules | 지원자, 구인자 | | 200 `ScheduleItem[]` (작업일 오름차순) | 아래 "당사자 권한 판정"의 NOT_FOUND, FORBIDDEN | APP-04 |
@@ -697,6 +699,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | APPLICATION_REJECTED | 거절 | 작업자 | 채움 |
 | APPLICATION_CANCELED_BY_WORKER | 작업자의 지원 취소 (APPLIED·ACCEPTED) | 구인자 | 채움 |
 | APPLICATION_CANCELED_BY_POSTER | 구인자의 지원 취소 (APPLIED·ACCEPTED). 공고 취소로 함께 취소된 지원은 아니다 | 작업자 | 채움 |
+| REMAINING_DAYS_CANCELED | 작업자의 남은 날 취소 (`POST /api/applications/{id}/cancel-remaining`) | 구인자 | 채움 |
 | JOB_CANCELED | 공고 취소 (`POST /api/jobs/{id}/cancel`) | 그때 APPLIED·ACCEPTED였던 지원의 작업자 전원. 그런 지원이 없으면 만들지 않는다 | null |
 | JOB_HIDDEN | 관리자 공고 내리기 (`POST /api/admin/jobs/{id}/hide`) | 구인자 | null |
 | JOB_HIDDEN_TO_WORKER | 관리자 공고 내리기에서 이의나 처리하지 않은 출근 신고가 있어 취소하지 않은 지원이 있을 때 | 그 지원의 작업자마다 | null |
@@ -726,7 +729,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | WORK_REMINDER | 일 배치 REMIND_WORK. 작업일이 `targetDate + 2일`(오늘 기준 내일)인 날짜를 고른 ACCEPTED 지원마다. `dedupe_key`로 중복을 막는다 (REQUIREMENTS E-35) | 작업자 | 채움 |
 | WEATHER_ALERT | 일 배치 ALERT_WEATHER. 작업 시간대 예보가 기준값 이상인 작업일마다(REQUIREMENTS E-38). `dedupe_key`로 중복을 막는다 | 구인자와 그 작업일을 고른 ACCEPTED 지원의 작업자 | 작업자는 채움, 구인자는 null |
 
-- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 21개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
+- 외부로 보내는 종류(REQUIREMENTS E-35)는 다음 22개다. APPLICATION_RECEIVED, APPLICATION_ACCEPTED, APPLICATION_REJECTED, APPLICATION_CANCELED_BY_WORKER, APPLICATION_CANCELED_BY_POSTER, REMAINING_DAYS_CANCELED, JOB_CANCELED, JOB_HIDDEN, JOB_HIDDEN_TO_WORKER, SEEKER_POST_HIDDEN, SETTLEMENT_PAID, ATTENDANCE_NO_SHOW, ATTENDANCE_DISPUTED, DISPUTE_RESULT_TO_POSTER, DISPUTE_RESULT_TO_WORKER, OFFER_RECEIVED, OFFER_ACCEPTED, BACKFILL_ACCEPTED_TO_WORKER, APPLICATION_EXPIRED, AUTO_ATTENDANCE_SOON, WORK_REMINDER, WEATHER_ALERT. 나머지 종류는 서비스 안에만 둔다. 일 배치가 만드는 외부 종류(AUTO_ATTENDANCE_SOON, APPLICATION_EXPIRED, WORK_REMINDER, WEATHER_ALERT)는 푸시가 그날 09:00부터 간다.
 - 푸시 구독과 수신 설정은 USER만 호출한다. 푸시 메시지의 본문은 `NotificationItem.message`와 같고 누르면 `/my/notifications`가 열린다. 구독 endpoint와 키는 응답에 돌려주지 않는다.
 - 받는 회원의 상태(정지·탈퇴)는 보지 않고 만든다.
 - 공고를 내리면 함께 취소된 지원의 작업자는 공고 취소와 같은 JOB_CANCELED를 받고, 구인자는 JOB_HIDDEN을 받는다. 이의나 처리하지 않은 출근 신고가 있어 취소하지 않은 지원의 작업자는 JOB_CANCELED 대신 JOB_HIDDEN_TO_WORKER를 받는다. 구직 글을 내리면 작성자가 SEEKER_POST_HIDDEN을 받는다.
@@ -766,7 +769,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|
 | GET | /api/admin/jobs | `status?(OPEN\|CLOSED\|COMPLETED\|CANCELED\|HIDDEN), keyword?(제목), blinded?: boolean, page, size` | 200 `PageResponse<JobSummary>` (모든 상태, 최신순. `blinded=true`면 아래 "다시 보이기" 문단의 목록) | | JOB-04, RPT-09 |
 | GET | /api/admin/jobs/{id} | | 200 `JobDetail` | | JOB-04 |
-| POST | /api/admin/jobs/{id}/hide | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (HIDDEN, hiddenReason 포함) | NOT_FOUND, INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일, ACCEPTED 지원 중 DISPUTED 근무나 이의 가능 근무가 있는 지원이 있음(REQUIREMENTS E-21)) | JOB-04 |
+| POST | /api/admin/jobs/{id}/hide | `reason` (REQUIREMENTS 6절 처리 사유) | 200 `JobDetail` (HIDDEN, hiddenReason 포함) | NOT_FOUND, INVALID_STATE(OPEN·CLOSED 아님, 오늘 > 마지막 작업일) | JOB-04 |
 | POST | /api/admin/jobs/{id}/unblind | 본문 없음 | 200 `JobDetail` (`blindedAt` null) | NOT_FOUND, INVALID_STATE(가려지지 않음, HIDDEN) | RPT-09 |
 | GET | /api/admin/seeker-posts | `status?, keyword?(제목), blinded?: boolean, page, size` | 200 `PageResponse<SeekerPostSummary>` (모든 상태, 최신순. 작성자 상태·차단 조건 없음. `blinded=true`면 아래 "다시 보이기" 문단의 목록) | | SEK-05, RPT-09 |
 | POST | /api/admin/seeker-posts/{id}/unblind | 본문 없음 | 200 `SeekerPostDetail` (`blindedAt` null) | NOT_FOUND, INVALID_STATE(가려지지 않음, HIDDEN) | RPT-09 |

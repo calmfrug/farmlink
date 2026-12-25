@@ -49,6 +49,11 @@ public record WorkSchedule(
         && workDate.isBefore(today);
   }
 
+  public boolean removableFrom(LocalDate today) {
+    boolean checkedInToday = checkinType == CheckinType.CODE && workDate.equals(today);
+    return attendance == Attendance.PENDING && !workDate.isBefore(today) && !checkedInToday;
+  }
+
   public WorkSchedule withAttendance(
       Attendance newAttendance, LocalDateTime newCheckedAt, CheckedBy newCheckedBy) {
     return new WorkSchedule(

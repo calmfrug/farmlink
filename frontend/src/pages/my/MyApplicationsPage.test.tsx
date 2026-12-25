@@ -37,6 +37,8 @@ const ACCEPTED = {
   workDates: ['2099-12-10', '2099-12-12', '2099-12-14'],
 };
 
+const AWAITING_POSTER =
+  '구인자가 지난 근무의 출근을 아직 처리하지 않아 취소할 수 없어요. 처리된 뒤에 취소해 주세요.';
 const INVALID_STATE = '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.';
 
 type Sent = { method: string; url: string; body: unknown };
@@ -379,6 +381,75 @@ describe('내 지원 /my/applications 취소', () => {
         /수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요\./,
       ),
     ).toBeVisible();
+  });
+
+  function awaitingPosterApi(item: object, sent: Sent[], remaining = () => json(200, ACCEPTED)) {
+    const base = myApi({ items: [item], sent });
+    return (request: Sent) => {
+      if (request.method === 'POST') {
+        sent.push(request);
+        return Promise.resolve(
+          request.url.endsWith('/cancel-remaining')
+            ? remaining()
+            : json(409, { code: 'ATTENDANCE_AWAITING_POSTER', message: '', fieldErrors: [] }),
+        );
+      }
+      return base(request);
+    };
+  }
+
+  async function cancelAccepted(user: ReturnType<typeof userEvent.setup>) {
+    const cells = within(await row(ACCEPTED.job.title));
+    await user.click(cells.getByRole('button', { name: '취소' }));
+    await user.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
+    );
+  }
+
+  it('[APP-01] Given 취소가 409 ATTENDANCE_AWAITING_POSTER이고 남은 날이 있음, When [남은 날 취소], Then POST cancel-remaining 뒤 토스트와 목록 새로고침이다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(awaitingPosterApi(ACCEPTED, sent));
+    await cancelAccepted(user);
+
+    const dialog = within(
+      await screen.findByRole('alertdialog', { name: '남은 날만 취소할까요?' }),
+    );
+    expect(dialog.getByText(/구인자가 지난 근무를 아직 처리하지 않아/)).toBeVisible();
+    expect(screen.queryByText(AWAITING_POSTER)).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: '남은 날 취소' }));
+
+    expect(await screen.findByText('남은 날을 취소했어요')).toBeVisible();
+    expect(sent.filter(({ method }) => method === 'POST').map(({ url }) => url)).toEqual([
+      '/api/applications/31/cancel',
+      '/api/applications/31/cancel-remaining',
+    ]);
+    await waitFor(() =>
+      expect(sent.filter(({ url }) => url.startsWith('/api/applications/mine?'))).toHaveLength(2),
+    );
+    expect(queryAnyDialog()).not.toBeInTheDocument();
+  });
+
+  it('[APP-01] Given 남은 날 확인 창, When [닫기], Then cancel-remaining을 보내지 않는다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    enter(awaitingPosterApi(ACCEPTED, sent));
+    await cancelAccepted(user);
+
+    const dialog = await screen.findByRole('alertdialog', { name: '남은 날만 취소할까요?' });
+    await user.click(within(dialog).getByRole('button', { name: '닫기' }));
+
+    expect(queryAnyDialog()).not.toBeInTheDocument();
+    expect(sent.some(({ url }) => url.endsWith('/cancel-remaining'))).toBe(false);
+  });
+
+  it('[APP-01] Given 고른 날이 모두 지난 지원의 취소가 409 ATTENDANCE_AWAITING_POSTER, When 확인, Then 남은 날 확인 창 없이 3절 토스트다', async () => {
+    const user = userEvent.setup();
+    enter(awaitingPosterApi({ ...ACCEPTED, workDates: ['2020-12-10'] }, []));
+    await cancelAccepted(user);
+
+    expect(await screen.findByText(AWAITING_POSTER)).toBeVisible();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
   });
 
   it('[APP-01] Given 취소가 409 INVALID_STATE, When 확인, Then 3절 토스트 뒤 목록을 다시 불러온다', async () => {

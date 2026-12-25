@@ -20,5 +20,13 @@ public class LockedWriteMapper {
     return ids.size();
   }
 
+  public int deleteByIds(List<Long> ids) {
+    return ids.size();
+  }
+
+  public int markByIds(List<Long> ids) {
+    return ids.size();
+  }
+
   public void voidReturnLocked(List<Long> ids) {}
 }

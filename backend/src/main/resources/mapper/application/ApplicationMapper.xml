@@ -13,6 +13,12 @@
     <foreach collection="dates" item="d" separator=",">(#{applicationId}, #{d})</foreach>
   </insert>
 
+  <delete id="deleteDates">
+    DELETE FROM job_application_date
+    WHERE application_id = #{applicationId} AND work_date IN
+    <foreach collection="dates" item="d" open="(" separator="," close=")">#{d}</foreach>
+  </delete>
+
   <select id="findWorkDates" resultType="java.time.LocalDate">
     SELECT work_date FROM job_application_date
     WHERE application_id = #{applicationId}

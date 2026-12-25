@@ -19,6 +19,8 @@ const ACTIVITY = {
   appliedCount: 9,
   acceptedWorkCount: 4,
   completedAsWorker: 5,
+  unpaidSettlementAsWorkerCount: 0,
+  unpaidSettlementAsWorkerAmount: 0,
   noShowDays90d: 1,
   avgRating: 4.5,
   reviewCount: 6,
@@ -696,6 +698,35 @@ describe('회원 상세 /admin/members/:id 처리', () => {
     expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
     expect(screen.getByRole('dialog')).toBeVisible();
     expect(dialog.getByLabelText(/^수정 사유/)).toHaveValue('연락처 확인');
+  });
+
+  it('[MEM-05] Given 받지 못한 일당 2건이 있는 회원, When [탈퇴 처리], Then 활동과 모달에 건수와 금액이 보이고 탈퇴 처리는 그대로 할 수 있다', async () => {
+    const sent: Sent[] = [];
+    const activity = {
+      ...ACTIVITY,
+      unpaidSettlementAsWorkerCount: 2,
+      unpaidSettlementAsWorkerAmount: 240000,
+    };
+    enter(detailApi({ detail: () => json(200, { ...KIM, activity }), sent }));
+    await loaded();
+    expect(fieldValue('받을 정산')).toBe('2');
+    expect(fieldValue('받을 정산 금액')).toBe('240,000원');
+
+    const { user, dialog } = await openModal('탈퇴 처리');
+
+    expect(dialog.getByText(/받지 못한 일당이 2건, 240,000원 있어요\./)).toBeVisible();
+    await user.type(dialog.getByLabelText('탈퇴 처리 사유'), '본인 요청');
+    await user.click(dialog.getByRole('button', { name: '탈퇴 처리' }));
+    await waitFor(() => expect(posts(sent)).toHaveLength(1));
+  });
+
+  it('[MEM-05] Given 받지 못한 일당이 없는 회원, When [탈퇴 처리], Then 모달에 일당 안내가 없다', async () => {
+    enter(detailApi());
+
+    const { dialog } = await openModal('탈퇴 처리');
+
+    expect(dialog.getByText(/되돌릴 수 없어요\./)).toBeVisible();
+    expect(dialog.queryByText(/받지 못한 일당/)).not.toBeInTheDocument();
   });
 
   it('[MEM-06] Given 탈퇴 처리가 409 WITHDRAW_BLOCKED, When 확인, Then 모달 안에 3절 문구가 보이고 /my/... 링크는 없다', async () => {

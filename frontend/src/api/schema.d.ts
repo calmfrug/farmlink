@@ -740,6 +740,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/applications/{id}/cancel-remaining": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["cancelRemaining"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/applications/{id}/reject": {
         parameters: {
             query?: never;
@@ -2255,6 +2271,10 @@ export interface components {
             unpaidSettlementAsPosterAmount?: number;
             /** Format: int32 */
             unpaidSettlementAsPosterCount?: number;
+            /** Format: int64 */
+            unpaidSettlementAsWorkerAmount?: number;
+            /** Format: int32 */
+            unpaidSettlementAsWorkerCount?: number;
         };
         MemberAdminDetail: {
             activity?: components["schemas"]["MemberActivity"];
@@ -2367,7 +2387,7 @@ export interface components {
             message?: string;
             read?: boolean;
             /** @enum {string} */
-            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
+            type?: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "REMAINING_DAYS_CANCELED" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
         };
         NotificationSetting: {
             pushEnabled?: boolean;
@@ -2406,7 +2426,7 @@ export interface components {
             /** @enum {string} */
             status: "PENDING" | "SENT" | "SKIPPED" | "FAILED";
             /** @enum {string} */
-            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
+            type: "APPLICATION_RECEIVED" | "APPLICATION_ACCEPTED" | "APPLICATION_REJECTED" | "APPLICATION_CANCELED_BY_WORKER" | "REMAINING_DAYS_CANCELED" | "APPLICATION_CANCELED_BY_POSTER" | "APPLICATION_EXPIRED" | "JOB_CANCELED" | "JOB_HIDDEN" | "JOB_HIDDEN_TO_WORKER" | "JOB_BLINDED" | "JOB_UNBLINDED" | "SEEKER_POST_BLINDED" | "SEEKER_POST_UNBLINDED" | "SEEKER_POST_HIDDEN" | "QUESTION_RECEIVED" | "QUESTION_ANSWERED" | "SETTLEMENT_PAID" | "OFFER_RECEIVED" | "OFFER_CANCELED" | "OFFER_ACCEPTED" | "OFFER_DECLINED" | "ATTENDANCE_NO_SHOW" | "ATTENDANCE_DISPUTED" | "DISPUTE_RESULT_TO_POSTER" | "DISPUTE_RESULT_TO_WORKER" | "AUTO_ATTENDANCE_SOON" | "AUTO_ATTENDED" | "BACKFILL_ACCEPTED_TO_WORKER" | "GRADE_UP" | "GRADE_DOWN" | "BACKFILL_ACCEPTED_TO_POSTER" | "WEATHER_ALERT" | "WORK_REMINDER";
         };
         OutboxSummary: {
             /** Format: int32 */
@@ -4157,6 +4177,28 @@ export interface operations {
                 "application/json": components["schemas"]["ApplicationCancelRequest"];
             };
         };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApplicationItem"];
+                };
+            };
+        };
+    };
+    cancelRemaining: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description OK */
             200: {

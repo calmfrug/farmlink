@@ -105,6 +105,8 @@ function activityFields(activity: NonNullable<AdminMember['activity']>): FieldIt
     ['지원', count(activity.appliedCount)],
     ['진행 중 근무', count(activity.acceptedWorkCount)],
     ['근무 완료', count(activity.completedAsWorker)],
+    ['받을 정산', count(activity.unpaidSettlementAsWorkerCount)],
+    ['받을 정산 금액', formatWon(activity.unpaidSettlementAsWorkerAmount ?? 0)],
     ['최근 90일 노쇼', count(activity.noShowDays90d)],
     ['평균 평점', formatRating(activity.avgRating)],
     ['받은 평가', count(activity.reviewCount)],

@@ -62,7 +62,7 @@ class MemberAdminActivityClockTest {
     when(member.getCreatedAt()).thenReturn(LocalDateTime.of(2031, 3, 1, 9, 0));
     when(mapper.findById(MEMBER_ID)).thenReturn(member);
     when(mapper.findActivity(MEMBER_ID, LocalDate.of(2031, 4, 1)))
-        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     service.get(MEMBER_ID, ADMIN_ID);
 
@@ -77,7 +77,7 @@ class MemberAdminActivityClockTest {
     when(member.getCreatedAt()).thenReturn(LocalDateTime.of(2031, 3, 1, 9, 0));
     when(mapper.findById(MEMBER_ID)).thenReturn(member);
     when(mapper.findActivity(MEMBER_ID, LocalDate.of(2031, 4, 1)))
-        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     service.getMasked(MEMBER_ID);
 

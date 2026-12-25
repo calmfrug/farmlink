@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { NavigationType, useLocation, useNavigationType } from 'react-router-dom';
+import { hasSavedScroll } from './useScrollRestore';
 
 let titleAwaitsFocus = false;
 
@@ -8,7 +9,7 @@ function mainArea(): HTMLElement | null {
 }
 
 export function useScreenMove(): void {
-  const { pathname } = useLocation();
+  const { pathname, key } = useLocation();
   const navigationType = useNavigationType();
   const shown = useRef(pathname);
 
@@ -19,10 +20,10 @@ export function useScreenMove(): void {
     shown.current = pathname;
     titleAwaitsFocus = navigationType !== NavigationType.Pop;
     const main = mainArea();
-    if (titleAwaitsFocus && main !== null) {
+    if (main !== null && (titleAwaitsFocus || !hasSavedScroll(key))) {
       main.scrollTop = 0;
     }
-  }, [pathname, navigationType]);
+  }, [pathname, key, navigationType]);
 }
 
 export function useTitleFocus(): void {

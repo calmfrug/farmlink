@@ -252,6 +252,48 @@ public class ApplicationService {
         : converter.toPosterItem(row, today(), workDates);
   }
 
+  @Transactional
+  public ApplicationItem cancelRemaining(Long applicationId, Long workerId) {
+    JobApplication found = mapper.findById(applicationId);
+    if (found == null) {
+      throw new BusinessException(ErrorCode.NOT_FOUND);
+    }
+    JobPost job = jobService.lockForUpdate(found.getJobPostId());
+    if (canceledBy(found, job, workerId) != CanceledBy.APPLICANT) {
+      throw new BusinessException(ErrorCode.FORBIDDEN);
+    }
+    LocalDate today = today();
+    memberService.lockForShare(List.of(workerId, job.getPosterId()), workerId);
+    JobApplication application = mapper.findByIdForUpdate(applicationId);
+    List<WorkSchedule> schedules = mapper.findSchedulesByApplication(applicationId);
+    boolean awaitingPoster =
+        findCancelBlock(schedules, CanceledBy.APPLICANT, today)
+            .filter(code -> code == ErrorCode.ATTENDANCE_AWAITING_POSTER)
+            .isPresent();
+    List<WorkSchedule> remaining =
+        schedules.stream().filter(schedule -> schedule.removableFrom(today)).toList();
+    if (application.getStatus() != ApplicationStatus.ACCEPTED
+        || !awaitingPoster
+        || remaining.isEmpty()) {
+      throw new BusinessException(ErrorCode.INVALID_STATE);
+    }
+    List<Long> scheduleIds = remaining.stream().map(WorkSchedule::id).toList();
+    List<LocalDate> dates = remaining.stream().map(WorkSchedule::workDate).toList();
+    mapper.findPendingSchedulesForUpdate(scheduleIds);
+    int deleted = mapper.deletePendingByIds(scheduleIds);
+    LockedRows.requireAll(scheduleIds, deleted);
+    mapper.deleteDates(applicationId, dates);
+    jobService.decreaseAccepted(job, dates, today);
+    notificationService.notify(
+        job.getPosterId(),
+        NotificationType.REMAINING_DAYS_CANCELED,
+        job.getId(),
+        applicationId,
+        job.getTitle());
+    return converter.toWorkerItem(
+        mapper.findRowById(applicationId, today), today, mapper.findWorkDates(applicationId));
+  }
+
   private List<WaitingApplication> findWaiting(Long applicationId, JobPost job, LocalDate today) {
     JobApplication current = mapper.findById(applicationId);
     if (current.getStatus() != ApplicationStatus.ACCEPTED

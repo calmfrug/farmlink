@@ -26,6 +26,7 @@ import { useToast } from '../../components/Toast';
 import { Modal } from '../../components/Modal';
 import { isRetryable } from '../../api/queryClient';
 import { showsInForm } from '../../lib/errors';
+import { formatWon } from '../../lib/format';
 import { GRADE } from '../../lib/labels';
 import { useForm, type Form } from '../../lib/useForm';
 import {
@@ -71,7 +72,13 @@ const STATUS_TEXT = {
   },
 } as const;
 
-type StatusText = (typeof STATUS_TEXT)[keyof typeof STATUS_TEXT];
+type StatusText = {
+  title: string;
+  description?: string;
+  label: string;
+  confirm: string;
+  destructive: boolean;
+};
 type StatusMutation = ReturnType<typeof useSuspendMember>;
 
 function StatusReasonModal({
@@ -86,7 +93,7 @@ function StatusReasonModal({
   return (
     <ReasonModal
       title={text.title}
-      {...('description' in text ? { description: text.description } : {})}
+      {...(text.description === undefined ? {} : { description: text.description })}
       label={text.label}
       mode="required"
       confirmLabel={text.confirm}
@@ -110,7 +117,17 @@ export function ResumeModal({ member, onClose }: ModalProps) {
 
 export function WithdrawModal({ member, onClose }: ModalProps) {
   const withdraw = useWithdrawMember(member.id);
-  return <StatusReasonModal text={STATUS_TEXT.withdraw} mutation={withdraw} onClose={onClose} />;
+  const count = member.activity?.unpaidSettlementAsWorkerCount ?? 0;
+  const amount = formatWon(member.activity?.unpaidSettlementAsWorkerAmount ?? 0);
+  const { description } = STATUS_TEXT.withdraw;
+  const text = {
+    ...STATUS_TEXT.withdraw,
+    description:
+      count === 0
+        ? description
+        : `${description} 받지 못한 일당이 ${count}건, ${amount} 있어요. 탈퇴하면 구인자가 연락할 수 없어요.`,
+  };
+  return <StatusReasonModal text={text} mutation={withdraw} onClose={onClose} />;
 }
 
 export function DismissResetModal({ member, onClose }: ModalProps) {

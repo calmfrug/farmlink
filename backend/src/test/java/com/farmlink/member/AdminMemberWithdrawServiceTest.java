@@ -82,7 +82,7 @@ class AdminMemberWithdrawServiceTest {
     Member member = detail();
     when(mapper.findById(TARGET_ID)).thenReturn(member);
     when(mapper.findActivity(any(), any()))
-        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+        .thenReturn(new MemberActivityRow(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0));
 
     service.withdraw(TARGET_ID, new ReasonRequest(REASON), ADMIN_ID);
 

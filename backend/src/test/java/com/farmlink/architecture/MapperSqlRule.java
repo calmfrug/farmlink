@@ -40,6 +40,14 @@ final class MapperSqlRule {
       Pattern.compile("\\b(?:FROM|JOIN)\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
   private static final Pattern WRITE_TABLE =
       Pattern.compile("^\\s*(?:UPDATE|DELETE\\s+FROM)\\s+(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern JOINED_WRITE =
+      Pattern.compile(
+          "^\\s*(?:DELETE\\s+(\\w+)\\s+FROM|UPDATE)\\s*\\(\\s*VALUES\\b", Pattern.CASE_INSENSITIVE);
+  private static final Pattern JOINED_TABLE =
+      Pattern.compile(
+          "\\b(?:STRAIGHT_)?JOIN\\s+(\\w+)\\s+(?:AS\\s+)?(\\w+)", Pattern.CASE_INSENSITIVE);
+  private static final Pattern SET_ALIAS =
+      Pattern.compile("\\bSET\\s+(\\w+)\\s*\\.", Pattern.CASE_INSENSITIVE);
   private static final Pattern BY_ID =
       Pattern.compile("\\bWHERE\\s+(\\w+\\.)?id\\s*=\\s*#\\{", Pattern.CASE_INSENSITIVE);
   private static final Pattern BULK_ID_IN =
@@ -111,14 +119,49 @@ final class MapperSqlRule {
   }
 
   static Map<StatementKey, String> lockedWriteTables(List<Statement> statements) {
+    Set<String> locked = lockedTables(statements);
     Map<StatementKey, String> tables = new HashMap<>();
     for (Statement statement : statements) {
-      String table = lockedWriteTable(statement);
+      String table = joinedWriteTable(statement);
+      if (table == null) {
+        table = lockedWriteTable(statement);
+      } else if (!locked.contains(table)) {
+        continue;
+      }
       if (table != null) {
         tables.put(new StatementKey(mapperName(statement.file()), statement.id()), table);
       }
     }
     return tables;
+  }
+
+  private static Set<String> lockedTables(List<Statement> statements) {
+    Set<String> locked = new HashSet<>();
+    statements.stream()
+        .filter(s -> LOCK.matcher(s.sql()).find())
+        .forEach(s -> READ_TABLE.matcher(s.sql()).results().forEach(r -> locked.add(r.group(1))));
+    return locked;
+  }
+
+  private static String joinedWriteTable(Statement statement) {
+    Matcher write = JOINED_WRITE.matcher(statement.sql());
+    if (!write.find()) {
+      return null;
+    }
+    String alias = write.group(1);
+    if (alias == null) {
+      Matcher set = SET_ALIAS.matcher(statement.sql());
+      alias = set.find() ? set.group(1) : null;
+    }
+    Matcher joined = JOINED_TABLE.matcher(statement.sql());
+    while (joined.find()) {
+      if (joined.group(2).equals(alias)) {
+        return joined.group(1);
+      }
+    }
+    throw new IllegalStateException(
+        "%s: VALUES 표와 조인해 쓰는 문의 대상 테이블을 읽지 못했다. JOIN 테이블 별칭으로 쓰고, UPDATE의 SET 컬럼에 그 별칭을 붙인다."
+            .formatted(statement.name()));
   }
 
   private static String lockedWriteTable(Statement statement) {
@@ -162,10 +205,7 @@ final class MapperSqlRule {
   }
 
   static Map<String, String> bulkWritesOnLockedTables(List<Statement> statements) {
-    Set<String> locked = new HashSet<>();
-    statements.stream()
-        .filter(s -> LOCK.matcher(s.sql()).find())
-        .forEach(s -> READ_TABLE.matcher(s.sql()).results().forEach(r -> locked.add(r.group(1))));
+    Set<String> locked = lockedTables(statements);
     Map<String, String> found = new TreeMap<>();
     for (Statement s : statements) {
       Matcher table = WRITE_TABLE.matcher(s.sql());

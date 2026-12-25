@@ -90,6 +90,12 @@ public class ApplicationController {
     return applicationService.cancel(id, login.id(), request == null ? null : request.reason());
   }
 
+  @PostMapping("/api/applications/{id:\\d+}/cancel-remaining")
+  ApplicationItem cancelRemaining(
+      @PathVariable Long id, @AuthenticationPrincipal LoginMember login) {
+    return applicationService.cancelRemaining(id, login.id());
+  }
+
   @PostMapping("/api/applications/{id:\\d+}/reject")
   ApplicationItem reject(
       @PathVariable Long id,

@@ -11,6 +11,8 @@ public record MemberActivity(
     int appliedCount,
     int acceptedWorkCount,
     int completedAsWorker,
+    int unpaidSettlementAsWorkerCount,
+    long unpaidSettlementAsWorkerAmount,
     int noShowDays90d,
     Double avgRating,
     int reviewCount,
