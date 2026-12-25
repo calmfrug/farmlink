@@ -1,0 +1,10 @@
+# 서버를 꺼 두는 날이 있어 매일 한 번과 부팅 뒤 한 번을 함께 건다. 부팅 5분 뒤면 확인 파일을 주는 nginx가 떠 있다.
+[Unit]
+Description=farmlink certificate renewal schedule
+
+[Timer]
+OnCalendar=*-*-* 04:17:00
+OnBootSec=5min
+
+[Install]
+WantedBy=timers.target

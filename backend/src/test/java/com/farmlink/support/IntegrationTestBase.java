@@ -36,7 +36,7 @@ import org.testcontainers.mysql.MySQLContainer;
 public abstract class IntegrationTestBase {
 
   private static final MySQLContainer MYSQL =
-      new MySQLContainer("mysql:8.4")
+      new MySQLContainer("mysql:8.4.13")
           .withDatabaseName("farmlink")
           .withUsername("farmlink")
           .withPassword("farmlink")

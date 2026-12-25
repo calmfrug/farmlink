@@ -13,7 +13,7 @@ flowchart LR
         nginx[nginx<br/>TLS 종단, 정적 파일] -->|/api/| backend[backend<br/>Spring Boot 8080]
         backend --> mysql[(MySQL 8.4)]
         backend --> uploads[(사진 볼륨)]
-        certbot[certbot<br/>호스트 cron] -->|인증서 복사, reload| nginx
+        certbot[certbot<br/>호스트 systemd 타이머] -->|인증서 복사, reload| nginx
     end
 ```
 
@@ -95,30 +95,75 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 `dc`는 긴 명령을 줄인 셸 함수다. 새 터미널을 열면 다시 정의한다. 아래 절도 이 함수를 쓴다.
 
 ## 새 버전 배포
-1. `deploy/prod.env`의 `IMAGE_TAG`를 배포할 커밋의 40자 git sha로 바꾼다.
-2. `git fetch && git checkout <같은 sha>`로 Compose와 nginx 설정도 맞춘다.
-3. `dc pull`과 `dc up -d --no-build --wait`를 차례로 실행한다.
+1. `deploy/backup.sh`로 백업한다. 실패하면 배포하지 않는다.
+2. `deploy/prod.env`의 `IMAGE_TAG`를 배포할 커밋의 40자 git sha로 바꾼다.
+3. `git fetch && git checkout <같은 sha>`로 Compose와 nginx 설정도 맞춘다.
+4. backend와 nginx만 받아 띄운다. 앱을 배포하면서 MySQL이 함께 다시 만들어지지 않게 `--no-deps`를 붙인다.
+   ```bash
+   dc pull backend nginx
+   dc up -d --no-build --no-deps --wait backend nginx
+   ```
+5. 앞의 명령이 성공했으면 쓰지 않는 옛 앱 이미지를 지운다. 배포마다 쌓이면 디스크가 찬다. 이전 버전으로 되돌릴 때는 GHCR에서 다시 받는다.
+   ```bash
+   docker image prune -af --filter label=org.opencontainers.image.source=https://github.com/calmfrug/farmlink
+   ```
+6. `dc up -d --no-build --no-deps --dry-run mysql`을 실행한다. 아무것도 바꾸지 않는 명령이다. `Recreate`가 보이면 이 버전에서 MySQL 설정이 바뀐 것이다. "MySQL 버전과 설정 바꾸기"를 따른다.
 
-nginx 설정만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --force-recreate nginx`를 실행한다.
+nginx 설정만 바뀌면 컨테이너가 다시 만들어지지 않는다. 이때는 `dc up -d --no-build --no-deps --force-recreate nginx`를 실행한다.
 
 backend는 늘 하나만 띄운다. `up -d`는 옛 컨테이너를 멈춘 뒤 새 컨테이너를 띄운다. 두 개가 같은 DB를 쓰면 새 컨테이너가 옛 컨테이너의 일 배치를 실패로 바꾼다. 그래서 `--scale`이나 무중단 배포를 쓰지 않는다. 그동안 `/api/` 요청은 잠깐 503을 받는다.
 
 backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 푸시 서비스에 한 알림을 구독 5개로 보내던 중 멈추면 끝나는 데 25초가 걸렸다. Docker 기본값 10초에서는 결과를 쓰기 전에 강제 종료됐다.
 
-이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않으므로 배포 전에 백업한다.
+이전 버전으로 되돌릴 때도 순서가 같다. DB 스키마는 되돌아가지 않는다. 스키마까지 되돌리려면 "배포 전 백업으로 되돌리기"를 따른다.
+
+## MySQL 버전과 설정 바꾸기
+MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다.
+
+```bash
+(
+set -e
+deploy/backup.sh
+dc pull mysql
+dc stop backend
+dc up -d --no-build --no-deps --wait mysql
+dc up -d --no-build --no-deps --wait backend nginx
+)
+```
+
+중간에 실패하면 거기서 멈추고 backend는 꺼진 채다. `dc logs mysql`을 본다. 끝나면 `docker image ls mysql`로 옛 이미지를 확인하고 `docker image rm mysql:<옛 버전>`으로 지운다.
+
+MySQL의 종료 유예는 60초다. Docker 기본값 10초 안에 메모리의 변경을 디스크에 다 쓰지 못하면 강제로 끝나고, 다음 기동이 복구부터 한다.
+
+바이너리 로그는 끈다(`--skip-log-bin`). MySQL 8.4.13의 기본값은 켜짐, 30일 보관이다(`SHOW VARIABLES`로 확인). 복제가 없고 백업은 `mysqldump`라 이 로그를 읽는 곳이 없다. 마지막 백업 뒤의 변경은 되살릴 수 없다.
+
+바이너리 로그를 켠 채 쓰던 서버는 끄기 전에 한 번 지운다. 끈 뒤에는 MySQL이 옛 파일을 지우지 않아 디스크에 계속 남는다. 백업이 성공한 것을 확인하고, 위 순서로 설정을 적용하기 전에 실행한다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' <<'SQL'
+RESET BINARY LOGS AND GTIDS;
+SHOW BINARY LOGS;
+SQL
+```
 
 ## 인증서 갱신
 갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다.
 
 certbot을 패키지로 설치하면 자동 갱신 타이머가 함께 켜질 수 있다. 첫 발급이 standalone이라 이 타이머는 80 포트를 열려다 실패한다. `sudo systemctl disable --now certbot.timer`로 끈다.
 
-root의 crontab에 넣는다(`sudo crontab -e`). cron은 경로가 짧으므로 certbot은 `command -v certbot`이 준 절대경로로 적는다.
+systemd 타이머가 매일 04:17과 부팅 5분 뒤에 갱신을 확인한다. 서버를 꺼 두는 날이 있어 하루 한 번만으로는 놓칠 수 있다. 만료가 멀면 certbot은 아무것도 하지 않는다.
 
-```cron
-17 4 * * * /usr/bin/certbot renew --quiet --webroot -w <저장소 절대경로>/deploy/acme
+저장소 루트에서 실행한다. `command -v certbot`이 `/usr/bin/certbot`이 아니면 `farmlink-certbot.service`의 경로를 그 값으로 바꿔 넣는다.
+
+```bash
+sed "s|@REPO@|$PWD|" deploy/farmlink-certbot.service | sudo tee /etc/systemd/system/farmlink-certbot.service
+sudo install -m 0644 deploy/farmlink-certbot.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now farmlink-certbot.timer
+systemctl list-timers farmlink-certbot.timer
 ```
 
-등록한 뒤 `sudo certbot renew --dry-run --webroot -w "$PWD/deploy/acme"`로 확인한다.
+마지막 명령의 `NEXT`에 다음 시각이 보이면 등록된 것이다. root의 crontab에 넣었던 `certbot renew` 줄은 지운다. 등록한 뒤 `sudo certbot renew --dry-run --webroot -w "$PWD/deploy/acme"`로 확인한다. 갱신이 실패했는지는 `systemctl status farmlink-certbot.service`와 `journalctl -u farmlink-certbot.service`로 본다.
 
 발급하거나 갱신하면 certbot이 `deploy/certbot-deploy-hook.sh`를 부른다.
 - `fullchain.pem`과 `privkey.pem`을 `deploy/certs/`에 복사한다.
@@ -131,7 +176,7 @@ root의 crontab에 넣는다(`sudo crontab -e`). cron은 경로가 짧으므로 
 | `curl -I http://<APP_DOMAIN>/jobs` | 301, `Location: https://<APP_DOMAIN>/jobs` |
 | `curl https://<APP_DOMAIN>/healthz` | 200 |
 | `curl -i https://<APP_DOMAIN>/api/auth/csrf` | 200, `XSRF-TOKEN` 쿠키에 `Secure` |
-| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly`. 첫 로그인은 비밀번호 변경 화면으로 간다. 바꾼 뒤 인증 앱 등록 화면으로 간다. 등록한 뒤에는 로그인할 때 인증번호도 넣는다. `ADMIN_PASSWORD`를 지우고 `dc up -d --no-build --wait`로 다시 띄워도 뜬다 |
+| 관리자 로그인 | 성공. 세션 쿠키에 `Secure`, `HttpOnly`. 첫 로그인은 비밀번호 변경 화면으로 간다. 바꾼 뒤 인증 앱 등록 화면으로 간다. 등록한 뒤에는 로그인할 때 인증번호도 넣는다. `ADMIN_PASSWORD`를 지우고 `dc up -d --no-build --no-deps --wait backend`로 다시 띄워도 뜬다 |
 | 공고 등록 → 지원 → 수락 | 일반회원 두 명으로 끝까지 된다 |
 | `free -m`, `docker stats --no-stream` | 메모리가 남고 다시 시작한 컨테이너가 없다 |
 
@@ -179,7 +224,7 @@ SQL
 30초 안에 발송기가 다시 보내기 시작한다. 결과는 관리자 화면의 외부 알림 발송 현황에서 본다. 다시 `HTTP 400`이 나오면 배포한 버전이 고쳐지지 않은 것이다.
 
 ## 암호화 키 교체
-1. `deploy/prod.env`의 `PRIVACY_ENCRYPTION_KEYS`에 새 키를 쉼표로 더하고(`1=...,2=...`) `PRIVACY_ACTIVE_KEY_VERSION`을 새 버전으로 바꾼 뒤 `dc up -d --no-build --wait`로 다시 띄운다.
+1. `deploy/prod.env`의 `PRIVACY_ENCRYPTION_KEYS`에 새 키를 쉼표로 더하고(`1=...,2=...`) `PRIVACY_ACTIVE_KEY_VERSION`을 새 버전으로 바꾼 뒤 `dc up -d --no-build --no-deps --wait backend`로 다시 띄운다.
 2. 일 배치가 전화번호를 새 키로 옮긴다. 관리자 인증 앱의 비밀값은 그 관리자가 다음에 로그인할 때 옮겨진다.
 3. 아래 세 수가 모두 0이면 옛 키를 목록에서 뺀다. `v2:`는 새 버전이다. 0이 아닌 채 빼면 그 전화번호를 읽지 못하고 그 관리자가 로그인하지 못한다. 세 번째 수가 줄지 않으면 오래 로그인하지 않은 관리자다. 로그인하게 하거나 "관리자 인증 앱 분실"의 SQL로 등록을 지운다.
 
@@ -199,37 +244,44 @@ SQL
 DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으면 백업으로만 되살릴 수 있다. 백업에는 이름과 이메일이 들어 있으므로 저장소에 올리지 않고 접근을 제한한다. 암호화 키는 백업에 넣지 않는다.
 
 ### 백업
-DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다.
+저장소 루트에서 실행한다.
+
+```bash
+deploy/backup.sh
+```
+
+- DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다. 성공하든 실패하든 끝나면 backend를 다시 띄운다.
+- `~/farmlink-backup/20261225-041700/`처럼 날짜가 붙은 폴더에 `db.sql.gz`와 `uploads.tar.gz`가 생긴다. 두 파일이 모두 만들어진 뒤에만 이 이름이 붙는다.
+- 실패하면 0이 아닌 값으로 끝나고 지난 백업은 그대로 둔다.
+- 성공하면 최근 3개만 남기고 오래된 폴더를 지운다. 개수는 `BACKUP_KEEP`, 위치는 `BACKUP_DIR`(절대경로)로 바꾼다. 백업마다 사진 전체가 들어가므로 `df -h`로 남은 디스크를 본다.
+- 백업 폴더를 서버 밖으로 옮긴다. 서버 안의 백업은 서버를 잃으면 함께 없어진다.
+
+### 복구
+빈 환경에서 한다. `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~5단계를 먼저 끝낸다.
+
+```bash
+dc pull && deploy/restore.sh ~/farmlink-backup/<백업 폴더>
+```
+
+- 백업 파일이 깨졌거나 DB에 테이블이 하나라도 있으면 아무것도 바꾸지 않고 실패한다.
+- DB나 사진을 넣다가 실패하면 거기서 멈추고 backend를 띄우지 않는다. 원인을 고친 뒤 아래 SQL로 DB를 비우고 다시 실행한다.
+
+### 배포 전 백업으로 되돌리기
+새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 되돌릴 백업 폴더가 있는지 먼저 확인한다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사해 둔다.
 
 ```bash
 (
-set -o pipefail
-umask 077
-mkdir -p ~/farmlink-backup
+set -e
+dc pull backend nginx
 dc stop backend
-dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' \
-  | gzip > ~/farmlink-backup/db.sql.gz
-dc run --rm --no-deps -T --entrypoint tar backend czf - -C /data/uploads . > ~/farmlink-backup/uploads.tar.gz
-dc up -d --no-build --wait
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\`"'
+deploy/restore.sh ~/farmlink-backup/<백업 폴더>
 )
 ```
 
-괄호는 `umask`가 지금 셸에 남지 않게 한다. 괄호를 빼면 뒤에 만드는 폴더를 nginx가 읽지 못할 수 있다. 두 파일을 서버 밖으로 옮긴다. 다음 백업은 같은 이름의 파일을 덮어쓴다.
+백업 뒤에 올라온 사진은 볼륨에 남는다. DB에 행이 없는 사진은 backend가 뜰 때 `orphaned/`로 옮긴다.
 
-### 복구
-빈 환경에서 한다. **이미 데이터가 있는 볼륨에 실행하면 그 데이터를 덮어쓴다.** `deploy/prod.env`에는 백업할 때 쓰던 암호화 키와 `IMAGE_TAG`를 넣는다. 새 서버면 "첫 배포"의 1~5단계를 먼저 끝낸다.
-
-```bash
-set -o pipefail
-dc pull
-dc up -d --no-build --wait mysql
-gunzip -c ~/farmlink-backup/db.sql.gz \
-  | dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'
-dc run --rm --no-deps -T --entrypoint tar backend xzf - -C /data/uploads < ~/farmlink-backup/uploads.tar.gz
-dc up -d --no-build --wait
-```
-
-로컬의 빈 환경에 이 순서로 되살려 표의 행 수, 사진 파일, 관리자 로그인을 확인했다(2026-12-24).
+로컬의 빈 환경에서 백업과 복구를 돌려 모든 표의 체크섬과 행 수, 사진 파일의 해시, 관리자 로그인이 같은 것을 확인했다. 복구가 도중에 실패한 뒤 DB를 비우고 다시 복구하는 것도 확인했다(2026-12-25).
 
 ## 비용과 자원 정리
 만들기 전에 AWS 요금 계산기로 인스턴스, 디스크, 공인 IPv4의 월 비용을 확인하고 예산 알림을 건다. 상시 가동하지 않는다. 인스턴스를 중지해도 디스크와 고정 IP 요금은 계속 나간다.
@@ -242,6 +294,25 @@ dc up -d --no-build --wait
 5. DuckDNS 레코드를 지운다.
 6. 다음 청구서에서 남은 요금이 없는지 확인한다.
 
+## Flyway가 실패했을 때
+새 버전의 스키마 변경이 도중에 실패하면 backend가 뜨지 못하고 되풀이해 다시 시작한다. 로그에 `Migration of schema ... failed`가 한 번 나오고, 그 뒤로는 `Detected failed migration to version ...`만 나온다. MySQL은 스키마를 바꾸는 문장마다 커밋하므로 앞 문장은 이미 적용됐을 수 있다. 실패 기록만 지우고 다시 띄우면 같은 문장에서 또 실패할 수 있다.
+
+1. `dc stop backend`로 다시 시작을 멈춘다.
+2. `dc logs backend`에서 처음 실패한 문장과 MySQL 오류를 찾는다.
+3. 어느 버전이 실패했는지 본다. `success`가 0인 행이다.
+   ```bash
+   dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"' <<'SQL'
+   SELECT installed_rank, version, description, success
+   FROM flyway_schema_history ORDER BY installed_rank DESC LIMIT 5;
+   SQL
+   ```
+4. 저장소의 `backend/src/main/resources/db/migration/`에서 그 버전의 파일을 열고, `SHOW CREATE TABLE <테이블>`과 견줘 어디까지 적용됐는지 확인한다.
+5. 둘 중 하나로 정리한다.
+   - 적용된 것이 새 컬럼이나 인덱스뿐이면 그것을 `ALTER TABLE ... DROP ...`으로 되돌리고 실패 기록을 지운다: `DELETE FROM flyway_schema_history WHERE success = 0;`
+   - 데이터를 바꿨거나 어디까지 적용됐는지 모르면 "배포 전 백업으로 되돌리기"를 따른다.
+6. 원인을 고친 버전이나 이전 버전을 `IMAGE_TAG`에 넣고 "새 버전 배포"의 3~4단계로 띄운다. 원인이 디스크 부족처럼 서버에 있었으면 그것을 고치고 같은 버전을 띄운다.
+7. 3단계의 SQL을 다시 돌려 `success`가 모두 1인지 확인한다.
+
 ## 실패할 때
 | 증상 | 확인할 것 |
 |---|---|
@@ -249,6 +320,8 @@ dc up -d --no-build --wait
 | 이미지를 받지 못한다 | `IMAGE_TAG`가 40자 sha인지, 그 커밋의 이미지가 GHCR에 있는지, 패키지가 public인지. 그 커밋의 CI가 실패했으면 이미지가 없다 |
 | nginx가 되풀이해 다시 뜬다 | `dc logs nginx`. `deploy/certs/`에 두 파일이 있고 그룹이 101인지 |
 | backend가 healthy가 되지 않는다 | `dc logs backend`. 암호화 키, `DB_URL` 중 빈 값이 있는지. 관리자가 아직 없는 DB면 `ADMIN_EMAIL`, `ADMIN_PASSWORD`도 |
+| `dc logs backend`에 `Detected failed migration`이 나온다 | "Flyway가 실패했을 때"를 따른다 |
+| `deploy/backup.sh`가 실패한다 | 마지막 줄의 이유와 `df -h`. 지난 백업은 남아 있다. `dc ps`로 backend가 다시 떴는지도 본다 |
 | 모든 API가 400이다 | 접속 주소가 `APP_DOMAIN`과 같은지. IP로 접속하면 400이다 |
 | 컨테이너가 종료 코드 137로 끝난다 | 메모리가 모자랐다. 인스턴스 크기와 메모리 값을 표와 맞춘다 |
 | 한 곳에서 여러 명이 쓸 때만 접속이 느리거나 안 된다 | `sudo iptables -nvL FARMLINK-CONNLIMIT`의 `pkts`가 느는지. 늘면 그 IP가 연결 100개를 넘었다 |

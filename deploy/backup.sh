@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+# DB와 사진을 날짜가 붙은 폴더 하나에 백업한다. 시점을 맞추려고 그동안 backend를 멈춘다.
+# 사용: deploy/backup.sh   바꿀 수 있는 값: BACKUP_DIR(절대경로, 기본 ~/farmlink-backup), BACKUP_KEEP(남길 개수, 기본 3)
+# 종료: 0 백업했고 backend가 떴다, 그 밖은 실패. 실패해도 지난 백업은 지우지 않는다.
+set -euo pipefail
+umask 077
+cd "$(dirname "$(readlink -f "$0")")/.."
+
+compose=(docker compose --env-file deploy/prod.env -f docker-compose.yml -f deploy/docker-compose.prod.yml)
+dir=${BACKUP_DIR:-$HOME/farmlink-backup}
+keep=${BACKUP_KEEP:-3}
+[[ "$keep" =~ ^[1-9][0-9]*$ ]] || { echo "백업 실패: BACKUP_KEEP은 1 이상의 정수다: $keep" >&2; exit 2; }
+
+mkdir -p "$dir"
+exec 9>"$dir/.lock"
+flock -n 9 || { echo "백업 실패: 다른 백업이 돌고 있다." >&2; exit 1; }
+
+target="$dir/$(date +%Y%m%d-%H%M%S)"
+[ ! -e "$target" ] || { echo "백업 실패: $target 이 이미 있다." >&2; exit 1; }
+partial="$dir/.partial"
+rm -rf "$partial"
+mkdir "$partial"
+
+finish() {
+  status=$?
+  set +e
+  trap '' INT TERM HUP
+  "${compose[@]}" up -d --no-build --no-deps --no-recreate --wait backend
+  if [ $? -ne 0 ]; then
+    echo "backend를 다시 띄우지 못했다. backend 로그를 확인한다." >&2
+    [ "$status" -ne 0 ] || status=1
+  fi
+  rm -rf "$partial"
+  [ -d "$target" ] || echo "백업 실패: 새 백업을 만들지 못했다. 지난 백업은 그대로다." >&2
+  exit "$status"
+}
+trap finish EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+
+"${compose[@]}" stop backend
+"${compose[@]}" exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' \
+  | gzip > "$partial/db.sql.gz"
+"${compose[@]}" run --rm --no-deps -T --entrypoint tar backend czf - -C /data/uploads . > "$partial/uploads.tar.gz"
+mv "$partial" "$target"
+echo "백업했다: $target"
+
+backups=("$dir"/20[0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9])
+for ((i = 0; i < ${#backups[@]} - keep; i++)); do
+  rm -rf "${backups[i]}"
+  echo "오래된 백업을 지웠다: ${backups[i]}"
+done
