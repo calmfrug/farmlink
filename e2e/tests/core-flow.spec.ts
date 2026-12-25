@@ -1,8 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   isoDate,
   login,
   logout,
+  pickDate,
+  pickOption,
   SEED_PASSWORD,
   signup,
   STUB_LATITUDE,
@@ -11,27 +13,6 @@ import {
   toast,
   uniqueSuffix,
 } from './support';
-
-async function pickDate(page: Page, date: string): Promise<void> {
-  const [year = 0, month = 1, day = 1] = date.split('-').map(Number);
-  const weekday = new Intl.DateTimeFormat('ko-KR', { weekday: 'long' }).format(
-    new Date(year, month - 1, day),
-  );
-  const button = page.getByRole('button', {
-    name: `${year}년 ${month}월 ${day}일 ${weekday}`,
-    exact: true,
-  });
-  const pickable = async () => (await button.isVisible()) && (await button.isEnabled());
-  for (let step = 0; step < 3 && !(await pickable()); step += 1) {
-    await page.getByRole('button', { name: '다음 달' }).click();
-  }
-  await button.click();
-}
-
-async function pickOption(page: Page, label: string, option: string): Promise<void> {
-  await page.getByRole('combobox', { name: label }).click();
-  await page.getByRole('option', { name: option, exact: true }).click();
-}
 
 test('[APP-02][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ page }) => {
   test.setTimeout(60_000);

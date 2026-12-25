@@ -5,10 +5,12 @@ import { useCreateReport } from '../api/hooks/useReports';
 import { ApiError } from '../api/client';
 import { isRetryable } from '../api/queryClient';
 import { showsInForm } from '../lib/errors';
+import { useDraft } from '../lib/useDraft';
 import { useForm } from '../lib/useForm';
 import { reportContentRule, required, type Rules } from '../lib/validation';
 import { AreaError } from './AreaError';
 import { Button } from './Button';
+import { DraftNotice } from './DraftNotice';
 import { FormErrorBox } from './FormErrorBox';
 import { Select } from './Select';
 import { Textarea } from './Textarea';
@@ -49,7 +51,10 @@ export function ReportModal({
   const formId = useId();
   const reasons = useCodes('REPORT_REASON');
   const create = useCreateReport();
-  const form = useForm<ReportValues>(INITIAL, RULES);
+  const draft = useDraft(
+    ['report', targetId, jobPostId, applicationId, seekerPostId].map((id) => id ?? '').join('.'),
+  );
+  const form = useForm(INITIAL, RULES, {}, draft);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
@@ -104,6 +109,7 @@ export function ReportModal({
     >
       <form id={formId} noValidate onSubmit={submit}>
         <VStack gap={4}>
+          <DraftNotice restored={form.restored} />
           {form.formError !== null && <FormErrorBox message={form.formError} />}
           {reasons.isLoadingError ? (
             <AreaError error={reasons.error} onRetry={() => void reasons.refetch()} />

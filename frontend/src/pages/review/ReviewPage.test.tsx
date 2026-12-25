@@ -6,6 +6,7 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import {
   GoBackButton,
   currentLocation,
+  expireSession,
   json,
   renderAt,
   requestsOf,
@@ -193,6 +194,27 @@ describe('평가 /applications/:id/review 표시', () => {
     );
 
     expect(await screen.findByText('접근 권한이 없어요.')).toBeVisible();
+  });
+});
+
+describe('평가 /applications/:id/review 세션 만료', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    sessionStorage.clear();
+  });
+
+  it('[REV-01] Given 별점과 내용을 쓰다 401, When 같은 회원이 다시 엶, Then 별점과 내용, 안내가 보인다', async () => {
+    const user = userEvent.setup();
+    const first = enter(reviewApi());
+    await pickRating(user, 4);
+    await user.type(screen.getByLabelText(/^평가 내용/), '일을 잘합니다');
+    await expireSession(first);
+
+    enter(reviewApi());
+
+    expect(await screen.findByRole('radio', { name: '4점' })).toBeChecked();
+    expect(screen.getByLabelText(/^평가 내용/)).toHaveValue('일을 잘합니다');
+    expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
   });
 });
 

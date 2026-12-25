@@ -6,6 +6,7 @@ import { AppRoutes } from '../../routes/AppRoutes';
 import { installKakaoFake, type KakaoFake } from '../../testing/kakaoFake';
 import {
   currentLocation,
+  expireSession,
   json,
   renderAt,
   requestsOf,
@@ -226,6 +227,42 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
       'src',
       '/api/files/55/thumbnail',
     );
+  });
+
+  it('[JOB-01] Given 제목만 고치다 401, When 다시 열었을 때 그사이 일당이 바뀜, Then 고치던 제목과 안내가 보이고 일당은 새 값이며 제목만 PATCH한다', async () => {
+    const user = setupUser();
+    const first = enter();
+    await loaded();
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await expireSession(first);
+
+    const { fetchMock } = enter(editApi({ detail: ok(200, { ...DETAIL, dailyWage: 150000 }) }));
+    await loaded();
+
+    expect(screen.getByLabelText('제목')).toHaveValue('배 수확 일손 구합니다');
+    expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
+    expect(screen.getByLabelText('일당')).toHaveValue('150000');
+    expect(sessionStorage).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    await waitFor(() =>
+      expect(patchBodies(fetchMock)).toEqual([{ title: '배 수확 일손 구합니다' }]),
+    );
+  });
+
+  it('[JOB-01] Given 제목과 설명을 고치다 401, When 그사이 지원이 들어온 공고를 다시 엶, Then 고칠 수 있는 설명만 되살린다', async () => {
+    const user = userEvent.setup();
+    const first = enter();
+    await loaded();
+    await changeTitle(user, '배 수확 일손 구합니다');
+    await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 장갑을 드려요');
+    await expireSession(first);
+
+    enter(editApi({ detail: ok(200, { ...DETAIL, hasActiveApplications: true }) }));
+    await loaded();
+
+    expect(screen.getByLabelText('제목')).toHaveValue(DETAIL.title);
+    expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공 장갑을 드려요');
+    expect(screen.getByRole('button', { name: '저장' })).toBeEnabled();
   });
 
   it('[JOB-01] Given poster.id가 내 id가 아님, When 렌더, Then 권한 없음 화면이다', async () => {

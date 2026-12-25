@@ -1,4 +1,6 @@
+import { onlineManager } from '@tanstack/react-query';
 import {
+  act,
   type BoundFunctions,
   type queries,
   cleanup,
@@ -538,6 +540,31 @@ describe('지원자 관리 /my/jobs/:id/applicants 수락', () => {
       expect(detailRequests(fetchMock)).toBe(2);
     },
   );
+
+  it('[APP-02] Given 연결이 끊긴 화면, When 수락을 확인하고 다시 연결됨, Then 바로 실패 토스트가 뜨고 모달이 닫히며 수락 요청은 다시 나가지 않는다', async () => {
+    const answers = applicantsApi();
+    const { fetchMock } = enter((request) =>
+      onlineManager.isOnline() ? answers(request) : Promise.reject(new TypeError('offline')),
+    );
+    const acceptRequests = () =>
+      count(fetchMock, (request) => request === 'POST /api/applications/30/accept');
+    await row('이영희');
+    try {
+      act(() => onlineManager.setOnline(false));
+      await confirmAccept();
+
+      expect(await screen.findByText('잠시 문제가 생겼어요. 다시 시도해 주세요.')).toBeVisible();
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+
+      const sent = acceptRequests();
+      const listed = listRequests(fetchMock);
+      act(() => onlineManager.setOnline(true));
+      await waitFor(() => expect(listRequests(fetchMock)).toBeGreaterThan(listed));
+      expect(acceptRequests()).toBe(sent);
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+  });
 
   it('[APP-03] Given 수락이 409 SCHEDULE_CONFLICT, When 확인, Then 3절 SCHEDULE_CONFLICT 문구 토스트가 그 작업자의 일정 중복으로 보인다', async () => {
     enter(applicantsApi({ accept: failure(409, 'SCHEDULE_CONFLICT') }));

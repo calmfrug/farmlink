@@ -10,6 +10,7 @@ import {
 } from '../api/client';
 import { csrfQueryKey, meQueryKey } from '../api/queryClient';
 import type { components } from '../api/schema';
+import { useDraftCleanup } from '../lib/useDraftCleanup';
 
 type MemberMe = components['schemas']['MemberMe'];
 export type MemberType = NonNullable<MemberMe['memberType']>;
@@ -59,6 +60,7 @@ async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const csrf = useQuery({ queryKey: csrfQueryKey, queryFn: refreshCsrf, staleTime: Infinity });
   const me = useQuery({ queryKey: meQueryKey, queryFn: fetchMe, enabled: !csrf.isPending });
+  useDraftCleanup(me.data?.id ?? null);
 
   return <AuthContext.Provider value={toAuth(me)}>{children}</AuthContext.Provider>;
 }

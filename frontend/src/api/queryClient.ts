@@ -18,7 +18,7 @@ export function createQueryClient(): QueryClient {
         staleTime: 0,
         retry: (failureCount, error) => failureCount < 1 && isRetryable(error),
       },
-      mutations: { retry: 0 },
+      mutations: { retry: 0, networkMode: 'always' },
     },
   });
 }

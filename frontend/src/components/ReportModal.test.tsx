@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { useAuth } from '../auth/useAuth';
 import { REPORT_CONTENT, withReportApi, type SentReport } from '../testing/reports';
-import { json, renderAt, type ApiHandler, queryAnyDialog } from '../testing/session';
+import { expireSession, json, renderAt, type ApiHandler, queryAnyDialog } from '../testing/session';
 import { ReportModal } from './ReportModal';
 
 type Answer = () => Response;
@@ -27,6 +28,19 @@ function Host({ ids }: { ids: Ids }) {
   return open ? <ReportModal {...ids} onClose={() => setOpen(false)} /> : <p>닫힘</p>;
 }
 
+function MemberHost({ ids }: { ids: Ids }) {
+  return useAuth().status === 'member' && <Host ids={ids} />;
+}
+
+function enterAsMember(ids: Ids) {
+  return renderAt({
+    path: '/',
+    session: 'USER',
+    routes: <MemberHost ids={ids} />,
+    handle: reportApi(),
+  });
+}
+
 function enter(handle: ApiHandler, ids: Ids = { targetId: 12 }) {
   return renderAt({ path: '/', session: 'USER', routes: <Host ids={ids} />, handle });
 }
@@ -42,6 +56,7 @@ async function fill(user: ReturnType<typeof userEvent.setup>, content = REPORT_C
 describe('신고 모달', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    sessionStorage.clear();
   });
 
   it('[RPT-01] Given 모달 열림, When 사유 유형 선택 열기, Then GET /api/codes/REPORT_REASON의 코드가 보인다', async () => {
@@ -53,6 +68,22 @@ describe('신고 모달', () => {
 
     expect(await screen.findByRole('option', { name: '노쇼' })).toBeVisible();
     expect(screen.getByRole('option', { name: '폭언' })).toBeVisible();
+  });
+
+  it('[RPT-01] Given 신고를 쓰다 401, When 다른 대상과 같은 대상의 신고 모달을 차례로 엶, Then 같은 대상에서만 사유와 내용, 안내가 보인다', async () => {
+    const user = userEvent.setup();
+    const first = enterAsMember({ targetId: 12, jobPostId: 3 });
+    await fill(user);
+    await expireSession(first);
+
+    enterAsMember({ targetId: 12, applicationId: 3 });
+    expect(await screen.findByLabelText('신고 내용')).toHaveValue('');
+    cleanup();
+
+    enterAsMember({ targetId: 12, jobPostId: 3 });
+    expect(await screen.findByLabelText('신고 내용')).toHaveValue(REPORT_CONTENT);
+    expect(await screen.findByRole('combobox', { name: '사유 유형' })).toHaveTextContent('노쇼');
+    expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
   });
 
   it('[RPT-01] Given 사유 유형 코드 조회가 500, When 모달 열림, Then 오류와 [다시 시도]가 보이고 모달의 [신고하기]는 비활성이며 요청하지 않는다', async () => {

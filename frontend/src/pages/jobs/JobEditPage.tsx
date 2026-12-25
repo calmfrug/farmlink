@@ -15,6 +15,7 @@ import { useAuth } from '../../auth/useAuth';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
+import { DraftNotice } from '../../components/DraftNotice';
 import { Forbidden } from '../../components/Forbidden';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { PageHeader } from '../../components/PageHeader';
@@ -22,6 +23,7 @@ import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
 import { errorView } from '../../lib/errors';
+import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { photoErrors } from '../../lib/validation';
@@ -156,7 +158,9 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const form = useForm(initial, JOB_EDIT_FORM_RULES);
+  const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
+  const draft = useDraft(`job-edit.${job.id}`, restricted ? ['description'] : undefined);
+  const form = useForm(initial, JOB_EDIT_FORM_RULES, {}, draft);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
   const remove = useDeleteJobFile(job.id);
@@ -166,7 +170,6 @@ function JobEditForm({
   const nextKey = useRef(0);
   const [failed, setFailed] = useState<FailedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
-  const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
   const files = serverFiles(job);
   const body = changedFields(form.values, initial, restricted);
   const unchanged = Object.keys(body).length === 0;
@@ -282,6 +285,7 @@ function JobEditForm({
     <>
       <form ref={formRef} aria-label="공고 수정" noValidate onSubmit={submit}>
         <VStack gap={6}>
+          <DraftNotice restored={form.restored} />
           {form.formError !== null && <FormErrorBox message={form.formError} />}
           <JobFormFields
             form={form}

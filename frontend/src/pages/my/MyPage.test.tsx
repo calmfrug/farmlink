@@ -6,6 +6,7 @@ import { meQueryKey } from '../../api/queryClient';
 import { AppRoutes } from '../../routes/AppRoutes';
 import {
   currentLocation,
+  expireSession,
   flushQueryNotifications,
   json,
   renderAt,
@@ -244,6 +245,18 @@ describe('마이페이지 정보·비밀번호', () => {
     expect(currentLocation()).toBe('/my');
     await user.click(within(dialog).getByRole('button', { name: '나가기' }));
     await waitFor(() => expect(currentLocation()).toBe('/jobs'));
+  });
+
+  it('(ID 없음) Given 이름과 비밀번호를 쓰는 중, When 401로 로그인 화면에 감, Then 브라우저 저장소에 아무것도 넣지 않는다', async () => {
+    const page = enter(myPageApi().handle);
+    const user = userEvent.setup();
+    await user.type(within(await region('내 정보')).getByLabelText(/^이름/), '2');
+    const section = within(await region('비밀번호 변경'));
+    await user.type(section.getByLabelText('현재 비밀번호'), 'abc12345');
+
+    await expireSession(page);
+
+    expect(sessionStorage).toHaveLength(0);
   });
 
   it('(ID 없음) Given 새 비밀번호를 쓰는 중, When 다른 메뉴로 이동, Then "수정을 그만할까요?" 창이 뜬다', async () => {
