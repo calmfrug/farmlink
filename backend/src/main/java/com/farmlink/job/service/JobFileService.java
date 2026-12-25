@@ -27,10 +27,10 @@ public class JobFileService {
   }
 
   public JobFileItem addFile(Long jobId, Long posterId, MultipartFile file) {
-    jobService.precheckAddFile(jobId, posterId);
+    jobService.precheckAddFile(jobId, posterId, file.getSize());
     acquireMemberSlot(posterId);
     try {
-      if (!uploadPermits.tryAcquire()) {
+      if (fileStorage.lowOnSpace() || !uploadPermits.tryAcquire()) {
         throw new BusinessException(ErrorCode.SERVICE_UNAVAILABLE);
       }
       try {

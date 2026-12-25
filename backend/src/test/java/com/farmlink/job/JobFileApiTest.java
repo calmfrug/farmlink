@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.support.ImageBytes;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
@@ -790,6 +791,48 @@ class JobFileApiTest extends SpyBeansIntegrationTestBase {
     System.arraycopy(segment, 0, result, insertAt, segment.length);
     System.arraycopy(jpeg, insertAt, result, insertAt + segment.length, jpeg.length - insertAt);
     return result;
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 내 다른 공고의 사진과 올릴 사진의 합이 회원당 한도를 넘으면 409 PHOTO_QUOTA이고 저장하지 않는다")
+  void uploadOverMemberQuotaIsRejected() throws Exception {
+    usedBytes(posterId, JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - ImageBytes.PNG.length + 1);
+    long id = job("OPEN");
+
+    upload(id, poster, "a.png", ImageBytes.PNG)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("PHOTO_QUOTA"));
+
+    assertThat(filesOf(id)).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 내 사진과 올릴 사진의 합이 회원당 한도와 같으면 201이다")
+  void uploadReachingMemberQuotaIsAllowed() throws Exception {
+    usedBytes(posterId, JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - ImageBytes.PNG.length);
+    long id = job("OPEN");
+
+    upload(id, poster, "a.png", ImageBytes.PNG).andExpect(status().isCreated());
+
+    assertThat(filesOf(id)).isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 다른 회원의 사진이 회원당 한도만큼 있어도 내 업로드는 201이다")
+  void otherMembersPhotosAreNotCounted() throws Exception {
+    long otherId =
+        jdbc.queryForObject("SELECT id FROM member WHERE email = 'other@farm.com'", Long.class);
+    usedBytes(otherId, JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX);
+    long id = job("OPEN");
+
+    upload(id, poster, "a.png", ImageBytes.PNG).andExpect(status().isCreated());
+  }
+
+  private void usedBytes(long memberId, long bytes) {
+    long jobId =
+        JobFixture.insert(jdbc, memberId, "COMPLETED", created(), List.of(today.minusDays(3)));
+    long fileId = JobFixture.insertFile(jdbc, jobId, UUID.randomUUID().toString());
+    jdbc.update("UPDATE job_post_file SET size_bytes = ? WHERE id = ?", bytes, fileId);
   }
 
   private static boolean contains(byte[] haystack, byte[] needle) {

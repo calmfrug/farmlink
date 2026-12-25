@@ -38,6 +38,7 @@ public final class JobInputRules {
   public static final int DAILY_WAGE_MAX = 1_000_000;
   public static final int DAILY_WAGE_UNIT = 1_000;
   public static final int PHOTOS_MAX = 5;
+  public static final long PHOTO_BYTES_PER_MEMBER_MAX = 500L * 1024 * 1024;
   public static final int WORK_DATES_MAX = 14;
   public static final int WORK_DATES_WINDOW_DAYS = 60;
   public static final int KEYWORD_MAX = 50;

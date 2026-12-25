@@ -367,6 +367,13 @@
     FOR SHARE
   </select>
 
+  <select id="sumFileBytesByPoster" resultType="long">
+    SELECT COALESCE(SUM(f.size_bytes), 0)
+    FROM job_post jp
+    JOIN job_post_file f ON f.job_post_id = jp.id
+    WHERE jp.poster_id = #{posterId}
+  </select>
+
   <select id="countFiles" resultType="int">
     SELECT COUNT(*) FROM job_post_file WHERE job_post_id = #{jobPostId}
   </select>

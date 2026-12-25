@@ -21,6 +21,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.core.io.Resource;
@@ -43,11 +44,30 @@ public class LocalFileStorage implements FileStorage {
   private static final String THUMBNAIL_SUFFIX = "-thumb";
   private static final String ORPHANED_DIRECTORY = "orphaned";
 
+  private static final long MIN_FREE_BYTES = 1024L * 1024 * 1024;
+
   private final Path root;
+  private final long minFreeBytes;
   private final ThumbnailMaker thumbnailMaker = new ThumbnailMaker();
 
+  @Autowired
   public LocalFileStorage(@Value("${farmlink.upload-dir}") String uploadDir) {
+    this(uploadDir, MIN_FREE_BYTES);
+  }
+
+  LocalFileStorage(String uploadDir, long minFreeBytes) {
     this.root = Path.of(uploadDir).toAbsolutePath().normalize();
+    this.minFreeBytes = minFreeBytes;
+  }
+
+  @Override
+  public boolean lowOnSpace() {
+    try {
+      Files.createDirectories(root);
+      return Files.getFileStore(root).getUsableSpace() < minFreeBytes;
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   @Override

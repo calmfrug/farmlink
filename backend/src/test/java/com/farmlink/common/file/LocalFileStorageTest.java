@@ -56,6 +56,13 @@ class LocalFileStorageTest {
     assertThat(fileCount()).isZero();
   }
 
+  @Test
+  @DisplayName("[JOB-02] 업로드 디렉터리 파일 시스템의 남은 공간이 기준보다 적으면 lowOnSpace가 true이고, 기준이 0이면 false다")
+  void lowOnSpaceComparesUsableSpace() {
+    assertThat(new LocalFileStorage(dir.toString(), Long.MAX_VALUE).lowOnSpace()).isTrue();
+    assertThat(new LocalFileStorage(dir.toString(), 0).lowOnSpace()).isFalse();
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"a.png", "a.jpg", "a.jpeg"})
   @DisplayName("정상 png·jpg·jpeg는 UUID 이름으로 저장되고 크기와 원본 이름이 같다")
