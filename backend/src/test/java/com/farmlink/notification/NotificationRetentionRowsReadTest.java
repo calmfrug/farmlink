@@ -67,7 +67,7 @@ class NotificationRetentionRowsReadTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 보관 기간이 지난 발송 기록 5,000건과 PENDING 50건, 남길 기록 1만 건에서 지울 발송 기록 조회는 PENDING 없이 1,000건을 돌려주고 상한까지만 읽는다")
+      "[BAT-01] 보관 기간이 지난 발송 기록 5,000건과 PENDING 50건, 남길 기록 1만 건에서 지울 발송 기록 조회는 보관 기간 안의 PENDING 없이 1,000건을 돌려주고 상한까지만 읽는다")
   void expiredOutboxReadsWithinBound() throws Exception {
     MapperQuery query =
         query("com.farmlink.notification.mapper.NotificationOutboxMapper" + ".findExpiredIds");
