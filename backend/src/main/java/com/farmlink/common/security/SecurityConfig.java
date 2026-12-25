@@ -9,6 +9,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authorization.AuthorityAuthorizationManager;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.authorization.AuthorizationManager;
+import org.springframework.security.authorization.AuthorizationManagers;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
 import org.springframework.security.core.session.SessionRegistry;
@@ -16,6 +20,7 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.intercept.RequestAuthorizationContext;
 import org.springframework.security.web.context.DelegatingSecurityContextRepository;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
@@ -43,6 +48,9 @@ public class SecurityConfig {
     "/api/codes/**",
     "/api/auth/csrf",
     "/actuator/health"
+  };
+  private static final String[] ACCESS_LOGGED_GET = {
+    "/api/admin/members/{id}", "/api/admin/members/excel", "/api/admin/settlements/excel"
   };
   private static final String ME = "/api/members/me";
   private static final String MY_PASSWORD = "/api/members/me/password";
@@ -97,6 +105,10 @@ public class SecurityConfig {
                     "/api/auth/password-reset-request",
                     "/api/auth/logout")
                 .permitAll()
+                .requestMatchers(HttpMethod.GET, ACCESS_LOGGED_GET)
+                .access(sameOriginAdmin())
+                .requestMatchers(HttpMethod.HEAD, ACCESS_LOGGED_GET)
+                .access(sameOriginAdmin())
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)
                 .requestMatchers(HttpMethod.GET, ME)
@@ -115,6 +127,14 @@ public class SecurityConfig {
                 .anyRequest()
                 .denyAll());
     return http.build();
+  }
+
+  private static AuthorizationManager<RequestAuthorizationContext> sameOriginAdmin() {
+    return AuthorizationManagers.allOf(
+        AuthorityAuthorizationManager.hasRole(ADMIN),
+        (authentication, context) ->
+            new AuthorizationDecision(
+                "same-origin".equals(context.getRequest().getHeader("Sec-Fetch-Site"))));
   }
 
   private static RequestMatcher passwordChangeAllowed() {

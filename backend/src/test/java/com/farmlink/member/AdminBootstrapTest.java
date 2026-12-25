@@ -1,5 +1,6 @@
 package com.farmlink.member;
 
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
@@ -166,7 +167,7 @@ class AdminBootstrapTest extends IntegrationTestBase {
                 .getSession(false);
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", id).session(session))
+        .perform(sameOrigin(get("/api/admin/members/{id}", id)).session(session))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.termsAgreedAt").value(nullValue()))
         .andExpect(jsonPath("$.privacyAgreedAt").value(nullValue()));

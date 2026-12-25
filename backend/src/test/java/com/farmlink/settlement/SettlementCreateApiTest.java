@@ -1,6 +1,7 @@
 package com.farmlink.settlement;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -117,7 +118,7 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
     MockHttpSession admin = login("admin@farm.com");
 
     mockMvc
-        .perform(withToken(get("/api/admin/members/{id}", posterId)).session(admin))
+        .perform(withToken(sameOrigin(get("/api/admin/members/{id}", posterId))).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterCount").value(2))
         .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterAmount").value(360000));
@@ -136,7 +137,7 @@ class SettlementCreateApiTest extends SpyBeansIntegrationTestBase {
     MockHttpSession admin = login("admin@farm.com");
 
     mockMvc
-        .perform(withToken(get("/api/admin/members/{id}", posterId)).session(admin))
+        .perform(withToken(sameOrigin(get("/api/admin/members/{id}", posterId))).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterCount").value(2))
         .andExpect(jsonPath("$.activity.unpaidSettlementAsPosterAmount").value(3_000_000_000L));

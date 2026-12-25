@@ -1,6 +1,8 @@
 package com.farmlink.member;
 
+import static com.farmlink.common.privacy.PersonalDataMasker.maskEmail;
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
@@ -84,7 +86,7 @@ class SignupConsentApiTest extends SpyBeansIntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/members").param("keyword", EMAIL).session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].email").value(EMAIL))
+        .andExpect(jsonPath("$.content[0].email").value(maskEmail(EMAIL)))
         .andExpect(jsonPath("$.content[0].termsAgreedAt").value(NOW_JSON))
         .andExpect(jsonPath("$.content[0].privacyAgreedAt").value(NOW_JSON));
   }
@@ -175,7 +177,7 @@ class SignupConsentApiTest extends SpyBeansIntegrationTestBase {
   }
 
   private ResultActions detail(long id) throws Exception {
-    return mockMvc.perform(get("/api/admin/members/{id}", id).session(admin));
+    return mockMvc.perform(sameOrigin(get("/api/admin/members/{id}", id)).session(admin));
   }
 
   private MockHttpSession login(String email, String password) throws Exception {

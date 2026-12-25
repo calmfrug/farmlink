@@ -2754,8 +2754,6 @@ export interface components {
             name: string;
         };
         ReviewItem: {
-            /** Format: int64 */
-            applicationId?: number;
             comment?: string;
             /** Format: date-time */
             createdAt?: string;

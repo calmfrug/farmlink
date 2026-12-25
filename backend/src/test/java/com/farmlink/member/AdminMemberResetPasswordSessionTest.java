@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,7 +87,9 @@ class AdminMemberResetPasswordSessionTest extends SpyBeansIntegrationTestBase {
         .perform(get("/api/members/me").session(user))
         .andExpect(status().isUnauthorized())
         .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
-    mockMvc.perform(get("/api/admin/members/" + userId).session(admin)).andExpect(status().isOk());
+    mockMvc
+        .perform(sameOrigin(get("/api/admin/members/" + userId)).session(admin))
+        .andExpect(status().isOk());
   }
 
   @Test

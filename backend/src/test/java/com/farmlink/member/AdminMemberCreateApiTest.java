@@ -67,7 +67,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
     create(body())
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.id").isNumber())
-        .andExpect(jsonPath("$.email").value("new@farm.com"))
+        .andExpect(jsonPath("$.email").value("ne***@farm.com"))
         .andExpect(jsonPath("$.memberType").value("USER"))
         .andExpect(jsonPath("$.status").value("ACTIVE"))
         .andExpect(jsonPath("$.gradeCode").value("SPROUT"));
@@ -168,7 +168,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   void normalizesEmail() throws Exception {
     create(body("email", " New@Farm.com "))
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.email").value("new@farm.com"));
+        .andExpect(jsonPath("$.email").value("ne***@farm.com"));
 
     assertThat(column("email", String.class)).isEqualTo("new@farm.com");
   }
@@ -368,7 +368,7 @@ class AdminMemberCreateApiTest extends IntegrationTestBase {
   void responseHasNoPassword() throws Exception {
     create(body())
         .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.email").value("new@farm.com"))
+        .andExpect(jsonPath("$.email").value("ne***@farm.com"))
         .andExpect(jsonPath("$.password").doesNotExist());
   }
 

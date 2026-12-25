@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 
 public record ReviewRow(
     Long id,
-    Long applicationId,
     Long reviewerId,
     String reviewerName,
     MemberStatus reviewerStatus,

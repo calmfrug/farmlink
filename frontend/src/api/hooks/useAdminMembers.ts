@@ -96,6 +96,7 @@ export function useAdminMember(id: number) {
         'GET /api/admin/members/{id}',
       ),
     refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
 }
 

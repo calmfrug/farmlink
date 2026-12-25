@@ -1,6 +1,7 @@
 package com.farmlink.member;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -116,7 +117,7 @@ class AdminMemberActivitySnapshotTest extends SpyBeansIntegrationTestBase {
 
   private String detail(long memberId) throws Exception {
     return mockMvc
-        .perform(get("/api/admin/members/{id}", memberId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", memberId)).session(admin))
         .andExpect(status().isOk())
         .andReturn()
         .getResponse()

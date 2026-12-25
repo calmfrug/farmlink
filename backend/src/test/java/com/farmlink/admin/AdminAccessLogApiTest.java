@@ -1,6 +1,7 @@
 package com.farmlink.admin;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
@@ -10,6 +11,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,11 +27,16 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
@@ -65,7 +72,7 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
         MemberFixture.insert(jdbc, passwordEncoder, "view-user@farm.com", "USER", "ACTIVE");
 
     mockMvc
-        .perform(get("/api/admin/members/" + userId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/" + userId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.phone").value("010-1234-5678"));
 
@@ -82,11 +89,59 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
     assertThat(row.get("created_at")).isNotNull();
 
     mockMvc
-        .perform(get("/api/admin/members/999999").session(admin))
+        .perform(sameOrigin(get("/api/admin/members/999999")).session(admin))
         .andExpect(status().isNotFound());
 
     assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
         .isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @NullSource
+  @ValueSource(strings = {"cross-site", "same-site", "none"})
+  @DisplayName("[PRV-03] 같은 출처가 아니거나 Sec-Fetch-Site가 없는 회원 상세와 엑셀 요청은 403이고 기록하지 않는다")
+  void otherOriginIsForbiddenAndNotRecorded(String site) throws Exception {
+    long userId =
+        MemberFixture.insert(jdbc, passwordEncoder, "view-user@farm.com", "USER", "ACTIVE");
+    String range = "?from=2031-04-01&to=2031-04-02";
+
+    for (String path :
+        List.of(
+            "/api/admin/members/" + userId,
+            "/api/admin/members/0x" + Long.toHexString(userId),
+            "/api/admin/members/excel",
+            "/api/admin/settlements/excel" + range)) {
+      for (HttpMethod method : List.of(HttpMethod.GET, HttpMethod.HEAD)) {
+        MockHttpServletRequestBuilder request = request(method, path).session(admin);
+        if (site != null) {
+          request.header("Sec-Fetch-Site", site);
+        }
+        mockMvc.perform(request).andExpect(status().isForbidden());
+      }
+    }
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
+        .isZero();
+  }
+
+  @Test
+  @DisplayName("[PRV-03] 같은 출처여도 일반회원의 회원 상세는 403, 비로그인은 401이고 기록하지 않는다")
+  void sameOriginStillRequiresAdmin() throws Exception {
+    long userId =
+        MemberFixture.insert(jdbc, passwordEncoder, "view-user@farm.com", "USER", "ACTIVE");
+
+    mockMvc
+        .perform(
+            sameOrigin(get("/api/admin/members/" + userId)).session(login("view-user@farm.com")))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    mockMvc
+        .perform(sameOrigin(get("/api/admin/members/" + userId)))
+        .andExpect(status().isUnauthorized())
+        .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+
+    assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM admin_access_log", Integer.class))
+        .isZero();
   }
 
   @Test
@@ -98,7 +153,9 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
     long userId = MemberFixture.insert(jdbc, passwordEncoder, email, "USER", "ACTIVE");
     jdbc.update("UPDATE member SET name = ?, phone = ? WHERE id = ?", name, phone, userId);
 
-    mockMvc.perform(get("/api/admin/members/" + userId).session(admin)).andExpect(status().isOk());
+    mockMvc
+        .perform(sameOrigin(get("/api/admin/members/" + userId)).session(admin))
+        .andExpect(status().isOk());
 
     Map<String, Object> row =
         jdbc.queryForMap("SELECT * FROM admin_access_log WHERE target_member_id = ?", userId);
@@ -115,7 +172,7 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            get("/api/admin/members/excel")
+            sameOrigin(get("/api/admin/members/excel"))
                 .param("keyword", "kim")
                 .param("status", "ACTIVE")
                 .param("gradeCode", "SPROUT")
@@ -141,7 +198,7 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[PRV-03] 앞뒤 공백뿐인 검색어와 조건이 없으면 회원 엑셀 요약은 조건 없음과 행 수다")
   void blankKeywordIsNoCondition() throws Exception {
     mockMvc
-        .perform(get("/api/admin/members/excel").param("keyword", "   ").session(admin))
+        .perform(sameOrigin(get("/api/admin/members/excel")).param("keyword", "   ").session(admin))
         .andExpect(status().isOk());
 
     String summary =
@@ -159,7 +216,7 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            get("/api/admin/members/excel")
+            sameOrigin(get("/api/admin/members/excel"))
                 .param("keyword", email)
                 .param("gradeCode", gradeCode)
                 .session(admin))
@@ -185,7 +242,7 @@ class AdminAccessLogApiTest extends SpyBeansIntegrationTestBase {
 
     mockMvc
         .perform(
-            get("/api/admin/settlements/excel")
+            sameOrigin(get("/api/admin/settlements/excel"))
                 .param("from", "2031-04-01")
                 .param("to", "2031-04-02")
                 .session(admin))

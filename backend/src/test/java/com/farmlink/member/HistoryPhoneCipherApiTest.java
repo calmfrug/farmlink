@@ -46,8 +46,8 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[PRV-01] Given 관리자가 회원을 등록, When DB changes와 이력 API를 조회, Then DB phone.after는 v1: 암호문이고 email·name은 평문이며 이력 API는 phone을 평문으로 준다")
-  void adminCreateStoresCipherPhoneAndHistoryApiReturnsPlainPhone() throws Exception {
+      "[PRV-01] Given 관리자가 회원을 등록, When DB changes와 이력 API를 조회, Then DB phone.after는 v1: 암호문이고 email·name은 평문이며 이력 API는 이름·이메일·전화번호를 가려서 준다")
+  void adminCreateStoresCipherPhoneAndHistoryApiReturnsMaskedPhone() throws Exception {
     MockHttpSession admin = adminSession();
 
     createTarget(admin, "010-1111-2222").andExpect(status().isCreated());
@@ -66,15 +66,15 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
         .perform(get("/api/admin/members/" + targetId + "/history").session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].action").value("CREATE"))
-        .andExpect(jsonPath("$.content[0].changes.email.after").value(TARGET_EMAIL))
-        .andExpect(jsonPath("$.content[0].changes.name.after").value("박농부"))
-        .andExpect(jsonPath("$.content[0].changes.phone.after").value("010-1111-2222"));
+        .andExpect(jsonPath("$.content[0].changes.email.after").value("hi***@farm.com"))
+        .andExpect(jsonPath("$.content[0].changes.name.after").value("박*부"))
+        .andExpect(jsonPath("$.content[0].changes.phone.after").value("***-****-2222"));
   }
 
   @Test
   @DisplayName(
-      "[PRV-01] Given 관리자가 회원 전화번호를 수정하고 null로 지움, When DB changes와 이력 API를 조회, Then DB phone은 v1: 암호문과 null이고 이력 API before·after는 평문과 null이다")
-  void adminUpdateStoresCipherPhoneAndHistoryApiReturnsPlainPhone() throws Exception {
+      "[PRV-01] Given 관리자가 회원 전화번호를 수정하고 null로 지움, When DB changes와 이력 API를 조회, Then DB phone은 v1: 암호문과 null이고 이력 API before·after는 가린 값과 null이다")
+  void adminUpdateStoresCipherPhoneAndHistoryApiReturnsMaskedPhone() throws Exception {
     MockHttpSession admin = adminSession();
     createTarget(admin, "010-1111-2222").andExpect(status().isCreated());
     long targetId = memberId(TARGET_EMAIL);
@@ -100,8 +100,8 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
         .perform(get("/api/admin/members/" + targetId + "/history").session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content[0].action").value("UPDATE"))
-        .andExpect(jsonPath("$.content[0].changes.phone.before").value("010-1111-2222"))
-        .andExpect(jsonPath("$.content[0].changes.phone.after").value("010-9999-8888"));
+        .andExpect(jsonPath("$.content[0].changes.phone.before").value("***-****-2222"))
+        .andExpect(jsonPath("$.content[0].changes.phone.after").value("***-****-8888"));
 
     mockMvc
         .perform(
@@ -120,13 +120,13 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/members/" + targetId + "/history").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].changes.phone.before").value("010-9999-8888"))
+        .andExpect(jsonPath("$.content[0].changes.phone.before").value("***-****-8888"))
         .andExpect(jsonPath("$.content[0].changes.phone.after").value(nullValue()));
   }
 
   @Test
   @DisplayName(
-      "[PRV-01] Given 평문 phone이 든 이력 행, When 이력 API를 조회, Then 평문 phone before·after가 그대로 읽힌다")
+      "[PRV-01] Given 평문 phone이 든 이력 행, When 이력 API를 조회, Then phone before·after가 가린 값으로 읽힌다")
   void plaintextHistoryRowIsReadable() throws Exception {
     MockHttpSession admin = adminSession();
     long targetId = MemberFixture.insert(jdbc, passwordEncoder, TARGET_EMAIL, "USER", "ACTIVE");
@@ -141,8 +141,8 @@ class HistoryPhoneCipherApiTest extends IntegrationTestBase {
     mockMvc
         .perform(get("/api/admin/members/" + targetId + "/history").session(admin))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$.content[0].changes.phone.before").value("010-1111-1111"))
-        .andExpect(jsonPath("$.content[0].changes.phone.after").value("010-2222-2222"));
+        .andExpect(jsonPath("$.content[0].changes.phone.before").value("***-****-1111"))
+        .andExpect(jsonPath("$.content[0].changes.phone.after").value("***-****-2222"));
   }
 
   @Test

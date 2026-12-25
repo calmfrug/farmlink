@@ -34,7 +34,7 @@
 | 401 | UNAUTHORIZED | 로그인 필요, 세션 만료 / 로그인 이메일·비밀번호 불일치 | 필터 / 서비스 | 로그인이 필요합니다. / 이메일 또는 비밀번호가 올바르지 않습니다. |
 | 401 | OTP_REQUIRED | 인증 앱을 등록한 관리자가 맞는 비밀번호로 로그인했지만 `otp`가 없음 (MEM-13) | 서비스 | 인증 앱에 표시된 6자리 인증번호를 입력하세요. |
 | 401 | OTP_INVALID | 관리자 로그인의 인증번호가 틀리거나 이미 쓴 번호 (MEM-13) | 서비스 | 인증번호가 올바르지 않습니다. 인증 앱의 현재 번호를 입력하세요. |
-| 403 | FORBIDDEN | 역할 불일치 / 본인 데이터 아님 | 필터 / 서비스 | 접근 권한이 없습니다. |
+| 403 | FORBIDDEN | 역할 불일치, 접근 기록을 남기는 조회가 같은 출처가 아님 / 본인 데이터 아님 | 필터 / 서비스 | 접근 권한이 없습니다. |
 | 403 | CSRF_INVALID | CSRF 토큰 없음·불일치. 프론트는 `GET /api/auth/csrf` 후 한 번 다시 보낸다 | 필터 | 보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요. |
 | 403 | ACCOUNT_SUSPENDED | 정지된 회원의 로그인 (비밀번호가 맞을 때만 알려줌) | 서비스 | 정지된 계정입니다. 관리자에게 문의하세요. |
 | 403 | TEMPORARY_PASSWORD_EXPIRED | 발급 뒤 24시간이 지난 임시 비밀번호로 로그인 (비밀번호가 맞고 정지가 아닐 때만 알려줌, MEM-11) | 서비스 | 임시 비밀번호가 만료되었습니다. 비밀번호 재설정을 다시 요청하세요. |
@@ -96,13 +96,13 @@ GradePolicyItem { gradeCode; gradeName; sortOrder: int; minCompleted: int; minRa
 
 GradeHistoryItem { id; beforeGrade; afterGrade; changeType: 'AUTO'|'MANUAL'; reason?; lockedUntil?: date; createdAt }
 
-MemberHistoryItem { id; adminId; adminName; action: 'CREATE'|'UPDATE'|'SUSPEND'|'RESUME'|'WITHDRAW'|'GRADE'|'PASSWORD_RESET'|'RESET_DISMISS'; changes?: object; reason; createdAt }   // changes 형식은 ERD member_history
+MemberHistoryItem { id; adminId; adminName; action: 'CREATE'|'UPDATE'|'SUSPEND'|'RESUME'|'WITHDRAW'|'GRADE'|'PASSWORD_RESET'|'RESET_DISMISS'; changes?: object; reason; createdAt }   // changes 형식은 ERD member_history. name·email·phone의 before·after는 가린 값이다(REQUIREMENTS E-40)
 
 TemporaryPassword { temporaryPassword }   // POST /api/admin/members/{id}/reset-password 응답. 이 응답에서만 평문으로 준다
 
 OtpSetup { secret; otpauthUri }   // POST /api/admin/otp 응답. secret은 Base32 설정 키(32자), otpauthUri는 인증 앱이 여는 `otpauth://totp/...` 주소다
 
-MemberAdminDetail extends MemberMe {   // phone은 GET /api/admin/members/{id}에서만 전체 값이고 관리자 목록·쓰기 응답에서는 가린 값이다(REQUIREMENTS E-40, 6절 "가리기")
+MemberAdminDetail extends MemberMe {   // name, email, phone은 GET /api/admin/members/{id}에서만 전체 값이고 관리자 목록·쓰기 응답에서는 가린 값이다(REQUIREMENTS E-40, 6절 "가리기")
   withdrawnAt?: datetime;
   passwordResetRequestedAt?: datetime;                      // 비밀번호 재설정 요청 시각(MEM-12). 요청이 없으면 null
   termsAgreedAt?: datetime; privacyAgreedAt?: datetime;     // 가입 동의 시각(MEM-10). 관리자 등록·부트스트랩·시드 회원은 null
@@ -210,7 +210,7 @@ SettlementItem {
 
 AccessLogItem { id; adminId; adminName; action: 'MEMBER_VIEW'|'MEMBER_EXCEL'|'SETTLEMENT_EXCEL'; targetMemberId?; summary?; createdAt: datetime }   // 개인정보 값 없음(ERD admin_access_log)
 
-ReviewItem { id; applicationId; reviewerId; reviewerName; rating: int(1~5); comment?; createdAt }
+ReviewItem { id; reviewerId; reviewerName; rating: int(1~5); comment?; createdAt }   // reviewerName은 늘 가린 이름(REQUIREMENTS E-44). 탈퇴 회원은 '탈퇴회원'
 
 ReportItem {
   id; target: { id; name }; reasonType; reasonName; content; jobPostId?; jobTitle?; applicationId?;   // jobTitle은 jobPostId가 있을 때 공고 제목
@@ -736,7 +736,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|
 | GET | /api/admin/members | `keyword?(이름·이메일, 부분 일치, 대소문자 무시: 이름은 컬럼 collation, 이메일은 keyword 소문자화), status?, gradeCode?, memberType?, resetRequested?: boolean(true는 재설정 요청이 있는 회원, false는 없는 회원), page, size` | 200 `PageResponse<MemberAdminDetail>` (목록에서는 `activity`가 null, id 내림차순) | | MEM-06 |
-| GET | /api/admin/members/{id} | | 200 `MemberAdminDetail` (activity 포함) | | MEM-06 |
+| GET | /api/admin/members/{id} | | 200 `MemberAdminDetail` (activity 포함) | FORBIDDEN(같은 출처가 아님, "접근 기록") | MEM-06 |
 | POST | /api/admin/members | `email, password, name, phone, regionCode?` (가입과 같은 검증), `memberType: USER\|ADMIN`, `reason` (검증은 REQUIREMENTS 6절) | 201 `MemberAdminDetail` (USER는 SPROUT, ADMIN은 gradeCode null) | DUPLICATE(field email), SERVICE_UNAVAILABLE(503) | MEM-07, 08 |
 | PATCH | /api/admin/members/{id} | `name?, phone?, regionCode?, reason` | 200 `MemberAdminDetail` | INVALID_STATE(탈퇴 회원) | MEM-06, 08 |
 | POST | /api/admin/members/{id}/suspend | `reason` | 200 `MemberAdminDetail` (SUSPENDED) | INVALID_STATE(ADMIN 회원, ACTIVE 아님) | MEM-06, 08 |
@@ -819,15 +819,16 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | GET | /api/admin/access-logs | `action?: MEMBER_VIEW\|MEMBER_EXCEL\|SETTLEMENT_EXCEL, adminId?: long, page, size` | 200 `PageResponse<AccessLogItem>` (id 내림차순) | INVALID_INPUT(field action: 허용 목록 밖. MVC) | PRV-05 |
 
 - 기록을 만드는 API는 이 표에 없다. 회원 상세, 회원·정산 엑셀 API가 성공할 때 같은 트랜잭션에서 남긴다(REQUIREMENTS E-40). 수정·삭제 API는 없다.
-- 관리자 목록과 쓰기 응답의 `phone`은 가린 값이다(REQUIREMENTS E-40, 6절 "가리기"). 아래 "통계 · 엑셀 · 배치"의 엑셀도 같다.
+- 기록을 남기는 세 조회는 브라우저가 붙이는 `Sec-Fetch-Site` 헤더가 `same-origin`인 요청만 받는다. 값이 다르거나 헤더가 없으면 403 FORBIDDEN이고 기록하지 않는다. 밖의 링크나 주소창으로 연 요청이 관리자 이름으로 기록을 만들지 못하게 한다. 판정은 필터가 역할과 함께 하므로 비로그인은 401이다.
+- 관리자 목록과 쓰기 응답의 `name`·`email`·`phone`, 변경 이력 `changes`의 같은 항목은 가린 값이다(REQUIREMENTS E-40, 6절 "가리기"). 아래 "통계 · 엑셀 · 배치"의 엑셀도 같다.
 
 ### 통계 · 엑셀 · 배치
 | 메서드 | 경로 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|
 | GET | /api/admin/stats | `from: date, to: date, regionCode?` (기간 규칙은 REQUIREMENTS 6절) | 200 `StatsRow[]` | INVALID_INPUT(field to: from > to, 기간 한도 초과. MVC / field regionCode: 없거나 비활성인 코드, "공통"의 공통코드 값 검사) | ADM-02 |
-| GET | /api/admin/members/excel | 회원 검색 조건과 같음(`page`, `size`도 받아 같은 규칙으로 검증하지만 행 범위에는 쓰지 않는다. 조건에 맞는 행을 모두 내려준다) | 200 xlsx 다운로드 | INVALID_INPUT(회원 검색과 같음), TOO_MANY_ROWS | ADM-03 |
+| GET | /api/admin/members/excel | 회원 검색 조건과 같음(`page`, `size`도 받아 같은 규칙으로 검증하지만 행 범위에는 쓰지 않는다. 조건에 맞는 행을 모두 내려준다) | 200 xlsx 다운로드 | INVALID_INPUT(회원 검색과 같음), FORBIDDEN(같은 출처가 아님, "접근 기록"), TOO_MANY_ROWS | ADM-03 |
 | GET | /api/admin/stats/excel | stats와 같음 | 200 xlsx | INVALID_INPUT(stats와 같음), TOO_MANY_ROWS | ADM-03 |
-| GET | /api/admin/settlements/excel | `from: date, to: date` (기간 기준은 REQUIREMENTS 6절 날짜 규칙) | 200 xlsx | INVALID_INPUT(field to: from > to. MVC), TOO_MANY_ROWS | ADM-03 |
+| GET | /api/admin/settlements/excel | `from: date, to: date` (기간 기준은 REQUIREMENTS 6절 날짜 규칙) | 200 xlsx | INVALID_INPUT(field to: from > to. MVC), FORBIDDEN(같은 출처가 아님, "접근 기록"), TOO_MANY_ROWS | ADM-03 |
 | POST | /api/admin/batch/daily | `targetDate: date` (`targetDate < 오늘`, REQUIREMENTS 6절) | 200 `BatchExecutionItem` (STARTED. Job 시작만 요청하고 끝나기를 기다리지 않는다. [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 실행) | INVALID_INPUT(field targetDate), INVALID_STATE(실행 중인 일일 Job 있음, 날짜 무관) | BAT-01 |
 | GET | /api/admin/batch/executions | `page, size` | 200 `PageResponse<BatchExecutionItem>` (최신순) | | BAT-01 |
 | GET | /api/admin/batch/failed-dates | | 200 `BatchFailedDates` (어제까지 7일 중 마지막 실행이 FAILED인 기준일. 없으면 빈 배열) | | BAT-01 |

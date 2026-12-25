@@ -1,6 +1,7 @@
 package com.farmlink.grade;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.doReturn;
@@ -96,7 +97,7 @@ class GradeAllTimeStatsApiTest extends SpyBeansIntegrationTestBase {
   @DisplayName("[GRD-02] 완료 40건(1년 안 2건)인 회원의 관리자 회원 상세 완료 건수와 평점은 전체 기간 값이다")
   void adminDetailKeepsAllTimeValues() throws Exception {
     mockMvc
-        .perform(get("/api/admin/members/{id}", targetId).session(admin))
+        .perform(sameOrigin(get("/api/admin/members/{id}", targetId)).session(admin))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.completedAsWorker").value(40))
         .andExpect(jsonPath("$.activity.avgRating").value(3.0));

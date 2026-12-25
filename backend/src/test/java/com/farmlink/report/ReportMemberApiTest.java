@@ -1,6 +1,7 @@
 package com.farmlink.report;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
+import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -78,7 +79,7 @@ class ReportMemberApiTest extends IntegrationTestBase {
     ReportFixture.insert(jdbc, cId, aId, REPORTED_AT.plusDays(2));
 
     mockMvc
-        .perform(get("/api/admin/members/{id}", aId).session(login("admin@farm.com")))
+        .perform(sameOrigin(get("/api/admin/members/{id}", aId)).session(login("admin@farm.com")))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.activity.reportsFiledCount").value(1))
         .andExpect(jsonPath("$.activity.reportsReceivedCount").value(2));

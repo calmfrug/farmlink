@@ -26,6 +26,10 @@ public final class SecurityTestSupport {
     return session;
   }
 
+  public static <B extends AbstractMockHttpServletRequestBuilder<B>> B sameOrigin(B builder) {
+    return builder.header("Sec-Fetch-Site", "same-origin");
+  }
+
   public static <B extends AbstractMockHttpServletRequestBuilder<B>> B withToken(B builder) {
     return builder.cookie(new Cookie("XSRF-TOKEN", TOKEN)).header("X-XSRF-TOKEN", TOKEN);
   }
