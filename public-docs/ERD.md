@@ -505,7 +505,7 @@ open_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OPEN' THEN member_id EN
 | `(blinded_at)` | 관리자의 가려진 구직 글 목록(`blinded=true`)과 일 배치 RESTORE_BLINDED 대상 |
 | UNIQUE `(open_key)` | 회원마다 OPEN 구직 글 하나. 동시 등록의 뒤 건은 `DuplicateKeyException`을 Service가 잡아 409 DUPLICATE로 바꾼다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금") |
 | `(status, created_at, id, last_available_date)` | 구직 글 검색 목록, 살필 끝 찾기, 커서 다음 쪽(`status = 'OPEN'`, 최신순). 날짜가 모두 지난 글은 인덱스 안에서 `last_available_date >= 오늘`로 거른다. 관리자 목록(상태 조건) |
-| `(region_code, status, created_at)` | 지역 조건 검색 |
+| `(region_code, status, created_at)` | 지역 조건 검색. 살필 끝이 있는 검색 목록은 `FORCE INDEX`로 최신순 인덱스와 이 인덱스 가운데서 고른다 |
 | `(member_id, status, created_at)` | 내 구직 글 목록, 탈퇴 시 OPEN 구직 글 마감 |
 
 ## seeker_post_date — 구직 글 날짜
