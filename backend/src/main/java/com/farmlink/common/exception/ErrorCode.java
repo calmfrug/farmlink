@@ -9,6 +9,8 @@ public enum ErrorCode {
   FORBIDDEN(HttpStatus.FORBIDDEN, "접근 권한이 없습니다."),
   CSRF_INVALID(HttpStatus.FORBIDDEN, "보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요."),
   ACCOUNT_SUSPENDED(HttpStatus.FORBIDDEN, "정지된 계정입니다. 관리자에게 문의하세요."),
+  TEMPORARY_PASSWORD_EXPIRED(HttpStatus.FORBIDDEN, "임시 비밀번호가 만료되었습니다. 비밀번호 재설정을 다시 요청하세요."),
+  PASSWORD_CHANGE_REQUIRED(HttpStatus.FORBIDDEN, "비밀번호를 바꾼 뒤 이용할 수 있습니다."),
   NOT_FOUND(HttpStatus.NOT_FOUND, "대상을 찾을 수 없습니다."),
   METHOD_NOT_ALLOWED(HttpStatus.METHOD_NOT_ALLOWED, "허용하지 않는 요청 방식입니다."),
   INVALID_STATE(HttpStatus.CONFLICT, "현재 상태에서는 처리할 수 없습니다."),

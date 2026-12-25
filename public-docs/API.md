@@ -35,6 +35,8 @@
 | 403 | FORBIDDEN | 역할 불일치 / 본인 데이터 아님 | 필터 / 서비스 | 접근 권한이 없습니다. |
 | 403 | CSRF_INVALID | CSRF 토큰 없음·불일치. 프론트는 `GET /api/auth/csrf` 후 한 번 다시 보낸다 | 필터 | 보안 토큰이 없거나 맞지 않습니다. 토큰을 다시 받아 요청하세요. |
 | 403 | ACCOUNT_SUSPENDED | 정지된 회원의 로그인 (비밀번호가 맞을 때만 알려줌) | 서비스 | 정지된 계정입니다. 관리자에게 문의하세요. |
+| 403 | TEMPORARY_PASSWORD_EXPIRED | 발급 뒤 24시간이 지난 임시 비밀번호로 로그인 (비밀번호가 맞고 정지가 아닐 때만 알려줌, MEM-11) | 서비스 | 임시 비밀번호가 만료되었습니다. 비밀번호 재설정을 다시 요청하세요. |
+| 403 | PASSWORD_CHANGE_REQUIRED | 비밀번호를 바꿔야 하는 세션(임시 비밀번호, 부트스트랩 관리자)이 허용 목록("인증 · 회원"의 비밀번호 변경 강제) 밖을 호출 (MEM-11) | 필터 | 비밀번호를 바꾼 뒤 이용할 수 있습니다. |
 | 404 | NOT_FOUND | 대상 없음 (조회할 수 없는 상태의 공고 포함), 없는 `/api/` 경로 | 서비스, MVC | 대상을 찾을 수 없습니다. |
 | 405 | METHOD_NOT_ALLOWED | 경로는 있으나 허용하지 않는 메서드 | MVC | 허용하지 않는 요청 방식입니다. |
 | 409 | INVALID_STATE | 현재 상태에서 할 수 없는 처리 | 서비스 | 현재 상태에서는 처리할 수 없습니다. |
@@ -48,7 +50,8 @@
 | 409 | TOO_MANY_ROWS | 엑셀 대상이 한도(REQUIREMENTS 6절) 초과. 조건을 좁혀야 함 | 서비스 | 엑셀 행 수 한도를 넘었습니다. 조건을 좁혀 다시 요청하세요. |
 | 413 | PAYLOAD_TOO_LARGE | 파일당 크기 초과 / 요청 전체 크기 초과 | MVC / 엣지 | MVC: 요청이 너무 큽니다. 파일은 {파일당 한도} 이하, 요청 전체는 {요청 전체 한도} 이하여야 합니다. (한도는 multipart 설정 객체에서 만든다. 무제한(-1)인 한도의 절은 뺀다). 엣지: 요청이 너무 큽니다. 파일 크기를 줄이세요. (숫자 없음). 화면 문구는 code로 고른다 |
 | 415 | UNSUPPORTED_MEDIA_TYPE | 지원하지 않는 Content-Type | MVC | 지원하지 않는 요청 형식입니다. |
-| 423 | LOGIN_LOCKED | 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
+| 423 | LOGIN_LOCKED | 같은 이메일과 IP의 연속 로그인 실패로 잠금 (MEM-09, P2) | 서비스 | 로그인 실패가 많아 잠겼습니다. 잠시 후 다시 시도하세요. |
+| 423 | PASSWORD_LOCKED | 비밀번호 변경에서 같은 회원과 IP가 현재 비밀번호를 연속으로 틀려 잠금 (MEM-03) | 서비스 | 현재 비밀번호를 여러 번 틀려 잠겼습니다. 잠시 후 다시 시도하세요. |
 | 429 | TOO_MANY_UPLOADS | 그 회원이 동시에 처리하는 사진 업로드가 2건을 넘음("공고" 사진 업로드 판정 순서). `Retry-After`는 보내지 않는다 | 사진 업로드 | 이미 처리 중인 사진 업로드가 있습니다. 끝난 뒤 다시 올리세요. |
 | 429 | TOO_MANY_REQUESTS | 한 IP가 로그인, 가입, 비밀번호 변경, 탈퇴를 정한 속도(ARCHITECTURE "설정값")보다 자주 보냄. nginx가 만들고 backend에는 오지 않는다. `Retry-After`는 보내지 않는다 | 엣지 | 요청이 너무 잦습니다. 잠시 후 다시 시도하세요. |
 | 500 | INTERNAL_ERROR | 처리하지 못한 서버 오류. 내부 정보를 넣지 않는다 | MVC | 일시적인 오류입니다. 잠시 후 다시 시도하세요. (고정 문구) |
@@ -70,6 +73,7 @@ MemberMe {
   memberType: 'USER'|'ADMIN'; status: 'ACTIVE'|'SUSPENDED'|'WITHDRAWN';
   gradeCode?; gradeName?;            // 관리자는 null
   gradeLockedUntil?: date; createdAt: datetime
+  passwordChangeRequired: boolean   // 임시 비밀번호나 부트스트랩 관리자의 첫 비밀번호면 true. 바꾸기 전에는 허용 목록 밖이 403 PASSWORD_CHANGE_REQUIRED다
 }
 
 MemberProfile {                       // 다른 회원에게 보이는 요약. 전화번호·이메일 없음. 연락처는 ApplicationItem에서만 E-17 조건으로 보인다
@@ -318,29 +322,32 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 |---|---|---|---|---|---|---|
 | GET | /api/auth/csrf | 공개 | | 200 `{ token, headerName }` | | MEM-02 |
 | POST | /api/auth/signup | 공개 | `email`, `password`, `name`, `phone`, `regionCode?: REGION 코드`, `agreeTerms: boolean`, `agreePrivacy: boolean` (검증은 REQUIREMENTS 6절) | 201 `MemberMe`. 세션을 만들지 않는다(로그인은 따로 한다). 두 동의 시각에 가입 시각을 남긴다 | DUPLICATE(이메일, field email), INVALID_INPUT(field agreeTerms·agreePrivacy: true가 아님. MVC), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-01, MEM-10 |
-| POST | /api/auth/login | 공개 | `email`, `password` | 200 `MemberMe` | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), LOGIN_LOCKED(423, P2), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09 |
+| POST | /api/auth/login | 공개 | `email`, `password` | 200 `MemberMe`. 세션에 `passwordChangeRequired`를 담는다 | UNAUTHORIZED(불일치), ACCOUNT_SUSPENDED(403), TEMPORARY_PASSWORD_EXPIRED(403. 임시 비밀번호의 유효 시간이 지남), LOGIN_LOCKED(423, P2. 그 이메일과 IP가 잠김), CONFLICT_RETRY(409. 확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-02, 09 |
 | POST | /api/auth/password-reset-request | 공개 | `email` (REQUIREMENTS 6절 email의 정규화와 형식·길이. 가입의 ASCII 검사는 하지 않는다) | 204. 이메일이 있는지와 상관없이 같다 | INVALID_INPUT(field email: 형식·길이. MVC) | MEM-12 |
 | POST | /api/auth/logout | 공개(세션이 없어도 204) | | 204 | | MEM-02 |
 | GET | /api/members/me | 회원, 관리자 | | 200 `MemberMe` | | MEM-03 |
 | PATCH | /api/members/me | 회원, 관리자 | `name?`, `phone?`, `regionCode?` (검증은 REQUIREMENTS 6절) | 200 `MemberMe` | INVALID_STATE(잠근 뒤 본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청) | MEM-03 |
-| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. 커밋 뒤 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-03 |
+| PATCH | /api/members/me/password | 회원, 관리자 | `currentPassword`, `newPassword` (검증은 REQUIREMENTS 6절) | 204. `member.credential_version`을 1 올리고 `password_change_required`를 FALSE, `temporary_password_expires_at`을 NULL로 한다. 커밋 뒤 이 요청의 세션에 새 값과 변경 필요 없음을 담고, 같은 회원의 다른 세션을 `SessionRegistry`로 만료한다. 만료가 실패해도 다른 세션은 값이 달라 다음 요청이 401 UNAUTHORIZED다. 이 요청의 세션은 그대로 둔다 | 현재 비밀번호 불일치는 400 INVALID_INPUT(field currentPassword), 새 비밀번호가 현재 비밀번호와 같음 400 INVALID_INPUT(field newPassword), PASSWORD_LOCKED(423. 같은 회원과 IP가 연속으로 틀림), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-03 |
 | DELETE | /api/members/me | 회원 | `password` | 204. 커밋 뒤 이 요청의 세션을 무효화하고 `JSESSIONID`·`XSRF-TOKEN` 쿠키를 지운다(로그아웃과 같다). 다른 세션은 `SessionRegistry`로 만료한다 | WITHDRAW_BLOCKED(MEM-05), 비밀번호 불일치 400 INVALID_INPUT(field password), INVALID_STATE(본인이 ACTIVE가 아님. 정지·탈퇴 처리와 경쟁한 요청), CONFLICT_RETRY(확인하는 사이 비밀번호가 바뀜), TOO_MANY_REQUESTS(429), SERVICE_UNAVAILABLE(503) | MEM-04, 05 |
 | GET | /api/members/me/grade-history | 회원 | `page, size` | 200 `PageResponse<GradeHistoryItem>` | | GRD-04 |
 | GET | /api/members/me/grade-progress | 회원 | | 200 `GradeProgress` (기준일은 오늘. 잠금 없는 읽기) | | GRD-09 |
 | GET | /api/members/{id}/profile | 회원 | | 200 `MemberProfile` | NOT_FOUND(없는 회원, ADMIN 회원) | GRD-07 |
 | GET | /api/members/{id}/reviews | 회원 | `page, size` | 200 `PageResponse<ReviewItem>` (받은 평가, 최신순) | NOT_FOUND(없는 회원, ADMIN 회원) | REV-01 |
 
-- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다.
-  1) 이메일 없음 또는 회원 상태가 WITHDRAWN → 401 UNAUTHORIZED. 실패 횟수와 잠금 시각은 바꾸지 않는다.
-  2) `login_locked_until` > 지금 → 423 LOGIN_LOCKED. 실패 횟수와 잠금 시각은 바꾸지 않는다.
-  3) 비밀번호 불일치 → `login_fail_count` +1. 설정값 횟수([ARCHITECTURE](ARCHITECTURE.md) "설정값")에 이르면 `login_locked_until`을 지금 + 잠금 시간으로 설정하고 횟수를 0으로 한다 → 401 UNAUTHORIZED.
-  4) 정지 → 403 ACCOUNT_SUSPENDED. 실패 횟수를 0으로 한다.
-  5) 성공 → 실패 횟수를 0으로 한다.
-- 잠금 시간이 지나면 실패 횟수 0에서 다시 센다(잠글 때 0으로 했으므로).
-- P2(MEM-09)를 구현하기 전에는 2)를 건너뛰고 3)의 횟수·잠금 갱신을 하지 않는다. 비밀번호 불일치는 401만 준다.
-- 3)~5)의 실패 횟수·잠금 갱신 방법(비밀번호 확인 뒤 트랜잭션의 잠금 읽기, 결과 값을 돌려주고 커밋 뒤 오류로 바꿈)은 [ARCHITECTURE](ARCHITECTURE.md) "인증"이다. 비밀번호는 트랜잭션 밖에서 확인한다. 첫 판정(잠금 없는 읽기)이 3)~5)이면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽고, 다시 읽은 값에 1)~5)를 같은 순서로 다시 적용해 그 결과로 갱신하고 응답한다. 비밀번호 일치 여부는 첫 판정의 결과를 그대로 쓴다. 그래서 다시 읽은 상태가 WITHDRAWN이면 갱신 없이 401 UNAUTHORIZED, 다시 읽은 `login_locked_until` > 지금이면 첫 판정이 성공이어도 갱신 없이 423 LOGIN_LOCKED다. 그다음 다시 읽은 비밀번호가 처음 읽은 것과 다르면 갱신 없이 409 CONFLICT_RETRY다. 그 밖에는 다시 읽은 횟수로 3)~5)를 적용한다. 비밀번호가 틀렸으면 첫 판정과 같은 3)의 401이고, 맞았으면 다시 읽은 상태로 4)(SUSPENDED, 403 ACCOUNT_SUSPENDED)와 5)(ACTIVE, 성공)를 가린다. 첫 판정이 1)·2)면 다시 읽지 않는다.
+- 로그인 판정 순서: 위에서부터 처음 맞는 줄로 응답한다. 401은 모두 같은 메시지다. 정규화한 이메일이 100자(`member.email` 길이)를 넘으면 1)부터 보지 않고 실패로 세지 않은 채 401 UNAUTHORIZED다. 실패 횟수는 정규화한 이메일과 클라이언트 IP의 짝마다 backend 메모리에서 따로 센다. 가입하지 않은 이메일도 같은 방식으로 센다.
+  1) 그 이메일과 IP가 잠금 중 → 423 LOGIN_LOCKED. 회원을 읽지 않고 비밀번호를 계산하지 않는다. 실패 횟수와 잠금 시각은 바꾸지 않는다.
+  2) 이메일 없음 또는 회원 상태가 WITHDRAWN → 실패 횟수 +1 → 401 UNAUTHORIZED. DB가 찾은 회원의 이메일이 요청 이메일과 글자 그대로 같지 않아도 이메일 없음으로 본다.
+  3) 비밀번호 불일치 → 실패 횟수 +1 → 401 UNAUTHORIZED.
+  4) 정지 → 403 ACCOUNT_SUSPENDED. 그 짝의 실패 횟수를 지운다.
+  5) `temporary_password_expires_at`이 지금보다 앞이거나 같음 → 403 TEMPORARY_PASSWORD_EXPIRED. 세션을 만들지 않는다. 그 짝의 실패 횟수를 지운다.
+  6) 성공 → 그 짝의 실패 횟수를 지운다.
+- 실패 횟수가 설정값 횟수([ARCHITECTURE](ARCHITECTURE.md) "설정값")에 이르면 그 짝을 지금 + 잠금 시간까지 잠근다. 잠금이 풀리면 0부터 다시 센다. 마지막 실패 뒤 잠금 시간 동안 실패가 없어도 0으로 돌아간다.
+- 다른 IP의 실패는 이 IP의 로그인을 막지 않는다. 가입하지 않은 이메일도 같은 횟수에서 잠기므로 423으로 가입 여부를 알 수 없다. 잠금 중에는 비밀번호를 계산하지 않아 맞는 비밀번호인지 알려 주지 않는다.
+- 비밀번호는 트랜잭션 밖에서 확인한다. 2)가 아니면 트랜잭션을 열어 `member`를 FOR UPDATE로 다시 읽는다([ARCHITECTURE](ARCHITECTURE.md) "인증"). 다시 읽은 상태가 WITHDRAWN이면 401 UNAUTHORIZED다. 다시 읽은 비밀번호가 처음 읽은 것과 다르면 409 CONFLICT_RETRY이고 실패로 세지 않는다. 그 밖에는 첫 판정의 비밀번호 일치 여부와 다시 읽은 행으로 3)~6)을 가린다.
+- 판정이 끝나면 실패 횟수를 기록한다. 그때 같은 이메일과 IP가 다른 요청으로 이미 잠겼으면 기록하지 않고 423 LOGIN_LOCKED다. 비밀번호가 맞았어도 같다.
+- 비밀번호 변경 강제: 세션의 `passwordChangeRequired`가 참이면 아래 허용 목록 밖의 요청이 공개 엔드포인트를 포함해 403 PASSWORD_CHANGE_REQUIRED다. 허용 목록은 `GET /api/auth/csrf`, `GET /actuator/health`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/members/me`, `PATCH /api/members/me/password`뿐이다. 임시 비밀번호는 발급 뒤 24시간 동안 쓸 수 있고, 만료는 로그인에서만 본다.
 - 탈퇴 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 비밀번호 불일치 400 INVALID_INPUT(field password) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY → MEM-05 위반 409 WITHDRAW_BLOCKED.
-- 비밀번호 변경 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY.
+- 비밀번호 변경 판정 순서: 본인 `member` 일반 SELECT → ACTIVE 아님 409 INVALID_STATE → 본인 회원 id와 IP의 짝이 잠금 중 423 PASSWORD_LOCKED → 현재 비밀번호 불일치 400 INVALID_INPUT(field currentPassword) → 새 비밀번호가 현재 비밀번호와 같음 400 INVALID_INPUT(field newPassword) → 본인 `member` FOR UPDATE → ACTIVE 아님 409 INVALID_STATE → 비밀번호가 처음 읽은 것과 다름 409 CONFLICT_RETRY.
 - 탈퇴(`DELETE /api/members/me`)의 처리와 그 뒤 지원 취소는 REQUIREMENTS MEM-04, E-15다.
 - 프로필·평가 조회 대상이 WITHDRAWN이면 200으로 주고 `name`은 `탈퇴회원`이다. 평가 목록의 `reviewerName`도 쓴 회원이 탈퇴했으면 `탈퇴회원`이다.
 - 프로필의 평균 평점, 완료 건수, 최근 90일 노쇼의 계산 기준은 REQUIREMENTS 3절 산정 기준이다(기준일은 오늘).
@@ -717,7 +724,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 - 등급 지정(`PUT.../grade`)과 등급 기준 API는 grade 패키지(`GradeAdminController`)가 처리한다. 응답은 `MemberAdminDetail`이다. 등급 지정은 `grade_history`(MANUAL)와 `member_history`(GRADE)를 함께 남긴다. 등급 재산정 배치는 `member_history`를 남기지 않는다.
 - 정지의 효과는 E-05, 탈퇴 처리의 조건과 효과는 MEM-05, E-12, E-15다.
 - 관리자 회원 등록(`POST /api/admin/members`)은 동의 필드를 받지 않고 두 동의 시각을 NULL로 둔다.
-- 임시 비밀번호 발급(`reset-password`): 서버가 임시 비밀번호를 만들어(형식은 [ARCHITECTURE](ARCHITECTURE.md) "설정값") BCrypt 해시로 `member.password`를 바꾸고 `login_fail_count`를 0, `login_locked_until`을 NULL로 한다. `member_history`에 PASSWORD_RESET을 남긴다(changes는 NULL). 평문은 이 응답 본문에만 담고 로그·이력·예외 메시지에 넣지 않는다. 커밋 뒤 대상 회원의 세션을 모두 `SessionRegistry`로 만료한다. 정지(SUSPENDED) 회원에게도 발급할 수 있다. 잠금은 다른 관리자 처리와 같다([ARCHITECTURE](ARCHITECTURE.md) "동시성"의 `lockMixed`). 같은 UPDATE로 `password_reset_requested_at`을 NULL로 한다(요청이 없던 회원도 같다). 다음 로그인에서 변경을 강제하지 않는다.
+- 임시 비밀번호 발급(`reset-password`): 서버가 임시 비밀번호를 만들어(형식은 [ARCHITECTURE](ARCHITECTURE.md) "설정값") BCrypt 해시로 `member.password`를 바꾸고 `credential_version`을 1 올린다. 커밋 뒤 그 회원의 로그인 실패와 비밀번호 변경 실패를 모든 IP에서 지운다. `member_history`에 PASSWORD_RESET을 남긴다(changes는 NULL). 평문은 이 응답 본문에만 담고 로그·이력·예외 메시지에 넣지 않는다. 커밋 뒤 대상 회원의 세션을 모두 `SessionRegistry`로 만료한다. 정지(SUSPENDED) 회원에게도 발급할 수 있다. 잠금은 다른 관리자 처리와 같다([ARCHITECTURE](ARCHITECTURE.md) "동시성"의 `lockMixed`). 같은 UPDATE로 `password_reset_requested_at`을 NULL로 한다(요청이 없던 회원도 같다). 같은 UPDATE로 `password_change_required`를 TRUE, `temporary_password_expires_at`을 지금 + 24시간으로 한다. 그 회원은 로그인 뒤 비밀번호를 바꿔야 다른 API를 쓸 수 있다.
 - 재설정 요청(`POST /api/auth/password-reset-request`): CSRF 토큰이 필요한 비로그인 요청이다(위 "인증"). 이메일을 정규화해 status ACTIVE 또는 SUSPENDED인 USER 한 행만 `password_reset_requested_at`을 지금 시각으로 UPDATE한다. 이미 있으면 덮어쓴다. 일치하는 행이 없으면(없는 이메일, ADMIN, 탈퇴 회원) 아무것도 바꾸지 않는다. 두 경우 모두 204다. 이메일로 찾은 회원 한 행을 FOR UPDATE로 잠그고 다시 읽은 값으로 대상인지 확인한 뒤 id로 UPDATE한다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금"). 메일을 보내지 않고 요청 수를 제한하지 않는다.
 - 요청 무시(`DELETE.../password-reset-request`): `lockMixed`(대상 FOR UPDATE, 관리자 FOR SHARE) 뒤 `password_reset_requested_at`이 NULL이면 409 INVALID_STATE다. 아니면 NULL로 바꾸고 `member_history`에 RESET_DISMISS와 reason을 남긴다(changes는 NULL). 없는 회원은 404, 사유가 없으면 400 INVALID_INPUT(field reason)이다.
 - 탈퇴 처리(`withdraw`, 본인 탈퇴 포함)는 비식별 처리와 같은 UPDATE에서 `password_reset_requested_at`을 NULL로 한다.

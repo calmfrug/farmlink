@@ -4,6 +4,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -171,9 +172,70 @@ class AdminBootstrapTest extends IntegrationTestBase {
         .andExpect(jsonPath("$.privacyAgreedAt").value(nullValue()));
   }
 
+  @Test
+  @DisplayName(
+      "비밀번호 변경을 강제하는 설정으로 만든 관리자는 첫 로그인에서 passwordChangeRequired가 true이고 관리자 API가 403 PASSWORD_CHANGE_REQUIRED이며 비밀번호를 바꾸면 200이다")
+  void forcedAdminMustChangePassword() throws Exception {
+    run("admin@farm.com", PASSWORD, true);
+
+    MockHttpSession session = login(true);
+    mockMvc
+        .perform(get("/api/admin/members").session(session))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+    mockMvc
+        .perform(get("/v3/api-docs").session(session))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.code").value("PASSWORD_CHANGE_REQUIRED"));
+
+    mockMvc
+        .perform(
+            withToken(patch("/api/members/me/password"))
+                .session(session)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    jsonMapper.writeValueAsString(
+                        Map.of("currentPassword", PASSWORD, "newPassword", "admin5678"))))
+        .andExpect(status().isNoContent());
+    mockMvc.perform(get("/api/admin/members").session(session)).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("비밀번호 변경을 강제하지 않는 설정으로 만든 관리자는 첫 로그인부터 관리자 API가 200이다")
+  void unforcedAdminUsesAdminApi() throws Exception {
+    run("admin@farm.com", PASSWORD, false);
+
+    MockHttpSession session = login(false);
+    mockMvc.perform(get("/api/admin/members").session(session)).andExpect(status().isOk());
+  }
+
+  private MockHttpSession login(boolean passwordChangeRequired) throws Exception {
+    return (MockHttpSession)
+        mockMvc
+            .perform(
+                withToken(post("/api/auth/login"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        jsonMapper.writeValueAsString(
+                            Map.of("email", "admin@farm.com", "password", PASSWORD))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.passwordChangeRequired").value(passwordChangeRequired))
+            .andReturn()
+            .getRequest()
+            .getSession(false);
+  }
+
   private void run(String email, String password) {
+    run(email, password, false);
+  }
+
+  private void run(String email, String password, boolean forcePasswordChange) {
     new AdminBootstrap(
-            mapper, passwordEncoder, validator, new AdminProperties(email, password), clock)
+            mapper,
+            passwordEncoder,
+            validator,
+            new AdminProperties(email, password, false, forcePasswordChange),
+            clock)
         .run(null);
   }
 

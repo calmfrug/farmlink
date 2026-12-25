@@ -112,12 +112,47 @@ class AdminBootstrapUnitTest {
     assertThat(inserted.getValue().getUpdatedAt()).isEqualTo(LocalDateTime.of(2026, 12, 1, 9, 0));
   }
 
+  @ParameterizedTest(name = "email={0}, password={1}")
+  @CsvSource(value = {"admin@farm.com,", ",admin1234", ",", "admin@farm.com,'  '"})
+  @DisplayName("관리자 없음과 필수 설정에서 ADMIN_EMAIL이나 ADMIN_PASSWORD가 없으면 예외로 실패하고 회원이 생기지 않는다")
+  void requiredValuesMissingFails(String email, String password) {
+    assertThatThrownBy(() -> run(new AdminProperties(email, password, true, false)))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessage("관리자 계정이 없어 ADMIN_EMAIL과 ADMIN_PASSWORD가 필요합니다.");
+    verify(mapper, never()).insert(any(Member.class));
+  }
+
+  @Test
+  @DisplayName("필수 설정이어도 ADMIN이 이미 있으면 ADMIN_EMAIL과 ADMIN_PASSWORD가 비어도 예외 없이 아무것도 하지 않는다")
+  void requiredButAdminExists() {
+    when(mapper.existsByMemberType(MemberType.ADMIN)).thenReturn(true);
+
+    assertThatCode(() -> run(new AdminProperties("", "", true, false))).doesNotThrowAnyException();
+    verify(mapper, never()).insert(any(Member.class));
+  }
+
+  @ParameterizedTest(name = "forcePasswordChange={0}")
+  @CsvSource({"true", "false"})
+  @DisplayName("만든 관리자의 비밀번호 변경 필요 표시는 force-password-change 설정값이다")
+  void insertsForcePasswordChange(boolean forcePasswordChange) {
+    run(new AdminProperties("admin@farm.com", "admin1234", false, forcePasswordChange));
+
+    ArgumentCaptor<Member> inserted = ArgumentCaptor.forClass(Member.class);
+    verify(mapper).insert(inserted.capture());
+    assertThat(inserted.getValue().isPasswordChangeRequired()).isEqualTo(forcePasswordChange);
+    assertThat(inserted.getValue().getTemporaryPasswordExpiresAt()).isNull();
+  }
+
   private void run(String email, String password) {
+    run(new AdminProperties(email, password, false, false));
+  }
+
+  private void run(AdminProperties properties) {
     new AdminBootstrap(
             mapper,
             new BCryptPasswordEncoder(4),
             Validation.buildDefaultValidatorFactory().getValidator(),
-            new AdminProperties(email, password),
+            properties,
             Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"), ZoneId.of("Asia/Seoul")))
         .run(null);
   }

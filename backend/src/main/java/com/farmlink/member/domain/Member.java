@@ -1,16 +1,20 @@
 package com.farmlink.member.domain;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 public class Member {
 
   public static final String WITHDRAWN_NAME = "탈퇴회원";
+  public static final Duration TEMPORARY_PASSWORD_VALIDITY = Duration.ofHours(24);
 
   private Long id;
   private String email;
   private String password;
   private int credentialVersion;
+  private boolean passwordChangeRequired;
+  private LocalDateTime temporaryPasswordExpiresAt;
   private String name;
   private String phone;
   private String regionCode;
@@ -60,11 +64,13 @@ public class Member {
     return "withdrawn_" + id + "@deleted.local";
   }
 
-  public static Member newAdmin(String email, String passwordHash, LocalDateTime now) {
+  public static Member newAdmin(
+      String email, String passwordHash, boolean passwordChangeRequired, LocalDateTime now) {
     Member member = new Member();
     member.email = email;
     member.password = passwordHash;
     member.name = "관리자";
+    member.passwordChangeRequired = passwordChangeRequired;
     member.memberType = MemberType.ADMIN;
     member.status = MemberStatus.ACTIVE;
     member.createdAt = now;
@@ -122,6 +128,14 @@ public class Member {
 
   public LocalDate getGradeLockedUntil() {
     return gradeLockedUntil;
+  }
+
+  public boolean isPasswordChangeRequired() {
+    return passwordChangeRequired;
+  }
+
+  public LocalDateTime getTemporaryPasswordExpiresAt() {
+    return temporaryPasswordExpiresAt;
   }
 
   public int getCredentialVersion() {

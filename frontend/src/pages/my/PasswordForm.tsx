@@ -30,12 +30,12 @@ function toRequest(values: PasswordValues): ChangePasswordRequest {
   return { currentPassword: values.currentPassword, newPassword: values.newPassword };
 }
 
-export function PasswordForm({ onDirtyChange }: { onDirtyChange: (dirty: boolean) => void }) {
+export function PasswordForm({ onDirtyChange }: { onDirtyChange?: (dirty: boolean) => void }) {
   const form = useForm(INITIAL, RULES, DEPENDENTS);
   const changePassword = useChangePassword();
   const toast = useToast();
   const dirty = Object.values(form.values).some((value) => value !== '');
-  useEffect(() => onDirtyChange(dirty), [dirty, onDirtyChange]);
+  useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
 
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();

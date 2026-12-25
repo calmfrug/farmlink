@@ -9,4 +9,6 @@ public sealed interface LoginResult {
   record Locked() implements LoginResult {}
 
   record Suspended() implements LoginResult {}
+
+  record PasswordExpired() implements LoginResult {}
 }

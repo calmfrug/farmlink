@@ -38,9 +38,11 @@ export function useUpdateMe() {
 }
 
 export function useChangePassword() {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: (body: ChangePasswordRequest) =>
       api<null>('/api/members/me/password', jsonRequest('PATCH', body)),
+    onSuccess: () => client.invalidateQueries({ queryKey: meQueryKey }),
   });
 }
 

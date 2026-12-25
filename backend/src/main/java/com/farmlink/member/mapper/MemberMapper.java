@@ -59,6 +59,7 @@ public interface MemberMapper {
   void resetPassword(
       @Param("id") Long id,
       @Param("password") String password,
+      @Param("expiresAt") LocalDateTime expiresAt,
       @Param("updatedAt") LocalDateTime updatedAt);
 
   void updateStatus(

@@ -22,11 +22,14 @@ public class MemberStatusFilter extends OncePerRequestFilter {
       PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, "/api/auth/login");
 
   private final MemberStatusReader memberStatusReader;
+  private final RequestMatcher passwordChangeAllowed;
   private final SecurityContextHolderStrategy contextHolder =
       SecurityContextHolder.getContextHolderStrategy();
 
-  public MemberStatusFilter(MemberStatusReader memberStatusReader) {
+  public MemberStatusFilter(
+      MemberStatusReader memberStatusReader, RequestMatcher passwordChangeAllowed) {
     this.memberStatusReader = memberStatusReader;
+    this.passwordChangeAllowed = passwordChangeAllowed;
   }
 
   @Override
@@ -34,9 +37,11 @@ public class MemberStatusFilter extends OncePerRequestFilter {
       HttpServletRequest request, HttpServletResponse response, FilterChain chain)
       throws ServletException, IOException {
     Authentication authentication = contextHolder.getContext().getAuthentication();
-    if (authentication != null
-        && authentication.getPrincipal() instanceof LoginMember member
-        && !memberStatusReader.isCurrent(member.id(), member.credentialVersion())) {
+    if (authentication == null || !(authentication.getPrincipal() instanceof LoginMember member)) {
+      chain.doFilter(request, response);
+      return;
+    }
+    if (!memberStatusReader.isCurrent(member.id(), member.credentialVersion())) {
       HttpSession session = request.getSession(false);
       if (session != null) {
         session.invalidate();
@@ -46,6 +51,9 @@ public class MemberStatusFilter extends OncePerRequestFilter {
         ApiSecurityHandlers.write(response, ErrorCode.UNAUTHORIZED);
         return;
       }
+    } else if (member.passwordChangeRequired() && !passwordChangeAllowed.matches(request)) {
+      ApiSecurityHandlers.write(response, ErrorCode.PASSWORD_CHANGE_REQUIRED);
+      return;
     }
     chain.doFilter(request, response);
   }

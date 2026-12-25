@@ -17,4 +17,5 @@ public record MemberMe(
     String gradeCode,
     String gradeName,
     LocalDate gradeLockedUntil,
-    OffsetDateTime createdAt) {}
+    OffsetDateTime createdAt,
+    boolean passwordChangeRequired) {}
