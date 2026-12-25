@@ -137,7 +137,7 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 지우는 묶음이 커밋하기 전에도 새 알림 INSERT, 목록과 안 읽은 수 조회, 남길 알림의 읽음 처리, 오래된 PENDING 발송 기록의 갱신은 잠금을 기다리지 않는다")
+      "[BAT-01] 지우는 묶음이 커밋하기 전에도 새 알림 INSERT, 목록과 안 읽은 수 조회, 남길 알림의 읽음 처리, 보관 기간 안의 PENDING 발송 기록의 갱신은 잠금을 기다리지 않는다")
   void purgeDoesNotBlockServiceWrites() throws Exception {
     long expired = notification(NOTIFICATION_EXPIRED);
     long kept = notification(NOTIFICATION_KEPT);

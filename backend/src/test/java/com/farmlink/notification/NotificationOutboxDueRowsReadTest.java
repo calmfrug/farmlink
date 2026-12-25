@@ -34,8 +34,9 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
       "com.farmlink.notification.mapper.NotificationOutboxMapper.findDuePending";
 
   private static final long NEW_LANE_LIMIT = 120L;
-  private static final long RETRY_LANE_LIMIT = 200L;
-  private static final long FIRST_BATCH_LIMIT = 200L;
+  private static final long RETRY_LANE_LIMIT = 80L;
+  private static final long FULL_BATCH_LIMIT = 120L;
+  private static final long SHORT_BATCH_LIMIT = 60L;
   private static final int BULK_ROWS = 17_000;
 
   @Autowired JdbcTemplate jdbc;
@@ -95,7 +96,8 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
   @MethodSource("bulkCases")
   @DisplayName("[NOT-04] 끝난 기록 17,000건 뒤에 대기 행 17,000건이 몰려도 첫 묶음 조회는 그 줄의 보낼 차례인 행만 돌려주고 상한까지만 읽는다")
   void firstBatchReadsWithinBoundWhenRowsPileUp(
-      String name, int bulkAttempts, Duration bulkDue, boolean retries) throws Exception {
+      String name, int bulkAttempts, Duration bulkDue, boolean retries, long rowsReadLimit)
+      throws Exception {
     long memberId =
         jdbc.queryForObject("SELECT id FROM member WHERE email LIKE 'due-read-%'", Long.class);
     jdbc.update("DELETE FROM notification_outbox");
@@ -112,7 +114,7 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
           .containsOnly(retries ? 1 : 0);
       assertThat(query.rowsRead(connection))
           .as(() -> query.explain(connection).toString())
-          .isBetween(1L, FIRST_BATCH_LIMIT);
+          .isBetween(1L, rowsReadLimit);
     }
   }
 
@@ -131,7 +133,7 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
       assertThat(query.rows(connection)).hasSize(50);
       assertThat(query.rowsRead(connection))
           .as(() -> query.explain(connection).toString())
-          .isBetween(1L, FIRST_BATCH_LIMIT);
+          .isBetween(1L, FULL_BATCH_LIMIT);
     }
   }
 
@@ -163,10 +165,12 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
 
   static Stream<Arguments> bulkCases() {
     return Stream.of(
-        Arguments.of("보낼 차례인 재시도가 쌓인 장애 중의 새 알림", 1, Duration.ofMinutes(-5), false),
-        Arguments.of("새 알림이 몰린 때의 재시도", 0, Duration.ZERO, true),
-        Arguments.of("새 알림이 몰린 때의 새 알림", 0, Duration.ZERO, false),
-        Arguments.of("9시를 기다리는 새 알림이 쌓인 새벽의 새 알림", 0, Duration.ofHours(8), false));
+        Arguments.of(
+            "보낼 차례인 재시도가 쌓인 장애 중의 새 알림", 1, Duration.ofMinutes(-5), false, SHORT_BATCH_LIMIT),
+        Arguments.of("새 알림이 몰린 때의 재시도", 0, Duration.ZERO, true, SHORT_BATCH_LIMIT),
+        Arguments.of("새 알림이 몰린 때의 새 알림", 0, Duration.ZERO, false, FULL_BATCH_LIMIT),
+        Arguments.of(
+            "9시를 기다리는 새 알림이 쌓인 새벽의 새 알림", 0, Duration.ofHours(8), false, SHORT_BATCH_LIMIT));
   }
 
   private void insertBulk(

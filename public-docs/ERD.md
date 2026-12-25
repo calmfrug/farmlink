@@ -642,7 +642,7 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | UNIQUE `(notification_id)` | 알림당 한 행 |
-| `(status, retrying, next_attempt_at)` | 발송기의 대기 행 읽기. `next_attempt_at`, `id` 순서로 읽는다 (V53) |
+| `(status, retrying, next_attempt_at)` | 발송기의 대기 행 읽기. `next_attempt_at`, `id` 순서로 읽는다 (V54) |
 | `(status, send_after, next_attempt_at)` | 관리자 요약(최근 7일) |
 | `(status, id)` | 관리자 목록·상태별 건수 |
 | `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 행을 오래된 순서로 고른다 (V51) |
