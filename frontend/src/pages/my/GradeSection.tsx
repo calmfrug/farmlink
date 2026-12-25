@@ -86,6 +86,10 @@ function GradeProgressArea() {
             <Text type="body" size="sm" color="secondary">
               등급은 매일 새벽에 다시 계산해요. 최근 1년 실적과 최근 90일 감점으로 정해요.
             </Text>
+            <Text type="body" size="sm" color="secondary">
+              완료는 함께 일한 회원 수로 세요. 가입한 지 7일이 안 된 회원과 한 일과 그 회원이 남긴
+              평가는 빼요.
+            </Text>
             {typeof lockedUntil === 'string' && lockedUntil >= todayKst() && (
               <Text type="body" size="sm" color="secondary">
                 {`관리자가 지정한 등급이라 ${lockedUntil}까지 바뀌지 않아요.`}

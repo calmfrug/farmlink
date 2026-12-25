@@ -229,6 +229,12 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
     for (int i = 0; i < 3; i++) {
       ApplicationFixture.insertFinished(jdbc, gradeJob, gradeMember, "COMPLETED", IN_TARGET);
     }
+    for (int i = 0; i < 2; i++) {
+      long otherPoster = MemberFixture.insertCounterpart(jdbc, "djf-deal" + i + "@farm.com");
+      long otherJob =
+          JobFixture.insert(jdbc, otherPoster, "CLOSED", CREATED_AT, List.of(TARGET.plusDays(30)));
+      ApplicationFixture.insertFinished(jdbc, otherJob, gradeMember, "COMPLETED", IN_TARGET);
+    }
 
     job("COMPLETED", List.of(TARGET), 5, 2);
     return new Targets(

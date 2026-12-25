@@ -51,6 +51,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class GradeService {
 
   private static final int RECENT_DAYS = 365;
+  private static final int SETTLED_MEMBER_DAYS = 7;
   private static final int PENALTY_DAYS = 90;
   private static final String LOCKED_UNTIL_MESSAGE = "만료일은 오늘 다음 날 이후로 고르세요.";
   private static final LocalDate DATE_MAX = PeriodRules.DATE_MAX;
@@ -145,7 +146,10 @@ public class GradeService {
       return List.of();
     }
     Map<Long, GradeStats> stats =
-        mapper.findStatsByIds(memberIds, targetDate, targetDate.minusDays(RECENT_DAYS - 1)).stream()
+        mapper
+            .findStatsByIds(
+                memberIds, targetDate, targetDate.minusDays(RECENT_DAYS - 1), SETTLED_MEMBER_DAYS)
+            .stream()
             .collect(Collectors.toMap(GradeMemberStats::memberId, GradeMemberStats::stats));
     Map<Long, GradeChangeResult> results = new TreeMap<>();
     memberIds.forEach(id -> results.put(id, GradeChangeResult.skipped(id)));
@@ -230,7 +234,8 @@ public class GradeService {
     MemberMe member = memberService.getMe(memberId);
     GradeStats stats =
         mapper
-            .findStatsByIds(List.of(memberId), today, today.minusDays(RECENT_DAYS - 1))
+            .findStatsByIds(
+                List.of(memberId), today, today.minusDays(RECENT_DAYS - 1), SETTLED_MEMBER_DAYS)
             .getFirst()
             .stats();
     List<GradePolicy> policies = mapper.findPoliciesHighestFirst();

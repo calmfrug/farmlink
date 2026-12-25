@@ -100,7 +100,15 @@ class BatchRowsReadTest extends IntegrationTestBase {
     assertReadsWithin(
         20_000,
         "grade.mapper.GradeMapper.findStatsByIds",
-        Map.of("memberIds", lastMembers(), "targetDate", target, "since", target.minusDays(364)));
+        Map.of(
+            "memberIds",
+            lastMembers(),
+            "targetDate",
+            target,
+            "since",
+            target.minusDays(364),
+            "settledDays",
+            7));
   }
 
   @Test
