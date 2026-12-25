@@ -5,6 +5,7 @@ export const meQueryKey = ['me'] as const;
 export const gradeProgressQueryKey = ['gradeProgress'] as const;
 export const csrfQueryKey = ['csrf'] as const;
 
+const CODES_KEY = 'codes';
 const KEPT_ON_SESSION_CHANGE = new Set<unknown>([meQueryKey[0], csrfQueryKey[0]]);
 
 export function isRetryable(error: unknown): boolean {
@@ -28,6 +29,13 @@ export const queryClient = createQueryClient();
 export function clearSession(client: QueryClient = queryClient): void {
   client.setQueryData(meQueryKey, null);
   client.clear();
+}
+
+export function resetGuestCache(client: QueryClient): void {
+  void client.resetQueries({
+    predicate: ({ queryKey }) =>
+      !KEPT_ON_SESSION_CHANGE.has(queryKey[0]) && queryKey[0] !== CODES_KEY,
+  });
 }
 
 export function clearCacheExceptMe(client: QueryClient): void {

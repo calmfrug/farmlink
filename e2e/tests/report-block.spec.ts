@@ -1,4 +1,4 @@
-import { ADMIN_EMAIL, ADMIN_PASSWORD, expect, test, toast } from './support';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, expect, pickOption, test, toast } from './support';
 
 const TITLE = '차단할 구인자 공고';
 const TARGET = '차단구인자';
@@ -15,12 +15,8 @@ test('[RPT-01][RPT-04][RPT-06] 신고 승인 뒤 상대 공고가 검색에서 �
     await worker.getByRole('link', { name: TITLE }).click();
     await worker.getByRole('button', { name: '신고하기' }).click();
     const dialog = worker.getByRole('dialog', { name: '신고하기' });
-    const reason = dialog.getByRole('combobox', { name: '사유 유형' });
-    await reason.press('Enter');
-    await expect(worker.getByRole('option', { name: '기타', exact: true })).toBeVisible();
-    await reason.press('End');
-    await reason.press('Enter');
-    await expect(reason).toHaveText('기타');
+    await pickOption(worker, '사유 유형', '기타');
+    await expect(dialog.getByRole('combobox', { name: '사유 유형' })).toHaveText('기타');
     await dialog.getByLabel('신고 내용').fill('E2E 신고 내용입니다.');
     await dialog.getByRole('button', { name: '신고하기' }).click();
     await expect(toast(worker, '신고를 접수했어요')).toBeVisible();

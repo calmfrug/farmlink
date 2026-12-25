@@ -1065,6 +1065,38 @@ describe('일자리 찾기 /jobs', () => {
     await waitFor(() => expect(searchParams().get('cropCode')).toBe('VEGETABLE'));
   });
 
+  it('[JOB-03] Given 검색어를 치고 [검색]을 누르지 않음, When 품목을 고름, Then 검색어도 함께 조건이 된다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/jobs');
+    await card(JOB.title);
+
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+    await toggleOption(user, '품목', '과수');
+
+    await waitFor(() => expect(searchParams().get('cropCode')).toBe('FRUIT'));
+    expect(searchParams().get('keyword')).toBe('사과');
+    await waitFor(() => expect(searchRequests(fetchMock).at(-1)?.get('keyword')).toBe('사과'));
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
+  });
+
+  it('[JOB-03] Given 검색어와 거꾸로 된 기간을 넣고 조건 영역을 접음, When 품목을 고름, Then 품목만 조건이 되고 입력은 남으며 영역이 펴져 기간 문구가 보인다', async () => {
+    const user = userEvent.setup();
+    enter('/jobs');
+    await card(JOB.title);
+    await openConditions(user);
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+    fireEvent.change(screen.getByLabelText('작업일 시작'), { target: { value: '2026-12-12' } });
+    fireEvent.change(screen.getByLabelText('작업일 종료'), { target: { value: '2026-12-10' } });
+    await openConditions(user);
+
+    await toggleOption(user, '품목', '과수');
+
+    await waitFor(() => expect(currentLocation()).toBe('/jobs?cropCode=FRUIT'));
+    expect(screen.getByText(RANGE_MESSAGE)).toBeVisible();
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
+    expect(screen.getByLabelText('작업일 시작')).toHaveValue('2026-12-12');
+  });
+
   it('[JOB-03] Given 지역 선택, When 두 지역을 고름, Then 선택 수가 보이고 URL regionCode에 둘 다 쓰인다', async () => {
     const user = userEvent.setup();
     enter('/jobs');

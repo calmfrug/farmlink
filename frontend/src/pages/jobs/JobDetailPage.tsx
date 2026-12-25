@@ -4,18 +4,18 @@ import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
 import { useCallback, useState, type ReactNode } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
-import { useApply, useCancelApplication } from '../../api/hooks/useApplications';
+import { useApply } from '../../api/hooks/useApplications';
 import { useJobDetail, type JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
 import { useAuth } from '../../auth/useAuth';
 import { AreaError } from '../../components/AreaError';
 import { QueryArea } from '../../components/QueryArea';
 import { Button, LinkButton } from '../../components/Button';
+import { CancelApplicationModal } from '../../components/CancelApplicationModal';
 import { DateSlotPicker } from '../../components/DateSlotPicker';
 import { ImpactTarget } from '../../components/ImpactTarget';
 import { SkeletonRows } from '../../components/Skeleton';
 import { Page } from '../../components/Page';
-import { Modal } from '../../components/Modal';
 import { todayKst } from '../../lib/date';
 import { errorView } from '../../lib/errors';
 import { useHitstop } from '../../lib/impact';
@@ -35,25 +35,6 @@ import { Lines } from '../../components/Lines';
 
 const GUEST_ADDRESS_NOTE = '로그인하면 자세한 주소와 지도를 볼 수 있어요.';
 const EDITABLE_STATUSES: readonly JobDetail['status'][] = ['OPEN'];
-
-function CancelModal({ applicationId, onClose }: { applicationId: number; onClose: () => void }) {
-  const cancel = useCancelApplication();
-  return (
-    <Modal
-      title="지원을 취소할까요?"
-      description="취소한 지원은 되돌릴 수 없어요."
-      cancelLabel="닫기"
-      closeDisabled={cancel.isPending}
-      onClose={onClose}
-      action={{
-        label: '지원 취소',
-        destructive: true,
-        pending: cancel.isPending,
-        onAction: () => cancel.mutate({ applicationId }, { onSettled: onClose }),
-      }}
-    />
-  );
-}
 
 function workDatesMessage(error: unknown): string | undefined {
   if (error === null) {
@@ -310,8 +291,10 @@ function JobDetailView({ job, me }: { job: JobDetail; me: Me | null }) {
       </JobInfo>
       <JobQuestions job={job} me={me} />
       {applyPanel.confirmingId !== null && (
-        <CancelModal
+        <CancelApplicationModal
           applicationId={applyPanel.confirmingId}
+          workDates={job.myApplication?.workDates ?? []}
+          description="취소한 지원은 되돌릴 수 없어요."
           onClose={() => applyPanel.setConfirmingId(null)}
         />
       )}

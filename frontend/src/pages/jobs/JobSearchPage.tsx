@@ -152,7 +152,7 @@ type FilterBarProps = {
   onToggle: () => void;
   onReveal: () => void;
   onSearch: (values: FilterValues) => void;
-  onCodes: (key: CodeKey, next: string[]) => void;
+  onCodes: (key: CodeKey, next: string[], values: FilterValues | null) => void;
   onRemoveChip: (chip: Chip) => void;
   onReset: () => void;
 };
@@ -290,6 +290,18 @@ function FilterBar({
     }
   }
 
+  function changeCodes(key: CodeKey, next: string[]): void {
+    const message = dateRangeRule(form.values.dateFrom, form.values.dateTo);
+    setRangeError(message);
+    if (message === null && Object.keys(validate(form.values, FILTER_RULES)).length === 0) {
+      onCodes(key, next, form.values);
+      return;
+    }
+    onReveal();
+    setFiltersOpen(true);
+    onCodes(key, next, null);
+  }
+
   const keywordInput = (
     <Input
       label="검색어"
@@ -324,19 +336,19 @@ function FilterBar({
           label={CODE_LABELS.cropCode}
           options={codes.cropCode.options}
           selected={selected.cropCode}
-          onChange={(next) => onCodes('cropCode', next)}
+          onChange={(next) => changeCodes('cropCode', next)}
         />
         <MultiChips
           label={CODE_LABELS.workTypeCode}
           options={codes.workTypeCode.options}
           selected={selected.workTypeCode}
-          onChange={(next) => onCodes('workTypeCode', next)}
+          onChange={(next) => changeCodes('workTypeCode', next)}
         />
         <MultiChips
           label={CODE_LABELS.regionCode}
           options={codes.regionCode.options}
           selected={selected.regionCode}
-          onChange={(next) => onCodes('regionCode', next)}
+          onChange={(next) => changeCodes('regionCode', next)}
         />
         <Button
           variant="secondary"
@@ -354,7 +366,7 @@ function FilterBar({
           label: CODE_LABELS[key],
           filter: codes[key],
           appliedCount: selected[key].length,
-          onClear: () => onCodes(key, []),
+          onClear: () => changeCodes(key, []),
         }))}
       />
     </VStack>
@@ -624,7 +636,14 @@ function JobSearch({ codes, isGuest }: { codes: CodeFilters; isGuest: boolean })
         onToggle={() => setOpen((current) => !current)}
         onReveal={() => setOpen(true)}
         onSearch={(values) => setSearch(changeFilters(search, queryChangesOf(values)))}
-        onCodes={(key, next) => setSearch(changeFilters(search, { [key]: next.join(',') }))}
+        onCodes={(key, next, values) =>
+          setSearch(
+            changeFilters(search, {
+              ...(values === null ? {} : queryChangesOf(values)),
+              [key]: next.join(','),
+            }),
+          )
+        }
         onRemoveChip={(chip) => setSearch(changeFilters(search, chip.changes))}
         onReset={() => {
           setOpen(false);

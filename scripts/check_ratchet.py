@@ -29,7 +29,7 @@ SUPPRESS = [
     (re.compile(r"\b(assumeTrue|assumeFalse|assumingThat)\s*\(|\bAssumptions\b"),
      "assume*: 조건부로 건너뛰지 말고 테스트가 항상 돌게 만든다"),
     (re.compile(r"@(Disabled|Enabled)(If|On)\w*"), "@DisabledIf·@EnabledIf 등: 조건부로 테스트를 끄지 않는다"),
-    (re.compile(r"\b(it|test|describe)\.(skip|only|todo)\b|\bx(it|describe|test)\s*\("),
+    (re.compile(r"\b(it|test|describe)\.(skip|only|todo|fixme|fail)\b|\bx(it|describe|test)\s*\("),
      "skip·only: 테스트를 끄거나 일부만 돌리지 않는다"),
 ]
 CONFIG_SUPPRESS = [

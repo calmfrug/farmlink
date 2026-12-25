@@ -70,6 +70,22 @@ describe('신고 모달', () => {
     expect(screen.getByRole('option', { name: '폭언' })).toBeVisible();
   });
 
+  it('[RPT-01] Given 사유 목록을 엶, When 항목 위에서 마우스를 누르는 중, Then 필수 오류가 없고 떼면 그 사유가 골라진다', async () => {
+    enter(reportApi());
+    const user = userEvent.setup();
+    const dialog = within(await screen.findByRole('dialog'));
+    const reason = await dialog.findByRole('combobox', { name: '사유 유형' });
+    await user.click(reason);
+    const option = await screen.findByRole('option', { name: '노쇼' });
+
+    await user.pointer({ keys: '[MouseLeft>]', target: option });
+    expect(reason).not.toHaveFocus();
+    expect(reason).not.toHaveAttribute('aria-invalid', 'true');
+
+    await user.pointer({ keys: '[/MouseLeft]', target: option });
+    expect(reason).toHaveTextContent('노쇼');
+  });
+
   it('[RPT-01] Given 신고를 쓰다 401, When 다른 대상과 같은 대상의 신고 모달을 차례로 엶, Then 같은 대상에서만 사유와 내용, 안내가 보인다', async () => {
     const user = userEvent.setup();
     const first = enterAsMember({ targetId: 12, jobPostId: 3 });

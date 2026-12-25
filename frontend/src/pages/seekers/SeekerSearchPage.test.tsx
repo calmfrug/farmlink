@@ -321,6 +321,34 @@ describe('작업자 찾기 /seekers', () => {
     });
   });
 
+  it('[SEK-02] Given 검색어를 치고 [검색]을 누르지 않음, When 지역을 고름, Then 검색어도 함께 조건이 된다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers');
+    await card(FIRST.title);
+
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+    await toggleOption(user, '지역', '경북');
+
+    await waitFor(() => expect(searchRequests(fetchMock).at(-1)?.get('regionCode')).toBe('47'));
+    expect(searchRequests(fetchMock).at(-1)?.get('keyword')).toBe('사과');
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
+  });
+
+  it('[SEK-02] Given 검색어와 음수 희망 일당을 넣음, When 지역을 고름, Then 지역만 조건이 되고 입력과 오류 문구가 남는다', async () => {
+    const user = userEvent.setup();
+    enter('/seekers');
+    await card(FIRST.title);
+
+    await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
+    await user.type(screen.getByLabelText('희망 일당'), '-1');
+    await toggleOption(user, '지역', '경북');
+
+    await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));
+    expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
+    expect(screen.getByLabelText('희망 일당')).toHaveValue('-1');
+    expect(screen.getByText('희망 일당은 0 이상으로 입력해 주세요.')).toBeVisible();
+  });
+
   it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 구직 글 목록이고 카드에 종류 글자 "구직 글"은 없다', async () => {
     enter('/seekers');
 

@@ -7,11 +7,6 @@ import { useMediaQuery } from '@astryxdesign/core/hooks';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
-  isAwaitingPoster,
-  useCancelApplication,
-  useCancelRemaining,
-} from '../../api/hooks/useApplications';
-import {
   useDispute,
   useMyApplications,
   useSchedules,
@@ -21,6 +16,7 @@ import {
 import { QueryArea } from '../../components/QueryArea';
 import { Badge } from '../../components/Badge';
 import { Button } from '../../components/Button';
+import { CancelApplicationModal } from '../../components/CancelApplicationModal';
 import { MobileDetail, MobileList, MobileListItem } from '../../components/MobileList';
 import { ReasonModal } from '../../components/ReasonModal';
 import { EmptyState } from '../../components/EmptyState';
@@ -30,7 +26,6 @@ import { ListBusy } from '../../components/ListBusy';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Table, Td } from '../../components/Table';
-import { Modal } from '../../components/Modal';
 import { formatDateTime, formatMonthDays, todayKst } from '../../lib/date';
 import { formatWon } from '../../lib/format';
 import { APPLICATION_STATUS, ATTENDANCE, CANCELED_BY } from '../../lib/labels';
@@ -62,66 +57,17 @@ const SCHEDULE_NOTICE =
 
 const ACCEPTED_CANCEL_NOTICE = '수락된 지원을 취소하면 노쇼 처리에 이의를 제기할 수 없어요.';
 
-const REMAINING_NOTICE =
-  '구인자가 지난 근무를 아직 처리하지 않아 지원 전체는 취소할 수 없어요. 오늘부터 남은 근무만 취소할 수 있어요. 취소한 날은 되돌릴 수 없어요.';
-
-function CancelRemainingModal({
-  applicationId,
-  onClose,
-}: {
-  applicationId: number;
-  onClose: () => void;
-}) {
-  const cancel = useCancelRemaining();
-  return (
-    <Modal
-      title="남은 날만 취소할까요?"
-      description={REMAINING_NOTICE}
-      cancelLabel="닫기"
-      closeDisabled={cancel.isPending}
-      onClose={onClose}
-      action={{
-        label: '남은 날 취소',
-        destructive: true,
-        pending: cancel.isPending,
-        onAction: () => cancel.mutate(applicationId, { onSettled: onClose }),
-      }}
-    />
-  );
-}
-
 function CancelModal({ item, onClose }: { item: ApplicationView; onClose: () => void }) {
-  const [blocked, setBlocked] = useState(false);
-  const canCancelRemaining = (error: unknown) =>
-    isAwaitingPoster(error) && (item.workDates ?? []).some((date) => date >= todayKst());
-  const cancel = useCancelApplication('action', canCancelRemaining);
-  if (blocked) {
-    return <CancelRemainingModal applicationId={item.id} onClose={onClose} />;
-  }
   return (
-    <Modal
-      title="지원을 취소할까요?"
+    <CancelApplicationModal
+      applicationId={item.id}
+      workDates={item.workDates ?? []}
       description={
         item.status === 'ACCEPTED'
           ? `취소한 지원은 되돌릴 수 없어요. ${ACCEPTED_CANCEL_NOTICE}`
           : '취소한 지원은 되돌릴 수 없어요.'
       }
-      cancelLabel="닫기"
-      closeDisabled={cancel.isPending}
       onClose={onClose}
-      action={{
-        label: '지원 취소',
-        destructive: true,
-        pending: cancel.isPending,
-        onAction: () =>
-          cancel.mutate(
-            { applicationId: item.id },
-            {
-              onSuccess: onClose,
-              onError: (error) => (canCancelRemaining(error) ? setBlocked(true) : onClose()),
-            },
-          ),
-      }}
     />
   );
 }

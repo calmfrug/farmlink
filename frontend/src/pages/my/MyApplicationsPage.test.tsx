@@ -712,7 +712,7 @@ describe('내 지원 /my/applications 출근 신고·노쇼 이의', () => {
     expect(await screen.findByText('출근을 신고했어요')).toBeVisible();
     expect(posts(sent)).toHaveLength(1);
     expect(posts(sent)[0]?.url).toBe('/api/schedules/701/check-in');
-    expect(posts(sent)[0]?.body).toBeUndefined();
+    expect(posts(sent)[0]?.body).toEqual({});
     await waitFor(() => expect(schedulesRequests(sent)).toBe(2));
     expect(queryAnyDialog()).not.toBeInTheDocument();
   });

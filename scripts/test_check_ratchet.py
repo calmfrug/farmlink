@@ -69,7 +69,8 @@ class RatchetTest(unittest.TestCase):
 
     def test_e2e_specs_are_checked(self):
         for text in ("test.only('흐름', async () => {});", "test.skip('흐름', async () => {});",
-                     "test.describe.only('흐름', () => {});"):
+                     "test.describe.only('흐름', () => {});", "test.fixme('흐름', async () => {});",
+                     "test.fail('흐름', async () => {});"):
             with self.subTest(text=text):
                 self.assertTrue(any("skip" in r for r in reasons("e2e/tests/core-flow.spec.ts", text)))
 
