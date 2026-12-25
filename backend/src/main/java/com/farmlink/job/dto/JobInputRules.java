@@ -5,6 +5,9 @@ import com.farmlink.common.validation.PeriodRules;
 public final class JobInputRules {
 
   public static final String REQUIRED = "필수 항목입니다. 값을 입력하거나 고르세요.";
+  public static final String REQUEST_KEY_HEADER = "Idempotency-Key";
+  public static final String REQUEST_KEY_PATTERN = "[A-Za-z0-9-]{1,64}";
+  public static final String REQUEST_KEY_MESSAGE = "요청 키 형식이 올바르지 않습니다. 화면을 새로 고친 뒤 다시 등록하세요.";
   public static final String TITLE_MESSAGE = "제목은 5~100자로 입력하세요.";
   public static final String ADDRESS_MESSAGE = "주소는 200자 이하로 입력하세요.";
   public static final String DESCRIPTION_MESSAGE = "설명은 2,000자 이하로 입력하세요.";

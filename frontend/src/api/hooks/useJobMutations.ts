@@ -47,8 +47,11 @@ export function uploadJobFile(jobId: number, file: File): Promise<unknown> {
 export function useCreateJob() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async (body: JobCreateRequest) =>
-      parseJobDetail(await api<JobDetailResponse>('/api/jobs', jsonRequest('POST', body))),
+    mutationFn: async ({ body, requestKey }: { body: JobCreateRequest; requestKey: string }) => {
+      const request = jsonRequest('POST', body);
+      const headers = { ...request.headers, 'Idempotency-Key': requestKey };
+      return parseJobDetail(await api<JobDetailResponse>('/api/jobs', { ...request, headers }));
+    },
     onSuccess: () => void invalidate([MINE_KEY]),
     onError: (error) => {
       if (refreshesData(error)) {

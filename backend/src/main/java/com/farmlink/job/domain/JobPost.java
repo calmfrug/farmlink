@@ -30,6 +30,7 @@ public class JobPost {
   private LocalDateTime updatedAt;
   private LocalDateTime blindedAt;
   private LocalDateTime blindClearedAt;
+  private String requestKey;
 
   public JobPost() {}
 
@@ -49,6 +50,7 @@ public class JobPost {
       String workDetail,
       LocalDate firstWorkDate,
       LocalDate lastWorkDate,
+      String requestKey,
       LocalDateTime now) {
     JobPost post = new JobPost();
     post.posterId = posterId;
@@ -66,6 +68,7 @@ public class JobPost {
     post.workDetail = workDetail;
     post.firstWorkDate = firstWorkDate;
     post.lastWorkDate = lastWorkDate;
+    post.requestKey = requestKey;
     post.status = JobStatus.OPEN;
     post.createdAt = now;
     post.updatedAt = now;
@@ -179,6 +182,10 @@ public class JobPost {
 
   public String getDescription() {
     return description;
+  }
+
+  public String getRequestKey() {
+    return requestKey;
   }
 
   public String getWorkDetail() {

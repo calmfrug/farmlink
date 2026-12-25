@@ -75,7 +75,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @DisplayName("[JOB-01] (E-08) 내일과 오늘 + 60일 작업일은 OPEN 공고가 만들어진다")
   void acceptsWindowBoundaries() {
     JobDetail created =
-        service.create(posterId, request(List.of(TODAY.plusDays(60), TODAY.plusDays(1))));
+        service.create(posterId, request(List.of(TODAY.plusDays(60), TODAY.plusDays(1))), null);
 
     assertThat(created.status().name()).isEqualTo("OPEN");
     assertThat(created.firstWorkDate()).isEqualTo(TODAY.plusDays(1));
@@ -86,7 +86,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] Clock 고정, 등록하면 createdAt과 job_post의 created_at, updated_at이 고정 시각이다")
   void recordsFixedTime() {
-    JobDetail created = service.create(posterId, request(List.of(TODAY.plusDays(2))));
+    JobDetail created = service.create(posterId, request(List.of(TODAY.plusDays(2))), null);
 
     assertThat(created.createdAt().toInstant()).isEqualTo(NOW);
     Map<String, Object> row =
@@ -122,7 +122,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
         };
     JobService crossingService = serviceWith(crossing);
 
-    JobDetail created = crossingService.create(posterId, request(List.of(TODAY.plusDays(1))));
+    JobDetail created = crossingService.create(posterId, request(List.of(TODAY.plusDays(1))), null);
 
     LocalDate createdDate =
         jdbc.queryForObject(
@@ -146,7 +146,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   @Test
   @DisplayName("[JOB-01] (E-08) 작업일 14개는 OPEN 공고가 만들어진다")
   void acceptsFourteenWorkDates() {
-    JobDetail created = service.create(posterId, request(days(14)));
+    JobDetail created = service.create(posterId, request(days(14)), null);
 
     assertThat(created.status().name()).isEqualTo("OPEN");
     assertThat(created.workDayCount()).isEqualTo(14);
@@ -164,7 +164,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   void rejectsInactivePoster() {
     jdbc.update("UPDATE member SET status = 'SUSPENDED' WHERE id = ?", posterId);
 
-    assertThatThrownBy(() -> service.create(posterId, request(List.of(TODAY.plusDays(2)))))
+    assertThatThrownBy(() -> service.create(posterId, request(List.of(TODAY.plusDays(2))), null))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -172,7 +172,7 @@ class JobCreateServiceTest extends IntegrationTestBase {
   }
 
   private void assertWorkDatesRejected(List<LocalDate> dates, String message) {
-    assertThatThrownBy(() -> service.create(posterId, request(dates)))
+    assertThatThrownBy(() -> service.create(posterId, request(dates), null))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> {

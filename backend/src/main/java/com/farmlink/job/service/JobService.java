@@ -71,6 +71,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.core.io.Resource;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -127,7 +128,21 @@ public class JobService {
   }
 
   @Transactional
-  public JobDetail create(Long posterId, JobCreateRequest request) {
+  public JobDetail create(Long posterId, JobCreateRequest request, String requestKey) {
+    if (requestKey != null) {
+      if (!requestKey.matches(JobInputRules.REQUEST_KEY_PATTERN)) {
+        throw new BusinessException(
+            ErrorCode.INVALID_INPUT,
+            ErrorCode.INVALID_INPUT.message(),
+            List.of(
+                new FieldError(
+                    JobInputRules.REQUEST_KEY_HEADER, JobInputRules.REQUEST_KEY_MESSAGE)));
+      }
+      Long existing = mapper.findIdByRequestKey(posterId, requestKey);
+      if (existing != null) {
+        return posterView(existing);
+      }
+    }
     LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
     List<LocalDate> workDates = validWorkDates(request.workDates(), now.toLocalDate());
     commonCodeService.requireActive("REGION", request.regionCode(), "regionCode");
@@ -155,11 +170,24 @@ public class JobService {
             request.workDetail(),
             workDates.get(0),
             workDates.get(workDates.size() - 1),
+            requestKey,
             now);
-    mapper.insert(post);
+    try {
+      mapper.insert(post);
+    } catch (DuplicateKeyException e) {
+      Long first = requestKey == null ? null : mapper.findIdByRequestKey(posterId, requestKey);
+      if (first == null) {
+        throw e;
+      }
+      return posterView(first);
+    }
     mapper.insertWorkDates(post.getId(), workDates);
+    return posterView(post.getId());
+  }
+
+  private JobDetail posterView(Long jobId) {
     return converter.toPosterView(
-        mapper.findDetailRow(post.getId(), today()), mapper.findDateSlots(post.getId()));
+        mapper.findDetailRow(jobId, today()), mapper.findDateSlots(jobId));
   }
 
   @Transactional(readOnly = true)

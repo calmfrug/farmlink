@@ -545,6 +545,131 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     create(body()).andExpect(status().isCreated());
   }
 
+  @Test
+  @DisplayName("[JOB-01] 같은 Idempotency-Key로 본문을 바꿔 다시 등록하면 201이고 처음 공고의 id와 제목을 돌려주며 공고가 늘지 않는다")
+  void sameRequestKeyReturnsFirstJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+
+    createWithKey(body("title", "배 수확 일손 구합니다"), "key-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(first))
+        .andExpect(jsonPath("$.title").value("사과 수확 일손 구합니다"));
+
+    assertThat(jobCount()).isEqualTo(1);
+    assertThat(jdbc.queryForObject("SELECT request_key FROM job_post", String.class))
+        .isEqualTo("key-1");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 다른 Idempotency-Key나 키 없는 등록은 새 공고를 만든다")
+  void otherRequestKeyCreatesNewJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+
+    long second = createdId(createWithKey(body(), "key-2").andExpect(status().isCreated()));
+    long third = createdId(create(body()).andExpect(status().isCreated()));
+
+    assertThat(List.of(first, second, third)).doesNotHaveDuplicates();
+    assertThat(jobCount()).isEqualTo(3);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 다른 회원이 같은 Idempotency-Key로 등록하면 자기 공고가 새로 생긴다")
+  void sameRequestKeyOfOtherMemberCreatesOwnJob() throws Exception {
+    long mine = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    long otherId = MemberFixture.insert(jdbc, passwordEncoder, "other@farm.com", "USER", "ACTIVE");
+    MockHttpSession other = login("other@farm.com");
+
+    String response =
+        mockMvc
+            .perform(
+                withToken(post("/api/jobs"))
+                    .session(other)
+                    .header("Idempotency-Key", "key-1")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body()))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.poster.id").value(otherId))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+
+    assertThat(((Number) com.jayway.jsonpath.JsonPath.read(response, "$.id")).longValue())
+        .isNotEqualTo(mine);
+    assertThat(jobCount()).isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 하루 한도에 이른 뒤에도 같은 Idempotency-Key로 다시 등록하면 429가 아니라 처음 공고를 201로 돌려준다")
+  void sameRequestKeyAtDailyLimitReturnsFirstJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    for (int i = 1; i < JobInputRules.JOBS_PER_DAY_MAX; i++) {
+      JobFixture.insert(jdbc, userId, "OPEN", today.atStartOfDay(), List.of(today.plusDays(3)));
+    }
+
+    createWithKey(body(), "key-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(first));
+
+    assertThat(jobCount()).isEqualTo(JobInputRules.JOBS_PER_DAY_MAX);
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 앞선 조회가 키를 못 찾고 INSERT가 같은 키에서 실패하면 그 키의 공고를 201로 돌려주고 공고가 늘지 않는다")
+  void duplicateInsertReturnsFirstJob() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    doReturn(null).doReturn(first).when(jobMapper).findIdByRequestKey(userId, "key-1");
+
+    createWithKey(body(), "key-1")
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.id").value(first));
+
+    assertThat(jobCount()).isEqualTo(1);
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {
+        "key 1",
+        "key_1",
+        "키",
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      })
+  @DisplayName("[JOB-01] Idempotency-Key가 영문자·숫자·- 1~64자가 아니면 400 INVALID_INPUT이고 공고가 생기지 않는다")
+  void invalidRequestKeyIsRejected(String key) throws Exception {
+    createWithKey(body(), key)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("Idempotency-Key"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUEST_KEY_MESSAGE));
+
+    assertThat(jobCount()).isZero();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] Idempotency-Key는 영문자·숫자·-로 된 64자까지 받는다")
+  void longestRequestKeyIsAccepted() throws Exception {
+    String key = "A-" + "9".repeat(62);
+
+    createWithKey(body(), key).andExpect(status().isCreated());
+
+    assertThat(jdbc.queryForObject("SELECT request_key FROM job_post", String.class))
+        .isEqualTo(key);
+  }
+
+  private ResultActions createWithKey(String body, String key) throws Exception {
+    return mockMvc.perform(
+        withToken(post("/api/jobs"))
+            .session(user)
+            .header("Idempotency-Key", key)
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(body));
+  }
+
+  private long createdId(ResultActions result) throws Exception {
+    String response = result.andReturn().getResponse().getContentAsString();
+    return ((Number) com.jayway.jsonpath.JsonPath.read(response, "$.id")).longValue();
+  }
+
   private ResultActions create(String body) throws Exception {
     return mockMvc.perform(
         withToken(post("/api/jobs"))

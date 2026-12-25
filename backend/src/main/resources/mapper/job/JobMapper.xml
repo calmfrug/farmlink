@@ -10,12 +10,16 @@
     INSERT INTO job_post
       (poster_id, title, region_code, crop_code, work_type_code, address, latitude, longitude,
        start_time, headcount, daily_wage, description, work_detail, first_work_date, last_work_date, status,
-       created_at, updated_at)
+       created_at, updated_at, request_key)
     VALUES
       (#{posterId}, #{title}, #{regionCode}, #{cropCode}, #{workTypeCode}, #{address},
        #{latitude}, #{longitude}, #{startTime}, #{headcount}, #{dailyWage}, #{description}, #{workDetail}, #{firstWorkDate},
-       #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt})
+       #{lastWorkDate}, #{status}, #{createdAt}, #{updatedAt}, #{requestKey})
   </insert>
+
+  <select id="findIdByRequestKey" resultType="long">
+    SELECT id FROM job_post WHERE poster_id = #{posterId} AND request_key = #{requestKey}
+  </select>
 
   <insert id="insertWorkDates">
     INSERT INTO job_post_date (job_post_id, work_date)

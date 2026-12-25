@@ -40,6 +40,7 @@ export function JobNewPage() {
   const [photos, setPhotos] = useState<PickedPhoto[]>([]);
   const [uploading, setUploading] = useState(false);
   const nextKey = useRef(0);
+  const [requestKey] = useState(() => crypto.randomUUID());
   const busy = create.isPending || uploading;
   const errors = photoErrors(
     photos.map((photo) => photo.file),
@@ -94,10 +95,13 @@ export function JobNewPage() {
     if (!form.validateForSubmit(element)) {
       return;
     }
-    create.mutate(createBody(form.values), {
-      onSuccess: (job) => void finish(job),
-      onError: (error) => form.showError(error, element),
-    });
+    create.mutate(
+      { body: createBody(form.values), requestKey },
+      {
+        onSuccess: (job) => void finish(job),
+        onError: (error) => form.showError(error, element),
+      },
+    );
   }
 
   return (
