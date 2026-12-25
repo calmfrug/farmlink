@@ -4,17 +4,23 @@ import static com.farmlink.support.MemberFixture.PASSWORD;
 import static com.farmlink.support.SecurityTestSupport.sameOrigin;
 import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.farmlink.admin.service.ExcelExportService;
+import com.farmlink.member.dto.AdminMemberSearchRequest;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SettlementFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -25,6 +31,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class AdminExcelCommitTest extends SpyBeansIntegrationTestBase {
 
@@ -32,6 +39,7 @@ class AdminExcelCommitTest extends SpyBeansIntegrationTestBase {
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
+  @Autowired ExcelExportService service;
 
   private MockHttpSession admin;
 
@@ -90,6 +98,36 @@ class AdminExcelCommitTest extends SpyBeansIntegrationTestBase {
     assertThat(row.get("action")).isEqualTo("SETTLEMENT_EXCEL");
     assertThat(((Number) row.get("admin_id")).longValue())
         .isEqualTo(memberId("excelcommit-admin@farm.com"));
+  }
+
+  @Test
+  @DisplayName("[PRV-03] 회원·정산 엑셀은 접근 기록을 커밋하고 트랜잭션을 끝낸 뒤 파일을 쓰며, 쓰다가 실패해도 기록은 남는다")
+  void writesFileAfterTransaction() {
+    long adminId = memberId("excelcommit-admin@farm.com");
+    LocalDate day = LocalDate.of(2031, 4, 1);
+    AdminMemberSearchRequest all = new AdminMemberSearchRequest(null, null, null, null, null);
+
+    assertThatThrownBy(() -> service.exportMembers(all, adminId, failingOutput()))
+        .hasMessage("transaction=false");
+    assertThatThrownBy(() -> service.exportSettlements(day, day, adminId, failingOutput()))
+        .hasMessage("transaction=false");
+
+    assertThat(
+            jdbc.queryForList(
+                "SELECT action FROM admin_access_log WHERE admin_id = ? ORDER BY id",
+                String.class,
+                adminId))
+        .containsExactly("MEMBER_EXCEL", "SETTLEMENT_EXCEL");
+  }
+
+  private static OutputStream failingOutput() {
+    return new OutputStream() {
+      @Override
+      public void write(int b) throws IOException {
+        throw new IOException(
+            "transaction=" + TransactionSynchronizationManager.isActualTransactionActive());
+      }
+    };
   }
 
   private void cleanRows() {

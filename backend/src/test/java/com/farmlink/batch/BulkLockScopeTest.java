@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.farmlink.application.domain.ApplicationStatus;
 import com.farmlink.application.domain.CanceledBy;
 import com.farmlink.application.domain.JobApplication;
+import com.farmlink.application.domain.PendingSchedule;
 import com.farmlink.application.mapper.ApplicationMapper;
 import com.farmlink.job.domain.JobPost;
 import com.farmlink.job.mapper.JobMapper;
@@ -259,6 +260,52 @@ class BulkLockScopeTest extends IntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[JOB-05] cancelAcceptedLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
+  void cancelAcceptedLockedIgnoresUnrelatedRows() throws SQLException {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids =
+        insertPosts(poster).stream()
+            .map(job -> ApplicationFixture.insert(jdbc, job, worker, "ACCEPTED"))
+            .toList();
+
+    assertUpdateIgnoresUnrelatedRows(
+        "job_application",
+        ids,
+        targets ->
+            assertThat(
+                    applicationMapper.cancelAcceptedLocked(targets, CanceledBy.POSTER, NOW, "사유"))
+                .isEqualTo(ROWS - 1));
+    assertThat(statusOf("job_application", ids.get(UNRELATED))).isEqualTo("ACCEPTED");
+  }
+
+  @Test
+  @DisplayName("[JOB-05] findPendingSchedulesForUpdate는 대상만 잠그고 잠긴 무관한 근무를 기다리지 않는다")
+  void pendingScheduleLockIgnoresUnrelatedRows() throws SQLException {
+    assertLocksOnlyTargets(
+        "work_schedule",
+        insertPendingSchedules(),
+        targets ->
+            applicationMapper.findPendingSchedulesForUpdate(targets).stream()
+                .map(PendingSchedule::id)
+                .toList());
+  }
+
+  @Test
+  @DisplayName("[JOB-05] deletePendingByIds는 대상만 지우고 잠긴 무관한 근무를 기다리지 않으며 PENDING이 아닌 근무는 지우지 않는다")
+  void deletePendingByIdsIgnoresUnrelatedRows() throws SQLException {
+    List<Long> ids = insertPendingSchedules();
+    jdbc.update("UPDATE work_schedule SET attendance = 'ATTENDED' WHERE id = ?", ids.get(0));
+
+    assertUpdateIgnoresUnrelatedRows(
+        "work_schedule",
+        ids,
+        targets -> assertThat(applicationMapper.deletePendingByIds(targets)).isEqualTo(ROWS - 2));
+    assertThat(jdbc.queryForList("SELECT id FROM work_schedule ORDER BY id", Long.class))
+        .containsExactly(ids.get(0), ids.get(UNRELATED));
+  }
+
+  @Test
   @DisplayName("[BAT-01] closeLocked는 대상만 바꾸고 잠긴 무관한 행을 기다리지 않는다")
   void closeLockedIgnoresUnrelatedRows() throws SQLException {
     List<Long> ids = insertPosts(member("bls-poster@farm.com"));
@@ -379,6 +426,20 @@ class BulkLockScopeTest extends IntegrationTestBase {
     List<Long> ids = new ArrayList<>();
     for (int i = 0; i < ROWS; i++) {
       ids.add(JobFixture.insert(jdbc, poster, status));
+    }
+    return ids;
+  }
+
+  private List<Long> insertPendingSchedules() {
+    long poster = member("bls-poster@farm.com");
+    long worker = member("bls-worker@farm.com");
+    List<Long> ids = new ArrayList<>();
+    List<Long> jobs = insertPosts(poster);
+    for (int i = 0; i < ROWS; i++) {
+      long application = ApplicationFixture.insert(jdbc, jobs.get(i), worker, "ACCEPTED");
+      LocalDate date = LocalDate.of(2031, 1, 1).plusDays(i);
+      WorkScheduleFixture.pending(jdbc, application, worker, date);
+      ids.add(WorkScheduleFixture.idOf(jdbc, application, date));
     }
     return ids;
   }

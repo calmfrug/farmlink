@@ -63,8 +63,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -598,7 +601,17 @@ public class JobService {
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void decreaseAccepted(JobPost job, Collection<LocalDate> dates, LocalDate today) {
-    mapper.addAccepted(job.getId(), dates, -1);
+    decreaseAcceptedByDate(
+        job, dates.stream().collect(Collectors.toMap(Function.identity(), date -> 1L)), today);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void decreaseAcceptedByDate(
+      JobPost job, Map<LocalDate, Long> countByDate, LocalDate today) {
+    Map<Long, List<LocalDate>> datesByCount =
+        countByDate.keySet().stream().sorted().collect(Collectors.groupingBy(countByDate::get));
+    datesByCount.forEach(
+        (count, dates) -> mapper.addAccepted(job.getId(), dates, -count.intValue()));
     if (job.getStatus() == JobStatus.CLOSED && today.isBefore(job.getFirstWorkDate())) {
       LocalDateTime now = LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS);
       mapper.updateStatus(job.getId(), JobStatus.OPEN, now);

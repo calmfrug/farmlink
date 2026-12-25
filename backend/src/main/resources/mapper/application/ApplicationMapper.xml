@@ -227,6 +227,15 @@
       AND status = 'APPLIED'
   </update>
 
+  <update id="cancelAcceptedLocked">
+    UPDATE job_application FORCE INDEX (PRIMARY)
+    SET status = 'CANCELED', canceled_by = #{canceledBy}, canceled_at = #{canceledAt},
+        cancel_reason = #{reason}
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND status = 'ACCEPTED'
+  </update>
+
   <update id="reject">
     UPDATE job_application
     SET status = 'REJECTED', decided_at = #{decidedAt}, reject_reason = #{reason}
@@ -277,6 +286,23 @@
     ORDER BY id
     FOR UPDATE
   </select>
+
+  <select id="findPendingSchedulesForUpdate"
+          resultType="com.farmlink.application.domain.PendingSchedule">
+    SELECT id, work_date, checkin_type FROM work_schedule FORCE INDEX (PRIMARY)
+    WHERE id IN
+      <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+      AND attendance = 'PENDING'
+    ORDER BY id
+    FOR UPDATE
+  </select>
+
+  <delete id="deletePendingByIds">
+    DELETE s
+    FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+    STRAIGHT_JOIN work_schedule s ON s.id = t.id
+    WHERE s.attendance = 'PENDING'
+  </delete>
 
   <update id="attendLocked">
     UPDATE work_schedule FORCE INDEX (PRIMARY)

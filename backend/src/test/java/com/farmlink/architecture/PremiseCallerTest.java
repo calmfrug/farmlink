@@ -33,6 +33,11 @@ class PremiseCallerTest {
               Set.of(APP),
               "decreaseAccepted는 job_post 잠금 안에서만"),
           new Premise(
+              "com.farmlink.job.service.JobService",
+              "decreaseAcceptedByDate",
+              Set.of(APP),
+              "decreaseAcceptedByDate는 job_post 잠금 안에서만"),
+          new Premise(
               "com.farmlink.settlement.service.SettlementService",
               "createFor",
               Set.of(APP),
