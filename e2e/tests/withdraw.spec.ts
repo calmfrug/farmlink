@@ -20,7 +20,7 @@ test('[MEM-05] 탈퇴 차단 조건', async ({ page }) => {
 
   await test.step('조건이 없는 새 회원은 탈퇴한다', async () => {
     const email = `e2e-withdraw-${uniqueSuffix()}@example.com`;
-    await signup(page, email, '탈퇴회원');
+    await signup(page, email, '탈퇴할회원');
     await login(page, email, SEED_PASSWORD);
     await page.goto('/my');
     await page.getByRole('button', { name: '탈퇴', exact: true }).click();

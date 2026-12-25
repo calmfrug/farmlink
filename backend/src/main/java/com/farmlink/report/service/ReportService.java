@@ -58,6 +58,7 @@ public class ReportService {
 
   private static final String REPORT_REASON = "REPORT_REASON";
   private static final int POST_BLIND_REPORT_COUNT = 3;
+  private static final int TRUSTED_REPORTER_MEMBER_DAYS = 7;
 
   private final ReportMapper mapper;
   private final BlockMapper blockMapper;
@@ -122,8 +123,9 @@ public class ReportService {
     JobPost job = jobId == null ? null : lockJob(jobId, postReport);
     List<MemberLock> locks = memberService.lockForShare(List.of(reporterId, targetId), reporterId);
     requireReportable(reporterId, targetId, typeOf(targetId, locks));
+    SeekerPost seekerPost = null;
     if (seekerPostId != null) {
-      requireViewableSeekerPost(seekerPostId, reporterId, targetId, locks);
+      seekerPost = requireViewableSeekerPost(seekerPostId, reporterId, targetId, locks);
     } else if (request.applicationId() == null
         && job != null
         && job.getPosterId().equals(targetId)) {
@@ -151,11 +153,16 @@ public class ReportService {
     } catch (DuplicateKeyException e) {
       throw new BusinessException(ErrorCode.DUPLICATE);
     }
-    if (postReport && mapper.countReceivedPostReports(jobId, targetId) >= POST_BLIND_REPORT_COUNT) {
+    LocalDateTime joinedBefore = now.minusDays(TRUSTED_REPORTER_MEMBER_DAYS);
+    if (postReport
+        && mapper.countBlindingPostReports(jobId, targetId, job.getBlindClearedAt(), joinedBefore)
+            >= POST_BLIND_REPORT_COUNT) {
       jobService.blind(jobId, now);
     }
-    if (seekerPostId != null
-        && mapper.countReceivedSeekerPostReports(seekerPostId) >= POST_BLIND_REPORT_COUNT) {
+    if (seekerPost != null
+        && mapper.countBlindingSeekerPostReports(
+                seekerPostId, seekerPost.getBlindClearedAt(), joinedBefore)
+            >= POST_BLIND_REPORT_COUNT) {
       seekerPostService.blind(seekerPostId, now);
     }
     return toItem(mapper.findRowById(report.getId()));
@@ -351,7 +358,7 @@ public class ReportService {
     }
   }
 
-  private void requireViewableSeekerPost(
+  private SeekerPost requireViewableSeekerPost(
       Long seekerPostId, Long reporterId, Long authorId, List<MemberLock> locks) {
     SeekerPost post = lockSeekerPost(seekerPostId);
     boolean blocked =
@@ -363,6 +370,7 @@ public class ReportService {
         || statusOf(authorId, locks) != MemberStatus.ACTIVE) {
       throw invalid("seekerPostId");
     }
+    return post;
   }
 
   private SeekerPost lockSeekerPost(Long seekerPostId) {

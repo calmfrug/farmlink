@@ -28,6 +28,7 @@ public record SignupRequest(
             min = MemberInputRules.NAME_MIN,
             max = MemberInputRules.NAME_MAX,
             message = MemberInputRules.NAME_MESSAGE)
+        @NotReservedName
         String name,
     @NotBlank(message = REQUIRED)
         @Pattern(regexp = MemberInputRules.PHONE_REGEX, message = MemberInputRules.PHONE_MESSAGE)

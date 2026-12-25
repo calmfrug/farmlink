@@ -21,6 +21,8 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -245,6 +247,29 @@ class AdminMemberUpdateApiTest extends IntegrationTestBase {
           .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("reason")))
           .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(REASON_MESSAGE)));
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"관리자", "탈퇴회원"})
+  @DisplayName(
+      "[MEM-06] 관리자가 회원 이름을 관리자나 탈퇴회원으로 바꾸면 400 INVALID_INPUT(name, 금지 이름 문구)이고 이름과 이력이 그대로다")
+  void reservedName(String name) throws Exception {
+    String before =
+        jdbc.queryForObject("SELECT name FROM member WHERE id = ?", String.class, userId);
+
+    patch(userId, "{\"name\":\"" + name + "\",\"reason\":\"" + REASON + "\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("name")))
+        .andExpect(
+            jsonPath("$.fieldErrors[*].message").value(contains("이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.")));
+
+    assertThat(jdbc.queryForObject("SELECT name FROM member WHERE id = ?", String.class, userId))
+        .isEqualTo(before);
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM member_history WHERE member_id = ?", Integer.class, userId))
+        .isZero();
   }
 
   @Test

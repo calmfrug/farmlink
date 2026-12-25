@@ -20,10 +20,16 @@ public interface ReportMapper {
 
   MemberType findMemberType(@Param("memberId") Long memberId);
 
-  int countReceivedPostReports(
-      @Param("jobPostId") Long jobPostId, @Param("targetId") Long targetId);
+  int countBlindingPostReports(
+      @Param("jobPostId") Long jobPostId,
+      @Param("targetId") Long targetId,
+      @Param("clearedAt") LocalDateTime clearedAt,
+      @Param("joinedBefore") LocalDateTime joinedBefore);
 
-  int countReceivedSeekerPostReports(@Param("seekerPostId") Long seekerPostId);
+  int countBlindingSeekerPostReports(
+      @Param("seekerPostId") Long seekerPostId,
+      @Param("clearedAt") LocalDateTime clearedAt,
+      @Param("joinedBefore") LocalDateTime joinedBefore);
 
   Long findJobPosterId(@Param("jobPostId") Long jobPostId);
 

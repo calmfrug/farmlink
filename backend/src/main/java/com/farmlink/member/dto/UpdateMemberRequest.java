@@ -44,6 +44,8 @@ public record UpdateMemberRequest(
       int length = name.value().length();
       if (length < MemberInputRules.NAME_MIN || length > MemberInputRules.NAME_MAX) {
         errors.add(new FieldError("name", MemberInputRules.NAME_MESSAGE));
+      } else if (MemberInputRules.isReservedName(name.value())) {
+        errors.add(new FieldError("name", MemberInputRules.RESERVED_NAME_MESSAGE));
       }
     }
     if (phone.isValue() && !PHONE.matcher(phone.value()).matches()) {
