@@ -68,7 +68,7 @@ class AuthLoginLockServiceTest {
         .isEqualTo(new LoginResult.Locked());
 
     verify(mapper, never()).findByEmail(any());
-    verify(encoder, never()).matches(anyString(), eq("hash"));
+    verify(encoder, never()).matches(any(), any());
   }
 
   @Test
@@ -140,6 +140,7 @@ class AuthLoginLockServiceTest {
   private static Member member(MemberStatus status) {
     Member member = new Member();
     ReflectionTestUtils.setField(member, "id", ID);
+    ReflectionTestUtils.setField(member, "email", EMAIL);
     ReflectionTestUtils.setField(member, "password", "hash");
     ReflectionTestUtils.setField(member, "status", status);
     return member;

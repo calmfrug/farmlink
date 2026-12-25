@@ -4,6 +4,7 @@ import com.farmlink.member.domain.Member;
 import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.dto.LoginRequest;
 import com.farmlink.member.dto.LoginResult;
+import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.mapper.MemberMapper;
 import com.farmlink.member.service.PasswordAttemptLimiter.Kind;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,9 @@ public class AuthService {
   }
 
   public LoginResult login(LoginRequest request, String clientIp) {
+    if (request.email().length() > MemberInputRules.EMAIL_MAX) {
+      return mismatch(request);
+    }
     if (limiter.isLocked(Kind.LOGIN, request.email(), clientIp)) {
       return new LoginResult.Locked();
     }
@@ -43,11 +47,17 @@ public class AuthService {
 
   private LoginResult check(LoginRequest request) {
     Member member = mapper.findByEmail(request.email());
-    if (member == null || member.getStatus() == MemberStatus.WITHDRAWN) {
-      passwordHasher.matches(request.password(), timingEqualizerHash);
-      return new LoginResult.BadCredentials();
+    if (member == null
+        || member.getStatus() == MemberStatus.WITHDRAWN
+        || !member.getEmail().equals(request.email())) {
+      return mismatch(request);
     }
     boolean passwordMatches = passwordHasher.matches(request.password(), member.getPassword());
     return loginAttemptService.settle(member, passwordMatches);
+  }
+
+  private LoginResult mismatch(LoginRequest request) {
+    passwordHasher.matches(request.password(), timingEqualizerHash);
+    return new LoginResult.BadCredentials();
   }
 }

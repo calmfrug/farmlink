@@ -86,11 +86,8 @@ public class MemberAdminService {
       AdminMemberSearchRequest request, PageRequest page) {
     Keywords keywords = Keywords.of(request);
     List<MemberAdminDetail> content =
-        mapper
-            .search(request, keywords.name(), keywords.email(), page.size(), page.offset())
-            .stream()
-            .map(member -> toDetail(member, null, true))
-            .toList();
+        toDetails(
+            mapper.search(request, keywords.name(), keywords.email(), page.size(), page.offset()));
     return PageResponse.of(
         content, page, () -> mapper.countSearch(request, keywords.name(), keywords.email()));
   }
@@ -98,8 +95,14 @@ public class MemberAdminService {
   @Transactional(readOnly = true)
   public List<MemberAdminDetail> searchAll(AdminMemberSearchRequest request, int limit) {
     Keywords keywords = Keywords.of(request);
-    return mapper.search(request, keywords.name(), keywords.email(), limit, 0).stream()
-        .map(member -> toDetail(member, null, true))
+    return toDetails(mapper.search(request, keywords.name(), keywords.email(), limit, 0));
+  }
+
+  private List<MemberAdminDetail> toDetails(List<Member> members) {
+    Map<String, PasswordAttemptLimiter.LockStatus> loginLocks =
+        attemptLimiter.loginStatuses(members.stream().map(Member::getEmail).toList());
+    return members.stream()
+        .map(member -> toDetail(member, null, true, loginLocks.get(member.getEmail())))
         .toList();
   }
 
@@ -346,8 +349,15 @@ public class MemberAdminService {
   }
 
   private MemberAdminDetail toDetail(Member member, MemberActivity activity, boolean maskPhone) {
+    return toDetail(member, activity, maskPhone, attemptLimiter.loginStatus(member.getEmail()));
+  }
+
+  private MemberAdminDetail toDetail(
+      Member member,
+      MemberActivity activity,
+      boolean maskPhone,
+      PasswordAttemptLimiter.LockStatus loginLock) {
     MemberMe me = memberService.toMemberMe(member);
-    PasswordAttemptLimiter.LockStatus loginLock = attemptLimiter.loginStatus(member.getEmail());
     if (maskPhone) {
       me =
           new MemberMe(

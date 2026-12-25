@@ -6,6 +6,7 @@ import java.util.Set;
 public final class MemberInputRules {
 
   public static final String NAME_MESSAGE = "이름은 2~20자로 입력하세요.";
+  public static final int EMAIL_MAX = 100;
   public static final int NAME_MIN = 2;
   public static final int NAME_MAX = 20;
   public static final String RESERVED_NAME_MESSAGE = "이 이름은 쓸 수 없습니다. 다른 이름을 입력하세요.";

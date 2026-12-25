@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.member.service.PasswordAttemptLimiter;
+import com.farmlink.member.service.PasswordAttemptLimiter.LockStatus;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.PasswordAttempts;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -109,6 +110,28 @@ class LoginLockApiTest extends SpyBeansIntegrationTestBase {
     failTimes(EMAIL, IP, MAX_FAILURES - 1);
 
     login(EMAIL, PASSWORD, IP).andExpect(status().isOk());
+  }
+
+  @Test
+  @DisplayName("[MEM-09] 잠긴 이메일에 DB 비교가 건너뛰는 제어 문자를 끼워 올바른 비밀번호로 로그인해도 200이 아니다")
+  void ignorableCharacterDoesNotBypassLock() throws Exception {
+    MemberFixture.insert(jdbc, passwordEncoder, EMAIL, "USER", "ACTIVE");
+    failTimes(EMAIL, IP, MAX_FAILURES);
+    String disguised = "login\\u0001lock@farm.com";
+
+    login(disguised, PASSWORD, IP).andExpect(status().isUnauthorized());
+
+    attemptLimiter.clear(disguised.replace("\\u0001", "\u0001"), null);
+  }
+
+  @Test
+  @DisplayName("[MEM-09] 가입할 수 없는 길이의 이메일로 실패한 로그인은 실패 계수에 남기지 않는다")
+  void overlongEmailIsNotCounted() throws Exception {
+    String overlong = "a".repeat(200) + "@farm.com";
+
+    login(overlong, "wrong1234", IP).andExpect(status().isUnauthorized());
+
+    assertThat(attemptLimiter.loginStatus(overlong)).isEqualTo(new LockStatus(0, null));
   }
 
   @Test

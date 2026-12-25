@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
 public record SignupRequest(
     @NotBlank(message = REQUIRED)
         @Email(message = MemberInputRules.EMAIL_MESSAGE)
-        @Size(max = 100, message = MemberInputRules.EMAIL_MESSAGE)
+        @Size(max = MemberInputRules.EMAIL_MAX, message = MemberInputRules.EMAIL_MESSAGE)
         @Pattern(
             regexp = MemberInputRules.EMAIL_PRINTABLE_ASCII_NOT_WITHDRAWN_DOMAIN_REGEX,
             message = MemberInputRules.EMAIL_MESSAGE)

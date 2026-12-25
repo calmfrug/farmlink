@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.ProtectedProbe;
@@ -50,11 +51,15 @@ class LoginApiTest extends IntegrationTestBase {
   @Autowired PasswordEncoder passwordEncoder;
   @Autowired SessionRegistry sessionRegistry;
   @Autowired Environment environment;
+  @Autowired PasswordAttemptLimiter attemptLimiter;
 
   @AfterEach
   void cleanUp() {
     jdbc.update("DELETE FROM member WHERE email IN (?, ?)", EMAIL, "admin@farm.com");
     jdbc.update("DELETE FROM member WHERE email LIKE 'withdrawn-%@deleted.invalid'");
+    for (String email : new String[] {EMAIL, "admin@farm.com", "nobody@farm.com"}) {
+      attemptLimiter.clear(email, null);
+    }
   }
 
   @Test

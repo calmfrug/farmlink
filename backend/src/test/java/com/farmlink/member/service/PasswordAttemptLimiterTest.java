@@ -12,6 +12,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -124,6 +131,52 @@ class PasswordAttemptLimiterTest {
     limiter.record(Kind.LOGIN, EMAIL, "10.0.0.4", false);
 
     assertThat(limiter.loginStatus(EMAIL)).isEqualTo(new LockStatus(2, START_KST.plusMinutes(13)));
+  }
+
+  @Test
+  @DisplayName("[MEM-06] loginStatuses는 이메일마다 실패 수와 잠금 해제 시각을 주고 실패가 없는 이메일은 0과 null이다")
+  void loginStatusesPerEmail() {
+    fail(2);
+    for (int i = 0; i < PasswordAttempts.MAX_FAILURES; i++) {
+      limiter.record(Kind.LOGIN, "b@farm.com", IP, false);
+    }
+
+    assertThat(limiter.loginStatuses(List.of(EMAIL, "b@farm.com", "c@farm.com")))
+        .containsExactlyInAnyOrderEntriesOf(
+            Map.of(
+                EMAIL,
+                new LockStatus(2, null),
+                "b@farm.com",
+                new LockStatus(0, START_KST.plusMinutes(10)),
+                "c@farm.com",
+                new LockStatus(0, null)));
+  }
+
+  @Test
+  @DisplayName("[MEM-09] 새 키로 실패 20건을 동시에 기록하면 설정값 횟수만큼만 기록되고 나머지는 잠금으로 거절된다")
+  void concurrentRecordsLockOnce() throws Exception {
+    int threads = 20;
+    CountDownLatch start = new CountDownLatch(1);
+    List<Future<Boolean>> futures = new ArrayList<>();
+    try (ExecutorService executor = Executors.newFixedThreadPool(threads)) {
+      for (int i = 0; i < threads; i++) {
+        futures.add(
+            executor.submit(() -> {
+              start.await();
+              return limiter.record(Kind.LOGIN, "race@farm.com", IP, false);
+            }));
+      }
+      start.countDown();
+      int recorded = 0;
+      for (Future<Boolean> future : futures) {
+        recorded += future.get() ? 1 : 0;
+      }
+
+      assertThat(recorded).isEqualTo(PasswordAttempts.MAX_FAILURES);
+      assertThat(threads - recorded).isEqualTo(threads - PasswordAttempts.MAX_FAILURES);
+      assertThat(limiter.loginStatus("race@farm.com").lockedUntil())
+          .isEqualTo(START_KST.plusMinutes(10));
+    }
   }
 
   private void advance(Duration duration) {

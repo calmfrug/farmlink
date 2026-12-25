@@ -4,6 +4,8 @@ import com.farmlink.member.LoginLockProperties;
 import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import org.springframework.stereotype.Component;
@@ -74,23 +76,36 @@ public class PasswordAttemptLimiter {
                 || (key.kind() == Kind.PASSWORD_CHANGE && key.subject().equals(memberSubject)));
   }
 
-  public synchronized LockStatus loginStatus(String email) {
+  public LockStatus loginStatus(String email) {
+    return loginStatuses(Collections.singletonList(email)).get(email);
+  }
+
+  public synchronized Map<String, LockStatus> loginStatuses(Collection<String> emails) {
     LocalDateTime now = now();
-    int failCount = 0;
-    LocalDateTime lockedUntil = null;
+    Map<String, LockStatus> statuses = new HashMap<>();
+    for (String email : emails) {
+      statuses.put(email, new LockStatus(0, null));
+    }
     for (Map.Entry<Key, Attempts> entry : attempts.entrySet()) {
       Key key = entry.getKey();
       Attempts value = entry.getValue();
-      if (key.kind() != Kind.LOGIN || !key.subject().equals(email) || isStale(value, now)) {
+      LockStatus status = statuses.get(key.subject());
+      if (key.kind() != Kind.LOGIN || status == null || isStale(value, now)) {
         continue;
       }
-      if (value.lockedUntil == null) {
-        failCount = Math.max(failCount, value.failures);
-      } else if (lockedUntil == null || value.lockedUntil.isAfter(lockedUntil)) {
-        lockedUntil = value.lockedUntil;
-      }
+      statuses.put(key.subject(), merge(status, value));
     }
-    return new LockStatus(failCount, lockedUntil);
+    return statuses;
+  }
+
+  private static LockStatus merge(LockStatus status, Attempts value) {
+    if (value.lockedUntil == null) {
+      return new LockStatus(Math.max(status.failCount(), value.failures), status.lockedUntil());
+    }
+    if (status.lockedUntil() != null && !value.lockedUntil.isAfter(status.lockedUntil())) {
+      return status;
+    }
+    return new LockStatus(status.failCount(), value.lockedUntil);
   }
 
   private Attempts current(Key key, LocalDateTime now) {
