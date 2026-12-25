@@ -619,7 +619,12 @@ describe('공고 등록 /jobs/new', () => {
     await fillAll(user);
     await user.click(screen.getByRole('button', { name: '등록' }));
     await waitFor(() => expect(createKeys(fetchMock)).toHaveLength(1));
-    await waitFor(() => expect(screen.getByRole('button', { name: '등록' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: '등록' })).not.toHaveAttribute(
+        'aria-disabled',
+        'true',
+      ),
+    );
     await user.click(screen.getByRole('button', { name: '등록' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/my/jobs'));

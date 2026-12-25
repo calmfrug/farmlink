@@ -668,6 +668,18 @@ class JobCreateApiTest extends SpyBeansIntegrationTestBase {
     assertThat(jobCount()).isEqualTo(1);
   }
 
+  @Test
+  @DisplayName(
+      "[JOB-01] 같은 키의 처음 공고를 읽는 사이 작업일이 사라지면(삭제와 경쟁) 그 공고를 201로 돌려주지 않고 INSERT 실패는 500이며 공고가 늘지 않는다")
+  void firstJobDeletedWhileReadingIsNotReturned() throws Exception {
+    long first = createdId(createWithKey(body(), "key-1").andExpect(status().isCreated()));
+    doReturn(List.of()).when(jobMapper).findDateSlots(first);
+
+    createWithKey(body(), "key-1").andExpect(status().isInternalServerError());
+
+    assertThat(jobCount()).isEqualTo(1);
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {

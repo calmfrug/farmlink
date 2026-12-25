@@ -189,15 +189,12 @@ public class JobService {
   private JobDetail firstJobOf(Long posterId, String requestKey) {
     Long jobId = mapper.findIdByRequestKey(posterId, requestKey);
     JobDetailRow row = jobId == null ? null : mapper.findDetailRow(jobId, today());
-    if (row == null) {
+    List<DateSlot> dateSlots = row == null ? List.of() : mapper.findDateSlots(jobId);
+    if (dateSlots.isEmpty()) {
       return null;
     }
     return converter.toDetail(
-        row,
-        mapper.findDateSlots(jobId),
-        mapper.findFiles(jobId),
-        new Viewer(posterId, false),
-        null);
+        row, dateSlots, mapper.findFiles(jobId), new Viewer(posterId, false), null);
   }
 
   @Transactional(readOnly = true)
