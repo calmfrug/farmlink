@@ -1,11 +1,13 @@
 package com.farmlink.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.doReturn;
 
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
-import com.farmlink.notification.service.NotificationService;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.MemberFixture;
 import com.farmlink.support.SpyBeansIntegrationTestBase;
@@ -27,10 +29,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.batch.core.BatchStatus;
 import org.springframework.batch.core.job.JobExecution;
 import org.springframework.batch.core.repository.JobRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -49,7 +53,6 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired JdbcTemplate jdbc;
-  @Autowired NotificationService notificationService;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired DataSource dataSource;
 
@@ -66,6 +69,7 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
 
   @AfterEach
   void tearDown() {
+    Mockito.reset(dailyBatchTasks);
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     BatchFixture.deleteExecutionsAndStats(jdbc);
     deleteTestRows();
@@ -187,6 +191,63 @@ class PurgeNotificationsBatchTest extends SpyBeansIntegrationTestBase {
     }
     assertThat(ids("notification")).doesNotContain(expired).contains(kept).hasSize(4);
     assertThat(ids("notification_outbox")).containsExactly(pending).doesNotContain(sent);
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 한 번 부를 때 지난 발송 기록이 몫보다 적으면 남은 몫만큼만 알림을 지워 한 트랜잭션이 몫을 넘지 않는다")
+  void oneCallDeletesAtMostLimit() {
+    outbox(notification(OUTBOX_KEPT), "SENT", OUTBOX_EXPIRED);
+    outbox(notification(OUTBOX_KEPT), "FAILED", OUTBOX_EXPIRED);
+    for (int i = 0; i < 3; i++) {
+      notification(NOTIFICATION_EXPIRED);
+    }
+
+    Integer deleted =
+        new TransactionTemplate(transactionManager)
+            .execute(status -> notificationService.purgeExpired(TARGET, 3));
+
+    assertThat(deleted).isEqualTo(3);
+    assertThat(ids("notification_outbox")).isEmpty();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT COUNT(*) FROM notification WHERE member_id = ? AND created_at = ?",
+                Integer.class,
+                memberId,
+                NOTIFICATION_EXPIRED))
+        .isEqualTo(2);
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] PURGE_NOTIFICATIONS가 둘째 묶음에서 실패하면 첫 묶음은 지워진 채 남고 Step과 Job이 FAILED이며, 같은 targetDate로 다시 실행하면 남은 행을 지우고 COMPLETED다")
+  void failedChunkKeepsCommittedChunksAndRestartFinishes() {
+    jdbc.update(
+        "INSERT /*+ SET_VAR(cte_max_recursion_depth = 2500) */ INTO notification"
+            + " (member_id, type, message, created_at)"
+            + " WITH RECURSIVE seq (n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM seq WHERE n < 2500)"
+            + " SELECT ?, 'GRADE_UP', '보관 기간 지남', ? FROM seq",
+        memberId,
+        NOTIFICATION_EXPIRED);
+    doCallRealMethod()
+        .doThrow(new DataAccessResourceFailureException("삭제 실패"))
+        .when(dailyBatchTasks)
+        .purgeNotifications(any(), anyInt());
+
+    JobExecution failed = runAndWait();
+
+    assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
+    assertThat(step(failed.getId())).containsEntry("STATUS", "FAILED");
+    assertThat(ids("notification")).hasSize(1_500);
+
+    Mockito.reset(dailyBatchTasks);
+    JobExecution restarted = runAndWait();
+
+    assertThat(restarted.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(restarted.getJobInstance().getId()).isEqualTo(failed.getJobInstance().getId());
+    assertThat(BatchFixture.stepNames(jdbc, restarted.getId()))
+        .containsExactly("PURGE_NOTIFICATIONS");
+    assertThat(step(restarted.getId())).containsEntry("WRITE_COUNT", 1_500L);
+    assertThat(ids("notification")).isEmpty();
   }
 
   private static void await(CountDownLatch latch) {

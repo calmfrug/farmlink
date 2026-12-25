@@ -64,9 +64,9 @@
   </select>
 
   <delete id="deleteByIds">
-    DELETE FROM notification
-    WHERE id IN
-    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    DELETE n
+    FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+    JOIN notification n ON n.id = t.id
   </delete>
 
   <delete id="deleteOfMember">

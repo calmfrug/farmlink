@@ -137,15 +137,15 @@
     SELECT id
     FROM notification_outbox
     WHERE created_at &lt; #{before}
-      AND status &lt;&gt; 'PENDING'
+      AND status IN ('SENT', 'SKIPPED', 'FAILED')
     ORDER BY created_at, id
     LIMIT #{limit}
   </select>
 
   <delete id="deleteFinishedByIds">
-    DELETE FROM notification_outbox
-    WHERE id IN
-    <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
-      AND status &lt;&gt; 'PENDING'
+    DELETE o
+    FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+    JOIN notification_outbox o ON o.id = t.id
+    WHERE o.status IN ('SENT', 'SKIPPED', 'FAILED')
   </delete>
 </mapper>
