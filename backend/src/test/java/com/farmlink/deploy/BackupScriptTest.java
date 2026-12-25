@@ -108,7 +108,8 @@ class BackupScriptTest {
 
     assertThat(process.waitFor()).isEqualTo(143);
     assertThat(savedBackups()).containsExactly(previous);
-    assertThat(Files.readAllLines(log).getLast()).startsWith("up -d").endsWith("backend");
+    assertThat(Files.readAllLines(log).reversed())
+        .startsWith("up -d --no-build --no-deps --no-recreate --wait backend", "stop backend");
   }
 
   @Test

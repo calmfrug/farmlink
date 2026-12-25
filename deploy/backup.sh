@@ -26,10 +26,14 @@ finish() {
   status=$?
   set +e
   trap '' INT TERM HUP PIPE
-  # 디스크가 차서 실패했으면 자리를 비운 뒤에 띄운다. 출력을 버리는 것은 닫힌 파이프에 쓰다 끝나지 않게 하려는 것이다.
+  # 디스크가 차서 실패했으면 자리를 비운 뒤에 띄운다.
   rm -rf "$partial"
-  if ! "${compose[@]}" up -d --no-build --no-deps --no-recreate --wait backend > /dev/null 2>&1; then
-    echo "backend를 다시 띄우지 못했다. backend 로그를 확인한다." >&2
+  # Compose는 무시하게 둔 신호도 받아 스스로 취소한다. set -m으로 프로세스 그룹을 나눠 Ctrl-C가 닿지 않게 한다.
+  # 멈추는 도중에 끊겼으면 아직 떠 있는 것처럼 보이므로 끝까지 멈춘 뒤에 띄운다.
+  set -m
+  { "${compose[@]}" stop backend; "${compose[@]}" up -d --no-build --no-deps --no-recreate --wait backend; } < /dev/null > /dev/null 2>&1 &
+  if ! wait $!; then
+    echo "backend를 다시 띄우지 못했다. docker ps와 backend 로그를 확인한다." >&2
     [ "$status" -ne 0 ] || status=1
   fi
   [ -d "$target" ] || echo "백업 실패: 새 백업을 만들지 못했다. 지난 백업은 그대로다." >&2

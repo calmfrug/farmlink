@@ -120,6 +120,17 @@ backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 �
 ## MySQL 버전과 설정 바꾸기
 MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `docker-compose.yml`의 버전을 그 버전으로 올린다.
 
+바이너리 로그를 켠 채 쓰던 서버는 끄기 전에 한 번 지운다. 끈 뒤에는 MySQL이 옛 파일을 지우지 않아 디스크에 계속 남는다. `deploy/backup.sh`가 성공한 것을 확인하고, 아래 적용 명령보다 먼저 실행한다.
+
+```bash
+dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' <<'SQL'
+RESET BINARY LOGS AND GTIDS;
+SHOW BINARY LOGS;
+SQL
+```
+
+적용 명령이다.
+
 ```bash
 (
 set -e
@@ -136,15 +147,6 @@ dc up -d --no-build --no-deps --wait backend nginx
 MySQL의 종료 유예는 60초다. Docker 기본값 10초 안에 메모리의 변경을 디스크에 다 쓰지 못하면 강제로 끝나고, 다음 기동이 복구부터 한다.
 
 바이너리 로그는 끈다(`--skip-log-bin`). MySQL 8.4.13의 기본값은 켜짐, 30일 보관이다(`SHOW VARIABLES`로 확인). 복제가 없고 백업은 `mysqldump`라 이 로그를 읽는 곳이 없다. 마지막 백업 뒤의 변경은 되살릴 수 없다.
-
-바이너리 로그를 켠 채 쓰던 서버는 끄기 전에 한 번 지운다. 끈 뒤에는 MySQL이 옛 파일을 지우지 않아 디스크에 계속 남는다. 백업이 성공한 것을 확인하고, 위 순서로 설정을 적용하기 전에 실행한다.
-
-```bash
-dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot' <<'SQL'
-RESET BINARY LOGS AND GTIDS;
-SHOW BINARY LOGS;
-SQL
-```
 
 ## 인증서 갱신
 갱신은 webroot 방식이다. 80 포트를 쓰는 nginx가 `deploy/acme/`의 확인 파일을 준다. 서버를 멈추지 않는다.
@@ -250,7 +252,7 @@ DB와 사진은 서버 한 대의 Docker 볼륨에만 있다. 볼륨을 잃으�
 deploy/backup.sh
 ```
 
-- DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다. 성공하든 실패하든 끝나면 backend를 다시 띄운다.
+- DB와 사진의 시점을 맞추려고 backend를 멈춘다. 그동안 `/api/`는 503이다. 성공하든 실패하든 끝나면 backend를 띄운다. 돌리기 전에 꺼져 있었어도 띄운다.
 - `~/farmlink-backup/20261225-041700/`처럼 날짜가 붙은 폴더에 `db.sql.gz`와 `uploads.tar.gz`가 생긴다. 두 파일이 모두 만들어진 뒤에만 이 이름이 붙는다.
 - 실패하면 0이 아닌 값으로 끝나고 지난 백업은 그대로 둔다.
 - 성공하면 최근 3개만 남기고 오래된 폴더를 지운다. 개수는 `BACKUP_KEEP`, 위치는 `BACKUP_DIR`(절대경로)로 바꾼다. 백업마다 사진 전체가 들어가므로 `df -h`로 남은 디스크를 본다.
@@ -272,17 +274,19 @@ dc pull && deploy/restore.sh ~/farmlink-backup/<백업 폴더>
   ```
 
 ### 배포 전 백업으로 되돌리기
-새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사해 둔다.
+새 버전의 스키마까지 되돌릴 때 쓴다. **백업한 뒤에 생긴 데이터는 사라진다.** 아래 명령은 백업 파일이 성한지 확인한 뒤에 DB를 지운다. `deploy/prod.env`의 `IMAGE_TAG`를 백업할 때 버전으로 바꾸고 `git checkout <같은 sha>`를 한 뒤 실행한다. `deploy/restore.sh`가 없는 옛 버전이면 checkout하기 전에 저장소의 `deploy/` 안에 다른 이름으로 복사하고, 아래 `restore`에 그 이름을 넣는다.
 
 ```bash
 (
 set -e
 from=~/farmlink-backup/<백업 폴더>
+restore=deploy/restore.sh
+[ -x "$restore" ]
 gzip -t "$from/db.sql.gz" "$from/uploads.tar.gz"
 dc pull backend nginx
 dc stop backend
 dc exec -T mysql sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot -e "DROP DATABASE \`$MYSQL_DATABASE\`; CREATE DATABASE \`$MYSQL_DATABASE\`"'
-deploy/restore.sh "$from"
+"$restore" "$from"
 )
 ```
 
