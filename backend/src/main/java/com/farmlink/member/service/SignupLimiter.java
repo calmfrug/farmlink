@@ -22,7 +22,7 @@ public class SignupLimiter {
     this.dailyPerIp = properties.dailyPerIp();
   }
 
-  public synchronized void acquire(String ip) {
+  public synchronized LocalDate acquire(String ip) {
     LocalDate today = LocalDate.now(clock);
     if (!today.equals(day)) {
       counts.clear();
@@ -33,9 +33,12 @@ public class SignupLimiter {
       throw new BusinessException(ErrorCode.SIGNUP_LIMIT);
     }
     counts.put(ip, used + 1);
+    return today;
   }
 
-  public synchronized void release(String ip) {
-    counts.computeIfPresent(ip, (key, used) -> used > 1 ? used - 1 : null);
+  public synchronized void release(String ip, LocalDate acquiredDay) {
+    if (acquiredDay.equals(day)) {
+      counts.computeIfPresent(ip, (key, used) -> used > 1 ? used - 1 : null);
+    }
   }
 }

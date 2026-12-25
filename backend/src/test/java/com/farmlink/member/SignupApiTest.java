@@ -411,6 +411,24 @@ class SignupApiTest extends IntegrationTestBase {
     signupFrom("203.0.113.13", body()).andExpect(status().isCreated());
   }
 
+  @Test
+  @DisplayName("[MEM-01] X-Forwarded-For가 없으면 연결 주소로 세어, 한도를 채운 주소의 가입은 429 SIGNUP_LIMIT이다")
+  void signupWithoutForwardedHeaderUsesRemoteAddress() throws Exception {
+    fillSignupLimit("198.51.100.20", signupLimit.dailyPerIp());
+
+    mockMvc
+        .perform(
+            withToken(post("/api/auth/signup"))
+                .with(request -> {
+                  request.setRemoteAddr("198.51.100.20");
+                  return request;
+                })
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(JsonMapper.shared().writeValueAsString(body())))
+        .andExpect(status().isTooManyRequests())
+        .andExpect(jsonPath("$.code").value("SIGNUP_LIMIT"));
+  }
+
   private void fillSignupLimit(String ip, int count) {
     for (int i = 0; i < count; i++) {
       signupLimiter.acquire(ip);

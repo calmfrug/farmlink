@@ -13,6 +13,7 @@ import com.farmlink.member.dto.MemberMe;
 import com.farmlink.member.dto.SignupRequest;
 import com.farmlink.member.dto.TemporaryPassword;
 import com.farmlink.member.dto.WithdrawRequest;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.stereotype.Service;
 
@@ -36,13 +37,17 @@ public class MemberAccountService {
   }
 
   public MemberMe signup(SignupRequest request, String clientIp) {
-    signupLimiter.acquire(clientIp);
+    LocalDate acquiredDay = signupLimiter.acquire(clientIp);
+    boolean signedUp = false;
     try {
       memberService.precheckRegistration(request.email(), request.regionCode());
-      return memberService.signup(request, passwordHasher.encode(request.password()));
-    } catch (RuntimeException e) {
-      signupLimiter.release(clientIp);
-      throw e;
+      MemberMe me = memberService.signup(request, passwordHasher.encode(request.password()));
+      signedUp = true;
+      return me;
+    } finally {
+      if (!signedUp) {
+        signupLimiter.release(clientIp, acquiredDay);
+      }
     }
   }
 

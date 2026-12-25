@@ -9,6 +9,7 @@ import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.member.service.SignupLimiter;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZoneId;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -43,7 +44,7 @@ class SignupLimiterTest {
     limiter.acquire("203.0.113.1");
     limiter.acquire("203.0.113.1");
 
-    limiter.release("203.0.113.1");
+    limiter.release("203.0.113.1", LAST_SECOND.atZone(KST).toLocalDate());
 
     assertThatCode(() -> limiter.acquire("203.0.113.1")).doesNotThrowAnyException();
   }
@@ -59,6 +60,24 @@ class SignupLimiterTest {
     clock.now = LAST_SECOND.plusSeconds(1);
 
     assertThatCode(() -> limiter.acquire("203.0.113.1")).doesNotThrowAnyException();
+  }
+
+  @Test
+  @DisplayName("[MEM-01] 자정 전에 잡은 자리를 자정 뒤에 돌려주면 새 날짜의 수를 줄이지 않는다")
+  void releaseFromPreviousDayKeepsNewDayCount() {
+    MutableClock clock = new MutableClock(LAST_SECOND);
+    SignupLimiter limiter = new SignupLimiter(clock, new SignupLimitProperties(2));
+    LocalDate yesterday = limiter.acquire("203.0.113.1");
+    clock.now = LAST_SECOND.plusSeconds(1);
+    limiter.acquire("203.0.113.1");
+    limiter.acquire("203.0.113.1");
+
+    limiter.release("203.0.113.1", yesterday);
+
+    assertThatThrownBy(() -> limiter.acquire("203.0.113.1"))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.SIGNUP_LIMIT));
   }
 
   private static final class MutableClock extends Clock {

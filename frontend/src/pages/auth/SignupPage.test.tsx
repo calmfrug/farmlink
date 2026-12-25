@@ -342,6 +342,8 @@ describe('가입 화면', () => {
       ),
     ).toBeVisible();
     expect(currentLocation()).toBe('/signup');
+    expect(screen.getByLabelText('이메일')).toHaveValue('farmer@example.com');
+    expect(screen.getByLabelText('이름')).toHaveValue('김농부');
   });
 
   it('[MEM-01] Given 가입 API가 409 DUPLICATE이고 fieldErrors에 email, When 제출, Then email 아래 서버 fieldErrors[].message가 보이고 입력값이 유지된다', async () => {
