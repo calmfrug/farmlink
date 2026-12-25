@@ -110,12 +110,12 @@ class SingleRowUpdateGuardTest extends IntegrationTestBase {
     assertUnchanged(updated, "work_schedule", id, row);
   }
 
-  @Test
-  @DisplayName("[APP-04] markDisputed는 NO_SHOW가 아닌 근무를 바꾸지 않고 0을 돌려준다")
-  void markDisputedChecksAttendance() {
-    long applicationId = ApplicationFixture.insert(jdbc, jobId, workerId, "ACCEPTED");
-    WorkScheduleFixture.attended(jdbc, applicationId, workerId, WORK_DATE, "POSTER");
-    long id = WorkScheduleFixture.idOf(jdbc, applicationId, WORK_DATE);
+  @ParameterizedTest
+  @CsvSource({"ATTENDED, POSTER", "NO_SHOW, ADMIN"})
+  @DisplayName("[APP-04] (E-21) markDisputed는 구인자가 처리한 NO_SHOW가 아닌 근무를 바꾸지 않고 0을 돌려준다")
+  void markDisputedChecksPosterNoShow(Attendance attendance, CheckedBy checkedBy) {
+    long id = disputedSchedule();
+    applicationMapper.markAttendance(id, Attendance.DISPUTED, attendance, NOW, checkedBy);
     Map<String, Object> row = row("work_schedule", id);
 
     int updated = applicationMapper.markDisputed(id);

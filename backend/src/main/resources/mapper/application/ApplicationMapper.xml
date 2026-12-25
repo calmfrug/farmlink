@@ -416,7 +416,7 @@
 
   <update id="markDisputed">
     UPDATE work_schedule SET attendance = 'DISPUTED'
-    WHERE id = #{scheduleId} AND attendance = 'NO_SHOW'
+    WHERE id = #{scheduleId} AND attendance = 'NO_SHOW' AND checked_by = 'POSTER'
   </update>
 
   <insert id="insertDispute">
