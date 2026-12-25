@@ -17,7 +17,7 @@ class ApplicationWithdrawalGuard implements WithdrawalGuard {
 
   @Override
   public void check(Long memberId) {
-    if (mapper.existsAcceptedOfApplicant(memberId)) {
+    if (mapper.existsAcceptedOfApplicant(memberId) || mapper.existsAcceptedOfPoster(memberId)) {
       throw new BusinessException(ErrorCode.WITHDRAW_BLOCKED);
     }
   }

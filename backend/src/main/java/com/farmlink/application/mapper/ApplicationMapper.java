@@ -202,6 +202,8 @@ public interface ApplicationMapper {
 
   boolean existsAcceptedOfApplicant(@Param("applicantId") Long applicantId);
 
+  boolean existsAcceptedOfPoster(@Param("posterId") Long posterId);
+
   List<Long> findAppliedIdsOfApplicant(@Param("applicantId") Long applicantId);
 
   List<Long> findAutoAttendTargetIds(@Param("lastWorkDate") LocalDate lastWorkDate);

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.Mockito.doReturn;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -31,6 +32,8 @@ import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
 
@@ -42,6 +45,7 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
+  @Autowired PlatformTransactionManager transactionManager;
 
   private long posterId;
   private int workerSeq;
@@ -151,6 +155,57 @@ class JobHideDisputeApiTest extends SpyBeansIntegrationTestBase {
                 disputed))
         .isEqualTo(1);
     assertThat(statusOf(disputable)).isEqualTo("NO_SHOW");
+  }
+
+  @Test
+  @DisplayName(
+      "[JOB-04] (E-01) 내린 공고에 이의 가능 근무로 남은 지원은 이의 기한이 지나면 자동 출근 배치가 NO_SHOW를 확정하고 COMPLETED로 끝내며 정산을 만든다")
+  void autoAttendFinishesKeptApplication() throws Exception {
+    long jobId = job(List.of(TODAY.minusDays(1), TODAY));
+    long workerId = worker();
+    long applicationId = accepted(jobId, workerId);
+    WorkScheduleFixture.attended(jdbc, applicationId, workerId, TODAY.minusDays(1), "POSTER");
+    WorkScheduleFixture.reportedNoShow(jdbc, applicationId, workerId, TODAY, "SELF");
+    JobFixture.setAcceptedCount(jdbc, jobId, 1);
+    hide(jobId).andExpect(status().isOk());
+
+    new TransactionTemplate(transactionManager)
+        .executeWithoutResult(
+            s -> applicationService.autoAttend(List.of(applicationId), TODAY.plusDays(3)));
+
+    assertThat(statusOf(applicationId)).isEqualTo("COMPLETED");
+    assertThat(attendances(applicationId)).containsExactly("ATTENDED", "NO_SHOW");
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT work_days FROM settlement WHERE application_id = ?",
+                Integer.class,
+                applicationId))
+        .isEqualTo(1);
+  }
+
+  @Test
+  @DisplayName(
+      "[MEM-05] 내린 공고에 이의가 걸린 ACCEPTED 지원이 남아 있으면 구인자의 탈퇴 요청은 409 WITHDRAW_BLOCKED이고 회원은 ACTIVE다")
+  void posterWithKeptApplicationCannotWithdraw() throws Exception {
+    long jobId = job(List.of(TODAY));
+    long workerId = worker();
+    long applicationId = accepted(jobId, workerId);
+    WorkScheduleFixture.disputed(jdbc, applicationId, workerId, posterId, TODAY);
+    JobFixture.setAcceptedCount(jdbc, jobId, 1);
+    hide(jobId).andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            withToken(delete("/api/members/me"))
+                .session(login("hd-poster@farm.com"))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"password\":\"%s\"}".formatted(PASSWORD)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("WITHDRAW_BLOCKED"));
+
+    assertThat(
+            jdbc.queryForObject("SELECT status FROM member WHERE id = ?", String.class, posterId))
+        .isEqualTo("ACTIVE");
   }
 
   private long job(List<LocalDate> workDates) {
