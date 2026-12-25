@@ -16,6 +16,7 @@ import com.farmlink.notification.dto.UnreadCount;
 import com.farmlink.notification.mapper.NotificationMapper;
 import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -33,6 +34,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationService {
 
   private static final int NOTIFY_EACH_BATCH_SIZE = 500;
+  public static final int NOTIFICATION_RETENTION_DAYS = 90;
+  public static final int OUTBOX_RETENTION_DAYS = 30;
 
   private final NotificationMapper mapper;
   private final NotificationOutboxMapper outboxMapper;
@@ -178,22 +181,23 @@ public class NotificationService {
 
   @Transactional(readOnly = true)
   public PageResponse<NotificationItem> list(Long memberId, PageRequest page) {
+    LocalDateTime visibleFrom = visibleFrom();
     List<NotificationItem> content =
-        mapper.findByMember(memberId, page.size(), page.offset()).stream()
+        mapper.findByMember(memberId, visibleFrom, page.size(), page.offset()).stream()
             .map(NotificationService::toItem)
             .toList();
-    return PageResponse.of(content, page, () -> mapper.countByMember(memberId));
+    return PageResponse.of(content, page, () -> mapper.countByMember(memberId, visibleFrom));
   }
 
   @Transactional(readOnly = true)
   public UnreadCount countUnread(Long memberId) {
-    return new UnreadCount(mapper.countUnread(memberId));
+    return new UnreadCount(mapper.countUnread(memberId, visibleFrom()));
   }
 
   @Transactional
   public NotificationItem markRead(Long notificationId, Long memberId) {
     NotificationRow row = mapper.findById(notificationId);
-    if (row == null) {
+    if (row == null || row.createdAt().isBefore(visibleFrom())) {
       throw new BusinessException(ErrorCode.NOT_FOUND);
     }
     if (!row.memberId().equals(memberId)) {
@@ -208,12 +212,38 @@ public class NotificationService {
 
   @Transactional
   public void markAllRead(Long memberId) {
-    mapper.markAllRead(memberId, now());
+    List<Long> ids = mapper.findUnreadIds(memberId, visibleFrom());
+    if (!ids.isEmpty()) {
+      mapper.markReadByIds(ids, now());
+    }
   }
 
   @Transactional(propagation = Propagation.MANDATORY)
   public void deleteOf(Long memberId) {
     mapper.deleteOfMember(memberId);
+  }
+
+  @Transactional(propagation = Propagation.MANDATORY)
+  public int purgeExpired(LocalDate targetDate, int limit) {
+    List<Long> outboxIds =
+        outboxMapper.findFinishedIdsCreatedBefore(
+            keptFrom(targetDate, OUTBOX_RETENTION_DAYS), limit);
+    int deleted = outboxIds.isEmpty() ? 0 : outboxMapper.deleteFinishedByIds(outboxIds);
+    if (outboxIds.size() == limit) {
+      return deleted;
+    }
+    List<Long> ids =
+        mapper.findIdsCreatedBefore(
+            keptFrom(targetDate, NOTIFICATION_RETENTION_DAYS), limit - outboxIds.size());
+    return deleted + (ids.isEmpty() ? 0 : mapper.deleteByIds(ids));
+  }
+
+  private LocalDateTime visibleFrom() {
+    return keptFrom(LocalDate.now(clock).minusDays(1), NOTIFICATION_RETENTION_DAYS);
+  }
+
+  private static LocalDateTime keptFrom(LocalDate targetDate, int retentionDays) {
+    return targetDate.minusDays(retentionDays - 1L).atStartOfDay();
   }
 
   private LocalDateTime now() {

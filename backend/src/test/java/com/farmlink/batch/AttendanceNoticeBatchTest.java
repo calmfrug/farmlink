@@ -205,12 +205,13 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
     long application2 = accepted(job2, worker(), List.of(TARGET.minusDays(2)));
     jdbc.update(
         "INSERT INTO notification (member_id, type, message, job_post_id, application_id,"
-            + " dedupe_key, created_at) VALUES (?, 'AUTO_ATTENDANCE_SOON', ?, ?, ?, ?, NOW())",
+            + " dedupe_key, created_at) VALUES (?, 'AUTO_ATTENDANCE_SOON', ?, ?, ?, ?, ?)",
         poster,
         "기존 알림",
         job1,
         application1,
-        "AUTO_ATTENDANCE_SOON:" + application1);
+        "AUTO_ATTENDANCE_SOON:" + application1,
+        TARGET.atTime(9, 0));
 
     JobExecution execution = runAndWait();
 
@@ -274,7 +275,8 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(soonNotifications()).isEmpty();
 
     JobExecution restarted = runAndWait();

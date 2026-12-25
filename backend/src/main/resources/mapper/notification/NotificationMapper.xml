@@ -26,17 +26,19 @@
   <select id="findByMember" resultType="com.farmlink.notification.domain.NotificationRow">
     SELECT <include refid="rowColumns"/>
     FROM notification
-    WHERE member_id = #{memberId}
+    WHERE member_id = #{memberId} AND created_at &gt;= #{visibleFrom}
     ORDER BY created_at DESC, id DESC
     LIMIT #{limit} OFFSET #{offset}
   </select>
 
   <select id="countByMember" resultType="long">
-    SELECT COUNT(*) FROM notification WHERE member_id = #{memberId}
+    SELECT COUNT(*) FROM notification
+    WHERE member_id = #{memberId} AND created_at &gt;= #{visibleFrom}
   </select>
 
   <select id="countUnread" resultType="long">
-    SELECT COUNT(*) FROM notification WHERE member_id = #{memberId} AND read_at IS NULL
+    SELECT COUNT(*) FROM notification
+    WHERE member_id = #{memberId} AND read_at IS NULL AND created_at &gt;= #{visibleFrom}
   </select>
 
   <select id="findById" resultType="com.farmlink.notification.domain.NotificationRow">
@@ -50,10 +52,33 @@
     WHERE id = #{id} AND read_at IS NULL
   </update>
 
-  <update id="markAllRead">
-    UPDATE notification SET read_at = #{readAt}
-    WHERE member_id = #{memberId} AND read_at IS NULL
+  <select id="findUnreadIds" resultType="long">
+    SELECT id
+    FROM notification
+    WHERE member_id = #{memberId} AND read_at IS NULL AND created_at &gt;= #{visibleFrom}
+    ORDER BY id
+  </select>
+
+  <update id="markReadByIds">
+    UPDATE (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+    STRAIGHT_JOIN notification n ON n.id = t.id
+    SET n.read_at = #{readAt}
+    WHERE n.read_at IS NULL
   </update>
+
+  <select id="findIdsCreatedBefore" resultType="long">
+    SELECT id
+    FROM notification
+    WHERE created_at &lt; #{before}
+    ORDER BY created_at, id
+    LIMIT #{limit}
+  </select>
+
+  <delete id="deleteByIds">
+    DELETE n
+    FROM (VALUES <foreach collection="ids" item="id" separator=", ">ROW(#{id})</foreach>) AS t (id)
+    STRAIGHT_JOIN notification n ON n.id = t.id
+  </delete>
 
   <delete id="deleteOfMember">
     DELETE FROM notification WHERE member_id = #{memberId}

@@ -299,7 +299,8 @@ class CloseRecruitingBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(stepStatus(execution.getId(), "CLOSE_RECRUITING")).isEqualTo("FAILED");
     assertThat(jobStatus(job)).isEqualTo("OPEN");
     assertThat(application(applied)).containsEntry("status", "APPLIED");

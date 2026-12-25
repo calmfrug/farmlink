@@ -62,7 +62,8 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
           "ALERT_WEATHER",
           "REENCRYPT_PHONE",
           "REENCRYPT_HISTORY_PHONE",
-          "PURGE_WITHDRAWN");
+          "PURGE_WITHDRAWN",
+          "PURGE_NOTIFICATIONS");
 
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
@@ -110,7 +111,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] 각 Step의 대상이 있을 때 수동 실행 API로 실행하고 끝나기를 기다리면 실행 이력 steps가 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN 순서로 모두 COMPLETED이고 각 대상이 기대 상태다")
+      "[BAT-01] 각 Step의 대상이 있을 때 수동 실행 API로 실행하고 끝나기를 기다리면 실행 이력 steps가 CLOSE_RECRUITING, EXPIRE_APPLICATIONS, AUTO_ATTENDANCE, ATTENDANCE_NOTICE, COMPLETE_POSTS, GRADE, STATS, RESTORE_BLINDED, REMIND_WORK, COLLECT_WEATHER, ALERT_WEATHER, REENCRYPT_PHONE, REENCRYPT_HISTORY_PHONE, PURGE_WITHDRAWN, PURGE_NOTIFICATIONS 순서로 모두 COMPLETED이고 각 대상이 기대 상태다")
   void runsAllStepsInOrderAndUpdatesTargets() throws Exception {
     long id = runAndWait();
 
@@ -124,6 +125,7 @@ class DailyJobFlowApiTest extends SpyBeansIntegrationTestBase {
             jsonPath("$.content[0].steps[*].status")
                 .value(
                     contains(
+                        "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",
                         "COMPLETED",

@@ -148,7 +148,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(restoreStep(execution.getId()))
         .containsEntry("STATUS", "COMPLETED")
         .containsEntry("READ_COUNT", 2L)
@@ -164,7 +165,7 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[BAT-01] STATS가 실패해도 RESTORE_BLINDED부터 PURGE_WITHDRAWN까지는 돌아 글의 가림이 풀리고, 정상으로 돌려 다시 실행하면 같은 JobInstance에서 STATS만 재시작해 COMPLETED다")
+      "[BAT-01] STATS가 실패해도 RESTORE_BLINDED부터 PURGE_NOTIFICATIONS까지는 돌아 글의 가림이 풀리고, 정상으로 돌려 다시 실행하면 같은 JobInstance에서 STATS만 재시작해 COMPLETED다")
   void statsFailureStillRunsRestoreAndRestartRunsStatsOnly() {
     long job = blinded("OPEN", DUE);
     doThrow(new IllegalStateException("통계 집계 실패"))
@@ -190,7 +191,8 @@ class RestoreBlindedBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(restoreStep(failed.getId())).containsEntry("STATUS", "COMPLETED");
     assertThat(column(job, "blinded_at")).isNull();
 

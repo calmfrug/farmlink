@@ -588,13 +588,14 @@ offered_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OFFERED' THEN worker
 | dedupe_key | VARCHAR(80) | Y | NULL | 같은 사건의 알림을 한 번만 만드는 키. AUTO_ATTENDANCE_SOON은 `AUTO_ATTENDANCE_SOON:{지원 id}`(V41), WORK_REMINDER는 `WORK_REMINDER:{지원 id}:{작업일}`, WEATHER_ALERT는 `WEATHER_ALERT:{공고 id}:{작업일}:{회원 id}`. 다른 종류는 NULL이다. 대상 조회가 이미 같은 키의 알림이 있는 대상을 뺀다. 유일 인덱스가 있어 조회 뒤 같은 키가 먼저 들어가면 INSERT가 실패하고 Step이 롤백된다(REQUIREMENTS E-35, E-38) |
 | created_at | DATETIME | N | - | |
 
-FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순서를 어긴다). 알림은 지우지 않는다 (E-19). 탈퇴 30일 뒤 PURGE_WITHDRAWN(E-39)만 그 회원의 알림을 지운다.
+FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순서를 어긴다). 만든 날부터 90일이 지난 알림은 일 배치 PURGE_NOTIFICATIONS가 지운다 (E-19). 탈퇴 30일 뒤 PURGE_WITHDRAWN(E-39)은 그 회원의 알림을 모두 지운다.
 
 | 인덱스 | 쓰는 조회 |
 |---|---|
 | `(member_id, created_at)` | 내 알림 목록(최신순) |
 | `(member_id, read_at)` | 안 읽은 개수, 모두 읽음 처리 |
 | UNIQUE `(dedupe_key)` | 자동 출근 예정·작업 전날·날씨 경보 알림의 중복 방지(NULL은 여러 행 허용). ATTENDANCE_NOTICE, REMIND_WORK, ALERT_WEATHER의 대상 조회가 이미 만든 알림을 찾는다 |
+| `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 알림을 오래된 순서로 고른다 (V51) |
 
 ## push_subscription — 푸시 구독
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |
@@ -640,8 +641,9 @@ FK를 두지 않는다(FK가 있으면 INSERT가 부모 행을 잠가 잠금 순
 | UNIQUE `(notification_id)` | 알림당 한 행 |
 | `(status, send_after, next_attempt_at)` | 발송기의 대기 행 읽기(`status = 'PENDING'`) |
 | `(status, id)` | 관리자 목록·상태별 건수 |
+| `(created_at)` | PURGE_NOTIFICATIONS가 보관 기간이 지난 SENT·SKIPPED·FAILED 행을 오래된 순서로 고른다 (V51) |
 
-메시지 문구(`message`)는 `notification.message`를 읽어 만들고 outbox에 복사하지 않는다(개인 문구가 남지 않게 한다, REQUIREMENTS E-39). `member_id`와 `type`은 개인 문구가 아니라 복사한다. outbox 행은 지우지 않는다(알림처럼 쌓인다, 보관 정책은 만들지 않는다).
+메시지 문구(`message`)는 `notification.message`를 읽어 만들고 outbox에 복사하지 않는다(개인 문구가 남지 않게 한다, REQUIREMENTS E-39). `member_id`와 `type`은 개인 문구가 아니라 복사한다. SENT·SKIPPED·FAILED 행은 만든 날부터 30일이 지나면 일 배치 PURGE_NOTIFICATIONS가 지운다. PENDING은 지우지 않는다 (E-35).
 
 ## weather_forecast — 기상청 단기예보
 | 컬럼 | 타입 | NULL | 기본값 | 설명 |

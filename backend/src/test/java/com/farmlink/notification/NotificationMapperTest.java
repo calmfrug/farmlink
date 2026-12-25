@@ -254,6 +254,23 @@ class NotificationMapperTest extends IntegrationTestBase {
     assertThat(mapper.findById(id).readAt()).isEqualTo(first);
   }
 
+  @Test
+  @DisplayName(
+      "[NOT-01] 읽은 알림과 안 읽은 알림의 id를 함께 markReadByIds에 넘기면 안 읽은 알림만 바꾸고 읽은 알림의 read_at은 그대로다")
+  void markReadByIdsKeepsFirstReadAt() {
+    mapper.insert(rows(List.of(202L, 202L), NotificationType.JOB_CANCELED, "문구", 7L));
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM notification WHERE member_id = 202 ORDER BY id", Long.class);
+    LocalDateTime first = AT.plusHours(1);
+    mapper.markRead(ids.get(0), first);
+
+    assertThat(mapper.markReadByIds(ids, AT.plusHours(2))).isEqualTo(1);
+
+    assertThat(mapper.findById(ids.get(0)).readAt()).isEqualTo(first);
+    assertThat(mapper.findById(ids.get(1)).readAt()).isEqualTo(AT.plusHours(2));
+  }
+
   private static List<NewNotification> rows(
       List<Long> memberIds, NotificationType type, String message, Long jobPostId) {
     return memberIds.stream()

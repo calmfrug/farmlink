@@ -11,6 +11,8 @@ import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.member.domain.MemberGradeLock;
 import com.farmlink.member.domain.MemberLock;
 import com.farmlink.member.mapper.MemberMapper;
+import com.farmlink.notification.mapper.NotificationMapper;
+import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import com.farmlink.seeker.domain.JobOffer;
 import com.farmlink.seeker.mapper.JobOfferMapper;
 import com.farmlink.support.ApplicationFixture;
@@ -47,12 +49,16 @@ class BulkLockScopeTest extends IntegrationTestBase {
   @Autowired ApplicationMapper applicationMapper;
   @Autowired JobOfferMapper jobOfferMapper;
   @Autowired MemberMapper memberMapper;
+  @Autowired NotificationMapper notificationMapper;
+  @Autowired NotificationOutboxMapper notificationOutboxMapper;
   @Autowired PlatformTransactionManager transactionManager;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder encoder;
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM notification_outbox WHERE member_id = 900000001");
+    jdbc.update("DELETE FROM notification WHERE member_id = 900000001");
     jdbc.update("DELETE FROM settlement");
     jdbc.update("DELETE FROM attendance_dispute");
     jdbc.update("DELETE FROM work_schedule");
@@ -280,6 +286,84 @@ class BulkLockScopeTest extends IntegrationTestBase {
                 String.class))
         .allMatch("COMPLETED"::equals);
     assertThat(statusOf("job_post", ids.get(UNRELATED))).isEqualTo("CLOSED");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 알림 대부분을 id로 지울 때 대상이 아닌 알림이 잠겨 있어도 기다리지 않고 대상만 지운다")
+  void notificationDeleteIgnoresUnrelatedRows() throws SQLException {
+    for (int i = 0; i < ROWS; i++) {
+      jdbc.update(
+          "INSERT INTO notification (member_id, type, message, created_at)"
+              + " VALUES (900000001, 'GRADE_UP', '보관 기간 지남', ?)",
+          NOW);
+    }
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM notification WHERE member_id = 900000001 ORDER BY id", Long.class);
+
+    assertUpdateIgnoresUnrelatedRows(
+        "notification",
+        ids,
+        targets -> assertThat(notificationMapper.deleteByIds(targets)).isEqualTo(ROWS - 1));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM notification WHERE member_id = 900000001", Long.class))
+        .containsExactly(ids.get(UNRELATED));
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 알림 대부분을 id로 읽음 처리할 때 대상이 아닌 알림이 잠겨 있어도 기다리지 않고 대상만 바꾼다")
+  void notificationMarkReadIgnoresUnrelatedRows() throws SQLException {
+    for (int i = 0; i < ROWS; i++) {
+      jdbc.update(
+          "INSERT INTO notification (member_id, type, message, created_at)"
+              + " VALUES (900000001, 'GRADE_UP', '안 읽음', ?)",
+          NOW);
+    }
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM notification WHERE member_id = 900000001 ORDER BY id", Long.class);
+
+    assertUpdateIgnoresUnrelatedRows(
+        "notification",
+        ids,
+        targets -> assertThat(notificationMapper.markReadByIds(targets, NOW)).isEqualTo(ROWS - 1));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM notification WHERE member_id = 900000001 AND read_at IS NULL",
+                Long.class))
+        .containsExactly(ids.get(UNRELATED));
+  }
+
+  @Test
+  @DisplayName(
+      "[BAT-01] 끝난 발송 기록 대부분을 id로 지울 때 대상이 아닌 기록이 잠겨 있어도 기다리지 않고, 넘긴 id 가운데 PENDING은 지우지 않는다")
+  void outboxDeleteIgnoresUnrelatedRowsAndKeepsPending() throws SQLException {
+    for (int i = 0; i < ROWS; i++) {
+      jdbc.update(
+          "INSERT INTO notification_outbox (notification_id, member_id, type, status,"
+              + " attempt_count, send_after, next_attempt_at, created_at)"
+              + " VALUES (?, 900000001, 'GRADE_UP', ?, 1, ?, ?, ?)",
+          800_000_000L + i,
+          i == 0 ? "PENDING" : "SENT",
+          NOW,
+          NOW,
+          NOW);
+    }
+    List<Long> ids =
+        jdbc.queryForList(
+            "SELECT id FROM notification_outbox WHERE member_id = 900000001 ORDER BY id",
+            Long.class);
+
+    assertUpdateIgnoresUnrelatedRows(
+        "notification_outbox",
+        ids,
+        targets ->
+            assertThat(notificationOutboxMapper.deleteFinishedByIds(targets)).isEqualTo(ROWS - 2));
+    assertThat(
+            jdbc.queryForList(
+                "SELECT id FROM notification_outbox WHERE member_id = 900000001", Long.class))
+        .containsExactlyInAnyOrder(ids.get(0), ids.get(UNRELATED));
   }
 
   private long member(String email) {

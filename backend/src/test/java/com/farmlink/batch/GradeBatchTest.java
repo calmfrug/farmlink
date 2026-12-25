@@ -1059,7 +1059,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] recalculateAll이 BusinessException을 던지면 skip 없이 GRADE와 Job이 FAILED이고 STATS부터 PURGE_WITHDRAWN까지 돈다 (ADR-092, ADR-093)")
+      "[GRD-02] recalculateAll이 BusinessException을 던지면 skip 없이 GRADE와 Job이 FAILED이고 STATS부터 PURGE_NOTIFICATIONS까지 돈다 (ADR-092, ADR-093)")
   void businessExceptionFailsStepWithoutSkip() {
     long first = member("SPROUT");
     long failing = member("SPROUT");
@@ -1086,7 +1086,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(grade(first)).isEqualTo("SPROUT");
     assertThat(grade(failing)).isEqualTo("SPROUT");
     assertThat(grade(third)).isEqualTo("SPROUT");
@@ -1118,7 +1119,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS부터 PURGE_WITHDRAWN까지 돈다 (ADR-092, ADR-093)")
+      "[GRD-02] 첫 청크에서 10명, 둘째 청크에서 1명이 잠금 예외가 나면 한도가 청크를 넘어 누적되어 GRADE와 Job이 FAILED이고 WRITE_SKIP_COUNT 10이며 STATS부터 PURGE_NOTIFICATIONS까지 돈다 (ADR-092, ADR-093)")
   void skipLimitExceededFailsJob(CapturedOutput output) {
     GradeService spied = spiedGradeService();
     doReturn(LongStream.rangeClosed(1, 500).boxed().toList())
@@ -1157,7 +1158,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(gradeStep(execution.getId()))
         .containsEntry("STATUS", "FAILED")
         .containsEntry("WRITE_SKIP_COUNT", 10L);
@@ -1210,7 +1212,7 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
 
   @Test
   @DisplayName(
-      "[GRD-02] 한 회원에서 DataAccessException이 나면 skip 없이 GRADE가 FAILED이고 STATS부터 PURGE_WITHDRAWN까지 돈다. 정상으로 돌린 뒤 다시 실행하면 같은 JobInstance에서 GRADE만 재시작해 모든 대상이 산정되고 이력은 회원마다 1행이다")
+      "[GRD-02] 한 회원에서 DataAccessException이 나면 skip 없이 GRADE가 FAILED이고 STATS부터 PURGE_NOTIFICATIONS까지 돈다. 정상으로 돌린 뒤 다시 실행하면 같은 JobInstance에서 GRADE만 재시작해 모든 대상이 산정되고 이력은 회원마다 1행이다")
   void dataAccessExceptionFailsAndRestartRecalculatesAll() {
     List<Long> members = List.of(member("NORMAL"), member("NORMAL"), member("NORMAL"));
     doAnswer(
@@ -1238,7 +1240,8 @@ class GradeBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     Mockito.reset(spiedGradeService());
 
     JobExecution restarted = runAndWait(TARGET);

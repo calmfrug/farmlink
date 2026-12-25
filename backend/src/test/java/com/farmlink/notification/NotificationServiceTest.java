@@ -3,6 +3,7 @@ package com.farmlink.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.farmlink.common.dto.PageRequest;
 import com.farmlink.common.exception.BusinessException;
 import com.farmlink.common.exception.ErrorCode;
 import com.farmlink.notification.domain.NewNotification;
@@ -18,6 +20,7 @@ import com.farmlink.notification.domain.NotificationDraft;
 import com.farmlink.notification.domain.NotificationOutboxRow;
 import com.farmlink.notification.domain.NotificationRow;
 import com.farmlink.notification.domain.NotificationType;
+import com.farmlink.notification.dto.UnreadCount;
 import com.farmlink.notification.mapper.NotificationMapper;
 import com.farmlink.notification.mapper.NotificationOutboxMapper;
 import com.farmlink.notification.service.NotificationService;
@@ -39,6 +42,7 @@ class NotificationServiceTest {
   private static final Clock CLOCK =
       Clock.fixed(Instant.parse("2031-04-01T03:00:00Z"), ZoneId.of("Asia/Seoul"));
   private static final LocalDateTime NOW = LocalDateTime.of(2031, 4, 1, 12, 0, 0);
+  private static final LocalDateTime VISIBLE_FROM = LocalDateTime.of(2031, 1, 1, 0, 0);
   private static final String TITLE = "사과 수확 일손 구합니다";
 
   private static final Map<NotificationType, String> MESSAGES =
@@ -381,11 +385,63 @@ class NotificationServiceTest {
   }
 
   @Test
-  @DisplayName("[NOT-01] markAllRead는 본인 id와 주입한 Clock의 시각으로 기록한다")
+  @DisplayName(
+      "[NOT-01] markAllRead는 오늘 기준 90일 안에 만든 본인의 안 읽은 알림 id를 잠그지 않고 고른 뒤 그 id에 주입한 Clock의 시각을 기록한다")
   void markAllReadRecordsClockTime() {
+    when(mapper.findUnreadIds(7L, VISIBLE_FROM)).thenReturn(List.of(3L, 4L));
+
     service.markAllRead(7L);
 
-    verify(mapper).markAllRead(7L, NOW);
+    verify(mapper).markReadByIds(List.of(3L, 4L), NOW);
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 안 읽은 알림이 없으면 markAllRead는 아무것도 바꾸지 않는다")
+  void markAllReadWithoutUnreadWritesNothing() {
+    service.markAllRead(7L);
+
+    verify(mapper, never()).markReadByIds(any(), any());
+  }
+
+  @Test
+  @DisplayName(
+      "[NOT-01] 오늘 기준 만든 날짜 + 90일이 어제 이하인 알림(보관 기간이 지나 지울 수 있는 알림)을 markRead하면 NOT_FOUND이고, 하루 늦게 만든 알림은 읽음 처리한다")
+  void markReadOfExpiredIsNotFound() {
+    when(mapper.findById(5L))
+        .thenReturn(
+            new NotificationRow(
+                5L,
+                7L,
+                NotificationType.JOB_CANCELED,
+                "문구",
+                11L,
+                null,
+                null,
+                VISIBLE_FROM.minusSeconds(1)));
+    when(mapper.findById(6L))
+        .thenReturn(
+            new NotificationRow(
+                6L, 7L, NotificationType.JOB_CANCELED, "문구", 11L, null, null, VISIBLE_FROM));
+
+    assertThatThrownBy(() -> service.markRead(5L, 7L))
+        .isInstanceOfSatisfying(
+            BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
+    service.markRead(6L, 7L);
+
+    verify(mapper, never()).markRead(eq(5L), any());
+    verify(mapper).markRead(6L, NOW);
+  }
+
+  @Test
+  @DisplayName("[NOT-01] 목록과 안 읽은 수는 오늘 기준 90일 안에 만든 알림만 조회한다")
+  void listAndUnreadCountSeeOnlyVisibleRows() {
+    when(mapper.findByMember(7L, VISIBLE_FROM, 20, 0L)).thenReturn(List.of());
+    when(mapper.countUnread(7L, VISIBLE_FROM)).thenReturn(4L);
+
+    service.list(7L, new PageRequest(0, 20));
+
+    assertThat(service.countUnread(7L)).isEqualTo(new UnreadCount(4L));
+    verify(mapper).findByMember(7L, VISIBLE_FROM, 20, 0L);
   }
 
   private void assertInsertedRow(NotificationType type, String message) {

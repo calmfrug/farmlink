@@ -318,7 +318,7 @@ StatsRow {                            // 월 × 지역. 배열은 month 오름�
 BatchExecutionItem {
   id: long; targetDate: date; status: 'STARTED'|'COMPLETED'|'FAILED';   // Spring Batch 상태를 바꿔 준다: STARTING·STARTED → STARTED, COMPLETED → COMPLETED, 그 외(FAILED, STOPPING, STOPPED, ABANDONED, UNKNOWN) → FAILED. 기동 정리 규칙과 상태별 재실행 규칙(ABANDONED·UNKNOWN 포함)은 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 실행
   startedAt: datetime; endedAt?: datetime;   // startedAt은 실행을 만든 시각(Spring Batch CREATE_TIME)이다. 시작 직후 응답에도 값이 있게 START_TIME 대신 쓴다. 두 값은 초 단위로 버린다
-  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
+  steps: [{ name: 'CLOSE_RECRUITING'|'EXPIRE_APPLICATIONS'|'AUTO_ATTENDANCE'|'ATTENDANCE_NOTICE'|'COMPLETE_POSTS'|'GRADE'|'STATS'|'RESTORE_BLINDED'|'REMIND_WORK'|'COLLECT_WEATHER'|'ALERT_WEATHER'|'REENCRYPT_PHONE'|'REENCRYPT_HISTORY_PHONE'|'PURGE_WITHDRAWN'|'PURGE_NOTIFICATIONS'; status: 'STARTED'|'COMPLETED'|'FAILED'; readCount: int; writeCount: int; skipCount: int }]   // skipCount는 예외가 나 건너뛴 건수다. name 순서가 실행 순서. readCount·writeCount의 정의(청크 Step과 Tasklet Step 모두)는 [ARCHITECTURE](ARCHITECTURE.md) "일 배치" 오류 처리
 }
 
 AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLETED'|'NO_SHOW'; settlementId?: long }
@@ -665,10 +665,10 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 ## 알림
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
-| GET | /api/notifications | 회원 | `page, size` | 200 `PageResponse<NotificationItem>` (본인 알림, 최신순) | | NOT-01 |
-| GET | /api/notifications/unread-count | 회원 | | 200 `UnreadCount` | | NOT-01 |
-| POST | /api/notifications/{id}/read | 회원 | 본문 없음 | 200 `NotificationItem` (read true). 이미 읽은 알림도 200이고 읽은 시각은 바꾸지 않는다 | NOT_FOUND(없는 알림), FORBIDDEN(다른 회원의 알림) | NOT-01 |
-| POST | /api/notifications/read-all | 회원 | 본문 없음 | 204. 본인의 안 읽은 알림을 모두 읽음으로 바꾼다 | | NOT-01 |
+| GET | /api/notifications | 회원 | `page, size` | 200 `PageResponse<NotificationItem>` (본인 알림, 최신순. 만든 날짜 + 90일 <= 어제인 알림은 빼고 센다) | | NOT-01 |
+| GET | /api/notifications/unread-count | 회원 | | 200 `UnreadCount` (목록과 같은 알림만 센다) | | NOT-01 |
+| POST | /api/notifications/{id}/read | 회원 | 본문 없음 | 200 `NotificationItem` (read true). 이미 읽은 알림도 200이고 읽은 시각은 바꾸지 않는다 | NOT_FOUND(없거나 만든 날짜 + 90일 <= 어제인 알림. 이 판정이 먼저라 다른 회원의 지난 알림도 404), FORBIDDEN(다른 회원의 알림) | NOT-01 |
+| POST | /api/notifications/read-all | 회원 | 본문 없음 | 204. 목록에 보이는 본인의 안 읽은 알림을 모두 읽음으로 바꾼다 | | NOT-01 |
 | GET | /api/push/public-key | 회원 | | 200 `PushPublicKey` | | NOT-03 |
 | POST | /api/push/subscriptions | 회원 | `PushSubscriptionRequest` | 200 `NotificationSetting`. 같은 endpoint를 다시 보내면 키를 바꾸고 200이다. 6번째 구독이면 가장 먼저 만든 구독을 지운다 | INVALID_INPUT(field endpoint, p256dh, auth) | NOT-03 |
 | POST | /api/push/subscriptions/unsubscribe | 회원 | `PushUnsubscribeRequest` | 204. 본인 구독만 지운다. 없는 endpoint도 204다 | INVALID_INPUT(field endpoint) | NOT-03 |

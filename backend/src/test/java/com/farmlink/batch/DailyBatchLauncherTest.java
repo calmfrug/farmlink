@@ -70,7 +70,8 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
           "ALERT_WEATHER",
           "REENCRYPT_PHONE",
           "REENCRYPT_HISTORY_PHONE",
-          "PURGE_WITHDRAWN");
+          "PURGE_WITHDRAWN",
+          "PURGE_NOTIFICATIONS");
 
   @Autowired DailyBatchLauncher launcher;
   @Autowired DailyBatchScheduler scheduler;
@@ -282,19 +283,20 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
             "COMPLETED",
             "COMPLETED",
             "COMPLETED",
+            "COMPLETED",
             "COMPLETED");
     verify(gradeService, atLeastOnce()).findRecalculateTargets(any(), anyLong(), anyInt());
   }
 
   @Test
   @DisplayName(
-      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 14행이 있다(JobRepository가 JDBC)")
+      "[BAT-01] 실행 1건이 끝나면 MySQL의 BATCH_JOB_EXECUTION에 1행, BATCH_STEP_EXECUTION에 15행이 있다(JobRepository가 JDBC)")
   void jobRepositoryWritesToMysql() {
     JobExecution execution = runAndWait(TARGET);
 
     assertThat(execution.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     assertThat(count("BATCH_JOB_EXECUTION")).isEqualTo(1);
-    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(14);
+    assertThat(count("BATCH_STEP_EXECUTION")).isEqualTo(15);
   }
 
   @Test

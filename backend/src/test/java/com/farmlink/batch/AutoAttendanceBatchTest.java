@@ -340,7 +340,8 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(step(execution.getId())).containsEntry("STATUS", "FAILED");
   }
 
@@ -548,7 +549,8 @@ class AutoAttendanceBatchTest extends SpyBeansIntegrationTestBase {
             "ALERT_WEATHER",
             "REENCRYPT_PHONE",
             "REENCRYPT_HISTORY_PHONE",
-            "PURGE_WITHDRAWN");
+            "PURGE_WITHDRAWN",
+            "PURGE_NOTIFICATIONS");
     assertThat(application(application)).containsEntry("status", "ACCEPTED");
 
     JobExecution restarted = runAndWait(TARGET);
