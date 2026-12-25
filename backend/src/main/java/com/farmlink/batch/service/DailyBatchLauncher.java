@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -38,6 +39,7 @@ public class DailyBatchLauncher {
   public static final String JOB_NAME = "dailyJob";
   public static final String TARGET_DATE = "targetDate";
   public static final String RERUN = "rerun";
+  public static final int MISSING_DAYS = 7;
 
   private static final String TARGET_DATE_MESSAGE = "기준일은 오늘보다 앞 날짜로 고르세요.";
 
@@ -64,7 +66,7 @@ public class DailyBatchLauncher {
     validateTargetDate(targetDate);
     JobExecution execution;
     synchronized (this) {
-      execution = startLocked(targetDate, false);
+      execution = startLocked(targetDate);
     }
     return new BatchExecutionItem(
         execution.getId(),
@@ -75,11 +77,31 @@ public class DailyBatchLauncher {
         List.of());
   }
 
-  public void runIfIncomplete(LocalDate targetDate) {
-    validateTargetDate(targetDate);
+  public List<LocalDate> runMissing(LocalDate lastDate) {
+    validateTargetDate(lastDate);
     synchronized (this) {
-      startLocked(targetDate, true);
+      requireNoRunningJob();
+      List<LocalDate> started = new ArrayList<>();
+      for (LocalDate date = firstDateToCheck(lastDate);
+          !date.isAfter(lastDate);
+          date = date.plusDays(1)) {
+        LastDailyExecution last = mapper.findLast(JOB_NAME, date.toString());
+        if (last == null || last.status() != BatchStatus.COMPLETED) {
+          start(parametersFor(date, last == null ? 0 : last.nextRerun()));
+          started.add(date);
+        }
+      }
+      return started;
     }
+  }
+
+  private LocalDate firstDateToCheck(LocalDate lastDate) {
+    LocalDate windowStart = lastDate.minusDays(MISSING_DAYS - 1L);
+    LocalDate firstRun = mapper.findFirstTargetDate(JOB_NAME);
+    if (firstRun == null) {
+      return lastDate;
+    }
+    return firstRun.isAfter(windowStart) ? firstRun : windowStart;
   }
 
   private void validateTargetDate(LocalDate targetDate) {
@@ -91,16 +113,17 @@ public class DailyBatchLauncher {
     }
   }
 
-  private JobExecution startLocked(LocalDate targetDate, boolean skipCompleted) {
+  private JobExecution startLocked(LocalDate targetDate) {
+    requireNoRunningJob();
+    LastDailyExecution last = mapper.findLast(JOB_NAME, targetDate.toString());
+    long rerun = last == null ? 0 : last.nextRerun();
+    return start(parametersFor(targetDate, rerun));
+  }
+
+  private void requireNoRunningJob() {
     if (!jobRepository.findRunningJobExecutions(JOB_NAME).isEmpty()) {
       throw new BusinessException(ErrorCode.INVALID_STATE);
     }
-    LastDailyExecution last = mapper.findLast(JOB_NAME, targetDate.toString());
-    if (skipCompleted && last != null && last.status() == BatchStatus.COMPLETED) {
-      return null;
-    }
-    long rerun = last == null ? 0 : last.nextRerun();
-    return start(parametersFor(targetDate, rerun));
   }
 
   @Transactional(readOnly = true)

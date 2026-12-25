@@ -28,6 +28,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -161,7 +162,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     BatchExecutionItem first = launcher.run(OTHER);
     assertThat(hold.awaitEntered()).isTrue();
 
-    assertThatCode(() -> scheduler.runYesterday()).doesNotThrowAnyException();
+    assertThatCode(() -> scheduler.runMissing()).doesNotThrowAnyException();
 
     assertThat(output.getOut())
         .containsPattern(
@@ -313,9 +314,9 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] runIfIncomplete는 실행이 없으면 targetDate로 시작하고 COMPLETED가 된다")
-  void runIfIncompleteStartsWhenMissing() {
-    launcher.runIfIncomplete(TARGET);
+  @DisplayName("[BAT-01] 실행 이력이 하나도 없으면 빠진 날짜 채우기는 어제만 시작하고 COMPLETED가 된다")
+  void runMissingStartsOnlyYesterdayWithoutHistory() {
+    assertThat(launcher.runMissing(TARGET)).containsExactly(TARGET);
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
 
     assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
@@ -326,25 +327,25 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] runIfIncomplete는 마지막 실행이 COMPLETED면 시작하지 않는다")
-  void runIfIncompleteSkipsCompleted() {
+  @DisplayName("[BAT-01] 빠진 날짜 채우기는 마지막 실행이 COMPLETED인 날짜를 시작하지 않는다")
+  void runMissingSkipsCompleted() {
     JobExecution completed = runAndWait(TARGET);
     assertThat(completed.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     List<Long> before = BatchFixture.executionIds(jdbc);
 
-    launcher.runIfIncomplete(TARGET);
+    assertThat(launcher.runMissing(TARGET)).isEmpty();
 
     assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before);
   }
 
   @Test
-  @DisplayName("[BAT-01] runIfIncomplete는 다른 일일 배치가 실행 중이면 409 INVALID_STATE다")
-  void runIfIncompleteRejectsWhileRunning() throws Exception {
+  @DisplayName("[BAT-01] 빠진 날짜 채우기는 다른 일일 배치가 실행 중이면 409 INVALID_STATE이고 아무 날짜도 시작하지 않는다")
+  void runMissingRejectsWhileRunning() throws Exception {
     hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
     BatchExecutionItem first = launcher.run(OTHER);
     assertThat(hold.awaitEntered()).isTrue();
 
-    assertThatThrownBy(() -> launcher.runIfIncomplete(TARGET))
+    assertThatThrownBy(() -> launcher.runMissing(TARGET))
         .isInstanceOf(BusinessException.class)
         .extracting(e -> ((BusinessException) e).errorCode())
         .isEqualTo(ErrorCode.INVALID_STATE);
@@ -352,7 +353,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 마지막 실행이 FAILED면 같은 JobInstance로 다시 돌려 COMPLETED가 된다")
+  @DisplayName("[BAT-01] 스케줄 실행은 어제 날짜의 마지막 실행이 FAILED면 같은 JobInstance로 다시 돌려 COMPLETED가 된다")
   void retryRunsFailedExecutionOnSameInstance() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
@@ -361,7 +362,7 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
     JobExecution failed = runAndWait(TARGET);
     assertThat(failed.getStatus()).isEqualTo(BatchStatus.FAILED);
 
-    scheduler.retryYesterdayIfIncomplete();
+    scheduler.runMissing();
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
     JobExecution retried = lastExecution();
 
@@ -371,9 +372,9 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 실행이 없으면 어제 날짜로 run을 부른다")
+  @DisplayName("[BAT-01] 스케줄 실행은 어제 날짜의 실행이 없으면 어제 날짜로 시작한다")
   void retryRunsWhenThereIsNoExecution() {
-    scheduler.retryYesterdayIfIncomplete();
+    scheduler.runMissing();
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
 
     assertThat(BatchFixture.executionIds(jdbc)).hasSize(1);
@@ -384,51 +385,94 @@ class DailyBatchLauncherTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[BAT-01] 자동 재실행은 어제 날짜의 마지막 실행이 COMPLETED면 새 실행을 만들지 않는다")
+  @DisplayName("[BAT-01] 스케줄 실행은 어제 날짜의 마지막 실행이 COMPLETED면 새 실행을 만들지 않는다")
   void retryDoesNothingWhenCompleted() {
     JobExecution completed = runAndWait(TARGET);
     assertThat(completed.getStatus()).isEqualTo(BatchStatus.COMPLETED);
     List<Long> before = BatchFixture.executionIds(jdbc);
 
-    scheduler.retryYesterdayIfIncomplete();
+    scheduler.runMissing();
 
     assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before);
   }
 
   @Test
-  @DisplayName("[BAT-01] 자동 재실행 중 다른 일일 배치가 실행 중이면 예외 없이 WARN 로그만 남긴다")
-  void retryWhileRunningLogsWarn(CapturedOutput output) throws Exception {
-    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
-    BatchExecutionItem first = launcher.run(OTHER);
-    assertThat(hold.awaitEntered()).isTrue();
-
-    assertThatCode(() -> scheduler.retryYesterdayIfIncomplete()).doesNotThrowAnyException();
-
-    assertThat(output.getOut())
-        .containsPattern(
-            "WARN .*DailyBatchScheduler - 실행 중인 일일 배치가 있어 스케줄 실행을 건너뜁니다\\. targetDate=2031-03-31");
-    assertThat(BatchFixture.executionIds(jdbc)).containsExactly(first.id());
-  }
-
-  @Test
-  @DisplayName("[BAT-01] 자동 재실행은 그저께 날짜가 FAILED여도 그저께를 다시 돌리지 않고 어제만 본다")
-  void retryIgnoresDayBeforeYesterdayFailure() {
+  @DisplayName("[BAT-01] 스케줄 실행은 그저께가 FAILED면 그저께를 같은 JobInstance로 먼저 다시 돌리고 어제를 그 뒤에 돌린다")
+  void runMissingRestartsEarlierFailureFirst() {
     doThrow(new IllegalStateException("COMPLETE_POSTS 실패"))
         .doCallRealMethod()
         .when(dailyBatchTasks)
         .completePostsChunks(any(), anyInt());
     JobExecution failedOther = runAndWait(OTHER);
     assertThat(failedOther.getStatus()).isEqualTo(BatchStatus.FAILED);
-    int otherBefore = executionsFor(OTHER);
 
-    scheduler.retryYesterdayIfIncomplete();
+    scheduler.runMissing();
     BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
 
-    assertThat(executionsFor(OTHER)).isEqualTo(otherBefore);
-    JobExecution retried = lastExecution();
-    assertThat(retried.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
-        .isEqualTo(TARGET);
-    assertThat(retried.getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    List<JobExecution> started =
+        BatchFixture.executionIds(jdbc).stream()
+            .filter(id -> id > failedOther.getId())
+            .map(jobRepository::getJobExecution)
+            .toList();
+    assertThat(started)
+        .extracting(e -> e.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .containsExactly(OTHER, TARGET);
+    assertThat(started).allMatch(e -> e.getStatus() == BatchStatus.COMPLETED);
+    assertThat(started.getFirst().getJobInstance().getId())
+        .isEqualTo(failedOther.getJobInstance().getId());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 어제 실행이 도는 중에 빠진 날짜 채우기를 부르면 409 INVALID_STATE이고, 그 앞의 빠진 날짜도 시작하지 않는다")
+  void runMissingStartsNothingWhileRunning() throws Exception {
+    assertThat(runAndWait(TARGET.minusDays(2)).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    hold = BatchFixture.holdCloseRecruiting(dailyBatchTasks);
+    BatchExecutionItem running = launcher.run(TARGET);
+    assertThat(hold.awaitEntered()).isTrue();
+    List<Long> before = BatchFixture.executionIds(jdbc);
+
+    assertThatThrownBy(() -> launcher.runMissing(TARGET))
+        .isInstanceOf(BusinessException.class)
+        .extracting(e -> ((BusinessException) e).errorCode())
+        .isEqualTo(ErrorCode.INVALID_STATE);
+    assertThat(BatchFixture.executionIds(jdbc)).isEqualTo(before).contains(running.id());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 처음 실행한 기준일 뒤로 빠진 날짜를 앞 날짜부터 차례로 시작하고 모두 COMPLETED가 된다")
+  void runMissingFillsDatesInOrder() {
+    LocalDate first = TARGET.minusDays(3);
+    assertThat(runAndWait(first).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(launcher.runMissing(TARGET))
+        .containsExactly(TARGET.minusDays(2), TARGET.minusDays(1), TARGET);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    List<JobExecution> executions =
+        BatchFixture.executionIds(jdbc).stream().map(jobRepository::getJobExecution).toList();
+    assertThat(executions)
+        .extracting(e -> e.getJobParameters().getLocalDate(DailyBatchLauncher.TARGET_DATE))
+        .containsExactly(first, TARGET.minusDays(2), TARGET.minusDays(1), TARGET);
+    assertThat(executions).allMatch(e -> e.getStatus() == BatchStatus.COMPLETED);
+    assertThat(executions)
+        .extracting(JobExecution::getStartTime)
+        .isSortedAccordingTo(Comparator.naturalOrder());
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 처음 실행한 기준일이 일주일보다 앞서면 빠진 날짜 채우기는 어제까지 7일만 본다")
+  void runMissingLooksBackSevenDays() {
+    assertThat(runAndWait(TARGET.minusDays(10)).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(launcher.runMissing(TARGET))
+        .containsExactly(
+            TARGET.minusDays(6),
+            TARGET.minusDays(5),
+            TARGET.minusDays(4),
+            TARGET.minusDays(3),
+            TARGET.minusDays(2),
+            TARGET.minusDays(1),
+            TARGET);
   }
 
   private JobExecution lastExecution() {

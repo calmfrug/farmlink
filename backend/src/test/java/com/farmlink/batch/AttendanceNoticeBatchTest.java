@@ -99,6 +99,26 @@ class AttendanceNoticeBatchTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[NOT-02] (E-19) 이틀을 건너뛴 뒤 빠진 날짜를 채우면 앞 날짜의 대상은 자동 출근보다 먼저 예고를 받는다")
+  void missingDatesNoticeBeforeAutoAttendance() {
+    long application = accepted(List.of(TARGET.minusDays(3)));
+    assertThat(launcher.run(TARGET.minusDays(2))).isNotNull();
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(launcher.runMissing(TARGET)).containsExactly(TARGET.minusDays(1), TARGET);
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(soonNotifications())
+        .singleElement()
+        .satisfies(n -> assertThat(n).containsEntry("application_id", application));
+    assertThat(pendingScheduleCount(application)).isZero();
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT status FROM job_application WHERE id = ?", String.class, application))
+        .isEqualTo("COMPLETED");
+  }
+
+  @Test
   @DisplayName(
       "[NOT-02] (E-19) 마지막 작업일 + 1일 = targetDate와 + 3일 = targetDate인 지원은 각각 배치 실행 뒤 AUTO_ATTENDANCE_SOON이 생기지 않는다")
   void boundaryDatesDoNotNotify() {

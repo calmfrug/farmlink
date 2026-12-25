@@ -9,6 +9,7 @@ import com.farmlink.admin.dto.StatsRequest;
 import com.farmlink.admin.service.AdminStatsService;
 import com.farmlink.batch.dto.BatchExecutionItem;
 import com.farmlink.batch.service.DailyBatchLauncher;
+import com.farmlink.batch.service.DailyBatchScheduler;
 import com.farmlink.support.ApplicationFixture;
 import com.farmlink.support.BatchFixture;
 import com.farmlink.support.JobFixture;
@@ -53,6 +54,7 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
           "settlement_amount", 0L);
 
   @Autowired DailyBatchLauncher launcher;
+  @Autowired DailyBatchScheduler scheduler;
   @Autowired JobRepository jobRepository;
   @Autowired ThreadPoolTaskExecutor batchTaskExecutor;
   @Autowired JdbcTemplate jdbc;
@@ -80,6 +82,40 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
     jdbc.update("DELETE FROM job_post_date");
     jdbc.update("DELETE FROM job_post");
     jdbc.update("DELETE FROM member WHERE email LIKE 'stb-%@farm.com'");
+  }
+
+  @Test
+  @DisplayName("[BAT-01] 이틀 동안 배치가 돌지 않은 뒤 빠진 날짜 채우기를 부르면 두 날의 통계가 채워지고, 두 날을 다시 돌려도 통계가 같다")
+  void missingDatesFillStatsAndRerunKeepsThem() {
+    assertThat(runAndWait(TARGET.minusDays(2)).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    job("OPEN", TARGET.minusDays(1), 3, 1);
+    job("OPEN", TARGET, 5, 2);
+
+    scheduler.runMissing();
+    BatchFixture.awaitIdle(jobRepository, batchTaskExecutor);
+
+    assertThat(stats(TARGET.minusDays(1), "47"))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("posted_count", 1)
+                .containsEntry("headcount_sum", 3)
+                .containsEntry("accepted_count", 1));
+    assertThat(stats(TARGET, "47"))
+        .singleElement()
+        .satisfies(row ->
+            assertThat(row)
+                .containsEntry("posted_count", 1)
+                .containsEntry("headcount_sum", 5)
+                .containsEntry("accepted_count", 2));
+    assertThat(statRowCount(TARGET.minusDays(1))).isEqualTo(regionCount());
+    assertThat(statRowCount(TARGET)).isEqualTo(regionCount());
+    List<Map<String, Object>> filled = allStats();
+
+    assertThat(runAndWait(TARGET.minusDays(1)).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+    assertThat(runAndWait(TARGET).getStatus()).isEqualTo(BatchStatus.COMPLETED);
+
+    assertThat(allStats()).isEqualTo(filled);
   }
 
   @Test
@@ -351,6 +387,13 @@ class StatsBatchTest extends SpyBeansIntegrationTestBase {
             + " FROM daily_stat WHERE stat_date = ? AND region_code = ?",
         statDate,
         regionCode);
+  }
+
+  private List<Map<String, Object>> allStats() {
+    return jdbc.queryForList(
+        "SELECT stat_date, region_code, posted_count, headcount_sum, accepted_count,"
+            + " application_count, settlement_amount FROM daily_stat"
+            + " ORDER BY stat_date, region_code");
   }
 
   private long statRowCount(LocalDate statDate) {

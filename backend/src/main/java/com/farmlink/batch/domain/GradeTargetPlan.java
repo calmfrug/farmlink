@@ -10,6 +10,10 @@ public record GradeTargetPlan(boolean full, boolean verify, Set<Long> changedIds
     return new GradeTargetPlan(true, false, Set.of());
   }
 
+  public static GradeTargetPlan none() {
+    return new GradeTargetPlan(false, false, Set.of());
+  }
+
   public static GradeTargetPlan allVerifying(List<Long> changedIds) {
     return new GradeTargetPlan(true, true, new LinkedHashSet<>(changedIds));
   }
