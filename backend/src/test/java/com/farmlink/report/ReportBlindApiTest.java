@@ -192,6 +192,26 @@ class ReportBlindApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[RPT-08] 가입한 지 7일이 안 된 신고자의 COMPLETED 공고에 COMPLETED 지원이 없으면 완료한 근무로 보지 않아 가려지지 않는다")
+  void completedPostWithoutCompletedApplicationIsNotCompletedWork() throws Exception {
+    long jobId = job("OPEN");
+    long other = MemberFixture.insert(jdbc, encoder, "other@farm.com", "USER", "ACTIVE");
+    long otherJob = JobFixture.insert(jdbc, other, "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(0), "COMPLETED");
+    ApplicationFixture.insert(jdbc, otherJob, reporterIds.get(1), "COMPLETED");
+    long ownJob =
+        JobFixture.insert(jdbc, reporterIds.get(2), "COMPLETED", CREATED, List.of(WORK_DATE));
+    ApplicationFixture.insert(jdbc, ownJob, other, "NO_SHOW");
+    reporterIds.forEach(id -> joinedAt(id, NOW_KST.minusDays(1)));
+    ReportFixture.insert(jdbc, reporterIds.get(0), posterId, "FAKE_POST", jobId, null, CREATED);
+    ReportFixture.insert(jdbc, reporterIds.get(1), posterId, "FAKE_POST", jobId, null, CREATED);
+
+    report(reporters.get(2), jobId).andExpect(status().isCreated());
+
+    assertThat(blindedAt(jobId)).isNull();
+  }
+
+  @Test
   @DisplayName("[RPT-09] 다시 보이게 한 공고는 그 뒤에 처음 신고한 신고자 3명의 글 신고로 다시 가려진다")
   void clearedJobIsBlindedByNewReporters() throws Exception {
     long jobId = job("OPEN");
