@@ -1,5 +1,6 @@
 package com.farmlink.member.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -59,9 +60,7 @@ class PasswordChangeLockServiceTest {
                 MEMBER_ID, new ChangePasswordRequest("farm1234", "newfarm5678"), IP))
         .isInstanceOfSatisfying(
             BusinessException.class,
-            e ->
-                org.assertj.core.api.Assertions.assertThat(e.errorCode())
-                    .isEqualTo(ErrorCode.PASSWORD_LOCKED));
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PASSWORD_LOCKED));
 
     verify(memberService, never()).changePassword(any(), any(), any());
   }

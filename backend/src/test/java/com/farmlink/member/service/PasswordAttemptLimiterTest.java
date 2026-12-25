@@ -168,12 +168,17 @@ class PasswordAttemptLimiterTest {
       }
       start.countDown();
       int recorded = 0;
+      int refused = 0;
       for (Future<Boolean> future : futures) {
-        recorded += future.get() ? 1 : 0;
+        if (future.get()) {
+          recorded++;
+        } else {
+          refused++;
+        }
       }
 
       assertThat(recorded).isEqualTo(PasswordAttempts.MAX_FAILURES);
-      assertThat(threads - recorded).isEqualTo(threads - PasswordAttempts.MAX_FAILURES);
+      assertThat(refused).isEqualTo(threads - PasswordAttempts.MAX_FAILURES);
       assertThat(limiter.loginStatus("race@farm.com").lockedUntil())
           .isEqualTo(START_KST.plusMinutes(10));
     }

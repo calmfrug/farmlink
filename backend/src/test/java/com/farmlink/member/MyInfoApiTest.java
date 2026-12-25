@@ -12,9 +12,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.member.dto.MemberInputRules;
+import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -45,6 +47,12 @@ class MyInfoApiTest extends IntegrationTestBase {
   @Autowired MockMvc mockMvc;
   @Autowired JdbcTemplate jdbc;
   @Autowired PasswordEncoder passwordEncoder;
+  @Autowired PasswordAttemptLimiter attemptLimiter;
+
+  @AfterEach
+  void clearAttempts() {
+    attemptLimiter.clear(EMAIL, null);
+  }
 
   @Test
   @DisplayName("[MEM-03] 로그인한 USER가 내 정보를 조회하면 200이고 본인 정보가 온다")
