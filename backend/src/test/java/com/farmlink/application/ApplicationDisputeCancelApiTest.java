@@ -252,8 +252,11 @@ class ApplicationDisputeCancelApiTest extends SpyBeansIntegrationTestBase {
         jdbc, applicationId, worker, checkedOn, "SELF", checkedOn.atTime(23, 59, 59));
     WorkScheduleFixture.pending(jdbc, applicationId, worker, TODAY.plusDays(5));
 
-    cancel(applicationId, poster).andExpect(status().is(expected));
+    ResultActions result = cancel(applicationId, poster).andExpect(status().is(expected));
 
+    if (expected == 409) {
+      result.andExpect(jsonPath("$.code").value("INVALID_STATE"));
+    }
     assertThat(statusOf(applicationId)).isEqualTo(expected == 200 ? "CANCELED" : "ACCEPTED");
   }
 
