@@ -186,6 +186,25 @@ class JobFileServiceTest {
   }
 
   @Test
+  @DisplayName(
+      "[JOB-02] 잠금 없는 사전 확인에서 회원의 사진 합계와 요청 파일 크기가 한도를 넘으면 409 PHOTO_QUOTA이고 디스크를 보거나 사진을 검사하지 않는다")
+  void precheckRejectsOverQuotaBeforeValidate() {
+    when(mapper.findViewRow(JOB_ID))
+        .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
+    when(mapper.sumFileBytesByPoster(POSTER_ID))
+        .thenReturn(JobInputRules.PHOTO_BYTES_PER_MEMBER_MAX - 9);
+    MockMultipartFile file = new MockMultipartFile("file", "a.png", "image/png", new byte[10]);
+
+    assertThatThrownBy(() -> fileService.addFile(JOB_ID, POSTER_ID, file))
+        .isInstanceOfSatisfying(
+            BusinessException.class,
+            e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.PHOTO_QUOTA));
+    verify(fileStorage, never()).lowOnSpace();
+    verify(fileStorage, never()).validate(any());
+    verify(mapper, never()).findPostForUpdate(any());
+  }
+
+  @Test
   @DisplayName("[JOB-02] 업로드 디렉터리의 남은 공간이 적으면 503 SERVICE_UNAVAILABLE이고 사진을 검사하거나 저장하지 않는다")
   void lowDiskRejectsUpload() {
     when(mapper.findViewRow(JOB_ID))
@@ -306,7 +325,7 @@ class JobFileServiceTest {
   void precheckOfMissingJobIsNotFound() {
     when(mapper.findViewRow(JOB_ID)).thenReturn(null);
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
 
@@ -320,7 +339,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID + 1, JobStatus.OPEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FORBIDDEN));
 
@@ -334,7 +353,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID + 1, JobStatus.HIDDEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class, e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.NOT_FOUND));
   }
@@ -345,7 +364,7 @@ class JobFileServiceTest {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID, JobStatus.HIDDEN, MemberStatus.ACTIVE));
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.INVALID_STATE));
@@ -358,23 +377,24 @@ class JobFileServiceTest {
         .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
     when(mapper.countFiles(JOB_ID)).thenReturn(5);
 
-    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID))
+    assertThatThrownBy(() -> service.precheckAddFile(JOB_ID, POSTER_ID, 0L))
         .isInstanceOfSatisfying(
             BusinessException.class,
             e -> assertThat(e.errorCode()).isEqualTo(ErrorCode.FILE_INVALID));
   }
 
   @Test
-  @DisplayName("[JOB-02] 사전 확인은 findViewRow와 countFiles만 읽고 잠금 읽기를 하지 않는다")
+  @DisplayName("[JOB-02] 사전 확인은 findViewRow, countFiles, 회원 사진 합계만 읽고 잠금 읽기를 하지 않는다")
   void precheckUsesNoLockReads() {
     when(mapper.findViewRow(JOB_ID))
         .thenReturn(viewRow(POSTER_ID, JobStatus.OPEN, MemberStatus.ACTIVE));
     when(mapper.countFiles(JOB_ID)).thenReturn(0);
 
-    service.precheckAddFile(JOB_ID, POSTER_ID);
+    service.precheckAddFile(JOB_ID, POSTER_ID, 0L);
 
     verify(mapper).findViewRow(JOB_ID);
     verify(mapper).countFiles(JOB_ID);
+    verify(mapper).sumFileBytesByPoster(POSTER_ID);
     verify(mapper, never()).findPostForUpdate(any());
     verify(mapper, never()).findPostForShare(any());
     verify(checker, never()).hasActiveApplication(anyLong());
