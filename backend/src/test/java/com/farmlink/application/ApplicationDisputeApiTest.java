@@ -98,7 +98,7 @@ class ApplicationDisputeApiTest extends SpyBeansIntegrationTestBase {
       "[APP-04] (E-21) 마지막 작업일 3일 뒤에 노쇼로 처리했고 그날 + 3일이 오늘이면 이의가 200이고, 오늘이 하루 뒤면 409 INVALID_STATE이며 message가 기한 문구다")
   void deadlineBoundary() throws Exception {
     long onDeadline = reportedNoShow(TODAY.minusDays(6));
-    checkedAt(onDeadline, TODAY.minusDays(3).atTime(23, 59, 59));
+    checkedAt(onDeadline, TODAY.minusDays(3).atStartOfDay());
 
     dispute(onDeadline, worker, REASON).andExpect(status().isOk());
 
