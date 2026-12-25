@@ -55,7 +55,7 @@ class DailyBatchSchedulerTest {
         .doesNotThrowAnyException();
 
     assertThat(output.getOut())
-        .containsPattern("ERROR .*DailyBatchScheduler - 기동 때 일일 배치를 시작하지 못했습니다");
+        .containsPattern("ERROR .*DailyBatchScheduler --? 기동 때 일일 배치를 시작하지 못했습니다");
   }
 
   @Test
