@@ -17,7 +17,7 @@ flowchart LR
 - backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
 
 ## 엣지의 역할
-nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴의 IP별 요청 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
+nginx는 일곱 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한, IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
 
 - 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
 - `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
@@ -30,7 +30,8 @@ nginx는 여섯 가지만 한다. 정적 파일, `/api/` 프록시, 요청 크�
 |---|---|---|---|
 | 평문 HTTP 접근 (prod만) | 엣지(nginx) | 301 → `https://$host$request_uri` (ACME·`/healthz` 제외) | `deploy/nginx.prod.conf` |
 | 요청 전체 크기 초과 | 엣지(nginx) | 413 PAYLOAD_TOO_LARGE | `client_max_body_size` |
-| 한 IP의 로그인·가입·비밀번호 변경·탈퇴가 요청 제한을 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_req` |
+| 한 IP가 동시에 처리하는 요청이 한도를 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_conn` |
+| 한 IP의 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청이 요청 제한을 넘음 | 엣지(nginx) | 429 TOO_MANY_REQUESTS | `limit_req` |
 | 비밀번호 해시 계산이 밀림 | 서비스 | 503 SERVICE_UNAVAILABLE | `PasswordHasher` |
 | backend 무응답, backend로 가는 연결 100개 초과, nginx가 만든 500 | 엣지(nginx) | 503 SERVICE_UNAVAILABLE | `error_page 500 502 503 504`, `max_conns` |
 | 경로 정규화, 이상 경로(`;`, 인코딩된 `\`·`.`·`%`, `..`, `//`, 비출력 문자), 허용하지 않는 HTTP 메서드 이름 | 서블릿 필터 | 400 INVALID_INPUT | `StrictHttpFirewall` + `RequestRejectedHandler` |
@@ -233,18 +234,22 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 외부 포트 (prod) | 호스트 443 → nginx 컨테이너 8443(TLS), 호스트 80 → 컨테이너 8080(ACME, `/healthz`, 나머지는 HTTPS로 301) | prod override `deploy/docker-compose.prod.yml`(이미지 태그, 443 publish, `deploy/nginx.prod.conf`·인증서·webroot 마운트), `deploy/nginx.prod.conf` |
 | TLS (prod) | Let's Encrypt 인증서. 컨테이너 `/etc/nginx/certs/fullchain.pem`, `/etc/nginx/certs/privkey.pem`(호스트 `deploy/certs/`). `ssl_protocols TLSv1.2 TLSv1.3` | `deploy/nginx.prod.conf` |
 | backend 포트 | 8080, 호스트에는 `127.0.0.1:8080` | compose, Spring |
-| 요청 전체 크기 | 10MB | nginx `client_max_body_size 10m`, Spring multipart `max-request-size 10MB` |
+| 요청 전체 크기 | 64KB. 사진 업로드(`/api/jobs/{id}/files`)만 10MB | nginx `client_max_body_size`(server 수준 `64k`, 업로드 location `10m`), Spring multipart `max-request-size 10MB` |
+| 폼 본문 필터 | 끈다. Spring이 PUT·PATCH·DELETE의 폼 본문을 보안 필터보다 먼저 통째로 메모리에 읽는 필터다. 폼을 받는 API가 없다 | Spring(`spring.mvc.formcontent.filter.enabled: false`) |
+| multipart의 파일이 아닌 필드 | 요청마다 합쳐서 64KB. 메모리에 올라가는 값이다. 넘으면 413 PAYLOAD_TOO_LARGE이고 파일에는 적용되지 않는다 | Spring(`server.tomcat.max-http-form-post-size`) |
+| JSON 문자열 하나의 길이 | 16,384자. 넘으면 읽기를 멈추고 400 INVALID_INPUT(fieldErrors는 빈 배열)이다. 가장 긴 입력은 공고 설명 2,000자다 | Spring(`spring.jackson.factory.constraints.read.max-string-length`) |
+| IP마다 동시에 처리하는 요청 | `/api/` 20개, 사진 조회(`/api/files/`)는 따로 20개. 넘으면 429 TOO_MANY_REQUESTS. 요청 헤더를 다 읽은 때부터 응답을 다 보낼 때까지 센다 | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_conn`) |
 | 파일당 크기 | REQUIREMENTS 6절 | Spring multipart `max-file-size` |
 | Tomcat `max-swallow-size` | 11MB (요청 한도보다 크게 둔다. 작으면 한도를 조금 넘는 요청에서 413 대신 연결이 끊긴다) | Spring |
 | 세션 유휴 만료 | 30분 | Spring `server.servlet.session.timeout` |
 | 세션 쿠키 | `JSESSIONID`, HttpOnly, SameSite=Lax, Path=/, Secure는 prod에서만 켠다. backend는 `X-Forwarded-Proto`를 해석하지 않아 요청이 HTTPS인지 모르므로 설정으로 켠다: 세션은 `server.servlet.session.cookie.secure`, `XSRF-TOKEN`은 `CookieCsrfTokenRepository#setCookieCustomizer`. 값은 설정 `farmlink.cookie-secure`(prod `true`, 그 밖 `false`) 하나에서 읽는다 | Spring |
-| CSRF | `csrf.csrfTokenRepository(repo)`와 `csrf.csrfTokenRequestHandler(handler)`로 설정한다. `repo`는 `CookieCsrfTokenRepository.withHttpOnlyFalse()`에 `setCookieCustomizer`를 적용한 것이다. `handler`는 `common/security`에 두는 SPA용 `CsrfTokenRequestHandler`다. `CsrfTokenRequestAttributeHandler`(평문)를 상속해 응답마다 토큰을 로드한다. 토큰은 XOR로 가리지 않는다. 그래서 `GET /api/auth/csrf` 본문의 `token`과 `XSRF-TOKEN` 쿠키 값이 같고 헤더에는 둘 중 어느 것을 넣어도 된다. `csrf.spa()`는 저장소를 새로 만들어 쿠키 설정을 덮을 수 있으므로 쓰지 않는다. 쿠키 `XSRF-TOKEN`(HttpOnly=false, SameSite=Lax, Path=/, Secure는 세션 쿠키와 같다), 헤더 `X-XSRF-TOKEN` | Spring, 프론트 |
+| CSRF | `csrf.csrfTokenRepository(repo)`와 `csrf.csrfTokenRequestHandler(handler)`로 설정한다. `repo`는 `CookieCsrfTokenRepository.withHttpOnlyFalse()`에 `setCookieCustomizer`를 적용한 것이다. `handler`는 `common/security`에 두는 SPA용 `CsrfTokenRequestHandler`다. `CsrfTokenRequestAttributeHandler`(평문)를 상속해 응답마다 토큰을 로드한다. 토큰은 헤더에서만 읽는다. 기본 동작대로 요청 파라미터까지 찾으면 Tomcat이 인증 전에 multipart 본문을 임시 파일로 푼다. 토큰은 XOR로 가리지 않는다. 그래서 `GET /api/auth/csrf` 본문의 `token`과 `XSRF-TOKEN` 쿠키 값이 같고 헤더에는 둘 중 어느 것을 넣어도 된다. `csrf.spa()`는 저장소를 새로 만들어 쿠키 설정을 덮을 수 있으므로 쓰지 않는다. 쿠키 `XSRF-TOKEN`(HttpOnly=false, SameSite=Lax, Path=/, Secure는 세션 쿠키와 같다), 헤더 `X-XSRF-TOKEN` | Spring, 프론트 |
 | 허용 Host | `farmlink.allowed-hosts` ← 환경 변수 `ALLOWED_HOSTS`(쉼표 구분). local·demo·e2e·test 기본값 `localhost,127.0.0.1`. 이 기본값은 base compose가 `ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost,127.0.0.1}`로 컨테이너 환경에 넣고, Spring도 같은 값을 `farmlink.allowed-hosts`의 기본값으로 둔다. prod는 `${APP_DOMAIN}` 하나만이다. prod의 기동 실패는 override의 `${APP_DOMAIN:?}` 보간 실패를 말한다. Spring도 `farmlink.allowed-hosts`가 비면 프로필과 상관없이 방화벽 빈 생성에서 기동이 실패한다(compose 밖에서 띄울 때의 안전망). 포트는 비교하지 않는다. 항목은 호스트 이름만 적는다. `:`(포트)나 `/`가 든 항목이 있으면 모든 요청이 400이 되므로 같은 자리에서 기동이 실패한다. backend healthcheck는 컨테이너 환경 변수의 첫 값 `$${ALLOWED_HOSTS%%,*}`를 Host 헤더로 보낸다 | Spring, compose, compose healthcheck |
 | 목록 쿼리 DTO 문서화 | `springdoc.default-flat-param-object: true`. 컨트롤러가 `@Valid PageRequest`처럼 받은 복합 쿼리 DTO의 필드를 각각 쿼리 파라미터로 문서에 보인다(`@ParameterObject`를 따로 붙이지 않는다). 모든 복합 쿼리 DTO에 적용된다 | Spring(springdoc) |
 | 로그인 잠금 (MEM-09) | 5회 연속 실패, 10분. 로그인은 정규화한 이메일과 IP의 짝마다, 비밀번호 변경과 탈퇴의 현재 비밀번호 확인은 회원 id와 IP의 짝 하나로 함께, 관리자 인증번호는 회원 id 하나로 따로 센다. 마지막 실패 뒤 10분 동안 실패가 없으면 횟수를 잊는다. backend 메모리에서 세고 다시 띄우면 사라진다 | Spring(`farmlink.login-lock`, `PasswordAttemptLimiter`) |
 | IP별 하루 가입 수 | 20건. KST 날짜마다 메모리에서 센다. test·e2e·local·demo 프로필은 100000. 넘으면 429 SIGNUP_LIMIT | Spring(`farmlink.signup.daily-per-ip`) |
 | 비밀번호 해시 계산 | 동시에 2개, 기다리는 요청 20개, 기다리는 시간 2초. 넘으면 503 SERVICE_UNAVAILABLE | Spring(`farmlink.password-hash`) |
-| 비밀번호를 계산하는 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴. IP마다 초당 1번, 한꺼번에 21번까지. 네 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
+| 계정 요청 제한 | 로그인, 가입, 비밀번호 변경, 탈퇴, 비밀번호 재설정 요청. IP마다 초당 1번, 한꺼번에 21번까지. 다섯 요청을 함께 센다. 넘으면 429 TOO_MANY_REQUESTS | `frontend/nginx.conf`, `deploy/nginx.prod.conf`(`limit_req`) |
 | 임시 비밀번호 (MEM-11) | 12자. 영문 소문자와 숫자만 쓰고 각각 1자 이상 넣는다(REQUIREMENTS 6절 password 규칙을 만족한다). `SecureRandom`으로 만든다 | Spring(`MemberAccountService`) |
 | 임시 비밀번호 유효 시간 (MEM-11) | 발급 뒤 24시간. 지나면 맞는 비밀번호로도 로그인이 403 TEMPORARY_PASSWORD_EXPIRED다 | Spring(`Member.TEMPORARY_PASSWORD_VALIDITY`) |
 | 관리자 인증번호 (MEM-13) | RFC 6238 TOTP. HMAC-SHA1, 6자리, 30초 간격, 앞뒤 한 간격까지 받는다. 비밀값은 `SecureRandom` 20바이트이고 발급자 이름은 `farmlink`다. 전화번호와 같은 키와 형식으로 암호화해 저장한다. 한 번 받은 간격 이하는 다시 받지 않는다. 등록 강제는 `farmlink.admin.otp-required`(기본 참, demo·e2e 거짓)다 | Spring(`Totp`, `OtpSecretCipher`, `farmlink.admin.otp-required`) |

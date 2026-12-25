@@ -2,13 +2,17 @@ package com.farmlink.job;
 
 import static com.farmlink.support.MemberFixture.PASSWORD;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.JobFixture;
 import com.farmlink.support.MemberFixture;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
 import java.net.CookieManager;
 import java.net.HttpCookie;
+import java.net.Socket;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -101,7 +105,59 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
     assertThat(res.statusCode()).isEqualTo(201);
   }
 
+  @Test
+  @DisplayName("[JOB-02] 토큰 헤더 없이 올리면 본문을 풀지 않아 한도를 넘는 파일도 413이 아니라 403 CSRF_INVALID다")
+  void uploadWithoutTokenIsRejectedBeforeParsing() throws Exception {
+    HttpResponse<String> res =
+        client.send(uploadRequest(FILE_LIMIT + 1).build(), HttpResponse.BodyHandlers.ofString());
+
+    assertThat(res.statusCode()).isEqualTo(403);
+    assertThat(res.body()).contains("\"code\":\"CSRF_INVALID\"");
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 업로드 주소에 토큰 없이 폼 형식으로 보내면 본문을 읽지 않고 403이다")
+  void formBodyIsRejectedBeforeReading() throws Exception {
+    try (Socket socket = new Socket("localhost", port)) {
+      socket.setSoTimeout(5_000);
+      String headersOnly =
+          "PATCH /api/jobs/%d/files HTTP/1.1\r\n".formatted(jobId)
+              + "Host: localhost\r\n"
+              + "Content-Type: application/x-www-form-urlencoded\r\n"
+              + "Content-Length: 1000\r\n\r\n";
+      socket.getOutputStream().write(headersOnly.getBytes(StandardCharsets.US_ASCII));
+      BufferedReader response =
+          new BufferedReader(
+              new InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+
+      assertThatCode(() -> assertThat(response.readLine()).startsWith("HTTP/1.1 403"))
+          .doesNotThrowAnyException();
+    }
+  }
+
+  @Test
+  @DisplayName("[JOB-02] 파일이 아닌 multipart 필드가 64KB를 넘으면 메모리에 올리지 않고 413 PAYLOAD_TOO_LARGE다")
+  void largeFormFieldIsPayloadTooLarge() throws Exception {
+    String body =
+        "--b\r\nContent-Disposition: form-data; name=\"a\"\r\n\r\n"
+            + "a".repeat(64 * 1024 + 1)
+            + "\r\n--b--\r\n";
+
+    HttpResponse<String> res =
+        send(
+            HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
+                .header("Content-Type", "multipart/form-data; boundary=b")
+                .POST(HttpRequest.BodyPublishers.ofString(body)));
+
+    assertThat(res.statusCode()).isEqualTo(413);
+    assertThat(res.body()).contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
+  }
+
   private HttpResponse<String> upload(int size) throws Exception {
+    return send(uploadRequest(size));
+  }
+
+  private HttpRequest.Builder uploadRequest(int size) throws Exception {
     String boundary = "----b" + System.nanoTime();
     byte[] content = new byte[size];
     System.arraycopy(PNG_SIGNATURE, 0, content, 0, PNG_SIGNATURE.length);
@@ -114,10 +170,9 @@ class JobFileUploadLimitTest extends IntegrationTestBase {
             .getBytes(StandardCharsets.UTF_8));
     out.write(content);
     out.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
-    return send(
-        HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
-            .header("Content-Type", "multipart/form-data; boundary=" + boundary)
-            .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray())));
+    return HttpRequest.newBuilder(uri("/api/jobs/" + jobId + "/files"))
+        .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+        .POST(HttpRequest.BodyPublishers.ofByteArray(out.toByteArray()));
   }
 
   private HttpResponse<String> send(HttpRequest.Builder request) throws Exception {

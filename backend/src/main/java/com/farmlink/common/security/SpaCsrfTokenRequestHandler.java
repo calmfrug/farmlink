@@ -15,4 +15,9 @@ public class SpaCsrfTokenRequestHandler extends CsrfTokenRequestAttributeHandler
     super.handle(request, response, csrfToken);
     csrfToken.get();
   }
+
+  @Override
+  public String resolveCsrfTokenValue(HttpServletRequest request, CsrfToken csrfToken) {
+    return request.getHeader(csrfToken.getHeaderName());
+  }
 }

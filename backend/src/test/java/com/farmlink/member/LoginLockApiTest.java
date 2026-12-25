@@ -129,7 +129,7 @@ class LoginLockApiTest extends SpyBeansIntegrationTestBase {
   void overlongEmailIsNotCounted() throws Exception {
     String overlong = "a".repeat(200) + "@farm.com";
 
-    login(overlong, "wrong1234", IP).andExpect(status().isUnauthorized());
+    login(overlong, "wrong1234", IP).andExpect(status().isBadRequest());
 
     assertThat(attemptLimiter.loginStatus(overlong)).isEqualTo(new LockStatus(0, null));
   }

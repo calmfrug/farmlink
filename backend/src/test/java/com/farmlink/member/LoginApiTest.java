@@ -13,6 +13,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.farmlink.common.security.LoginMember;
+import com.farmlink.member.dto.MemberInputRules;
 import com.farmlink.member.service.PasswordAttemptLimiter;
 import com.farmlink.support.IntegrationTestBase;
 import com.farmlink.support.MemberFixture;
@@ -57,7 +58,8 @@ class LoginApiTest extends IntegrationTestBase {
   void cleanUp() {
     jdbc.update("DELETE FROM member WHERE email IN (?, ?)", EMAIL, "admin@farm.com");
     jdbc.update("DELETE FROM member WHERE email LIKE 'withdrawn-%@deleted.invalid'");
-    for (String email : new String[] {EMAIL, "admin@farm.com", "nobody@farm.com"}) {
+    for (String email :
+        new String[] {EMAIL, "admin@farm.com", "nobody@farm.com", "a".repeat(100)}) {
       attemptLimiter.clear(email, null);
     }
   }
@@ -247,6 +249,44 @@ class LoginApiTest extends IntegrationTestBase {
     perform(body("   ", PASSWORD))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.fieldErrors[*].field").value(containsInAnyOrder("email")));
+  }
+
+  @Test
+  @DisplayName("[MEM-02] 100자를 넘는 이메일로 로그인하면 400 INVALID_INPUT(field email)이고 100자는 비밀번호를 판정한다")
+  void emailLengthLimit() throws Exception {
+    login("a".repeat(101), PASSWORD)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("email"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(MemberInputRules.EMAIL_MESSAGE));
+
+    expectBadCredentials(login("a".repeat(100), PASSWORD));
+  }
+
+  @Test
+  @DisplayName("[MEM-02] 64자를 넘는 비밀번호로 로그인하면 400 INVALID_INPUT(field password)이고 64자는 비밀번호를 판정한다")
+  void passwordLengthLimit() throws Exception {
+    login("nobody@farm.com", "a".repeat(65))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("password"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("비밀번호는 64자 이하로 입력하세요."));
+
+    expectBadCredentials(login("nobody@farm.com", "a".repeat(64)));
+  }
+
+  @Test
+  @DisplayName("[MEM-02] JSON 문자열 하나가 16,384자를 넘으면 읽기를 멈추고 fieldErrors 없는 400 INVALID_INPUT이다")
+  void jsonStringLengthLimit() throws Exception {
+    login("nobody@farm.com", "a".repeat(16_385))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(0));
+
+    login("nobody@farm.com", "a".repeat(16_384))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("password"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("비밀번호는 64자 이하로 입력하세요."));
   }
 
   @Test
