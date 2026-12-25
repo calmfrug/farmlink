@@ -104,25 +104,22 @@
   </sql>
 
   <sql id="gradeCounterpartCountOf">
-    (SELECT COUNT(DISTINCT deal.counterpart_id) FROM (
-       SELECT jp.poster_id AS counterpart_id
-       FROM job_application ja
-       JOIN job_post jp ON jp.id = ja.job_post_id
-       JOIN member poster ON poster.id = jp.poster_id
-       WHERE ja.applicant_id = ${memberId} AND ja.status = 'COMPLETED'
-         AND ja.finished_at &gt;= #{since}
-         AND ja.finished_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
-         AND poster.created_at &lt;= DATE_SUB(ja.finished_at, INTERVAL #{settledDays} DAY)
-       UNION ALL
-       SELECT ja.applicant_id
-       FROM job_post jp
-       JOIN job_application ja ON ja.job_post_id = jp.id AND ja.status = 'COMPLETED'
-       JOIN member worker ON worker.id = ja.applicant_id
-       WHERE jp.poster_id = ${memberId} AND jp.status = 'COMPLETED'
-         AND jp.completed_at &gt;= #{since}
-         AND jp.completed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
-         AND worker.created_at &lt;= DATE_SUB(ja.finished_at, INTERVAL #{settledDays} DAY)
-     ) deal)
+    ((SELECT COUNT(DISTINCT jp.poster_id)
+      FROM job_application ja
+      JOIN job_post jp ON jp.id = ja.job_post_id
+      JOIN member poster ON poster.id = jp.poster_id
+      WHERE ja.applicant_id = ${memberId} AND ja.status = 'COMPLETED'
+        AND ja.finished_at &gt;= #{since}
+        AND ja.finished_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
+        AND poster.created_at &lt;= DATE_SUB(ja.finished_at, INTERVAL #{settledDays} DAY))
+     + (SELECT COUNT(DISTINCT ja.applicant_id)
+        FROM job_post jp
+        JOIN job_application ja ON ja.job_post_id = jp.id AND ja.status = 'COMPLETED'
+        JOIN member worker ON worker.id = ja.applicant_id
+        WHERE jp.poster_id = ${memberId} AND jp.status = 'COMPLETED'
+          AND jp.completed_at &gt;= #{since}
+          AND jp.completed_at &lt; DATE_ADD(#{today}, INTERVAL 1 DAY)
+          AND worker.created_at &lt;= DATE_SUB(ja.finished_at, INTERVAL #{settledDays} DAY)))
   </sql>
 
   <select id="findStatsByIds" resultType="com.farmlink.grade.domain.GradeMemberStats">

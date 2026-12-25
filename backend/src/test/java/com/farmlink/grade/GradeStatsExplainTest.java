@@ -298,6 +298,8 @@ class GradeStatsExplainTest extends IntegrationTestBase {
           insertApplication(
               c, job, worker, "ACCEPTED".equals(status) ? "COMPLETED" : "NO_SHOW", null);
       insertDispute(c, application, worker, poster, status, today.minusDays(400 + k));
+      setCanceled(
+          c, insertApplication(c, job, others.get((k + 2) % others.size()), "CANCELED", "POSTER"));
     }
   }
 
