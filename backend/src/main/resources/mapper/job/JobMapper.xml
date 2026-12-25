@@ -263,10 +263,10 @@
       FROM job_post j
       <choose>
         <when test="scanEnd != null"><include refid="scanIndex"/></when>
-        <when test="location != null and keyword != null">FORCE INDEX (idx_job_post_status_location)</when>
-        <when test="location != null and orderBy != null and orderBy.startsWith('distance_m')">
+        <when test="location != null and keyword == null and orderBy.startsWith('distance_m')">
           <include refid="locationIndexes"/>
         </when>
+        <when test="location != null">FORCE INDEX (idx_job_post_status_location)</when>
       </choose>
       JOIN member m ON m.id = j.poster_id
       <include refid="searchWhere"/>

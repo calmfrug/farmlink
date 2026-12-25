@@ -255,16 +255,21 @@ class JobSearchExplainTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[JOB-08] 같은 위치의 latest·wageDesc·workDateAsc 목록 쿼리에는 FORCE INDEX가 없다 (#615)")
-  void nonDistanceSortsWithLocationHaveNoForceIndex() {
+  @DisplayName(
+      "[JOB-08] 같은 위치의 latest·wageDesc·workDateAsc 목록도 위치 인덱스의 range로 읽는다. 정렬 인덱스로 OPEN 공고를 훑지 않는다 (#660)")
+  void nonDistanceSortsWithLocationReadLocationIndex() throws SQLException {
     for (JobSort sort : List.of(JobSort.latest, JobSort.wageDesc, JobSort.workDateAsc)) {
       Map<String, Object> list = listParams(null, null, null);
       list.put("location", broadLocation());
       list.put("orderBy", sort.orderBy());
 
-      String sql = boundSql("search", list).getSql();
-      assertThat(sql).as(sort.name()).contains("FROM job_post j");
-      assertThat(sql).as(sort.name()).doesNotContain("FORCE INDEX");
+      assertThat(boundSql("search", list).getSql())
+          .as(sort.name())
+          .contains("FORCE INDEX (idx_job_post_status_location)");
+      assertThat(derivedTable(explain("search", list), "j"))
+          .as(sort.name())
+          .containsEntry("type", "range")
+          .containsEntry("key", "idx_job_post_status_location");
     }
   }
 
@@ -614,10 +619,21 @@ class JobSearchExplainTest extends IntegrationTestBase {
     keywordCount.put("scanEnd", scanEnd);
     assertReadsWithin("없는 검색어 건수", 15_000, "countSearch", keywordCount);
 
-    Map<String, Object> near = listParams(null, null, null);
-    near.put("orderBy", JobSort.distanceAsc.orderBy());
-    near.put("location", location());
-    assertReadsWithin("10km 거리순 목록", 500, "search", near);
+    Map<String, Object> filterList = listParams(null, null, null);
+    filterList.put("cropCodes", List.of("NONE"));
+    filterList.put("scanEnd", scanEnd);
+    assertReadsWithin("맞는 공고가 없는 필터 목록", 15_000, "search", filterList);
+    Map<String, Object> filterCount = params(null, null, null);
+    filterCount.put("cropCodes", List.of("NONE"));
+    filterCount.put("scanEnd", scanEnd);
+    assertReadsWithin("맞는 공고가 없는 필터 건수", 15_000, "countSearch", filterCount);
+
+    for (JobSort sort : JobSort.values()) {
+      Map<String, Object> near = listParams(null, null, null);
+      near.put("orderBy", sort.orderBy());
+      near.put("location", location());
+      assertReadsWithin("10km " + sort + " 목록", 500, "search", near);
+    }
     Map<String, Object> nearCount = params(null, null, null);
     nearCount.put("location", location());
     assertReadsWithin("10km 건수", 200, "countSearch", nearCount);

@@ -353,7 +353,7 @@ describe('작업자 찾기 /seekers', () => {
     expect(input).not.toHaveFocus();
   });
 
-  function pagedApi(next: () => Response): ApiHandler {
+  function pagedApi(next: () => Response, first: unknown[] = [FIRST]): ApiHandler {
     const other = searchApi();
     return (request) => {
       if (!request.url.startsWith('/api/seeker-posts?')) {
@@ -362,7 +362,7 @@ describe('작업자 찾기 /seekers', () => {
       return Promise.resolve(
         request.url.includes('cursor=c1')
           ? next()
-          : json(200, { content: [FIRST], nextCursor: 'c1' }),
+          : json(200, { content: first, nextCursor: 'c1' }),
       );
     };
   }
@@ -383,6 +383,32 @@ describe('작업자 찾기 /seekers', () => {
       cursor: 'c1',
     });
     expect(screen.queryByRole('button', { name: '더 보기' })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 살핀 범위에 맞는 글이 없고 더 남음, When [더 보기], Then 이어서 찾은 글이 보이고 안내가 사라진다', async () => {
+    const notice = /여기까지는 맞는 구직 글이 없어요/;
+    const user = userEvent.setup();
+    enter('/seekers?keyword=샤인', 'USER', pagedApi(lastPage, []));
+    expect(await screen.findByText(notice)).toBeVisible();
+    expect(screen.queryByText('조건에 맞는 구직 글이 없어요.')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '더 보기' }));
+
+    await card(SECOND.title);
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 끝까지 이어서 찾아도 맞는 글이 없음, When [더 보기], Then 빈 상태를 보인다', async () => {
+    const user = userEvent.setup();
+    enter(
+      '/seekers?keyword=샤인',
+      'USER',
+      pagedApi(() => json(200, page([])), []),
+    );
+
+    await user.click(await screen.findByRole('button', { name: '더 보기' }));
+
+    expect(await screen.findByText('조건에 맞는 구직 글이 없어요.')).toBeVisible();
   });
 
   it('[SEK-02] Given 다음 쪽 조회가 실패, When [더 보기], Then 보던 행이 남고 다시 누르면 이어서 보인다', async () => {

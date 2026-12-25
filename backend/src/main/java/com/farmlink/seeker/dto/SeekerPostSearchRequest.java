@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 @JobSearchPeriod
 public record SeekerPostSearchRequest(
@@ -26,6 +28,11 @@ public record SeekerPostSearchRequest(
     if (searchType == null) searchType = SeekerSearchType.all;
     regionCode = JobSearchRequest.codes(regionCode);
     workTypeCode = JobSearchRequest.codes(workTypeCode);
+  }
+
+  public boolean hasCondition() {
+    return Stream.of(keyword, regionCode, workTypeCode, dateFrom, dateTo, maxWage)
+        .anyMatch(Objects::nonNull);
   }
 
   private static String blankToNull(String value) {

@@ -162,15 +162,34 @@
     <if test="maxWage != null">AND p.desired_wage &lt;= #{maxWage}</if>
   </sql>
 
+  <sql id="afterCursor">
+    <if test="after != null">
+      AND (p.created_at &lt; #{after.createdAt}
+        OR (p.created_at = #{after.createdAt} AND p.id &lt; #{after.id}))
+    </if>
+  </sql>
+
+  <select id="findScanEndAndNext" resultType="com.farmlink.seeker.domain.SeekerPostCursor">
+    SELECT p.created_at, p.id FROM seeker_post p
+    WHERE p.status = 'OPEN'
+    <include refid="afterCursor"/>
+    ORDER BY p.created_at DESC, p.id DESC
+    LIMIT 2 OFFSET #{offset}
+  </select>
+
   <select id="search" resultType="com.farmlink.seeker.domain.SeekerPostRow">
     SELECT <include refid="rowColumns"/>
     FROM (
       SELECT p.id FROM seeker_post p
+      <if test="scanEnd != null">
+        FORCE INDEX (idx_seeker_post_status_created_id_available, idx_seeker_post_region_status_created)
+      </if>
       JOIN member m ON m.id = p.member_id
       <include refid="searchWhere"/>
-      <if test="after != null">
-        AND (p.created_at &lt; #{after.createdAt}
-          OR (p.created_at = #{after.createdAt} AND p.id &lt; #{after.id}))
+      <include refid="afterCursor"/>
+      <if test="scanEnd != null">
+        AND p.created_at &gt;= #{scanEnd.createdAt}
+        AND (p.created_at &gt; #{scanEnd.createdAt} OR p.id &gt;= #{scanEnd.id})
       </if>
       ORDER BY p.created_at DESC, p.id DESC
       LIMIT #{limit}

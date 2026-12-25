@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -315,6 +316,7 @@ class JobDetailApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(jsonPath("$.weather[0].windMax").value(10.0))
         .andExpect(jsonPath("$.weather[0].alerts").value(contains("RAIN_SNOW", "WIND", "HEAT")));
     verify(weatherMapper, times(1)).findForecast(eq(60), eq(127), any(), any());
+    verifyNoMoreInteractions(weatherMapper);
   }
 
   @Test

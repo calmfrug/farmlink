@@ -14,6 +14,7 @@ import com.farmlink.job.dto.MyApplicationRef;
 import com.farmlink.job.dto.Viewer;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -55,6 +56,7 @@ public class JobDetailConverter {
             ? null
             : activityChecker.findLatestOf(row.id(), myApplicantId).orElse(null);
     Double posterAvgRating = RatingAverage.of(row.posterRatingSum(), row.posterReviewCount());
+    List<LocalDate> workDates = dateSlots.stream().map(DateSlot::workDate).toList();
     return new JobDetail(
         row.id(),
         visibleText(row.title(), row.posterName(), anonymous),
@@ -85,7 +87,7 @@ public class JobDetailConverter {
         anonymous ? null : row.longitude(),
         row.startTime(),
         visibleText(row.description(), row.posterName(), anonymous),
-        dateSlots.stream().map(DateSlot::workDate).toList(),
+        workDates,
         dateSlots,
         anonymous ? files.stream().map(JobFileItem::withoutOriginalName).toList() : files,
         new JobPosterSummary(
@@ -102,7 +104,7 @@ public class JobDetailConverter {
                 || offerChecker.hasOfferedOffer(row.id())
             : null,
         toOffset(row.blindedAt()),
-        weatherProvider.daysOf(row.id()));
+        weatherProvider.daysOf(row.latitude(), row.longitude(), row.startTime(), workDates));
   }
 
   JobSummary toSearchSummary(JobSummaryRow row, boolean anonymous) {

@@ -218,7 +218,7 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | `(status, completed_at)` | 등급 배치의 구인자 완료 공고 수 |
 | `(hidden_by)` | FK `hidden_by` 전용 |
 | `(blinded_at)` | 관리자의 가려진 공고 목록(`blinded=true`, 가린 시각 오름차순)과 일 배치 RESTORE_BLINDED 대상. 검색 목록의 `blinded_at IS NULL` 조건은 기존 검색 인덱스로 읽은 행에서 거른다. 건수는 `(status, blinded_at, poster_id)`가 맡는다 |
-| `(status, latitude, longitude)` | 반경 검색의 경계 상자(`status = 'OPEN'`, `latitude BETWEEN`, 인덱스 안에서 `longitude BETWEEN`)와 그 건수. 좌표가 NULL인 행은 조건에 맞지 않아 빠진다. 거리순 목록과 위치 조건 건수는 `FORCE INDEX`로 이 인덱스와 `(region_code, status, first_work_date)` 가운데서 고른다. 최소 일당 조건이 있으면 `(status, daily_wage, id)`도 후보다 (REQUIREMENTS E-30) |
+| `(status, latitude, longitude)` | 반경 검색의 경계 상자(`status = 'OPEN'`, `latitude BETWEEN`, 인덱스 안에서 `longitude BETWEEN`)와 그 건수. 좌표가 NULL인 행은 조건에 맞지 않아 빠진다. 최신순·일당순·작업일순 목록은 `FORCE INDEX`로 이 인덱스만 쓴다. 거리순 목록과 위치 조건 건수는 `FORCE INDEX`로 이 인덱스와 `(region_code, status, first_work_date)` 가운데서 고른다. 최소 일당 조건이 있으면 `(status, daily_wage, id)`도 후보다 (REQUIREMENTS E-30) |
 
 반경 검색 쿼리: 서비스가 반경(km)으로 위도·경도 경계 상자를 계산해 `BETWEEN` 조건으로 넘기고, 그 안의 행에만 `ST_Distance_Sphere(POINT(longitude, latitude), POINT(#{lng}, #{lat})) <= #{radiusKm} * 1000`을 건다(`POINT`의 인자 순서는 경도, 위도다. SRID는 쓰지 않는다). 거리 정렬은 같은 식으로 `ORDER BY distance ASC, id DESC`다. SPATIAL 인덱스를 쓰지 않는 이유: SPATIAL 인덱스는 NOT NULL 기하 컬럼이 필요한데 이 기능 전의 공고는 좌표가 없고, SRID 4326은 축 순서가 함수마다 달라 실수하기 쉽다.
 
@@ -504,8 +504,8 @@ open_key BIGINT GENERATED ALWAYS AS (CASE WHEN status = 'OPEN' THEN member_id EN
 | `(hidden_by)` | FK `hidden_by` 전용 |
 | `(blinded_at)` | 관리자의 가려진 구직 글 목록(`blinded=true`)과 일 배치 RESTORE_BLINDED 대상 |
 | UNIQUE `(open_key)` | 회원마다 OPEN 구직 글 하나. 동시 등록의 뒤 건은 `DuplicateKeyException`을 Service가 잡아 409 DUPLICATE로 바꾼다([ARCHITECTURE](ARCHITECTURE.md) "경로별 잠금") |
-| `(status, created_at, id)` | 구직 글 검색 기본 목록과 커서 다음 쪽(`status = 'OPEN'`, `last_available_date >= 오늘`, 최신순), 관리자 목록(상태 조건) |
-| `(region_code, status, created_at)` | 지역 조건 검색 |
+| `(status, created_at, id, last_available_date)` | 구직 글 검색 목록, 살필 끝 찾기, 커서 다음 쪽(`status = 'OPEN'`, 최신순). 날짜가 모두 지난 글은 인덱스 안에서 `last_available_date >= 오늘`로 거른다. 관리자 목록(상태 조건) |
+| `(region_code, status, created_at)` | 지역 조건 검색. 살필 끝이 있는 검색 목록은 `FORCE INDEX`로 최신순 인덱스와 이 인덱스 가운데서 고른다 |
 | `(member_id, status, created_at)` | 내 구직 글 목록, 탈퇴 시 OPEN 구직 글 마감 |
 
 ## seeker_post_date — 구직 글 날짜

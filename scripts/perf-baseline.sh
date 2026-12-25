@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # 성능 기준값 측정(#431): 넓은 시드를 넣은 MySQL에서 목록·후보 쿼리와 일일 배치를 잰다.
-# 사용: scripts/perf-baseline.sh   (인자 없음. Docker 필요. 컨테이너는 끝나면 지운다.)
+# 사용: [PERF_TEST=PerfBaselineTest] scripts/perf-baseline.sh   (Docker 필요. 컨테이너는 끝나면 지운다.)
+# PERF_TEST=ScanLimitPerfTest는 검색이 살피는 범위의 상한을 잰다(#660). 공고 수는 PERF_POSTS로 정한다.
 # 쿼리마다 버퍼 풀을 비운 뒤 한 번 더 재서 디스크에서 읽은 페이지와 시간을 남긴다(#610).
 # 결과: $PERF_OUT/results.txt (기본 docs/troubleshooting/431-perf-baseline/raw)
 set -euo pipefail
@@ -35,5 +36,5 @@ mkdir -p "$OUT"
 cd "$ROOT/backend"
 PERF_OUT="$OUT" \
 PERF_JDBC_URL="jdbc:mysql://127.0.0.1:$PORT/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false" \
-  ./gradlew perfTest --tests '*PerfBaselineTest'
-echo "결과: $OUT/results.txt"
+  ./gradlew perfTest --tests "*${PERF_TEST:-PerfBaselineTest}"
+echo "결과: $OUT"

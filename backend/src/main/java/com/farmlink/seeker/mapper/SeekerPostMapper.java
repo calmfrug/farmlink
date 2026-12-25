@@ -39,6 +39,9 @@ public interface SeekerPostMapper {
 
   List<LocalDate> findDates(@Param("seekerPostId") Long seekerPostId);
 
+  List<SeekerPostCursor> findScanEndAndNext(
+      @Param("after") SeekerPostCursor after, @Param("offset") int offset);
+
   List<SeekerPostRow> search(
       @Param("viewerId") Long viewerId,
       @Param("keyword") String keyword,
@@ -49,6 +52,7 @@ public interface SeekerPostMapper {
       @Param("dateTo") LocalDate dateTo,
       @Param("maxWage") Integer maxWage,
       @Param("after") SeekerPostCursor after,
+      @Param("scanEnd") SeekerPostCursor scanEnd,
       @Param("today") LocalDate today,
       @Param("limit") int limit);
 

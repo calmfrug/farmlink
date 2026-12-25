@@ -274,7 +274,7 @@ function SeekerResults({
     <QueryArea query={posts} rows={4}>
       {(data) => {
         const rows = uniqueById(data.pages.flatMap((page) => page.content));
-        if (rows.length === 0) {
+        if (rows.length === 0 && !posts.hasNextPage) {
           return (
             <EmptyState
               message={filtered ? '조건에 맞는 구직 글이 없어요.' : '아직 올라온 구직 글이 없어요.'}
@@ -284,11 +284,18 @@ function SeekerResults({
         return (
           <ListBusy busy={posts.isPlaceholderData}>
             <VStack gap={4}>
-              <List hasDividers>
-                {rows.map((post) => (
-                  <SeekerPostRow key={post.id} post={post} />
-                ))}
-              </List>
+              {rows.length > 0 && (
+                <List hasDividers>
+                  {rows.map((post) => (
+                    <SeekerPostRow key={post.id} post={post} />
+                  ))}
+                </List>
+              )}
+              {posts.hasNextPage && data.pages.at(-1)?.content.length === 0 && (
+                <Text role="status" color="secondary">
+                  여기까지는 맞는 구직 글이 없어요. [더 보기]를 누르면 이어서 찾아요.
+                </Text>
+              )}
               <LoadMore query={posts} loaded={`구직 글 ${rows.length}건을 불러왔어요.`} />
             </VStack>
           </ListBusy>

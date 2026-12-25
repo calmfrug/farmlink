@@ -46,6 +46,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class SeekerPostService {
 
   private static final int BLIND_REVIEW_DAYS = 7;
+  private static final int SCAN_MAX = 20_000;
   private static final String OPEN_POST_EXISTS = "이미 게시 중인 구직 글이 있어요. 그 글을 고치거나 마감한 뒤 새로 써 주세요.";
 
   private final SeekerPostMapper mapper;
@@ -212,6 +213,7 @@ public class SeekerPostService {
     Long blockViewerId = viewer.admin() ? null : viewer.memberId();
     String likeKeyword = request.keyword() == null ? null : LikeEscaper.escape(request.keyword());
     SeekerPostCursor after = page.cursor() == null ? null : SeekerPostCursor.parse(page.cursor());
+    SeekerPostCursor scanEnd = request.hasCondition() ? findScanEnd(after) : null;
     List<SeekerPostRow> found =
         mapper.search(
             blockViewerId,
@@ -223,13 +225,20 @@ public class SeekerPostService {
             request.dateTo(),
             request.maxWage(),
             after,
+            scanEnd,
             today,
             page.size() + 1);
     List<SeekerPostRow> rows = found.subList(0, Math.min(found.size(), page.size()));
-    String nextCursor =
-        found.size() > page.size() ? SeekerPostCursor.after(rows.getLast()).encode() : null;
+    SeekerPostCursor next =
+        found.size() > page.size() ? SeekerPostCursor.after(rows.getLast()) : scanEnd;
     return new CursorPage<>(
-        rows.stream().map(row -> toSummary(row, today, false)).toList(), nextCursor);
+        rows.stream().map(row -> toSummary(row, today, false)).toList(),
+        next == null ? null : next.encode());
+  }
+
+  private SeekerPostCursor findScanEnd(SeekerPostCursor after) {
+    List<SeekerPostCursor> endAndNext = mapper.findScanEndAndNext(after, SCAN_MAX - 1);
+    return endAndNext.size() < 2 ? null : endAndNext.getFirst();
   }
 
   @Transactional(readOnly = true)
