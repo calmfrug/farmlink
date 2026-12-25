@@ -17,10 +17,10 @@
 
   <insert id="insert" useGeneratedKeys="true" keyProperty="id">
     INSERT INTO member
-      (email, password, name, phone, region_code, member_type, status, grade_code,
-       terms_agreed_at, privacy_agreed_at, created_at, updated_at)
+      (email, password, password_change_required, name, phone, region_code, member_type, status,
+       grade_code, terms_agreed_at, privacy_agreed_at, created_at, updated_at)
     VALUES
-      (#{email}, #{password}, #{name},
+      (#{email}, #{password}, #{passwordChangeRequired}, #{name},
        #{phone, typeHandler=com.farmlink.common.privacy.PhoneTypeHandler}, #{regionCode},
        #{memberType}, #{status}, #{gradeCode}, #{termsAgreedAt}, #{privacyAgreedAt},
        #{createdAt}, #{updatedAt})
@@ -35,7 +35,8 @@
   <sql id="memberRowColumns">
     m.id, m.email, m.name, m.phone, m.region_code, m.member_type, m.status, m.grade_code,
     m.grade_locked_until, m.withdrawn_at, m.password_reset_requested_at, m.terms_agreed_at,
-    m.privacy_agreed_at, m.created_at, m.updated_at
+    m.privacy_agreed_at, m.created_at, m.updated_at, m.password_change_required,
+    m.temporary_password_expires_at
   </sql>
 
   <sql id="memberColumns">
@@ -106,6 +107,7 @@
   <update id="updatePassword">
     UPDATE member
     SET password = #{password}, credential_version = credential_version + 1,
+        password_change_required = FALSE, temporary_password_expires_at = NULL,
         updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>
@@ -113,6 +115,7 @@
   <update id="resetPassword">
     UPDATE member
     SET password = #{password}, credential_version = credential_version + 1,
+        password_change_required = TRUE, temporary_password_expires_at = #{expiresAt},
         password_reset_requested_at = NULL, updated_at = #{updatedAt}
     WHERE id = #{id}
   </update>

@@ -51,6 +51,9 @@ public class AdminBootstrap implements ApplicationRunner {
       return;
     }
     if (isBlank(properties.email()) || isBlank(properties.password())) {
+      if (properties.required()) {
+        throw new IllegalStateException("관리자 계정이 없어 ADMIN_EMAIL과 ADMIN_PASSWORD가 필요합니다.");
+      }
       log.warn("ADMIN_EMAIL 또는 ADMIN_PASSWORD가 없어 관리자 부트스트랩을 건너뜁니다.");
       return;
     }
@@ -66,6 +69,7 @@ public class AdminBootstrap implements ApplicationRunner {
         Member.newAdmin(
             email,
             passwordEncoder.encode(properties.password()),
+            properties.forcePasswordChange(),
             LocalDateTime.now(clock).truncatedTo(ChronoUnit.SECONDS));
     mapper.insert(admin);
     log.info("관리자 계정을 만들었습니다. memberId={}", admin.getId());

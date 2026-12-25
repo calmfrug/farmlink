@@ -322,7 +322,8 @@ public class MemberService {
         member.getGradeCode(),
         member.getGradeName(),
         member.getGradeLockedUntil(),
-        member.getCreatedAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime());
+        member.getCreatedAt().atZone(ClockConfig.SERVICE_ZONE).toOffsetDateTime(),
+        member.isPasswordChangeRequired());
   }
 
   private static BusinessException duplicateEmail() {

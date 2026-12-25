@@ -34,6 +34,7 @@ const adminMemberDetailPage = page(() => import('../pages/admin'), 'AdminMemberD
 const adminMembersPage = page(() => import('../pages/admin'), 'AdminMembersPage');
 const adminPushPage = page(() => import('../pages/admin'), 'AdminPushPage');
 const loginPage = page(() => import('../pages/auth'), 'LoginPage');
+const passwordChangePage = page(() => import('../pages/auth'), 'PasswordChangePage');
 const passwordResetPage = page(() => import('../pages/auth'), 'PasswordResetPage');
 const signupPage = page(() => import('../pages/auth'), 'SignupPage');
 const jobDetailPage = page(() => import('../pages/jobs'), 'JobDetailPage');
@@ -124,6 +125,7 @@ function AppRouteTable() {
           <Route path="seekers" element={seekerSearchPage} />
           <Route path="seekers/:id" element={seekerPostDetailPage} />
           <Route path="my" element={myPage} />
+          <Route path="password-change" element={passwordChangePage} />
         </Route>
         <Route path="*" element={<NotFound />} />
       </Route>

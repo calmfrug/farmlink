@@ -46,6 +46,10 @@ function byCode(
       return view('접근 권한이 없어요', trigger === 'query' ? 'forbidden' : 'toast');
     case 'ACCOUNT_SUSPENDED':
       return view('정지된 계정이에요. 관리자에게 문의해 주세요.', 'form');
+    case 'TEMPORARY_PASSWORD_EXPIRED':
+      return view('임시 비밀번호가 만료됐어요. 비밀번호 재설정을 다시 요청해 주세요.', 'form');
+    case 'PASSWORD_CHANGE_REQUIRED':
+      return view('비밀번호를 바꾼 뒤 이용할 수 있어요.', trigger === 'query' ? 'area' : 'toast');
     case 'NOT_FOUND':
       return view('요청한 내용을 찾을 수 없어요', trigger === 'query' ? 'notFound' : 'toast');
     case 'INVALID_STATE':

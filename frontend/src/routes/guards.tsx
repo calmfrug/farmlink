@@ -5,7 +5,7 @@ import { AreaError } from '../components/AreaError';
 import { Forbidden } from '../components/Forbidden';
 import { SkeletonRows } from '../components/Skeleton';
 import { LandingPage } from '../pages/home/LandingPage';
-import { homePath, safeNext } from './safeNext';
+import { homePath, PASSWORD_CHANGE_PATH, safeNext } from './safeNext';
 
 function MemberGate({ allow }: { allow: MemberType | 'any' }) {
   const auth = useAuth();
@@ -20,6 +20,9 @@ function MemberGate({ allow }: { allow: MemberType | 'any' }) {
       return <Navigate replace to={`/login?next=${next}`} />;
     }
     case 'member':
+      if (auth.me.passwordChangeRequired === true && location.pathname !== PASSWORD_CHANGE_PATH) {
+        return <Navigate replace to={PASSWORD_CHANGE_PATH} />;
+      }
       if (allow === 'any' || auth.me.memberType === allow) {
         return <Outlet />;
       }

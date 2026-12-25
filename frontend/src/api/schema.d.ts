@@ -2260,6 +2260,7 @@ export interface components {
             /** @enum {string} */
             memberType?: "USER" | "ADMIN";
             name?: string;
+            passwordChangeRequired?: boolean;
             phone?: string;
             regionCode?: string;
             regionName?: string;

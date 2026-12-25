@@ -102,7 +102,7 @@ class PasswordChangeLockApiTest extends IntegrationTestBase {
     change(PASSWORD, IP).andExpect(status().isNoContent());
     failTimes(IP, 1);
 
-    change(NEW_PASSWORD, IP).andExpect(status().isNoContent());
+    change(NEW_PASSWORD, "another1234", IP).andExpect(status().isNoContent());
   }
 
   private void failTimes(String ip, int times) throws Exception {
@@ -112,14 +112,17 @@ class PasswordChangeLockApiTest extends IntegrationTestBase {
   }
 
   private ResultActions change(String current, String ip) throws Exception {
+    return change(current, NEW_PASSWORD, ip);
+  }
+
+  private ResultActions change(String current, String next, String ip) throws Exception {
     return mockMvc.perform(
         withToken(patch("/api/members/me/password"))
             .session(session)
             .header("X-Forwarded-For", ip)
             .contentType(MediaType.APPLICATION_JSON)
             .content(
-                "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}"
-                    .formatted(current, NEW_PASSWORD)));
+                "{\"currentPassword\":\"%s\",\"newPassword\":\"%s\"}".formatted(current, next)));
   }
 
   private String passwordHash() {

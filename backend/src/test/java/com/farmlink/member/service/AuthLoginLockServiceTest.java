@@ -43,7 +43,7 @@ class AuthLoginLockServiceTest {
   private final AuthService service =
       new AuthService(
           mapper,
-          new LoginAttemptService(mapper, memberService),
+          new LoginAttemptService(mapper, memberService, FIXED),
           new PasswordHasher(encoder, new PasswordHashProperties(1, 0, Duration.ZERO)),
           limiter);
 

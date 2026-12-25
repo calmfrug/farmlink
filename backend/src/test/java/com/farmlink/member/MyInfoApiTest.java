@@ -342,6 +342,24 @@ class MyInfoApiTest extends IntegrationTestBase {
     loginRequest(EMAIL, PASSWORD).andExpect(status().isOk());
   }
 
+  @Test
+  @DisplayName(
+      "[MEM-03] 새 비밀번호가 현재 비밀번호와 같으면 400 INVALID_INPUT(newPassword)이고 credential_version이 그대로다")
+  void sameNewPassword() throws Exception {
+    long id = insert(EMAIL, "USER");
+
+    changePassword(login(EMAIL), PASSWORD, PASSWORD)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("newPassword")))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value("현재 비밀번호와 다른 비밀번호를 입력하세요."));
+
+    assertThat(
+            jdbc.queryForObject(
+                "SELECT credential_version FROM member WHERE id = ?", Integer.class, id))
+        .isZero();
+  }
+
   @ParameterizedTest
   @MethodSource("invalidPasswords")
   @DisplayName("[MEM-03] PRD 6절 password 규칙을 어긴 새 비밀번호는 400 INVALID_INPUT(newPassword)이다")

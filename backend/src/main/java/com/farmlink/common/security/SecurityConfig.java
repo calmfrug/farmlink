@@ -1,7 +1,9 @@
 package com.farmlink.common.security;
 
 import jakarta.servlet.DispatcherType;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -26,6 +28,8 @@ import org.springframework.security.web.firewall.StrictHttpFirewall;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.session.ConcurrentSessionFilter;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 
 @Configuration
 public class SecurityConfig {
@@ -42,6 +46,11 @@ public class SecurityConfig {
     "/api/auth/csrf",
     "/actuator/health"
   };
+  private static final String[] PUBLIC_POST = {
+    "/api/auth/signup", "/api/auth/login", "/api/auth/password-reset-request", "/api/auth/logout"
+  };
+  private static final String ME = "/api/members/me";
+  private static final String MY_PASSWORD = "/api/members/me/password";
 
   @Bean
   SecurityFilterChain securityFilterChain(
@@ -72,7 +81,9 @@ public class SecurityConfig {
                     .expiredSessionStrategy(handlers)))
         .addFilterBefore(
             new ExpiredSessionLoginFilter(sessionRegistry), ConcurrentSessionFilter.class)
-        .addFilterAfter(new MemberStatusFilter(memberStatusReader), ConcurrentSessionFilter.class)
+        .addFilterAfter(
+            new MemberStatusFilter(memberStatusReader, passwordChangeAllowed()),
+            ConcurrentSessionFilter.class)
         .exceptionHandling(e -> e.authenticationEntryPoint(handlers).accessDeniedHandler(handlers))
         .requestCache(RequestCacheConfigurer::disable)
         .authorizeHttpRequests(a ->
@@ -82,20 +93,15 @@ public class SecurityConfig {
                 .permitAll()
                 .requestMatchers(HttpMethod.HEAD, PUBLIC_GET)
                 .permitAll()
-                .requestMatchers(
-                    HttpMethod.POST,
-                    "/api/auth/signup",
-                    "/api/auth/login",
-                    "/api/auth/password-reset-request",
-                    "/api/auth/logout")
+                .requestMatchers(HttpMethod.POST, PUBLIC_POST)
                 .permitAll()
                 .requestMatchers("/api/admin/**")
                 .hasRole(ADMIN)
-                .requestMatchers(HttpMethod.GET, "/api/members/me")
+                .requestMatchers(HttpMethod.GET, ME)
                 .hasAnyRole(USER, ADMIN)
-                .requestMatchers(HttpMethod.PATCH, "/api/members/me")
+                .requestMatchers(HttpMethod.PATCH, ME)
                 .hasAnyRole(USER, ADMIN)
-                .requestMatchers(HttpMethod.PATCH, "/api/members/me/password")
+                .requestMatchers(HttpMethod.PATCH, MY_PASSWORD)
                 .hasAnyRole(USER, ADMIN)
                 .requestMatchers(HttpMethod.GET, "/api/seeker-posts", "/api/seeker-posts/{id:\\d+}")
                 .hasAnyRole(USER, ADMIN)
@@ -107,6 +113,21 @@ public class SecurityConfig {
                 .anyRequest()
                 .denyAll());
     return http.build();
+  }
+
+  private static RequestMatcher passwordChangeAllowed() {
+    PathPatternRequestMatcher.Builder path = PathPatternRequestMatcher.withDefaults();
+    List<RequestMatcher> allowed = new ArrayList<>();
+    for (String pattern : PUBLIC_GET) {
+      allowed.add(path.matcher(HttpMethod.GET, pattern));
+      allowed.add(path.matcher(HttpMethod.HEAD, pattern));
+    }
+    for (String pattern : PUBLIC_POST) {
+      allowed.add(path.matcher(HttpMethod.POST, pattern));
+    }
+    allowed.add(path.matcher(HttpMethod.GET, ME));
+    allowed.add(path.matcher(HttpMethod.PATCH, MY_PASSWORD));
+    return new OrRequestMatcher(allowed);
   }
 
   /** 이 빈 하나가 RequestRejectedHandler이기도 하다. 같은 타입의 빈이 둘이면 Security가 기본 핸들러로 돌아간다. */

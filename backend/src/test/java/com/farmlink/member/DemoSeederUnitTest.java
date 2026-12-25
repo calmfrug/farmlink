@@ -92,7 +92,7 @@ class DemoSeederUnitTest {
     return new DemoSeeder(
         mapper,
         encoder,
-        new AdminProperties("fake-admin@farm.com", "fakeadmin1234"),
+        new AdminProperties("fake-admin@farm.com", "fakeadmin1234", true, false),
         new DemoProperties("FakeDemo1234!"),
         dataSource,
         Clock.fixed(Instant.from(NOW.atZone(SEOUL)), SEOUL));
