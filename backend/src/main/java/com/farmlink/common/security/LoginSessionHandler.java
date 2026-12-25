@@ -2,7 +2,6 @@ package com.farmlink.common.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
 import java.util.List;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -41,18 +40,28 @@ public class LoginSessionHandler {
     if (request.getSession(false) != null) {
       request.changeSessionId();
     }
-    HttpSession session = request.getSession(true);
-
-    Authentication authentication =
-        UsernamePasswordAuthenticationToken.authenticated(
-            member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
+    request.getSession(true);
+    Authentication authentication = authenticationOf(member);
     csrfStrategy.onAuthentication(authentication, request, response);
+    save(authentication, request, response);
+  }
 
+  public void refresh(
+      LoginMember member, HttpServletRequest request, HttpServletResponse response) {
+    save(authenticationOf(member), request, response);
+  }
+
+  private static Authentication authenticationOf(LoginMember member) {
+    return UsernamePasswordAuthenticationToken.authenticated(
+        member, null, List.of(new SimpleGrantedAuthority("ROLE_" + member.memberType())));
+  }
+
+  private void save(
+      Authentication authentication, HttpServletRequest request, HttpServletResponse response) {
     SecurityContext context = contextHolder.createEmptyContext();
     context.setAuthentication(authentication);
     contextHolder.setContext(context);
     securityContextRepository.saveContext(context, request, response);
-
-    sessionRegistry.registerNewSession(session.getId(), member);
+    sessionRegistry.registerNewSession(request.getSession().getId(), authentication.getPrincipal());
   }
 }

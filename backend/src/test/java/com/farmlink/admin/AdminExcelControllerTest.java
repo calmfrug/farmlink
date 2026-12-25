@@ -112,7 +112,7 @@ class AdminExcelControllerTest {
         ModelAndViewContainer mavContainer,
         NativeWebRequest webRequest,
         WebDataBinderFactory binderFactory) {
-      return new LoginMember(1L, "ADMIN");
+      return new LoginMember(1L, "ADMIN", 0);
     }
   }
 }

@@ -174,9 +174,11 @@ public class MemberService {
   }
 
   @Transactional
-  public void changePassword(Long memberId, String checkedHash, String newHash) {
-    requireSamePassword(lockActive(memberId), checkedHash);
+  public int changePassword(Long memberId, String checkedHash, String newHash) {
+    Member locked = lockActive(memberId);
+    requireSamePassword(locked, checkedHash);
     mapper.updatePassword(memberId, newHash, now());
+    return locked.getCredentialVersion() + 1;
   }
 
   @Transactional

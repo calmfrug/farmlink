@@ -55,7 +55,8 @@ public class LoginAttemptService {
     if (member.getStatus() == MemberStatus.SUSPENDED) {
       return new LoginResult.Suspended();
     }
-    return new LoginResult.LoggedIn(memberService.toMemberMe(mapper.findById(member.getId())));
+    return new LoginResult.LoggedIn(
+        memberService.toMemberMe(mapper.findById(member.getId())), member.getCredentialVersion());
   }
 
   private void recordFailure(Member member, LocalDateTime now) {

@@ -1,7 +1,6 @@
 package com.farmlink.member.service;
 
 import com.farmlink.common.security.MemberStatusReader;
-import com.farmlink.member.domain.MemberStatus;
 import com.farmlink.member.mapper.MemberMapper;
 import org.springframework.stereotype.Service;
 
@@ -15,7 +14,7 @@ public class MemberStatusService implements MemberStatusReader {
   }
 
   @Override
-  public boolean isActive(Long memberId) {
-    return mapper.findStatusById(memberId) == MemberStatus.ACTIVE;
+  public boolean isCurrent(Long memberId, int credentialVersion) {
+    return mapper.existsActiveWithCredentialVersion(memberId, credentialVersion);
   }
 }

@@ -59,17 +59,20 @@ public class AuthController {
       @Valid @RequestBody LoginRequest request,
       HttpServletRequest httpRequest,
       HttpServletResponse httpResponse) {
-    MemberMe me =
+    LoginResult.LoggedIn loggedIn =
         switch (authService.login(request)) {
-          case LoginResult.LoggedIn loggedIn -> loggedIn.member();
+          case LoginResult.LoggedIn success -> success;
           case LoginResult.BadCredentials bad ->
               throw new BusinessException(ErrorCode.UNAUTHORIZED, BAD_CREDENTIALS);
           case LoginResult.Locked locked -> throw new BusinessException(ErrorCode.LOGIN_LOCKED);
           case LoginResult.Suspended suspended ->
               throw new BusinessException(ErrorCode.ACCOUNT_SUSPENDED);
         };
+    MemberMe me = loggedIn.member();
     loginSessionHandler.establish(
-        new LoginMember(me.id(), me.memberType().name()), httpRequest, httpResponse);
+        new LoginMember(me.id(), me.memberType().name(), loggedIn.credentialVersion()),
+        httpRequest,
+        httpResponse);
     return me;
   }
 }

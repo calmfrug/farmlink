@@ -5,6 +5,7 @@ import com.farmlink.application.service.ApplicationService;
 import com.farmlink.batch.service.DailyBatchTasks;
 import com.farmlink.common.file.FileStorage;
 import com.farmlink.common.privacy.PhoneCipher;
+import com.farmlink.common.security.LoginSessionHandler;
 import com.farmlink.common.security.MemberSessionExpirer;
 import com.farmlink.grade.service.GradeService;
 import com.farmlink.job.mapper.JobMapper;
@@ -36,6 +37,7 @@ public abstract class SpyBeansIntegrationTestBase extends IntegrationTestBase {
 
   @MockitoSpyBean protected PasswordEncoder passwordEncoder;
   @MockitoSpyBean protected MemberSessionExpirer expirer;
+  @MockitoSpyBean protected LoginSessionHandler loginSessionHandler;
   @MockitoSpyBean protected Clock clock;
   @MockitoSpyBean protected FileStorage fileStorage;
   @MockitoSpyBean protected JobMapper jobMapper;
