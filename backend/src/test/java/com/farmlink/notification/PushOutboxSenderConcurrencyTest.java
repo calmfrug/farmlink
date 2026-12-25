@@ -397,7 +397,7 @@ class PushOutboxSenderConcurrencyTest extends SpyBeansIntegrationTestBase {
               }
               maxInFlight.accumulateAndGet(inFlight.incrementAndGet(), Math::max);
               together.countDown();
-              awaitFor(together, 2);
+              await(together);
               inFlight.decrementAndGet();
               return PushResult.retry("HTTP 503");
             })

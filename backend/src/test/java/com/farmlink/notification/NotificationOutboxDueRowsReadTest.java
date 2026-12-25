@@ -26,7 +26,7 @@ class NotificationOutboxDueRowsReadTest extends IntegrationTestBase {
   private static final String STATEMENT =
       "com.farmlink.notification.mapper.NotificationOutboxMapper.findDuePendingIds";
 
-  private static final long NEW_LANE_LIMIT = 200L;
+  private static final long NEW_LANE_LIMIT = 120L;
   private static final long RETRY_LANE_LIMIT = 200L;
 
   @Autowired JdbcTemplate jdbc;
