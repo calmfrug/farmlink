@@ -640,6 +640,22 @@ class JobSearchExplainTest extends IntegrationTestBase {
     nearCount.put("location", location());
     assertReadsWithin("10km 건수", 200, "countSearch", nearCount);
 
+    LocalDate day = today.plusDays(5);
+    Map<String, Object> dayList = listParams(null, day, day);
+    dayList.put("scanEnd", scanEnd);
+    Map<String, Object> dayCount = params(null, day, day);
+    dayCount.put("scanEnd", scanEnd);
+    assertReadsWithin("하루 목록", 2_000, "search", dayList);
+    assertReadsWithin("하루 건수", 15_000, "countSearch", dayCount);
+    Map<String, Object> hourlyList = listParams(null, null, null);
+    hourlyList.put("wageType", "HOURLY");
+    hourlyList.put("scanEnd", scanEnd);
+    assertReadsWithin("시급 목록", 15_000, "search", hourlyList);
+    Map<String, Object> hourlyCount = params(null, null, null);
+    hourlyCount.put("wageType", "HOURLY");
+    hourlyCount.put("scanEnd", scanEnd);
+    assertReadsWithin("시급 건수", 15_000, "countSearch", hourlyCount);
+
     assertReadsWithin("날짜별 수", 45_000, "countByDate", dateCountParams(20_000));
     assertReadsWithin("최근 100건의 날짜별 수", 1_000, "countByDate", dateCountParams(100));
     Map<String, Object> nearDates = dateCountParams(20_000);

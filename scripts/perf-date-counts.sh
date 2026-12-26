@@ -5,22 +5,18 @@
 # PERF_WORK_DAYS: 모든 공고의 작업일 수(1~14). 없으면 시드대로 1~3일이다.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-NAME="${PERF_CONTAINER:-perf809-dates-mysql}"
 export PERF_OUT="${PERF_OUT:-$ROOT/docs/troubleshooting/809-date-counts/raw}"
 
-cleanup() { docker rm -fv "$NAME" >/dev/null 2>&1 || true; }
-trap cleanup EXIT
-cleanup
-
-docker run -d --name "$NAME" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
+ID="$(docker run -d -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=farmlink \
   -p 127.0.0.1::3306 mysql:8.4 \
   --character-set-server=utf8mb4 --collation-server=utf8mb4_0900_ai_ci \
-  --default-time-zone=+09:00 >/dev/null
+  --default-time-zone=+09:00)"
+trap 'docker rm -fv "$ID" >/dev/null' EXIT
 for _ in $(seq 1 90); do
-  if docker exec "$NAME" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
+  if docker exec "$ID" mysql -h127.0.0.1 -uroot -proot -e 'SELECT 1' >/dev/null 2>&1; then break; fi
   sleep 2
 done
-PORT="$(docker port "$NAME" 3306/tcp | head -1 | sed 's/.*://')"
+PORT="$(docker port "$ID" 3306/tcp | head -1 | sed 's/.*://')"
 
 cd "$ROOT/backend"
 PERF_JDBC_URL="jdbc:mysql://127.0.0.1:$PORT/farmlink?characterEncoding=UTF-8&connectionTimeZone=Asia/Seoul&allowPublicKeyRetrieval=true&useSSL=false" \
