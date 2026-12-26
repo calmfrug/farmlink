@@ -87,7 +87,8 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
     "dateFrom, 2031-04-20",
     "dateTo, 2031-03-11",
     "maxWage, 50000",
-    "wageType, HOURLY"
+    "wageType, HOURLY",
+    "availableOn, 2031-04-20"
   })
   @DisplayName("[SEK-02] 검색어 없이 필터만 있어도 20,000건까지만 살피고, 빈 목록과 함께 온 커서로 이으면 그 뒤의 맞는 글이 온다")
   void filterScanStopsAndContinues(String filter, String value) throws Exception {
@@ -195,6 +196,30 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
             sqlSessionFactory, "com.farmlink.seeker.mapper.SeekerPostMapper.search", params);
 
     assertThat(rowsRead(bounded)).isBetween(5_000L, 15_000L);
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 맞는 글이 없는 availableOn 검색이 읽는 행은 살필 끝까지로 묶이고, 겹친 날짜는 그 쪽의 글만 읽는다")
+  void availableOnScanReadsWithinLimit() throws SQLException {
+    fillers();
+    Map<String, Object> params = new HashMap<>();
+    params.put("availableOn", List.of(TODAY.plusDays(1), TODAY.plusDays(2)));
+    params.put("today", TODAY);
+    params.put("limit", 21);
+    params.put("scanEnd", nthCursor(5_000));
+    MapperQuery bounded =
+        MapperQuery.of(
+            sqlSessionFactory, "com.farmlink.seeker.mapper.SeekerPostMapper.search", params);
+    params.put("availableOn", List.of(TODAY.plusDays(20)));
+    params.put("ids", List.of(nthCursor(1).id(), nthCursor(2).id()));
+    MapperQuery matched =
+        MapperQuery.of(
+            sqlSessionFactory,
+            "com.farmlink.seeker.mapper.SeekerPostMapper.findMatchedDates",
+            params);
+
+    assertThat(rowsRead(bounded)).isBetween(5_000L, 30_000L);
+    assertThat(rowsRead(matched)).isBetween(1L, 8L);
   }
 
   private void expire(LocalDateTime createdAt) {

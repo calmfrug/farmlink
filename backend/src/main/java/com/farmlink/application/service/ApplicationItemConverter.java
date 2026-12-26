@@ -8,6 +8,7 @@ import com.farmlink.application.dto.ApplicationApplicantSummary;
 import com.farmlink.application.dto.ApplicationItem;
 import com.farmlink.application.dto.ApplicationJobSummary;
 import com.farmlink.application.dto.ApplicationPosterSummary;
+import com.farmlink.application.dto.ScheduleItem;
 import com.farmlink.common.config.ClockConfig;
 import com.farmlink.common.rating.RatingAverage;
 import java.time.LocalDate;
@@ -21,8 +22,15 @@ public class ApplicationItemConverter {
 
   public ApplicationItem toWorkerItem(
       ApplicationRow row, LocalDate today, List<LocalDate> workDates) {
+    return toWorkerItem(row, today, workDates, null);
+  }
+
+  public ApplicationItem toWorkerItem(
+      ApplicationRow row, LocalDate today, List<LocalDate> workDates, ScheduleItem todaySchedule) {
     return toItem(
         row,
+        todaySchedule,
+        row.workAddress(),
         new ApplicationPosterSummary(row.posterId(), row.posterName(), row.posterPhone()),
         null,
         row.applicantReviewWritten(),
@@ -35,6 +43,8 @@ public class ApplicationItemConverter {
       ApplicationRow row, LocalDate today, List<LocalDate> workDates) {
     return toItem(
         row,
+        null,
+        null,
         null,
         new ApplicationApplicantSummary(
             row.applicantId(),
@@ -52,6 +62,8 @@ public class ApplicationItemConverter {
 
   private ApplicationItem toItem(
       ApplicationRow row,
+      ScheduleItem todaySchedule,
+      String workAddress,
       ApplicationPosterSummary poster,
       ApplicationApplicantSummary applicant,
       boolean reviewWritten,
@@ -85,6 +97,8 @@ public class ApplicationItemConverter {
             row.endTime(),
             row.restMinutes(),
             row.regionName()),
+        todaySchedule,
+        workAddress,
         poster,
         applicant,
         reviewable,

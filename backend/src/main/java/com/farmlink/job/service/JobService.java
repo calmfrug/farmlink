@@ -20,6 +20,7 @@ import com.farmlink.common.sql.LockedRows;
 import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCanceledEvent;
 import com.farmlink.job.domain.JobCursor;
+import com.farmlink.job.domain.JobDateSlotRow;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobDistanceCursor;
 import com.farmlink.job.domain.JobFileRow;
@@ -46,6 +47,7 @@ import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.PendingApplications;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.mapper.JobQuestionMapper;
@@ -246,9 +248,26 @@ public class JobService {
         new HashSet<>(activityChecker.jobIdsWithAnyApplication(jobIds));
     jobIdsWithApplication.addAll(offerChecker.jobIdsWithOfferedOffer(jobIds));
     jobIdsWithApplication.addAll(reportChecker.jobIdsWithReport(jobIds));
+    Map<Long, List<JobDateSlotRow>> dateSlots = dateSlotsByJob(jobIds);
+    Map<Long, PendingApplications> pending = activityChecker.pendingByJob(jobIds);
     List<JobSummary> content =
-        rows.stream().map(row -> converter.toMineSummary(row, jobIdsWithApplication)).toList();
+        rows.stream()
+            .map(row ->
+                converter.toMineSummary(
+                    row,
+                    jobIdsWithApplication,
+                    dateSlots.getOrDefault(row.id(), List.of()),
+                    pending.getOrDefault(row.id(), PendingApplications.NONE)))
+            .toList();
     return PageResponse.of(content, page, () -> mapper.countMine(posterId, status));
+  }
+
+  private Map<Long, List<JobDateSlotRow>> dateSlotsByJob(List<Long> jobIds) {
+    if (jobIds.isEmpty()) {
+      return Map.of();
+    }
+    return mapper.findDateSlotsByJobs(jobIds).stream()
+        .collect(Collectors.groupingBy(JobDateSlotRow::jobPostId));
   }
 
   @Transactional(readOnly = true)

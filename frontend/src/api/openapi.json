@@ -207,6 +207,16 @@
             "enum" : [ "APPLIED", "ACCEPTED", "REJECTED", "CANCELED", "COMPLETED", "NO_SHOW" ],
             "type" : "string"
           },
+          "todaySchedule" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ScheduleItem"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "workAddress" : {
+            "type" : [ "string", "null" ]
+          },
           "workDates" : {
             "items" : {
               "format" : "date",
@@ -1553,6 +1563,12 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "dateSlots" : {
+            "items" : {
+              "$ref" : "#/components/schemas/MyJobDateSlot"
+            },
+            "type" : [ "array", "null" ]
+          },
           "deletable" : {
             "type" : [ "boolean", "null" ]
           },
@@ -1589,6 +1605,14 @@
           "lastWorkDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "nextResponseDeadline" : {
+            "format" : "date",
+            "type" : [ "string", "null" ]
+          },
+          "pendingCount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "posterAvgRating" : {
             "format" : "double",
@@ -2044,6 +2068,28 @@
           }
         },
         "required" : [ "id", "status", "workDates" ],
+        "type" : "object"
+      },
+      "MyJobDateSlot" : {
+        "properties" : {
+          "acceptedCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "pendingCount" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "remaining" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "workDate" : {
+            "format" : "date",
+            "type" : "string"
+          }
+        },
+        "required" : [ "acceptedCount", "pendingCount", "remaining", "workDate" ],
         "type" : "object"
       },
       "NextMet" : {
@@ -2756,6 +2802,41 @@
         "required" : [ "createdAt", "direction", "id", "reasonName", "reasonType", "status" ],
         "type" : "object"
       },
+      "PendingCount" : {
+        "properties" : {
+          "count" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "oldestAt" : {
+            "format" : "date-time",
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "count" ],
+        "type" : "object"
+      },
+      "PendingCounts" : {
+        "properties" : {
+          "blindedJobs" : {
+            "$ref" : "#/components/schemas/PendingCount"
+          },
+          "blindedSeekerPosts" : {
+            "$ref" : "#/components/schemas/PendingCount"
+          },
+          "disputes" : {
+            "$ref" : "#/components/schemas/PendingCount"
+          },
+          "passwordResets" : {
+            "$ref" : "#/components/schemas/PendingCount"
+          },
+          "reports" : {
+            "$ref" : "#/components/schemas/PendingCount"
+          }
+        },
+        "required" : [ "blindedJobs", "blindedSeekerPosts", "disputes", "passwordResets", "reports" ],
+        "type" : "object"
+      },
       "ProcessRequest" : {
         "properties" : {
           "comment" : {
@@ -3375,6 +3456,13 @@
           "lastAvailableDate" : {
             "format" : "date",
             "type" : "string"
+          },
+          "matchedDates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : [ "array", "null" ]
           },
           "regionCode" : {
             "type" : "string"
@@ -4889,6 +4977,24 @@
           }
         },
         "tags" : [ "member-otp-controller" ]
+      }
+    },
+    "/api/admin/pending-counts" : {
+      "get" : {
+        "operationId" : "pendingCounts",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PendingCounts"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "admin-stats-controller" ]
       }
     },
     "/api/admin/push-outbox" : {
@@ -7616,6 +7722,17 @@
           "schema" : {
             "enum" : [ "DAILY", "HOURLY" ],
             "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "availableOn",
+          "required" : false,
+          "schema" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
           }
         }, {
           "in" : "query",

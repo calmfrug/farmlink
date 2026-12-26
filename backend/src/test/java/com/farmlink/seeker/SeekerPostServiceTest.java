@@ -206,7 +206,7 @@ class SeekerPostServiceTest extends IntegrationTestBase {
 
     CursorPage<SeekerPostSummary> page =
         service.search(
-            new SeekerPostSearchRequest(null, null, null, null, null, null, null, null),
+            new SeekerPostSearchRequest(null, null, null, null, null, null, null, null, null),
             new Viewer(memberId, false),
             new CursorRequest(null, 20));
 

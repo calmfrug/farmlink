@@ -1,5 +1,6 @@
 package com.farmlink.admin.controller;
 
+import com.farmlink.admin.dto.PendingCounts;
 import com.farmlink.admin.dto.StatsRequest;
 import com.farmlink.admin.dto.StatsRow;
 import com.farmlink.admin.service.AdminStatsService;
@@ -20,5 +21,10 @@ public class AdminStatsController {
   @GetMapping("/api/admin/stats")
   List<StatsRow> stats(@Valid StatsRequest request) {
     return adminStatsService.getStats(request);
+  }
+
+  @GetMapping("/api/admin/pending-counts")
+  PendingCounts pendingCounts() {
+    return adminStatsService.getPendingCounts();
   }
 }

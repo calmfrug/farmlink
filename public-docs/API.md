@@ -128,6 +128,7 @@ JobSummary {                          // 목록 항목
   hourlyWage?: int;                   // 시급. 일당 공고는 null
   startTime: 'HH:mm'; endTime?: 'HH:mm'; restMinutes: int; workMinutes?: int;   // endTime과 workMinutes(하루 근무 시간, 분)는 끝나는 시간이 없는 공고에서 null
   remainingOnDate?: int;              // GET /api/jobs에서 dateFrom과 dateTo가 같을 때 그 날짜의 남은 자리. 그 외 null
+  dateSlots?: [{ workDate: date; acceptedCount: int; remaining: int; pendingCount: int }]; pendingCount?: int; nextResponseDeadline?: date;   // GET /api/jobs/mine에서만 채운다. 그 외 null. 두 pendingCount는 답할 APPLIED 지원 수(대기 지원은 빼고, 날짜별 값은 그 날짜를 고른 지원), nextResponseDeadline은 그중 가장 빠른 응답 기한이고 답할 지원이 없으면 null (REQUIREMENTS E-27, E-31)
   headcount: int; remainingHeadcount: int;   // headcount는 작업일마다 필요한 인원. remainingHeadcount는 날짜별 남은 인원(headcount - 그날 수락 인원) 중 가장 큰 값이다. 0이면 모든 날짜가 찼다
   status: 'OPEN'|'CLOSED'|'COMPLETED'|'CANCELED'|'HIDDEN';
   posterId; posterName; posterGradeCode; posterAvgRating?: number;   // review 읽기 조인, 평가 없으면 null. 비로그인에게 posterName은 가린 이름이다(REQUIREMENTS E-44)
@@ -141,7 +142,7 @@ JobSummary {                          // 목록 항목
 
 JobFileItem { id; originalName; contentType; sizeBytes: long }   // 비로그인에게 originalName은 "사진"이다(E-44)
 
-JobDetail extends JobSummary {   // JobSummary의 distanceKm과 remainingOnDate는 없다. 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
+JobDetail extends JobSummary {   // JobSummary의 distanceKm, remainingOnDate, pendingCount, nextResponseDeadline은 없다. 비로그인에게 title, workDetail, description은 이름과 번지를 가린 글이다(E-44)
   address; latitude?: number; longitude?: number;   // 좌표는 이 기능 전에 올린 공고와 비로그인 응답에서 null (E-30, E-44). 둘은 함께 있거나 함께 없다. 비로그인에게 address는 시군구까지만 준다
   description?;
   workDates: date[];                  // 오름차순
@@ -177,6 +178,8 @@ ApplicationItem {
   cancelReason?; rejectReason?;       // 취소·거절 사유. 작업자와 구인자 모두에게 보인다. 공고 취소로 함께 취소된 지원은 공고의 취소 사유를 복사한다. SYSTEM 취소는 없음
   workDates: date[];                  // 지원이 고른 날짜(오름차순). 수락되면 이 날짜마다 근무가 있다 (REQUIREMENTS E-27)
   job: { id; title; status; firstWorkDate; lastWorkDate; dailyWage; hourlyWage?; startTime; endTime?; restMinutes; regionName };      // 공고 요약
+  todaySchedule?: ScheduleItem;       // 내 지원 목록에서 오늘이 근무일인 ACCEPTED 지원만. 그 외 null
+  workAddress?: string;               // 작업자 본인이고 ACCEPTED일 때만. 그 외 null
   poster?: { id; name; phone? };      // 조회자가 그 지원의 작업자일 때만(내 지원 목록, 지원 단건 조회, 지원 응답, 작업자의 지원 취소 응답). 그 외 null. phone은 E-17 조건일 때만 채운다
   applicant?: { id; name; phone?; gradeCode; avgRating?; completedCount; noShowCount90d };   // phone은 E-17 조건일 때만 채운다. 조회자가 그 공고의 구인자일 때만(지원자 목록, 지원 단건 조회, 수락·거절 응답, 구인자의 지원 취소 응답). 그 외 null. 화면은 둘 중 채워진 쪽으로 자기 역할을 판정한다
   reviewable: boolean;                // 서버 계산(E-07). 지금 내가 평가를 쓸 수 있으면 true: COMPLETED(양쪽) 또는 NO_SHOW(구인자만), 오늘이 평가 기한(REQUIREMENTS 6절 날짜 규칙) 안, 내가 아직 안 씀
@@ -241,6 +244,7 @@ BlockItem {
 SeekerPostSummary {                   // 구직 글 목록 항목
   id; title; regionCode; regionName; workTypeCode?; workTypeName?;   // workTypeCode가 null이면 작업 종류 무관
   desiredWage: int; desiredWageType: 'DAILY'|'HOURLY';   // 희망 급여와 그 방식
+  matchedDates?: date[];              // 검색에 availableOn을 줬을 때 겹친 날짜(오름차순, 오늘 이후만). 그 외 null
   firstAvailableDate: date; lastAvailableDate: date; availableDayCount: int;
   status: 'OPEN'|'CLOSED'|'HIDDEN';
   inProgress: boolean;                // 서버 계산. 진행 중 구직 글(REQUIREMENTS 4.9절)이면 true
@@ -578,7 +582,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 권한 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|---|
 | POST | /api/seeker-posts | 회원 | `title`, `regionCode`, `workTypeCode?`, `desiredWage`, `desiredWageType?: DAILY\|HOURLY`(없으면 `DAILY`), `availableDates: date[]`, `intro?` (검증은 REQUIREMENTS 6절, 날짜는 E-24) | 201 `SeekerPostDetail` (OPEN) | 아래 "구직 글 등록 판정 순서"의 INVALID_INPUT, INVALID_STATE, DAILY_LIMIT, DUPLICATE | SEK-01 |
-| GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, wageType?: DAILY\|HOURLY, cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field wageType: 허용 목록 밖 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
+| GET | /api/seeker-posts | 회원·관리자 | `keyword?: string(공백을 지우고 1~50자, 부분 일치), searchType?: all\|title\|content\|seeker(기본 all, keyword가 없으면 쓰지 않음), regionCode?: string[], workTypeCode?: string[], dateFrom?: date, dateTo?: date, maxWage?: int, wageType?: DAILY\|HOURLY, availableOn?: date[], cursor?, size`. 조건은 REQUIREMENTS 6절 구직 글 검색 행. `availableOn`은 그 날짜 가운데 오늘 이후(오늘 포함) 하루라도 일할 수 있는 글이고 최대 31개다. 같은 날짜는 하나로 세고, 비어 있으면 조건이 없는 것과 같다 | 200 `CursorPage<SeekerPostSummary>` (최신순) | INVALID_INPUT(field keyword: 공백을 지우고 51자 이상 / field searchType: 허용 목록 밖 / field dateFrom·dateTo: MySQL DATE 범위 밖 / field dateTo: dateFrom > dateTo / field maxWage: 음수 / field wageType: 허용 목록 밖 / field availableOn: 31개 초과, MySQL DATE 범위 밖 / field cursor: REQUIREMENTS 6절 "커서 목록". 서비스가 보므로 다른 field 오류와 함께 오지 않는다) | SEK-02 |
 | GET | /api/seeker-posts/mine | 회원 | `status?, page, size` | 200 `PageResponse<SeekerPostSummary>` (본인 구직 글, 모든 상태, 최신순) | | SEK-01 |
 | GET | /api/seeker-posts/{id} | 회원·관리자 | | 200 `SeekerPostDetail` | NOT_FOUND(없거나 아래 "구직 글 조회 가능 여부"를 통과하지 못함) | SEK-02 |
 | PATCH | /api/seeker-posts/{id} | 작성자 | POST와 같은 필드, 모두 선택. `workTypeCode`, `intro`는 `null`이면 지운다 | 200 `SeekerPostDetail` | 아래 "구직 글 수정 판정 순서"의 INVALID_INPUT, NOT_FOUND, FORBIDDEN, INVALID_STATE | SEK-01 |
@@ -836,6 +840,7 @@ AttendanceResult { schedule: ScheduleItem; applicationStatus: 'ACCEPTED'|'COMPLE
 | 메서드 | 경로 | 요청 | 응답 | 오류 | 요구사항 |
 |---|---|---|---|---|---|
 | GET | /api/admin/stats | `from: date, to: date, regionCode?` (기간 규칙은 REQUIREMENTS 6절) | 200 `StatsRow[]` | INVALID_INPUT(field to: from > to, 기간 한도 초과. MVC / field regionCode: 없거나 비활성인 코드, "공통"의 공통코드 값 검사) | ADM-02 |
+| GET | /api/admin/pending-counts | | 200 `{ reports, disputes, passwordResets, blindedJobs, blindedSeekerPosts }`. 값마다 `{ count: int; oldestAt?: datetime }`. 신고와 이의는 RECEIVED, 재설정은 요청 시각이 있는 회원, 가려진 글은 `blinded_at`이 있고 HIDDEN이 아닌 글이다(관리자 목록의 `blinded=true`와 같다). `oldestAt`은 신고와 이의는 접수 시각, 재설정은 요청 시각, 가려진 글은 가려진 시각 중 가장 이른 값이고 없으면 null이다 | | ADM-02 |
 | GET | /api/admin/members/excel | 회원 검색 조건과 같음(`page`, `size`도 받아 같은 규칙으로 검증하지만 행 범위에는 쓰지 않는다. 조건에 맞는 행을 모두 내려준다) | 200 xlsx 다운로드 | INVALID_INPUT(회원 검색과 같음), FORBIDDEN(같은 출처가 아님, "접근 기록"), TOO_MANY_ROWS | ADM-03 |
 | GET | /api/admin/stats/excel | stats와 같음 | 200 xlsx | INVALID_INPUT(stats와 같음), TOO_MANY_ROWS | ADM-03 |
 | GET | /api/admin/settlements/excel | `from: date, to: date` (기간 기준은 REQUIREMENTS 6절 날짜 규칙) | 200 xlsx | INVALID_INPUT(field to: from > to. MVC), FORBIDDEN(같은 출처가 아님, "접근 기록"), TOO_MANY_ROWS | ADM-03 |

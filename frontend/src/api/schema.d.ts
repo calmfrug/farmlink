@@ -468,6 +468,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/pending-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pendingCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/push-outbox": {
         parameters: {
             query?: never;
@@ -1732,6 +1748,8 @@ export interface components {
             reviewable: boolean;
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+            todaySchedule?: components["schemas"]["ScheduleItem"] | null;
+            workAddress?: string | null;
             workDates: string[];
         };
         ApplicationJobSummary: {
@@ -2234,6 +2252,7 @@ export interface components {
             cropName: string;
             /** Format: int32 */
             dailyWage: number;
+            dateSlots?: components["schemas"]["MyJobDateSlot"][] | null;
             deletable?: boolean | null;
             /** Format: double */
             distanceKm?: number | null;
@@ -2251,6 +2270,10 @@ export interface components {
             id: number;
             /** Format: date */
             lastWorkDate: string;
+            /** Format: date */
+            nextResponseDeadline?: string | null;
+            /** Format: int32 */
+            pendingCount?: number | null;
             /** Format: double */
             posterAvgRating?: number | null;
             posterGradeCode?: string | null;
@@ -2440,6 +2463,16 @@ export interface components {
             /** @enum {string} */
             status: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
             workDates: string[];
+        };
+        MyJobDateSlot: {
+            /** Format: int32 */
+            acceptedCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            remaining: number;
+            /** Format: date */
+            workDate: string;
         };
         NextMet: {
             completed: boolean;
@@ -2723,6 +2756,19 @@ export interface components {
             /** @enum {string} */
             status: "RECEIVED" | "ACCEPTED" | "DISMISSED";
         };
+        PendingCount: {
+            /** Format: int32 */
+            count: number;
+            /** Format: date-time */
+            oldestAt?: string | null;
+        };
+        PendingCounts: {
+            blindedJobs: components["schemas"]["PendingCount"];
+            blindedSeekerPosts: components["schemas"]["PendingCount"];
+            disputes: components["schemas"]["PendingCount"];
+            passwordResets: components["schemas"]["PendingCount"];
+            reports: components["schemas"]["PendingCount"];
+        };
         ProcessRequest: {
             comment: string;
         };
@@ -2960,6 +3006,7 @@ export interface components {
             inProgress: boolean;
             /** Format: date */
             lastAvailableDate: string;
+            matchedDates?: string[] | null;
             regionCode: string;
             regionName: string;
             seeker: components["schemas"]["SeekerSummary"];
@@ -3867,6 +3914,26 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    pendingCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PendingCounts"];
+                };
             };
         };
     };
@@ -5677,6 +5744,7 @@ export interface operations {
                 dateTo?: string;
                 maxWage?: number;
                 wageType?: "DAILY" | "HOURLY";
+                availableOn?: string[];
                 cursor?: string;
                 size?: number;
             };

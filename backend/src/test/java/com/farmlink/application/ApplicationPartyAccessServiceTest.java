@@ -143,6 +143,7 @@ class ApplicationPartyAccessServiceTest {
         null,
         0,
         null,
+        null,
         POSTER_ID,
         "구인자",
         null,

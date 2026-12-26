@@ -67,6 +67,7 @@ class EndpointAccessTableTest extends IntegrationTestBase {
       /api/admin/members/{id}/withdraw POST | 401 | 403 | 400
       /api/admin/otp POST | 401 | 403 | 200
       /api/admin/otp/confirm POST | 401 | 403 | 400
+      /api/admin/pending-counts GET | 401 | 403 | 200
       /api/admin/push-outbox GET | 401 | 403 | 200
       /api/admin/push-outbox/summary GET | 401 | 403 | 200
       /api/admin/push-outbox/{id}/retry POST | 401 | 403 | 404

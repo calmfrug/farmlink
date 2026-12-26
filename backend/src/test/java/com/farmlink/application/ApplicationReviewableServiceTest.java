@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.farmlink.application.domain.ApplicantSort;
@@ -87,6 +88,7 @@ class ApplicationReviewableServiceTest {
     assertThat(items)
         .extracting(ApplicationItem::reviewable, ApplicationItem::myReviewWritten)
         .containsExactly(tuple(true, false), tuple(false, false), tuple(false, true));
+    verify(mapper).findScheduleOfWorkerOn(WORKER_ID, LocalDate.of(2031, 4, 1));
   }
 
   @Test
@@ -145,6 +147,7 @@ class ApplicationReviewableServiceTest {
         null,
         null,
         0,
+        null,
         null,
         POSTER_ID,
         "구인자",

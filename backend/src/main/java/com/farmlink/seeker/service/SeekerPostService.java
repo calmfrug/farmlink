@@ -21,6 +21,7 @@ import com.farmlink.notification.domain.NotificationType;
 import com.farmlink.notification.service.NotificationService;
 import com.farmlink.seeker.domain.SeekerPost;
 import com.farmlink.seeker.domain.SeekerPostCursor;
+import com.farmlink.seeker.domain.SeekerPostDateRow;
 import com.farmlink.seeker.domain.SeekerPostRow;
 import com.farmlink.seeker.domain.SeekerPostStatus;
 import com.farmlink.seeker.dto.SeekerPostDetail;
@@ -38,6 +39,8 @@ import java.time.OffsetDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -230,6 +233,7 @@ public class SeekerPostService {
             request.dateTo(),
             request.maxWage(),
             request.wageType(),
+            request.availableOn(),
             after,
             scanEnd,
             today,
@@ -237,9 +241,23 @@ public class SeekerPostService {
     List<SeekerPostRow> rows = found.subList(0, Math.min(found.size(), page.size()));
     SeekerPostCursor next =
         found.size() > page.size() ? SeekerPostCursor.after(rows.getLast()) : scanEnd;
+    Map<Long, List<LocalDate>> matched = matchedDates(rows, request.availableOn(), today);
     return new CursorPage<>(
-        rows.stream().map(row -> toSummary(row, today, false)).toList(),
+        rows.stream().map(row -> toSummary(row, today, false, matched.get(row.id()))).toList(),
         next == null ? null : next.encode());
+  }
+
+  private Map<Long, List<LocalDate>> matchedDates(
+      List<SeekerPostRow> rows, List<LocalDate> availableOn, LocalDate today) {
+    if (availableOn == null || rows.isEmpty()) {
+      return Map.of();
+    }
+    List<Long> ids = rows.stream().map(SeekerPostRow::id).toList();
+    return mapper.findMatchedDates(ids, availableOn, today).stream()
+        .collect(
+            Collectors.groupingBy(
+                SeekerPostDateRow::seekerPostId,
+                Collectors.mapping(SeekerPostDateRow::availableDate, Collectors.toList())));
   }
 
   private SeekerPostCursor findScanEnd(SeekerPostCursor after) {
@@ -396,6 +414,11 @@ public class SeekerPostService {
 
   private static SeekerPostSummary toSummary(
       SeekerPostRow row, LocalDate today, boolean showHiddenReason) {
+    return toSummary(row, today, showHiddenReason, null);
+  }
+
+  private static SeekerPostSummary toSummary(
+      SeekerPostRow row, LocalDate today, boolean showHiddenReason, List<LocalDate> matchedDates) {
     return new SeekerPostSummary(
         row.id(),
         row.title(),
@@ -405,6 +428,7 @@ public class SeekerPostService {
         row.workTypeName(),
         row.desiredWage(),
         row.desiredWageType(),
+        matchedDates,
         row.firstAvailableDate(),
         row.lastAvailableDate(),
         row.availableDayCount(),

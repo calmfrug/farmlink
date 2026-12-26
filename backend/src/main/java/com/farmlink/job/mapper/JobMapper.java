@@ -2,6 +2,7 @@ package com.farmlink.job.mapper;
 
 import com.farmlink.job.domain.CloseRecruitingTarget;
 import com.farmlink.job.domain.JobCursor;
+import com.farmlink.job.domain.JobDateSlotRow;
 import com.farmlink.job.domain.JobDetailRow;
 import com.farmlink.job.domain.JobFileRow;
 import com.farmlink.job.domain.JobFileViewRow;
@@ -160,6 +161,8 @@ public interface JobMapper {
   boolean existsVacantDate(@Param("jobPostId") Long jobPostId, @Param("headcount") int headcount);
 
   List<DateSlot> findDateSlots(@Param("jobPostId") Long jobPostId);
+
+  List<JobDateSlotRow> findDateSlotsByJobs(@Param("jobPostIds") Collection<Long> jobPostIds);
 
   boolean existsBlindedAccess(@Param("jobPostId") Long jobPostId, @Param("viewerId") Long viewerId);
 

@@ -5,6 +5,7 @@ import static com.farmlink.support.SecurityTestSupport.withToken;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -33,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -566,6 +568,94 @@ class SeekerPostSearchApiTest extends SpyBeansIntegrationTestBase {
   private long ownerOf(long postId) {
     return jdbc.queryForObject(
         "SELECT member_id FROM seeker_post WHERE id = ?", Long.class, postId);
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 28·30일에 일할 수 있는 글은 availableOn=28,31로 검색하면 나오고 matchedDates는 28일이다")
+  void availableOnReturnsMatchedDates() throws Exception {
+    long both = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(28), day(30));
+    long late = seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, day(28), day(31));
+    seed("ACTIVE", "OPEN", 3, "47", "HARVEST", 100000, day(29), day(30));
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts").param("availableOn", day(28) + "," + day(31)).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) late, (int) both)))
+        .andExpect(
+            jsonPath("$.content[0].matchedDates")
+                .value(contains(day(28).toString(), day(31).toString())))
+        .andExpect(jsonPath("$.content[1].matchedDates").value(contains(day(28).toString())));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] availableOn에 지난 날짜가 있으면 그 날짜로는 글을 찾지 않고 matchedDates에도 넣지 않는다")
+  void availableOnIgnoresPastDates() throws Exception {
+    LocalDate past = TODAY.minusDays(1);
+    long today = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, past, TODAY);
+    seed("ACTIVE", "OPEN", 2, "47", "HARVEST", 100000, past, day(28));
+
+    mockMvc
+        .perform(
+            get("/api/seeker-posts")
+                .param("availableOn", past.toString(), TODAY.toString())
+                .session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) today)))
+        .andExpect(jsonPath("$.content[0].matchedDates").value(contains(TODAY.toString())));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", ","})
+  @DisplayName("[SEK-02] availableOn이 비어 있으면 조건이 없는 것과 같고 matchedDates는 null이다")
+  void emptyAvailableOnIsIgnored(String value) throws Exception {
+    long id = seed("ACTIVE", "OPEN", 1, "47", "HARVEST", 100000, day(28));
+
+    mockMvc
+        .perform(get("/api/seeker-posts").param("availableOn", value).session(viewer))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.content[*].id").value(contains((int) id)))
+        .andExpect(jsonPath("$.content[0].matchedDates").value(nullValue()));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] availableOn이 31개면 200이고 32개면 400 INVALID_INPUT이고 field availableOn이다")
+  void availableOnIsLimited() throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("availableOn", days(31)).session(viewer))
+        .andExpect(status().isOk());
+    expectAvailableOnError(days(32), "날짜는 최대 31일까지 고를 수 있습니다.");
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"0999-12-31", "+10000-01-01"})
+  @DisplayName(
+      "[SEK-02] availableOn에 MySQL DATE 범위 밖 날짜가 있으면 400 INVALID_INPUT이고 field availableOn이다")
+  void availableOnOutOfRangeIsRejected(String value) throws Exception {
+    expectAvailableOnError(new String[] {value}, "선택할 수 없는 날짜입니다. 날짜를 다시 고르세요.");
+  }
+
+  @Test
+  @DisplayName("[SEK-02] availableOn이 32개이고 범위 밖 날짜도 있으면 오류는 개수 문구 하나다")
+  void availableOnReportsCountFirst() throws Exception {
+    String[] values = days(32);
+    values[0] = "+10000-01-01";
+
+    expectAvailableOnError(values, "날짜는 최대 31일까지 고를 수 있습니다.");
+  }
+
+  private void expectAvailableOnError(String[] values, String message) throws Exception {
+    mockMvc
+        .perform(get("/api/seeker-posts").param("availableOn", values).session(viewer))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors.length()").value(1))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("availableOn"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(message));
+  }
+
+  private static String[] days(int count) {
+    return TODAY.datesUntil(TODAY.plusDays(count)).map(LocalDate::toString).toArray(String[]::new);
   }
 
   private long seedHourly(int createdDay, int wage) {

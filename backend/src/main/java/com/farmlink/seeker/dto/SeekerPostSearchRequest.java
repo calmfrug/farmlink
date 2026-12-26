@@ -22,7 +22,8 @@ public record SeekerPostSearchRequest(
     LocalDate dateFrom,
     LocalDate dateTo,
     @Min(value = 0, message = SeekerPostInputRules.MAX_WAGE_MESSAGE) Integer maxWage,
-    WageType wageType)
+    WageType wageType,
+    @AvailableOn List<LocalDate> availableOn)
     implements SearchPeriod {
 
   public SeekerPostSearchRequest {
@@ -31,11 +32,19 @@ public record SeekerPostSearchRequest(
     if (wageType == null && maxWage != null) wageType = WageType.DAILY;
     regionCode = JobSearchRequest.codes(regionCode);
     workTypeCode = JobSearchRequest.codes(workTypeCode);
+    availableOn = dates(availableOn);
   }
 
   public boolean hasCondition() {
-    return Stream.of(keyword, regionCode, workTypeCode, dateFrom, dateTo, maxWage, wageType)
+    return Stream.of(
+            keyword, regionCode, workTypeCode, dateFrom, dateTo, maxWage, wageType, availableOn)
         .anyMatch(Objects::nonNull);
+  }
+
+  private static List<LocalDate> dates(List<LocalDate> values) {
+    if (values == null) return null;
+    List<LocalDate> kept = values.stream().filter(Objects::nonNull).distinct().toList();
+    return kept.isEmpty() ? null : kept;
   }
 
   private static String blankToNull(String value) {
