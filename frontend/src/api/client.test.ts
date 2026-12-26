@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { errorView } from '../lib/errors';
-import { ApiError, download, requestJson, setNavigator } from './client';
+import { ApiError, api, download, requestJson, setNavigator } from './client';
 import { queryClient } from './queryClient';
 
 const GENERIC_MESSAGE = '잠시 문제가 생겼어요. 다시 시도해 주세요.';
@@ -64,6 +64,43 @@ describe('api', () => {
       expect(requestAt(fetchMock, 0).headers.get('X-XSRF-TOKEN')).toBe('token-1');
     },
   );
+
+  it('(ID 없음) Given 경로 변수와 값이 없는 쿼리, When api() 호출, Then 변수를 인코딩해 채우고 값이 있는 쿼리만 보낸다', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse(200, [])));
+
+    await api('GET', '/api/codes/{groupCode}', { path: { groupCode: 'A/B' } });
+    await api('GET', '/api/jobs/mine', { query: { page: '0', status: undefined } });
+
+    expect(requestAt(fetchMock, 0).url).toBe('/api/codes/A%2FB');
+    expect(requestAt(fetchMock, 1).url).toBe('/api/jobs/mine?page=0');
+  });
+
+  it('(ID 없음) Given 객체 본문과 추가 헤더, When api() 호출, Then JSON 본문과 두 헤더를 함께 보낸다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(200, {}));
+
+    await api('PATCH', '/api/members/me/notification-setting', {
+      body: { pushEnabled: true },
+      headers: { 'Idempotency-Key': 'key-1' },
+    });
+
+    const { method, options, headers } = requestAt(fetchMock, 0);
+    expect(method).toBe('PATCH');
+    expect(options.body).toBe('{"pushEnabled":true}');
+    expect(headers.get('Content-Type')).toBe('application/json');
+    expect(headers.get('Idempotency-Key')).toBe('key-1');
+  });
+
+  it('(ID 없음) Given FormData 본문, When api() 호출, Then Content-Type을 정하지 않고 그대로 보낸다', async () => {
+    fetchMock.mockResolvedValue(jsonResponse(201, {}));
+    const body = new FormData();
+
+    await api('POST', '/api/jobs/{id}/files', { path: { id: 1 }, body });
+
+    const { url, options, headers } = requestAt(fetchMock, 0);
+    expect(url).toBe('/api/jobs/1/files');
+    expect(options.body).toBe(body);
+    expect(headers.has('Content-Type')).toBe(false);
+  });
 
   it('(ID 없음) Given XSRF-TOKEN 쿠키가 있음, When GET 요청, Then X-XSRF-TOKEN 헤더가 없다', async () => {
     fetchMock.mockResolvedValue(jsonResponse(200, { ok: true }));

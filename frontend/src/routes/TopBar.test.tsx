@@ -108,6 +108,7 @@ async function clickLogout() {
 describe('상단 바 로그아웃', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    document.querySelectorAll('[data-astryx-live-region]').forEach((region) => region.remove());
   });
 
   it('[MEM-02] Given 로그인 상태, When 상단 바 [로그아웃] 클릭, Then POST /api/auth/logout 뒤 캐시가 비고 GET /api/auth/csrf를 부르고 /jobs로 이동한다', async () => {
@@ -226,8 +227,7 @@ describe('상단 바 로그아웃', () => {
     expect(await screen.findByRole('link', { name: '로그인' })).toBeVisible();
     await flushQueryNotifications();
     expect(client.getQueryData(meQueryKey)).toBeNull();
-    const alerts = screen.queryAllByRole('alert').map((alert) => alert.textContent);
-    expect(alerts.filter((text) => text !== '')).toEqual([]);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: '알림' })).not.toBeInTheDocument();
   });
 

@@ -45,7 +45,7 @@ export type ErrorBody = { code: ErrorCode; message: string; fieldErrors: readonl
 
 type ReadonlyList<T> = T extends readonly (infer Item)[] ? readonly Item[] : T;
 
-export type ResponseBody = ReadonlyList<AnyResult> | ErrorBody;
+export type ResponseBody = ReadonlyList<Exclude<AnyResult, string | null>> | ErrorBody;
 
 export function json(status: number, body: ResponseBody): Response {
   return new Response(JSON.stringify(body), {

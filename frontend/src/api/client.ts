@@ -72,18 +72,30 @@ export function refreshCsrf(): Promise<CsrfTokenInfo> {
   return api('GET', '/api/auth/csrf');
 }
 
+type LooseQuery = Readonly<Record<string, string | undefined>>;
+
 type LooseOptions = {
   path?: Readonly<Record<string, string | number>>;
-  query?: Readonly<Record<string, string>>;
+  query?: LooseQuery;
   body?: object;
   headers?: Readonly<Record<string, string>>;
 };
+
+function queryString(query: LooseQuery): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined) {
+      params.set(name, value);
+    }
+  }
+  return params.toString();
+}
 
 function urlOf(path: string, { path: values = {}, query }: LooseOptions): string {
   const url = path.replace(/\{(\w+)\}/g, (_, name: string) =>
     encodeURIComponent(String(values[name])),
   );
-  return query === undefined ? url : `${url}?${new URLSearchParams(query).toString()}`;
+  return query === undefined ? url : `${url}?${queryString(query)}`;
 }
 
 function initOf(method: Method, { body, headers }: LooseOptions): RequestInit {
@@ -152,11 +164,8 @@ function filenameOf(disposition: string | null): string | null {
 }
 
 export function download<P extends ExcelPath>(path: P, params?: QueryValues<P>): Promise<Download>;
-export async function download(
-  path: ExcelPath,
-  params: Readonly<Record<string, string>> = {},
-): Promise<Download> {
-  const query = new URLSearchParams(params).toString();
+export async function download(path: ExcelPath, params: LooseQuery = {}): Promise<Download> {
+  const query = queryString(params);
   const exchange = await request(query === '' ? path : `${path}?${query}`, {}, true);
   const filename =
     filenameOf(exchange.response.headers.get('Content-Disposition')) ??
