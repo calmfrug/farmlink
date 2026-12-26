@@ -16,7 +16,7 @@ import {
   urlOf,
   type ApiHandler,
 } from '../../testing/session';
-import { dateButton } from '../../testing/calendar';
+import { dateButton, removeButton } from '../../testing/calendar';
 import { pickOption, queryAlert } from './testHelpers';
 import type { components } from '../../api/schema';
 import type { ErrorCode } from '../../api/apiError';
@@ -166,8 +166,9 @@ async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await pickOption(user, '작업 종류', '수확');
   await pasteInto(user, screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
-  await pasteInto(user, screen.getByLabelText('날짜별 모집 인원'), '3');
-  await pasteInto(user, screen.getByLabelText('일당'), '120000');
+  await user.type(screen.getByLabelText('끝나는 시간'), '17:00');
+  await pasteInto(user, screen.getByLabelText('날짜별 모집 인원(명)'), '3');
+  await pasteInto(user, screen.getByLabelText('일당(원)'), '120000');
   await pasteInto(user, screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
 }
 
@@ -384,15 +385,12 @@ describe('공고 등록 /jobs/new', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[JOB-01] Given 등록 화면, When 그림, Then 입력 라벨이 "날짜별 모집 인원"이고 아래에 "작업일마다 필요한 인원이에요."가 보이며 검증 문구는 그대로다', async () => {
+  it('[JOB-01] Given 등록 화면, When 그림, Then 입력 라벨이 "날짜별 모집 인원(명)"이고 검증 문구는 그대로다', async () => {
     const user = setupUser();
     enter();
     await loaded();
 
-    const input = screen.getByLabelText('날짜별 모집 인원');
-    expect(input).toHaveAccessibleDescription('작업일마다 필요한 인원이에요.');
-    expect(screen.getByText('작업일마다 필요한 인원이에요.')).toBeVisible();
-
+    const input = screen.getByLabelText('날짜별 모집 인원(명)');
     await user.click(screen.getByRole('button', { name: '등록' }));
 
     expect(input).toHaveAccessibleDescription(REQUIRED);
@@ -417,6 +415,8 @@ describe('공고 등록 /jobs/new', () => {
       longitude: 128.725678,
       workDates: ['2026-12-15', '2026-12-17'],
       startTime: '08:00',
+      endTime: '17:00',
+      restMinutes: 0,
       headcount: 3,
       dailyWage: 120000,
       description: '점심 제공',
@@ -698,8 +698,9 @@ describe('공고 등록 /jobs/new', () => {
       '작업 종류',
       '주소',
       '시작 시간',
-      '날짜별 모집 인원',
-      '일당',
+      '끝나는 시간',
+      '날짜별 모집 인원(명)',
+      '일당(원)',
     ]) {
       expect(
         screen.getByLabelText(label, { selector: 'input, [role="combobox"]' }),
@@ -767,7 +768,7 @@ describe('공고 등록 /jobs/new', () => {
 
     await waitFor(() => expect(calendar()).toHaveAccessibleDescription(serverMessage));
     expect(screen.getByLabelText('제목')).toHaveValue(CREATED.title);
-    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeVisible();
+    expect(removeButton('2026-12-15')).toBeVisible();
     expect(currentLocation()).toBe('/jobs/new');
   });
 
@@ -837,15 +838,16 @@ describe('공고 등록 /jobs/new', () => {
     expect(screen.queryByText('서버 문구')).not.toBeInTheDocument();
   });
 
-  it('[JOB-01] Given 공고 등록 폼, When 렌더, Then "시작 시간" 입력이 있고 "종료 시간" 입력이 없다', async () => {
+  it('[JOB-01] Given 공고 등록 폼, When 렌더, Then "시작 시간"과 "끝나는 시간" 입력, "쉬는 시간" 선택이 있고 쉬는 시간은 "없음"이다', async () => {
     enter();
     await loaded();
 
     expect(screen.getByLabelText('시작 시간')).toBeInTheDocument();
-    expect(screen.queryByLabelText('종료 시간')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('끝나는 시간')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: '쉬는 시간' })).toHaveTextContent('없음');
   });
 
-  it('[JOB-01] Given 필수 값을 채운 폼, When [등록], Then POST /api/jobs 본문에 startTime이 있고 endTime이 없다', async () => {
+  it('[JOB-01] Given 필수 값을 채운 폼, When [등록], Then POST /api/jobs 본문에 startTime과 endTime이 있다', async () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
@@ -855,7 +857,7 @@ describe('공고 등록 /jobs/new', () => {
 
     await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
     expect(createBodies(fetchMock)[0]).toHaveProperty('startTime', '08:00');
-    expect(createBodies(fetchMock)[0]).not.toHaveProperty('endTime');
+    expect(createBodies(fetchMock)[0]).toHaveProperty('endTime', '17:00');
   });
 
   it('[JOB-01] Given 시작 시간을 비운 폼, When [등록], Then 시작 시간 아래에 필수 문구가 보이고 요청을 보내지 않는다', async () => {
@@ -914,6 +916,185 @@ describe('공고 등록 /jobs/new', () => {
   });
 });
 
+describe('공고 등록 /jobs/new 급여와 미리보기', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const preview = () => within(screen.getByRole('complementary', { name: '미리보기' }));
+
+  async function setTime(user: UserEvent, label: string, time: string): Promise<void> {
+    await user.clear(screen.getByLabelText(label));
+    await user.type(screen.getByLabelText(label), time);
+  }
+
+  async function payHourly(user: UserEvent, wage: string): Promise<void> {
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await pasteInto(user, screen.getByLabelText('시급(원)'), wage);
+  }
+
+  it('[JOB-01] Given 시급 12,000원과 09:00~13:00, When 미리보기를 보고 [등록], Then "하루 48,000원"이 보이고 본문에 hourlyWage만 있다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    await setTime(user, '시작 시간', '09:00');
+    await setTime(user, '끝나는 시간', '13:00');
+    await payHourly(user, '12,000');
+
+    expect(preview().getByText('하루 48,000원')).toBeVisible();
+    expect(preview().getByText('09:00~13:00')).toBeVisible();
+    expect(preview().getByText('4시간')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: '등록' }));
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toMatchObject({
+      hourlyWage: 12000,
+      startTime: '09:00',
+      endTime: '13:00',
+    });
+    expect(createBodies(fetchMock)[0]).not.toHaveProperty('dailyWage');
+  });
+
+  it('[JOB-01] Given 나누어떨어지지 않는 시급과 쉬는 시간, When 미리보기를 봄, Then 쉬는 시간을 뺀 시간으로 원 단위를 올려 보인다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await fillAll(user);
+    await setTime(user, '시작 시간', '08:00');
+    await setTime(user, '끝나는 시간', '16:50');
+    await pickOption(user, '쉬는 시간', '30분');
+    await payHourly(user, '10010');
+
+    expect(preview().getByText('8시간 20분')).toBeVisible();
+    expect(preview().getByText('하루 83,417원')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 시급을 적은 폼, When 일당으로 바꿔 [등록], Then 본문에 dailyWage만 있다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    await payHourly(user, '12000');
+    await user.click(screen.getByRole('radio', { name: '일당' }));
+
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toMatchObject({ dailyWage: 120000 });
+    expect(createBodies(fetchMock)[0]).not.toHaveProperty('hourlyWage');
+  });
+
+  it('[JOB-01] Given 금액 "115000"을 적음, When 포커스가 빠지고 [등록], Then 화면은 "115,000"이고 115000을 보낸다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    await fillAll(user);
+    const wage = screen.getByLabelText('일당(원)');
+    await user.clear(wage);
+    await user.type(wage, '115000');
+    await user.tab();
+
+    expect(wage).toHaveValue('115,000');
+    await user.click(screen.getByRole('button', { name: '등록' }));
+
+    await waitFor(() => expect(createBodies(fetchMock)).toHaveLength(1));
+    expect(createBodies(fetchMock)[0]).toMatchObject({ dailyWage: 115000 });
+  });
+
+  it('[JOB-01] Given 일당 115,000원, 3명, 2일, When 렌더, Then 한 사람이 받는 돈과 모두 더한 돈이 보인다', async () => {
+    const user = setupUser();
+    enter();
+    await loaded();
+    await fillAll(user);
+    await user.clear(screen.getByLabelText('일당(원)'));
+    await user.type(screen.getByLabelText('일당(원)'), '115000');
+
+    expect(screen.getByText('115,000원', { selector: '.pay-summary b' })).toBeVisible();
+    expect(screen.getByText('690,000원', { selector: '.pay-summary b' })).toBeVisible();
+  });
+
+  it.each([
+    [
+      '끝나는 시간이 시작 시간과 같음',
+      '08:00',
+      '없음',
+      '끝나는 시간',
+      '끝나는 시간은 시작 시간보다 늦게 입력하세요.',
+    ],
+    [
+      '쉬는 시간이 일하는 시간과 같음',
+      '08:30',
+      '30분',
+      '쉬는 시간',
+      '쉬는 시간은 일하는 시간보다 짧게 입력하세요.',
+    ],
+  ])(
+    '[JOB-01] Given %s, When [등록], Then 문구가 보이고 요청하지 않는다',
+    async (_name, end, rest, label, message) => {
+      const user = setupUser();
+      const { fetchMock } = enter();
+      await loaded();
+      await fillAll(user);
+      await setTime(user, '끝나는 시간', end);
+      await pickOption(user, '쉬는 시간', rest);
+
+      await user.click(screen.getByRole('button', { name: '등록' }));
+
+      expect(screen.getByText(message)).toBeVisible();
+      expect(screen.getByLabelText(label, { selector: 'input, [role="combobox"]' })).toHaveFocus();
+      expect(createBodies(fetchMock)).toHaveLength(0);
+    },
+  );
+
+  it.each([
+    ['5,005', '시급은 5,000~100,000원 사이에서 10원 단위로 입력하세요.'],
+    ['100,000', '시급으로 계산한 하루 급여가 10,000~1,000,000원이 되게 시급이나 시간을 고치세요.'],
+  ])(
+    '[JOB-01] Given 08:00~19:00에 시급 %s원, When [등록], Then 시급 아래 "%s"이고 요청하지 않는다',
+    async (wage, message) => {
+      const user = setupUser();
+      const { fetchMock } = enter();
+      await loaded();
+      await fillAll(user);
+      await setTime(user, '끝나는 시간', '19:00');
+      await payHourly(user, wage);
+
+      await user.click(screen.getByRole('button', { name: '등록' }));
+
+      expect(screen.getByLabelText('시급(원)')).toHaveAccessibleDescription(message);
+      expect(createBodies(fetchMock)).toHaveLength(0);
+    },
+  );
+
+  it('[JOB-01] Given 끝나는 시간과 급여 방식이 없던 때의 초안, When 등록 화면을 엶, Then 있던 값은 채워지고 새 항목은 기본값이다', async () => {
+    sessionStorage.setItem(
+      'draft.job-new',
+      JSON.stringify({
+        memberId: 1,
+        requestKey: 'old-draft-key',
+        savedAt: Date.now(),
+        values: { title: '옛 초안 사과 수확', startTime: '07:30', dailyWage: '115000' },
+      }),
+    );
+    enter();
+    await loaded();
+
+    expect(screen.getByLabelText('제목')).toHaveValue('옛 초안 사과 수확');
+    expect(screen.getByLabelText('시작 시간')).toHaveValue('오전 7:30');
+    expect(screen.getByRole('radio', { name: '일당' })).toBeChecked();
+    expect(screen.getByLabelText('일당(원)')).toHaveValue('115000');
+    expect(screen.getByLabelText('끝나는 시간')).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: '쉬는 시간' })).toHaveTextContent('없음');
+  });
+});
+
 describe('공고 등록 /jobs/new 사진', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
@@ -950,8 +1131,8 @@ describe('공고 등록 /jobs/new 사진', () => {
     const { fetchMock } = enter();
     await loaded();
     await fillAll(user);
-    await user.clear(screen.getByLabelText('일당'));
-    await user.type(screen.getByLabelText('일당'), '150,000');
+    await user.clear(screen.getByLabelText('일당(원)'));
+    await user.type(screen.getByLabelText('일당(원)'), '150,000');
 
     await user.click(screen.getByRole('button', { name: '등록' }));
 

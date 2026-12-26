@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react';
-import { HStack, VStack } from '@astryxdesign/core/Layout';
+import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import { flushSync } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -15,31 +15,37 @@ import { useAuth } from '../../auth/useAuth';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { AttachmentField, type AttachmentItem } from '../../components/AttachmentField';
+import { Columns } from '../../components/Columns';
 import { DraftNotice } from '../../components/DraftNotice';
 import { Forbidden } from '../../components/Forbidden';
+import { FormActions } from '../../components/FormActions';
 import { FormErrorBox } from '../../components/FormErrorBox';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { useToast } from '../../components/Toast';
 import { errorView } from '../../lib/errors';
+import { withSeparators } from '../../lib/format';
 import { useDraft } from '../../lib/useDraft';
 import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import { photoErrors, withoutSeparators } from '../../lib/validation';
 import { viewerOf } from './applyButton';
 import {
-  JOB_EDIT_FORM_RULES,
+  JOB_FORM_DEPENDENTS,
   JobFormFields,
+  editRulesOf,
   type CurrentCodes,
   type JobFormValues,
 } from './JobFormFields';
-import { FormColumn } from './FormColumn';
+import { JobPreview } from './JobPreview';
 import { JobNotFound } from './JobNotFound';
 import { isEntityId } from '../../lib/ids';
 
 const MY_JOBS = '/my/jobs';
 const UNCHANGED_ID = 'job-edit-unchanged';
+const RESTRICTED = '지원한 사람이 있어서 설명과 사진만 바꿀 수 있어요.';
 const LOCKED_STATUSES: readonly JobDetail['status'][] = [
   'CLOSED',
   'COMPLETED',
@@ -53,6 +59,7 @@ const TEXT_FIELDS = [
   'workTypeCode',
   'address',
   'startTime',
+  'endTime',
 ] as const;
 
 type PendingAction =
@@ -74,8 +81,12 @@ function valuesOf(job: JobDetail): JobFormValues {
     longitude: job.longitude ?? null,
     workDates: [...(job.workDates ?? [])].sort(),
     startTime: job.startTime ?? '',
+    endTime: job.endTime ?? '',
+    restMinutes: String(job.restMinutes),
     headcount: String(job.headcount ?? ''),
-    dailyWage: String(job.dailyWage ?? ''),
+    payType: typeof job.hourlyWage === 'number' ? 'HOURLY' : 'DAILY',
+    dailyWage: typeof job.hourlyWage === 'number' ? '' : withSeparators(String(job.dailyWage)),
+    hourlyWage: typeof job.hourlyWage === 'number' ? withSeparators(String(job.hourlyWage)) : '',
     description: job.description ?? '',
   };
 }
@@ -114,9 +125,13 @@ function changedFields(
   if (values.headcount !== initial.headcount) {
     body.headcount = Number(values.headcount);
   }
-  const dailyWage = withoutSeparators(values.dailyWage);
-  if (dailyWage !== initial.dailyWage) {
-    body.dailyWage = Number(dailyWage);
+  if (values.restMinutes !== initial.restMinutes) {
+    body.restMinutes = Number(values.restMinutes);
+  }
+  const wageKey = values.payType === 'HOURLY' ? 'hourlyWage' : 'dailyWage';
+  const wage = withoutSeparators(values[wageKey]);
+  if (values.payType !== initial.payType || wage !== withoutSeparators(initial[wageKey])) {
+    body[wageKey] = Number(wage);
   }
   if (
     values.latitude !== null &&
@@ -149,6 +164,10 @@ function isStale(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'INVALID_STATE';
 }
 
+function isRestricted(job: JobDetail): boolean {
+  return job.status === 'OPEN' && job.hasActiveApplications === true;
+}
+
 function JobEditForm({
   job,
   refreshing,
@@ -159,9 +178,10 @@ function JobEditForm({
   onStale: () => void;
 }) {
   const [initial] = useState(() => valuesOf(job));
-  const restricted = job.status === 'OPEN' && job.hasActiveApplications === true;
+  const [rules] = useState(() => editRulesOf(initial));
+  const restricted = isRestricted(job);
   const draft = useDraft(`job-edit.${job.id}`, restricted ? ['description'] : undefined);
-  const form = useForm(initial, JOB_EDIT_FORM_RULES, {}, draft);
+  const form = useForm(initial, rules, JOB_FORM_DEPENDENTS, draft);
   const update = useUpdateJob(job.id);
   const upload = useUploadJobFile(job.id);
   const remove = useDeleteJobFile(job.id);
@@ -284,47 +304,60 @@ function JobEditForm({
 
   return (
     <>
-      <form ref={formRef} aria-label="공고 수정" noValidate onSubmit={submit}>
-        <VStack gap={6}>
-          <DraftNotice restored={form.restored} />
-          {form.formError !== null && <FormErrorBox message={form.formError} />}
-          <JobFormFields
-            form={form}
-            restricted={restricted}
+      <Columns
+        side={
+          <JobPreview
+            values={form.values}
+            posterRating={job.poster.avgRating}
             current={currentCodes(job)}
-            photos={
-              <AttachmentField
-                label="사진"
-                mark="optional"
-                listLabel="사진 목록"
-                items={items}
-                disabled={photoBusy}
-                onPick={pick}
-                onRemove={removeItem}
-              />
-            }
           />
-          <HStack gap={2} justify="end">
-            <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
-              취소
-            </Button>
-            <Button
-              pending={update.isPending}
-              type="submit"
-              size="lg"
-              disabled={unchanged || update.isPending || photoBusy}
-              aria-describedby={showUnchanged ? UNCHANGED_ID : undefined}
+        }
+      >
+        <form ref={formRef} aria-label="공고 수정" noValidate onSubmit={submit}>
+          <VStack gap={6}>
+            <DraftNotice restored={form.restored} />
+            {form.formError !== null && <FormErrorBox message={form.formError} />}
+            <JobFormFields
+              form={form}
+              restricted={restricted}
+              current={currentCodes(job)}
+              photos={
+                <AttachmentField
+                  label="사진"
+                  mark="optional"
+                  listLabel="사진 목록"
+                  items={items}
+                  disabled={photoBusy}
+                  onPick={pick}
+                  onRemove={removeItem}
+                />
+              }
+            />
+            <FormActions
+              note={
+                showUnchanged && (
+                  <Text id={UNCHANGED_ID} color="secondary">
+                    바꾼 내용이 없어요.
+                  </Text>
+                )
+              }
             >
-              저장
-            </Button>
-            {showUnchanged && (
-              <Text id={UNCHANGED_ID} color="secondary">
-                바꾼 내용이 없어요.
-              </Text>
-            )}
-          </HStack>
-        </VStack>
-      </form>
+              <Button variant="secondary" size="lg" onClick={() => void navigate(MY_JOBS)}>
+                취소
+              </Button>
+              <Button
+                pending={update.isPending}
+                type="submit"
+                size="lg"
+                disabled={unchanged || update.isPending || photoBusy}
+                aria-describedby={showUnchanged ? UNCHANGED_ID : undefined}
+              >
+                저장
+              </Button>
+            </FormActions>
+          </VStack>
+        </form>
+      </Columns>
       {leaveGuard}
     </>
   );
@@ -350,7 +383,10 @@ function JobEditContent({ id }: { id: number }) {
         }
         return (
           <>
-            <PageHeader title="공고 수정" />
+            <PageHeader
+              title="공고 수정"
+              description={isRestricted(job) ? RESTRICTED : undefined}
+            />
             <JobEditForm
               key={`${job.id}-${reloads}`}
               job={job}
@@ -367,8 +403,8 @@ function JobEditContent({ id }: { id: number }) {
 export function JobEditPage() {
   const { id } = useParams();
   return (
-    <FormColumn>
+    <Page>
       {id !== undefined && isEntityId(id) ? <JobEditContent id={Number(id)} /> : <JobNotFound />}
-    </FormColumn>
+    </Page>
   );
 }

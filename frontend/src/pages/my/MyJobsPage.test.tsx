@@ -125,11 +125,11 @@ async function choose(user: UserEvent, cells: Cells, name: string) {
 
 async function row(title = JOB.title): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name: title });
-  const tableRow = link.closest('tr');
-  if (tableRow === null) {
+  const item = link.closest('li');
+  if (item === null) {
     throw new Error('공고 행이 없습니다.');
   }
-  return tableRow;
+  return item;
 }
 
 describe('내 공고 /my/jobs 표시', () => {
@@ -159,14 +159,53 @@ describe('내 공고 /my/jobs 표시', () => {
 
     expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
     expect(cells.getByText('모집중')).toBeVisible();
-    expect(cells.getByText('2099-12-10 ~ 2099-12-14')).toBeVisible();
-    expect(cells.getByText('2 / 5명')).toBeVisible();
-    expect(cells.getByText('120,000원')).toBeVisible();
-    expect(cells.getByText('2099-12-01')).toBeVisible();
+    expect(cells.getByText('12월 10일 ~ 12월 14일')).toBeVisible();
+    expect(cells.getByText('남은 자리 2')).toBeVisible();
+    expect(cells.getByText('일당 120,000원')).toBeVisible();
     expect(cells.getByRole('link', { name: '지원자 관리' })).toHaveAttribute(
       'href',
       '/my/jobs/101/applicants',
     );
+  });
+
+  it('[JOB-01] Given 답할 지원이 있는 공고와 없는 시급 공고, When 렌더, Then 앞 공고는 날짜별 자리와 답할 지원 수, 가장 빠른 기한이 보이고 뒤 공고는 줄로 보인다', async () => {
+    const waiting = {
+      ...JOB,
+      pendingCount: 7,
+      nextResponseDeadline: '2099-12-05',
+      dateSlots: [
+        { workDate: '2099-12-10', acceptedCount: 3, remaining: 2, pendingCount: 7 },
+        { workDate: '2099-12-14', acceptedCount: 5, remaining: 0, pendingCount: 0 },
+      ],
+    } satisfies components['schemas']['JobSummary'];
+    enter(myJobsApi({ jobs: [{ ...OTHER, hourlyWage: 12000, pendingCount: 0 }, waiting] }));
+    const cells = within(await row());
+
+    const open = cells.getByRole('link', {
+      name: '12월 10일 목요일, 5명 중 3명 수락, 답할 지원 7건',
+    });
+    expect(open).toHaveAttribute('href', '/my/jobs/101/applicants?workDate=2099-12-10');
+    expect(within(open).getByText('2명 더')).toBeVisible();
+    expect(within(open).getByRole('img', { name: '5명 중 3명' })).toBeVisible();
+    expect(
+      within(cells.getByRole('link', { name: '12월 14일 월요일, 5명 중 5명 수락' })).getByText(
+        '다 찼어요',
+      ),
+    ).toBeVisible();
+    expect(cells.getByText('답할 지원 7건')).toBeVisible();
+    expect(cells.getByText(/가장 빠른 기한은 12월 5일까지예요\./)).toBeVisible();
+    const other = within(await row(OTHER.title));
+    expect(other.queryByText(/답할 지원/)).toBeNull();
+    expect(other.getByText('시급 12,000원')).toBeVisible();
+  });
+
+  it('[JOB-01] Given 내 공고, When 렌더, Then 제목 옆에 /jobs/new로 가는 [공고 등록]이 있다', async () => {
+    enter(myJobsApi());
+    await row();
+
+    expect(
+      within(screen.getByRole('main')).getByRole('link', { name: '공고 등록' }),
+    ).toHaveAttribute('href', '/jobs/new');
   });
 
   it('[JOB-01] Given editable true와 false, When 렌더, Then true만 "더보기"에 [수정]이 있고 고르면 /jobs/:id/edit로 간다', async () => {
@@ -509,7 +548,7 @@ describe('내 공고 /my/jobs 좁은 화면', () => {
     return li;
   }
 
-  it('[JOB-01] Given 좁은 화면, When 내 공고를 그림, Then 표가 없고 "내 공고" 목록 항목에 값이 보이며 등록일은 없다', async () => {
+  it('[JOB-01] Given 좁은 화면, When 내 공고를 그림, Then 표가 없고 "내 공고" 목록 항목에 값이 보인다', async () => {
     stubScreen(true);
     enter(myJobsApi());
     await screen.findByRole('list', { name: '내 공고' });
@@ -519,9 +558,8 @@ describe('내 공고 /my/jobs 좁은 화면', () => {
     expect(cells.getByRole('link', { name: JOB.title })).toHaveAttribute('href', '/jobs/101');
     expect(cells.getByText('모집중')).toBeVisible();
     expect(cells.getByText('일당 120,000원')).toBeVisible();
-    expect(cells.getByText('2099-12-10 ~ 2099-12-14')).toBeVisible();
-    expect(cells.getByText('남은 2 / 5명')).toBeVisible();
-    expect(screen.queryByText('2099-12-01')).not.toBeInTheDocument();
+    expect(cells.getByText('12월 10일 ~ 12월 14일')).toBeVisible();
+    expect(cells.getByText('남은 자리 2')).toBeVisible();
   });
 
   it('[JOB-03] Given 좁은 화면 HIDDEN 공고, When 항목을 그림, Then 내림 안내가 항목 아래에 보인다', async () => {
@@ -575,13 +613,13 @@ describe('내 공고 /my/jobs 좁은 화면', () => {
     expect(within(await item(JOB.title)).queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('[JOB-01] Given 넓은 화면, When 내 공고를 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[JOB-01] Given 넓은 화면, When 내 공고를 그림, Then 좁은 화면과 같은 목록이다', async () => {
     stubScreen(false);
     enter(myJobsApi());
     await row();
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: '내 공고' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: '내 공고' })).toBeVisible();
   });
 });
 

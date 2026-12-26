@@ -1956,6 +1956,8 @@ export interface components {
             /** Format: int32 */
             acceptedCount: number;
             /** Format: int32 */
+            pendingCount?: number | null;
+            /** Format: int32 */
             remaining: number;
             /** Format: date */
             workDate: string;
@@ -2051,7 +2053,7 @@ export interface components {
             dailyWage?: number;
             description?: string;
             /** Format: time-local */
-            endTime?: string;
+            endTime: string;
             /** Format: int32 */
             headcount: number;
             /** Format: int32 */
@@ -4897,6 +4899,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "APPLIED" | "ACCEPTED" | "REJECTED" | "CANCELED" | "COMPLETED" | "NO_SHOW";
+                workDate?: string;
                 sort?: "appliedAt" | "reliability";
                 page?: number;
                 size?: number;

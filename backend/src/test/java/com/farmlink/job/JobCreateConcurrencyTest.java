@@ -111,7 +111,7 @@ class JobCreateConcurrencyTest extends SpyBeansIntegrationTestBase {
     return """
     {"title":"사과 수확 일손 구합니다","regionCode":"47","cropCode":"FRUIT","workTypeCode":"HARVEST",
      "address":"경북 안동시 임동면 사과로 12","latitude":36.567890,"longitude":128.725678,
-     "startTime":"08:00","headcount":3,"dailyWage":120000,"workDates":["%s"]}
+     "startTime":"08:00","endTime":"17:00","headcount":3,"dailyWage":120000,"workDates":["%s"]}
     """
         .formatted(workDate);
   }

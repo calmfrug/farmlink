@@ -9,16 +9,41 @@ import { dayOfMonth, formatMonthDay, monthOf, weekdayOf } from '../../lib/date';
 
 const FULL = '마감, 대기 지원 가능';
 
-function workDaysOf({ firstWorkDate, workDayCount }: JobCard): string {
+function workDaysOf({ firstWorkDate, workDayCount }: JobRowJob): string {
   const first = `${monthOf(firstWorkDate)}월 ${dayOfMonth(firstWorkDate)}일`;
   return workDayCount >= 2 ? `${first} 외 ${workDayCount - 1}일` : first;
 }
 
-function firstDayOf({ firstWorkDate }: JobCard): string {
+function firstDayOf({ firstWorkDate }: JobRowJob): string {
   return `${formatMonthDay(firstWorkDate)} ${weekdayOf(firstWorkDate)}`;
 }
 
-type JobRowProps = { job: JobCard; day: string | null; isOnLanding?: boolean };
+export type JobRowJob = Pick<
+  JobCard,
+  | 'title'
+  | 'regionName'
+  | 'distanceKm'
+  | 'posterName'
+  | 'posterAvgRating'
+  | 'startTime'
+  | 'endTime'
+  | 'workMinutes'
+  | 'dailyWage'
+  | 'hourlyWage'
+  | 'firstWorkDate'
+  | 'workDayCount'
+  | 'remainingHeadcount'
+  | 'remainingOnDate'
+> & { id: number | null };
+
+type JobRowProps = { job: JobRowJob; day: string | null; isOnLanding?: boolean };
+
+function linkOf(id: number | null, day: string | null): string | undefined {
+  if (id === null) {
+    return undefined;
+  }
+  return day === null ? `/jobs/${id}` : `/jobs/${id}?date=${day}`;
+}
 
 export function JobRow({ job, day, isOnLanding = false }: JobRowProps) {
   const details = [
@@ -29,7 +54,7 @@ export function JobRow({ job, day, isOnLanding = false }: JobRowProps) {
     <Row
       title={job.title}
       level={isOnLanding ? 3 : 2}
-      to={day === null ? `/jobs/${job.id}` : `/jobs/${job.id}?date=${day}`}
+      to={linkOf(job.id, day)}
       note={[
         job.regionName,
         ...(typeof job.distanceKm === 'number' ? [`${job.distanceKm.toFixed(1)}km`] : []),

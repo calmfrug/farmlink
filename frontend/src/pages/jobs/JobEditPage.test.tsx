@@ -15,7 +15,7 @@ import {
   type ApiHandler,
   queryAnyDialog,
 } from '../../testing/session';
-import { dateButton } from '../../testing/calendar';
+import { removeButton } from '../../testing/calendar';
 import type { components } from '../../api/schema';
 import type { ErrorCode } from '../../api/apiError';
 import type { FieldError } from '../../api/apiError';
@@ -191,8 +191,10 @@ const RESTRICTED_LABELS = [
   '작업 종류',
   '주소',
   '시작 시간',
-  '날짜별 모집 인원',
-  '일당',
+  '끝나는 시간',
+  '쉬는 시간',
+  '날짜별 모집 인원(명)',
+  '일당(원)',
 ];
 
 describe('공고 수정 /jobs/:id/edit 화면', () => {
@@ -216,16 +218,13 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(screen.getByRole('combobox', { name: '작업 종류' })).toHaveTextContent('수확');
     expect(screen.getByLabelText('주소')).toHaveValue(DETAIL.address);
     expect(screen.getByLabelText('시작 시간')).toHaveValue('오전 8:00');
-    expect(screen.queryByLabelText('종료 시간')).not.toBeInTheDocument();
-    expect(screen.getByLabelText('날짜별 모집 인원')).toHaveValue('3');
-    expect(screen.getByLabelText('날짜별 모집 인원')).toHaveAccessibleDescription(
-      '작업일마다 필요한 인원이에요.',
-    );
-    expect(screen.getByLabelText('일당')).toHaveValue('120000');
+    expect(screen.getByLabelText('끝나는 시간')).toHaveValue('');
+    expect(screen.getByLabelText('날짜별 모집 인원(명)')).toHaveValue('3');
+    expect(screen.getByLabelText('일당(원)')).toHaveValue('120,000');
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toHaveValue('점심 제공');
-    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toBeVisible();
-    expect(screen.getByRole('button', { name: '2026-12-17 빼기' })).toBeVisible();
-    expect(screen.getByRole('list', { name: '선택한 날짜 (2)' })).toBeVisible();
+    expect(removeButton('2026-12-15')).toBeVisible();
+    expect(removeButton('2026-12-17')).toBeVisible();
+    expect(screen.getByRole('list', { name: '고른 날짜 2일' })).toBeVisible();
     expect(fileItem('orchard.jpg')).toBeVisible();
     expect(fileItem('orchard.jpg').querySelector('img')).toHaveAttribute(
       'src',
@@ -245,7 +244,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
 
     expect(screen.getByLabelText('제목')).toHaveValue('배 수확 일손 구합니다');
     expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
-    expect(screen.getByLabelText('일당')).toHaveValue('150000');
+    expect(screen.getByLabelText('일당(원)')).toHaveValue('150,000');
     expect(sessionStorage).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() =>
@@ -257,7 +256,7 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     const user = setupUser();
     const { fetchMock } = enter();
     await loaded();
-    const wage = screen.getByLabelText('일당');
+    const wage = screen.getByLabelText('일당(원)');
 
     await user.clear(wage);
     await user.type(wage, '120,000');
@@ -267,6 +266,56 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     await user.type(wage, '150,000');
     await user.click(screen.getByRole('button', { name: '저장' }));
     await waitFor(() => expect(patchBodies(fetchMock)).toEqual([{ dailyWage: 150000 }]));
+  });
+
+  it('[JOB-01] Given 끝나는 시간이 없는 옛 공고, When 설명만 고쳐 [저장], Then 설명만 PATCH한다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+    expect(screen.getByLabelText('끝나는 시간')).toHaveValue('');
+
+    await user.type(screen.getByLabelText(/^설명(\(선택\))?$/), ' 장갑을 드려요');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(patchBodies(fetchMock)).toEqual([{ description: '점심 제공 장갑을 드려요' }]),
+    );
+  });
+
+  it('[JOB-01] Given 끝나는 시간이 없는 옛 공고, When 시급으로 바꿔 [저장], Then 끝나는 시간 아래 필수 문구가 보이고 요청하지 않는다', async () => {
+    const user = setupUser();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await user.type(screen.getByLabelText('시급(원)'), '12000');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(screen.getByLabelText('끝나는 시간')).toHaveAccessibleDescription(
+      '필수 항목입니다. 값을 입력하거나 고르세요.',
+    );
+    expect(patchBodies(fetchMock)).toHaveLength(0);
+  });
+
+  it('[JOB-01] Given 시급 공고, When 쉬는 시간과 급여 방식을 바꿔 [저장], Then 시급이 채워져 있고 바꾼 값과 dailyWage만 PATCH한다', async () => {
+    const user = setupUser();
+    const hourly = { hourlyWage: 12000, dailyWage: 48000, endTime: '12:20', restMinutes: 20 };
+    const { fetchMock } = enter(editApi({ detail: ok(200, { ...DETAIL, ...hourly }) }));
+    await loaded();
+    expect(screen.getByRole('radio', { name: '시급' })).toBeChecked();
+    expect(screen.getByLabelText('시급(원)')).toHaveValue('12,000');
+    expect(screen.getByRole('combobox', { name: '쉬는 시간' })).toHaveTextContent('20분');
+    expect(screen.getByText('바꾼 내용이 없어요.')).toBeVisible();
+
+    await user.click(screen.getByRole('combobox', { name: '쉬는 시간' }));
+    await user.click(await screen.findByRole('option', { name: '1시간' }));
+    await user.click(screen.getByRole('radio', { name: '일당' }));
+    await user.type(screen.getByLabelText('일당(원)'), '50,000');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    await waitFor(() =>
+      expect(patchBodies(fetchMock)).toEqual([{ restMinutes: 60, dailyWage: 50000 }]),
+    );
   });
 
   it('[JOB-01] Given 제목과 설명을 고치다 401, When 그사이 지원이 들어온 공고를 다시 엶, Then 고칠 수 있는 설명만 되살린다', async () => {
@@ -326,11 +375,10 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     for (const label of RESTRICTED_LABELS) {
       expectDisabled(screen.getByLabelText(label, { selector: 'input, [role="combobox"]' }));
     }
-    expect(dateButton('2026-12-20')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByRole('button', { name: '2026-12-15 빼기' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(screen.getByText('지원한 사람이 있어서 설명과 사진만 바꿀 수 있어요.')).toBeVisible();
+    expect(screen.getByText('12월 15일 화요일, 12월 17일 목요일')).toBeVisible();
+    expect(screen.queryByRole('group', { name: '작업일' })).not.toBeInTheDocument();
+    expectDisabled(screen.getByRole('radio', { name: '시급' }));
     expect(screen.getByLabelText(/^설명(\(선택\))?$/)).toBeEnabled();
     expect(screen.getByRole('button', { name: /^사진(\(선택\))?$/ })).not.toHaveAttribute(
       'aria-disabled',

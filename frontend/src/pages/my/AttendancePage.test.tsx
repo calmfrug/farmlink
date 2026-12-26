@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -154,16 +154,18 @@ function enter(handle: ApiHandler, path = '/my/applications/50/attendance') {
   return renderAt({ path, session: 'USER', routes: <AppRoutes />, handle });
 }
 
-function rowOf(cell: HTMLElement): HTMLElement {
-  const tableRow = cell.closest('tr');
-  if (tableRow === null) {
-    throw new Error(`${cell.textContent} 행이 없습니다.`);
+function rowNow(workDate: string): HTMLElement {
+  const mark = document.querySelector(`time[datetime="${workDate}"]`);
+  const item = mark?.closest('li') ?? null;
+  if (item === null) {
+    throw new Error(`${workDate} 행이 없습니다.`);
   }
-  return tableRow;
+  return item;
 }
 
 async function row(workDate: string): Promise<HTMLElement> {
-  return rowOf(await screen.findByText(workDate));
+  await screen.findByRole('list', { name: '근무일' });
+  return rowNow(workDate);
 }
 
 describe('출근 체크 /my/applications/:id/attendance', () => {
@@ -216,13 +218,27 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     expect(top.getByText('최민수')).toBeVisible();
     expect(top.getByText('일반')).toBeVisible();
-    expect(top.getByText('★3.8')).toBeVisible();
+    expect(top.getByText('3.8')).toBeVisible();
     expect(top.getByText(JOB.title)).toBeVisible();
     expect(top.getByText('수락')).toBeVisible();
     expect(screen.getByRole('link', { name: '< 지원자 관리' })).toHaveAttribute(
       'href',
       '/my/jobs/101/applicants',
     );
+  });
+
+  it('[APP-04] Given 연락처가 있는 작업자와 오늘 근무, When 렌더, Then [전화하기]가 tel: 링크이고 오늘 줄의 제목은 "오늘"이다', async () => {
+    enter(attendanceApi());
+    const today = within(await row('2026-12-12'));
+
+    expect(screen.getByRole('link', { name: '전화하기' })).toHaveAttribute(
+      'href',
+      'tel:010-0000-0005',
+    );
+    expect(today.getByRole('heading', { name: '오늘, 12월 12일 토' })).toBeVisible();
+    expect(
+      within(rowNow('2026-12-11')).getByRole('heading', { name: '12월 11일 금' }),
+    ).toBeVisible();
   });
 
   it('[APP-04] Given ScheduleItem 3건, When 렌더, Then 행마다 workDate와 attendance 배지가 보인다', async () => {
@@ -266,9 +282,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await user.click(today.getByRole('button', { name: '출근' }));
 
-    await waitFor(() =>
-      expect(within(rowOf(screen.getByText('2026-12-12'))).getByText('출근')).toBeVisible(),
-    );
+    await waitFor(() => expect(within(rowNow('2026-12-12')).getByText('출근')).toBeVisible());
     expect(await screen.findByText('출근 처리했어요')).toBeVisible();
     const patch = sent.find((request) => request.method === 'PATCH');
     expect(patch?.url).toBe('/api/schedules/603/attendance');
@@ -290,9 +304,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
       'aria-disabled',
       'true',
     );
-    expect(
-      within(await row('2026-12-13')).getByRole('button', { name: '작업일 전' }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    expect(within(await row('2026-12-13')).getByText('작업일 전')).toBeVisible();
     const before = requestsOf(fetchMock);
 
     act(() => {
@@ -311,10 +323,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     vi.setSystemTime(new Date('2026-12-12T14:59:00Z'));
     enter(attendanceApi({ schedules: [schedule(604, '2026-12-13')] }));
     const tomorrow = within(await row('2026-12-13'));
-    expect(tomorrow.getByRole('button', { name: '작업일 전' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    expect(tomorrow.getByText('작업일 전')).toBeVisible();
 
     act(() => {
       vi.advanceTimersByTime(2 * 60 * 1000);
@@ -334,7 +343,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
 
     await waitFor(() =>
       expect(
-        within(rowOf(screen.getByText('2026-12-12'))).queryByRole('button', { name: '출근' }),
+        within(rowNow('2026-12-12')).queryByRole('button', { name: '출근' }),
       ).not.toBeInTheDocument(),
     );
     expect(within(await row('2026-12-12')).getByText('출근')).toBeVisible();
@@ -405,7 +414,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     await waitFor(() => expect(sent.some((request) => request.method === 'PATCH')).toBe(true));
     await waitFor(() =>
       expect(
-        within(rowOf(screen.getByText('2026-12-12'))).queryByRole('button', {
+        within(rowNow('2026-12-12')).queryByRole('button', {
           name: '출근',
         }),
       ).not.toBeInTheDocument(),
@@ -449,7 +458,7 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
     });
   });
 
-  it('[APP-04] (E-20) Given checkinCode 482913인 오늘 근무, When 렌더, Then 그 행 아래 "현장 확인 코드 482913"과 안내 문장이 보인다. checkinCode가 null이면 없다', async () => {
+  it('[APP-04] (E-20) Given checkinCode 482913인 오늘 근무, When 렌더, Then "오늘 현장 확인 코드" 카드에 "482 913"과 안내 문장이 보인다. checkinCode가 null이면 카드가 없다', async () => {
     enter(
       attendanceApi({
         schedules: [
@@ -458,15 +467,14 @@ describe('출근 체크 /my/applications/:id/attendance', () => {
         ],
       }),
     );
-    const todayRow = await row('2026-12-12');
+    const card = within(await screen.findByRole('complementary', { name: '오늘 현장 확인 코드' }));
+    expect(card.getByText('482 913')).toBeVisible();
+    expect(card.getByText('작업자가 출근을 신고할 때 입력하는 코드예요.')).toBeVisible();
 
-    const below = todayRow.nextElementSibling;
-    if (!(below instanceof HTMLElement)) {
-      throw new Error('코드 행이 없습니다.');
-    }
-    expect(within(below).getByText('현장 확인 코드 482913')).toBeVisible();
-    expect(within(below).getByText('작업자가 출근을 신고할 때 입력하는 코드예요.')).toBeVisible();
-    expect(screen.getAllByText(/현장 확인 코드 /)).toHaveLength(1);
+    cleanup();
+    enter(attendanceApi({ schedules: [schedule(604, '2026-12-13', { checkinCode: null })] }));
+    await row('2026-12-13');
+    expect(screen.queryByText(/현장 확인 코드/)).not.toBeInTheDocument();
   });
 
   it('[APP-04] (E-21) Given checkinAt 08:52인 근무, When [노쇼] 클릭, Then 확인 모달에 "작업자가 08:52에 출근을 신고했어요."로 시작하는 문장이 보인다. checkinAt이 없으면 그 문장이 없다', async () => {

@@ -217,11 +217,11 @@ function detailRequests(fetchMock: FetchMock): number {
 
 async function row(name: string): Promise<HTMLElement> {
   const link = await screen.findByRole('link', { name });
-  const tableRow = link.closest('tr');
-  if (tableRow === null) {
+  const item = link.closest('li');
+  if (item === null) {
     throw new Error(`${name} 행이 없습니다.`);
   }
-  return tableRow;
+  return item;
 }
 
 async function confirmAccept(): Promise<void> {
@@ -238,7 +238,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     vi.useRealTimers();
   });
 
-  it('[APP-02] Given dateSlots가 2/3, 3/3, 0/3, When 렌더, Then 상단에 title, status 배지와 날짜별 수락 현황이 작업일 순서로 보인다', async () => {
+  it('[APP-02] Given dateSlots가 2/3, 3/3, 0/3, When 렌더, Then 상단에 title, status 배지, 지역·시간·급여가 있고 날짜 버튼에 수락 현황이 작업일 순서로 보인다', async () => {
     enter(applicantsApi());
 
     const heading = await screen.findByRole('heading', { name: DETAIL.title });
@@ -246,10 +246,14 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
 
     expect(heading).toBeVisible();
     expect(top.getByText('모집중')).toBeVisible();
-    expect(top.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
-      '12/10 수락 2 / 모집 3명',
-      '12/12 수락 3 / 모집 3명 (마감)',
-      '12/15 수락 0 / 모집 3명',
+    expect(top.getByText('경북, 08:00 시작, 일당 120,000원')).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '지원자 관리' })).toBeVisible();
+    const days = within(screen.getByRole('group', { name: '작업일' }));
+    expect(days.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      '전체3일',
+      '12/10 목2 / 3명',
+      '12/12 토3 / 3명',
+      '12/15 화0 / 3명',
     ]);
   });
 
@@ -291,20 +295,21 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     expect(listRequests(fetchMock)).toBe(0);
   });
 
-  it('[GRD-07] Given ApplicationItem 목록, When 렌더, Then 행에 applicant.name(/members/:id 링크), gradeCode 배지, avgRating, completedCount, noShowCount90d, status 배지, appliedAt이 보인다', async () => {
+  it('[GRD-07] Given ApplicationItem 목록, When 렌더, Then 행에 applicant.name(/members/:id 링크), gradeCode 배지, avgRating, completedCount, status 배지, appliedAt이 보이고 노쇼는 1번부터 보인다', async () => {
     enter(applicantsApi());
     const cells = within(await row('이영희'));
 
     expect(cells.getByRole('link', { name: '이영희' })).toHaveAttribute('href', '/members/21');
     expect(cells.getByText('우수')).toBeVisible();
     expect(cells.getByText('4.7')).toBeVisible();
-    expect(cells.getByText('15')).toBeVisible();
-    expect(cells.getByText('0')).toBeVisible();
+    expect(cells.getByText('15번 일함')).toBeVisible();
+    expect(cells.queryByText(/노쇼/)).not.toBeInTheDocument();
     expect(cells.getByText('신청')).toBeVisible();
-    expect(cells.getByText('2099-12-02 10:15')).toBeVisible();
+    expect(cells.getByText('12월 2일 10:15 지원')).toBeVisible();
+    expect(within(await row('최민수')).getByText('노쇼 1번')).toBeVisible();
   });
 
-  it('[APP-07] Given 지원자 목록에 APPLIED 지원(responseDeadline 2026-05-04)과 ACCEPTED 지원, When 표를 그림, Then "답변 기한" 열에 APPLIED 행은 "5/4까지", ACCEPTED 행은 "-"가 보인다', async () => {
+  it('[APP-07] Given 지원자 목록에 APPLIED 지원(responseDeadline 2026-05-04)과 ACCEPTED 지원, When 목록을 그림, Then APPLIED 행에만 "5월 4일까지 답해 주세요"가 보인다', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-05-02T03:00:00Z'));
     enter(
@@ -313,17 +318,17 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
     const applied = within(await row('이영희'));
     const accepted = within(await row('최민수'));
 
-    expect(screen.getByRole('columnheader', { name: '답변 기한' })).toBeVisible();
-    expect(applied.getByText('5/4까지')).toBeVisible();
-    expect(accepted.getAllByRole('cell')[8]).toHaveTextContent(/^-$/);
+    expect(applied.getByText('5월 4일까지 답해 주세요')).toBeVisible();
+    expect(accepted.queryByText(/답해 주세요/)).not.toBeInTheDocument();
   });
 
-  it('[GRD-07] Given applicant.avgRating null, When 렌더, Then 평점 칸이 "-"다', async () => {
+  it('[GRD-07] Given applicant.avgRating null, When 렌더, Then 그 행에 평점이 없다', async () => {
     enter(applicantsApi());
     const cells = within(await row('최민수'));
-    const rating = cells.getAllByRole('cell')[2];
 
-    expect(rating).toHaveTextContent(/^-$/);
+    expect(cells.getByText('5번 일함')).toBeVisible();
+    expect(cells.queryByText(/평점/)).not.toBeInTheDocument();
+    expect(within(await row('이영희')).getByText(/평점/)).toBeInTheDocument();
   });
 
   it('[APP-02] Given status ACCEPTED 행, When 렌더, Then [출근 체크]는 /my/applications/:id/attendance 링크다', async () => {
@@ -386,6 +391,84 @@ describe('지원자 관리 /my/jobs/:id/applicants 표시', () => {
   });
 });
 
+describe('지원자 관리 /my/jobs/:id/applicants 날짜', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const SLOTS = [
+    { workDate: '2099-12-10', acceptedCount: 2, remaining: 1, pendingCount: 3 },
+    { workDate: '2099-12-12', acceptedCount: 3, remaining: 0, pendingCount: 0 },
+    { workDate: '2099-12-15', acceptedCount: 0, remaining: 3, pendingCount: 1 },
+  ];
+  const named = (id: number, name: string, workDates: string[]) => ({
+    ...APPLIED,
+    id,
+    workDates,
+    applicant: { ...APPLIED.applicant, id: 100 + id, name },
+  });
+  const PEOPLE = [
+    named(1, '이일손', ['2099-12-10', '2099-12-15']),
+    named(2, '오미영', ['2099-12-10']),
+    named(3, '장태식', ['2099-12-10']),
+    named(4, '정수진', ['2099-12-12']),
+  ];
+
+  function dayApi(sent: Sent[]): ApiHandler {
+    const base = applicantsApi({ detail: { ...DETAIL, dateSlots: SLOTS } });
+    return (request) => {
+      if (request.method === 'GET' && hasQuery(request.url, '/api/jobs/101/applications')) {
+        sent.push(request);
+        const workDate = new URLSearchParams(request.url.split('?')[1]).get('workDate');
+        return Promise.resolve(
+          json(
+            200,
+            page(PEOPLE.filter((item) => workDate === null || item.workDates.includes(workDate))),
+          ),
+        );
+      }
+      return base(request);
+    };
+  }
+
+  it('[APP-02] Given 12월 10일에 답할 지원 3건, When 그 날짜를 누름, Then 그날을 고른 지원자만 보이고 [전체]를 누르면 돌아온다', async () => {
+    const user = userEvent.setup();
+    const sent: Sent[] = [];
+    const { visited } = enter(dayApi(sent), '/my/jobs/101/applicants?page=2');
+    await row('정수진');
+    const day = screen.getByRole('button', {
+      name: '12월 10일 목요일, 3명 중 2명 수락, 답할 지원 3건',
+    });
+    expect(day).toHaveTextContent('답할 지원 3');
+
+    await user.click(day);
+
+    await waitFor(() => expect(screen.queryByRole('link', { name: '정수진' })).toBeNull());
+    expect(visited.at(-1)).toBe('/my/jobs/101/applicants?workDate=2099-12-10');
+    expect(day).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('heading', { name: '12월 10일, 1명 더 필요해요' })).toBeVisible();
+    for (const name of ['이일손', '오미영', '장태식']) {
+      expect(screen.getByRole('link', { name })).toBeVisible();
+    }
+    const query = new URLSearchParams(sent.at(-1)?.url.split('?')[1]);
+    expect(query.get('workDate')).toBe('2099-12-10');
+    expect(query.get('page')).toBe('0');
+
+    await user.click(screen.getByRole('button', { name: /^전체/ }));
+
+    expect(await screen.findByRole('link', { name: '정수진' })).toBeVisible();
+    expect(visited.at(-1)).toBe('/my/jobs/101/applicants');
+  });
+
+  it('[APP-02] Given 자리가 다 찬 날짜, When 그 날짜로 엶, Then "다 찼어요"가 보인다', async () => {
+    enter(dayApi([]), '/my/jobs/101/applicants?workDate=2099-12-12');
+    await row('정수진');
+
+    expect(screen.getByRole('heading', { name: '12월 12일, 다 찼어요' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: '이일손' })).not.toBeInTheDocument();
+  });
+});
+
 describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
   const NOTICE = '최근 90일 노쇼가 적은 순, 완료가 많은 순, 지원이 빠른 순으로 보여요.';
 
@@ -413,7 +496,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     expect(screen.getByText(NOTICE)).toBeVisible();
   });
 
-  it('(ID 없음) Given ?status=APPLIED&sort=reliability&page=2의 지원자 탭, When 선택된 [지원자] 탭을 다시 누름, Then URL이 바뀌지 않고 목록을 다시 부르지 않는다', async () => {
+  it('(ID 없음) Given ?status=APPLIED&sort=reliability&page=2의 지원자 탭, When 선택된 [지원자]를 다시 누름, Then URL이 바뀌지 않고 목록을 다시 부르지 않는다', async () => {
     const user = userEvent.setup();
     const sent: Sent[] = [];
     const { visited } = enter(
@@ -423,7 +506,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     await row('이영희');
     const before = [sent.length, visited.length];
 
-    await user.click(screen.getByRole('tab', { name: '지원자' }));
+    await user.click(screen.getByRole('button', { name: '지원자' }));
 
     expect([sent.length, visited.length]).toEqual(before);
   });
@@ -457,7 +540,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 정렬', () => {
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument();
   });
 
-  it('[APP-08] Given 서버가 준 순서 C, B, A, When 표를 그림, Then 행 순서가 C, B, A 그대로다', async () => {
+  it('[APP-08] Given 서버가 준 순서 C, B, A, When 목록을 그림, Then 행 순서가 C, B, A 그대로다', async () => {
     const named = (id: number, name: string) => ({
       ...APPLIED,
       id,
@@ -482,7 +565,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 연락처', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[APP-06] Given applicant.phone이 있는 행, When 렌더, Then 연락처 칸에 그 번호가 tel: 링크로 보인다', async () => {
+  it('[APP-06] Given applicant.phone이 있는 행, When 렌더, Then 그 번호가 tel: 링크로 보인다', async () => {
     enter(applicantsApi());
     const cells = within(await row('최민수'));
 
@@ -492,7 +575,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 연락처', () => {
     );
   });
 
-  it('[APP-06] Given 지원자 목록, When 렌더, Then 표 아래에 4.9의 연락처 안내 문구가 보인다', async () => {
+  it('[APP-06] Given 지원자 목록, When 렌더, Then 목록 아래에 4.9의 연락처 안내 문구가 보인다', async () => {
     enter(applicantsApi());
     await row('이영희');
 
@@ -737,8 +820,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     expect(promoted.getByRole('link', { name: '출근 체크' })).toBeVisible();
     expect(listRequests(fetchMock)).toBe(2);
     expect(detailRequests(fetchMock)).toBe(2);
-    const top = within(screen.getByRole('region', { name: '공고 요약' }));
-    expect(top.getByText('12/10 수락 3 / 모집 3명 (마감)')).toBeVisible();
+    expect(screen.getByRole('button', { name: '12월 10일 목요일, 3명 중 3명 수락' })).toBeVisible();
   });
 
   it('[APP-02] Given [거절] 모달에서 사유를 넣고 확인, When 400 INVALID_INPUT(fieldErrors field reason), Then 모달이 열린 채 사유가 남고 입력 아래에 서버 메시지가 보인다', async () => {
@@ -837,7 +919,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 신고', () => {
 
     const menu = await openMore(user, cells);
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    expect(menu.closest('table')).toBeNull();
+    expect(menu.closest('li')).toBeNull();
     await user.click(within(menu).getByRole('menuitem', { name: '신고하기' }));
 
     expect(more).toHaveAttribute('aria-expanded', 'false');
@@ -1037,7 +1119,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
     return li;
   }
 
-  it('[GRD-07] Given 좁은 화면, When 지원자 관리를 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보이며 지원 시각은 없다', async () => {
+  it('[GRD-07] Given 좁은 화면, When 지원자 관리를 그림, Then 표가 없고 공고 제목 목록 항목에 값이 보인다', async () => {
     stubScreen(true);
     enter(applicantsApi());
     await screen.findByRole('list', { name: DETAIL.title });
@@ -1047,11 +1129,9 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
     expect(applied.getByRole('link', { name: '이영희' })).toHaveAttribute('href', '/members/21');
     expect(applied.getByText('우수')).toBeVisible();
     expect(applied.getByText('신청')).toBeVisible();
-    expect(applied.getByText('평점 4.7')).toBeVisible();
-    expect(applied.getByText('완료 15')).toBeVisible();
-    expect(applied.getByText('노쇼 0')).toBeVisible();
+    expect(applied.getByText('4.7')).toBeVisible();
+    expect(applied.getByText('15번 일함')).toBeVisible();
     expect(applied.getByText('12/10, 12/15')).toBeVisible();
-    expect(screen.queryByText('2099-12-02 10:15')).not.toBeInTheDocument();
 
     const accepted = within(await item('최민수'));
     expect(accepted.getByText('출근 체크')).toBeVisible();
@@ -1069,7 +1149,7 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
     );
     await screen.findByRole('list', { name: DETAIL.title });
 
-    expect(within(await item('이영희')).getByText('12/20까지')).toBeVisible();
+    expect(within(await item('이영희')).getByText('12월 20일까지 답해 주세요')).toBeVisible();
     expect(within(await item('최민수')).queryByText('-')).toBeNull();
   });
 
@@ -1140,13 +1220,13 @@ describe('지원자 관리 /my/jobs/:id/applicants 좁은 화면', () => {
     expect(rejected.getByRole('button', { name: '더보기' })).toBeVisible();
   });
 
-  it('[APP-02] Given 넓은 화면, When 지원자 관리를 그림, Then 표가 있고 목록은 없다', async () => {
+  it('[APP-02] Given 넓은 화면, When 지원자 관리를 그림, Then 좁은 화면과 같은 목록이다', async () => {
     stubScreen(false);
     enter(applicantsApi());
     await row('이영희');
 
-    expect(screen.getByRole('table')).toBeVisible();
-    expect(screen.queryByRole('list', { name: DETAIL.title })).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.getByRole('list', { name: DETAIL.title })).toBeVisible();
   });
 });
 

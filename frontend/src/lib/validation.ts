@@ -1,5 +1,6 @@
 import { todayKst } from './date';
 import { LIMITS, fill } from './limits';
+import { dailyWageOf, workMinutesOf } from './workTime';
 
 export type Rule<V> = (value: V) => string | null;
 export type FormRule<V, T> = (value: V, values: T) => string | null;
@@ -179,6 +180,46 @@ export const dailyWageRule: Rule<string> = (value) =>
   isWage(withoutSeparators(value))
     ? null
     : fill('일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력하세요.');
+
+type WorkTimes = { startTime: string; endTime: string; restMinutes: string };
+
+function minutesOfWork({ startTime, endTime, restMinutes }: WorkTimes): number | null {
+  return startTime === '' || endTime === ''
+    ? null
+    : workMinutesOf(startTime, endTime, Number(restMinutes));
+}
+
+export const endTimeRule: FormRule<string, WorkTimes> = (value, { startTime }) =>
+  value === '' || startTime === '' || value > startTime
+    ? null
+    : '끝나는 시간은 시작 시간보다 늦게 입력하세요.';
+
+export const restMinutesRule: FormRule<string, WorkTimes> = (_value, times) => {
+  const minutes = minutesOfWork(times);
+  return minutes !== null && times.endTime > times.startTime && minutes <= 0
+    ? '쉬는 시간은 일하는 시간보다 짧게 입력하세요.'
+    : null;
+};
+
+export const hourlyWageRule: FormRule<string, WorkTimes> = (value, times) => {
+  const wage = withoutSeparators(value);
+  if (
+    !intInRange(wage, LIMITS.HOURLY_WAGE_MIN, LIMITS.HOURLY_WAGE_MAX) ||
+    Number(wage) % LIMITS.HOURLY_WAGE_UNIT !== 0
+  ) {
+    return fill(
+      '시급은 {HOURLY_WAGE_MIN}~{HOURLY_WAGE_MAX}원 사이에서 {HOURLY_WAGE_UNIT}원 단위로 입력하세요.',
+    );
+  }
+  const minutes = minutesOfWork(times);
+  if (minutes === null || minutes <= 0) {
+    return null;
+  }
+  const daily = dailyWageOf(Number(wage), minutes);
+  return daily < LIMITS.WAGE_MIN || daily > LIMITS.WAGE_MAX
+    ? fill('시급으로 계산한 하루 급여가 {WAGE_MIN}~{WAGE_MAX}원이 되게 시급이나 시간을 고치세요.')
+    : null;
+};
 
 export const workDatesRule: Rule<readonly string[]> = (value) => {
   if (value.length === 0) {
