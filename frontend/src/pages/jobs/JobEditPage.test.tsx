@@ -297,6 +297,21 @@ describe('공고 수정 /jobs/:id/edit 화면', () => {
     expect(patchBodies(fetchMock)).toHaveLength(0);
   });
 
+  it('[JOB-01] Given 시급으로 바꿔 생긴 끝나는 시간 오류, When 일당으로 되돌림, Then 끝나는 시간 오류가 사라진다', async () => {
+    const message = '필수 항목입니다. 값을 입력하거나 고르세요.';
+    const user = setupUser();
+    enter();
+    await loaded();
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await user.type(screen.getByLabelText('시급(원)'), '12000');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(screen.getByLabelText('끝나는 시간')).toHaveAccessibleDescription(message);
+
+    await user.click(screen.getByRole('radio', { name: '일당' }));
+
+    expect(screen.getByLabelText('끝나는 시간')).not.toHaveAccessibleDescription(message);
+  });
+
   it('[JOB-01] Given 시급 공고, When 쉬는 시간과 급여 방식을 바꿔 [저장], Then 시급이 채워져 있고 바꾼 값과 dailyWage만 PATCH한다', async () => {
     const user = setupUser();
     const hourly = { hourlyWage: 12000, dailyWage: 48000, endTime: '12:20', restMinutes: 20 };

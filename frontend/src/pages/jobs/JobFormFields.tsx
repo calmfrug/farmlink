@@ -120,6 +120,7 @@ export const JOB_FORM_DEPENDENTS: Dependents<JobFormValues> = {
   startTime: ['endTime', 'restMinutes', 'hourlyWage'],
   endTime: ['restMinutes', 'hourlyWage'],
   restMinutes: ['hourlyWage'],
+  payType: ['endTime'],
 };
 
 export function createBody(values: JobFormValues): JobCreateRequest {
