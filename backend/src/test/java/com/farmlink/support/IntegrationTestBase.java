@@ -12,12 +12,14 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.testcontainers.mysql.MySQLContainer;
+import org.testcontainers.utility.MountableFile;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -35,11 +37,19 @@ import org.testcontainers.mysql.MySQLContainer;
     })
 public abstract class IntegrationTestBase {
 
+  private static final String MIGRATION_USERNAME = "farmlink_migration";
+  private static final String MIGRATION_PASSWORD = "farmlink-migration";
+
   private static final MySQLContainer MYSQL =
       new MySQLContainer("mysql:8.4.13")
           .withDatabaseName("farmlink")
           .withUsername("farmlink")
           .withPassword("farmlink")
+          .withEnv("DB_MIGRATION_USERNAME", MIGRATION_USERNAME)
+          .withEnv("DB_MIGRATION_PASSWORD", MIGRATION_PASSWORD)
+          .withCopyFileToContainer(
+              MountableFile.forHostPath("../deploy/mysql-accounts.sh", 0755),
+              "/docker-entrypoint-initdb.d/mysql-accounts.sh")
           .withTmpFs(Map.of("/var/lib/mysql", "rw"))
           .withCommand(
               "--character-set-server=utf8mb4",
@@ -94,10 +104,25 @@ public abstract class IntegrationTestBase {
     return MYSQL.getPassword();
   }
 
+  public static String migrationUsername() {
+    return MIGRATION_USERNAME;
+  }
+
+  public static String migrationPassword() {
+    return MIGRATION_PASSWORD;
+  }
+
+  protected static JdbcTemplate migrationJdbc() {
+    return new JdbcTemplate(
+        new DriverManagerDataSource(jdbcUrl(), MIGRATION_USERNAME, MIGRATION_PASSWORD));
+  }
+
   @DynamicPropertySource
   static void datasourceProperties(DynamicPropertyRegistry registry) {
     registry.add("spring.datasource.url", IntegrationTestBase::jdbcUrl);
     registry.add("spring.datasource.username", MYSQL::getUsername);
     registry.add("spring.datasource.password", MYSQL::getPassword);
+    registry.add("spring.flyway.user", IntegrationTestBase::migrationUsername);
+    registry.add("spring.flyway.password", IntegrationTestBase::migrationPassword);
   }
 }

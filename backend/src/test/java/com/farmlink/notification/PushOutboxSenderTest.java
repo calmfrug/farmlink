@@ -328,11 +328,12 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     AtomicInteger sends = new AtomicInteger();
     String trigger = "trg_push_outbox_test_fail_all_updates";
     try {
-      jdbc.execute(
-          "CREATE TRIGGER "
-              + trigger
-              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
-              + " BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'update failed'; END");
+      migrationJdbc()
+          .execute(
+              "CREATE TRIGGER "
+                  + trigger
+                  + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+                  + " BEGIN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'update failed'; END");
       PushOutboxSender sender =
           sender((target, message) -> {
             sends.incrementAndGet();
@@ -350,7 +351,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             assertThat(attemptCount(id)).isZero();
           });
 
-      jdbc.execute("DROP TRIGGER " + trigger);
+      migrationJdbc().execute("DROP TRIGGER " + trigger);
       sender.sendPending();
 
       assertThat(sends).hasValue(60);
@@ -360,7 +361,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
             assertThat(attemptCount(id)).isEqualTo(1);
           });
     } finally {
-      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+      migrationJdbc().execute("DROP TRIGGER IF EXISTS " + trigger);
     }
   }
 
@@ -373,12 +374,13 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     AtomicInteger sends = new AtomicInteger();
     String trigger = "trg_push_outbox_test_fail_sent_only";
     try {
-      jdbc.execute(
-          "CREATE TRIGGER "
-              + trigger
-              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
-              + " BEGIN IF NEW.status = 'SENT' THEN SIGNAL SQLSTATE '45000'"
-              + " SET MESSAGE_TEXT = 'sent write failed'; END IF; END");
+      migrationJdbc()
+          .execute(
+              "CREATE TRIGGER "
+                  + trigger
+                  + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+                  + " BEGIN IF NEW.status = 'SENT' THEN SIGNAL SQLSTATE '45000'"
+                  + " SET MESSAGE_TEXT = 'sent write failed'; END IF; END");
       PushOutboxSender sender =
           sender((target, message) -> {
             sends.incrementAndGet();
@@ -414,7 +416,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       assertThat(lastError(outboxId)).isEqualTo("결과 미확인");
       assertThat(attemptCount(outboxId)).isEqualTo(5);
     } finally {
-      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+      migrationJdbc().execute("DROP TRIGGER IF EXISTS " + trigger);
     }
   }
 
@@ -1219,14 +1221,15 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
     String trigger = "trg_push_outbox_test_fail_sent";
 
     try {
-      jdbc.execute(
-          "CREATE TRIGGER "
-              + trigger
-              + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
-              + " BEGIN IF NEW.status = 'SENT' AND NEW.id <= "
-              + lastFailingId
-              + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'result write failed';"
-              + " END IF; END");
+      migrationJdbc()
+          .execute(
+              "CREATE TRIGGER "
+                  + trigger
+                  + " BEFORE UPDATE ON notification_outbox FOR EACH ROW"
+                  + " BEGIN IF NEW.status = 'SENT' AND NEW.id <= "
+                  + lastFailingId
+                  + " THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'result write failed';"
+                  + " END IF; END");
 
       sender(
               (target, message) -> {
@@ -1242,7 +1245,7 @@ class PushOutboxSenderTest extends SpyBeansIntegrationTestBase {
       }
       assertThat(status(lastOutboxId)).isEqualTo("SENT");
     } finally {
-      jdbc.execute("DROP TRIGGER IF EXISTS " + trigger);
+      migrationJdbc().execute("DROP TRIGGER IF EXISTS " + trigger);
     }
   }
 

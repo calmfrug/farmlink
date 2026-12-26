@@ -36,6 +36,8 @@ spring:
         fail-on-numbers-for-enums: true
   flyway:
     enabled: true
+    user: ${DB_MIGRATION_USERNAME:${spring.datasource.username}}
+    password: ${DB_MIGRATION_PASSWORD:${spring.datasource.password}}
   batch:
     job:
       enabled: false
