@@ -268,7 +268,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | nginx 연결 | 작업 프로세스 2개가 512개씩(`worker_connections`), TLS를 맺고 요청 헤더를 받는 시간 10초(`client_header_timeout`), backend로 가는 연결 100개(`max_conns`), 여는 파일 4,096개(`ulimits.nofile`), 평문 HTTP의 클라이언트 쪽 소켓 송신 버퍼 64k(`listen`의 `sndbuf`) | `frontend/nginx-main.conf`, `frontend/nginx.conf`, `docker-compose.yml`. `max_conns`와 `error_page`는 운영도 같은 파일을 읽는다. TLS의 `sndbuf`는 128k이고 nginx 버퍼를 함께 줄인다 |
 | IP마다 연결 (prod) | 100개. 80과 443을 함께 세고 넘으면 버린다 | 서버 방화벽의 `DOCKER-USER`, `deploy/farmlink-connlimit.service` |
 | 요청 스레드 | 50개(`server.tomcat.threads.max`). 넘는 요청은 Tomcat의 대기열에서 기다리고, 60초 안에 답이 없으면 nginx가 503을 돌려준다 | Spring |
-| 컨테이너 메모리 (prod) | mysql 800 MB, backend 896 MB, nginx 128 MB(2 GiB 인스턴스). backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
+| 컨테이너 메모리 (prod) | mysql 410 MB, backend 830 MB, nginx 128 MB(2 GiB 인스턴스). MySQL은 `performance_schema`를 끈다. backend의 최대 힙은 상한의 30%, `MALLOC_ARENA_MAX`는 2, `MALLOC_MMAP_THRESHOLD_`는 131072 | prod override `deploy/docker-compose.prod.yml` |
 | 일 배치 스케줄 | `farmlink.batch.cron` = `0 10 0 * * *` (매일 00:10). test·e2e 프로필은 `-`이고, 그때는 기동 때 채우기도 하지 않는다 | Spring `@Scheduled` |
 | 일 배치 자동 재실행 | `farmlink.batch.retry-cron` = `0 40 0-2 * * *` (매일 00:40, 01:40, 02:40). test·e2e 프로필은 `-` | Spring `@Scheduled` |
 | 빠진 날짜를 보는 기간 | 어제부터 7일(`DailyBatchLauncher.MISSING_DAYS`) | 코드 상수 |
@@ -315,7 +315,10 @@ GitHub Actions가 PR마다 아래를 돌린다.
 
 ### 서버 구성
 - **backend는 한 대만 띄운다.** 실행 중 확인이 JVM 안의 `synchronized`라, 두 대면 실패한 배치의 재시작이 겹치고 새로 뜬 서버가 다른 서버의 실행을 FAILED로 바꾼다. 푸시 발송만 여러 대에서도 겹치지 않는다.
-- **1 GiB 인스턴스는 쓰지 않는다.** MySQL이 메모리 부족으로 뜨지 않는다. MySQL은 버퍼 풀 밖에서도 약 460 MB를 쓰므로 상한을 줄일 때 버퍼 풀만 보고 정하지 않는다.
+- **1 GiB 인스턴스는 쓰지 않는다.** MySQL이 메모리 부족으로 뜨지 않는다. MySQL은 버퍼 풀 밖에서도 메모리를 쓰므로(`performance_schema`를 켜면 약 460 MB, 끄면 약 240 MB) 상한을 줄일 때 버퍼 풀만 보고 정하지 않는다.
+- **2 GiB 서버에서 세 컨테이너 상한의 합은 1,368 MB다.** 요청이 없을 때 서버에 남은 메모리와 컨테이너가 쓰던 메모리를 더하면 약 1,369 MiB다. 합이 1,824 MB이던 때 이 크기로 묶고 과부하를 주면 backend가 종료됐다. 하나를 올리면 다른 하나를 내린다.
+- **운영 MySQL은 `performance_schema`를 끈다(`deploy/mysql.cnf`).** 약 250 MB를 덜 쓴다. 대가로 잠금 대기와 문장별 통계를 서버에서 바로 볼 수 없다.
+- 기각: 운영의 버퍼 풀 256 MB. 데이터 350 MB에서 처리량과 응답 시간이 128 MB와 비슷했고 MySQL이 약 140 MB를 더 썼다.
 - **최대 힙은 상한의 30%다.** 메모리 부족은 힙이 아니라 사진 디코딩과 파일 버퍼 같은 힙 밖에서 났다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
 - **요청 스레드는 50개, `jdk.nio.maxCachedBufferSize`는 128 KB다.** JDK는 파일을 읽고 쓴 크기의 버퍼를 스레드마다 힙 밖에 남긴다. 기본값(200개, 제한 없음)은 사진 크기의 버퍼가 쌓여 강제 종료됐다.
 - **`MALLOC_ARENA_MAX=2`와 `MALLOC_MMAP_THRESHOLD_=131072`를 지우지 않는다.** glibc가 사진을 풀 때 쓴 큰 메모리를 돌려주지 않고 쥐어 최대 사용량이 늘어난다.
@@ -328,7 +331,7 @@ GitHub Actions가 PR마다 아래를 돌린다.
 - **IP마다 연결은 100개다.** TLS를 맺다가 멈춘 연결 2,000개면 메모리 128 MB가 차 작업 프로세스가 종료된다. 한 IP가 100개를 열고 응답을 읽지 않아도 최대 78 MB였다.
 - **송신 버퍼는 평문 64k, TLS 128k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 버퍼를 줄이면 nginx 안에 쌓이므로 64k 대신 128k와 nginx 버퍼 축소를 함께 쓴다. 대가로 왕복 200 ms에서 5 MB를 받는 시간이 약 두 배다.
 - 기각: 프록시 임시 파일 끄기. 읽지 않은 응답이 backend 쪽 소켓에 쌓이고 느린 클라이언트가 backend 연결을 오래 쥔다.
-- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 켜려면 메모리를 다시 잰다.
+- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 미리 압축한 JS로 다시 재도 IP 하나가 읽지 않는 연결 100개로 작업 프로세스를 종료시켰다. `/assets/`에도 IP마다 동시 요청 제한을 두면 27 MB에 머문다. 켜려면 이 제한을 함께 넣는다.
 - 기각: 요청마다 압축하는 응답의 gzip 수준 9. 공고 100건에서 크기는 9% 줄고 CPU는 2.3배 든다. 수준 5를 쓴다.
 - **JS와 CSS는 이미지를 빌드할 때 압축해 둔다(`gzip_static`).** 요청마다 압축하면 응답이 끝날 때까지 메모리를 쥐어, 읽지 않는 연결 200개로 128 MB가 차 종료됐다. 미리 압축하면 69 MB다.
 - **`/api/admin/`의 오류 로그 수준(`crit`)과 HTML의 `Referrer-Policy: strict-origin`은 함께 둔다.** nginx 오류 로그는 주소와 Referer를 그대로 적는다. 둘 중 하나만 있으면 backend가 멈췄을 때 관리자가 검색한 이름과 이메일이 남는다. 회원 검색을 POST로 바꾸는 안은 화면 주소가 Referer로 그대로 나가 기각했다.

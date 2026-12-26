@@ -65,7 +65,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 
 | 인스턴스 메모리 | `MYSQL_MEMORY` | `MYSQL_BUFFER_POOL_SIZE` | `BACKEND_MEMORY` |
 |---|---|---|---|
-| 2 GiB | 800m | 256M | 896m |
+| 2 GiB | 410m | 128M | 830m |
 | 4 GiB | 1600m | 1G | 1536m |
 
 1 GiB에서는 MySQL이 뜨지 않는다. 이유는 [아키텍처](ARCHITECTURE.md#서버-구성)에 있다.
@@ -120,6 +120,8 @@ backend의 종료 유예는 40초다(`stop_grace_period`). 응답하지 않는 �
 
 ## MySQL 버전과 설정 바꾸기
 MySQL 이미지는 패치 버전까지 고정한다(`mysql:8.4.13`). 버전은 `docker-compose.yml`에서 바꾸고, 앱 배포와 따로 적용한다. MySQL이 다시 뜨는 동안 `/api/`는 503이다. 먼저 `dc exec mysql mysqld --version`으로 지금 버전을 본다. 고정한 버전보다 높으면 적용하지 않고 `docker-compose.yml`의 버전을 그 버전으로 올린다.
+
+메모리 값은 `deploy/prod.env`에 있으면 Compose의 기본값보다 먼저 쓰인다. 이 문서의 메모리 표가 바뀌었으면 적용 명령보다 먼저 `deploy/prod.env`의 세 값을 표에 맞춘다. `deploy/mysql.cnf`의 내용만 바뀌면 컨테이너가 다시 만들어지지 않으므로 MySQL을 띄우는 명령에 `--force-recreate`를 붙인다.
 
 바이너리 로그를 켠 채 쓰던 서버는 끄기 전에 한 번 지운다. 끈 뒤에는 MySQL이 옛 파일을 지우지 않아 디스크에 계속 남는다. `deploy/backup.sh`가 성공한 것을 확인하고, 아래 적용 명령보다 먼저 실행한다.
 
