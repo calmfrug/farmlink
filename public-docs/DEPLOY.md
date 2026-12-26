@@ -41,7 +41,7 @@ sudo iptables -nvL FARMLINK-CONNLIMIT
 
 - Docker가 공개한 포트는 `ufw`나 `INPUT` 규칙을 지나지 않는다. 그래서 Docker가 사용자 규칙용으로 두는 `DOCKER-USER`에서 전용 체인 `FARMLINK-CONNLIMIT`을 부른다.
 - IPv4만 센다. 서버에 IPv6 주소를 붙이면 `ip6tables` 규칙도 넣어야 한다.
-- 한 공인 IP를 함께 쓰는 회사나 통신사의 이용자는 100개를 나눠 쓴다. 브라우저 하나가 보통 6개까지 연다.
+- 한 공인 IP를 함께 쓰는 회사나 통신사의 이용자는 100개를 나눠 쓴다. 브라우저 하나가 보통 6개까지 열고, 쉬는 연결은 nginx가 15초에 닫는다.
 
 ## 환경 변수
 `deploy/prod.env.example`을 `deploy/prod.env`로 복사해 채운다. `prod.env`는 git에 올라가지 않는다.
