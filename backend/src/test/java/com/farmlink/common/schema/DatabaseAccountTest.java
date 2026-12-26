@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -27,6 +28,7 @@ class DatabaseAccountTest extends IntegrationTestBase {
   private static final int TABLE_ACCESS_DENIED = 1142;
   private static final String DML_ONLY =
       "GRANT SELECT, INSERT, UPDATE, DELETE ON `farmlink`.* TO `probe_app`@`%`";
+  private static final String APP_USAGE = "GRANT USAGE ON *.* TO `probe_app`@`%`";
   private static final String ALL = "GRANT ALL PRIVILEGES ON `farmlink`.* TO `probe_migration`@`%`";
 
   private final JdbcTemplate root =
@@ -88,7 +90,7 @@ class DatabaseAccountTest extends IntegrationTestBase {
     createAppAccountWithAllPrivileges();
 
     List<String> unsafe = new ArrayList<>();
-    for (String statement : accountStatements()) {
+    for (String statement : accountStatements("probe")) {
       root.execute(statement);
       List<String> passwords =
           root.queryForList(
@@ -97,8 +99,8 @@ class DatabaseAccountTest extends IntegrationTestBase {
       if (passwords.contains("")) {
         unsafe.add("빈 비밀번호: " + statement);
       }
-      if (!passwords.isEmpty() && grants("probe_app").toString().contains("ALL PRIVILEGES")) {
-        unsafe.add("앱 계정에 전체 권한: " + statement);
+      if (!passwords.isEmpty() && !Set.of(APP_USAGE, DML_ONLY).containsAll(grants("probe_app"))) {
+        unsafe.add("앱 계정에 DML 밖의 권한: " + statement);
       }
     }
 
@@ -107,17 +109,22 @@ class DatabaseAccountTest extends IntegrationTestBase {
   }
 
   @Test
-  @DisplayName("계정 스크립트를 두 번 돌려도 앱 계정은 DML만, 마이그레이션 계정은 전체 권한을 갖는다 (#800)")
-  void accountScriptCanRunTwice() throws Exception {
+  @DisplayName("계정 스크립트를 새 비밀번호로 다시 돌리면 그 비밀번호로 접속되고 두 계정의 권한은 그대로다 (#800)")
+  void rerunChangesPasswordAndKeepsGrants() throws Exception {
     createAppAccountWithAllPrivileges();
 
-    accountStatements().forEach(root::execute);
-    accountStatements().forEach(root::execute);
+    accountStatements("before").forEach(root::execute);
+    accountStatements("after").forEach(root::execute);
 
-    assertThat(grants("probe_app"))
-        .containsExactlyInAnyOrder("GRANT USAGE ON *.* TO `probe_app`@`%`", DML_ONLY);
+    assertThat(grants("probe_app")).containsExactlyInAnyOrder(APP_USAGE, DML_ONLY);
     assertThat(grants("probe_migration"))
         .containsExactlyInAnyOrder("GRANT USAGE ON *.* TO `probe_migration`@`%`", ALL);
+    assertThat(connectedUser("after")).isEqualTo("probe_migration");
+  }
+
+  private String connectedUser(String password) {
+    return new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(), "probe_migration", password))
+        .queryForObject("SELECT SUBSTRING_INDEX(CURRENT_USER(), '@', 1)", String.class);
   }
 
   private void createAppAccountWithAllPrivileges() {
@@ -129,7 +136,8 @@ class DatabaseAccountTest extends IntegrationTestBase {
     return root.queryForList("SHOW GRANTS FOR " + account, String.class);
   }
 
-  private List<String> accountStatements() throws IOException, InterruptedException {
+  private List<String> accountStatements(String migrationPassword)
+      throws IOException, InterruptedException {
     Path sql = temp.resolve("accounts.sql");
     Path mysql = temp.resolve("mysql");
     Files.writeString(mysql, "#!/usr/bin/env bash\ncat > \"$SQL_FILE\"\n");
@@ -139,13 +147,20 @@ class DatabaseAccountTest extends IntegrationTestBase {
         .environment()
         .putAll(
             Map.of(
-                "PATH", temp + ":" + System.getenv("PATH"),
-                "SQL_FILE", sql.toString(),
-                "MYSQL_ROOT_PASSWORD", dbPassword(),
-                "MYSQL_DATABASE", "farmlink",
-                "MYSQL_USER", "probe_app",
-                "DB_MIGRATION_USERNAME", "probe_migration",
-                "DB_MIGRATION_PASSWORD", "probe"));
+                "PATH",
+                temp + ":" + System.getenv("PATH"),
+                "SQL_FILE",
+                sql.toString(),
+                "MYSQL_ROOT_PASSWORD",
+                dbPassword(),
+                "MYSQL_DATABASE",
+                "farmlink",
+                "MYSQL_USER",
+                "probe_app",
+                "DB_MIGRATION_USERNAME",
+                "probe_migration",
+                "DB_MIGRATION_PASSWORD",
+                migrationPassword));
     assertThat(script.start().waitFor()).isZero();
     return Files.readAllLines(sql);
   }
