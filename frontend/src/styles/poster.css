@@ -33,6 +33,10 @@
   align-items: start;
 }
 
+.work-date-picker .day-calendar-days {
+  gap: 0.1875rem;
+}
+
 .work-date-picker .day {
   width: 100%;
 }
@@ -99,16 +103,37 @@
   box-sizing: border-box;
   flex: 1;
   max-width: 9rem;
+  position: relative;
+  align-items: center;
+  justify-content: center;
   min-height: 3.25rem;
   padding: 0.75rem 1rem;
   border: 1px solid var(--field-line);
   border-radius: var(--round-control);
   background: var(--card);
+  font-weight: 600;
+}
+
+.pay-type .astryx-radio-list-item > :first-child {
+  position: absolute;
+  opacity: 0;
 }
 
 .pay-type .astryx-radio-list-item:has(:checked) {
   border-color: var(--green);
-  font-weight: 600;
+  color: var(--green);
+}
+
+.pay-type .astryx-radio-list-item:has(:focus-visible) {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+
+.field-triple {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
 }
 
 .pay-summary {
@@ -164,6 +189,7 @@
 }
 
 .job-preview .row-end p {
+  justify-content: flex-start;
   margin-top: 0.25rem;
 }
 
@@ -173,7 +199,17 @@
 
 .waiting-jobs {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
+}
+
+.columns > div > form,
+.columns form fieldset {
+  min-width: 0;
+}
+
+.columns form fieldset .astryx-stack > .astryx-stack:first-child {
+  min-width: 0;
 }
 
 .waiting-job header {
@@ -220,6 +256,10 @@
   padding: 1.125rem;
   color: inherit;
   text-decoration: none;
+}
+
+.slot-links li:first-child a {
+  padding-left: 0;
 }
 
 .slot-links a:focus-visible {
@@ -292,7 +332,7 @@
 
 .slot-buttons {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.75rem, 1fr));
   gap: 0.5rem;
 }
 
@@ -347,6 +387,23 @@
   inset-inline: 0;
 }
 
+:is(.card .rows h2, .card .rows h3, .attendance-summary p) .astryx-token {
+  height: 1.625rem;
+  padding-inline: 0.5rem;
+  border: 1px solid color-mix(in srgb, currentcolor 40%, transparent);
+  border-radius: 0.375rem;
+  background: none;
+  color: var(--green);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0;
+  vertical-align: 0.125rem;
+}
+
+:is(.card, .side-first) .row-end > .astryx-button:not([aria-haspopup]) {
+  min-width: 6rem;
+}
+
 .no-shows {
   color: var(--warn);
   font-weight: 600;
@@ -367,7 +424,7 @@
 }
 
 .attendance-summary a {
-  color: inherit;
+  color: var(--ink);
   font-weight: 600;
   text-underline-offset: 0.25rem;
 }
@@ -425,8 +482,12 @@
   background: var(--card);
 }
 
-.attendance-notes {
+.attendance-summary p,
+.attendance-notes p {
   color: var(--sub);
+}
+
+.attendance-notes {
   font-size: var(--text-note);
   line-height: 1.5rem;
 }
@@ -456,6 +517,14 @@
     max-width: none;
   }
 
+  .field-triple {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .field-triple > :last-child {
+    grid-column: 1 / -1;
+  }
+
   .form-actions > div {
     display: grid;
     flex: 1;
@@ -474,6 +543,10 @@
     flex: 1 0 7rem;
   }
 
+  .slot-links li:first-child {
+    border: 0;
+  }
+
   .waiting-job footer {
     display: grid;
   }
@@ -487,6 +560,61 @@
     justify-content: flex-end;
   }
 
+  .row-end > .astryx-stack:first-child {
+    margin-right: auto;
+  }
+
+  .row-end > .tag:has(+ :not(.tag)) {
+    margin-right: auto;
+  }
+
+  .row-end:has(> .tag + .tag) > .tag {
+    order: -1;
+  }
+
+  .card .row-end > p {
+    flex-basis: 100%;
+  }
+
+  .row-end:has(> .tag + .tag)::before,
+  .card .row-end::before {
+    flex-basis: 100%;
+    content: '';
+  }
+
+  .card .row-end > .astryx-stack:first-child {
+    order: -2;
+  }
+
+  .card .row-end > [aria-haspopup] {
+    order: -1;
+  }
+
+  .card .row-end > :is(.astryx-button, .button-link):not([aria-haspopup]) {
+    flex: 1 0 auto;
+    min-width: 4.5rem;
+  }
+
+  .card .row-end > [data-variant='primary'] {
+    flex-grow: 2;
+  }
+
+  .side-first .row-end > .astryx-button:not([aria-haspopup]) {
+    min-width: 4.5rem;
+  }
+
+  .applicants-bar {
+    column-gap: 0;
+  }
+
+  .applicants-bar > .chips {
+    flex-basis: 100%;
+  }
+
+  .applicants-bar > .chips + * {
+    margin-left: -0.875rem;
+  }
+
   .slot-buttons {
     display: flex;
     margin-inline: -1.25rem;
@@ -497,5 +625,15 @@
 
   .slot-buttons button {
     flex: 1 0 7rem;
+  }
+}
+
+@media (max-width: 359px) {
+  .field-triple {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .astryx-segmented-control-item {
+    padding-inline: 0.375rem;
   }
 }

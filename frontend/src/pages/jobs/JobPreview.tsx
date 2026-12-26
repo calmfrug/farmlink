@@ -76,7 +76,6 @@ export function JobPreview({
   ].find(({ code }) => code === values.regionCode);
   return (
     <aside className="job-preview" aria-label="미리보기">
-      <p>작업자에게 이렇게 보여요</p>
       {pay === null ||
       headcount === null ||
       firstWorkDate === undefined ||
@@ -103,6 +102,7 @@ export function JobPreview({
           />
         </RowList>
       )}
+      <p>작업자에게 이렇게 보여요</p>
     </aside>
   );
 }

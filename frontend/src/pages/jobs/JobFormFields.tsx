@@ -1,11 +1,10 @@
-import { Grid } from '@astryxdesign/core/Grid';
 import { VStack } from '@astryxdesign/core/Layout';
 import { Text } from '@astryxdesign/core/Text';
 import type { ReactNode } from 'react';
 import type { JobCreateRequest } from '../../api/hooks/useJobMutations';
 import type { CodeGroup, CodeOption } from '../../api/hooks/useCodes';
 import { CodeSelectField } from '../../components/CodeSelectField';
-import { FieldPair } from '../../components/FieldPair';
+import { FieldPair, FieldTriple } from '../../components/FieldPair';
 import { Input } from '../../components/Input';
 import { PagePanel } from '../../components/Page';
 import { JobCalendar } from '../../components/JobCalendar';
@@ -216,7 +215,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
     <VStack gap={6}>
       <PagePanel title="기본 정보">
         <Input label="제목" {...text('title')} />
-        <Grid columns={{ minWidth: 160 }} gap={4}>
+        <FieldTriple>
           {CODE_SELECTS.map(({ field, group, label }) => (
             <CodeSelect
               key={field}
@@ -228,7 +227,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
               current={current[field]}
             />
           ))}
-        </Grid>
+        </FieldTriple>
         <VStack gap={2}>
           <Input
             label="세부 작업"
@@ -268,7 +267,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
             error={form.errors.workDates}
           />
         )}
-        <Grid columns={{ minWidth: 144 }} gap={4}>
+        <FieldTriple>
           <Input label="시작 시간" type="time" {...text('startTime')} />
           <Input label="끝나는 시간" type="time" {...text('endTime')} />
           <Select label="쉬는 시간" {...text('restMinutes')}>
@@ -278,7 +277,7 @@ export function JobFormFields({ form, restricted, current = {}, photos }: Fields
               </option>
             ))}
           </Select>
-        </Grid>
+        </FieldTriple>
       </PagePanel>
       <PagePanel title="급여와 모집 인원">
         <PayTypeField
