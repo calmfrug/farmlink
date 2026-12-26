@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.apache.catalina.connector.ClientAbortException;
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
@@ -163,6 +164,11 @@ public class GlobalExceptionHandler {
 
   @ExceptionHandler(ServletRequestBindingException.class)
   ResponseEntity<ErrorResponse> binding(ServletRequestBindingException e) {
+    return of(ErrorCode.INVALID_INPUT, List.of());
+  }
+
+  @ExceptionHandler(InvalidParameterException.class)
+  ResponseEntity<ErrorResponse> malformedParameter(InvalidParameterException e) {
     return of(ErrorCode.INVALID_INPUT, List.of());
   }
 
