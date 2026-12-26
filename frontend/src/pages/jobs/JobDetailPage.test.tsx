@@ -24,6 +24,7 @@ import {
 import {
   currentLocation,
   json,
+  memberOf,
   renderAt,
   requestsOf,
   type ApiHandler,
@@ -103,6 +104,8 @@ const MESSAGES = {
   DUPLICATE: '이미 처리된 요청이에요. 화면을 새로 불러왔어요.',
   INVALID_STATE: '현재 상태에서는 처리할 수 없어요. 화면을 새로 불러왔어요.',
   NOT_FOUND: '요청한 내용을 찾을 수 없어요',
+  AWAITING_POSTER:
+    '구인자가 지난 근무의 출근을 아직 처리하지 않아 취소할 수 없어요. 처리된 뒤에 취소해 주세요.',
 } as const;
 
 const APPLY_BUTTON_NAMES = /^(지원하기|지원 취소|재지원 불가|마감됨)$/;
@@ -460,6 +463,41 @@ describe('공고 상세 /jobs/:id 지원 버튼', () => {
   });
 });
 
+describe('공고 상세 /jobs/:id 다른 탭의 로그인', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('(ID 없음) Given 비로그인으로 연 공고 상세, When 다른 탭에서 로그인하고 돌아옴, Then 새 상세를 받기 전에는 [지원하기]가 없고 받은 뒤 [지원 취소]가 보인다', async () => {
+    let signedIn = false;
+    const next = heldRefetch({
+      ...DETAIL,
+      myApplication: { id: 30, status: 'APPLIED', workDates: ['2099-12-10'] },
+    });
+    const base = detailApi();
+    enter((request) => {
+      if (signedIn && request.url === '/api/members/me') {
+        return Promise.resolve(json(200, memberOf('USER')));
+      }
+      if (signedIn && request.url === '/api/jobs/101') {
+        return next.held.then((response) => response.clone());
+      }
+      return base(request);
+    }, 'guest');
+    await loaded();
+    expect(applyButtons()).toHaveLength(1);
+
+    signedIn = true;
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByRole('link', { name: '작업자 찾기' })).toBeInTheDocument();
+    expect(applyButtons()).toEqual([]);
+
+    next.release();
+    expect(await screen.findByRole('button', { name: '지원 취소' })).toBeVisible();
+  });
+});
+
 describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -590,6 +628,56 @@ describe('공고 상세 /jobs/:id 지원·지원 취소', () => {
     expect(await screen.findByText(MESSAGES.INVALID_STATE)).toBeVisible();
     await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
     expect(queryAnyDialog()).not.toBeInTheDocument();
+  });
+
+  function awaitingPosterApi(workDates: string[], sent: string[]): ApiHandler {
+    const base = detailApi({
+      detail: ok(200, { ...DETAIL, myApplication: { id: 30, status: 'ACCEPTED', workDates } }),
+      cancel: failure(409, 'ATTENDANCE_AWAITING_POSTER'),
+    });
+    return (request) => {
+      if (request.url === '/api/applications/30/cancel-remaining') {
+        sent.push(request.method);
+        return Promise.resolve(json(200, { id: 30, status: 'ACCEPTED' }));
+      }
+      return base(request);
+    };
+  }
+
+  async function confirmCancel(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+    await user.click(await screen.findByRole('button', { name: '지원 취소' }));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', { name: '지원 취소' }),
+    );
+  }
+
+  it('[APP-01] Given 지원 취소가 409 ATTENDANCE_AWAITING_POSTER이고 남은 날이 있음, When [남은 날 취소], Then POST cancel-remaining 뒤 토스트와 상세 새로고침이다', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    const { fetchMock } = enter(awaitingPosterApi(['2020-12-10', '2099-12-12'], sent));
+    await confirmCancel(user);
+
+    const dialog = within(
+      await screen.findByRole('alertdialog', { name: '남은 날만 취소할까요?' }),
+    );
+    expect(screen.queryByText(MESSAGES.AWAITING_POSTER)).not.toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: '남은 날 취소' }));
+
+    expect(await screen.findByText('남은 날을 취소했어요')).toBeVisible();
+    expect(sent).toEqual(['POST']);
+    await waitFor(() => expect(detailRequests(fetchMock)).toBe(2));
+    expect(queryAnyDialog()).not.toBeInTheDocument();
+  });
+
+  it('[APP-01] Given 고른 날이 모두 지난 지원의 취소가 409 ATTENDANCE_AWAITING_POSTER, When 확인, Then 남은 날 확인 창 없이 토스트만 보인다', async () => {
+    const user = userEvent.setup();
+    const sent: string[] = [];
+    enter(awaitingPosterApi(['2020-12-10'], sent));
+    await confirmCancel(user);
+
+    expect(await screen.findByText(MESSAGES.AWAITING_POSTER)).toBeVisible();
+    expect(queryAnyDialog()).not.toBeInTheDocument();
+    expect(sent).toEqual([]);
   });
 
   it.each([

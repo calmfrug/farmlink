@@ -44,6 +44,13 @@ function optionsOf(children: ReactNode): SelectOption[] {
   });
 }
 
+function isPressingOption(trigger: HTMLElement, next: EventTarget | null): boolean {
+  return (
+    trigger.getAttribute('aria-expanded') === 'true' &&
+    (next === null || (next instanceof Node && next.contains(trigger)))
+  );
+}
+
 export function Select({
   label,
   name,
@@ -78,8 +85,13 @@ export function Select({
         if (onBlur === undefined) {
           return undefined;
         }
-        trigger.addEventListener('blur', onBlur);
-        return () => trigger.removeEventListener('blur', onBlur);
+        const leave = (event: FocusEvent) => {
+          if (!isPressingOption(trigger, event.relatedTarget)) {
+            onBlur();
+          }
+        };
+        trigger.addEventListener('blur', leave);
+        return () => trigger.removeEventListener('blur', leave);
       }}
       size={size === 'large' ? 'lg' : 'md'}
       isRequired={mark === 'required'}

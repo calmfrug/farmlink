@@ -39,7 +39,13 @@ import {
   type ListSchema,
 } from '../../lib/listParams';
 import { useForm } from '../../lib/useForm';
-import { dateRangeRule, maxWageRule, withoutSeparators, type Rules } from '../../lib/validation';
+import {
+  dateRangeRule,
+  maxWageRule,
+  validate,
+  withoutSeparators,
+  type Rules,
+} from '../../lib/validation';
 import { useScrollRestore } from '../../lib/useScrollRestore';
 
 const SEARCH_SCOPES = [
@@ -118,7 +124,7 @@ function FilterBar({
   urlRangeError: string | null;
   serverErrors: DateFieldErrors;
   onSearch: (values: FilterValues) => void;
-  onCodes: (key: CodeKey, next: string[]) => void;
+  onCodes: (key: CodeKey, next: string[], values: FilterValues | null) => void;
 }) {
   const form = useForm(initial, FILTER_RULES);
   const [rangeError, setRangeError] = useState(urlRangeError);
@@ -145,6 +151,14 @@ function FilterBar({
     if (message === null) {
       onSearch(form.values);
     }
+  }
+
+  function changeCodes(key: CodeKey, next: string[]): void {
+    const message = dateRangeRule(form.values.dateFrom, form.values.dateTo);
+    setRangeError(message);
+    form.blur('maxWage');
+    const valid = message === null && Object.keys(validate(form.values, FILTER_RULES)).length === 0;
+    onCodes(key, next, valid ? form.values : null);
   }
 
   return (
@@ -187,7 +201,7 @@ function FilterBar({
                 label={CODE_LABELS[key]}
                 options={codes[key].options}
                 selected={selected[key]}
-                onChange={(next) => onCodes(key, next)}
+                onChange={(next) => changeCodes(key, next)}
               />
             ))}
           </HStack>
@@ -196,7 +210,7 @@ function FilterBar({
               label: CODE_LABELS[key],
               filter: codes[key],
               appliedCount: selected[key].length,
-              onClear: () => onCodes(key, []),
+              onClear: () => changeCodes(key, []),
             }))}
           />
           <Grid columns={{ minWidth: 192 }} gap={3} align="start">
@@ -341,7 +355,14 @@ function SeekerSearch({ codes }: { codes: CodeFilters }) {
         urlRangeError={request.kind === 'invalidRange' ? request.message : null}
         serverErrors={serverDateErrors(posts.error)}
         onSearch={(values) => setSearch(changeFilters(search, queryChangesOf(values)))}
-        onCodes={(key, next) => setSearch(changeFilters(search, { [key]: next.join(',') }))}
+        onCodes={(key, next, values) =>
+          setSearch(
+            changeFilters(search, {
+              ...(values === null ? {} : queryChangesOf(values)),
+              [key]: next.join(','),
+            }),
+          )
+        }
       />
       {request.kind === 'ready' && (
         <SeekerResults posts={posts} filtered={Object.keys(query.values).length > 0} />

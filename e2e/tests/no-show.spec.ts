@@ -8,6 +8,17 @@ test('[APP-04] 노쇼 처리에서 이의와 관리자 판정까지', async ({ o
   const admin = await openAs(ADMIN_EMAIL, ADMIN_PASSWORD);
   const workDays = worker.getByRole('list', { name: '근무일' });
 
+  await test.step('작업자가 코드 없이 출근을 신고한다', async () => {
+    await worker.goto('/my/applications');
+    await worker.getByRole('row').filter({ hasText: TITLE }).getByRole('button', { name: '근무일' }).click();
+    await workDays.getByRole('button', { name: '출근 신고' }).click();
+    await worker
+      .getByRole('dialog', { name: '출근을 신고할까요?' })
+      .getByRole('button', { name: '출근 신고' })
+      .click();
+    await expect(toast(worker, '출근을 신고했어요')).toBeVisible();
+  });
+
   await test.step('구인자가 노쇼로 처리한다', async () => {
     await poster.goto('/my/jobs');
     await poster.getByRole('row').filter({ hasText: TITLE }).getByRole('link', { name: '지원자 관리' }).click();

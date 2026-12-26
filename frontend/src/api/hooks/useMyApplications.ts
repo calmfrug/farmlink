@@ -109,10 +109,6 @@ export function useMarkAttendance(applicationId: number) {
 export type CheckIn = { scheduleId: number; code?: string };
 export type Dispute = { scheduleId: number; reason: string };
 
-function postJson(body: object | undefined): RequestInit {
-  return body === undefined ? { method: 'POST' } : jsonRequest('POST', body);
-}
-
 export function useCheckIn(applicationId: number) {
   const result = useActionResult('출근을 신고했어요', 'form');
   const keys = [schedulesKey(applicationId)];
@@ -120,7 +116,7 @@ export function useCheckIn(applicationId: number) {
     mutationFn: ({ scheduleId, code }: CheckIn) =>
       api<ScheduleItemResponse>(
         `/api/schedules/${scheduleId}/check-in`,
-        postJson(code === undefined || code === '' ? undefined : { code }),
+        jsonRequest('POST', code === undefined || code === '' ? {} : { code }),
       ),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
@@ -132,7 +128,10 @@ export function useDispute(applicationId: number) {
   const keys = [schedulesKey(applicationId)];
   return useMutation({
     mutationFn: ({ scheduleId, reason }: Dispute) =>
-      api<ScheduleItemResponse>(`/api/schedules/${scheduleId}/dispute`, postJson({ reason })),
+      api<ScheduleItemResponse>(
+        `/api/schedules/${scheduleId}/dispute`,
+        jsonRequest('POST', { reason }),
+      ),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });

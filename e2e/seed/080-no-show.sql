@@ -24,5 +24,5 @@ SET @app = LAST_INSERT_ID();
 
 INSERT INTO job_application_date (application_id, work_date) VALUES (@app, CURDATE());
 
-INSERT INTO work_schedule (application_id, worker_id, work_date, checkin_at, checkin_type, checkin_code)
-VALUES (@app, @worker, CURDATE(), NOW(), 'SELF', LPAD(FLOOR(RAND() * 1000000), 6, '0'));
+INSERT INTO work_schedule (application_id, worker_id, work_date, checkin_code)
+VALUES (@app, @worker, CURDATE(), LPAD(FLOOR(RAND() * 1000000), 6, '0'));

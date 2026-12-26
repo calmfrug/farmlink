@@ -8,7 +8,7 @@ import {
   redirectToLogin,
   refreshCsrf,
 } from '../api/client';
-import { clearCacheExceptMe, csrfQueryKey, meQueryKey } from '../api/queryClient';
+import { clearCacheExceptMe, csrfQueryKey, meQueryKey, resetGuestCache } from '../api/queryClient';
 import type { components } from '../api/schema';
 import { useDraftCleanup } from '../lib/useDraftCleanup';
 
@@ -57,6 +57,8 @@ async function fetchMe({ client }: QueryFunctionContext): Promise<Me | null> {
   const previous = client.getQueryData(meQueryKey);
   if (isMe(previous) && previous.id !== body.id) {
     clearCacheExceptMe(client);
+  } else if (previous === null) {
+    resetGuestCache(client);
   }
   return body;
 }
