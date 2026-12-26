@@ -5,26 +5,16 @@ import { postReason, useActionResult } from './useApplications';
 import type { JobCard } from './useJobs';
 import { useListQuery } from '../listQuery';
 
-type JobPageResponse = components['schemas']['PageResponseJobSummary'];
-
 export type MyJob = JobCard;
-export type MyJobPage = { content: MyJob[]; totalElements: number; totalPages: number };
+export type MyJobPage = components['schemas']['PageResponseJobSummary'];
 export type MyJobsParams = Readonly<Record<string, string>>;
 export type CancelJob = { jobId: number; reason: string };
 
-async function fetchMyJobs(params: MyJobsParams): Promise<MyJobPage> {
-  const body = await api<JobPageResponse>(
-    `/api/jobs/mine?${new URLSearchParams(params).toString()}`,
-  );
-  return {
-    content: body.content ?? [],
-    totalElements: body.totalElements ?? 0,
-    totalPages: body.totalPages ?? 0,
-  };
-}
-
 export function useMyJobs(params: MyJobsParams) {
-  return useListQuery({ queryKey: ['jobs', 'mine', params], queryFn: () => fetchMyJobs(params) });
+  return useListQuery({
+    queryKey: ['jobs', 'mine', params],
+    queryFn: () => api<MyJobPage>(`/api/jobs/mine?${new URLSearchParams(params).toString()}`),
+  });
 }
 
 const DELETE_KEYS: readonly QueryKey[] = [

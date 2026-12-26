@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
-import { pageOf, type AdminListParams } from './useAdminMembers';
+import { type AdminListParams } from './useAdminMembers';
 import { STATS_KEY } from './useAdminStats';
 import { useActionResult } from './useApplications';
 import { RUNNING_REFETCH_MS, useListQuery } from '../listQuery';
@@ -18,12 +18,10 @@ export const BATCH_KEY = ['admin', 'batch'] as const;
 export function useBatchExecutions(params: AdminListParams) {
   return useListQuery({
     queryKey: [...BATCH_KEY, params],
-    queryFn: async () => {
-      const body = await api<ExecutionPageResponse>(
+    queryFn: () =>
+      api<ExecutionPageResponse>(
         `/api/admin/batch/executions?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, (item) => item);
-    },
+      ),
     refetchInterval: ({ state }) =>
       state.data?.content.some((item) => item.status === 'STARTED') === true
         ? RUNNING_REFETCH_MS

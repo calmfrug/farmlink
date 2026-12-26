@@ -1,13 +1,16 @@
 package com.farmlink.job.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.OffsetDateTime;
 
 public record JobQuestionItem(
-    Long id,
-    Long jobPostId,
-    JobQuestionAsker asker,
-    String content,
-    String answer,
-    OffsetDateTime answeredAt,
-    OffsetDateTime createdAt,
-    boolean deletable) {}
+    @Schema(requiredMode = REQUIRED) Long id,
+    @Schema(requiredMode = REQUIRED) Long jobPostId,
+    @Schema(requiredMode = REQUIRED) JobQuestionAsker asker,
+    @Schema(requiredMode = REQUIRED) String content,
+    @Schema(nullable = true) String answer,
+    @Schema(nullable = true) OffsetDateTime answeredAt,
+    @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
+    @Schema(requiredMode = REQUIRED) boolean deletable) {}

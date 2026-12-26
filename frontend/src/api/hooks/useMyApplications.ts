@@ -2,67 +2,30 @@ import { useMutation, useQuery, useQueryClient, type QueryKey } from '@tanstack/
 import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
 import { useActionResult } from './useApplications';
-import type { ApplicationStatus } from './useJobs';
 import { useListQuery } from '../listQuery';
 
-type ApplicationItemResponse = components['schemas']['ApplicationItem'];
-type ApplicationPageResponse = components['schemas']['PageResponseApplicationItem'];
 type ScheduleItemResponse = components['schemas']['ScheduleItem'];
-type AttendanceResultResponse = components['schemas']['AttendanceResult'];
-
-export type ApplicationView = Omit<ApplicationItemResponse, 'poster' | 'applicant'> & {
-  poster: components['schemas']['ApplicationPosterSummary'] | null;
-  applicant: components['schemas']['ApplicationApplicantSummary'] | null;
-};
-export type ApplicationViewPage = {
-  content: ApplicationView[];
-  totalElements: number;
-  totalPages: number;
-};
+export type ApplicationView = components['schemas']['ApplicationItem'];
+export type ApplicationViewPage = components['schemas']['PageResponseApplicationItem'];
 export type MyApplicationsParams = Readonly<Record<string, string>>;
 
 export type Attendance = ScheduleItemResponse['attendance'];
 export type ScheduleView = ScheduleItemResponse;
-export type AttendanceOutcome = {
-  schedule: ScheduleView;
-  applicationStatus: ApplicationStatus;
-  settlementId: number | null;
-};
+export type AttendanceOutcome = components['schemas']['AttendanceResult'];
 export type MarkAttendance = { scheduleId: number; attendance: 'ATTENDED' | 'NO_SHOW' };
-
-function parseApplication(item: ApplicationItemResponse): ApplicationView {
-  return { ...item, poster: item.poster ?? null, applicant: item.applicant ?? null };
-}
-
-function parseOutcome(body: AttendanceResultResponse): AttendanceOutcome {
-  return {
-    schedule: body.schedule,
-    applicationStatus: body.applicationStatus,
-    settlementId: body.settlementId ?? null,
-  };
-}
 
 export function useMyApplications(params: MyApplicationsParams) {
   return useListQuery({
     queryKey: ['applications', 'mine', params],
-    queryFn: async (): Promise<ApplicationViewPage> => {
-      const body = await api<ApplicationPageResponse>(
-        `/api/applications/mine?${new URLSearchParams(params).toString()}`,
-      );
-      return {
-        content: (body.content ?? []).map(parseApplication),
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
-    },
+    queryFn: () =>
+      api<ApplicationViewPage>(`/api/applications/mine?${new URLSearchParams(params).toString()}`),
   });
 }
 
 export function useApplication(id: number) {
   return useQuery({
     queryKey: ['applications', 'detail', id],
-    queryFn: async () =>
-      parseApplication(await api<ApplicationItemResponse>(`/api/applications/${id}`)),
+    queryFn: () => api<ApplicationView>(`/api/applications/${id}`),
   });
 }
 
@@ -89,12 +52,10 @@ export function useMarkAttendance(applicationId: number) {
     ['settlements'],
   ];
   return useMutation({
-    mutationFn: async ({ scheduleId, attendance }: MarkAttendance) =>
-      parseOutcome(
-        await api<AttendanceResultResponse>(
-          `/api/schedules/${scheduleId}/attendance`,
-          jsonRequest('PATCH', { attendance }),
-        ),
+    mutationFn: ({ scheduleId, attendance }: MarkAttendance) =>
+      api<AttendanceOutcome>(
+        `/api/schedules/${scheduleId}/attendance`,
+        jsonRequest('PATCH', { attendance }),
       ),
     onSuccess: ({ schedule }, { attendance }) => {
       client.setQueryData<ScheduleView[]>(schedulesKey(applicationId), (rows) =>

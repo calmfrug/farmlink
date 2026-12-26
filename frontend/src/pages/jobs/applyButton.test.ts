@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { JobDetail } from '../../api/hooks/useJobs';
 import type { Me } from '../../auth/AuthContext';
+import { memberOf } from '../../testing/session';
 import { decideApplyButton, type ApplyTarget } from './applyButton';
 
-const WORKER: Me = { id: 2, name: '이일꾼', memberType: 'USER', status: 'ACTIVE' };
+const WORKER: Me = { ...memberOf('USER'), id: 2, name: '이일꾼' };
 
 function target(overrides: Partial<ApplyTarget> = {}): ApplyTarget {
   return {

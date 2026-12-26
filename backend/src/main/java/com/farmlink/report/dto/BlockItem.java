@@ -15,5 +15,5 @@ public record BlockItem(
     @Schema(requiredMode = REQUIRED) OffsetDateTime createdAt,
     @Schema(requiredMode = REQUIRED) boolean active,
     @Schema(nullable = true) OffsetDateTime releasedAt,
-    BlockMember releasedBy,
+    @Schema(nullable = true) BlockMember releasedBy,
     @Schema(nullable = true) String releaseReason) {}

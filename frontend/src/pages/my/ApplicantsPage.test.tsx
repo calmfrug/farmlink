@@ -621,9 +621,10 @@ describe('지원자 관리 /my/jobs/:id/applicants 거절·취소', () => {
     offline = true;
     await user.click(dialog.getByRole('button', { name: '거절' }));
 
-    expect(
-      await screen.findByRole('button', { name: '다시 시도' }, { timeout: 4000 }),
-    ).toBeVisible();
+    await waitFor(
+      () => expect(screen.getAllByRole('button', { name: '다시 시도' })).toHaveLength(2),
+      { timeout: 4000 },
+    );
     expect(screen.getByRole('dialog', { name: '지원을 거절할까요?' })).toBeVisible();
     expect(screen.getByLabelText('거절 사유')).toHaveValue('자리가 찼어요');
   });

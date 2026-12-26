@@ -1,10 +1,15 @@
 package com.farmlink.common.code.dto;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record CodeItem(
-    String groupCode,
-    String code,
-    String codeName,
-    int sortOrder,
-    @Schema(allowableValues = {"Y", "N"}) String useYn) {}
+    @Schema(requiredMode = REQUIRED) String groupCode,
+    @Schema(requiredMode = REQUIRED) String code,
+    @Schema(requiredMode = REQUIRED) String codeName,
+    @Schema(requiredMode = REQUIRED) int sortOrder,
+    @Schema(
+            requiredMode = REQUIRED,
+            allowableValues = {"Y", "N"})
+        String useYn) {}

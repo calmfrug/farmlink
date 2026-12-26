@@ -41,7 +41,7 @@ function ReportRow({ item }: { item: MyReportView }) {
       <Td wrap>
         <Lines text={item.adminComment ?? '-'} />
       </Td>
-      <Td numeric>{item.processedAt === null ? '-' : formatDateTime(item.processedAt)}</Td>
+      <Td numeric>{item.processedAt == null ? '-' : formatDateTime(item.processedAt)}</Td>
     </TableRow>
   );
 }

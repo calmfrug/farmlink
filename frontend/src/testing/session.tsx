@@ -32,6 +32,10 @@ export function memberOf(memberType: 'USER' | 'ADMIN'): MemberMe {
     name: memberType === 'ADMIN' ? '관리자' : '김농부',
     memberType,
     status: 'ACTIVE',
+    email: memberType === 'ADMIN' ? 'admin@farm.com' : 'farmer@farm.com',
+    createdAt: '2026-12-01T09:00:00+09:00',
+    passwordChangeRequired: false,
+    otpSetupRequired: false,
   };
 }
 

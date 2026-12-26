@@ -3,11 +3,10 @@ import { isStaleOrUnknown as refreshesData } from '../apiError';
 import { shrinkPhoto } from '../../lib/shrinkPhoto';
 import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
-import { jobDetailQueryKey, parseJobDetail } from './useJobs';
+import { jobDetailQueryKey, type JobDetail } from './useJobs';
 
 export type JobCreateRequest = components['schemas']['JobCreateRequest'];
 export type JobUpdateRequest = components['schemas']['JobUpdateRequest'];
-type JobDetailResponse = components['schemas']['JobDetail'];
 
 const MINE_KEY = ['jobs', 'mine'] as const;
 
@@ -44,10 +43,10 @@ export async function uploadJobFile(jobId: number, file: File): Promise<unknown>
 export function useCreateJob() {
   const invalidate = useInvalidate();
   return useMutation({
-    mutationFn: async ({ body, requestKey }: { body: JobCreateRequest; requestKey: string }) => {
+    mutationFn: ({ body, requestKey }: { body: JobCreateRequest; requestKey: string }) => {
       const request = jsonRequest('POST', body);
       const headers = { ...request.headers, 'Idempotency-Key': requestKey };
-      return parseJobDetail(await api<JobDetailResponse>('/api/jobs', { ...request, headers }));
+      return api<JobDetail>('/api/jobs', { ...request, headers });
     },
     onSuccess: () => void invalidate([MINE_KEY]),
     onError: (error) => {

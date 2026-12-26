@@ -14,7 +14,7 @@ type JobQuestionListProps = {
 };
 
 function Answer({ item }: { item: JobQuestion }) {
-  if (item.answer === null) {
+  if (item.answer == null) {
     return <Text color="secondary">답변 대기</Text>;
   }
   return (
@@ -22,7 +22,7 @@ function Answer({ item }: { item: JobQuestion }) {
       <VStack gap={1}>
         <Text weight="semibold">구인자 답변</Text>
         <Lines text={item.answer} />
-        {item.answeredAt !== null && (
+        {item.answeredAt != null && (
           <Text color="secondary" size="sm">
             {formatDateTime(item.answeredAt)}
           </Text>

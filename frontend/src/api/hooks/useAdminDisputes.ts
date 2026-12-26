@@ -1,7 +1,7 @@
 import { useMutation, useQuery, type QueryKey } from '@tanstack/react-query';
 import { api, jsonRequest } from '../client';
 import type { components } from '../schema';
-import { pageOf, type AdminListParams } from './useAdminMembers';
+import { type AdminListParams } from './useAdminMembers';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
@@ -21,12 +21,10 @@ export function disputeKey(id: number): QueryKey {
 export function useAdminDisputes(params: AdminListParams) {
   return useListQuery({
     queryKey: [...DISPUTES_KEY, params],
-    queryFn: async () => {
-      const body = await api<DisputePageResponse>(
+    queryFn: () =>
+      api<DisputePageResponse>(
         `/api/admin/attendance-disputes?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, (item) => item);
-    },
+      ),
   });
 }
 

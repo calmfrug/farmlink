@@ -1,6 +1,12 @@
 package com.farmlink.member.dto;
 
-public record OtpSetup(String secret, String otpauthUri) {
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+public record OtpSetup(
+    @Schema(requiredMode = REQUIRED) String secret,
+    @Schema(requiredMode = REQUIRED) String otpauthUri) {
 
   @Override
   public String toString() {

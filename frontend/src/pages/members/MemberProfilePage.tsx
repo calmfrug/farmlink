@@ -154,7 +154,7 @@ function Reviews({ id }: { id: number }) {
                           </HStack>
                           <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
                         </HStack>
-                        {review.comment !== null && <Lines text={review.comment} />}
+                        {review.comment != null && <Lines text={review.comment} />}
                       </VStack>
                     }
                   />

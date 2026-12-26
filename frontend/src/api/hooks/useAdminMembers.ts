@@ -4,29 +4,16 @@ import type { components } from '../schema';
 import { postReason, useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
-type MemberResponse = components['schemas']['MemberAdminDetail'];
-type MemberPageResponse = components['schemas']['PageResponseMemberAdminDetail'];
-type HistoryResponse = components['schemas']['MemberHistoryItem'];
-type HistoryPageResponse = components['schemas']['PageResponseMemberHistoryItem'];
-
 export type CreateMemberRequest = components['schemas']['AdminMemberCreateRequest'];
 export type UpdateMemberRequest = components['schemas']['AdminMemberUpdateRequest'];
 export type AssignGradeRequest = components['schemas']['GradeAssignRequest'];
 
-export type MemberType = NonNullable<MemberResponse['memberType']>;
-export type MemberStatus = NonNullable<MemberResponse['status']>;
-export type AdminAction = NonNullable<HistoryResponse['action']>;
+export type AdminMember = components['schemas']['MemberAdminDetail'];
+export type MemberHistory = components['schemas']['MemberHistoryItem'];
+export type MemberType = AdminMember['memberType'];
+export type MemberStatus = AdminMember['status'];
+export type AdminAction = MemberHistory['action'];
 
-export type AdminMember = Omit<MemberResponse, 'id' | 'memberType' | 'status'> & {
-  id: number;
-  memberType: MemberType;
-  status: MemberStatus;
-};
-export type MemberHistory = Omit<HistoryResponse, 'id' | 'action'> & {
-  id: number;
-  action: AdminAction;
-};
-export type Page<T> = { content: T[]; totalElements: number; totalPages: number };
 export type AdminListParams = Readonly<Record<string, string>>;
 
 const MEMBERS_KEY = ['admin', 'members'] as const;
@@ -39,55 +26,20 @@ function historyKey(id: number): QueryKey {
   return ['admin', 'memberHistory', id];
 }
 
-function parseMember(item: MemberResponse, source: string): AdminMember {
-  const { id, memberType, status } = item;
-  if (typeof id !== 'number' || memberType === undefined || status === undefined) {
-    throw new Error(`${source} 응답에 id, memberType, status 중 빠진 값이 있습니다.`);
-  }
-  return { ...item, id, memberType, status };
-}
-
-function parseHistory(item: HistoryResponse): MemberHistory {
-  const { id, action } = item;
-  if (typeof id !== 'number' || action === undefined) {
-    throw new Error(
-      'GET /api/admin/members/{id}/history 응답 항목에 id, action 중 빠진 값이 있습니다.',
-    );
-  }
-  return { ...item, id, action };
-}
-
-export function pageOf<R, T>(
-  body: { content?: R[]; totalElements?: number; totalPages?: number },
-  parse: (item: R) => T,
-): Page<T> {
-  return {
-    content: (body.content ?? []).map(parse),
-    totalElements: body.totalElements ?? 0,
-    totalPages: body.totalPages ?? 0,
-  };
-}
-
 export function useAdminMembers(params: AdminListParams) {
   return useListQuery({
     queryKey: [...MEMBERS_KEY, params],
-    queryFn: async () => {
-      const body = await api<MemberPageResponse>(
+    queryFn: () =>
+      api<components['schemas']['PageResponseMemberAdminDetail']>(
         `/api/admin/members?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, (item) => parseMember(item, 'GET /api/admin/members'));
-    },
+      ),
   });
 }
 
 export function useAdminMember(id: number) {
   return useQuery({
     queryKey: memberKey(id),
-    queryFn: async () =>
-      parseMember(
-        await api<MemberResponse>(`/api/admin/members/${id}`),
-        'GET /api/admin/members/{id}',
-      ),
+    queryFn: () => api<AdminMember>(`/api/admin/members/${id}`),
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });
@@ -96,12 +48,10 @@ export function useAdminMember(id: number) {
 export function useMemberHistory(id: number, params: AdminListParams) {
   return useListQuery({
     queryKey: [...historyKey(id), params],
-    queryFn: async () => {
-      const body = await api<HistoryPageResponse>(
+    queryFn: () =>
+      api<components['schemas']['PageResponseMemberHistoryItem']>(
         `/api/admin/members/${id}/history?${new URLSearchParams(params).toString()}`,
-      );
-      return pageOf(body, parseHistory);
-    },
+      ),
   });
 }
 
@@ -109,11 +59,8 @@ export function useCreateMember() {
   const result = useActionResult('회원을 등록했어요', 'form');
   const keys = [MEMBERS_KEY];
   return useMutation({
-    mutationFn: async (body: CreateMemberRequest) =>
-      parseMember(
-        await api<MemberResponse>('/api/admin/members', jsonRequest('POST', body)),
-        'POST /api/admin/members',
-      ),
+    mutationFn: (body: CreateMemberRequest) =>
+      api<AdminMember>('/api/admin/members', jsonRequest('POST', body)),
     onSuccess: () => result.succeeded(keys),
     onError: (error) => result.failed(error, keys),
   });
@@ -179,11 +126,6 @@ async function issueTemporaryPassword(id: number, reason: string): Promise<strin
     `/api/admin/members/${id}/reset-password`,
     postReason(reason),
   );
-  if (typeof body.temporaryPassword !== 'string' || body.temporaryPassword === '') {
-    throw new Error(
-      'POST /api/admin/members/{id}/reset-password 응답에 temporaryPassword가 없습니다.',
-    );
-  }
   return body.temporaryPassword;
 }
 

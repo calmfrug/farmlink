@@ -4,36 +4,17 @@ import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
-type SettlementItemResponse = components['schemas']['SettlementItem'];
-type SettlementPageResponse = components['schemas']['PageResponseSettlementItem'];
-
-export type SettlementView = Omit<SettlementItemResponse, 'paidAt'> & { paidAt: string | null };
-export type SettlementViewPage = {
-  content: SettlementView[];
-  totalElements: number;
-  totalPages: number;
-};
+export type SettlementView = components['schemas']['SettlementItem'];
+export type SettlementViewPage = components['schemas']['PageResponseSettlementItem'];
 export type SettlementsParams = Readonly<Record<string, string>>;
-
-function parseSettlement(item: SettlementItemResponse): SettlementView {
-  return { ...item, paidAt: item.paidAt ?? null };
-}
 
 const SETTLEMENTS_KEY: QueryKey = ['settlements'];
 
 export function useSettlements(params: SettlementsParams) {
   return useListQuery({
     queryKey: ['settlements', params['as'], params],
-    queryFn: async (): Promise<SettlementViewPage> => {
-      const body = await api<SettlementPageResponse>(
-        `/api/settlements?${new URLSearchParams(params).toString()}`,
-      );
-      return {
-        content: (body.content ?? []).map(parseSettlement),
-        totalElements: body.totalElements ?? 0,
-        totalPages: body.totalPages ?? 0,
-      };
-    },
+    queryFn: () =>
+      api<SettlementViewPage>(`/api/settlements?${new URLSearchParams(params).toString()}`),
   });
 }
 

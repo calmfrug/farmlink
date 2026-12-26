@@ -4,20 +4,12 @@ import type { components } from '../schema';
 import { useActionResult } from './useApplications';
 import { useListQuery } from '../listQuery';
 
-type JobOfferItemResponse = components['schemas']['JobOfferItem'];
-type JobOfferPageResponse = components['schemas']['PageResponseJobOfferItem'];
-
-export type JobOffer = JobOfferItemResponse;
-export type JobOfferPage = { content: JobOffer[]; totalElements: number; totalPages: number };
+export type JobOffer = components['schemas']['JobOfferItem'];
+export type JobOfferPage = components['schemas']['PageResponseJobOfferItem'];
 export type OffersParams = Readonly<Record<string, string>>;
 
-async function fetchOffers(path: string, params: OffersParams): Promise<JobOfferPage> {
-  const body = await api<JobOfferPageResponse>(`${path}?${new URLSearchParams(params).toString()}`);
-  return {
-    content: body.content ?? [],
-    totalElements: body.totalElements ?? 0,
-    totalPages: body.totalPages ?? 0,
-  };
+function fetchOffers(path: string, params: OffersParams) {
+  return api<JobOfferPage>(`${path}?${new URLSearchParams(params).toString()}`);
 }
 
 export function useReceivedOffers(params: OffersParams) {
