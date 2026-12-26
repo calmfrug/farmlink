@@ -199,6 +199,7 @@ class EndpointAccessTableTest extends IntegrationTestBase {
   }
 
   private static Stream<String> methods(RequestMappingInfo info) {
+    assertThat(info.getMethodsCondition().getMethods()).as("HTTP 메서드가 없는 매핑: " + info).isNotEmpty();
     return info.getMethodsCondition().getMethods().stream().map(Enum::name);
   }
 

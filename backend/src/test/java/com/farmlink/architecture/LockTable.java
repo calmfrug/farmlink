@@ -34,6 +34,8 @@ enum LockTable {
 
   private static final Map<String, LockTable> BY_METHOD =
       Map.of(
+          "ApplicationService.getParties", JOB_APPLICATION,
+          "MemberBlockPolicy.isBlocked", MEMBER_BLOCK,
           "ApplicationMapper.lockPendingScheduleIds", WORK_SCHEDULE,
           "ApplicationMapper.lockPendingSchedulesForUpdate", WORK_SCHEDULE,
           "ApplicationMapper.findPendingSchedulesForUpdate", WORK_SCHEDULE,
@@ -43,6 +45,10 @@ enum LockTable {
 
   static Optional<LockTable> of(JavaMethodCall call) {
     return of(call.getTargetOwner().getSimpleName(), call.getName());
+  }
+
+  static boolean isNamedLock(JavaMethodCall call) {
+    return BY_METHOD.containsKey(call.getTargetOwner().getSimpleName() + "." + call.getName());
   }
 
   static Optional<LockTable> of(String owner, String method) {

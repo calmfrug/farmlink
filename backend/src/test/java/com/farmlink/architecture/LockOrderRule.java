@@ -6,6 +6,7 @@ import com.tngtech.archunit.core.domain.JavaMethodCall;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Predicate;
 
 final class LockOrderRule {
 
@@ -27,22 +28,22 @@ final class LockOrderRule {
       JavaCodeUnit unit, List<TestCallers.Statement> statements, List<String> violations) {
     List<JavaMethodCall> calls =
         unit.getMethodCallsFromSelf().stream()
-            .sorted(Comparator.comparingInt(JavaMethodCall::getLineNumber))
+            .sorted(
+                Comparator.comparingInt(JavaMethodCall::getLineNumber)
+                    .thenComparing(call -> !isInOrderCreation(call)))
             .toList();
     List<TestCallers.Statement> verified =
         statements.stream()
-            .filter(s ->
-                calls.stream()
-                    .anyMatch(call -> isInOrderVerify(call) && s.contains(call.getLineNumber())))
+            .filter(s -> hasCall(calls, s, LockOrderRule::isInOrderVerify))
+            .filter(s -> !hasCall(calls, s, LockOrderRule::isNever))
             .toList();
     List<JavaMethodCall> locked = new ArrayList<>();
     for (JavaMethodCall call : calls) {
-      if (call.getName().equals("inOrder")) {
+      if (isInOrderCreation(call)) {
         locked.clear();
         continue;
       }
-      if (!LockOrderCoverageRule.LOCK_METHOD.matcher(call.getName()).matches()
-          || verified.stream().noneMatch(s -> s.contains(call.getLineNumber()))) {
+      if (!isLock(call) || verified.stream().noneMatch(s -> s.contains(call.getLineNumber()))) {
         continue;
       }
       LockTable table = LockTable.of(call).orElse(null);
@@ -60,6 +61,31 @@ final class LockOrderRule {
                           describe(unit, call), LockTable.of(earlier).orElseThrow(), table)));
       locked.add(call);
     }
+  }
+
+  private static boolean isLock(JavaMethodCall call) {
+    return LockOrderCoverageRule.LOCK_METHOD.matcher(call.getName()).matches()
+        || LockTable.isNamedLock(call);
+  }
+
+  private static boolean hasCall(
+      List<JavaMethodCall> calls,
+      TestCallers.Statement statement,
+      Predicate<JavaMethodCall> wanted) {
+    return calls.stream()
+        .anyMatch(call -> wanted.test(call) && statement.contains(call.getLineNumber()));
+  }
+
+  private static boolean isInOrderCreation(JavaMethodCall call) {
+    return isMockito(call) && call.getName().equals("inOrder");
+  }
+
+  private static boolean isNever(JavaMethodCall call) {
+    return isMockito(call) && call.getName().equals("never");
+  }
+
+  private static boolean isMockito(JavaMethodCall call) {
+    return call.getTargetOwner().getName().equals("org.mockito.Mockito");
   }
 
   private static boolean isInOrderVerify(JavaMethodCall call) {

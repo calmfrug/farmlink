@@ -39,16 +39,18 @@ class LockOrderTest {
   }
 
   @Test
-  @DisplayName("회원을 잠근 뒤 공고를 잠그는 InOrder 기대는 위반이고, 공고 다음 회원은 위반이 아니다")
+  @DisplayName(
+      "회원을 잠근 뒤 공고를 잠그는 InOrder 기대는 위반이고, 차단 확인이 회원보다 먼저여도 위반이다. 공고 다음 회원과 never()로 본 잠금은 위반이 아니다")
   void reversedExpectationIsViolation() {
     var tests =
         new ClassFileImporter().importClasses(ServiceTakingTwoLocksReversedInOrderCaller.class);
 
     assertThat(LockOrderRule.violations(tests))
-        .singleElement()
-        .asString()
-        .contains("ReversedInOrderCaller.reversed:")
-        .endsWith("MEMBER 다음에 JOB_POST");
+        .hasSize(3)
+        .anyMatch(v -> v.contains("Caller.reversed:") && v.endsWith("MEMBER 다음에 JOB_POST"))
+        .anyMatch(v -> v.contains("Caller.reversedInOneLine:") && v.endsWith("MEMBER 다음에 JOB_POST"))
+        .anyMatch(
+            v -> v.contains("Caller.reversedPolicy:") && v.endsWith("MEMBER_BLOCK 다음에 MEMBER"));
   }
 
   @Test
@@ -77,7 +79,7 @@ class LockOrderTest {
   }
 
   @Test
-  @DisplayName("LockTable이 매퍼의 잠금 메서드마다 적은 테이블은 그 SQL이 읽는 테이블이다")
+  @DisplayName("LockTable이 매퍼의 잠금 메서드마다 적은 테이블은 그 SQL이 잠그는 테이블이다")
   void lockTableMatchesMapperSql() throws IOException {
     List<String> wrong = new ArrayList<>();
     int checked = 0;
@@ -92,10 +94,7 @@ class LockOrderTest {
         checked++;
         boolean matches =
             LockTable.of(mapper, select.group(1))
-                .filter(table ->
-                    Pattern.compile("(FROM|JOIN)\\s+" + table.name().toLowerCase() + "\\b")
-                        .matcher(sql)
-                        .find())
+                .filter(table -> table.name().toLowerCase().equals(lockedTable(sql)))
                 .isPresent();
         if (!matches) {
           wrong.add(mapper + "." + select.group(1));
@@ -105,6 +104,16 @@ class LockOrderTest {
 
     assertThat(checked).isPositive();
     assertThat(wrong).isEmpty();
+  }
+
+  private static String lockedTable(String sql) {
+    Matcher alias = Pattern.compile("FOR (?:UPDATE|SHARE) OF (\\w+)").matcher(sql);
+    Pattern table =
+        alias.find()
+            ? Pattern.compile("(?:FROM|JOIN)\\s+(\\w+)\\s+" + alias.group(1) + "\\b")
+            : Pattern.compile("FROM\\s+(\\w+)");
+    Matcher found = table.matcher(sql);
+    return found.find() ? found.group(1) : "";
   }
 
   private static List<Path> mapperFiles() throws IOException {
