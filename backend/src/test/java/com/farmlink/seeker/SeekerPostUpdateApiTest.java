@@ -198,6 +198,16 @@ class SeekerPostUpdateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-01] CLOSED 글에 HOURLY와 110,000원을 함께 PATCH하면 상태보다 먼저 400(field desiredWage)이다")
+  void wageWithTypeIsCheckedBeforeStatus() throws Exception {
+    long id = postOf("CLOSED", authorId);
+
+    rejectsWage(
+        patchPost(id, author, "{\"desiredWageType\":\"HOURLY\",\"desiredWage\":110000}"),
+        HOURLY_WAGE_MESSAGE);
+  }
+
+  @Test
   @DisplayName("[SEK-01] 시급 글에 같은 방식만 PATCH하면 금액 없이도 200이고 값이 그대로다")
   void sameWageTypeNeedsNoWage() throws Exception {
     long id = hourlyPost();

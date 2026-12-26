@@ -181,6 +181,22 @@ class SeekerPostScanApiTest extends SpyBeansIntegrationTestBase {
     assertThat(rowsRead(bounded)).isLessThan(100);
   }
 
+  @Test
+  @DisplayName("[SEK-02] 맞는 글이 없는 wageType 검색이 읽는 행은 살필 끝까지로 묶인다")
+  void wageTypeScanReadsWithinLimit() throws SQLException {
+    fillers();
+    Map<String, Object> params = new HashMap<>();
+    params.put("wageType", "HOURLY");
+    params.put("today", TODAY);
+    params.put("limit", 21);
+    params.put("scanEnd", nthCursor(5_000));
+    MapperQuery bounded =
+        MapperQuery.of(
+            sqlSessionFactory, "com.farmlink.seeker.mapper.SeekerPostMapper.search", params);
+
+    assertThat(rowsRead(bounded)).isBetween(5_000L, 15_000L);
+  }
+
   private void expire(LocalDateTime createdAt) {
     jdbc.update(
         "UPDATE seeker_post SET first_available_date = ?, last_available_date = ?"
