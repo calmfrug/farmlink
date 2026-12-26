@@ -2,6 +2,7 @@ package com.farmlink.job.domain;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 
 public record JobSummaryRow(
     Long id,
@@ -17,6 +18,10 @@ public record JobSummaryRow(
     LocalDate lastWorkDate,
     int workDayCount,
     int dailyWage,
+    Integer hourlyWage,
+    LocalTime startTime,
+    LocalTime endTime,
+    int restMinutes,
     int headcount,
     int remainingHeadcount,
     JobStatus status,

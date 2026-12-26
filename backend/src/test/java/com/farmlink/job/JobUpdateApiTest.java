@@ -31,6 +31,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -598,6 +599,107 @@ class JobUpdateApiTest extends SpyBeansIntegrationTestBase {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.latitude").value(35.1));
     assertThat(column(id, "longitude")).isEqualTo("127.600000");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 지원이 없는 시급 공고의 끝나는 시간만 PATCH하면 하루 급여가 새 시간으로 다시 계산된다")
+  void recomputesDailyWageWhenEndTimeChanges() throws Exception {
+    long id = hourlyJob();
+
+    update(id, poster, "{\"endTime\":\"14:00\"}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.endTime").value("14:00"))
+        .andExpect(jsonPath("$.workMinutes").value(300))
+        .andExpect(jsonPath("$.hourlyWage").value(12_000))
+        .andExpect(jsonPath("$.dailyWage").value(60_000));
+
+    assertThat(column(id, "daily_wage")).isEqualTo("60000");
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 시급 공고에 dailyWage만 PATCH하면 일당 공고가 되고 hourlyWage가 null이다")
+  void dailyWageTurnsHourlyJobIntoDaily() throws Exception {
+    long id = hourlyJob();
+
+    update(id, poster, "{\"dailyWage\":70000}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.dailyWage").value(70_000))
+        .andExpect(jsonPath("$.hourlyWage").value(org.hamcrest.Matchers.nullValue()));
+
+    assertThat(column(id, "hourly_wage")).isNull();
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 끝나는 시간이 없는 일당 공고에 시급만 PATCH하면 400(endTime)이고 끝나는 시간과 함께 보내면 시급 공고가 된다")
+  void dailyJobNeedsEndTimeToBecomeHourly() throws Exception {
+    long id = job("OPEN");
+
+    update(id, poster, "{\"hourlyWage\":12000}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.REQUIRED));
+
+    update(id, poster, "{\"hourlyWage\":12000,\"endTime\":\"13:00\",\"restMinutes\":60}")
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hourlyWage").value(12_000))
+        .andExpect(jsonPath("$.restMinutes").value(60))
+        .andExpect(jsonPath("$.dailyWage").value(48_000));
+  }
+
+  @Test
+  @DisplayName("[JOB-01] 시작 시간을 저장된 끝나는 시간보다 늦게 PATCH하면 400 INVALID_INPUT(endTime)이다")
+  void startTimeAfterStoredEndTime() throws Exception {
+    long id = hourlyJob();
+
+    update(id, poster, "{\"startTime\":\"13:30\"}")
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[0].field").value("endTime"))
+        .andExpect(jsonPath("$.fieldErrors[0].message").value(JobInputRules.END_TIME_MESSAGE));
+  }
+
+  @ParameterizedTest
+  @CsvSource(
+      delimiter = '|',
+      value = {
+        "{\"dailyWage\":70000,\"hourlyWage\":12000}|dailyWage|일당과 시급 중 하나만 입력하세요.",
+        "{\"dailyWage\":500,\"hourlyWage\":12000}|dailyWage|일당과 시급 중 하나만 입력하세요.",
+        "{\"hourlyWage\":12005}|hourlyWage|시급은 5,000~100,000원 사이에서 10원 단위로 입력하세요.",
+        "{\"hourlyWage\":null}|hourlyWage|필수 항목입니다. 값을 입력하거나 고르세요.",
+        "{\"restMinutes\":15}|restMinutes|쉬는 시간은 0~240분 사이에서 10분 단위로 입력하세요.",
+        "{\"restMinutes\":null}|restMinutes|필수 항목입니다. 값을 입력하거나 고르세요.",
+        "{\"endTime\":null}|endTime|필수 항목입니다. 값을 입력하거나 고르세요."
+      })
+  @DisplayName("[JOB-01] 일당과 시급을 함께 보내거나 시급·쉬는 시간·끝나는 시간이 규칙에 맞지 않으면 PATCH는 400이고 그 field다")
+  void invalidPayFields(String body, String field, String message) throws Exception {
+    update(hourlyJob(), poster, body)
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains(field)))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(message)));
+  }
+
+  @ParameterizedTest
+  @ValueSource(
+      strings = {"{\"hourlyWage\":12000}", "{\"endTime\":\"13:00\"}", "{\"restMinutes\":0}"})
+  @DisplayName(
+      "[JOB-01] (E-04) APPLIED 지원이 있는 공고에 hourlyWage, endTime, restMinutes를 PATCH하면 409 INVALID_STATE다")
+  void payFieldsWithAppliedAreConflict(String body) throws Exception {
+    long id = hourlyJob();
+    ApplicationFixture.insert(jdbc, id, workerId, "APPLIED");
+
+    update(id, poster, body)
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.code").value("INVALID_STATE"));
+  }
+
+  private long hourlyJob() {
+    long id = job("OPEN");
+    jdbc.update(
+        "UPDATE job_post SET start_time = '09:00', end_time = '13:00', hourly_wage = 12000,"
+            + " daily_wage = 48000 WHERE id = ?",
+        id);
+    return id;
   }
 
   private ResultActions update(long id, MockHttpSession session, String body) throws Exception {

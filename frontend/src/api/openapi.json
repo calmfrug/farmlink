@@ -990,10 +990,18 @@
             "minLength" : 0,
             "type" : "string"
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
           "headcount" : {
             "format" : "int32",
             "maximum" : 50,
             "minimum" : 1,
+            "type" : "integer"
+          },
+          "hourlyWage" : {
+            "format" : "int32",
             "type" : "integer"
           },
           "latitude" : {
@@ -1009,6 +1017,10 @@
           "regionCode" : {
             "minLength" : 1,
             "type" : "string"
+          },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
           },
           "startTime" : {
             "format" : "time-local",
@@ -1036,7 +1048,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "cropCode", "dailyWage", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
+        "required" : [ "address", "cropCode", "headcount", "latitude", "longitude", "regionCode", "startTime", "title", "workDates", "workTypeCode" ],
         "type" : "object"
       },
       "JobDetail" : {
@@ -1080,6 +1092,10 @@
           "editable" : {
             "type" : [ "boolean", "null" ]
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
           "files" : {
             "items" : {
               "$ref" : "#/components/schemas/JobFileItem"
@@ -1099,6 +1115,10 @@
           },
           "hiddenReason" : {
             "type" : [ "string", "null" ]
+          },
+          "hourlyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1148,6 +1168,10 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
           "startTime" : {
             "format" : "time-local",
             "type" : "string"
@@ -1183,6 +1207,10 @@
           "workDetail" : {
             "type" : [ "string", "null" ]
           },
+          "workMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "workTypeCode" : {
             "type" : "string"
           },
@@ -1190,7 +1218,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "startTime", "status", "title", "weather", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
+        "required" : [ "address", "createdAt", "cropCode", "cropName", "dailyWage", "dateSlots", "files", "firstWorkDate", "headcount", "id", "lastWorkDate", "poster", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "restMinutes", "startTime", "status", "title", "weather", "workDates", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobFileItem" : {
@@ -1486,6 +1514,10 @@
           "editable" : {
             "type" : [ "boolean", "null" ]
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
           "firstWorkDate" : {
             "format" : "date",
             "type" : "string"
@@ -1496,6 +1528,10 @@
           },
           "hiddenReason" : {
             "type" : [ "string", "null" ]
+          },
+          "hourlyWage" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "id" : {
             "format" : "int64",
@@ -1529,6 +1565,14 @@
             "format" : "int32",
             "type" : "integer"
           },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : "integer"
+          },
+          "startTime" : {
+            "format" : "time-local",
+            "type" : "string"
+          },
           "status" : {
             "enum" : [ "OPEN", "CLOSED", "COMPLETED", "CANCELED", "HIDDEN" ],
             "type" : "string"
@@ -1547,6 +1591,10 @@
           "workDetail" : {
             "type" : [ "string", "null" ]
           },
+          "workMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
           "workTypeCode" : {
             "type" : "string"
           },
@@ -1554,7 +1602,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "createdAt", "cropCode", "cropName", "dailyWage", "firstWorkDate", "headcount", "id", "lastWorkDate", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "status", "title", "workDayCount", "workTypeCode", "workTypeName" ],
+        "required" : [ "createdAt", "cropCode", "cropName", "dailyWage", "firstWorkDate", "headcount", "id", "lastWorkDate", "posterId", "posterName", "regionCode", "regionName", "remainingHeadcount", "restMinutes", "startTime", "status", "title", "workDayCount", "workTypeCode", "workTypeName" ],
         "type" : "object"
       },
       "JobUpdateRequest" : {
@@ -1572,7 +1620,15 @@
           "description" : {
             "type" : [ "string", "null" ]
           },
+          "endTime" : {
+            "format" : "time-local",
+            "type" : [ "string", "null" ]
+          },
           "headcount" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
+          },
+          "hourlyWage" : {
             "format" : "int32",
             "type" : [ "integer", "null" ]
           },
@@ -1584,6 +1640,10 @@
           },
           "regionCode" : {
             "type" : [ "string", "null" ]
+          },
+          "restMinutes" : {
+            "format" : "int32",
+            "type" : [ "integer", "null" ]
           },
           "startTime" : {
             "format" : "time-local",

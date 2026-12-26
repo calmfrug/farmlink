@@ -187,9 +187,12 @@ AUTO 이력은 계산한 등급이 현재와 다를 때만 남긴다. MANUAL 이
 | address | VARCHAR(200) | N | | 작업 장소(글) |
 | latitude | DECIMAL(9,6) | Y | NULL | 작업 장소 위도(WGS84). 새 공고는 항상 채운다(REQUIREMENTS E-30). 이 기능 전의 공고와 파기한 공고(REQUIREMENTS E-39)만 NULL이다. CHECK `latitude IS NULL OR latitude BETWEEN`(REQUIREMENTS 6절 범위) |
 | longitude | DECIMAL(9,6) | Y | NULL | 작업 장소 경도. CHECK 범위는 REQUIREMENTS 6절 값. CHECK `(latitude IS NULL) = (longitude IS NULL)`로 둘이 함께 있거나 함께 없게 한다 |
-| start_time | TIME | N | | 하루 작업 시작 시각. 끝 시각 컬럼은 V27이 없앴다 |
+| start_time | TIME | N | | 하루 작업 시작 시각 |
+| end_time | TIME | Y | NULL | 하루 작업 끝 시각. V27이 없앤 열을 V63이 다시 만들었다. 그 전의 공고는 NULL이다. CHECK `end_time IS NULL OR end_time > start_time` |
+| rest_minutes | INT | N | 0 | 하루 쉬는 시간(분). CHECK 범위는 REQUIREMENTS 6절 값 (V63) |
 | headcount | INT | N | | 작업일마다 필요한 모집 인원. CHECK 범위는 REQUIREMENTS 6절 값. 수락 인원은 `job_post_date.accepted_count`가 날짜별로 센다(V22가 `job_post.accepted_count`를 없앴다) |
-| daily_wage | INT | N | | 일당(원). CHECK 범위는 REQUIREMENTS 6절 값. 1,000원 단위는 MVC 요청 검증(REQUIREMENTS 6절)이 검사한다 |
+| daily_wage | INT | N | | 하루 급여(원). CHECK 범위는 REQUIREMENTS 6절 값. 일당 공고는 받은 값이고, 시급 공고는 서버가 계산한 값이다. 정렬, 최소 급여 조건, 정산은 이 열만 본다. 1,000원 단위는 일당일 때 MVC 요청 검증이 검사한다 |
+| hourly_wage | INT | Y | NULL | 시급(원). NULL이면 일당 공고다. CHECK 범위는 REQUIREMENTS 6절 값, CHECK `hourly_wage IS NULL OR end_time IS NOT NULL` (V63) |
 | description | TEXT | Y | NULL | |
 | first_work_date | DATE | N | | 작업일 최소. 검색과 배치용 |
 | last_work_date | DATE | N | | 작업일 최대. 검색과 배치용 |
