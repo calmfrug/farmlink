@@ -1,6 +1,6 @@
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { meQueryKey } from '../../api/queryClient';
 import { loadKakaoMaps } from '../../lib/kakao';
 import { AppRoutes } from '../../routes/AppRoutes';
@@ -166,8 +166,8 @@ async function fillWithoutLocation(user: UserEvent): Promise<void> {
   await pickOption(user, '작업 종류', '수확');
   await pasteInto(user, screen.getByLabelText('주소'), CREATED.address);
   await user.type(screen.getByLabelText('시작 시간'), '08:00');
-  await user.type(screen.getByLabelText('날짜별 모집 인원'), '3');
-  await user.type(screen.getByLabelText('일당'), '120000');
+  await pasteInto(user, screen.getByLabelText('날짜별 모집 인원'), '3');
+  await pasteInto(user, screen.getByLabelText('일당'), '120000');
   await pasteInto(user, screen.getByLabelText(/^설명(\(선택\))?$/), '점심 제공');
 }
 
@@ -240,8 +240,8 @@ async function loginAs(user: UserEvent, memberId: number, handle: ApiHandler = n
         ? Promise.resolve(json(200, { ...memberOf('USER'), id: memberId }))
         : handle(request),
   });
-  await user.type(await screen.findByLabelText('이메일'), 'farmer@example.com');
-  await user.type(screen.getByLabelText('비밀번호'), 'Password1234');
+  await pasteInto(user, await screen.findByLabelText('이메일'), 'farmer@example.com');
+  await pasteInto(user, screen.getByLabelText('비밀번호'), 'Password1234');
   await user.click(
     within(screen.getByRole('form', { name: '로그인' })).getByRole('button', { name: '로그인' }),
   );
@@ -251,6 +251,16 @@ async function loginAs(user: UserEvent, memberId: number, handle: ApiHandler = n
 }
 
 describe('공고 등록 /jobs/new 세션 만료', () => {
+  beforeAll(async () => {
+    installKakaoFake();
+    enter();
+    await loaded();
+    cleanup();
+    renderAt({ path: '/login', session: 'guest', routes: <AppRoutes /> });
+    await screen.findByLabelText('이메일');
+    cleanup();
+  });
+
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-12T03:00:00Z'));
