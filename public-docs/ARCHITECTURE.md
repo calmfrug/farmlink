@@ -15,14 +15,14 @@ flowchart LR
 - 접속 주소는 운영이 `https://<도메인>`, 나머지 환경이 `http://localhost`다. 운영 구성은 [배포](DEPLOY.md)에 있다.
 - 컨테이너는 비루트로 돈다. 모든 서비스에 healthcheck가 있고, backend가 healthy일 때 nginx가 시작한다.
 - 모든 컨테이너에 `no-new-privileges`와 `cap_drop: ALL`을 준다. mysql만 `CHOWN`, `DAC_OVERRIDE`, `SETGID`, `SETUID`를 돌려준다. 이미지가 root로 시작해 데이터 폴더의 소유자를 맞춘 뒤 mysql 계정으로 바꾸기 때문이다. nginx는 응답과 오류 화면에 버전을 적지 않는다(`server_tokens off`).
-- backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 두 대에서 잰 결과는 [서버 두 대](perf/two-servers.md)에 있다.
+- backend는 하나만 띄운다. 일 배치의 실행 중 확인이 한 프로세스를 전제로 한다. 이유는 아래 [서버 구성](#서버-구성)에 있다.
 
 ## 엣지의 역할
 nginx는 여덟 가지만 한다. 정적 파일, `/api/` 프록시, backend가 권한을 확인한 사진 보내기, 요청 크기 한도, 로그인·가입·비밀번호 변경·탈퇴·비밀번호 재설정 요청의 IP별 요청 제한, IP마다 동시에 처리하는 요청 수 제한, 응답하지 않는 backend를 503 JSON으로 바꾸기, `/healthz`다. 운영에서는 TLS 종단, 인증서 발급 확인, HTTPS 리다이렉트를 더한다. 경로와 Host 검사는 서블릿 필터가 맡는다. 같은 검사를 두 곳에 두면 어느 쪽이 막았는지 알기 어렵고 규칙이 어긋난다.
 
 - 요청 본문을 다 받은 뒤 backend에 연결한다. 천천히 올리는 연결이 요청 스레드를 쥐지 않는다.
 - `/api/`의 JSON은 압축한다. CSRF 토큰과 다른 회원의 연락처를 담는 응답은 압축하지 않는다. 압축한 크기로 내용을 추측하는 공격(BREACH)을 막는다.
-- 메모리와 연결 수를 잰 결과는 [엣지 프록시](perf/edge-proxy.md)에 있다.
+- 연결 수와 버퍼 크기를 고른 이유는 아래 [엣지](#엣지)에 있다.
 
 ## 계층별 보안 책임
 한 위협은 한 계층이 책임진다. 오류 코드의 응답 형식은 [API](API.md)에 있다.
@@ -74,7 +74,7 @@ nginx는 여덟 가지만 한다. 정적 파일, `/api/` 프록시, backend가 �
 - 전화번호와 관리자 인증 앱의 비밀값은 AES-256-GCM으로 암호화해 저장한다. 값에 키 버전을 적어 키를 바꿀 수 있다.
 - 로그인 실패는 정규화한 이메일과 IP의 짝마다 backend 메모리에서 센다. 회원 행을 잠그지 않아 없는 이메일이나 다른 IP의 대입이 회원의 로그인을 막지 못한다. backend를 다시 띄우면 센 횟수와 잠금이 사라진다.
 - 비밀번호가 바뀌면 `member.credential_version`을 1 올린다. 세션에 담은 값과 다르면 그 세션의 요청은 401이라, 다른 기기에 남은 세션이 끊긴다.
-- 비밀번호 해시는 트랜잭션 밖에서 동시에 두 개까지만 계산한다. 계산하는 동안 DB 커넥션과 행 잠금을 쥐지 않는다. 계산하는 사이 비밀번호가 바뀌었으면 409 CONFLICT_RETRY다. 잰 결과는 [로그인이 몰릴 때](perf/login-storm.md)에 있다.
+- 비밀번호 해시는 트랜잭션 밖에서 동시에 두 개까지만 계산한다. 계산하는 동안 DB 커넥션과 행 잠금을 쥐지 않는다. 계산하는 사이 비밀번호가 바뀌었으면 409 CONFLICT_RETRY다. 이유는 아래 [커넥션과 트랜잭션](#커넥션과-트랜잭션)에 있다.
 
 ### 접근 규칙
 URL 규칙은 역할만 본다. 데이터의 소유자는 Service가 확인한다.
@@ -133,7 +133,7 @@ sequenceDiagram
 | 이의 판정 | `attendance_dispute`와 지원을 조인한 일반 SELECT(바뀌지 않는 `schedule_id`, `application_id`, `job_post_id`, `poster_id`, `worker_id`) → `job_post` FOR UPDATE(`lockForUpdate`) → 구인자·작업자·처리 관리자 `member` FOR SHARE(합친 id 오름차순, `lockForShare(ids)`. `admin_id` FK 검사가 거는 S 잠금을 미리 잡는다) → 지원 FOR UPDATE → `work_schedule` FOR UPDATE → `attendance_dispute` FOR UPDATE, RECEIVED 확인 → (종료 조건) `SettlementService#createFor` | 두 관리자가 같은 이의를 동시에 판정하면 뒤 건은 RECEIVED가 아니라 INVALID_STATE |
 | 신고 처리 | `report` FOR UPDATE → RECEIVED 확인 → 신고자·피신고자 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`로 세 행을 합친 id 오름차순으로 한 행씩) → 상태 확인 → (승인) `member_block` INSERT → APPLIED 지원 취소("동시성"의 일괄 취소) | RECEIVED가 아니면 INVALID_STATE. 둘 중 하나라도 WITHDRAWN이면 차단 없이 승인(E-12). INSERT가 활성 차단 유니크(`UNIQUE (member_low_id, active_key)`)에 걸리면 같은 트랜잭션에서 기존 활성 차단을 `FOR SHARE`로 다시 읽어 `block_id`로 연결하고 이벤트는 내지 않는다. 유니크 위반 예외는 Service 안에서 잡고 `@Transactional` 경계 밖으로 던지지 않는다 |
 | 차단 해제 | `member_block` 일반 SELECT(바뀌지 않는 `member_low_id`, `member_high_id`) → 두 회원 `member` FOR UPDATE와 처리 관리자 `member` FOR SHARE(`lockMixed`로 합친 id 오름차순으로 한 행씩) → `member_block` FOR UPDATE → 활성 확인 | 이미 해제됐으면 INVALID_STATE |
-| 신고 접수 | 잠그기 전 일반 SELECT로 대상 `member` 존재와 본인·ADMIN 여부 확인(API "신고 접수 판정 순서" 2·3) → (`applicationId`를 지정했으면) `peekParties`: 지원과 공고를 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`, `poster_id`), (`jobPostId`를 지정했으면) `job_post` 일반 SELECT로 존재와 바뀌지 않는 `poster_id` 확인(`applicationId`가 없고 `poster_id`가 `targetId`이면 글 신고다. 이 값으로 아래 공고 잠금의 종류를 정한다), (`seekerPostId`를 지정했으면) `seeker_post` 일반 SELECT로 존재와 바뀌지 않는 `author_id` 확인(같은 순서 4·5. 대상 회원과 공고의 두 일반 SELECT는 report Mapper XML의 읽기 조인으로 행 존재와 바뀌지 않는 `member_type`·`poster_id`만 본다. `requireViewable`·`getProfile`은 쓰지 않는다. 오류 우선순위는 API "신고 접수 판정 순서" 4) → (공고가 정해졌으면) `job_post` FOR SHARE(`lockForShare`. 글 신고면 처음부터 FOR UPDATE인 `lockForUpdate`로 잠근다(E-33). FOR SHARE로 잠근 뒤 FOR UPDATE로 올리지 않는다(동시 신고끼리 교착한다). 그사이 공고가 삭제돼 404면 400 INVALID_INPUT(field jobPostId)로 바꾼다) → 신고자·대상 `member` FOR SHARE(id 오름차순) → (지정했으면) 지원 FOR SHARE(`getParties`) → (`seekerPostId`를 지정했으면) `seeker_post` FOR UPDATE(`lockForUpdate`, 임시 가림 판정을 직렬화한다) → 활성 `member_block` FOR SHARE(조회 가능 여부 판정, 제안 보내기와 같은 순서) → `report` INSERT → (글 신고면) REQUIREMENTS 6절 "글 신고 임시 가림 기준"의 조건을 채운 RECEIVED 글 신고 수를 세고(신고자 `member`와 완료 지원·공고는 일반 SELECT) 기준 이상이면 `blind`(이미 잡은 글 행의 UPDATE와 알림 INSERT뿐이라 새 잠금이 없다. 격리 수준이 READ COMMITTED라 먼저 커밋한 신고가 수에 들어간다). `seeker_post`는 `member` 뒤에 잠그므로 관리자 구직 글 내리기(관리자 `member` → `seeker_post`)와 순서가 어긋나지 않는다 | 대상 상태는 잠근 뒤 읽은 값으로 판단한다. 신고자가 잠근 뒤 ACTIVE가 아니면 409 INVALID_STATE(API "신고 접수 판정 순서"). 같은 신고자의 처리 전 중복은 `report`의 유니크 제약에서 DUPLICATE |
+| 신고 접수 | 잠그기 전 일반 SELECT로 대상 `member` 존재와 본인·ADMIN 여부 확인(API "신고 접수 판정 순서" 2·3) → (`applicationId`를 지정했으면) `peekParties`: 지원과 공고를 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`, `poster_id`), (`jobPostId`를 지정했으면) `job_post` 일반 SELECT로 존재와 바뀌지 않는 `poster_id` 확인(`applicationId`가 없고 `poster_id`가 `targetId`이면 글 신고다. 이 값으로 아래 공고 잠금의 종류를 정한다), (`seekerPostId`를 지정했으면) `seeker_post` 일반 SELECT로 존재와 바뀌지 않는 `member_id`(작성자) 확인(같은 순서 4·5. 대상 회원과 공고의 두 일반 SELECT는 report Mapper XML의 읽기 조인으로 행 존재와 바뀌지 않는 `member_type`·`poster_id`만 본다. `requireViewable`·`getProfile`은 쓰지 않는다. 오류 우선순위는 API "신고 접수 판정 순서" 4) → (공고가 정해졌으면) `job_post` FOR SHARE(`lockForShare`. 글 신고면 처음부터 FOR UPDATE인 `lockForUpdate`로 잠근다(E-33). FOR SHARE로 잠근 뒤 FOR UPDATE로 올리지 않는다(동시 신고끼리 교착한다). 그사이 공고가 삭제돼 404면 400 INVALID_INPUT(field jobPostId)로 바꾼다) → 신고자·대상 `member` FOR SHARE(id 오름차순) → (지정했으면) 지원 FOR SHARE(`getParties`) → (`seekerPostId`를 지정했으면) `seeker_post` FOR UPDATE(`lockForUpdate`, 임시 가림 판정을 직렬화한다) → 활성 `member_block` FOR SHARE(조회 가능 여부 판정, 제안 보내기와 같은 순서) → `report` INSERT → (글 신고면) REQUIREMENTS 6절 "글 신고 임시 가림 기준"의 조건을 채운 RECEIVED 글 신고 수를 세고(신고자 `member`와 완료 지원·공고는 일반 SELECT) 기준 이상이면 `blind`(이미 잡은 글 행의 UPDATE와 알림 INSERT뿐이라 새 잠금이 없다. 격리 수준이 READ COMMITTED라 먼저 커밋한 신고가 수에 들어간다). `seeker_post`는 `member` 뒤에 잠그므로 관리자 구직 글 내리기(관리자 `member` → `seeker_post`)와 순서가 어긋나지 않는다 | 대상 상태는 잠근 뒤 읽은 값으로 판단한다. 신고자가 잠근 뒤 ACTIVE가 아니면 409 INVALID_STATE(API "신고 접수 판정 순서"). 같은 신고자의 처리 전 중복은 `report`의 유니크 제약에서 DUPLICATE |
 | 임시 가림 다시 보이기 (관리자, 일 배치 RESTORE_BLINDED) | 글 행(`job_post` 또는 `seeker_post`) FOR UPDATE 하나만 잠근다. 일 배치는 대상 id를 일반 SELECT로 읽어 공고를 id 오름차순으로 모두 처리한 뒤 구직 글을 id 오름차순으로 처리한다. 알림 INSERT는 FK가 없어 부모 행을 잠그지 않는다 | 잠근 뒤 `blinded_at`과 `status`를 다시 확인한다. 조건이 아니면 관리자 요청은 409 INVALID_STATE, 일 배치는 건너뛴다 |
 | 평가 작성 | `peekParties`: 지원과 공고를 조인한 일반 SELECT(바뀌지 않는 `job_post_id`, `applicant_id`, `poster_id`) → 구인자·작업자 `member` FOR SHARE(id 오름차순) → 지원 FOR SHARE(`getParties`) → `review` INSERT | 중복은 `review`의 유니크 제약에서 DUPLICATE |
 | 등급 재산정 vs 등급 지정 | 재산정은 잠금 없이 실적을 센 뒤 등급이 바뀌는 회원만, 지정은 대상만 `member` FOR UPDATE → 상태와 `grade_locked_until` 다시 확인 | 지정이 먼저면 재산정은 잠금 뒤 `grade_locked_until`을 보고 예외 없이 건너뛴다(skip 아님, "배치" Step). 재산정이 먼저면 지정이 그 결과 위에 덮어쓴다 |
@@ -165,7 +165,7 @@ sequenceDiagram
 ## 일 배치
 Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순서로 돈다. 매일 00:10에 어제 날짜로 시작한다. 끝나지 않았으면 00:40, 01:40, 02:40에 다시 시도한다. 관리자가 지난 날짜로 직접 실행할 수도 있다.
 
-대상을 상태로 고르므로 같은 날짜로 다시 돌려도 결과가 중복되지 않는다. 등급은 대상 전체를 다시 계산하고 결과가 같다. 처리 시간을 잰 결과는 [배치 지연](perf/batch-latency.md)에 있다.
+대상을 상태로 고르므로 같은 날짜로 다시 돌려도 결과가 중복되지 않는다. 등급은 같은 날짜로 다시 돌리면 대상 전체를 다시 계산하고 결과가 같다. 묶음 크기와 잠금 방식을 고른 이유는 아래 [배치와 잠금](#배치와-잠금)에 있다.
 
 ### 실행
 - 일일 Job 하나가 `targetDate`를 파라미터로 받는다. 배치의 "지남"은 REQUIREMENTS 6절 날짜 규칙이다.
@@ -184,6 +184,8 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 - JobRepository는 MySQL의 `BATCH_*` 테이블을 JDBC로 쓴다.
 
 ### Step
+1~5번은 사슬 하나, 10~11번은 사슬 하나이고 나머지는 Step마다 사슬 하나다. Step이 실패하면 같은 사슬의 뒤 Step만 돌지 않고 다음 사슬은 돈다. Step이 UNKNOWN이면 Job을 바로 멈춘다.
+
 | 순서 | Step | 방식 | 내용 |
 |---|---|---|---|
 | 1 | `CLOSE_RECRUITING` 모집 마감 | Tasklet(공고 묶음마다 커밋) | 첫 작업일이 지난 OPEN 공고와, APPLIED 지원이나 OFFERED 제안이 남은 CLOSED 공고를 Step 시작 때 한 번 읽는다. 공고마다 처리할 행 수(공고 1 + APPLIED 지원 + OFFERED 제안)를 함께 세고, id 오름차순으로 담아 합이 `CLOSE_RECRUITING_CHUNK_ROWS`를 넘기 전에 묶음을 끊는다. 공고 하나는 나누지 않아 혼자 상한을 넘는 공고는 단독 묶음이다. 묶음 하나가 트랜잭션 하나다. 그 안에서 `JobService#closeExpired`, `ApplicationService#cancelAppliedOfStartedJobs`(E-14), `JobOfferService#cancelOfferedOfStartedJobs`(E-26)를 차례로 부른다. 그래서 커밋된 묶음의 공고에는 APPLIED 지원이나 OFFERED 제안이 남지 않는다. 하나가 실패하면 그 묶음만 롤백되고 Step이 FAILED다. 앞 묶음은 커밋된 채 남고, 같은 사슬의 2번은 돌지 않는다. 다시 실행하면 남은 건만 처리한다 |
@@ -193,7 +195,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 | 5 | `COMPLETE_POSTS` 공고 완료 (E-03) | Tasklet(공고 묶음마다 커밋) | 마지막 작업일이 지났고 ACCEPTED 지원이 없는 CLOSED 공고 id를 Step 시작 때 한 번 읽고 id 오름차순으로 묶음(`COMPLETE_POSTS_CHUNK_SIZE`)마다 `JobService#completeFinished`를 부른다. 묶음 하나가 트랜잭션 하나다. ACCEPTED 지원이 남은 공고는 잠그지 않는다. 잠근 뒤 상태, 날짜, ACCEPTED 0건을 다시 확인한다. `completed_at`에 처리 시각을 남긴다. 실패와 재실행은 1번과 같다 |
 | 6 | `GRADE` 등급 산정 | 청크 | 평소에는 지난 실행 뒤 실적이 바뀐 회원만 산정한다(증분). `GradeTargetPlanner`가 step을 시작할 때 대상을 정한다. 지난 실행은 기준일이 가장 늦은 지난 GRADE 실행이다. 지금 기준일이 그보다 앞서면 대상 없이 끝낸다. 지난 GRADE가 없거나 실패했거나 회원을 건너뛰었거나, 기준일이 지난 기준일과 같거나, 등급 정책이 바뀌었거나, 지난 기준일 뒤로 일요일이 지났으면 전체를 산정한다. 일요일 전체 산정은 증분 대상 밖에서 등급이 바뀐 회원 id를 WARN으로 남긴다. 전체 산정의 reader는 산정 대상 회원(REQUIREMENTS 3절 산정 기준)의 id를 `id > 마지막으로 읽은 id` 조건의 키셋 페이징으로 id 오름차순으로 읽는다. 페이지 크기는 청크 크기와 같은 500이다. reader는 `saveState=false`라 재시작하면 처음부터 다시 읽는다(재산정이 멱등이라 결과가 같다). writer는 step에서 등급 정책을 한 번 읽고, 청크마다 `GradeService#recalculateAll(memberIds, targetDate, policies)`를 부른다. 실적을 잠그지 않고 한 쿼리로 센 뒤, 계산한 등급이 현재와 다른 회원만 `WHERE id IN (...) ORDER BY id FOR UPDATE` 한 쿼리로 잠근다. 등급, 이력, 알림은 청크마다 모아 쓴다. 바뀌는 회원이 없는 청크는 `member`를 잠그지 않는다. 잠근 뒤 대상이 아니게 된 회원(`grade_locked_until`, 상태 변경)은 예외 없이 건너뛴 결과를 반환한다. 이것은 skip이 아니다. 청크 크기는 500이다. 한 청크가 `member` 여러 행을 FOR UPDATE로 잠그지만 id 오름차순으로만 잠그므로 잠금 순서 위반이 아니다. 잠금 예외가 나면 Spring Batch가 청크를 롤백하고 회원마다 새 트랜잭션으로 한 명씩 다시 처리한다. 다시 처리해도 잠금 예외가 난 회원만 건너뛴다 |
 | 7 | `STATS` 통계 집계 | Tasklet | `AdminStatsService#aggregate(targetDate)` |
-| 8 | `RESTORE_BLINDED` 임시 가림 복원 (E-33) | Tasklet | `JobService#restoreExpiredBlinds(targetDate)`, 이어서 `SeekerPostService#restoreExpiredBlinds(targetDate)`. 두 호출은 Tasklet Step 트랜잭션 하나에 참여한다. 앞 Step과 입력을 주고받지 않아 맨 뒤에 둔다. 대상은 `blinded_at`이 있고 HIDDEN이 아니며 검토 기한이 지난 글이라 다시 실행하면 남은 글만 처리한다 |
+| 8 | `RESTORE_BLINDED` 임시 가림 복원 (E-33) | Tasklet | `JobService#restoreExpiredBlinds(targetDate)`, 이어서 `SeekerPostService#restoreExpiredBlinds(targetDate)`. 두 호출은 Tasklet Step 트랜잭션 하나에 참여한다. 앞 Step과 입력을 주고받지 않아 혼자 사슬 하나다. 대상은 `blinded_at`이 있고 HIDDEN이 아니며 검토 기한이 지난 글이라 다시 실행하면 남은 글만 처리한다 |
 | 9 | `REMIND_WORK` 작업 전날 알림 (E-35) | Tasklet | `ApplicationService#remindWork(targetDate)`가 작업일이 `targetDate + 2일`이고 실행일(`todayKst()`)보다 뒤인 날짜를 고른 ACCEPTED 지원(공고 OPEN·CLOSED)의 작업자에게 `NotificationService#notifyEach`로 WORK_REMINDER를 만든다. 대상 조회가 이미 같은 `dedupe_key`의 알림이 있는 지원을 빼서 재실행이 멱등이다. 작업일이 실행일 이하이면(과거 targetDate의 수동 재실행) 만들지 않는다. 반환값은 만든 알림 수다 |
 | 10 | `COLLECT_WEATHER` 예보 수집 (E-37) | Tasklet | `WeatherService#collect(todayKst())`. 대상 격자를 모으고 격자마다 `ForecastClient#fetch`로 받아 `weather_forecast`에 업서트한다. 마지막에 어제 이전 예보 행을 지운다. `readCount`는 상한으로 자른 뒤의 대상 격자 수, `writeCount`는 저장에 성공한 격자(이미 같은 발표가 있어 건너뛴 격자 포함) 수다. Step은 트랜잭션 없이 돌고(`PROPAGATION_NOT_SUPPORTED`) 격자마다 바로 커밋된다. 호출 실패(`ForecastException`)는 격자 단위로 건너뛰고 Step은 COMPLETED다. 연속 5번 실패하면 남은 격자를 부르지 않는다. 재실행은 같은 발표를 가진 격자를 부르지 않고 업서트가 행을 늘리지 않아 멱등이다 |
 | 11 | `ALERT_WEATHER` 날씨 경보 (E-38) | Tasklet | `WeatherService#alert(todayKst())`. 저장된 예보로 작업일마다 판정하고 이유가 있으면 구인자와 수락된 작업자에게 `notifyEach`로 WEATHER_ALERT를 만든다. 반환값은 만든 알림 수다. 이미 같은 `dedupe_key`의 알림이 있는 회원은 대상 조회에서 빠져 재실행이 멱등이다 |
@@ -227,7 +229,7 @@ Spring Batch Job 하나가 처리할 날짜(`targetDate`)를 받아 아래 순�
 
 - 보내기 직전에 시도 횟수를 조건부 UPDATE로 늘린다. 성공한 쪽만 보내므로 서버가 여러 대여도 같은 시도를 두 번 보내지 않는다.
 - 일시 실패는 5번째 시도까지 다시 보낸다. 사라진 구독은 지운다.
-- 종료가 시작되면 보내던 알림까지만 처리한다. 잰 결과는 [푸시 보내기](perf/push-send.md)에 있다.
+- 종료가 시작되면 보내던 알림까지만 처리한다. 함께 보내는 수와 가져가는 방식을 고른 이유는 아래 [푸시](#푸시)에 있다.
 
 ## 설정값
 | 이름 | 값 | 적용 위치 |
@@ -306,3 +308,70 @@ GitHub Actions가 PR마다 아래를 돌린다.
 | 프론트 테스트, 형식, 타입 | Vitest, ESLint, Prettier, tsc |
 | E2E | Playwright. Compose로 띄운 전체 구성에서 돈다 |
 | 요구사항 추적 | 필수 요구사항마다 ID를 적은 테스트가 있는지 검사한다 |
+
+## Invariants & Rejected Alternatives
+지켜야 할 결정의 이유와 쓰지 않기로 한 대안이다. 수치는 로컬 컨테이너와 가상 머신에서 잰 값이다. 설정값 자체는 "설정값" 표에 있다.
+
+### 서버 구성
+- **backend는 한 대만 띄운다.** 실행 중 확인이 JVM 안의 `synchronized`라, 두 대면 실패한 배치의 재시작이 겹치고 새로 뜬 서버가 다른 서버의 실행을 FAILED로 바꾼다. 푸시 발송만 여러 대에서도 겹치지 않는다.
+- **1 GiB 인스턴스는 쓰지 않는다.** MySQL이 메모리 부족으로 뜨지 않는다. MySQL은 버퍼 풀 밖에서도 약 460 MB를 쓰므로 상한을 줄일 때 버퍼 풀만 보고 정하지 않는다.
+- **최대 힙은 상한의 30%다.** 메모리 부족은 힙이 아니라 사진 디코딩과 파일 버퍼 같은 힙 밖에서 났다. 40%에서는 연결 1,200개, 사진 올리기, 일 배치를 겹친 세 번 가운데 한 번 상한에 닿아 다시 떴다.
+- **요청 스레드는 50개, `jdk.nio.maxCachedBufferSize`는 128 KB다.** JDK는 파일을 읽고 쓴 크기의 버퍼를 스레드마다 힙 밖에 남긴다. 기본값(200개, 제한 없음)은 사진 크기의 버퍼가 쌓여 강제 종료됐다.
+- **`MALLOC_ARENA_MAX=2`와 `MALLOC_MMAP_THRESHOLD_=131072`를 지우지 않는다.** glibc가 사진을 풀 때 쓴 큰 메모리를 돌려주지 않고 쥐어 최대 사용량이 늘어난다.
+
+### 엣지
+- **backend로 가는 연결은 100개다.** 1,000개는 한계를 넘은 부하에서 성공한 요청의 p50이 약 1~2초로 늘었고(100개는 약 0.15초), 64개는 버틸 수 있는 초당 280건에서도 거절했다.
+- **쉬는 연결은 nginx가 30초에 먼저 닫는다.** Tomcat(60초)이 먼저 닫으면 그 순간의 POST는 nginx가 다시 보내지 않아 503이 된다.
+- **`upstream`의 `resolve`를 빼지 않는다.** 빼면 backend 컨테이너를 다시 만들어 IP가 바뀔 때 요청이 실패한다.
+- **작업 프로세스마다 연결은 512개다.** 768개는 메모리 105 MB를 써서 응답 버퍼의 자리가 모자란다. 알려진 한계: IP 여러 개가 1,024개를 모두 채우면 멈출 때까지 새 접속이 안 된다.
+- **송신 버퍼는 평문 64k, TLS 128k다.** 기본값은 응답을 읽지 않는 연결이 쌓이면 메모리 부족으로 종료된다. TLS는 버퍼를 줄이면 nginx 안에 쌓이므로 64k 대신 128k와 nginx 버퍼 축소를 함께 쓴다. 대가로 왕복 200 ms에서 5 MB를 받는 시간이 약 두 배다.
+- 기각: 프록시 임시 파일 끄기. 읽지 않은 응답이 backend 쪽 소켓에 쌓이고 느린 클라이언트가 backend 연결을 오래 쥔다.
+- 기각: HTTP/2. 연결 하나로 여러 요청을 보내 IP마다 연결 100개 제한이 요청을 묶지 못한다. 켜려면 메모리를 다시 잰다.
+- 기각: gzip 수준 9. 공고 100건에서 크기는 9% 줄고 CPU는 2.3배 든다. 수준 5를 쓴다.
+- **전화번호, 현장 확인 코드, CSRF 토큰, 임시 비밀번호를 담는 응답은 압축하지 않는다.** 지원자 목록의 압축 크기로 전화번호가 맞는지 구분됐다(BREACH). 이런 응답을 더하면 압축하지 않는 경로에도 더한다.
+
+### 커넥션과 트랜잭션
+- **오래 걸리는 계산은 트랜잭션 밖에서 한다.** 비밀번호 해시, 썸네일, 엑셀 파일이 해당한다. 안에서 하면 커넥션 10개를 모두 쥐어 무관한 요청까지 5초를 기다리다 503이 된다.
+- **커넥션 대기(5초)는 잠금 대기(3초)보다 길게 둔다.** 잠금 대기의 기본값 50초에서는 배치가 잠긴 회원을 기다리는 동안 같은 묶음의 다른 회원 요청도 50초를 기다렸다.
+- 기각: 커넥션 풀 30개. 공고 목록은 풀리지만 잠금을 기다리는 지원 요청은 그대로다. 잠금 시간을 줄이는 쪽을 골랐다.
+- **autocommit, 격리 수준, 읽기 전용을 SQL로 바꾸지 않는다.** `useLocalSessionState=true`라 드라이버가 서버에 묻지 않고 기억한 값을 쓴다. 커밋을 생략할 수 있는 `useLocalTransactionState`는 켜지 않는다.
+- **엑셀은 접근 기록을 커밋한 뒤 파일을 만든다.** 파일을 만들다 실패해도 기록은 남는다. 기록 저장이 실패하면 파일을 주지 않는다.
+- **비밀번호 해시는 동시에 2개다.** 1개는 공고 목록이 빨라지지 않고 로그인만 절반으로 느려진다. 기다리는 자리(20개)를 넘으면 503으로 거절한다.
+
+### 배치와 잠금
+- **배치는 작은 묶음마다 커밋한다.** 한 트랜잭션으로 돌리면 잠금을 기다리는 지원 요청이 커넥션을 모두 쥐어 무관한 공고 목록도 멈춘다. 기준은 사용자 요청의 최대 대기 200 ms다.
+- **모집 마감은 공고 수가 아니라 처리할 행 200개로 끊는다.** 공고 50건씩은 지원이 몰리면 최대 599 ms를 기다리게 했다. 400행은 기준 안이지만 여유가 적고 600행은 기준을 넘는다.
+- **응답 기한 취소는 50건씩이고 잠긴 공고는 건너뛴다(`SKIP LOCKED`).** 20건은 커밋이 2.5배이고 100건은 여유가 적다. 건너뛴 지원은 하루 늦게 취소된다.
+- **등급 산정은 500명씩이다.** 100명은 DB 왕복이 약 5배이고, 1,000명은 한 명이 잠겨 있을 때 더 느리다. 대가로 잠긴 회원이 있으면 같은 묶음의 회원 요청이 최대 3초 기다린다.
+- **등급은 증분으로 산정하고 일요일이 지나면 전체를 다시 맞춘다.** 지난 실행을 믿을 수 없을 때도 전체를 산정한다. 실적은 잠금 없이 세고 등급이 바뀌는 회원만 잠근다.
+- 기각: 구인자 직전 취소를 저장하는 컬럼. 커버링 인덱스보다 약 20%만 빠르고 취소 경로마다 값을 채워야 한다.
+- **여러 행을 id로 잠그거나 바꾸는 문장의 `FORCE INDEX (PRIMARY)`를 빼지 않는다.** 빼면 `IN` 목록이 표의 30~40%를 넘을 때 전체를 훑어 무관한 행의 잠금까지 기다린다. 히스토그램과 표본 확대로는 풀리지 않았다.
+- **id 목록을 수만 개로 늘리지 않는다.** 15만 행에서 id 4만 개를 넘기면 `FORCE INDEX (PRIMARY)`가 있어도 전체를 훑는다. 3만 개는 괜찮았다.
+- **공고 취소·내리기는 `idx_job_application_job_post`로 지원을 잠근다.** 속도가 아니라 잠금 순서 때문이다. 상태가 든 인덱스로 읽으면 상태를 바꾸는 배치와 교착한다.
+- **`idx_job_application_job_post`는 다른 인덱스와 앞 열이 겹쳐도 지우지 않는다.** 지우면 FK가 상태가 든 인덱스로 옮겨 가, 지원 취소가 공고를 잠그고 탈퇴와 수락이 교착한다. 다시 더해도 돌아오지 않고, 상태가 든 두 인덱스까지 다시 만들어야 한다.
+- **알림은 500건씩 묶어 넣고 키가 충돌할 때만 기존 키를 찾는다.** 묶음마다 미리 찾는 안은 더 느려 기각했다.
+
+### 조회와 인덱스
+- **검색어는 `LIKE`로 찾는다.** 기각: FULLTEXT(ngram). 드문 낱말만 빠르고 흔한 낱말은 더 느리며, 1자·영문·기호는 찾지 못한다.
+- **조건이 있는 검색은 정렬 순서로 20,000건까지만 살피고 커서로 잇는다.** 맞는 글이 적으면 OPEN 글을 끝까지 읽기 때문이다. 30,000건은 공고 100만 건의 일당순이 317 ms(20,000건은 230 ms)라 기각했다. 대가로 빈 쪽에 커서만 올 수 있다.
+- **기준 위치가 있으면 살피는 범위를 두지 않고 위치 인덱스로 읽는다.** 20,000건 상한을 두면 반경 10 km에서 한 쪽도 채우지 못했다. 가까운 공고는 정렬 순서로 흩어져 있다.
+- **기준 위치 없는 조건 검색은 정렬 인덱스로 고정한다.** 지역·일당 인덱스까지 넓히는 안은 기각했다. 두 인덱스는 살필 끝으로 범위를 좁히지 못해 상한을 넘겨 읽을 수 있다. 구직 글의 지역 인덱스는 `created_at`이 있어 후보에 둔다.
+- **목록은 한 쪽의 글을 먼저 고른 뒤 코드 이름과 회원 통계를 붙인다.** 한 문장으로 조인하면 버릴 후보의 통계까지 세는 계획이 나온다.
+- 기각: 지역과 정렬 조합마다 인덱스 더하기. 공고 등록과 상태 변경마다 고칠 항목이 늘고, 줄어드는 정렬은 약 2 ms다.
+- 기각: `job_application (applied_at)` 인덱스. 일별 통계 16.5 ms를 줄이지만, 한 공고에 지원이 2,000건쯤 몰리면 지원자 목록이 이 인덱스를 훑는다. 5,000건에서 3 ms가 95 ms가 됐다.
+- 기각: 일별 통계 쿼리에 지원 상태를 모두 나열하기. 빠르지만 새 상태를 빠뜨리면 통계가 조용히 틀린다.
+- 기각: 회원 통계 테이블. 리뷰 1만 건인 회원도 200 ms 아래이고, 리뷰 작성과 완료 처리의 회원 잠금과 대조 배치가 생긴다. 한 회원의 리뷰가 5,000건을 넘으면 공고 목록은 회원마다 한 번만 세기, 다른 목록은 `rating`을 담은 인덱스로 교체하기를 먼저 본다.
+- 기각: 날짜가 지난 구직 글을 배치로 닫기. 최신순 인덱스에 `last_available_date`가 있어 표를 읽지 않고 거른다.
+- **거리순 목록과 위치 조건 건수는 위치·지역 인덱스 가운데서 고르게 한다.** 위치만 강제하면 지역 하나나 좁은 일당 조건에서 느려진다. 일당 인덱스는 최소 일당 조건이 있을 때만 넣는다. 조건 없이 넣으면 OPEN 공고를 모두 읽는다.
+- **조건이 없는 건수는 인덱스와 조인 순서를 고정한다.** 맡기면 회원 수와 통계에 따라 계획이 바뀐다. 조건이 있는 건수에 같은 인덱스를 강제하면 지역 건수가 4 ms에서 40 ms가 된다.
+
+### 사진
+- **동시에 처리하는 업로드는 전체 20건, 회원마다 2건이다.** 10건은 동시 20건에서도 거절하고, 50건은 썸네일 없이 저장되는 사진이 생기며 메모리를 약 450 MB 더 쓴다. 회원 상한이 없으면 한 명이 전체를 채운다.
+- **썸네일은 동시에 2개까지 만들고 화소, 변, 스캔 수에 한도를 둔다.** 작은 파일도 디코딩에 메모리와 시간을 많이 쓰게 조작할 수 있다. 한도를 넘으면 썸네일 없이 원본을 보낸다.
+- **썸네일은 브라우저가 5분 동안 다시 묻지 않는다.** 대가로 가려진 공고의 썸네일이 이미 본 사람에게 5분까지 남는다. 원본은 매번 권한을 확인한다.
+- **`-XX:+ExitOnOutOfMemoryError`를 지우지 않는다.** 없으면 메모리 부족 뒤 서버가 떠 있는 채로 응답하지 않는다. 대가로 세션이 사라져 모든 회원이 다시 로그인한다.
+
+### 푸시
+- **함께 보내는 수는 8건이다.** 16건은 두 배 빠르지만 커넥션 풀 10개를 모두 써 사용자 요청이 커넥션을 기다린다.
+- **보내기 직전에 한 건씩 조건부 UPDATE로 가져간다.** 기각: `SKIP LOCKED`로 10건씩 가져가기. 약 10% 빠르지만 앞 건을 기다리는 시간이 재시도 간격 1분을 넘으면 다른 서버가 같은 행을 다시 가져간다.
+- 기각: 비동기 발송. 지금 물량에는 필요 없고 종료와 연속 실패 처리가 복잡해진다. 한 번에 보낼 알림이 3만 건을 넘으면 먼저 볼 안이다.
