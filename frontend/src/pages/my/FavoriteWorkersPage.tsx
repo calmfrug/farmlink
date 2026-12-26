@@ -1,8 +1,5 @@
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { Link } from '@astryxdesign/core/Link';
-import { TableRow } from '@astryxdesign/core/Table';
-import { Text } from '@astryxdesign/core/Text';
-import { useMediaQuery } from '@astryxdesign/core/hooks';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
@@ -12,93 +9,31 @@ import {
   type FavoriteWorker,
 } from '../../api/hooks/useFavoriteWorkers';
 import type { QueryValues } from '../../api/paths';
-import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
 import { EmptyState } from '../../components/EmptyState';
 import { GradeToken } from '../../components/GradeToken';
 import { ListBusy } from '../../components/ListBusy';
-import { MobileList, MobileListItem } from '../../components/MobileList';
 import { Modal } from '../../components/Modal';
 import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
-import { Table, Td } from '../../components/Table';
+import { QueryArea } from '../../components/QueryArea';
+import { Row, RowList } from '../../components/RowList';
 import { OfferModal } from '../../components/seeker/OfferModal';
-import { formatRating, ratingDetail } from '../../lib/format';
+import { formatPastDay } from '../../lib/date';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { usePageChange } from '../../lib/usePageChange';
+import { PersonName, personNotesOf } from './personRow';
 
 const SCHEMA: ListSchema<'/api/favorite-workers'> = { fields: {} };
 
-const COLUMNS = [
-  '이름',
-  '등급',
-  '평점',
-  { label: '완료', align: 'end' },
-  { label: '노쇼', align: 'end' },
-  { label: '함께 일한 횟수', align: 'end' },
-  '마지막으로 일한 날',
-  '상태',
-  '관리',
-] as const;
-
 type OfferWorker = { workerId: number; workerName: string };
 
-function statusText(status: FavoriteWorker['workerStatus']): string | null {
-  if (status === 'SUSPENDED') {
-    return '정지';
-  }
-  if (status === 'WITHDRAWN') {
-    return '탈퇴';
-  }
-  return null;
-}
-
-function WorkerName({ item, weight }: { item: FavoriteWorker; weight?: 'bold' }) {
-  if (item.workerStatus === 'WITHDRAWN') {
-    return <Text weight={weight}>{item.worker.name}</Text>;
-  }
-  return (
-    <Link
-      href={`/members/${item.worker.id}`}
-      color={weight === 'bold' ? 'primary' : undefined}
-      weight={weight}
-    >
-      {item.worker.name}
-    </Link>
-  );
-}
-
-function WorkerActions({
-  item,
-  onOffer,
-  onRemove,
-}: {
-  item: FavoriteWorker;
-  onOffer: (worker: OfferWorker) => void;
-  onRemove: (item: FavoriteWorker) => void;
-}) {
-  return (
-    <>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={!item.offerable}
-        onClick={() => onOffer({ workerId: item.worker.id, workerName: item.worker.name })}
-      >
-        일 제안 보내기
-      </Button>
-      {!item.offerable && (
-        <Text type="body" size="sm" color="secondary">
-          지금은 제안할 수 없어요.
-        </Text>
-      )}
-      <Button variant="outline" size="sm" onClick={() => onRemove(item)}>
-        빼기
-      </Button>
-    </>
-  );
-}
+const BLOCKED_REASON: Readonly<Record<FavoriteWorker['workerStatus'], string>> = {
+  ACTIVE: '',
+  SUSPENDED: ' (정지)',
+  WITHDRAWN: ' (탈퇴)',
+};
 
 function RemoveModal({ item, onClose }: { item: FavoriteWorker; onClose: () => void }) {
   const remove = useRemoveFavoriteWorker();
@@ -128,63 +63,49 @@ function FavoriteWorkerRow({
   onOffer: (worker: OfferWorker) => void;
   onRemove: (item: FavoriteWorker) => void;
 }) {
-  const status = statusText(item.workerStatus);
+  const { worker, workerStatus, offerable } = item;
+  const blockedId = `favorite-blocked-${worker.id}`;
   return (
-    <TableRow>
-      <Td>
-        <WorkerName item={item} />
-      </Td>
-      <Td>
-        <GradeToken code={item.worker.gradeCode} />
-      </Td>
-      <Td numeric>{formatRating(item.worker.avgRating)}</Td>
-      <Td align="end">{item.worker.completedCount}</Td>
-      <Td align="end">{item.worker.noShowCount90d}</Td>
-      <Td align="end">{`${item.togetherCount}회`}</Td>
-      <Td>{item.lastWorkedOn}</Td>
-      <Td>{status}</Td>
-      <Td>
-        <HStack gap={2} align="center" wrap="wrap">
-          <WorkerActions item={item} onOffer={onOffer} onRemove={onRemove} />
-        </HStack>
-      </Td>
-    </TableRow>
-  );
-}
-
-function FavoriteWorkerItem({
-  item,
-  onOffer,
-  onRemove,
-}: {
-  item: FavoriteWorker;
-  onOffer: (worker: OfferWorker) => void;
-  onRemove: (item: FavoriteWorker) => void;
-}) {
-  const status = statusText(item.workerStatus);
-  return (
-    <MobileListItem
-      title={
-        <>
-          <WorkerName item={item} weight="bold" />
-          <GradeToken code={item.worker.gradeCode} />
-        </>
+    <Row
+      start={
+        <p className="together">
+          <VisuallyHidden>함께 일한 횟수 </VisuallyHidden>
+          <strong>{item.togetherCount}</strong>회
+        </p>
       }
-      status={
-        status === null ? undefined : (
-          <Text type="body" size="sm">
-            {status}
-          </Text>
+      title={
+        workerStatus === 'WITHDRAWN' ? (
+          <>
+            {worker.name} <GradeToken code={worker.gradeCode} />
+          </>
+        ) : (
+          <PersonName person={worker} />
         )
       }
-      details={[
-        ratingDetail(item.worker.avgRating),
-        `완료 ${item.worker.completedCount}`,
-        `노쇼 ${item.worker.noShowCount90d}`,
-        `함께 일한 횟수 ${item.togetherCount}회`,
-        `마지막으로 일한 날 ${item.lastWorkedOn}`,
+      note={[
+        ...personNotesOf(worker),
+        `마지막으로 ${formatPastDay(item.lastWorkedOn)}에 함께 일함`,
       ]}
-      actions={<WorkerActions item={item} onOffer={onOffer} onRemove={onRemove} />}
+      detail={
+        !offerable && (
+          <p id={blockedId}>{`지금은 제안할 수 없어요.${BLOCKED_REASON[workerStatus]}`}</p>
+        )
+      }
+      end={
+        <>
+          <Button variant="ghost" size="lg" onClick={() => onRemove(item)}>
+            빼기
+          </Button>
+          <Button
+            size="lg"
+            disabled={!offerable}
+            aria-describedby={offerable ? undefined : blockedId}
+            onClick={() => onOffer({ workerId: worker.id, workerName: worker.name })}
+          >
+            일 제안 보내기
+          </Button>
+        </>
+      }
     />
   );
 }
@@ -203,7 +124,6 @@ function FavoriteWorkerList({
   onRemove: (item: FavoriteWorker) => void;
 }) {
   const workers = useFavoriteWorkers(params);
-  const narrow = useMediaQuery('(max-width: 820px)');
   return (
     <QueryArea query={workers} rows={4}>
       {(data) => {
@@ -215,29 +135,16 @@ function FavoriteWorkerList({
         return (
           <ListBusy busy={workers.isPlaceholderData}>
             <VStack gap={4}>
-              {narrow ? (
-                <MobileList label="다시 부르기">
-                  {data.content.map((item) => (
-                    <FavoriteWorkerItem
-                      key={item.worker.id}
-                      item={item}
-                      onOffer={onOffer}
-                      onRemove={onRemove}
-                    />
-                  ))}
-                </MobileList>
-              ) : (
-                <Table columns={COLUMNS}>
-                  {data.content.map((item) => (
-                    <FavoriteWorkerRow
-                      key={item.worker.id}
-                      item={item}
-                      onOffer={onOffer}
-                      onRemove={onRemove}
-                    />
-                  ))}
-                </Table>
-              )}
+              <RowList label="다시 부르기">
+                {data.content.map((item) => (
+                  <FavoriteWorkerRow
+                    key={item.worker.id}
+                    item={item}
+                    onOffer={onOffer}
+                    onRemove={onRemove}
+                  />
+                ))}
+              </RowList>
               <HStack justify="center">
                 <Pagination page={page} totalPages={data.totalPages} onChange={onPage} />
               </HStack>

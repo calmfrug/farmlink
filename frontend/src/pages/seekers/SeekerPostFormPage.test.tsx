@@ -50,6 +50,7 @@ const DETAIL = {
 } satisfies components['schemas']['SeekerPostDetail'];
 
 const WAGE_MESSAGE = '희망 일당은 10,000~1,000,000원 사이에서 1,000원 단위로 입력해 주세요.';
+const HOURLY_WAGE_MESSAGE = '희망 시급은 5,000~100,000원 사이에서 10원 단위로 입력해 주세요.';
 const INTRO_MESSAGE = '소개는 1,000자 이하로 입력해 주세요.';
 const DUPLICATE_MESSAGE = '이미 진행 중인 구직 글이 있어요.';
 
@@ -113,7 +114,7 @@ async function choose(user: UserEvent, field: string | RegExp, option: string): 
 async function fillRequired(user: UserEvent): Promise<void> {
   await user.type(screen.getByLabelText('제목'), '주말 사과 수확 가능합니다');
   await choose(user, '지역', '경북');
-  await user.type(screen.getByLabelText('희망 일당'), '120000');
+  await user.type(screen.getByLabelText('희망 일당(원)'), '120000');
   await user.click(dateButton('2026-12-15'));
   await user.click(dateButton('2026-12-17'));
 }
@@ -142,7 +143,7 @@ describe('구직 글 세션 만료', () => {
 
     expect(screen.getByLabelText('제목')).toHaveValue('주말 사과 수확 가능합니다');
     expect(screen.getByRole('combobox', { name: '지역' })).toHaveTextContent('경북');
-    expect(screen.getByLabelText('희망 일당')).toHaveValue('120000');
+    expect(screen.getByLabelText('희망 일당(원)')).toHaveValue('120,000');
     expect(screen.getByText('고른 날짜 2일')).toBeVisible();
     expect(screen.getByText('로그아웃되기 전에 쓰던 내용을 불러왔어요.')).toBeVisible();
   });
@@ -195,9 +196,40 @@ describe('구직 글 쓰기 /seekers/new', () => {
     expect(sentOf(fetchMock, 'POST')[0]?.body).toEqual({
       title: '주말 사과 수확 가능합니다',
       regionCode: '47',
+      desiredWageType: 'DAILY',
       desiredWage: 120000,
       availableDates: ['2026-12-15', '2026-12-17'],
     });
+  });
+
+  it('[SEK-01] Given 희망 시급 12,000원, When 구직 글 등록, Then 요청에 HOURLY와 12000이 있다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter();
+    await loaded();
+
+    await fillRequired(user);
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    expect(screen.getByLabelText('희망 시급(원)')).toHaveValue('');
+    await user.type(screen.getByLabelText('희망 시급(원)'), '12000');
+    await user.click(screen.getByRole('button', { name: '올리기' }));
+
+    await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
+    expect(sentOf(fetchMock, 'POST')[0]?.body).toMatchObject({
+      desiredWageType: 'HOURLY',
+      desiredWage: 12000,
+    });
+  });
+
+  it('[SEK-01] Given 희망 시급 12,055원, When blur, Then 시급 문구가 그 필드 아래에 보인다', async () => {
+    const user = userEvent.setup();
+    enter();
+    await loaded();
+
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await user.type(screen.getByLabelText('희망 시급(원)'), '12055');
+    await user.tab();
+
+    expect(screen.getByLabelText('희망 시급(원)')).toHaveAccessibleDescription(HOURLY_WAGE_MESSAGE);
   });
 
   it.each(['150,000', ' 150 000 '])(
@@ -208,8 +240,8 @@ describe('구직 글 쓰기 /seekers/new', () => {
       await loaded();
 
       await fillRequired(user);
-      await user.clear(screen.getByLabelText('희망 일당'));
-      await user.type(screen.getByLabelText('희망 일당'), wage);
+      await user.clear(screen.getByLabelText('희망 일당(원)'));
+      await user.type(screen.getByLabelText('희망 일당(원)'), wage);
       await user.click(screen.getByRole('button', { name: '올리기' }));
 
       await waitFor(() => expect(sentOf(fetchMock, 'POST')).toHaveLength(1));
@@ -249,7 +281,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     enter();
     await loaded();
 
-    await user.type(screen.getByLabelText('희망 일당'), '10500');
+    await user.type(screen.getByLabelText('희망 일당(원)'), '10500');
     await user.tab();
     await user.click(screen.getByLabelText(/^소개(\(선택\))?$/));
     fireEvent.change(screen.getByLabelText(/^소개(\(선택\))?$/), {
@@ -257,7 +289,7 @@ describe('구직 글 쓰기 /seekers/new', () => {
     });
     await user.tab();
 
-    expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription(WAGE_MESSAGE);
+    expect(screen.getByLabelText('희망 일당(원)')).toHaveAccessibleDescription(WAGE_MESSAGE);
     expect(screen.getByLabelText(/^소개(\(선택\))?$/)).toHaveAccessibleDescription(INTRO_MESSAGE);
   });
 
@@ -325,6 +357,23 @@ describe('구직 글 수정 /seekers/:id/edit', () => {
     expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
     expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({
       availableDates: ['2026-12-15', '2026-12-20'],
+    });
+  });
+
+  it('[SEK-01] Given 희망 일당 글, When 시급으로 바꾸고 저장, Then PATCH에 방식과 금액이 함께 있다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers/7/edit');
+    await loaded();
+    expect(screen.getByLabelText('희망 일당(원)')).toHaveValue('120,000');
+
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await user.type(screen.getByLabelText('희망 시급(원)'), '12000');
+    await user.click(screen.getByRole('button', { name: '저장' }));
+
+    expect(await screen.findByText('구직 글을 고쳤어요')).toBeVisible();
+    expect(sentOf(fetchMock, 'PATCH')[0]?.body).toEqual({
+      desiredWageType: 'HOURLY',
+      desiredWage: 12000,
     });
   });
 

@@ -15,6 +15,14 @@ export function useMyJobs(params: QueryValues<'/api/jobs/mine'>) {
   });
 }
 
+export function useMyOpenDates(enabled: boolean) {
+  return useListQuery({
+    queryKey: ['jobs', 'mine', 'openDates'],
+    queryFn: ({ signal }) => api('GET', '/api/jobs/mine/open-dates', { signal }),
+    enabled,
+  });
+}
+
 const DELETE_KEYS: readonly QueryKey[] = [
   ['jobs', 'mine'],
   ['jobs', 'search'],

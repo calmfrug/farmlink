@@ -17,11 +17,11 @@ import { JOB_STATUS } from '../../lib/labels';
 import { JobWeather } from './JobWeather';
 import { Lines } from '../../components/Lines';
 
-export function Panel({ label, children }: { label: string; children: ReactNode }) {
+function Panel({ label, children }: { label: string; children: ReactNode }) {
   return <PagePanel label={label}>{children}</PagePanel>;
 }
 
-export function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
+function Facts({ rows }: { rows: readonly (readonly [label: string, value: ReactNode])[] }) {
   return (
     <MetadataList label={{ width: 96 }}>
       {rows.map(([label, value]) => (

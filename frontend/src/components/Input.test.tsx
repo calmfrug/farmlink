@@ -25,12 +25,6 @@ describe('Input', () => {
     expect(screen.getByLabelText('검색어')).toHaveValue('가나다');
   });
 
-  it('(ID 없음) Given 오류와 suffix, When 렌더, Then suffix가 계속 보인다', () => {
-    render(<Input label="희망 일당" suffix="원 이하" error="숫자만 입력하세요." />);
-
-    expect(screen.getByText('원 이하')).toBeVisible();
-  });
-
   it('(ID 없음) Given type=date와 min, When 날짜 입력, Then onChange가 ISO 값을 받는다', async () => {
     const onChange = vi.fn();
     render(<Input label="시작일" type="date" min="2026-05-10" value="" onChange={onChange} />);

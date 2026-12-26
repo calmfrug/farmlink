@@ -1,0 +1,306 @@
+@layer farmlink-reset {
+  .seeker-filters fieldset,
+  .member-summary :is(p, strong),
+  .offer-jobs p {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.seeker-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 1rem;
+  align-items: end;
+}
+
+.seeker-filters > :not(.seeker-keyword, .filter-row) {
+  grid-column: 1 / -1;
+}
+
+.seeker-keyword {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  align-items: end;
+}
+
+.seeker-filters > .filter-row {
+  align-items: center;
+  min-height: 3.25rem;
+}
+
+.seeker-conditions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.25rem 1rem;
+  align-items: start;
+}
+
+.seeker-conditions[hidden] {
+  display: none;
+}
+
+.open-dates {
+  padding: 1rem 1.25rem;
+  border-radius: var(--round-control);
+  background: var(--soft);
+}
+
+.open-dates > div {
+  align-items: flex-start;
+}
+
+.open-dates .astryx-checkbox-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.open-dates .astryx-checkbox-label + span {
+  font-size: var(--text-note);
+}
+
+.row-note:has(> span > .seeker-name) {
+  align-items: center;
+}
+
+.seeker-name {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.row-end .matched-dates {
+  flex-basis: 100%;
+  color: var(--green);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card > .card-section {
+  margin-top: 2.25rem;
+}
+
+.columns .row-note,
+.seeker-card .sub {
+  color: var(--sub);
+}
+
+.available-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.day-past .day-mark b {
+  color: var(--sub);
+  font-weight: 500;
+}
+
+.card > .quiet {
+  margin-top: 1.5rem;
+}
+
+.seeker-card h2 a {
+  color: inherit;
+  text-underline-offset: 0.25rem;
+}
+
+.seeker-card dl {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-block: 1.25rem;
+}
+
+.seeker-card dt {
+  grid-row: 2;
+  color: var(--sub);
+  font-size: var(--text-note);
+}
+
+.seeker-card dd {
+  grid-row: 1;
+  font-size: var(--text-price);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+}
+
+.seeker-card :is(dt, dd):nth-of-type(1) {
+  grid-column: 1;
+}
+
+.seeker-card :is(dt, dd):nth-of-type(2) {
+  grid-column: 2;
+}
+
+.seeker-card :is(dt, dd):nth-of-type(3) {
+  grid-column: 3;
+}
+
+.seeker-card .sub {
+  margin-top: 1rem;
+  font-size: var(--text-note);
+}
+
+.row:has(> .together) {
+  grid-template-columns: 4rem minmax(0, 1fr) auto;
+}
+
+.row .together {
+  text-align: center;
+  white-space: nowrap;
+  font-size: var(--text-sm);
+}
+
+.together strong {
+  color: var(--green);
+  font-size: var(--text-pay);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-end:has(> .post-tags) {
+  display: grid;
+  grid-template-columns: 6rem 5rem 5rem;
+}
+
+.row-end:has(> .post-tags) :is(.button-link, .astryx-button) {
+  position: relative;
+  z-index: 1;
+}
+
+.post-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.member-summary {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.member-rating {
+  display: flex;
+  gap: 0.375rem;
+  align-items: center;
+}
+
+.member-rating strong {
+  font-size: var(--text-landing);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+:is(.member-rating, .stars) svg {
+  fill: var(--star);
+  color: var(--star);
+}
+
+.member-summary b {
+  margin-right: 0.25rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.stars {
+  display: flex;
+  gap: 0.125rem;
+  align-items: center;
+}
+
+.stars strong {
+  margin-left: 0.375rem;
+}
+
+.reviews li {
+  display: grid;
+  gap: 0.25rem;
+  padding-block: 1.25rem;
+}
+
+.reviews li:first-child {
+  padding-top: 0;
+}
+
+.reviews li:last-child {
+  padding-bottom: 0;
+}
+
+.reviews li + li {
+  border-top: 1px solid var(--line);
+}
+
+.reviews .sub {
+  color: var(--sub);
+  font-size: var(--text-note);
+}
+
+.offer-jobs .astryx-radio-list-item {
+  align-items: start;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  background: none;
+}
+
+.offer-jobs .astryx-radio-list-item > :last-child {
+  font-weight: 600;
+}
+
+.offer-jobs p {
+  color: var(--sub);
+  font-weight: 400;
+}
+
+@media (max-width: 1120px) {
+  .seeker-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 820px) {
+  .seeker-conditions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 599px) {
+  .seeker-conditions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .row:has(> .together) {
+    grid-template-columns: 3rem minmax(0, 1fr);
+    column-gap: 0.75rem;
+  }
+
+  .row:has(> .together) > .row-end {
+    grid-column: 2;
+  }
+
+  .row-end:has(> .post-tags) {
+    display: flex;
+  }
+
+  .post-tags {
+    margin-right: auto;
+  }
+}
+
+@media (max-width: 360px) {
+  .row:has(> .together) > .row-end {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+  }
+
+  .post-tags {
+    flex-basis: 100%;
+  }
+
+  .work-days .astryx-list-item * {
+    white-space: normal;
+  }
+}

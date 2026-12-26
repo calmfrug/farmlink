@@ -2,7 +2,6 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppRoutes } from '../../routes/AppRoutes';
-import { stubScreen } from '../../testing/media';
 import {
   hasQuery,
   json,
@@ -174,21 +173,11 @@ function listGets(fetchMock: ReturnType<typeof enter>['fetchMock']): number {
 }
 
 async function row(name: string): Promise<HTMLElement> {
-  const cell = await screen.findByText(name);
-  const tableRow = cell.closest('tr');
-  if (tableRow === null) {
+  const item = (await screen.findByRole('heading', { name: new RegExp(`^${name}`) })).closest('li');
+  if (item === null) {
     throw new Error(`${name} 행이 없습니다.`);
   }
-  return tableRow;
-}
-
-async function item(name: string): Promise<HTMLElement> {
-  const cell = await screen.findByText(name);
-  const listItem = cell.closest('li');
-  if (listItem === null) {
-    throw new Error(`${name} 항목이 없습니다.`);
-  }
-  return listItem;
+  return item;
 }
 
 async function openOffer(user: ReturnType<typeof userEvent.setup>, name = '이일꾼') {
@@ -203,31 +192,31 @@ describe('다시 부르기 /my/favorites', () => {
     vi.unstubAllGlobals();
   });
 
-  it('[SEK-06] Given 담은 작업자 셋(ACTIVE, SUSPENDED, WITHDRAWN), When `/my/favorites` 렌더, Then 이름·등급·평점·완료·노쇼·함께 일한 횟수·마지막으로 일한 날이 보이고 상태 열에 "정지"·"탈퇴"가 보이며 탈퇴 작업자의 이름은 링크가 아니다 (Vitest, MSW)', async () => {
-    stubScreen(false);
+  it('[SEK-06] Given 담은 작업자 셋(ACTIVE, SUSPENDED, WITHDRAWN), When `/my/favorites` 렌더, Then 이름·등급·평점·완료·노쇼·함께 일한 횟수·마지막으로 일한 날이 보이고 제안할 수 없는 이유에 "정지"·"탈퇴"가 보이며 탈퇴 작업자의 이름은 링크가 아니다 (Vitest, MSW)', async () => {
     enter(favoritesApi({ items: [ACTIVE, SUSPENDED, WITHDRAWN] }));
 
     const active = within(await row('이일꾼'));
     expect(active.getByRole('link', { name: '이일꾼' })).toHaveAttribute('href', '/members/21');
     expect(active.getByText('우수')).toBeVisible();
     expect(active.getByText('4.8')).toBeVisible();
-    expect(active.getByText('12')).toBeVisible();
-    expect(active.getByText('1')).toBeVisible();
-    expect(active.getByText('3회')).toBeVisible();
-    expect(active.getByText('2099-11-30')).toBeVisible();
+    expect(active.getByText('12번 일함')).toBeVisible();
+    expect(active.getByText('노쇼 1번')).toBeVisible();
+    expect(active.getByText(/^함께 일한 횟수/).closest('p')).toHaveTextContent(
+      '함께 일한 횟수 3회',
+    );
+    expect(active.getByText('마지막으로 2099년 11월 30일에 함께 일함')).toBeVisible();
 
     const suspended = within(await row('박정지'));
     expect(suspended.getByRole('link', { name: '박정지' })).toHaveAttribute('href', '/members/22');
-    expect(suspended.getByText('정지')).toBeVisible();
+    expect(suspended.getByText('지금은 제안할 수 없어요. (정지)')).toBeVisible();
 
     const withdrawn = within(await row('탈퇴회원'));
-    expect(withdrawn.getByText('탈퇴회원')).toBeVisible();
+    expect(withdrawn.getByRole('heading', { name: /^탈퇴회원/ })).toBeVisible();
     expect(withdrawn.queryByRole('link', { name: '탈퇴회원' })).not.toBeInTheDocument();
-    expect(withdrawn.getByText('탈퇴')).toBeVisible();
+    expect(withdrawn.getByText('지금은 제안할 수 없어요. (탈퇴)')).toBeVisible();
   });
 
   it('[SEK-06] Given 정지·탈퇴 작업자 행, When 렌더, Then [일 제안 보내기]가 비활성이고 "지금은 제안할 수 없어요."가 보인다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     enter(favoritesApi({ items: [ACTIVE, SUSPENDED, WITHDRAWN] }));
 
     const active = within(await row('이일꾼'));
@@ -242,7 +231,7 @@ describe('다시 부르기 /my/favorites', () => {
         'aria-disabled',
         'true',
       );
-      expect(cells.getByText('지금은 제안할 수 없어요.')).toBeVisible();
+      expect(cells.getByText(/^지금은 제안할 수 없어요\./)).toBeVisible();
       expect(cells.getByRole('button', { name: '빼기' })).not.toHaveAttribute(
         'aria-disabled',
         'true',
@@ -251,7 +240,6 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-06] Given 담은 작업자가 없음, When 렌더, Then "담은 작업자가 없어요. 함께 일을 마친 작업자의 프로필에서 담을 수 있어요."가 보인다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     enter(favoritesApi({ items: [] }));
 
     expect(
@@ -262,7 +250,6 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-06] Given 담은 작업자 행, When [빼기]를 누르고 확인, Then 확인 모달 문구가 보이고 `DELETE`를 보내며 토스트 "다시 부르기에서 뺐어요" 뒤 목록을 다시 읽는다. 취소하면 요청이 없다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const sent: Sent[] = [];
     const user = userEvent.setup();
     const { fetchMock } = enter(favoritesApi({ sent }));
@@ -292,7 +279,6 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-06] Given 빼기가 404 NOT_FOUND를 돌려줌, When [빼기] 확인, Then 3절 문구 토스트 후 목록을 다시 읽는다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const user = userEvent.setup();
     const { fetchMock } = enter(
       favoritesApi({
@@ -312,14 +298,13 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-07] Given ACTIVE 작업자 행과 내 모집중 공고, When [일 제안 보내기]에서 공고와 날짜를 고르고 [제안 보내기], Then `POST /api/favorite-workers/{workerId}/offers`에 `jobPostId`와 `workDates`가 가고 모달이 닫히며 토스트 "일을 제안했어요. 작업자가 응답하면 알림이 와요."가 보인다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const sent: Sent[] = [];
     const user = userEvent.setup();
     enter(favoritesApi({ sent }));
 
     const dialog = await openOffer(user);
     await user.click(await dialog.findByRole('radio', { name: /^사과 수확/ }));
-    await dialog.findByRole('checkbox', { name: /^12\/10/ });
+    await dialog.findByRole('checkbox', { name: /^12월 10일/ });
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     expect(
@@ -336,24 +321,23 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-07] Given 작업자 대상 모달, When 공고를 고름, Then 날짜는 마감하지 않은 모든 날짜가 처음에 골라져 있고 "겹치는 날" 줄이 없다. 날짜를 하나도 고르지 않으면 [제안 보내기]가 비활성이다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const user = userEvent.setup();
     enter(favoritesApi());
 
     const dialog = await openOffer(user);
     await user.click(await dialog.findByRole('radio', { name: /^사과 수확/ }));
 
-    expect(await dialog.findByRole('checkbox', { name: /^12\/10/ })).toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/11.*마감/ })).toHaveAttribute(
+    expect(await dialog.findByRole('checkbox', { name: /^12월 10일/ })).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12월 11일.*마감/ })).toHaveAttribute(
       'aria-disabled',
       'true',
     );
-    expect(dialog.getByRole('checkbox', { name: /^12\/12/ })).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12월 12일/ })).toBeChecked();
     expect(dialog.queryByText(/겹치는 날/)).not.toBeInTheDocument();
     expect(dialog.queryByText('일할 수 있는 날')).not.toBeInTheDocument();
 
-    await user.click(dialog.getByRole('checkbox', { name: /^12\/10/ }));
-    await user.click(dialog.getByRole('checkbox', { name: /^12\/12/ }));
+    await user.click(dialog.getByRole('checkbox', { name: /^12월 10일/ }));
+    await user.click(dialog.getByRole('checkbox', { name: /^12월 12일/ }));
     expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
       'aria-disabled',
       'true',
@@ -361,7 +345,6 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-07] Given 제안이 409 DUPLICATE를 돌려줌, When [제안 보내기], Then 모달 안에 서버 message가 남고, 404 NOT_FOUND면 모달이 닫히고 목록을 다시 읽는다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const user = userEvent.setup();
     let attempts = 0;
     const { fetchMock } = enter(
@@ -381,7 +364,7 @@ describe('다시 부르기 /my/favorites', () => {
 
     const dialog = await openOffer(user);
     await user.click(await dialog.findByRole('radio', { name: /^사과 수확/ }));
-    await dialog.findByRole('checkbox', { name: /^12\/10/ });
+    await dialog.findByRole('checkbox', { name: /^12월 10일/ });
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     expect(await dialog.findByText('이미 제안한 공고예요.')).toBeVisible();
@@ -403,7 +386,6 @@ describe('다시 부르기 /my/favorites', () => {
   });
 
   it('[SEK-07] Given 제안이 409로 실패하고 목록이 비어 버림, When [제안 보내기], Then 모달과 서버 message와 입력값이 남는다 (Vitest, MSW)', async () => {
-    stubScreen(false);
     const user = userEvent.setup();
     enter(
       favoritesApi({
@@ -419,7 +401,7 @@ describe('다시 부르기 /my/favorites', () => {
 
     const dialog = await openOffer(user);
     await user.click(await dialog.findByRole('radio', { name: /^사과 수확/ }));
-    await dialog.findByRole('checkbox', { name: /^12\/10/ });
+    await dialog.findByRole('checkbox', { name: /^12월 10일/ });
     await user.type(dialog.getByLabelText('남길 말'), '함께 일해요');
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
@@ -431,46 +413,6 @@ describe('다시 부르기 /my/favorites', () => {
         '담은 작업자가 없어요. 함께 일을 마친 작업자의 프로필에서 담을 수 있어요.',
       ),
     ).toBeVisible();
-  });
-});
-
-describe('다시 부르기 /my/favorites 좁은 화면', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('[SEK-06] Given 좁은 화면, When `/my/favorites`를 그림, Then 표가 없고 "다시 부르기" 목록에 값과 버튼이 보인다 (Vitest, MSW)', async () => {
-    stubScreen(true);
-    enter(favoritesApi({ items: [ACTIVE, SUSPENDED, WITHDRAWN] }));
-    await screen.findByRole('list', { name: '다시 부르기' });
-
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    const active = within(await item('이일꾼'));
-    expect(active.getByRole('link', { name: '이일꾼' })).toHaveAttribute('href', '/members/21');
-    expect(active.getByText('우수')).toBeVisible();
-    expect(active.getByText('평점 4.8')).toBeVisible();
-    expect(active.getByText('완료 12')).toBeVisible();
-    expect(active.getByText('노쇼 1')).toBeVisible();
-    expect(active.getByText('함께 일한 횟수 3회')).toBeVisible();
-    expect(active.getByText('마지막으로 일한 날 2099-11-30')).toBeVisible();
-    expect(active.getByRole('button', { name: '일 제안 보내기' })).toBeVisible();
-    expect(active.getByRole('button', { name: '빼기' })).toBeVisible();
-
-    const suspended = within(await item('박정지'));
-    expect(suspended.getByText('정지')).toBeVisible();
-    expect(suspended.getByRole('button', { name: '일 제안 보내기' })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(suspended.getByText('지금은 제안할 수 없어요.')).toBeVisible();
-
-    const withdrawn = within(await item('탈퇴회원'));
-    expect(withdrawn.getByText('탈퇴')).toBeVisible();
-    expect(withdrawn.queryByRole('link', { name: '탈퇴회원' })).not.toBeInTheDocument();
-    expect(withdrawn.getByRole('button', { name: '빼기' })).not.toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
   });
 });
 

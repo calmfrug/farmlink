@@ -118,11 +118,11 @@ test('[APP-02][APP-06][JOB-08][SEK-07] 구인·구직 전체 흐름', async ({ p
     await expect(toast(seedPoster, '다시 부르기에 담았어요')).toBeVisible();
 
     await seedPoster.goto('/my/favorites');
-    const row = seedPoster.getByRole('row').filter({ hasText: '시드작업자' });
+    const row = seedPoster.getByRole('list', { name: '다시 부르기' }).getByRole('listitem').filter({ hasText: '시드작업자' });
     await row.getByRole('button', { name: '일 제안 보내기' }).click();
     const dialog = seedPoster.getByRole('dialog', { name: '시드작업자님께 일 제안' });
     await dialog.getByRole('radio', { name: /다시 부르기 모집 공고/ }).check();
-    await expect(dialog.getByRole('checkbox', { name: /모집 1명/ }).first()).toBeChecked();
+    await expect(dialog.getByRole('checkbox', { name: /1자리 남음$/ }).first()).toBeChecked();
     await dialog.getByRole('button', { name: '제안 보내기' }).click();
     await expect(toast(seedPoster, '일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
   });

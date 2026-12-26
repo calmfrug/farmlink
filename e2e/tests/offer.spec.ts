@@ -8,7 +8,7 @@ test('[SEK-04] 구직 글 제안과 수락 흐름', async ({ openAs }) => {
     await poster.goto('/seekers');
     await poster.getByRole('link', { name: '제안받을 구직 글' }).click();
     await poster.getByRole('button', { name: '일 제안 보내기' }).click();
-    const dialog = poster.getByRole('dialog', { name: '일 제안 보내기' });
+    const dialog = poster.getByRole('dialog', { name: '제안구직자님께 일 제안' });
     await dialog.getByRole('radio', { name: /제안용 모집 공고/ }).check();
     await dialog.getByRole('button', { name: '제안 보내기' }).click();
     await expect(toast(poster, '일을 제안했어요. 작업자가 응답하면 알림이 와요.')).toBeVisible();
