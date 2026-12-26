@@ -21,12 +21,7 @@ public record SeekerPostRequest(
     @NotBlank(message = REQUIRED) String regionCode,
     String workTypeCode,
     @NotNull(message = REQUIRED) Integer desiredWage,
-    WageType desiredWageType,
+    @NotNull(message = REQUIRED) WageType desiredWageType,
     @NotNull(message = REQUIRED) List<@NotNull(message = REQUIRED) LocalDate> availableDates,
     @Size(max = SeekerPostInputRules.INTRO_MAX, message = SeekerPostInputRules.INTRO_MESSAGE)
-        String intro) {
-
-  public SeekerPostRequest {
-    if (desiredWageType == null) desiredWageType = WageType.DAILY;
-  }
-}
+        String intro) {}

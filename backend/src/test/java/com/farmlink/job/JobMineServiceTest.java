@@ -9,7 +9,9 @@ import static org.mockito.Mockito.when;
 import com.farmlink.common.dto.PageRequest;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
+import com.farmlink.job.domain.OpenDateRow;
 import com.farmlink.job.dto.JobSummary;
+import com.farmlink.job.dto.MyOpenDates;
 import com.farmlink.job.mapper.JobMapper;
 import com.farmlink.job.service.ApplicationActivityChecker;
 import com.farmlink.job.service.JobDetailConverter;
@@ -19,9 +21,11 @@ import com.farmlink.support.OfferCheckers;
 import com.farmlink.support.ReportCheckers;
 import com.farmlink.support.WeatherProviders;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -80,13 +84,30 @@ class JobMineServiceTest {
     assertThat(content).extracting(JobSummary::deletable).containsExactly(false);
   }
 
+  @Test
+  @DisplayName("[SEK-02] UTC로 3월 31일 15시 30분이면 서울의 오늘인 4월 1일 뒤에 시작하는 공고에서 고른다")
+  void openDatesUseSeoulToday() {
+    LocalDate workDate = LocalDate.of(2031, 4, 2);
+    when(mapper.findEarliestOpenDates(POSTER_ID, LocalDate.of(2031, 4, 1)))
+        .thenReturn(List.of(new OpenDateRow(1L, "제목", workDate)));
+    Clock clock = Clock.fixed(Instant.parse("2031-03-31T15:30:00Z"), ZoneId.of("Asia/Seoul"));
+
+    MyOpenDates found = service(clock).findMyOpenDates(POSTER_ID);
+
+    assertThat(found).isEqualTo(new MyOpenDates(1L, "제목", List.of(workDate)));
+  }
+
   private void stubRows(JobSummaryRow... rows) {
     when(mapper.findMine(eq(POSTER_ID), any(), any(), eq(20), eq(0L))).thenReturn(List.of(rows));
     when(mapper.countMine(eq(POSTER_ID), any())).thenReturn((long) rows.length);
   }
 
-  @SuppressWarnings("unchecked")
   private JobService service() {
+    return service(Clock.systemUTC());
+  }
+
+  @SuppressWarnings("unchecked")
+  private JobService service(Clock clock) {
     ObjectProvider<ApplicationActivityChecker> provider = mock(ObjectProvider.class);
     when(provider.getIfAvailable(any(Supplier.class))).thenReturn(checker);
     return new JobService(
@@ -101,7 +122,7 @@ class JobMineServiceTest {
         null,
         null,
         mock(NotificationService.class),
-        Clock.systemUTC());
+        clock);
   }
 
   private static JobSummaryRow row(long id, JobStatus status) {

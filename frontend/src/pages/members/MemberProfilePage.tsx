@@ -1,8 +1,6 @@
-import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
-import { List, ListItem } from '@astryxdesign/core/List';
-import { Text } from '@astryxdesign/core/Text';
-import { Center } from '@astryxdesign/core/Center';
+import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden';
+import { Star } from 'lucide-react';
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -15,16 +13,18 @@ import type { MemberProfileView } from '../../api/hooks/useReviews';
 import { useAuth } from '../../auth/useAuth';
 import { QueryArea } from '../../components/QueryArea';
 import { Button } from '../../components/Button';
+import { Card } from '../../components/Card';
+import { SideFirst } from '../../components/Columns';
 import { GradeToken } from '../../components/GradeToken';
 import { EmptyState } from '../../components/EmptyState';
 import { ReportModal } from '../../components/ReportModal';
-import { Page, PagePanel } from '../../components/Page';
+import { Page } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
 import { Pagination } from '../../components/Pagination';
 import { ListBusy } from '../../components/ListBusy';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
-import { formatDateTime } from '../../lib/date';
+import { formatDate, formatPastDay } from '../../lib/date';
 import { formatRating } from '../../lib/format';
 import { parseListQuery, toApiRequest, type ListSchema } from '../../lib/listParams';
 import { isEntityId } from '../../lib/ids';
@@ -37,19 +37,6 @@ function MemberNotFound() {
   return <StatusPage title="회원을 찾을 수 없어요." link={{ to: '/jobs', label: '목록으로' }} />;
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <VStack gap={1}>
-      <Text color="secondary" type="supporting">
-        {label}
-      </Text>
-      <Text weight="bold" size="xl" hasTabularNumbers>
-        {value}
-      </Text>
-    </VStack>
-  );
-}
-
 function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boolean }) {
   const state = useFavoriteState(workerId, enabled);
   const add = useAddFavoriteWorker();
@@ -60,8 +47,8 @@ function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boo
   if (state.data.favorited) {
     return (
       <Button
-        variant="outline"
-        size="sm"
+        variant="secondary"
+        size="lg"
         pending={remove.isPending}
         onClick={() => remove.mutate(workerId)}
       >
@@ -72,8 +59,8 @@ function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boo
   if (state.data.eligible) {
     return (
       <Button
-        variant="outline"
-        size="sm"
+        variant="secondary"
+        size="lg"
         pending={add.isPending}
         onClick={() => add.mutate(workerId)}
       >
@@ -84,7 +71,7 @@ function FavoriteButtons({ workerId, enabled }: { workerId: number; enabled: boo
   return null;
 }
 
-function Summary({
+function MemberHeader({
   profile,
   mine,
   favoriteEnabled,
@@ -95,7 +82,7 @@ function Summary({
 }) {
   const [reporting, setReporting] = useState(false);
   return (
-    <VStack as="section" aria-label="회원 요약" gap={6}>
+    <>
       <PageHeader
         title={profile.name}
         badge={<GradeToken code={profile.gradeCode} />}
@@ -103,23 +90,45 @@ function Summary({
           !mine && (
             <HStack gap={2} align="center" wrap="wrap">
               <FavoriteButtons workerId={profile.id} enabled={favoriteEnabled} />
-              <Button variant="outline" size="sm" onClick={() => setReporting(true)}>
+              <Button variant="ghost" size="lg" onClick={() => setReporting(true)}>
                 신고하기
               </Button>
             </HStack>
           )
         }
       />
-      <PagePanel label="평가 요약">
-        <Grid columns={{ minWidth: 140 }} gap={4}>
-          <Stat label="평균 평점" value={formatRating(profile.avgRating)} />
-          <Stat label="받은 평가" value={`${profile.reviewCount}건`} />
-          <Stat label="완료한 근무" value={`${profile.completedCount}건`} />
-          <Stat label="최근 90일 노쇼" value={`${profile.noShowCount90d}일`} />
-        </Grid>
-      </PagePanel>
       {reporting && <ReportModal targetId={profile.id} onClose={() => setReporting(false)} />}
-    </VStack>
+    </>
+  );
+}
+
+function Summary({ profile }: { profile: MemberProfileView }) {
+  return (
+    <section className="member-summary" aria-label="회원 요약">
+      <p className="member-rating">
+        <Star size={36} aria-hidden="true" />
+        <VisuallyHidden>평점 </VisuallyHidden>
+        <strong>{formatRating(profile.avgRating)}</strong>
+      </p>
+      <p>평가 {profile.reviewCount}개</p>
+      <p>
+        <b>{profile.completedCount}번</b> 완료한 근무
+      </p>
+      <p>
+        <b>{profile.noShowCount90d}번</b> 최근 90일 노쇼
+      </p>
+    </section>
+  );
+}
+
+function Stars({ rating }: { rating: number }) {
+  return (
+    <p className="stars">
+      {Array.from({ length: rating }, (_, index) => (
+        <Star key={index} size={18} aria-hidden="true" />
+      ))}
+      <strong>{rating}점</strong>
+    </p>
   );
 }
 
@@ -139,30 +148,20 @@ function Reviews({ id }: { id: number }) {
         return (
           <ListBusy busy={reviews.isPlaceholderData}>
             <VStack gap={4}>
-              <List aria-label="받은 평가">
+              <ul className="reviews" aria-label="받은 평가">
                 {data.content.map((review) => (
-                  <ListItem
-                    key={review.id}
-                    label={
-                      <VStack gap={1}>
-                        <HStack justify="between" align="start" gap={3}>
-                          <HStack gap={2} align="center" wrap="wrap">
-                            <Text weight="bold">{review.reviewerName}</Text>
-                            <Text color="secondary" type="supporting" hasTabularNumbers>
-                              {formatDateTime(review.createdAt)}
-                            </Text>
-                          </HStack>
-                          <Text hasTabularNumbers>{`★ ${review.rating}`}</Text>
-                        </HStack>
-                        {review.comment != null && <Lines text={review.comment} />}
-                      </VStack>
-                    }
-                  />
+                  <li key={review.id}>
+                    <Stars rating={review.rating} />
+                    {review.comment != null && <Lines text={review.comment} />}
+                    <p className="sub">
+                      {`${review.reviewerName}, ${formatPastDay(formatDate(review.createdAt))}`}
+                    </p>
+                  </li>
                 ))}
-              </List>
-              <Center axis="horizontal">
+              </ul>
+              <HStack justify="center">
                 <Pagination page={query.page} totalPages={data.totalPages} onChange={changePage} />
-              </Center>
+              </HStack>
             </VStack>
           </ListBusy>
         );
@@ -181,14 +180,16 @@ function MemberContent({ id }: { id: number }) {
     <QueryArea query={profile} rows={4} notFound={<MemberNotFound />}>
       {(data) => (
         <VStack gap={6}>
-          <Summary
+          <MemberHeader
             profile={data}
             mine={data.id === auth.me.id}
             favoriteEnabled={auth.me.memberType === 'USER'}
           />
-          <PagePanel title="받은 평가">
-            <Reviews id={id} />
-          </PagePanel>
+          <SideFirst side={<Summary profile={data} />}>
+            <Card title="받은 평가">
+              <Reviews id={id} />
+            </Card>
+          </SideFirst>
         </VStack>
       )}
     </QueryArea>

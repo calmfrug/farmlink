@@ -110,7 +110,7 @@ export const minWageRule: Rule<string> = (value) =>
 export const maxWageRule: Rule<string> = (value) =>
   optionalNonNegativeIntRule(withoutSeparators(value)) === null
     ? null
-    : '희망 일당은 0 이상으로 입력해 주세요.';
+    : '희망 급여는 0 이상으로 입력해 주세요.';
 
 const RANGE_MESSAGE = '시작일이 종료일보다 늦습니다. 기간을 다시 고르세요.';
 
@@ -201,12 +201,16 @@ export const restMinutesRule: FormRule<string, WorkTimes> = (_value, times) => {
     : null;
 };
 
+function isHourlyWage(wage: string): boolean {
+  return (
+    intInRange(wage, LIMITS.HOURLY_WAGE_MIN, LIMITS.HOURLY_WAGE_MAX) &&
+    Number(wage) % LIMITS.HOURLY_WAGE_UNIT === 0
+  );
+}
+
 export const hourlyWageRule: FormRule<string, WorkTimes> = (value, times) => {
   const wage = withoutSeparators(value);
-  if (
-    !intInRange(wage, LIMITS.HOURLY_WAGE_MIN, LIMITS.HOURLY_WAGE_MAX) ||
-    Number(wage) % LIMITS.HOURLY_WAGE_UNIT !== 0
-  ) {
+  if (!isHourlyWage(wage)) {
     return fill(
       '시급은 {HOURLY_WAGE_MIN}~{HOURLY_WAGE_MAX}원 사이에서 {HOURLY_WAGE_UNIT}원 단위로 입력하세요.',
     );
@@ -239,6 +243,13 @@ export const desiredWageRule: Rule<string> = (value) =>
   isWage(withoutSeparators(value))
     ? null
     : fill('희망 일당은 {WAGE_MIN}~{WAGE_MAX}원 사이에서 {WAGE_UNIT}원 단위로 입력해 주세요.');
+
+export const desiredHourlyWageRule: Rule<string> = (value) =>
+  isHourlyWage(withoutSeparators(value))
+    ? null
+    : fill(
+        '희망 시급은 {HOURLY_WAGE_MIN}~{HOURLY_WAGE_MAX}원 사이에서 {HOURLY_WAGE_UNIT}원 단위로 입력해 주세요.',
+      );
 
 export const availableDatesRule: Rule<readonly string[]> = (value) => {
   if (value.length === 0) {

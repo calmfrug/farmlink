@@ -271,13 +271,38 @@ describe('구직 글 상세 /seekers/:id', () => {
     enter(detailApi({ post: { ...POST, workTypeName: null } }));
 
     expect(await screen.findByRole('heading', { name: POST.title })).toBeVisible();
-    expect(screen.getByText('게시중')).toBeVisible();
+    expect(screen.queryByText('게시중')).not.toBeInTheDocument();
+    expect(screen.getByText('희망 일당')).toBeVisible();
     expect(screen.getByText(/작업 무관/)).toBeVisible();
     expect(screen.getByText('성실하게 일합니다.')).toBeVisible();
-    expect(screen.getByText('2099-12-11')).toBeVisible();
+    const days = within(screen.getByRole('list', { name: '일할 수 있는 날' }));
+    expect(days.getByText('12월 11일 금요일')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '김철수' })).toHaveAttribute('href', '/members/7');
     expect(screen.getByText('우수')).toBeVisible();
-    expect(screen.getByText(/노쇼 1/)).toBeVisible();
+    const seeker = within(screen.getByRole('region', { name: '구직자' }));
+    expect(seeker.getByText('4.7')).toBeVisible();
+    expect(seeker.getByText('15번')).toBeVisible();
+    expect(seeker.getByText('1번')).toBeVisible();
+  });
+
+  it('[SEK-02] Given 희망 시급 12,000원인 구직 글, When 상세, Then "희망 시급"과 금액이 보인다', async () => {
+    enter(detailApi({ post: { ...POST, desiredWage: 12000, desiredWageType: 'HOURLY' } }));
+
+    expect(await screen.findByText('희망 시급')).toBeVisible();
+    expect(screen.getByText('12,000원')).toBeVisible();
+    expect(screen.queryByText('희망 일당')).not.toBeInTheDocument();
+  });
+
+  it('[SEK-03] Given 시급 공고, When 일 제안 창을 엶, Then 제목에 이름이 있고 공고 줄에 시급이 보인다', async () => {
+    const user = userEvent.setup();
+    enter(detailApi({ jobs: [{ ...JOB_A, hourlyWage: 13000, workMinutes: 480 }] }));
+
+    const dialog = await openModal(user);
+
+    expect(dialog).toHaveAccessibleName('김철수님께 일 제안');
+    expect(await within(dialog).findByText('시급 13,000원')).toBeVisible();
+    expect(within(dialog).getByText('12월 11일 ~ 12월 13일')).toBeVisible();
+    expect(within(dialog).getByText('2자리 남음')).toBeVisible();
   });
 
   it('[SEK-03] Given offerable true인 상세, When [일 제안 보내기], Then 내 OPEN 공고가 라디오로 보이고 공고마다 "겹치는 날 {n}일 / 작업일 {m}일"이 계산되어 보인다', async () => {
@@ -299,10 +324,14 @@ describe('구직 글 상세 /seekers/:id', () => {
 
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
 
-    const first = await dialog.findByRole('checkbox', { name: /^12\/11 모집 3명 · 수락 1명/ });
+    const first = await dialog.findByRole('checkbox', {
+      name: /^12월 11일 금요일, 일할 수 있는 날/,
+    });
     expect(first).toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/12 모집 3명 · 수락 2명/ })).toBeChecked();
-    const full = dialog.getByRole('checkbox', { name: /^12\/13 모집 3명 · 수락 3명 \(마감\)/ });
+    expect(
+      dialog.getByRole('checkbox', { name: /^12월 12일 토요일, 일할 수 있는 날/ }),
+    ).toBeChecked();
+    const full = dialog.getByRole('checkbox', { name: /^12월 13일 일요일, 마감/ });
     expect(full).toHaveAttribute('aria-disabled', 'true');
     expect(full).not.toBeChecked();
     expect(dialog.getAllByText('일할 수 있는 날')).toHaveLength(2);
@@ -316,12 +345,13 @@ describe('구직 글 상세 /seekers/:id', () => {
     await user.click(await dialog.findByRole('radio', { name: /안 겹치는 공고/ }));
 
     expect(
-      await dialog.findByRole('checkbox', { name: /^12\/20 모집 3명 · 수락 2명/ }),
+      await dialog.findByRole('checkbox', { name: /^12월 20일 일요일, 1자리 남음/ }),
     ).toBeChecked();
-    expect(
-      dialog.getByRole('checkbox', { name: /^12\/21 모집 3명 · 수락 3명 \(마감\)/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
-    expect(dialog.getByRole('checkbox', { name: /^12\/22 모집 3명 · 수락 1명/ })).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12월 21일 월요일, 마감/ })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(dialog.getByRole('checkbox', { name: /^12월 22일 화요일, 2자리 남음/ })).toBeChecked();
   });
 
   it('[SEK-03] Given 날짜를 하나도 고르지 않음, When 화면, Then [제안 보내기]가 비활성이다. 날짜를 고르고 보내면 본문에 jobPostId와 workDates가 들어간다', async () => {
@@ -337,8 +367,8 @@ describe('구직 글 상세 /seekers/:id', () => {
     const dialog = within(await openModal(user));
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
 
-    await user.click(await dialog.findByRole('checkbox', { name: /^12\/11/ }));
-    await user.click(dialog.getByRole('checkbox', { name: /^12\/12/ }));
+    await user.click(await dialog.findByRole('checkbox', { name: /^12월 11일/ }));
+    await user.click(dialog.getByRole('checkbox', { name: /^12월 12일/ }));
 
     expect(dialog.getByRole('button', { name: '제안 보내기' })).toHaveAttribute(
       'aria-disabled',
@@ -346,7 +376,7 @@ describe('구직 글 상세 /seekers/:id', () => {
     );
     expect(sent).toEqual([]);
 
-    await user.click(dialog.getByRole('checkbox', { name: /^12\/13/ }));
+    await user.click(dialog.getByRole('checkbox', { name: /^12월 13일/ }));
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     await waitFor(() => expect(sent).toHaveLength(1));
@@ -467,13 +497,13 @@ describe('구직 글 상세 /seekers/:id', () => {
     );
     const dialog = within(await openModal(user));
     await user.click(await dialog.findByRole('radio', { name: /^겹치는 공고/ }));
-    expect(await dialog.findByRole('checkbox', { name: /^12\/11/ })).toBeChecked();
+    expect(await dialog.findByRole('checkbox', { name: /^12월 11일/ })).toBeChecked();
 
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
 
     expect(await dialog.findByText('모집 인원이 가득 찼어요.')).toBeVisible();
-    expect(dialog.getByRole('checkbox', { name: /^12\/11 .*\(마감\)/ })).not.toBeChecked();
-    expect(dialog.getByRole('checkbox', { name: /^12\/12/ })).toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12월 11일.*마감/ })).not.toBeChecked();
+    expect(dialog.getByRole('checkbox', { name: /^12월 12일/ })).toBeChecked();
 
     await user.click(dialog.getByRole('button', { name: '제안 보내기' }));
     await waitFor(() => expect(sent).toHaveLength(2));

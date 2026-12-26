@@ -115,7 +115,7 @@ function memberApi({
 }
 
 function reviewItem(name: string): HTMLElement {
-  const item = screen.getByText(name).closest('li');
+  const item = screen.getByText(new RegExp(`^${name}, `)).closest('li');
   if (item === null) {
     throw new Error(`${name} 평가 항목이 없습니다.`);
   }
@@ -136,11 +136,11 @@ describe('회원 프로필 /members/:id', () => {
 
     expect(await screen.findByRole('heading', { name: '김농부' })).toBeVisible();
     const summary = within(screen.getByRole('region', { name: '회원 요약' }));
-    expect(summary.getByText('우수')).toBeVisible();
+    expect(screen.getByText('우수')).toBeVisible();
     expect(summary.getByText('4.6')).toBeVisible();
-    expect(summary.getByText('12건')).toBeVisible();
-    expect(summary.getByText('31건')).toBeVisible();
-    expect(summary.getByText('2일')).toBeVisible();
+    expect(summary.getByText('평가 12개')).toBeVisible();
+    expect(summary.getByText('31번')).toBeVisible();
+    expect(summary.getByText('2번')).toBeVisible();
   });
 
   it('[REV-01] Given avgRating이 없는 회원, When 렌더, Then 평균 평점이 "-"다', async () => {
@@ -154,14 +154,14 @@ describe('회원 프로필 /members/:id', () => {
   it('[REV-01] Given 받은 평가 2건, When 렌더, Then 행마다 reviewerName, rating, comment, createdAt이 보인다', async () => {
     enter(memberApi());
 
-    await screen.findByText('이일꾼');
+    await screen.findByText(/^이일꾼, /);
     const first = within(reviewItem('이일꾼'));
-    expect(first.getByText('★ 5')).toBeVisible();
+    expect(first.getByText('5점')).toBeVisible();
     expect(first.getByText('시간을 잘 지킵니다.')).toBeVisible();
-    expect(first.getByText('2099-12-15 09:30')).toBeVisible();
+    expect(first.getByText('이일꾼, 2099년 12월 15일')).toBeVisible();
     const second = within(reviewItem('박과수'));
-    expect(second.getByText('★ 3')).toBeVisible();
-    expect(second.getByText('2099-12-16 10:00')).toBeVisible();
+    expect(second.getByText('3점')).toBeVisible();
+    expect(second.getByText('박과수, 2099년 12월 16일')).toBeVisible();
   });
 
   it('[REV-01] Given 두 줄로 쓴 평가, When 렌더, Then 줄마다 나뉘어 보인다', async () => {
@@ -182,7 +182,7 @@ describe('회원 프로필 /members/:id', () => {
   it('[REV-01] Given URL page=2, When 렌더, Then GET /api/members/{id}/reviews에 page=1이다', async () => {
     const sent: Sent[] = [];
     enter(memberApi({ sent }), '/members/7?page=2');
-    await screen.findByText('이일꾼');
+    await screen.findByText(/^이일꾼, /);
 
     expect(new URLSearchParams(sent[0]?.url.split('?')[1]).get('page')).toBe('1');
   });
@@ -388,11 +388,11 @@ describe('회원 프로필 /members/:id 다시 받기 실패', () => {
 
   it('[REV-01] Given 받은 회원 요약과 받은 평가, When 다시 받기가 503, Then 그대로 남고 새로 받지 못했다는 안내가 보인다', async () => {
     const rendered = enter(memberApi());
-    await screen.findByText('이일꾼');
+    await screen.findByText(/^이일꾼, /);
 
     await failRefetch(rendered);
 
     await waitFor(() => expect(refetchNotices()).toHaveLength(2));
-    expect(screen.getByText('이일꾼')).toBeVisible();
+    expect(screen.getByText(/^이일꾼, /)).toBeVisible();
   });
 });

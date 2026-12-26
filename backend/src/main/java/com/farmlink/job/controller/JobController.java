@@ -16,6 +16,7 @@ import com.farmlink.job.dto.JobInputRules;
 import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
+import com.farmlink.job.dto.MyOpenDates;
 import com.farmlink.job.service.JobFileService;
 import com.farmlink.job.service.JobService;
 import jakarta.validation.Valid;
@@ -125,5 +126,10 @@ public class JobController {
       @RequestParam(required = false) JobStatus status,
       @Valid PageRequest page) {
     return jobService.listMine(login.id(), status, page);
+  }
+
+  @GetMapping("/api/jobs/mine/open-dates")
+  MyOpenDates myOpenDates(@AuthenticationPrincipal LoginMember login) {
+    return jobService.findMyOpenDates(login.id());
   }
 }

@@ -390,7 +390,8 @@
   inset-inline: 0;
 }
 
-:is(.card .rows h2, .card .rows h3, .attendance-summary p) .astryx-token {
+:is(.rows, .attendance-summary p, .seeker-card) .astryx-token,
+.page-title + .astryx-token {
   height: 1.625rem;
   padding-inline: 0.5rem;
   border: 1px solid color-mix(in srgb, currentcolor 40%, transparent);

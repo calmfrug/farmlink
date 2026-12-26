@@ -233,6 +233,65 @@ class JobMineApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
+  @DisplayName("[SEK-02] 나중에 올린 공고 20건보다 먼저 시작하는 공고가 있으면 그 공고의 자리가 남은 날만 온다")
+  void openDatesOfEarliestJobBeyondFirstPage() throws Exception {
+    LocalDate full = WORK_DATE.plusDays(1);
+    LocalDate last = WORK_DATE.plusDays(3);
+    long earliest = insertDays(1, WORK_DATE, full, last);
+    fillDate(earliest, full);
+    for (int i = 0; i < 20; i++) {
+      insertDays(2, WORK_DATE.plusDays(2));
+    }
+
+    mockMvc
+        .perform(get("/api/jobs/mine/open-dates").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.jobPostId").value(earliest))
+        .andExpect(jsonPath("$.jobTitle").value("사과 수확 일손"))
+        .andExpect(jsonPath("$.dates").value(contains(WORK_DATE.toString(), last.toString())));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 오늘 시작하거나 가려졌거나 마감했거나 모든 날이 찼거나 남이 올린 공고는 건너뛰고 다음 공고를 고른다")
+  void openDatesSkipJobsThatCannotOffer() throws Exception {
+    LocalDate today = LocalDate.now(clock);
+    insertDays(1, today, today.plusDays(1));
+    long blinded = insertDays(1, today.plusDays(1));
+    jdbc.update("UPDATE job_post SET blinded_at = NOW() WHERE id = ?", blinded);
+    insertAt(posterId, "CLOSED", 1);
+    JobFixture.fill(jdbc, insertDays(1, today.plusDays(1)));
+    JobFixture.insert(
+        jdbc, otherId, "OPEN", LocalDateTime.of(2031, 3, 1, 1, 0), List.of(today.plusDays(1)));
+    long next = insertDays(1, WORK_DATE.plusDays(5));
+
+    mockMvc
+        .perform(get("/api/jobs/mine/open-dates").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.jobPostId").value(next))
+        .andExpect(jsonPath("$.dates").value(contains(WORK_DATE.plusDays(5).toString())));
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 자리가 남은 내 공고가 없으면 jobPostId가 null이고 dates가 비어 있다")
+  void openDatesWithoutOpenJob() throws Exception {
+    insertAt(posterId, "CLOSED", 1);
+
+    mockMvc
+        .perform(get("/api/jobs/mine/open-dates").session(poster))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.jobPostId").value(nullValue()))
+        .andExpect(jsonPath("$.jobTitle").value(nullValue()))
+        .andExpect(jsonPath("$.dates").isEmpty());
+  }
+
+  private void fillDate(long jobId, LocalDate workDate) {
+    jdbc.update(
+        "UPDATE job_post_date SET accepted_count = 3 WHERE job_post_id = ? AND work_date = ?",
+        jobId,
+        workDate);
+  }
+
+  @Test
   @DisplayName("[JOB-03] 공고 검색은 작성자 본인에게도 답할 지원 수와 날짜별 값을 주지 않는다")
   void searchHasNoPosterCounts() throws Exception {
     long job = insertDays(1, WORK_DATE);

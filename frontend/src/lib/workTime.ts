@@ -39,6 +39,19 @@ export function payOf({ dailyWage, hourlyWage }: PaidJob) {
     : ({ kind: '일당', amount: dailyWage } as const);
 }
 
+type DesiredPay = Pick<
+  components['schemas']['SeekerPostSummary'],
+  'desiredWage' | 'desiredWageType'
+>;
+
+export function desiredPayLabel(type: DesiredPay['desiredWageType']): string {
+  return type === 'HOURLY' ? '희망 시급' : '희망 일당';
+}
+
+export function desiredPayText({ desiredWage, desiredWageType }: DesiredPay): string {
+  return `${desiredPayLabel(desiredWageType)} ${formatWon(desiredWage)}`;
+}
+
 export function seatsOf(remaining: number, whenFull = '마감, 대기'): string {
   return remaining > 0 ? `${remaining}자리 남음` : whenFull;
 }

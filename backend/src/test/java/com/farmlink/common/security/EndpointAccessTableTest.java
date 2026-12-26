@@ -106,6 +106,7 @@ class EndpointAccessTableTest extends IntegrationTestBase {
       /api/jobs POST | 401 | 400 | 403
       /api/jobs/date-counts GET | 400 | 400 | 400
       /api/jobs/mine GET | 401 | 200 | 403
+      /api/jobs/mine/open-dates GET | 401 | 200 | 403
       /api/jobs/{id} DELETE | 401 | 404 | 403
       /api/jobs/{id} GET | 404 | 404 | 404
       /api/jobs/{id} PATCH | 401 | 400 | 403

@@ -33,6 +33,7 @@ import com.farmlink.job.domain.JobSort;
 import com.farmlink.job.domain.JobStatus;
 import com.farmlink.job.domain.JobSummaryRow;
 import com.farmlink.job.domain.JobViewRow;
+import com.farmlink.job.domain.OpenDateRow;
 import com.farmlink.job.dto.DateSlot;
 import com.farmlink.job.dto.JobCancelRequest;
 import com.farmlink.job.dto.JobCreateRequest;
@@ -47,6 +48,7 @@ import com.farmlink.job.dto.JobSearchRequest;
 import com.farmlink.job.dto.JobSummary;
 import com.farmlink.job.dto.JobUpdateRequest;
 import com.farmlink.job.dto.JobView;
+import com.farmlink.job.dto.MyOpenDates;
 import com.farmlink.job.dto.PendingApplications;
 import com.farmlink.job.dto.Viewer;
 import com.farmlink.job.mapper.JobMapper;
@@ -260,6 +262,17 @@ public class JobService {
                     pending.getOrDefault(row.id(), PendingApplications.NONE)))
             .toList();
     return PageResponse.of(content, page, () -> mapper.countMine(posterId, status));
+  }
+
+  @Transactional(readOnly = true)
+  public MyOpenDates findMyOpenDates(Long posterId) {
+    List<OpenDateRow> rows = mapper.findEarliestOpenDates(posterId, today());
+    if (rows.isEmpty()) {
+      return MyOpenDates.NONE;
+    }
+    OpenDateRow first = rows.getFirst();
+    return new MyOpenDates(
+        first.jobPostId(), first.title(), rows.stream().map(OpenDateRow::workDate).toList());
   }
 
   private Map<Long, List<JobDateSlotRow>> dateSlotsByJob(List<Long> jobIds) {

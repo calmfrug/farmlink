@@ -1,6 +1,5 @@
 import { useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Layout';
 import { Link } from '@astryxdesign/core/Link';
 import { Text } from '@astryxdesign/core/Text';
@@ -21,16 +20,20 @@ import { Button } from '../../components/Button';
 import { CodeSelectField } from '../../components/CodeSelectField';
 import { DraftNotice } from '../../components/DraftNotice';
 import { Forbidden } from '../../components/Forbidden';
+import { FieldPair } from '../../components/FieldPair';
+import { FormActions } from '../../components/FormActions';
 import { FormErrorBox } from '../../components/FormErrorBox';
 import { Input } from '../../components/Input';
 import { JobCalendar } from '../../components/JobCalendar';
 import { Page, PagePanel } from '../../components/Page';
 import { PageHeader } from '../../components/PageHeader';
+import { PayTypeField, type PayType } from '../../components/PayTypeField';
 import { SkeletonRows } from '../../components/Skeleton';
 import { StatusPage } from '../../components/StatusPage';
 import { Textarea } from '../../components/Textarea';
 import { useToast } from '../../components/Toast';
 import { todayKst } from '../../lib/date';
+import { withSeparators } from '../../lib/format';
 import { isEntityId } from '../../lib/ids';
 import { LIMITS } from '../../lib/limits';
 import { useDraft } from '../../lib/useDraft';
@@ -38,6 +41,7 @@ import { useForm } from '../../lib/useForm';
 import { useLeaveGuard } from '../../lib/useLeaveGuard';
 import {
   availableDatesRule,
+  desiredHourlyWageRule,
   desiredWageRule,
   withoutSeparators,
   introRule,
@@ -45,11 +49,13 @@ import {
   titleRule,
   type Rules,
 } from '../../lib/validation';
+import { desiredPayLabel } from '../../lib/workTime';
 
 type SeekerPostFormValues = {
   title: string;
   regionCode: string;
   workTypeCode: string;
+  desiredWageType: PayType;
   desiredWage: string;
   availableDates: string[];
   intro: string;
@@ -63,6 +69,7 @@ const EMPTY_VALUES: SeekerPostFormValues = {
   title: '',
   regionCode: '',
   workTypeCode: '',
+  desiredWageType: 'DAILY',
   desiredWage: '',
   availableDates: [],
   intro: '',
@@ -71,7 +78,11 @@ const EMPTY_VALUES: SeekerPostFormValues = {
 const RULES: Rules<SeekerPostFormValues> = {
   title: [titleRule],
   regionCode: [required],
-  desiredWage: [required, desiredWageRule],
+  desiredWage: [
+    required,
+    (value, { desiredWageType }) =>
+      desiredWageType === 'HOURLY' ? desiredHourlyWageRule(value) : desiredWageRule(value),
+  ],
   availableDates: [availableDatesRule],
   intro: [introRule],
 };
@@ -81,7 +92,8 @@ function valuesOf(post: SeekerPostDetail): SeekerPostFormValues {
     title: post.title,
     regionCode: post.regionCode,
     workTypeCode: post.workTypeCode ?? '',
-    desiredWage: String(post.desiredWage),
+    desiredWageType: post.desiredWageType,
+    desiredWage: withSeparators(String(post.desiredWage)),
     availableDates: post.availableDates.filter((date) => date > todayKst()).sort(),
     intro: post.intro ?? '',
   };
@@ -91,6 +103,7 @@ function createBody(values: SeekerPostFormValues): SeekerPostRequest {
   const body: SeekerPostRequest = {
     title: values.title,
     regionCode: values.regionCode,
+    desiredWageType: values.desiredWageType,
     desiredWage: Number(withoutSeparators(values.desiredWage)),
     availableDates: values.availableDates,
   };
@@ -118,7 +131,10 @@ function changedFields(
     body.workTypeCode = values.workTypeCode === '' ? null : values.workTypeCode;
   }
   const desiredWage = withoutSeparators(values.desiredWage);
-  if (desiredWage !== initial.desiredWage) {
+  if (values.desiredWageType !== initial.desiredWageType) {
+    body.desiredWageType = values.desiredWageType;
+    body.desiredWage = Number(desiredWage);
+  } else if (desiredWage !== withoutSeparators(initial.desiredWage)) {
     body.desiredWage = Number(desiredWage);
   }
   if (values.availableDates.join() !== initial.availableDates.join()) {
@@ -167,6 +183,13 @@ function SeekerPostForm({
     void navigate(MY_POSTS);
   }
 
+  function changeWageType(next: PayType): void {
+    if (next !== form.values.desiredWageType) {
+      form.change('desiredWageType', next);
+      form.change('desiredWage', '');
+    }
+  }
+
   function submit(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
     const element = event.currentTarget;
@@ -201,7 +224,15 @@ function SeekerPostForm({
           </VStack>
         )}
         {form.formError !== null && <FormErrorBox message={form.formError} />}
-        <Text color="secondary">{NOTICE}</Text>
+        <PagePanel title="일할 수 있는 날">
+          <JobCalendar
+            name="availableDates"
+            label="일할 수 있는 날"
+            selected={form.values.availableDates}
+            onChange={(dates) => form.change('availableDates', dates)}
+            error={form.errors.availableDates}
+          />
+        </PagePanel>
         <PagePanel title="기본 정보">
           <Input
             label="제목"
@@ -211,7 +242,7 @@ function SeekerPostForm({
             onBlur={() => form.blur('title')}
             error={form.errors.title}
           />
-          <Grid columns={{ minWidth: 224 }} gap={4}>
+          <FieldPair>
             <CodeSelectField
               label="지역"
               name="regionCode"
@@ -234,25 +265,30 @@ function SeekerPostForm({
               onBlur={() => form.blur('workTypeCode')}
               error={form.errors.workTypeCode}
             />
-          </Grid>
-          <Input
-            label="희망 일당"
-            name="desiredWage"
-            inputMode="numeric"
-            value={form.values.desiredWage}
-            onChange={(event) => form.change('desiredWage', event.target.value)}
-            onBlur={() => form.blur('desiredWage')}
-            error={form.errors.desiredWage}
-          />
-        </PagePanel>
-        <PagePanel title="일할 수 있는 날">
-          <JobCalendar
-            name="availableDates"
-            label="일할 수 있는 날"
-            selected={form.values.availableDates}
-            onChange={(dates) => form.change('availableDates', dates)}
-            error={form.errors.availableDates}
-          />
+          </FieldPair>
+          <FieldPair>
+            <PayTypeField
+              label="희망 급여"
+              name="desiredWageType"
+              value={form.values.desiredWageType}
+              onChange={changeWageType}
+            />
+            <Input
+              label={`${desiredPayLabel(form.values.desiredWageType)}(원)`}
+              name="desiredWage"
+              inputMode="numeric"
+              value={form.values.desiredWage}
+              onChange={(event) => form.change('desiredWage', event.target.value)}
+              onBlur={() => {
+                form.change(
+                  'desiredWage',
+                  withSeparators(withoutSeparators(form.values.desiredWage)),
+                );
+                form.blur('desiredWage');
+              }}
+              error={form.errors.desiredWage}
+            />
+          </FieldPair>
         </PagePanel>
         <PagePanel>
           <VStack gap={2}>
@@ -272,7 +308,15 @@ function SeekerPostForm({
             </HStack>
           </VStack>
         </PagePanel>
-        <HStack gap={2} justify="end">
+        <FormActions
+          note={
+            showUnchanged && (
+              <Text id={UNCHANGED_ID} color="secondary">
+                바꾼 내용이 없어요.
+              </Text>
+            )
+          }
+        >
           <Button variant="secondary" size="lg" onClick={() => void navigate(MY_POSTS)}>
             취소
           </Button>
@@ -285,12 +329,7 @@ function SeekerPostForm({
           >
             {submitLabel}
           </Button>
-          {showUnchanged && (
-            <Text id={UNCHANGED_ID} color="secondary">
-              바꾼 내용이 없어요.
-            </Text>
-          )}
-        </HStack>
+        </FormActions>
         {leaveGuard}
       </VStack>
     </form>
@@ -375,7 +414,7 @@ function EditContent({ id }: { id: number }) {
         }
         return (
           <>
-            <PageHeader title="구직 글 수정" />
+            <PageHeader title="구직 글 수정" description={NOTICE} />
             <EditSeekerPost post={post} />
           </>
         );
@@ -387,10 +426,10 @@ function EditContent({ id }: { id: number }) {
 export function SeekerPostFormPage() {
   const { id } = useParams();
   return (
-    <Page width="form">
+    <Page width="slim">
       {id === undefined && (
         <>
-          <PageHeader title="구직 글 쓰기" />
+          <PageHeader title="구직 글 쓰기" description={NOTICE} />
           <NewSeekerPost />
         </>
       )}

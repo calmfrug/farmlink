@@ -27,7 +27,6 @@ type InputProps = Pick<
   hint?: string;
   size?: 'medium' | 'large';
   mark?: 'required' | 'optional';
-  suffix?: string;
   className?: string;
   disabled?: boolean;
   readOnly?: boolean;
@@ -45,7 +44,6 @@ export function Input({
   hint,
   size = 'large',
   mark,
-  suffix,
   className,
   name,
   value,
@@ -58,16 +56,12 @@ export function Input({
 }: InputProps) {
   const invalid = error !== undefined && error !== null && error !== '';
   const hintShown = hint !== undefined && hint !== '' && !invalid;
-  const description =
-    [hintShown ? hint : undefined, suffix]
-      .filter((part) => part !== undefined && part !== '')
-      .join(' ') || undefined;
   const common = {
     label: fieldLabel(label, mark),
     size: size === 'large' ? ('lg' as const) : ('md' as const),
     isRequired: mark === 'required',
     isDisabled: disabled,
-    description,
+    description: hintShown ? hint : undefined,
     status: invalid ? { type: 'error' as const, message: error } : undefined,
   };
   const named = { name };

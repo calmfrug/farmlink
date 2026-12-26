@@ -426,7 +426,7 @@ ACCEPTED, DECLINED, CANCELED는 끝 상태다. 정원이 차서 공고가 CLOSED
 | 노쇼 이의 reason | 처리 사유 규칙(2~500자)과 같다 (E-21) |
 | 구직 글 title | 공고 title과 같다(5~100자, 공백만 있으면 필수 문구) |
 | 구직 글 intro | 최대 1000자. 선택 |
-| 구직 글 desiredWage·desiredWageType | `desiredWageType`은 `DAILY`나 `HOURLY`이고 등록에서 없으면 `DAILY`다. `DAILY`면 10,000~1,000,000원, 1,000원 단위이고 `HOURLY`면 hourly_wage와 같다(field desiredWage). 수정에서 방식을 바꾸면 금액도 함께 보낸다 |
+| 구직 글 desiredWage·desiredWageType | `desiredWageType`은 `DAILY`나 `HOURLY`이고 등록에서 필수다. `DAILY`면 10,000~1,000,000원, 1,000원 단위이고 `HOURLY`면 hourly_wage와 같다(field desiredWage). 수정에서 방식을 바꾸면 금액도 함께 보낸다 |
 | 구직 글 availableDates | E-24 (E-08과 같은 규칙). 서비스 입력 검사 단계이고 위반이면 400 INVALID_INPUT(field availableDates) |
 | 구직 글 검색 maxWage·wageType | `maxWage`는 0 이상 정수. 음수면 400 INVALID_INPUT(field maxWage). 조건은 `desired_wage_type = wageType AND desired_wage <= maxWage`다. `wageType` 없이 `maxWage`만 오면 `DAILY`로 본다. `wageType`만 오면 그 방식의 글만 준다. 시급과 일당은 근무 시간을 몰라 서로 바꿔 견주지 않는다 |
 | 구직 글 검색 keyword·searchType | keyword 길이·공백·부분 일치·이스케이프 규칙은 공고 검색 keyword와 같다(1~50자, 51자 이상이면 400 INVALID_INPUT(field keyword)). searchType은 허용 목록만: `all`(기본, 제목·소개·작성자 이름 중 하나라도 포함), `title`, `content`(소개. 소개가 없는 글은 맞지 않는다), `seeker`(작성자 이름). 밖이면 MVC에서 400 INVALID_INPUT(field searchType). keyword가 없으면 searchType은 쓰지 않는다. 검색어 조건은 다른 조건과 AND다. 검색어나 다른 조건이 있으면 한 요청은 최신순으로 OPEN 구직 글 20,000건까지만 살피고, 남았으면 `nextCursor`로 이어 찾는다. |

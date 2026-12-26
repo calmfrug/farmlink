@@ -33,12 +33,13 @@ class JobMineRowsReadTest extends IntegrationTestBase {
   @Autowired JdbcTemplate jdbc;
   @Autowired SqlSessionFactory sqlSessionFactory;
 
+  private long posterId;
   private long jobId;
   private long workerId;
 
   @BeforeEach
   void setUp() {
-    long posterId = MemberFixture.insertCounterpart(jdbc, "rows-poster@farm.com");
+    posterId = MemberFixture.insertCounterpart(jdbc, "rows-poster@farm.com");
     workerId = MemberFixture.insertCounterpart(jdbc, "rows-worker@farm.com");
     jobId = job(posterId);
     long otherJobId = job(posterId);
@@ -72,6 +73,27 @@ class JobMineRowsReadTest extends IntegrationTestBase {
 
     assertThat(rowsRead("application.mapper.ApplicationMapper.findScheduleOfWorkerOn", params, 1))
         .isLessThanOrEqualTo(10);
+  }
+
+  @Test
+  @DisplayName("[SEK-02] 가장 먼저 시작하는 공고 조회는 다른 회원의 공고와 뒤에 시작하는 공고의 날짜를 읽지 않는다")
+  void readsOnlyDatesOfEarliestJob() throws SQLException {
+    long otherPosterId = MemberFixture.insertCounterpart(jdbc, "rows-other-poster@farm.com");
+    for (int i = 0; i < OTHERS; i++) {
+      job(otherPosterId);
+    }
+    for (int i = 0; i < 20; i++) {
+      JobFixture.insert(
+          jdbc,
+          posterId,
+          "OPEN",
+          CREATED_AT,
+          List.of(WORK_DATE.plusDays(5), WORK_DATE.plusDays(6)));
+    }
+    Map<String, Object> params = Map.of("posterId", posterId, "today", WORK_DATE.minusDays(1));
+
+    assertThat(rowsRead("job.mapper.JobMapper.findEarliestOpenDates", params, 2))
+        .isLessThanOrEqualTo(120);
   }
 
   private long job(long posterId) {

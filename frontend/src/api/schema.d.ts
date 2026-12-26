@@ -1060,6 +1060,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/jobs/mine/open-dates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["myOpenDates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/jobs/{id}": {
         parameters: {
             query?: never;
@@ -2492,6 +2508,12 @@ export interface components {
             /** Format: date */
             workDate: string;
         };
+        MyOpenDates: {
+            dates: string[];
+            /** Format: int64 */
+            jobPostId?: number | null;
+            jobTitle?: string | null;
+        };
         NextMet: {
             completed: boolean;
             penalty: boolean;
@@ -2999,7 +3021,7 @@ export interface components {
             /** Format: int32 */
             desiredWage: number;
             /** @enum {string} */
-            desiredWageType?: "DAILY" | "HOURLY";
+            desiredWageType: "DAILY" | "HOURLY";
             intro?: string;
             regionCode: string;
             title: string;
@@ -4862,6 +4884,26 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PageResponseJobSummary"];
+                };
+            };
+        };
+    };
+    myOpenDates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["MyOpenDates"];
                 };
             };
         };

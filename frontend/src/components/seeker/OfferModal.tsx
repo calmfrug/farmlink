@@ -8,15 +8,17 @@ import { useSendFavoriteOffer } from '../../api/hooks/useFavoriteWorkers';
 import { useJobDetail } from '../../api/hooks/useJobs';
 import { useMyJobs, type MyJob } from '../../api/hooks/useMyJobs';
 import { useSendOffer, type SeekerPostDetail } from '../../api/hooks/useSeekerPosts';
+import { formatDayRange } from '../../lib/date';
 import { errorView } from '../../lib/errors';
-import { formatWon } from '../../lib/format';
 import { useForm } from '../../lib/useForm';
 import { offerMessageRule, type Rules } from '../../lib/validation';
+import { payText, seatsOf } from '../../lib/workTime';
 import { AreaError } from '../AreaError';
 import type { components } from '../../api/schema';
 import { Button } from '../Button';
 import { DateSlotPicker } from '../DateSlotPicker';
 import { RefetchNotice } from '../QueryArea';
+import { NoteLine } from '../RowList';
 import { FormErrorBox } from '../FormErrorBox';
 import { SkeletonRows } from '../Skeleton';
 import { Textarea } from '../Textarea';
@@ -57,20 +59,56 @@ function initialDates(
 function JobOption({
   job,
   availableDates,
-  selected,
-  workDates,
-  onDates,
 }: {
   job: MyJob;
   availableDates: readonly string[] | null;
-  selected: boolean;
+}) {
+  const detail = useJobDetail(job.id);
+  const jobDates = detail.data?.workDates ?? [];
+  const overlap =
+    availableDates === null
+      ? null
+      : jobDates.filter((date) => availableDates.includes(date)).length;
+  return (
+    <RadioListItem
+      value={String(job.id)}
+      label={job.title}
+      description={
+        <>
+          <NoteLine
+            notes={[
+              formatDayRange(job.firstWorkDate, job.lastWorkDate),
+              payText(job),
+              seatsOf(job.remainingHeadcount, '마감'),
+            ]}
+          />
+          {overlap !== null && detail.data !== undefined && (
+            <NoteLine notes={[`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`]} />
+          )}
+          {detail.isLoadingError && (
+            <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
+          )}
+          <RefetchNotice query={detail} />
+        </>
+      }
+    />
+  );
+}
+
+function OfferDates({
+  jobPostId,
+  availableDates,
+  workDates,
+  onDates,
+}: {
+  jobPostId: number;
+  availableDates: readonly string[] | null;
   workDates: string[] | null;
   onDates: (workDates: string[]) => void;
 }) {
-  const detail = useJobDetail(job.id);
-  const slots = detail.data?.dateSlots;
+  const slots = useJobDetail(jobPostId).data?.dateSlots;
   useEffect(() => {
-    if (!selected || slots === undefined) {
+    if (slots === undefined) {
       return;
     }
     if (workDates === null) {
@@ -83,39 +121,17 @@ function JobOption({
     if (open.length < workDates.length) {
       onDates(open);
     }
-  }, [selected, slots, workDates, availableDates, onDates]);
-  const jobDates = detail.data?.workDates ?? [];
-  const overlap =
-    availableDates === null
-      ? null
-      : jobDates.filter((date) => availableDates.includes(date)).length;
+  }, [slots, workDates, availableDates, onDates]);
+  if (slots === undefined || workDates === null) {
+    return null;
+  }
   return (
-    <RadioListItem
-      value={String(job.id)}
-      label={job.title}
-      description={
-        <VStack gap={2}>
-          <Text color="secondary">
-            {`${job.firstWorkDate} ~ ${job.lastWorkDate} · ${formatWon(job.dailyWage)} · 남은 ${job.remainingHeadcount}명`}
-          </Text>
-          {overlap !== null && detail.data !== undefined && (
-            <Text color="secondary">{`겹치는 날 ${overlap}일 / 작업일 ${jobDates.length}일`}</Text>
-          )}
-          {selected && slots !== undefined && workDates !== null && (
-            <DateSlotPicker
-              label="제안할 날짜"
-              dateSlots={slots}
-              headcount={detail.data?.headcount ?? 0}
-              selection={{ selected: workDates, onChange: onDates, disableFull: true }}
-              highlighted={availableDates ?? []}
-            />
-          )}
-          {detail.isLoadingError && (
-            <AreaError error={detail.error} onRetry={() => void detail.refetch()} />
-          )}
-          <RefetchNotice query={detail} />
-        </VStack>
-      }
+    <DateSlotPicker
+      label="제안할 날짜"
+      dateSlots={slots}
+      selected={workDates}
+      onChange={onDates}
+      highlighted={availableDates ?? []}
     />
   );
 }
@@ -123,7 +139,7 @@ function JobOption({
 function PostOfferModal({ post, onClose }: { post: SeekerPostDetail; onClose: () => void }) {
   return (
     <OfferForm
-      title="일 제안 보내기"
+      title={`${post.seeker.name}님께 일 제안`}
       availableDates={post.availableDates}
       send={useSendOffer(post.id)}
       onClose={onClose}
@@ -235,6 +251,7 @@ function OfferForm({
             <RadioList
               label="제안할 공고"
               htmlName="jobPostId"
+              controlClassName="offer-jobs"
               isRequired
               value={jobPostId === null ? '' : String(jobPostId)}
               onChange={(value) => {
@@ -243,16 +260,17 @@ function OfferForm({
               }}
             >
               {jobs.data.content.map((job) => (
-                <JobOption
-                  key={job.id}
-                  job={job}
-                  availableDates={availableDates}
-                  selected={jobPostId === job.id}
-                  workDates={workDates}
-                  onDates={setWorkDates}
-                />
+                <JobOption key={job.id} job={job} availableDates={availableDates} />
               ))}
             </RadioList>
+          )}
+          {jobPostId !== null && (
+            <OfferDates
+              jobPostId={jobPostId}
+              availableDates={availableDates}
+              workDates={workDates}
+              onDates={setWorkDates}
+            />
           )}
           <Textarea
             label="남길 말"

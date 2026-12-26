@@ -10,38 +10,34 @@ const slots = [
 ];
 
 describe('DateSlotPicker', () => {
-  it('(ID 없음) Given 선택 모드와 마감 날짜 비활성, When 전체 선택, Then 고를 수 있는 날짜만 알린다', async () => {
+  it('(ID 없음) Given 마감한 날짜가 있음, When 전체 선택, Then 고를 수 있는 날짜만 알린다', async () => {
     const onChange = vi.fn();
     render(
-      <DateSlotPicker
-        label="지원할 날짜"
-        dateSlots={slots}
-        headcount={3}
-        selection={{ selected: [], onChange, disableFull: true }}
-      />,
+      <DateSlotPicker label="제안할 날짜" dateSlots={slots} selected={[]} onChange={onChange} />,
     );
 
-    expect(
-      screen.getByRole('checkbox', { name: /12\/16 모집 3명 · 수락 3명 \(마감\)/ }),
-    ).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByRole('checkbox', { name: '12월 16일 수요일, 마감' })).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
 
     await userEvent.click(screen.getByRole('button', { name: '전체 선택' }));
 
     expect(onChange).toHaveBeenCalledWith(['2026-12-15', '2026-12-17']);
   });
 
-  it('(ID 없음) Given 선택 모드, When 날짜 체크, Then 날짜순 목록을 알린다', async () => {
+  it('(ID 없음) Given 하루를 고름, When 날짜 체크, Then 날짜순 목록을 알린다', async () => {
     const onChange = vi.fn();
     render(
       <DateSlotPicker
-        label="지원할 날짜"
+        label="제안할 날짜"
         dateSlots={slots}
-        headcount={3}
-        selection={{ selected: ['2026-12-17'], onChange }}
+        selected={['2026-12-17']}
+        onChange={onChange}
       />,
     );
 
-    await userEvent.click(screen.getByRole('checkbox', { name: /12\/15 모집 3명 · 수락 1명/ }));
+    await userEvent.click(screen.getByRole('checkbox', { name: '12월 15일 화요일, 2자리 남음' }));
 
     expect(onChange).toHaveBeenCalledWith(['2026-12-15', '2026-12-17']);
   });

@@ -165,14 +165,18 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
   }
 
   @Test
-  @DisplayName("[SEK-01] desiredWageType 없이 120,000원으로 등록하면 201이고 DAILY다")
-  void missingWageTypeIsDaily() throws Exception {
-    create(body())
-        .andExpect(status().isCreated())
-        .andExpect(jsonPath("$.desiredWage").value(120_000))
-        .andExpect(jsonPath("$.desiredWageType").value("DAILY"));
+  @DisplayName("[SEK-01] desiredWageType 없이 등록하면 400 INVALID_INPUT이고 field가 desiredWageType 하나다")
+  void missingWageTypeIsRejected() throws Exception {
+    Map<String, Object> fields = fields();
+    fields.remove("desiredWageType");
 
-    assertThat(storedWage()).containsEntry("desired_wage_type", "DAILY");
+    create(json.writeValueAsString(fields))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.code").value("INVALID_INPUT"))
+        .andExpect(jsonPath("$.fieldErrors[*].field").value(contains("desiredWageType")))
+        .andExpect(jsonPath("$.fieldErrors[*].message").value(contains(REQUIRED)));
+
+    assertThat(postCount()).isZero();
   }
 
   @ParameterizedTest
@@ -339,6 +343,7 @@ class SeekerPostCreateApiTest extends SpyBeansIntegrationTestBase {
     fields.put("regionCode", "47");
     fields.put("workTypeCode", "HARVEST");
     fields.put("desiredWage", 120000);
+    fields.put("desiredWageType", "DAILY");
     fields.put("availableDates", List.of(TODAY.plusDays(2).toString()));
     fields.put("intro", "사과 수확 경험이 3년 있어요.");
     return fields;

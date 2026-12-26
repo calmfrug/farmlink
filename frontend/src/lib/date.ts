@@ -88,6 +88,18 @@ export function formatShortDay(isoDate: string): string {
   return `${monthOf(isoDate)}월 ${dayOfMonth(isoDate)}일`;
 }
 
+export function formatPastDay(isoDate: string): string {
+  const year = isoDate.slice(0, 4);
+  const day = formatShortDay(isoDate);
+  return year === todayKst().slice(0, 4) ? day : `${year}년 ${day}`;
+}
+
+export function formatDayRange(first: string, last: string): string {
+  return first === last
+    ? formatShortDay(first)
+    : `${formatShortDay(first)} ~ ${formatShortDay(last)}`;
+}
+
 export function formatRecentTime(value: string): string {
   const date = formatDate(value);
   const today = todayKst();

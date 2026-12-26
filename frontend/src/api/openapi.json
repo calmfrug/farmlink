@@ -2096,6 +2096,26 @@
         "required" : [ "acceptedCount", "pendingCount", "remaining", "workDate" ],
         "type" : "object"
       },
+      "MyOpenDates" : {
+        "properties" : {
+          "dates" : {
+            "items" : {
+              "format" : "date",
+              "type" : "string"
+            },
+            "type" : "array"
+          },
+          "jobPostId" : {
+            "format" : "int64",
+            "type" : [ "integer", "null" ]
+          },
+          "jobTitle" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "dates" ],
+        "type" : "object"
+      },
       "NextMet" : {
         "properties" : {
           "completed" : {
@@ -3418,7 +3438,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "availableDates", "desiredWage", "regionCode", "title" ],
+        "required" : [ "availableDates", "desiredWage", "desiredWageType", "regionCode", "title" ],
         "type" : "object"
       },
       "SeekerPostSummary" : {
@@ -6460,6 +6480,24 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PageResponseJobSummary"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "job-controller" ]
+      }
+    },
+    "/api/jobs/mine/open-dates" : {
+      "get" : {
+        "operationId" : "myOpenDates",
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MyOpenDates"
                 }
               }
             },

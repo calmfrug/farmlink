@@ -54,8 +54,8 @@ const SECOND = {
   title: '아무 일이나 합니다',
   workTypeCode: null,
   workTypeName: null,
-  desiredWage: 90000,
-  desiredWageType: 'DAILY',
+  desiredWage: 12000,
+  desiredWageType: 'HOURLY',
   seeker: {
     id: 8,
     name: '이영희',
@@ -83,7 +83,23 @@ function searchApi(
     if (method === 'GET' && hasQuery(url, '/api/seeker-posts')) {
       return Promise.resolve(json(200, page(posts)));
     }
+    if (method === 'GET' && url === '/api/jobs/mine/open-dates') {
+      return Promise.resolve(json(200, { jobPostId: null, jobTitle: null, dates: [] }));
+    }
     return undefined;
+  };
+}
+
+const OPEN_DATES_LABEL = '내 공고에 자리가 남은 날에 올 수 있는 사람만';
+
+function openDatesApi(): ApiHandler {
+  const dates = ['2099-12-28', '2099-12-31'];
+  return (request) => {
+    if (request.url === '/api/jobs/mine/open-dates') {
+      return Promise.resolve(json(200, { jobPostId: 9, jobTitle: '딸기 하우스', dates }));
+    }
+    const isMatched = new URLSearchParams(request.url.split('?')[1]).has('availableOn');
+    return searchApi(isMatched ? [{ ...FIRST, matchedDates: dates }] : undefined)(request);
   };
 }
 
@@ -101,6 +117,10 @@ function searchRequests(fetchMock: Parameters<typeof requestsOf>[0]): URLSearchP
   return requestsOf(fetchMock)
     .filter((request) => request.startsWith('GET /api/seeker-posts?'))
     .map((request) => new URLSearchParams(request.slice('GET /api/seeker-posts?'.length)));
+}
+
+async function openConditions(user: ReturnType<typeof userEvent.setup>): Promise<void> {
+  await user.click(screen.getByRole('button', { name: /^검색 조건/ }));
 }
 
 async function card(title: string): Promise<HTMLElement> {
@@ -135,24 +155,28 @@ describe('작업자 찾기 /seekers', () => {
     expect(searchRequests(fetchMock)).toEqual([]);
   });
 
-  it('[SEK-02] Given 검색 결과 2건, When /seekers 진입, Then 카드에 제목, 지역, 작업 종류, 희망 일당, 날짜 범위, 구직자 이름·등급 배지·평점·완료·노쇼가 보인다', async () => {
+  it('[SEK-02] Given 검색 결과 2건, When /seekers 진입, Then 카드에 제목, 지역, 작업 종류, 방식에 맞는 희망 급여, 날짜 범위, 구직자 이름·등급 배지·평점·완료·노쇼가 보인다', async () => {
     enter('/seekers');
 
     const first = within(await card(FIRST.title));
     const second = within(await card(SECOND.title));
 
     expect(first.getByRole('link', { name: FIRST.title })).toHaveAttribute('href', '/seekers/1');
-    expect(first.getByText('경북 · 수확')).toBeVisible();
-    expect(first.getByText('희망 120,000원')).toBeVisible();
-    expect(first.getByText('2099-12-10 ~ 2099-12-20 (6일)')).toBeVisible();
+    expect(first.getByText('경북')).toBeVisible();
+    expect(first.getByText('수확')).toBeVisible();
+    expect(first.getByText('희망 일당')).toBeVisible();
+    expect(first.getByText('120,000원')).toBeVisible();
+    expect(first.getByText('12월 10일 ~ 12월 20일 중 6일')).toBeVisible();
     expect(first.getByText(/김철수/)).toBeVisible();
     expect(first.getByText('우수')).toBeVisible();
-    expect(first.getByText(/평점 4\.7/)).toBeVisible();
-    expect(first.getByText(/완료 15/)).toBeVisible();
-    expect(first.getByText(/노쇼 0/)).toBeVisible();
-    expect(second.getByText('경북 · 작업 무관')).toBeVisible();
-    expect(second.getByText(/평점 -/)).toBeVisible();
-    expect(second.getByText(/노쇼 2/)).toBeVisible();
+    expect(first.getByText('4.7')).toBeVisible();
+    expect(first.getByText('15번 일함')).toBeVisible();
+    expect(first.queryByText(/노쇼/)).not.toBeInTheDocument();
+    expect(second.getByText('희망 시급')).toBeVisible();
+    expect(second.getByText('12,000원')).toBeVisible();
+    expect(second.getByText('작업 무관')).toBeVisible();
+    expect(second.queryByText('평점')).not.toBeInTheDocument();
+    expect(second.getByText('노쇼 2번')).toBeVisible();
   });
 
   it('[SEK-02] Given 필터 변경, When 지역·날짜 시작·날짜 종료·희망 일당을 바꿈, Then URL 키가 바뀌고 page 없이 같은 조건으로 다시 조회한다', async () => {
@@ -162,9 +186,10 @@ describe('작업자 찾기 /seekers', () => {
 
     await toggleOption(user, '지역', '경북');
     await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));
+    await openConditions(user);
     fireEvent.change(screen.getByLabelText('날짜 시작'), { target: { value: '2099-12-10' } });
     fireEvent.change(screen.getByLabelText('날짜 종료'), { target: { value: '2099-12-15' } });
-    await user.type(screen.getByLabelText('희망 일당'), '100000');
+    await user.type(screen.getByLabelText('희망 일당(원 이하)'), '100000');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     await waitFor(() => {
@@ -179,6 +204,7 @@ describe('작업자 찾기 /seekers', () => {
       expect(last?.get('dateFrom')).toBe('2099-12-10');
       expect(last?.get('dateTo')).toBe('2099-12-15');
       expect(last?.get('maxWage')).toBe('100000');
+      expect(last?.get('wageType')).toBe('DAILY');
       expect(last?.has('date')).toBe(false);
     });
   });
@@ -188,6 +214,7 @@ describe('작업자 찾기 /seekers', () => {
     const { fetchMock } = enter('/seekers?page=3');
     await card(FIRST.title);
 
+    await openConditions(user);
     await user.click(screen.getByRole('combobox', { name: '검색 범위' }));
     await user.click(await screen.findByRole('option', { name: '작성자' }));
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '김철수{Enter}');
@@ -270,19 +297,13 @@ describe('작업자 찾기 /seekers', () => {
     }
   });
 
-  it('[SEK-02] Given 희망 일당 입력, When 포커스, Then 보조기술에 "원 이하"가 설명으로 전달된다', async () => {
-    enter('/seekers');
-    await card(FIRST.title);
-
-    expect(screen.getByLabelText('희망 일당')).toHaveAccessibleDescription('원 이하');
-  });
-
   it('[SEK-02] Given 희망 일당에 쉼표를 넣음, When 검색, Then 쉼표를 지운 값이 URL에 쓰인다', async () => {
     const user = userEvent.setup();
     enter('/seekers');
     await card(FIRST.title);
 
-    await user.type(screen.getByLabelText('희망 일당'), '100,000');
+    await openConditions(user);
+    await user.type(screen.getByLabelText('희망 일당(원 이하)'), '100,000');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/seekers?maxWage=100000'));
@@ -293,10 +314,11 @@ describe('작업자 찾기 /seekers', () => {
     enter('/seekers');
     await card(FIRST.title);
 
-    await user.type(screen.getByLabelText('희망 일당'), '-5');
+    await openConditions(user);
+    await user.type(screen.getByLabelText('희망 일당(원 이하)'), '-5');
     await user.click(screen.getByRole('button', { name: '검색' }));
 
-    expect(await screen.findByText('희망 일당은 0 이상으로 입력해 주세요.')).toBeVisible();
+    expect(await screen.findByText('희망 급여는 0 이상으로 입력해 주세요.')).toBeVisible();
     expect(currentLocation()).toBe('/seekers');
   });
 
@@ -371,22 +393,96 @@ describe('작업자 찾기 /seekers', () => {
     await card(FIRST.title);
 
     await user.type(screen.getByRole('searchbox', { name: '검색어' }), '사과');
-    fireEvent.change(screen.getByLabelText('희망 일당'), { target: { value: '-1' } });
+    fireEvent.change(screen.getByLabelText('희망 일당(원 이하)'), { target: { value: '-1' } });
     await toggleOption(user, '지역', '경북');
 
     await waitFor(() => expect(currentLocation()).toBe('/seekers?regionCode=47'));
     expect(screen.getByRole('searchbox', { name: '검색어' })).toHaveValue('사과');
-    expect(screen.getByLabelText('희망 일당')).toHaveValue('-1');
-    expect(screen.getByText('희망 일당은 0 이상으로 입력해 주세요.')).toBeVisible();
+    expect(screen.getByLabelText('희망 일당(원 이하)')).toHaveValue('-1');
+    expect(screen.getByText('희망 급여는 0 이상으로 입력해 주세요.')).toBeVisible();
   });
 
-  it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 구직 글 목록이고 카드에 종류 글자 "구직 글"은 없다', async () => {
+  it('[SEK-02] Given 검색 화면, When 렌더, Then 제목이 작업자 찾기이고 카드에 종류 글자 "구직 글"은 없다', async () => {
     enter('/seekers');
 
     const first = within(await card(FIRST.title));
 
-    expect(screen.getByRole('heading', { level: 1, name: '구직 글 목록' })).toBeVisible();
+    expect(screen.getByRole('heading', { level: 1, name: '작업자 찾기' })).toBeVisible();
     expect(first.queryByText('구직 글')).toBeNull();
+  });
+
+  it('[SEK-02] Given 희망 시급 13,000원 이하, When 검색, Then 방식이 요청에 있고 조건에 "희망 시급"이 보이며 지우면 함께 빠진다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers');
+    await card(FIRST.title);
+
+    await openConditions(user);
+    await user.click(screen.getByRole('radio', { name: '시급' }));
+    await user.type(screen.getByLabelText('희망 시급(원 이하)'), '13000');
+    await user.click(screen.getByRole('button', { name: '검색' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/seekers?wageType=HOURLY&maxWage=13000'));
+    await waitFor(() => expect(searchRequests(fetchMock).at(-1)?.get('wageType')).toBe('HOURLY'));
+    await user.click(screen.getByRole('button', { name: '희망 시급: 13,000원 이하 조건 지우기' }));
+
+    await waitFor(() => expect(currentLocation()).toBe('/seekers'));
+    await waitFor(() => expect(searchRequests(fetchMock).at(-1)?.has('wageType')).toBe(false));
+  });
+
+  it('[SEK-02] Given 금액 없이 방식만 있는 주소, When 렌더, Then 방식으로 거르지 않는다', async () => {
+    const { fetchMock } = enter('/seekers?wageType=HOURLY');
+    await card(FIRST.title);
+
+    expect(searchRequests(fetchMock).at(-1)?.has('wageType')).toBe(false);
+    expect(screen.queryByRole('button', { name: /조건 지우기$/ })).not.toBeInTheDocument();
+  });
+
+  it('[SEK-02] Given 28, 31일에 자리가 남은 내 공고, When 체크를 켬, Then availableOn에 두 날이 있고 행에 겹친 날짜가 보인다', async () => {
+    const user = userEvent.setup();
+    const { fetchMock } = enter('/seekers', 'USER', openDatesApi());
+    await card(FIRST.title);
+
+    const box = await screen.findByRole('checkbox', { name: OPEN_DATES_LABEL });
+    expect(box).not.toBeChecked();
+    expect(box).toHaveAccessibleDescription(
+      '“딸기 하우스” 공고에서 12/28, 12/31에 자리가 남았어요.',
+    );
+    await user.click(box);
+
+    await waitFor(() =>
+      expect(searchRequests(fetchMock).at(-1)?.get('availableOn')).toBe('2099-12-28,2099-12-31'),
+    );
+    expect(currentLocation()).toBe('/seekers?openDates=true');
+    expect(await screen.findByText('12/28, 12/31 가능')).toBeVisible();
+    expect(within(await card(FIRST.title)).getByText('12/28, 12/31 가능')).toBeVisible();
+  });
+
+  it('[SEK-02] Given 자리가 남은 공고가 없음, When 체크한 주소로 렌더, Then 체크가 없고 날짜로 거르지 않는다', async () => {
+    const { fetchMock } = enter('/seekers?openDates=true');
+    await card(FIRST.title);
+
+    expect(screen.queryByRole('checkbox', { name: OPEN_DATES_LABEL })).not.toBeInTheDocument();
+    expect(requestsOf(fetchMock)).toContain('GET /api/jobs/mine/open-dates');
+    expect(searchRequests(fetchMock).every((request) => !request.has('availableOn'))).toBe(true);
+  });
+
+  it('[SEK-02] Given 체크한 주소와 자리가 남은 날 조회 실패, When 렌더, Then 거르지 않은 목록 대신 오류와 [다시 시도]가 보인다', async () => {
+    const { fetchMock } = enter('/seekers?openDates=true', 'USER', (request) =>
+      request.url === '/api/jobs/mine/open-dates'
+        ? Promise.resolve(json(400, { code: 'INVALID_STATE', message: '', fieldErrors: [] }))
+        : searchApi()(request),
+    );
+
+    expect(await screen.findByRole('button', { name: '다시 시도' })).toBeVisible();
+    expect(searchRequests(fetchMock)).toEqual([]);
+  });
+
+  it('[SEK-02] Given ADMIN, When 체크한 주소로 진입, Then 내 공고의 날짜를 조회하지 않는다', async () => {
+    const { fetchMock } = enter('/seekers?openDates=true', 'ADMIN', openDatesApi());
+    await card(FIRST.title);
+
+    expect(requestsOf(fetchMock)).not.toContain('GET /api/jobs/mine/open-dates');
+    expect(screen.queryByRole('checkbox', { name: OPEN_DATES_LABEL })).not.toBeInTheDocument();
   });
 
   it('[SEK-02] Given 검색어 입력에 포커스, When Enter로 검색, Then 같은 입력에 포커스가 남는다', async () => {
